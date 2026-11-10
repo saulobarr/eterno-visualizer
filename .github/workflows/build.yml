@@ -18,4 +18,4 @@ jobs:
         with:
           gradle-version: '8.9'
       - run: gradle --version
-      
+      - run: gradle :app:assembleDebug --stacktrace

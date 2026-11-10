@@ -356,13 +356,18 @@ fun PlayerScreen(
                     RoundedCornerShape(24.dp)
                 ),
             contentAlignment = Alignment.Center
-        ) {
-            Text(
-                "♫",
-                color = Accent,
-                fontSize = 100.sp
-            )
-        }
+        
+        
+    ) {
+
+        AudioVisualizer(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(20.dp)
+             
+        )
+
+     }
 
         Spacer(Modifier.height(30.dp))
 
@@ -428,3 +433,4 @@ private fun formatTime(milliseconds: Long): String {
         seconds % 60
     )
 }
+q

@@ -1,11 +1,16 @@
 
-name: Eterno Visualizer Test
+name: Eterno Visualizer Build
 
 on: [push, workflow_dispatch]
 
 jobs:
-  test:
+  build:
     runs-on: ubuntu-latest
     steps:
-      - run: echo "Eterno Visualizer funcionando!"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: java -version
       

@@ -5,10 +5,12 @@ import android.media.audiofx.Visualizer
 import kotlin.math.hypot
 import kotlin.math.ln
 
+
 class AudioAnalyzer(
-    audioSessionId: Int,
+    private val audioSessionId: Int,
     private val onLevelsChanged: (List<Float>) -> Unit
 ) {
+
     private var visualizer: Visualizer? = null
 
     fun start() {

@@ -346,7 +346,7 @@ fun PlayerScreen(
         )
 
         Spacer(Modifier.height(42.dp))
-feat: add audio import and playback for version 0.3.0
+
         Box(
             modifier = Modifier
                 .fillMaxWidth()

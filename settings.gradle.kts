@@ -20,7 +20,3 @@ dependencyResolutionManagement {
 
 rootProject.name = "EternoVisualizer"
 include(":app")
-
-        )
-        }
-}

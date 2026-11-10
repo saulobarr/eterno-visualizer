@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.delay
 import android.Manifest
@@ -49,6 +50,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(UnstableApi::class)
 @Composable
 fun EternoApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -122,32 +124,19 @@ DisposableEffect(player) {
         override fun onIsPlayingChanged(playing: Boolean) {
             isPlaying = playing
         }
-    }
 
-    player.addListener(listener)
-    
-
-
-val audioListener =
-    object : androidx.media3.exoplayer.audio.AudioListener {
-        override fun onAudioSessionIdChanged(
-            sessionId: Int
-        ) {
+        override fun onAudioSessionIdChanged(sessionId: Int) {
             audioSessionId = sessionId
         }
     }
 
-player.addAudioListener(audioListener)
-audioSessionId = player.audioSessionId
+    player.addListener(listener)
+    audioSessionId = player.audioSessionId
 
-
-    
-onDispose {
-    player.removeAudioListener(audioListener)
-    player.removeListener(listener)
-    player.release()
-}
-
+    onDispose {
+        player.removeListener(listener)
+        player.release()
+    }
 }
 
 
@@ -208,6 +197,7 @@ DisposableEffect(
                 isPlaying = isPlaying,
                 position = position,
                 duration = duration,
+                levels = visualizerLevels,
                 onBack = { currentScreen = "home" },
                 onChooseMusic = {
                     musicPicker.launch(arrayOf("audio/*"))
@@ -465,8 +455,8 @@ fun PlayerScreen(
         AudioVisualizer(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(20.dp)
-             
+                .padding(20.dp),
+            levels = levels
         )
 
      }

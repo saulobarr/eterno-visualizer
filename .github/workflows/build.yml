@@ -1,6 +1,3 @@
-
-<<<<<<< HEAD
-=======
 name: Eterno Visualizer Build
 
 on: [push, workflow_dispatch]
@@ -21,5 +18,3 @@ jobs:
           gradle-version: '8.9'
       - run: gradle --version
       - run: gradle :app:assembleDebug --stacktrace
-
->>>>>>> 8af0a154b28a0a3127d0b5e10470663382bb557b

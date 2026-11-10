@@ -26,6 +26,12 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.delay
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
+import androidx.compose.runtime.collectAsState
+import kotlinx.coroutines.flow.MutableStateFlow
+
 
 private val Background = Color(0xFF0B0B11)
 private val CardColor = Color(0xFF181821)
@@ -49,14 +55,49 @@ fun EternoApp() {
 
     val player = remember {
         ExoPlayer.Builder(context).build()
+
     }
 
+val audioLevels = remember {
+    MutableStateFlow(List(64) { 0f })
+}
+
+val visualizerLevels by audioLevels.collectAsState()
+
+var audioPermissionGranted by remember {
+    mutableStateOf(
+        ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+    )
+}
+
+val audioPermissionLauncher =
+    rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        audioPermissionGranted = granted
+    }
+
+
     var currentScreen by remember { mutableStateOf("home") }
+    var audioSessionId by remember { mutableIntStateOf(0) }
     var selectedTab by remember { mutableIntStateOf(0) }
     var musicName by remember { mutableStateOf("Nenhuma música selecionada") }
     var isPlaying by remember { mutableStateOf(false) }
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
+
+
+LaunchedEffect(Unit) {
+    if (!audioPermissionGranted) {
+        audioPermissionLauncher.launch(
+            Manifest.permission.RECORD_AUDIO
+        )
+    }
+}
+
 
     val musicPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -74,19 +115,79 @@ fun EternoApp() {
         }
     }
 
-    DisposableEffect(player) {
-        val listener = object : Player.Listener {
-            override fun onIsPlayingChanged(playing: Boolean) {
-                isPlaying = playing
-            }
-        }
-        player.addListener(listener)
-
-        onDispose {
-            player.removeListener(listener)
-            player.release()
+    
+    
+DisposableEffect(player) {
+    val listener = object : Player.Listener {
+        override fun onIsPlayingChanged(playing: Boolean) {
+            isPlaying = playing
         }
     }
+
+    player.addListener(listener)
+    
+
+
+val audioListener =
+    object : androidx.media3.exoplayer.audio.AudioListener {
+        override fun onAudioSessionIdChanged(
+            sessionId: Int
+        ) {
+            audioSessionId = sessionId
+        }
+    }
+
+player.addAudioListener(audioListener)
+audioSessionId = player.audioSessionId
+
+
+    
+onDispose {
+    player.removeAudioListener(audioListener)
+    player.removeListener(listener)
+    player.release()
+}
+
+}
+
+
+DisposableEffect(
+    player,
+    audioPermissionGranted,
+    currentScreen,
+    audioSessionId
+) {
+
+    var analyzer: AudioAnalyzer? = null
+
+    if (audioPermissionGranted && currentScreen == "player") {
+        val sessionId = audioSessionId
+
+        if (sessionId > 0) {
+            try {
+                analyzer = AudioAnalyzer(sessionId) { levels ->
+                    audioLevels.value = levels
+                }
+                analyzer?.start()
+            } catch (e: Exception) {
+                android.util.Log.e(
+                    "EternoVisualizer",
+                    "Erro ao iniciar análise de áudio",
+                    e
+                )
+                analyzer?.stop()
+            }
+        }
+    }
+
+    onDispose {
+        analyzer?.stop()
+        audioLevels.value = List(64) { 0f }
+    }
+}
+
+
+
 
     LaunchedEffect(player) {
         while (true) {
@@ -313,6 +414,7 @@ fun ToolCard(
 
 @Composable
 fun PlayerScreen(
+    levels: List<Float>,
     musicName: String,
     isPlaying: Boolean,
     position: Long,

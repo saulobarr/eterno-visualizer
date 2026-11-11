@@ -6,7 +6,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -28,83 +28,127 @@ fun VisualizerEditor(
     onSettingsChange: (VisualizerSettings) -> Unit,
     onBack: () -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(StudioBackground)
-            .verticalScroll(rememberScrollState())
-            .padding(20.dp)
-    ) {
-        TextButton(onClick = onBack) {
-            Text("← Voltar ao player", color = StudioAccent)
-        }
-        Spacer(Modifier.height(12.dp))
-        Text("ETERNO STUDIO", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-        Text("Personalize seu espectro em tempo real", color = Color(0xFFAAAAB8), fontSize = 13.sp)
-        Spacer(Modifier.height(20.dp))
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .background(StudioCard, RoundedCornerShape(22.dp)),
-            contentAlignment = Alignment.Center
+    var selectedTab by remember { mutableIntStateOf(0) }
+    Column(modifier = Modifier.fillMaxSize().background(StudioBackground).padding(horizontal = 16.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            AudioVisualizer(
-                modifier = Modifier.fillMaxSize().padding(16.dp),
-                levels = levels,
-                settings = settings
-            )
+            TextButton(onClick = onBack) { Text("← Player", color = StudioAccent) }
+            Text("ETERNO STUDIO", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            Text("2.0", color = StudioAccent, fontSize = 12.sp)
         }
-        Spacer(Modifier.height(10.dp))
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(0.92f), contentAlignment = Alignment.Center) {
+            val previewSize = maxWidth.coerceAtMost(maxHeight)
+            Box(
+                modifier = Modifier.size(previewSize).background(StudioCard, RoundedCornerShape(20.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                AudioVisualizer(
+                    modifier = Modifier.fillMaxSize().padding(14.dp),
+                    levels = levels,
+                    settings = settings
+                )
+            }
+        }
         Text(
             musicName,
             color = Color(0xFFAAAAB8),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            fontSize = 12.sp
+            fontSize = 12.sp,
+            modifier = Modifier.padding(vertical = 10.dp)
         )
-        Spacer(Modifier.height(24.dp))
-
-        Text("Quantidade de barras: ${settings.barCount}", color = Color.White, fontWeight = FontWeight.SemiBold)
-        Slider(
-            value = settings.barCount.toFloat(),
-            onValueChange = { onSettingsChange(settings.copy(barCount = it.roundToInt())) },
-            valueRange = 16f..96f,
-            steps = 79,
-            colors = SliderDefaults.colors(thumbColor = StudioAccent, activeTrackColor = StudioAccent)
-        )
-
-        Spacer(Modifier.height(12.dp))
-        Text("Sensibilidade: ${(settings.sensitivity * 100).roundToInt()}%", color = Color.White, fontWeight = FontWeight.SemiBold)
-        Slider(
-            value = settings.sensitivity,
-            onValueChange = { onSettingsChange(settings.copy(sensitivity = it)) },
-            valueRange = 0.25f..2f,
-            colors = SliderDefaults.colors(thumbColor = StudioAccent, activeTrackColor = StudioAccent)
-        )
-
-        Spacer(Modifier.height(12.dp))
-        Text("Paleta de cores", color = Color.White, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(10.dp))
-        SpectrumPalette.values().forEach { palette ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(
-                    selected = settings.palette == palette,
-                    onClick = { onSettingsChange(settings.copy(palette = palette)) },
-                    colors = RadioButtonDefaults.colors(selectedColor = StudioAccent)
-                )
-                Text(palette.label, color = Color.White)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            listOf("Espectro", "Aparência", "Projeto").forEachIndexed { index, label ->
+                if (selectedTab == index) {
+                    Button(onClick = { selectedTab = index }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp)) {
+                        Text(label, fontSize = 12.sp)
+                    }
+                } else {
+                    OutlinedButton(onClick = { selectedTab = index }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp)) {
+                        Text(label, fontSize = 12.sp)
+                    }
+                }
             }
         }
-
-        Spacer(Modifier.height(16.dp))
-        OutlinedButton(
-            onClick = { onSettingsChange(VisualizerSettings()) },
-            modifier = Modifier.fillMaxWidth()
+        Column(
+            modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 16.dp)
         ) {
-            Text("Restaurar padrão", color = StudioAccent)
+            when (selectedTab) {
+                0 -> {
+                    Text("Formato", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(8.dp))
+                    SpectrumStyle.values().forEach { style ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(
+                                selected = settings.style == style,
+                                onClick = { onSettingsChange(settings.copy(style = style)) },
+                                colors = RadioButtonDefaults.colors(selectedColor = StudioAccent)
+                            )
+                            Text(style.label, color = Color.White)
+                        }
+                    }
+                    StudioSlider("Barras", settings.barCount.toFloat(), 16f..96f, "${settings.barCount}") {
+                        onSettingsChange(settings.copy(barCount = it.roundToInt()))
+                    }
+                    StudioSlider("Sensibilidade", settings.sensitivity, 0.25f..2f, "${(settings.sensitivity * 100).roundToInt()}%") {
+                        onSettingsChange(settings.copy(sensitivity = it))
+                    }
+                    if (settings.style != SpectrumStyle.LINEAR) {
+                        StudioSlider("Raio", settings.radius, 0.22f..0.70f, "${(settings.radius * 100).roundToInt()}%") {
+                            onSettingsChange(settings.copy(radius = it))
+                        }
+                    }
+                }
+                1 -> {
+                    Text("Paleta de cores", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    SpectrumPalette.values().forEach { palette ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(
+                                selected = settings.palette == palette,
+                                onClick = { onSettingsChange(settings.copy(palette = palette)) },
+                                colors = RadioButtonDefaults.colors(selectedColor = StudioAccent)
+                            )
+                            Text(palette.label, color = Color.White)
+                        }
+                    }
+                    StudioSlider("Espessura das barras", settings.thickness, 0.2f..1f, "${(settings.thickness * 100).roundToInt()}%") {
+                        onSettingsChange(settings.copy(thickness = it))
+                    }
+                }
+                else -> {
+                    Text("Projeto atual", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(8.dp))
+                    Text("As alterações aparecem no player imediatamente. Nesta versão ainda não há salvamento permanente nem exportação de vídeo.", color = Color(0xFFAAAAB8), fontSize = 13.sp)
+                    Spacer(Modifier.height(18.dp))
+                    OutlinedButton(onClick = { onSettingsChange(VisualizerSettings()) }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Restaurar padrão", color = StudioAccent)
+                    }
+                }
+            }
         }
-        Spacer(Modifier.height(16.dp))
     }
+}
+
+@Composable
+private fun StudioSlider(
+    label: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    valueLabel: String,
+    onChange: (Float) -> Unit
+) {
+    Spacer(Modifier.height(10.dp))
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, color = Color.White, fontWeight = FontWeight.SemiBold)
+        Text(valueLabel, color = StudioAccent)
+    }
+    Slider(
+        value = value.coerceIn(range.start, range.endInclusive),
+        onValueChange = onChange,
+        valueRange = range,
+        colors = SliderDefaults.colors(thumbColor = StudioAccent, activeTrackColor = StudioAccent)
+    )
 }

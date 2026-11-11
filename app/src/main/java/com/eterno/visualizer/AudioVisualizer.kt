@@ -10,6 +10,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.min
+import kotlin.math.sin
 
 @Composable
 fun AudioVisualizer(
@@ -20,15 +24,12 @@ fun AudioVisualizer(
     val count = settings.barCount.coerceIn(16, 96)
     val animated = FloatArray(count)
     for (i in 0 until count) {
-        // Agrupa as 64 bandas originais quando ha menos barras.
         val from = i * 64 / count
         val to = ((i + 1) * 64 / count).coerceAtLeast(from + 1)
         var peak = 0f
         for (j in from until to.coerceAtMost(64)) {
             peak = maxOf(peak, levels.getOrNull(j) ?: 0f)
         }
-        // Para mais de 64 barras, reutiliza bandas vizinhas.
-        if (from >= 64) peak = levels.lastOrNull() ?: 0f
         val target = (peak * settings.sensitivity).coerceIn(0f, 1f)
         val value by animateFloatAsState(
             targetValue = target,
@@ -39,49 +40,60 @@ fun AudioVisualizer(
     }
 
     Canvas(modifier = modifier.fillMaxSize()) {
-        val step = size.width / count
-        val barWidth = step * 0.60f
-        val mid = size.height * 0.50f
-        val maxHalfHeight = size.height * 0.43f
         val palette = settings.palette
-
-        drawLine(
-            color = palette.middle.copy(alpha = 0.13f),
-            start = Offset(0f, mid),
-            end = Offset(size.width, mid),
-            strokeWidth = 1f
-        )
-
-        for (i in 0 until count) {
-            val value = animated[i]
-            val halfHeight = (0.012f + value * value * 0.988f) * maxHalfHeight
-            val x = (i + 0.5f) * step
-            val top = mid - halfHeight
-            val bottom = mid + halfHeight
-            val brush = Brush.verticalGradient(
-                colors = listOf(palette.top, palette.middle, palette.bottom.copy(alpha = 0.85f)),
-                startY = top,
-                endY = bottom
-            )
-            drawLine(
-                color = palette.middle.copy(alpha = 0.14f),
-                start = Offset(x, top),
-                end = Offset(x, bottom),
-                strokeWidth = barWidth * 2.1f,
-                cap = StrokeCap.Round
-            )
-            drawLine(
-                brush = brush,
-                start = Offset(x, top),
-                end = Offset(x, bottom),
-                strokeWidth = barWidth,
-                cap = StrokeCap.Round
-            )
-            if (value > 0.18f) {
-                drawCircle(
-                    color = palette.top.copy(alpha = 0.55f),
-                    radius = barWidth * 0.32f,
-                    center = Offset(x, top)
+        val thickness = settings.thickness.coerceIn(0.2f, 1f)
+        if (settings.style == SpectrumStyle.LINEAR) {
+            val step = size.width / count
+            val barWidth = step * thickness
+            val mid = size.height / 2f
+            val maxHalf = size.height * 0.43f
+            for (i in 0 until count) {
+                val level = animated[i]
+                val half = (0.012f + level * level * 0.988f) * maxHalf
+                val x = (i + 0.5f) * step
+                val top = mid - half
+                val bottom = mid + half
+                drawLine(
+                    color = palette.middle.copy(alpha = 0.15f),
+                    start = Offset(x, top), end = Offset(x, bottom),
+                    strokeWidth = barWidth * 2f, cap = StrokeCap.Round
+                )
+                drawLine(
+                    brush = Brush.verticalGradient(
+                        listOf(palette.top, palette.middle, palette.bottom),
+                        startY = top, endY = bottom
+                    ),
+                    start = Offset(x, top), end = Offset(x, bottom),
+                    strokeWidth = barWidth, cap = StrokeCap.Round
+                )
+            }
+        } else {
+            val center = Offset(size.width / 2f, size.height / 2f)
+            val halfSide = min(size.width, size.height) / 2f
+            val ringRadius = halfSide * settings.radius.coerceIn(0.22f, 0.7f)
+            val maxLength = (halfSide - ringRadius - 8f).coerceAtLeast(0f)
+            val circumferenceStep = (2f * PI.toFloat() * ringRadius) / count
+            val barWidth = (circumferenceStep * thickness).coerceAtLeast(1f)
+            for (i in 0 until count) {
+                val angle = (2.0 * PI * i / count - PI / 2).toFloat()
+                val dx = cos(angle)
+                val dy = sin(angle)
+                val level = animated[i]
+                val length = when (settings.style) {
+                    SpectrumStyle.RING -> (4f + level * maxLength * 0.30f).coerceAtMost(maxLength)
+                    else -> (4f + level * level * maxLength * 0.95f).coerceAtMost(maxLength)
+                }
+                val start = Offset(center.x + dx * ringRadius, center.y + dy * ringRadius)
+                val end = Offset(center.x + dx * (ringRadius + length), center.y + dy * (ringRadius + length))
+                drawLine(
+                    color = palette.middle.copy(alpha = 0.16f),
+                    start = start, end = end,
+                    strokeWidth = barWidth * 1.8f, cap = StrokeCap.Round
+                )
+                drawLine(
+                    brush = Brush.linearGradient(listOf(palette.top, palette.middle, palette.bottom), start, end),
+                    start = start, end = end,
+                    strokeWidth = barWidth, cap = StrokeCap.Round
                 )
             }
         }

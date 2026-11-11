@@ -5,8 +5,15 @@ import androidx.compose.ui.graphics.Color
 data class VisualizerSettings(
     val barCount: Int = 64,
     val sensitivity: Float = 1f,
-    val palette: SpectrumPalette = SpectrumPalette.ETERNAL
+    val palette: SpectrumPalette = SpectrumPalette.ETERNAL,
+    val style: SpectrumStyle = SpectrumStyle.LINEAR,
+    val radius: Float = 0.48f,
+    val thickness: Float = 0.60f
 )
+
+enum class SpectrumStyle(val label: String) {
+    LINEAR("Linear"), CIRCULAR("Circular"), RING("Anel")
+}
 
 enum class SpectrumPalette(val label: String, val top: Color, val middle: Color, val bottom: Color) {
     ETERNAL("Eterno", Color(0xFFC7A9FF), Color(0xFF9B6DFF), Color(0xFF75D6FF)),

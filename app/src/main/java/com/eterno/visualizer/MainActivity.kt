@@ -30,6 +30,8 @@ import kotlinx.coroutines.delay
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -84,6 +86,24 @@ val audioPermissionLauncher =
 
 
     var currentScreen by remember { mutableStateOf("home") }
+
+    // No Studio, a barra inferior fica oculta. Um gesto na borda a revela temporariamente.
+    DisposableEffect(currentScreen) {
+        val activity = context as? android.app.Activity
+        val window = activity?.window
+        if (window != null && currentScreen == "editor") {
+            val controller = WindowInsetsControllerCompat(window, window.decorView)
+            controller.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.navigationBars())
+        }
+        onDispose {
+            if (window != null && currentScreen == "editor") {
+                WindowInsetsControllerCompat(window, window.decorView)
+                    .show(WindowInsetsCompat.Type.navigationBars())
+            }
+        }
+    }
     var studioSettings by remember { mutableStateOf(VisualizerSettings()) }
     var audioSessionId by remember { mutableIntStateOf(0) }
     var selectedTab by remember { mutableIntStateOf(0) }

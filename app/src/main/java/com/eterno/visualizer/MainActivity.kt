@@ -163,7 +163,7 @@ fun EternoApp() {
         while (true) {
             position = player.currentPosition.coerceAtLeast(0L)
             duration = player.duration.coerceAtLeast(0L)
-            delay(350)
+            delay(if (currentScreen == "editor") 120L else 350L)
         }
     }
 
@@ -184,6 +184,9 @@ fun EternoApp() {
             "editor" -> VisualizerEditor(
                 levelsFlow = audioLevels, settings = settings, musicName = musicName,
                 beatSync = beatSyncSession.bridge, beatSyncStatus = beatSyncStatus, durationMs = duration,
+                positionMs = position, isPlaying = isPlaying,
+                onSeekTo = { player.seekTo(it) },
+                onPlayPause = { if (player.isPlaying) player.pause() else player.play() },
                 onSettingsChange = { settings = it },
                 onBack = { currentScreen = "player" },
                 onSave = { VisualizerProjectStore.save(context, settings) }

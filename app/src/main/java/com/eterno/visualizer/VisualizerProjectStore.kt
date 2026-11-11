@@ -9,28 +9,93 @@ internal object VisualizerProjectStore {
     private const val PREFS = "eterno_projects_v1"
     private const val KEY = "active_visual"
 
-    private fun readComposition(entries: JSONArray?): CompositionProject {
-        var project = CompositionProject()
-        if (entries == null) return project
-        for (index in 0 until entries.length()) {
-            val obj = entries.optJSONObject(index) ?: continue
-            val id = runCatching { enumValueOf<LayerId>(obj.optString("id")) }.getOrNull() ?: continue
-            val fallback = project.layer(id)
-            val route = runCatching { enumValueOf<AudioRoute>(obj.optString("audio")) }
-                .getOrDefault(fallback.audioRoute)
-            project = project.withLayer(fallback.copy(
-                visible = obj.optBoolean("visible", fallback.visible),
-                opacity = obj.optDouble("opacity", fallback.opacity.toDouble()).toFloat(),
-                audioRoute = route,
-                reactivity = obj.optDouble("reactivity", fallback.reactivity.toDouble()).toFloat()
-            ))
+    private fun readLayerConfig(obj: JSONObject, fallback: LayerConfig): LayerConfig {
+        val route = runCatching { enumValueOf<AudioRoute>(obj.optString("audio")) }
+            .getOrDefault(fallback.audioRoute)
+        val frames = mutableListOf<LayerKeyframe>()
+        obj.optJSONArray("keyframes")?.let { array ->
+            for (i in 0 until array.length().coerceAtMost(96)) {
+                val k = array.optJSONObject(i) ?: continue
+                val timeMs = k.optLong("timeMs", -1L)
+                if (timeMs !in 0L..86_400_000L) continue
+                frames += LayerKeyframe(timeMs, LayerPose(
+                    k.optDouble("x", 0.0).toFloat(), k.optDouble("y", 0.0).toFloat(),
+                    k.optDouble("scale", 1.0).toFloat(), k.optDouble("rotation", 0.0).toFloat(),
+                    k.optDouble("opacity", 1.0).toFloat()
+                ))
+            }
         }
-        return project
+        return fallback.copy(
+            visible = obj.optBoolean("visible", fallback.visible),
+            opacity = obj.optDouble("opacity", fallback.opacity.toDouble()).toFloat(),
+            audioRoute = route,
+            reactivity = obj.optDouble("reactivity", fallback.reactivity.toDouble()).toFloat(),
+            x = obj.optDouble("x", fallback.x.toDouble()).toFloat(),
+            y = obj.optDouble("y", fallback.y.toDouble()).toFloat(),
+            scale = obj.optDouble("scale", fallback.scale.toDouble()).toFloat(),
+            rotation = obj.optDouble("rotation", fallback.rotation.toDouble()).toFloat(),
+            softMask = obj.optDouble("softMask", fallback.softMask.toDouble()).toFloat(),
+            keyframes = frames
+        ).sanitized()
+    }
+
+    private fun readComposition(json: JSONObject): CompositionProject {
+        var project = CompositionProject()
+        json.optJSONArray("layers")?.let { entries ->
+            for (index in 0 until entries.length()) {
+                val obj = entries.optJSONObject(index) ?: continue
+                val id = runCatching { enumValueOf<LayerId>(obj.optString("id")) }.getOrNull() ?: continue
+                project = project.withLayer(readLayerConfig(obj, project.layer(id)))
+            }
+        }
+        val extras = mutableListOf<EffectLayer>()
+        json.optJSONArray("effects")?.let { entries ->
+            for (i in 0 until entries.length().coerceAtMost(12)) {
+                val obj = entries.optJSONObject(i) ?: continue
+                val key = obj.optString("key")
+                if (!key.matches(Regex("fx[0-9]{1,5}")) || extras.any { it.key == key }) continue
+                val kind = runCatching { enumValueOf<EffectKind>(obj.optString("kind")) }.getOrNull() ?: continue
+                val defaultConfig = LayerConfig(LayerId.PARTICLES, audioRoute = AudioRoute.KICK)
+                extras += EffectLayer(key, kind, obj.optString("name", kind.label).take(30),
+                    readLayerConfig(obj, defaultConfig))
+            }
+        }
+        val order = mutableListOf<String>()
+        json.optJSONArray("drawOrder")?.let { entries ->
+            for (i in 0 until entries.length().coerceAtMost(24)) {
+                val key = entries.optString(i)
+                if (key !in order) order += key
+            }
+        }
+        return project.copy(effects = extras,
+            drawOrder = if (order.isEmpty()) project.drawOrder + extras.map { it.key } else order)
+    }
+
+    private fun writeConfig(obj: JSONObject, layer: LayerConfig) {
+        obj.put("visible", layer.visible)
+        obj.put("opacity", layer.opacity.toDouble())
+        obj.put("audio", layer.audioRoute.name)
+        obj.put("reactivity", layer.reactivity.toDouble())
+        obj.put("x", layer.x.toDouble())
+        obj.put("y", layer.y.toDouble())
+        obj.put("scale", layer.scale.toDouble())
+        obj.put("rotation", layer.rotation.toDouble())
+        obj.put("softMask", layer.softMask.toDouble())
+        obj.put("keyframes", JSONArray().apply {
+            layer.keyframes.forEach { frame -> put(JSONObject().apply {
+                put("timeMs", frame.timeMs)
+                put("x", frame.pose.x.toDouble())
+                put("y", frame.pose.y.toDouble())
+                put("scale", frame.pose.scale.toDouble())
+                put("rotation", frame.pose.rotation.toDouble())
+                put("opacity", frame.pose.opacity.toDouble())
+            }) }
+        })
     }
 
     fun save(context: Context, s: VisualizerSettings): Boolean = runCatching {
         val json = JSONObject().apply {
-            put("version", 2)
+            put("version", 3)
             put("barCount", s.barCount)
             put("sensitivity", s.sensitivity.toDouble())
             put("palette", s.palette.name)
@@ -70,15 +135,21 @@ internal object VisualizerProjectStore {
             put("exportSize", s.exportSize.name)
             put("exportFps", s.exportFps)
             put("layers", JSONArray().apply {
-                s.composition.layers.forEach { layer ->
-                    put(JSONObject().apply {
-                        put("id", layer.id.name)
-                        put("visible", layer.visible)
-                        put("opacity", layer.opacity.toDouble())
-                        put("audio", layer.audioRoute.name)
-                        put("reactivity", layer.reactivity.toDouble())
-                    })
-                }
+                s.composition.layers.forEach { layer -> put(JSONObject().apply {
+                    put("id", layer.id.name)
+                    writeConfig(this, layer)
+                }) }
+            })
+            put("effects", JSONArray().apply {
+                s.composition.effects.forEach { layer -> put(JSONObject().apply {
+                    put("key", layer.key)
+                    put("kind", layer.kind.name)
+                    put("name", layer.name)
+                    writeConfig(this, layer.config)
+                }) }
+            })
+            put("drawOrder", JSONArray().apply {
+                s.composition.orderedVisualKeys().forEach { key -> put(key) }
             })
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -132,7 +203,7 @@ internal object VisualizerProjectStore {
                 exportSize = runCatching { enumValueOf<ExportSize>(json.optString("exportSize")) }
                     .getOrDefault(d.exportSize),
                 exportFps = json.optInt("exportFps", d.exportFps).let { if (it in listOf(24,30,60)) it else 30 },
-                composition = readComposition(json.optJSONArray("layers"))
+                composition = readComposition(json)
             )
         }.getOrElse { VisualizerSettings() }
     }

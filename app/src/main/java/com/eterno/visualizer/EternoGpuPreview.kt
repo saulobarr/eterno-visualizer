@@ -141,6 +141,7 @@ internal class EternoGpuRenderer(
     private val drawTimes = FloatArray(180)
     private var drawCount = 0
     private var lastScale = -1f
+    private var mediaTimeMs = 0L
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         GLES30.glDisable(GLES30.GL_DEPTH_TEST)
@@ -198,6 +199,7 @@ internal class EternoGpuRenderer(
         } else {
             engine.update(levelsFlow.value, s, dt)
         }
+        mediaTimeMs = if (offlineReady) beatFrame.mediaTimeUs / 1000L else (engine.time * 1000f).toLong()
         val scale = when (s.quality) {
             RenderQuality.ECO -> 0.65f
             RenderQuality.BALANCED -> 0.80f
@@ -222,8 +224,15 @@ internal class EternoGpuRenderer(
             GLES30.glClearColor(0.004f, 0.005f, 0.011f, 1f)
             GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
         }
-        drawGeometry(s)
-        drawTitle(s)
+        // Background and camera are special passes; the others can be reordered.
+        for (key in s.composition.orderedVisualKeys()) {
+            when (key) {
+                "SPECTRUM" -> drawGeometry(s, renderSpectrum = true, renderParticles = false)
+                "PARTICLES" -> drawGeometry(s, renderSpectrum = false, renderParticles = true)
+                "TITLE" -> drawTitle(s)
+                else -> s.composition.effects.firstOrNull { it.key == key }?.let { drawEffectLayer(s, it) }
+            }
+        }
         if (target != null) {
             val a = bloomA
             val b = bloomB
@@ -242,7 +251,7 @@ internal class EternoGpuRenderer(
             uniform1f(compositeProgram, "uBloomStrength", if (b != null) s.glowStrength * 0.9f else 0f)
             uniform1f(compositeProgram, "uChromatic", s.chromaticStrength)
             uniform1f(compositeProgram, "uVignette", s.vignetteStrength)
-            val cameraLayer = s.composition.layer(LayerId.CAMERA)
+            val cameraLayer = s.composition.layer(LayerId.CAMERA).at(mediaTimeMs)
             val cameraRoute = CompositionAudio.sample(cameraLayer, engine.bass, engine.beat)
             uniform1f(compositeProgram, "uFlash", cameraRoute.total * s.flashStrength * 0.09f)
             uniform2f(compositeProgram, "uPixel", 1f / width, 1f / height)
@@ -281,7 +290,7 @@ internal class EternoGpuRenderer(
     private fun drawBackground(s: VisualizerSettings) {
         val chrome = s.scene == StudioScene.CHROME_PULSE
         val elements = s.scene != StudioScene.CLASSIC && !chrome
-        val backgroundLayer = s.composition.layer(LayerId.BACKGROUND)
+        val backgroundLayer = s.composition.layer(LayerId.BACKGROUND).at(mediaTimeMs)
         val response = CompositionAudio.sample(backgroundLayer, engine.bass, engine.beat)
         val program = when {
             chrome -> chromeProgram
@@ -296,7 +305,7 @@ internal class EternoGpuRenderer(
         val color = s.palette.middle
         uniform3f(program, "uAccent", color.red, color.green, color.blue)
         if (chrome) {
-            val spectrumLayer = s.composition.layer(LayerId.SPECTRUM)
+            val spectrumLayer = s.composition.layer(LayerId.SPECTRUM).at(mediaTimeMs)
             val spectrumResponse = CompositionAudio.sample(spectrumLayer, engine.bass, engine.beat)
             uniform1f(program, "uSpectrumBass", spectrumResponse.bass)
             uniform1f(program, "uSpectrumKick", spectrumResponse.kick)
@@ -325,7 +334,7 @@ internal class EternoGpuRenderer(
 
     /** Independent title pass: can be hidden or adjusted without hiding the scene. */
     private fun drawTitle(s: VisualizerSettings) {
-        val layer = s.composition.layer(LayerId.TITLE)
+        val layer = s.composition.layer(LayerId.TITLE).at(mediaTimeMs)
         if (!layer.visible || !s.centerTextEnabled || s.scene == StudioScene.CLASSIC) return
         val response = CompositionAudio.sample(layer, engine.bass, engine.beat)
         GLES30.glEnable(GLES30.GL_BLEND)
@@ -336,19 +345,27 @@ internal class EternoGpuRenderer(
         uniform2f(titleProgram, "uAspect", width.toFloat(), height.toFloat())
         uniform1f(titleProgram, "uOpacity", layer.opacity)
         uniform1f(titleProgram, "uReactive", response.total)
+        uniform2f(titleProgram, "uOffset", layer.x, layer.y)
+        uniform1f(titleProgram, "uScale", layer.scale)
+        uniform1f(titleProgram, "uRotation", layer.rotation * .0174532925f)
+        uniform1f(titleProgram, "uSoftMask", layer.softMask)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         GLES30.glDisable(GLES30.GL_BLEND)
     }
 
-    private fun drawGeometry(s: VisualizerSettings) {
-        val spectrumLayer = s.composition.layer(LayerId.SPECTRUM)
-        val particlesLayer = s.composition.layer(LayerId.PARTICLES)
-        if (!spectrumLayer.visible && (!particlesLayer.visible || !s.particlesEnabled)) return
+    private fun drawGeometry(s: VisualizerSettings, renderSpectrum: Boolean, renderParticles: Boolean) {
+        val spectrumLayer = s.composition.layer(LayerId.SPECTRUM).at(mediaTimeMs)
+        val particlesLayer = s.composition.layer(LayerId.PARTICLES).at(mediaTimeMs)
+        if ((!renderSpectrum || !spectrumLayer.visible) &&
+            (!renderParticles || !particlesLayer.visible || !s.particlesEnabled)) return
         if (s.scene == StudioScene.CHROME_PULSE) {
-            drawChromeParticles(s)
+            // Chrome's spectral material is part of the background shader, but dust is a pass.
+            if (renderParticles) drawChromeParticles(s)
             return
         }
         geometry.clear(width, height)
+        val selected = if (renderSpectrum) spectrumLayer else particlesLayer
+        geometry.setTransform(selected.basePose(), selected.softMask)
         val centerX = width * 0.5f
         val centerY = height * 0.5f
         val unit = min(width, height).toFloat()
@@ -378,7 +395,7 @@ internal class EternoGpuRenderer(
         val thickness = max(1.3f, (2f * PI.toFloat() * baseRadius / count) * s.thickness)
         val glow = s.glowStrength
         val segments = if (s.quality == RenderQuality.ECO) 72 else 120
-        if (spectrumLayer.visible) {
+        if (renderSpectrum && spectrumLayer.visible) {
         if (s.style != SpectrumStyle.LINEAR && s.style != SpectrumStyle.MIRROR) {
             for (i in 0 until segments) {
                 val a = i * (2f * PI.toFloat() / segments)
@@ -433,7 +450,7 @@ internal class EternoGpuRenderer(
             }
         }
         } // spectrum pass
-        if (s.particlesEnabled && particlesLayer.visible) {
+        if (renderParticles && s.particlesEnabled && particlesLayer.visible) {
             val particleCount = min(s.particleCount, if (s.quality == RenderQuality.ECO) 24 else 96)
             for (i in 0 until particleCount) {
                 val seed = i * 11.317f
@@ -459,7 +476,8 @@ internal class EternoGpuRenderer(
     /** Sparse white crosses, outlines and dust. The chrome shape itself is drawn in GLSL. */
     private fun drawChromeParticles(s: VisualizerSettings) {
         geometry.clear(width, height)
-        val particleLayer = s.composition.layer(LayerId.PARTICLES)
+        val particleLayer = s.composition.layer(LayerId.PARTICLES).at(mediaTimeMs)
+        geometry.setTransform(particleLayer.basePose(), particleLayer.softMask)
         val response = CompositionAudio.sample(particleLayer, engine.bass, engine.beat)
         if (s.particlesEnabled && particleLayer.visible) {
             val n = min(s.particleCount, if (s.quality == RenderQuality.ECO) 24 else 80)
@@ -494,6 +512,67 @@ internal class EternoGpuRenderer(
                 val top = height * (.13f + (i % 3) * .19f)
                 geometry.beam(x, top, x + sin(engine.time + i) * unit * .025f,
                     top + height * .19f, 1.4f, white, .08f * particleLayer.opacity, .2f)
+            }
+        }
+        geometry.upload(buffer)
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE)
+        GLES30.glUseProgram(barsProgram)
+        GLES30.glBindVertexArray(vao)
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vbo)
+        GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, geometry.floatCount * 4, buffer, GLES30.GL_STREAM_DRAW)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, geometry.vertexCount)
+        GLES30.glBindVertexArray(0)
+        GLES30.glDisable(GLES30.GL_BLEND)
+    }
+
+    /** User-created geometry layers: GPU beams using the existing vector batch. */
+    private fun drawEffectLayer(s: VisualizerSettings, item: EffectLayer) {
+        val layer = item.config.at(mediaTimeMs)
+        if (!layer.visible || layer.opacity <= .001f) return
+        val response = CompositionAudio.sample(layer, engine.bass, engine.beat)
+        geometry.clear(width, height)
+        geometry.setTransform(layer.basePose(), layer.softMask)
+        val unit = min(width, height).toFloat()
+        val cx = width * .5f
+        val cy = height * .5f
+        val time = engine.time
+        val force = response.total.coerceIn(0f, 2f)
+        val tint = when (item.kind) {
+            EffectKind.HALO -> s.palette.top
+            EffectKind.SHAPE -> s.palette.middle
+        }
+        if (item.kind == EffectKind.HALO) {
+            // Concentric rings pulse discretely on confirmed kicks.
+            val segmentCount = if (s.quality == RenderQuality.ECO) 48 else 96
+            for (ring in 0..2) {
+                val radius = unit * (.16f + ring * .07f) * (1f + response.kick * .18f)
+                val alpha = layer.opacity * (.58f - ring * .12f)
+                for (i in 0 until segmentCount) {
+                    val a = 2.0 * PI * i / segmentCount
+                    val b = 2.0 * PI * (i+1) / segmentCount
+                    geometry.beam(cx + cos(a).toFloat() * radius, cy + sin(a).toFloat() * radius,
+                        cx + cos(b).toFloat() * radius, cy + sin(b).toFloat() * radius,
+                        1.25f + response.kick * 2f, tint, alpha, s.glowStrength)
+                }
+            }
+        } else {
+            // Flowing closed petal shape with independent rotation, scale and softness.
+            val segments = if (s.quality == RenderQuality.ECO) 64 else 112
+            for (i in 0 until segments) {
+                fun radiusAt(step: Int): Float {
+                    val a = 2.0 * PI * step / segments
+                    val modulation = sin(5.0*a + time*1.2).toFloat() * .10f +
+                        cos(3.0*a - time*.75).toFloat() * .10f
+                    return unit * .24f * (1f + modulation*(.5f + force*.6f))
+                }
+                val a = 2.0 * PI * i / segments
+                val b = 2.0 * PI * (i+1) / segments
+                val ra = radiusAt(i)
+                val rb = radiusAt(i+1)
+                geometry.beam(cx + cos(a).toFloat()*ra, cy + sin(a).toFloat()*ra,
+                    cx + cos(b).toFloat()*rb, cy + sin(b).toFloat()*rb,
+                    1.6f + response.kick*2.3f, tint, layer.opacity*.76f, s.glowStrength)
             }
         }
         geometry.upload(buffer)
@@ -639,17 +718,44 @@ private class GpuGeometry {
     private var cursor = 0
     private var w = 1f
     private var h = 1f
+    private var tx = 0f
+    private var ty = 0f
+    private var sc = 1f
+    private var cs = 1f
+    private var sn = 0f
+    private var soft = 0f
+    fun setTransform(pose: LayerPose, softMask: Float) {
+        tx = pose.x * w * .5f
+        ty = pose.y * h * .5f
+        sc = pose.scale
+        val radians = pose.rotation * .0174532925f
+        cs = cos(radians); sn = sin(radians)
+        soft = softMask.coerceIn(0f, 1f)
+    }
     val vertexCount: Int get() = cursor / 6
     val floatCount: Int get() = cursor
-    fun clear(width: Int, height: Int) { cursor = 0; w = width.toFloat(); h = height.toFloat() }
+    fun clear(width: Int, height: Int) {
+        cursor = 0; w = width.toFloat(); h = height.toFloat()
+        tx = 0f; ty = 0f; sc = 1f; cs = 1f; sn = 0f; soft = 0f
+    }
     private fun vertex(x: Float, y: Float, color: Color, alpha: Float) {
         if (cursor + 6 > values.size) return
-        values[cursor++] = x * 2f / w - 1f
-        values[cursor++] = 1f - y * 2f / h
+        val dx = (x - w * .5f) * sc
+        val dy = (y - h * .5f) * sc
+        val xx = w * .5f + dx * cs - dy * sn + tx
+        val yy = h * .5f + dx * sn + dy * cs + ty
+        val fx = if (soft <= 0f) 1f else {
+            val nx = (x - w * .5f) / (w * .5f)
+            val ny = (y - h * .5f) / (h * .5f)
+            val radius = sqrt(nx*nx + ny*ny)
+            (1f - soft * ((radius - .45f) / .6f).coerceIn(0f, 1f))
+        }
+        values[cursor++] = xx * 2f / w - 1f
+        values[cursor++] = 1f - yy * 2f / h
         values[cursor++] = color.red
         values[cursor++] = color.green
         values[cursor++] = color.blue
-        values[cursor++] = alpha
+        values[cursor++] = (alpha * fx).coerceIn(0f, 1f)
     }
     private fun quad(
         ax: Float, ay: Float, bx: Float, by: Float,
@@ -741,13 +847,22 @@ uniform vec2 uAspect;
 uniform sampler2D uLogo;
 uniform float uOpacity;
 uniform float uReactive;
+uniform vec2 uOffset;
+uniform float uScale;
+uniform float uRotation;
+uniform float uSoftMask;
 out vec4 frag;
 void main() {
     vec2 p = (vUv - .5) * uAspect / max(1., min(uAspect.x, uAspect.y));
+    p -= uOffset * .5;
+    float cs=cos(-uRotation), sn=sin(-uRotation);
+    p = mat2(cs,-sn,sn,cs)*p/max(.2,uScale);
     vec2 uv = vec2(p.x/.64+.5, .5-p.y/.32);
     if (uv.x<0. || uv.x>1. || uv.y<0. || uv.y>1.) { frag=vec4(0.); return; }
     vec4 logo = texture(uLogo, uv);
-    frag = vec4(logo.rgb * (.85 + .25*clamp(uReactive,0.,2.)), logo.a*uOpacity);
+    float edge = min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y));
+    float softness = 1. - uSoftMask + uSoftMask*smoothstep(0.,.28,edge);
+    frag = vec4(logo.rgb * (.85 + .25*clamp(uReactive,0.,2.)), logo.a*uOpacity*softness);
 }
 """
 private const val BARS_FS = """#version 300 es

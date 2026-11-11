@@ -1,40 +1,167 @@
 package com.eterno.visualizer
 
-/** 5.3 / stage 1: stable, extensible IDs. Layers render in this fixed order for now. */
+import kotlin.math.abs
+
+/** Native render passes. BACKGROUND and CAMERA remain fixed at the ends of the pipeline. */
 enum class LayerId(val label: String, val description: String) {
-    BACKGROUND("Cenário", "Fundo e material procedural"),
-    SPECTRUM("Espectro", "Anel, ondas ou barras"),
-    PARTICLES("Partículas", "Pontos, brilhos e detalhes"),
-    TITLE("Título", "Identidade no centro"),
-    CAMERA("Câmera", "Shake e movimento de impacto")
+    BACKGROUND("Cenário", "Fundo procedural"),
+    SPECTRUM("Espectro", "Barras, ondas e anéis"),
+    PARTICLES("Partículas", "Pontos e brilhos"),
+    TITLE("Título", "Texto central"),
+    CAMERA("Câmera", "Shake e impacto da cena")
 }
 
 enum class AudioRoute(val label: String) {
     NONE("Sem reação"), BASS("Grave"), KICK("Kick"), BOTH("Grave + kick")
 }
 
+enum class EffectKind(val label: String, val description: String) {
+    HALO("Halo", "Anéis luminosos com reação ao kick"),
+    SHAPE("Forma", "Geometria fluida que dança com a música")
+}
+
+/** Values are normalized to the viewport: offsets -1..1, scale and rotation in degrees. */
+data class LayerPose(
+    val x: Float = 0f, val y: Float = 0f,
+    val scale: Float = 1f, val rotation: Float = 0f,
+    val opacity: Float = 1f
+) {
+    fun sanitized() = copy(
+        x = x.coerceIn(-1f, 1f), y = y.coerceIn(-1f, 1f),
+        scale = scale.coerceIn(.2f, 3f), rotation = rotation.coerceIn(-180f, 180f),
+        opacity = opacity.coerceIn(0f, 1f)
+    )
+}
+
+data class LayerKeyframe(val timeMs: Long, val pose: LayerPose)
+
 data class LayerConfig(
     val id: LayerId,
     val visible: Boolean = true,
     val opacity: Float = 1f,
     val audioRoute: AudioRoute = AudioRoute.BOTH,
-    val reactivity: Float = 1f
+    val reactivity: Float = 1f,
+    val x: Float = 0f,
+    val y: Float = 0f,
+    val scale: Float = 1f,
+    val rotation: Float = 0f,
+    val softMask: Float = 0f,
+    val keyframes: List<LayerKeyframe> = emptyList()
 ) {
+    fun basePose() = LayerPose(x, y, scale, rotation, opacity).sanitized()
     fun sanitized(): LayerConfig = copy(
         opacity = opacity.coerceIn(0f, 1f),
-        reactivity = reactivity.coerceIn(0f, 2f)
+        reactivity = reactivity.coerceIn(0f, 2f),
+        x = x.coerceIn(-1f, 1f), y = y.coerceIn(-1f, 1f),
+        scale = scale.coerceIn(.2f, 3f), rotation = rotation.coerceIn(-180f, 180f),
+        softMask = softMask.coerceIn(0f, 1f),
+        keyframes = keyframes.filter { it.timeMs in 0..86_400_000L }
+            .sortedBy { it.timeMs }.distinctBy { it.timeMs }.take(96)
+            .map { it.copy(pose = it.pose.sanitized()) }
     )
+
+    /** Stateless interpolation: seek/export can evaluate any time in any order. */
+    fun poseAt(timeMs: Long): LayerPose {
+        val frames = keyframes
+        if (frames.isEmpty() || timeMs <= 0L) return basePose()
+        var before = LayerKeyframe(0L, basePose())
+        for (frame in frames) {
+            if (frame.timeMs > timeMs) {
+                val interval = (frame.timeMs - before.timeMs).coerceAtLeast(1L)
+                val t = ((timeMs - before.timeMs).toFloat() / interval).coerceIn(0f, 1f)
+                fun mix(a: Float, b: Float) = a + (b - a) * t
+                return LayerPose(
+                    mix(before.pose.x, frame.pose.x), mix(before.pose.y, frame.pose.y),
+                    mix(before.pose.scale, frame.pose.scale),
+                    mix(before.pose.rotation, frame.pose.rotation),
+                    mix(before.pose.opacity, frame.pose.opacity)
+                ).sanitized()
+            }
+            before = frame
+        }
+        return before.pose
+    }
+
+    fun at(timeMs: Long): LayerConfig {
+        val pose = poseAt(timeMs)
+        return copy(x = pose.x, y = pose.y, scale = pose.scale,
+            rotation = pose.rotation, opacity = pose.opacity)
+    }
+
+    fun keyframeAt(timeMs: Long): LayerConfig {
+        val time = timeMs.coerceIn(0L, 86_400_000L)
+        if (keyframes.any { it.timeMs == time }) return this
+        val frames = (keyframes + LayerKeyframe(time, poseAt(time)))
+            .sortedBy { it.timeMs }.takeLast(96)
+        return copy(keyframes = frames)
+    }
+
+    /** Update a keyframe close to playhead, otherwise update the base pose. */
+    fun editPoseNear(timeMs: Long, edit: (LayerPose) -> LayerPose): LayerConfig {
+        val index = keyframes.indexOfFirst { abs(it.timeMs - timeMs) <= 120L }
+        if (index >= 0) {
+            val mutable = keyframes.toMutableList()
+            mutable[index] = mutable[index].copy(pose = edit(mutable[index].pose).sanitized())
+            return copy(keyframes = mutable)
+        }
+        val p = edit(basePose()).sanitized()
+        return copy(x = p.x, y = p.y, scale = p.scale, rotation = p.rotation, opacity = p.opacity)
+    }
+
+    fun withoutKeyframe(timeMs: Long): LayerConfig = copy(keyframes = keyframes.filterNot { it.timeMs == timeMs })
 }
 
-/** The 5.2 presets map to five named passes; arbitrary custom layers come later. */
-data class CompositionProject(val layers: List<LayerConfig> = defaults()) {
+data class EffectLayer(
+    val key: String,
+    val kind: EffectKind,
+    val name: String = kind.label,
+    val config: LayerConfig = LayerConfig(LayerId.PARTICLES, audioRoute = AudioRoute.KICK),
+    val tint: Float = 0f
+)
+
+/** Stable IDs for old projects; custom effect passes can be ordered between base and camera. */
+data class CompositionProject(
+    val layers: List<LayerConfig> = defaults(),
+    val effects: List<EffectLayer> = emptyList(),
+    val drawOrder: List<String> = listOf("SPECTRUM", "PARTICLES", "TITLE")
+) {
     fun layer(id: LayerId): LayerConfig = layers.firstOrNull { it.id == id }
         ?: defaults().first { it.id == id }
 
-    fun withLayer(updated: LayerConfig): CompositionProject {
-        val map = LayerId.values().associateWith { layer(it) }.toMutableMap()
-        map[updated.id] = updated.sanitized()
-        return CompositionProject(LayerId.values().map { map.getValue(it) })
+    fun withLayer(updated: LayerConfig): CompositionProject = copy(
+        layers = LayerId.values().map { if (it == updated.id) updated.sanitized() else layer(it) }
+    )
+
+    fun withEffect(updated: EffectLayer) = copy(effects = effects.map { if (it.key == updated.key) updated.copy(config = updated.config.sanitized()) else it })
+
+    fun addEffect(kind: EffectKind): CompositionProject {
+        if (effects.size >= 12) return this
+        var number = 1
+        while (effects.any { it.key == "fx$number" }) number++
+        val key = "fx$number"
+        val newEffect = EffectLayer(key, kind, "${kind.label} $number", LayerConfig(
+            LayerId.PARTICLES, audioRoute = if (kind == EffectKind.HALO) AudioRoute.KICK else AudioRoute.BOTH,
+            reactivity = .75f, opacity = .65f
+        ))
+        return copy(effects = effects + newEffect, drawOrder = orderedVisualKeys() + key)
+    }
+
+    fun removeEffect(key: String) = copy(effects = effects.filterNot { it.key == key },
+        drawOrder = drawOrder.filterNot { it == key })
+
+    fun orderedVisualKeys(): List<String> {
+        val allowed = listOf("SPECTRUM", "PARTICLES", "TITLE") + effects.map { it.key }
+        return drawOrder.filter { it in allowed }.distinct() + allowed.filterNot { it in drawOrder }
+    }
+
+    /** Order in bottom-to-top drawing. Only visual passes are movable. */
+    fun shift(key: String, direction: Int): CompositionProject {
+        val order = orderedVisualKeys().toMutableList()
+        val from = order.indexOf(key)
+        val to = from + direction
+        if (from < 0 || to !in order.indices) return this
+        val temp = order[from]; order[from] = order[to]; order[to] = temp
+        return copy(drawOrder = order)
     }
 
     companion object {
@@ -48,7 +175,6 @@ data class CompositionProject(val layers: List<LayerConfig> = defaults()) {
     }
 }
 
-/** Pure calculation shared by the preview and future offline export renderer. */
 internal data class LayerAudio(val bass: Float, val kick: Float) {
     val total: Float get() = (bass * .45f + kick).coerceIn(0f, 2f)
 }

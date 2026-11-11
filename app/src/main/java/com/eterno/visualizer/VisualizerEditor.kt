@@ -40,6 +40,10 @@ internal fun VisualizerEditor(
     beatSync: BeatSyncBridge,
     beatSyncStatus: BeatSyncStatus,
     durationMs: Long,
+    positionMs: Long,
+    isPlaying: Boolean,
+    onSeekTo: (Long) -> Unit,
+    onPlayPause: () -> Unit,
     onSettingsChange: (VisualizerSettings) -> Unit,
     onBack: () -> Unit,
     onSave: () -> Boolean = { false }
@@ -48,6 +52,7 @@ internal fun VisualizerEditor(
     var fullscreen by remember { mutableStateOf(false) }
     var savedMessage by remember { mutableStateOf("") }
     var advancedMode by remember { mutableStateOf(false) }
+    var selectedLayerKey by remember { mutableStateOf("SPECTRUM") }
 
     if (fullscreen) {
         Box(Modifier.fillMaxSize().background(Ink)) {
@@ -86,7 +91,7 @@ internal fun VisualizerEditor(
                     Text("S T U D I O", fontSize = 9.sp, letterSpacing = 2.2.sp,
                         color = Accent)
                 }
-                Text("05.3 / COMPOSE", fontSize = 10.sp, color = Secondary,
+                Text("05.3 / EDITOR II", fontSize = 10.sp, color = Secondary,
                     fontWeight = FontWeight.SemiBold)
             }
 
@@ -414,49 +419,74 @@ internal fun VisualizerEditor(
                         }
                     }
                     4 -> {
-                        StudioTitle("Camadas", "Cada elemento responde à música do seu jeito")
+                        StudioTitle("Composition Engine 5.3", "Ordem, transformações e keyframes por tempo musical")
                         if (!settings.gpuPreviewEnabled) {
-                            Hint("Ative o motor GPU na aba Projeto para controlar estas camadas na prévia. O Canvas continua com o visual antigo.")
+                            Hint("Ative o motor GPU em Projeto para visualizar camadas e efeitos adicionais.")
                         }
-                        StudioLabel("COMPOSIÇÃO 5.3 · CINCO CAMADAS")
-                        LayerId.values().forEach { id ->
-                            val layer = settings.composition.layer(id)
-                            Column(
-                                Modifier.fillMaxWidth().padding(bottom = 11.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(Color(0xFF1A2230)).padding(12.dp)
-                            ) {
-                                StudioSwitch(layer.id.label, layer.id.description, layer.visible) { enabled ->
-                                    onSettingsChange(settings.copy(
-                                        composition = settings.composition.withLayer(layer.copy(visible = enabled))))
-                                }
-                                if (layer.visible && advancedMode) {
-                                    StudioLabel("ÁUDIO DESTA CAMADA")
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        AudioRoute.values().forEach { route ->
-                                            StudioTab(route.label, layer.audioRoute == route) {
-                                                onSettingsChange(settings.copy(
-                                                    composition = settings.composition.withLayer(layer.copy(audioRoute = route))))
-                                            }
-                                        }
-                                    }
-                                    StudioSlider("Resposta musical", layer.reactivity, 0f..2f,
-                                        "${(layer.reactivity * 100f).roundToInt()}%") {
-                                        onSettingsChange(settings.copy(
-                                            composition = settings.composition.withLayer(layer.copy(reactivity = it))))
-                                    }
-                                    StudioSlider("Opacidade", layer.opacity, 0f..1f,
-                                        percent(layer.opacity)) {
-                                        onSettingsChange(settings.copy(
-                                            composition = settings.composition.withLayer(layer.copy(opacity = it))))
+                        if (advancedMode) {
+                            StudioLabel("LINHA DO TEMPO · KEYFRAMES")
+                            StudioTab(if (isPlaying) "⏸ Pausar música" else "▶ Reproduzir música", false) {
+                                onPlayPause()
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            val safeDuration = durationMs.coerceAtLeast(1000L)
+                            StudioSlider("Posição", positionMs.toFloat().coerceIn(0f,safeDuration.toFloat()),
+                                0f..safeDuration.toFloat(), "${positionMs/1000}s / ${safeDuration/1000}s") {
+                                onSeekTo(it.toLong())
+                            }
+                            Hint("Mova a música para o instante desejado, ajuste a camada e toque em 'Marcar quadro'. "+
+                                "Os quadros intermediários são interpolados automaticamente.")
+                        }
+                        StudioLabel("COMPOSIÇÃO · DE BAIXO PARA CIMA")
+                        val project = settings.composition
+                        val keys = listOf("BACKGROUND") + project.orderedVisualKeys() + "CAMERA"
+                        keys.forEach { key ->
+                            val effect = project.effects.firstOrNull { it.key == key }
+                            val core = if (effect == null) runCatching { LayerId.valueOf(key) }.getOrNull() else null
+                            if (core != null || effect != null) {
+                                val layer = effect?.config ?: project.layer(core!!)
+                                val title = effect?.name ?: core!!.label
+                                val subtitle = effect?.kind?.description ?: core!!.description
+                                val isMovable = key != "BACKGROUND" && key != "CAMERA"
+                                val order = project.orderedVisualKeys()
+                                StudioLayerCard(
+                                    title = title, subtitle = subtitle, layer = layer,
+                                    selected = key == selectedLayerKey, advanced = advancedMode,
+                                    movable = isMovable,
+                                    canMoveDown = isMovable && order.indexOf(key) > 0,
+                                    canMoveUp = isMovable && order.indexOf(key) < order.lastIndex,
+                                    removable = effect != null,
+                                    positionMs = positionMs,
+                                    onSelect = { selectedLayerKey = key },
+                                    onChange = { updated ->
+                                        val changed = if (effect != null) project.withEffect(effect.copy(config = updated))
+                                            else project.withLayer(updated)
+                                        onSettingsChange(settings.copy(composition = changed))
+                                    },
+                                    onMove = { delta -> onSettingsChange(settings.copy(composition = project.shift(key,delta))) },
+                                    onRemove = { onSettingsChange(settings.copy(composition = project.removeEffect(key))) },
+                                    onJump = onSeekTo
+                                )
+                            }
+                        }
+                        if (advancedMode) {
+                            StudioLabel("ADICIONAR CAMADA")
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                EffectKind.values().forEach { kind ->
+                                    StudioTab("+ ${kind.label}", false) {
+                                        val updated = project.addEffect(kind)
+                                        onSettingsChange(settings.copy(composition = updated))
+                                        selectedLayerKey = updated.effects.lastOrNull()?.key ?: selectedLayerKey
                                     }
                                 }
                             }
+                            Hint("Cenário e câmera ficam nas extremidades por serem passes especiais. " +
+                                "As camadas visuais podem ser reordenadas; no Chrome Pulse, o anel interno ainda é parte do material do fundo.")
+                        } else {
+                            Hint("Toque em uma camada para selecioná-la. Ative Avançado para ajustar transformações, " +
+                                "adicionar efeitos e animar por keyframes.")
                         }
-                        Hint("Primeira etapa: camadas de renderização fixas, cada uma com visibilidade e resposta independente. Reordenar, importar imagens e keyframes chegam nas próximas etapas.")
                     }
                     else -> {
                         StudioTitle("Seu projeto", "Comece com uma base. Depois faça do seu jeito.")
@@ -495,7 +525,8 @@ internal fun VisualizerEditor(
                                         beatSyncSensitivity = settings.beatSyncSensitivity,
                                         beatSyncStrictness = settings.beatSyncStrictness,
                                         centerText = settings.centerText,
-                                        centerTextEnabled = settings.centerTextEnabled
+                                        centerTextEnabled = settings.centerTextEnabled,
+                                        composition = settings.composition
                                     )) },
                                 shape = RoundedCornerShape(12.dp),
                                 color = Color(0xFF1B2330), border = BorderStroke(1.dp, Line)
@@ -602,6 +633,110 @@ internal fun VisualizerEditor(
                 }
                 Spacer(Modifier.height(18.dp))
             }
+        }
+    }
+}
+
+@Composable
+private fun StudioLayerCard(
+    title: String,
+    subtitle: String,
+    layer: LayerConfig,
+    selected: Boolean,
+    advanced: Boolean,
+    movable: Boolean,
+    canMoveDown: Boolean,
+    canMoveUp: Boolean,
+    removable: Boolean,
+    positionMs: Long,
+    onSelect: () -> Unit,
+    onChange: (LayerConfig) -> Unit,
+    onMove: (Int) -> Unit,
+    onRemove: () -> Unit,
+    onJump: (Long) -> Unit
+) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)
+        .clip(RoundedCornerShape(12.dp))
+        .background(if (selected && advanced) Color(0xFF26233E) else Color(0xFF1A2230))
+        .padding(12.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).clickable { onSelect() }) {
+                Text(title, color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(subtitle, color = Secondary, fontSize = 10.sp)
+            }
+            Switch(checked = layer.visible, onCheckedChange = { onChange(layer.copy(visible = it)) },
+                colors = SwitchDefaults.colors(checkedTrackColor = Accent, checkedThumbColor = Ink))
+        }
+        if (advanced && selected) {
+            Spacer(Modifier.height(8.dp))
+            if (movable) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { onMove(-1) }, enabled = canMoveDown) { Text("↓ Abaixo", color = Accent) }
+                    TextButton(onClick = { onMove(1) }, enabled = canMoveUp) { Text("↑ Acima", color = Accent) }
+                    if (removable) TextButton(onClick = onRemove) { Text("Excluir", color = Color(0xFFFF9292)) }
+                }
+            }
+            StudioLabel("REAGIR À MÚSICA")
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                AudioRoute.values().forEach { route ->
+                    StudioTab(route.label, layer.audioRoute == route) {
+                        onChange(layer.copy(audioRoute = route))
+                    }
+                }
+            }
+            StudioSlider("Reatividade", layer.reactivity, 0f..2f,
+                "${(layer.reactivity * 100).roundToInt()}%") { onChange(layer.copy(reactivity = it)) }
+            val isKeyframe = layer.keyframes.any { kotlin.math.abs(it.timeMs-positionMs) <= 120L }
+            val pose = if (isKeyframe) layer.poseAt(positionMs) else layer.basePose()
+            fun editPose(transform: (LayerPose)->LayerPose) { onChange(layer.editPoseNear(positionMs,transform)) }
+            StudioSlider("Opacidade", pose.opacity, 0f..1f, percent(pose.opacity)) { value ->
+                editPose { it.copy(opacity = value) }
+            }
+            if (movable) {
+                StudioLabel("TRANSFORMAÇÃO")
+                StudioSlider("Horizontal", pose.x, -1f..1f, "${(pose.x*100).roundToInt()}%") { value ->
+                    editPose { it.copy(x = value) }
+                }
+                StudioSlider("Vertical", pose.y, -1f..1f, "${(pose.y*100).roundToInt()}%") { value ->
+                    editPose { it.copy(y = value) }
+                }
+                StudioSlider("Escala", pose.scale, .2f..3f, "${(pose.scale*100).roundToInt()}%") { value ->
+                    editPose { it.copy(scale = value) }
+                }
+                StudioSlider("Rotação", pose.rotation, -180f..180f, "${pose.rotation.roundToInt()}°") { value ->
+                    editPose { it.copy(rotation = value) }
+                }
+                StudioSlider("Máscara suave", layer.softMask, 0f..1f, percent(layer.softMask)) {
+                    onChange(layer.copy(softMask = it))
+                }
+                StudioLabel("KEYFRAMES")
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { onChange(layer.keyframeAt(positionMs)) }) {
+                        Text(if (isKeyframe) "Atualizar quadro" else "+ Marcar quadro", color = Accent)
+                    }
+                }
+                if (layer.keyframes.isNotEmpty()) {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        layer.keyframes.forEach { key ->
+                            TextButton(onClick = { onJump(key.timeMs) }) {
+                                Text("${"%.2f".format(java.util.Locale.US,key.timeMs/1000.0)}s",
+                                    color = if (kotlin.math.abs(key.timeMs-positionMs) <= 120L) Accent else TextColor)
+                            }
+                        }
+                    }
+                    if (isKeyframe) {
+                        val found = layer.keyframes.firstOrNull { kotlin.math.abs(it.timeMs - positionMs) <= 120L }
+                        if (found != null) TextButton(onClick = { onChange(layer.withoutKeyframe(found.timeMs)) }) {
+                            Text("Remover quadro neste instante", color = Color(0xFFFF9292))
+                        }
+                    }
+                }
+            }
+        } else if (advanced) {
+            Text("Toque para editar", color = Accent, fontSize = 10.sp,
+                modifier = Modifier.clickable(onClick = onSelect).padding(top = 6.dp))
         }
     }
 }

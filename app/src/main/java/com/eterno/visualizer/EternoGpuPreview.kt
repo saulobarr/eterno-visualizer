@@ -125,6 +125,7 @@ internal class EternoGpuRenderer(
     private var logoTexture = 0
     private var cachedLogoTitle = ""
     private var barsProgram = 0
+    private var titleProgram = 0
     private var blurProgram = 0
     private var compositeProgram = 0
     private var vbo = 0
@@ -150,6 +151,7 @@ internal class EternoGpuRenderer(
         logoTexture = createChromeLogo(settings.centerText)
         cachedLogoTitle = settings.centerText
         barsProgram = link(BARS_VS, BARS_FS)
+        titleProgram = link(FULLSCREEN_VS, TITLE_FS)
         blurProgram = link(FULLSCREEN_VS, BLUR_FS)
         compositeProgram = link(FULLSCREEN_VS, COMPOSITE_FS)
         val ids = IntArray(1)
@@ -214,8 +216,14 @@ internal class EternoGpuRenderer(
             GLES30.glViewport(0, 0, width, height)
         }
         GLES30.glDisable(GLES30.GL_BLEND)
-        drawBackground(s)
+        if (s.composition.layer(LayerId.BACKGROUND).visible) {
+            drawBackground(s)
+        } else {
+            GLES30.glClearColor(0.004f, 0.005f, 0.011f, 1f)
+            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+        }
         drawGeometry(s)
+        drawTitle(s)
         if (target != null) {
             val a = bloomA
             val b = bloomB
@@ -234,21 +242,24 @@ internal class EternoGpuRenderer(
             uniform1f(compositeProgram, "uBloomStrength", if (b != null) s.glowStrength * 0.9f else 0f)
             uniform1f(compositeProgram, "uChromatic", s.chromaticStrength)
             uniform1f(compositeProgram, "uVignette", s.vignetteStrength)
-            uniform1f(compositeProgram, "uFlash", engine.beat * s.flashStrength * 0.09f)
+            val cameraLayer = s.composition.layer(LayerId.CAMERA)
+            val cameraRoute = CompositionAudio.sample(cameraLayer, engine.bass, engine.beat)
+            uniform1f(compositeProgram, "uFlash", cameraRoute.total * s.flashStrength * 0.09f)
             uniform2f(compositeProgram, "uPixel", 1f / width, 1f / height)
             // Screen-space impact: affects the background, chrome emblem and particles together.
             // CLASSIC preserves the original spectrum-only shake for existing projects.
             // Phase of the camera motion resets at each detected kick.
             // The previous implementation used global time, making kicks look random.
             val impact = engine.beat.coerceIn(0f, 1f)
-            val wholeScene = s.shakeMode != ShakeMode.CLASSIC
-            val kickImpulse = if (engine.kickAgeMs >= 0f)
+            val wholeScene = cameraLayer.visible && s.shakeMode != ShakeMode.CLASSIC
+            val rawKick = if (engine.kickAgeMs >= 0f)
                 (engine.kickConfidence * s.beatSyncImpact).coerceIn(0f, 1f)
                 else impact
+            val kickImpulse = CompositionAudio.sample(cameraLayer, engine.bass, rawKick).total
             val camera = if (wholeScene) {
                 KickCamera.evaluate(
                     ageMs = if (engine.kickAgeMs >= 0f) engine.kickAgeMs else (engine.time * 1000f) % 250f,
-                    impulse = kickImpulse, strength = s.shakeStrength,
+                    impulse = kickImpulse, strength = s.shakeStrength * cameraLayer.opacity,
                     frequencyHz = s.shakeFrequency, decayMs = s.shakeDecayMs,
                     rotate = s.shakeRotation,
                     chaos = s.shakeMode == ShakeMode.CHAOS
@@ -270,6 +281,8 @@ internal class EternoGpuRenderer(
     private fun drawBackground(s: VisualizerSettings) {
         val chrome = s.scene == StudioScene.CHROME_PULSE
         val elements = s.scene != StudioScene.CLASSIC && !chrome
+        val backgroundLayer = s.composition.layer(LayerId.BACKGROUND)
+        val response = CompositionAudio.sample(backgroundLayer, engine.bass, engine.beat)
         val program = when {
             chrome -> chromeProgram
             elements -> elementsProgram
@@ -277,21 +290,27 @@ internal class EternoGpuRenderer(
         }
         GLES30.glUseProgram(program)
         uniform1f(program, "uTime", engine.time * s.sceneSpeed)
-        uniform1f(program, "uBass", engine.bass * s.bassStrength)
+        uniform1f(program, "uBass", response.bass * s.bassStrength)
+        uniform1f(program, "uLayerOpacity", backgroundLayer.opacity)
         uniform2f(program, "uAspect", width.toFloat(), height.toFloat())
         val color = s.palette.middle
         uniform3f(program, "uAccent", color.red, color.green, color.blue)
         if (chrome) {
-            uniform1f(program, "uKick", engine.beat)
+            val spectrumLayer = s.composition.layer(LayerId.SPECTRUM)
+            val spectrumResponse = CompositionAudio.sample(spectrumLayer, engine.bass, engine.beat)
+            uniform1f(program, "uSpectrumBass", spectrumResponse.bass)
+            uniform1f(program, "uSpectrumKick", spectrumResponse.kick)
+            uniform1f(program, "uSpectrumOpacity", if (spectrumLayer.visible) spectrumLayer.opacity else 0f)
+            uniform1f(program, "uKick", response.kick)
             texture(2, logoTexture)
             uniform1i(program, "uLogo", 2)
-            uniform1f(program, "uShowLogo", if (s.centerTextEnabled) 1f else 0f)
+            uniform1f(program, "uShowLogo", 0f) // Title is a separate composition pass now.
         } else if (elements) {
-            uniform1f(program, "uKick", engine.beat)
+            uniform1f(program, "uKick", response.kick)
             uniform1f(program, "uFluid", s.fluidStrength)
             texture(2, logoTexture)
             uniform1i(program, "uLogo", 2)
-            uniform1f(program, "uShowLogo", if (s.centerTextEnabled) 1f else 0f)
+            uniform1f(program, "uShowLogo", 0f) // Title is a separate composition pass now.
             uniform1f(program, "uDetail", if (s.quality == RenderQuality.ECO) .60f else 1f)
             uniform1i(program, "uMode", when (s.scene) {
                 StudioScene.FLAME_REACTOR -> 0
@@ -304,7 +323,27 @@ internal class EternoGpuRenderer(
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
     }
 
+    /** Independent title pass: can be hidden or adjusted without hiding the scene. */
+    private fun drawTitle(s: VisualizerSettings) {
+        val layer = s.composition.layer(LayerId.TITLE)
+        if (!layer.visible || !s.centerTextEnabled || s.scene == StudioScene.CLASSIC) return
+        val response = CompositionAudio.sample(layer, engine.bass, engine.beat)
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        GLES30.glUseProgram(titleProgram)
+        texture(2, logoTexture)
+        uniform1i(titleProgram, "uLogo", 2)
+        uniform2f(titleProgram, "uAspect", width.toFloat(), height.toFloat())
+        uniform1f(titleProgram, "uOpacity", layer.opacity)
+        uniform1f(titleProgram, "uReactive", response.total)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        GLES30.glDisable(GLES30.GL_BLEND)
+    }
+
     private fun drawGeometry(s: VisualizerSettings) {
+        val spectrumLayer = s.composition.layer(LayerId.SPECTRUM)
+        val particlesLayer = s.composition.layer(LayerId.PARTICLES)
+        if (!spectrumLayer.visible && (!particlesLayer.visible || !s.particlesEnabled)) return
         if (s.scene == StudioScene.CHROME_PULSE) {
             drawChromeParticles(s)
             return
@@ -313,10 +352,13 @@ internal class EternoGpuRenderer(
         val centerX = width * 0.5f
         val centerY = height * 0.5f
         val unit = min(width, height).toFloat()
-        val pulse = (engine.bass * s.bassStrength).coerceIn(0f, 1f)
-        // Kick controls impact independently of the continuous bass-energy slider.
-        val impact = engine.beat.coerceIn(0f, 1f)
-        val shake = if (s.shakeMode == ShakeMode.CLASSIC) unit * 0.014f * s.shakeStrength * impact else 0f
+        val spectrumAudio = CompositionAudio.sample(spectrumLayer, engine.bass, engine.beat)
+        val particleAudio = CompositionAudio.sample(particlesLayer, engine.bass, engine.beat)
+        val pulse = spectrumAudio.total.coerceIn(0f, 1f)
+        val impact = spectrumAudio.kick.coerceIn(0f, 1f)
+        val shake = if (s.shakeMode == ShakeMode.CLASSIC &&
+            s.composition.layer(LayerId.CAMERA).visible) unit * 0.014f * s.shakeStrength *
+            CompositionAudio.sample(s.composition.layer(LayerId.CAMERA), engine.bass, engine.beat).total else 0f
         val phase = if (engine.kickAgeMs >= 0f) engine.kickAgeMs * .001f else engine.time
         val cx = centerX + sin(phase * s.shakeFrequency * 6.28318f) * shake
         val cy = centerY + cos(phase * s.shakeFrequency * 6.28318f) * shake * 0.7f
@@ -326,7 +368,8 @@ internal class EternoGpuRenderer(
             RenderQuality.BALANCED -> 112
             RenderQuality.HIGH -> 192
         }).coerceAtLeast(16)
-        val sceneOpacity = if (s.scene == StudioScene.CLASSIC) 1f else .55f
+        val sceneOpacity = (if (s.scene == StudioScene.CLASSIC) 1f else .55f) * spectrumLayer.opacity
+        val spectrumBoost = (1f + spectrumAudio.total * .8f).coerceIn(1f, 2.6f)
         val colorA = s.palette.top
         val colorB = s.palette.middle
         val colorC = s.palette.bottom
@@ -335,6 +378,7 @@ internal class EternoGpuRenderer(
         val thickness = max(1.3f, (2f * PI.toFloat() * baseRadius / count) * s.thickness)
         val glow = s.glowStrength
         val segments = if (s.quality == RenderQuality.ECO) 72 else 120
+        if (spectrumLayer.visible) {
         if (s.style != SpectrumStyle.LINEAR && s.style != SpectrumStyle.MIRROR) {
             for (i in 0 until segments) {
                 val a = i * (2f * PI.toFloat() / segments)
@@ -354,7 +398,7 @@ internal class EternoGpuRenderer(
                 } else i
                 val v = engine.level((source.toFloat() / count * (count - 1)).toInt().coerceIn(0, count - 1))
                 val x = (i + .5f) * width / count
-                val half = (0.015f + v * v * .985f) * height * .39f * zoom
+                val half = (0.015f + v * v * .985f) * height * .39f * zoom * spectrumBoost
                 geometry.beam(x, cy - half, x, cy + half,
                     max(1f, width.toFloat() / count * s.thickness), color, .9f * sceneOpacity, glow)
                 continue
@@ -362,7 +406,7 @@ internal class EternoGpuRenderer(
             val angle = (2f * PI.toFloat() * fraction) - PI.toFloat() / 2f
             val dx = cos(angle)
             val dy = sin(angle)
-            val reach = 3f + level * level * reachMax * .95f
+            val reach = 3f + level * level * reachMax * .95f * spectrumBoost
             when (s.style) {
                 SpectrumStyle.WAVE -> {
                     val next = (i + 1) % count
@@ -388,14 +432,16 @@ internal class EternoGpuRenderer(
                 }
             }
         }
-        if (s.particlesEnabled) {
+        } // spectrum pass
+        if (s.particlesEnabled && particlesLayer.visible) {
             val particleCount = min(s.particleCount, if (s.quality == RenderQuality.ECO) 24 else 96)
             for (i in 0 until particleCount) {
                 val seed = i * 11.317f
                 val x = ((sin(seed * 2.1f) * 0.5f + .5f) * width + sin(engine.time * .37f + seed) * unit * .03f)
                 val y = ((cos(seed * 1.7f) * .5f + .5f) * height - engine.time * (7f + i % 7) % height + height) % height
-                val alpha = (.20f + .20f * sin(engine.time + seed)).coerceIn(.04f, .42f)
-                geometry.dot(x, y, 1.0f + i % 3, colorB, alpha, glow * .25f)
+                val alpha = (.20f + .20f * sin(engine.time + seed)).coerceIn(.04f, .42f) *
+                    particlesLayer.opacity * (1f + .4f * particleAudio.total)
+                geometry.dot(x, y, 1.0f + i % 3, colorB, alpha.coerceIn(0f,1f), glow * .25f)
             }
         }
         geometry.upload(buffer)
@@ -413,7 +459,9 @@ internal class EternoGpuRenderer(
     /** Sparse white crosses, outlines and dust. The chrome shape itself is drawn in GLSL. */
     private fun drawChromeParticles(s: VisualizerSettings) {
         geometry.clear(width, height)
-        if (s.particlesEnabled) {
+        val particleLayer = s.composition.layer(LayerId.PARTICLES)
+        val response = CompositionAudio.sample(particleLayer, engine.bass, engine.beat)
+        if (s.particlesEnabled && particleLayer.visible) {
             val n = min(s.particleCount, if (s.quality == RenderQuality.ECO) 24 else 80)
             val white = Color.White
             val unit = min(width, height).toFloat()
@@ -422,7 +470,8 @@ internal class EternoGpuRenderer(
                 val x = (sin(seed * 2.11f) * .5f + .5f) * width
                 val y = ((cos(seed * 1.71f) * .5f + .5f) * height -
                     engine.time * (5f + i % 5) + height * 10f) % height
-                val alpha = (.14f + .13f * sin(seed + engine.time * .9f)).coerceIn(.04f, .34f)
+                val alpha = (.14f + .13f * sin(seed + engine.time * .9f)).coerceIn(.04f, .34f) *
+                    particleLayer.opacity * (1f + .5f * response.total)
                 val size = 1.4f + i % 4
                 when (i % 11) {
                     0, 1 -> {
@@ -444,7 +493,7 @@ internal class EternoGpuRenderer(
                 val x = width * (.08f + i * .27f) + sin(engine.time * .4f + i) * unit * .06f
                 val top = height * (.13f + (i % 3) * .19f)
                 geometry.beam(x, top, x + sin(engine.time + i) * unit * .025f,
-                    top + height * .19f, 1.4f, white, .08f, .2f)
+                    top + height * .19f, 1.4f, white, .08f * particleLayer.opacity, .2f)
             }
         }
         geometry.upload(buffer)
@@ -685,6 +734,22 @@ layout(location=1) in vec4 aColor;
 out vec4 vColor;
 void main() { vColor = aColor; gl_Position = vec4(aPosition, 0.0, 1.0); }
 """
+private const val TITLE_FS = """#version 300 es
+precision mediump float;
+in vec2 vUv;
+uniform vec2 uAspect;
+uniform sampler2D uLogo;
+uniform float uOpacity;
+uniform float uReactive;
+out vec4 frag;
+void main() {
+    vec2 p = (vUv - .5) * uAspect / max(1., min(uAspect.x, uAspect.y));
+    vec2 uv = vec2(p.x/.64+.5, .5-p.y/.32);
+    if (uv.x<0. || uv.x>1. || uv.y<0. || uv.y>1.) { frag=vec4(0.); return; }
+    vec4 logo = texture(uLogo, uv);
+    frag = vec4(logo.rgb * (.85 + .25*clamp(uReactive,0.,2.)), logo.a*uOpacity);
+}
+"""
 private const val BARS_FS = """#version 300 es
 precision mediump float;
 in vec4 vColor;
@@ -698,6 +763,7 @@ uniform vec3 uAccent;
 uniform vec2 uAspect;
 uniform float uTime;
 uniform float uBass;
+uniform float uLayerOpacity;
 out vec4 frag;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
 void main() {
@@ -712,7 +778,7 @@ void main() {
     float twinkle = 0.5 + 0.5*sin(uTime*0.9 + hash(floor(vUv*280.0))*6.28);
     bg += vec3(star * twinkle * 0.18);
     bg += (hash(vUv * 900.0 + fract(uTime*0.1)) - 0.5) * 0.009;
-    frag = vec4(bg,1.0);
+    frag = vec4(bg * uLayerOpacity,1.0);
 }
 """
 private const val BLUR_FS = """#version 300 es
@@ -782,6 +848,10 @@ uniform vec2 uAspect;
 uniform float uTime;
 uniform float uBass;
 uniform float uKick;
+uniform float uSpectrumBass;
+uniform float uSpectrumKick;
+uniform float uSpectrumOpacity;
+uniform float uLayerOpacity;
 uniform sampler2D uLogo;
 uniform float uShowLogo;
 out vec4 frag;
@@ -816,13 +886,13 @@ void main() {
     float wobble = 0.055*sin(5.0*a + t*1.35) * sin(3.0*a - t*.84);
     wobble += 0.022*sin(11.0*a - t*2.3);
     wobble += 0.013*sin(17.0*a + t*1.9);
-    float radius = 0.275 + wobble + uBass * 0.019 + uKick * 0.075 * sin(4.0*a+t*5.0);
+    float radius = 0.275 + wobble + uSpectrumBass * 0.019 + uSpectrumKick * 0.075 * sin(4.0*a+t*5.0);
     float d = abs(r - radius);
     float chrome = exp(-pow(d / 0.009, 2.0));
     float edge = exp(-pow((d - 0.014) / 0.0045, 2.0));
     float steel = 0.48 + 0.52 * sin(a*9.0 + t*1.8 + r*55.0);
-    col += vec3(chrome * (0.46 + steel * 0.47) + edge * (0.12 + steel*.13));
-    col += vec3(exp(-d * 37.0) * (0.025 + 0.09*uKick));
+    col += vec3(chrome * (0.46 + steel * 0.47) + edge * (0.12 + steel*.13)) * uSpectrumOpacity;
+    col += vec3(exp(-d * 37.0) * (0.025 + 0.09*uSpectrumKick)) * uSpectrumOpacity;
     // Soft liquid filaments on the sides, with high-contrast metallic reflections.
     float xWarp = p.x + 0.09*sin(p.y*5.8+t*.8) + 0.035*sin(p.y*16.0-t*1.7);
     float side = abs(abs(xWarp) - (0.42 + 0.035*sin(p.y*4.0-t*.55)));
@@ -846,7 +916,7 @@ void main() {
         col = mix(col, vec3(logo.rgb) * (0.75 + .20*uKick), logo.a*uShowLogo);
     }
     col += vec3(uKick * .065 * exp(-pow((r-.32)/.13,2.0)));
-    frag = vec4(max(col, vec3(0.0)), 1.0);
+    frag = vec4(max(col, vec3(0.0)) * uLayerOpacity, 1.0);
 }
 """
 
@@ -858,6 +928,7 @@ uniform vec2 uAspect;
 uniform float uTime;
 uniform float uBass;
 uniform float uKick;
+uniform float uLayerOpacity;
 uniform float uFluid;
 uniform float uDetail;
 uniform vec3 uAccent;
@@ -959,6 +1030,6 @@ void main() {
         vec4 title=texture(uLogo,labelUv);
         col=mix(col,vec3(title.rgb)*(.62+.23*kick),title.a*.75);
     }
-    frag=vec4(max(col,vec3(0.)),1.);
+    frag=vec4(max(col,vec3(0.))*uLayerOpacity,1.);
 }
 """

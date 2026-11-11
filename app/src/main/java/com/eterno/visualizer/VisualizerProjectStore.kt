@@ -1,6 +1,7 @@
 package com.eterno.visualizer
 
 import android.content.Context
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** Salva somente o visual (configurações), não a música ou os assets. */
@@ -8,9 +9,28 @@ internal object VisualizerProjectStore {
     private const val PREFS = "eterno_projects_v1"
     private const val KEY = "active_visual"
 
+    private fun readComposition(entries: JSONArray?): CompositionProject {
+        var project = CompositionProject()
+        if (entries == null) return project
+        for (index in 0 until entries.length()) {
+            val obj = entries.optJSONObject(index) ?: continue
+            val id = runCatching { enumValueOf<LayerId>(obj.optString("id")) }.getOrNull() ?: continue
+            val fallback = project.layer(id)
+            val route = runCatching { enumValueOf<AudioRoute>(obj.optString("audio")) }
+                .getOrDefault(fallback.audioRoute)
+            project = project.withLayer(fallback.copy(
+                visible = obj.optBoolean("visible", fallback.visible),
+                opacity = obj.optDouble("opacity", fallback.opacity.toDouble()).toFloat(),
+                audioRoute = route,
+                reactivity = obj.optDouble("reactivity", fallback.reactivity.toDouble()).toFloat()
+            ))
+        }
+        return project
+    }
+
     fun save(context: Context, s: VisualizerSettings): Boolean = runCatching {
         val json = JSONObject().apply {
-            put("version", 1)
+            put("version", 2)
             put("barCount", s.barCount)
             put("sensitivity", s.sensitivity.toDouble())
             put("palette", s.palette.name)
@@ -47,6 +67,19 @@ internal object VisualizerProjectStore {
             put("beatSyncStrictness", s.beatSyncStrictness.toDouble())
             put("centerText", s.centerText)
             put("centerTextEnabled", s.centerTextEnabled)
+            put("exportSize", s.exportSize.name)
+            put("exportFps", s.exportFps)
+            put("layers", JSONArray().apply {
+                s.composition.layers.forEach { layer ->
+                    put(JSONObject().apply {
+                        put("id", layer.id.name)
+                        put("visible", layer.visible)
+                        put("opacity", layer.opacity.toDouble())
+                        put("audio", layer.audioRoute.name)
+                        put("reactivity", layer.reactivity.toDouble())
+                    })
+                }
+            })
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putString(KEY, json.toString()).commit()
@@ -95,7 +128,11 @@ internal object VisualizerProjectStore {
                 shakeRotation = number("shakeRotation", d.shakeRotation).coerceIn(0f, 1f),
                 beatSyncStrictness = number("beatSyncStrictness", d.beatSyncStrictness).coerceIn(0f, 1f),
                 centerText = json.optString("centerText", d.centerText).take(24),
-                centerTextEnabled = json.optBoolean("centerTextEnabled", d.centerTextEnabled)
+                centerTextEnabled = json.optBoolean("centerTextEnabled", d.centerTextEnabled),
+                exportSize = runCatching { enumValueOf<ExportSize>(json.optString("exportSize")) }
+                    .getOrDefault(d.exportSize),
+                exportFps = json.optInt("exportFps", d.exportFps).let { if (it in listOf(24,30,60)) it else 30 },
+                composition = readComposition(json.optJSONArray("layers"))
             )
         }.getOrElse { VisualizerSettings() }
     }

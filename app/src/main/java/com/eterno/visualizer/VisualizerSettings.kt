@@ -38,7 +38,10 @@ data class VisualizerSettings(
     val shakeRotation: Float = .55f,
     val beatSyncStrictness: Float = .70f,
     val centerText: String = "ETERNO",
-    val centerTextEnabled: Boolean = true
+    val centerTextEnabled: Boolean = true,
+    val composition: CompositionProject = CompositionProject(),
+    val exportSize: ExportSize = ExportSize.PORTRAIT_1080,
+    val exportFps: Int = 30
 )
 
 enum class ShakeMode(val label: String, val subtitle: String) {

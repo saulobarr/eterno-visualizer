@@ -183,7 +183,7 @@ fun EternoApp() {
         when (currentScreen) {
             "editor" -> VisualizerEditor(
                 levelsFlow = audioLevels, settings = settings, musicName = musicName,
-                beatSync = beatSyncSession.bridge, beatSyncStatus = beatSyncStatus,
+                beatSync = beatSyncSession.bridge, beatSyncStatus = beatSyncStatus, durationMs = duration,
                 onSettingsChange = { settings = it },
                 onBack = { currentScreen = "player" },
                 onSave = { VisualizerProjectStore.save(context, settings) }

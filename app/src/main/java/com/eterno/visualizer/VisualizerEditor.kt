@@ -39,6 +39,7 @@ internal fun VisualizerEditor(
     musicName: String,
     beatSync: BeatSyncBridge,
     beatSyncStatus: BeatSyncStatus,
+    durationMs: Long,
     onSettingsChange: (VisualizerSettings) -> Unit,
     onBack: () -> Unit,
     onSave: () -> Boolean = { false }
@@ -85,7 +86,7 @@ internal fun VisualizerEditor(
                     Text("S T U D I O", fontSize = 9.sp, letterSpacing = 2.2.sp,
                         color = Accent)
                 }
-                Text("05.2 / CREATIVE", fontSize = 10.sp, color = Secondary,
+                Text("05.3 / COMPOSE", fontSize = 10.sp, color = Secondary,
                     fontWeight = FontWeight.SemiBold)
             }
 
@@ -159,7 +160,7 @@ internal fun VisualizerEditor(
                     .padding(bottom = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                listOf("Forma", "Dinâmica", "FX", "Cores", "Projeto")
+                listOf("Forma", "Dinâmica", "FX", "Cores", "Camadas", "Projeto")
                     .forEachIndexed { index, name ->
                         StudioTab(name, selectedTab == index) { selectedTab = index }
                     }
@@ -412,6 +413,51 @@ internal fun VisualizerEditor(
                             }
                         }
                     }
+                    4 -> {
+                        StudioTitle("Camadas", "Cada elemento responde à música do seu jeito")
+                        if (!settings.gpuPreviewEnabled) {
+                            Hint("Ative o motor GPU na aba Projeto para controlar estas camadas na prévia. O Canvas continua com o visual antigo.")
+                        }
+                        StudioLabel("COMPOSIÇÃO 5.3 · CINCO CAMADAS")
+                        LayerId.values().forEach { id ->
+                            val layer = settings.composition.layer(id)
+                            Column(
+                                Modifier.fillMaxWidth().padding(bottom = 11.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Color(0xFF1A2230)).padding(12.dp)
+                            ) {
+                                StudioSwitch(layer.id.label, layer.id.description, layer.visible) { enabled ->
+                                    onSettingsChange(settings.copy(
+                                        composition = settings.composition.withLayer(layer.copy(visible = enabled))))
+                                }
+                                if (layer.visible && advancedMode) {
+                                    StudioLabel("ÁUDIO DESTA CAMADA")
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        AudioRoute.values().forEach { route ->
+                                            StudioTab(route.label, layer.audioRoute == route) {
+                                                onSettingsChange(settings.copy(
+                                                    composition = settings.composition.withLayer(layer.copy(audioRoute = route))))
+                                            }
+                                        }
+                                    }
+                                    StudioSlider("Resposta musical", layer.reactivity, 0f..2f,
+                                        "${(layer.reactivity * 100f).roundToInt()}%") {
+                                        onSettingsChange(settings.copy(
+                                            composition = settings.composition.withLayer(layer.copy(reactivity = it))))
+                                    }
+                                    StudioSlider("Opacidade", layer.opacity, 0f..1f,
+                                        percent(layer.opacity)) {
+                                        onSettingsChange(settings.copy(
+                                            composition = settings.composition.withLayer(layer.copy(opacity = it))))
+                                    }
+                                }
+                            }
+                        }
+                        Hint("Primeira etapa: camadas de renderização fixas, cada uma com visibilidade e resposta independente. Reordenar, importar imagens e keyframes chegam nas próximas etapas.")
+                    }
                     else -> {
                         StudioTitle("Seu projeto", "Comece com uma base. Depois faça do seu jeito.")
                         StudioLabel("SUA IDENTIDADE")
@@ -530,7 +576,28 @@ internal fun VisualizerEditor(
                             Text(savedMessage, modifier = Modifier.padding(top = 8.dp),
                                 color = Accent, fontSize = 11.sp)
                         }
-                        Hint("5.2: novas cenas e efeitos em tempo real. O app ainda não exporta MP4, não importa .viz diretamente e não possui editor completo de camadas/keyframes.")
+                        StudioLabel("EXPORT FOUNDATION · 5.3")
+                        Hint("Configuração do próximo motor de exportação. Ainda não gera MP4 — estamos preparando o relógio de quadros e o pipeline de renderização determinística.")
+                        if (advancedMode) {
+                            ExportSize.values().forEach { size ->
+                                StudioSwitch(size.label, "${size.width} × ${size.height}",
+                                    settings.exportSize == size) { checked ->
+                                    if (checked) onSettingsChange(settings.copy(exportSize = size))
+                                }
+                            }
+                            listOf(24, 30, 60).forEach { fps ->
+                                StudioSwitch("$fps FPS", "Taxa de quadros desejada",
+                                    settings.exportFps == fps) { checked ->
+                                    if (checked) onSettingsChange(settings.copy(exportFps = fps))
+                                }
+                            }
+                        }
+                        val plan = ExportPlan(settings.exportSize, settings.exportFps,
+                            durationMs.coerceIn(0L, 86_400_000L) * 1000L)
+                        Text("${plan.size.width} × ${plan.size.height} • ${plan.fps} FPS • ${plan.frameCount} quadros previstos",
+                            color = Accent, fontSize = 11.sp,
+                            modifier = Modifier.padding(top = 8.dp))
+                        Hint("5.3 etapa 1: sistema de camadas e áudio individual. MP4, keyframes, assets externos e importação .viz ainda não estão disponíveis.")
                     }
                 }
                 Spacer(Modifier.height(18.dp))

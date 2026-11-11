@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import kotlinx.coroutines.flow.StateFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -32,25 +33,31 @@ import kotlin.math.sin
 @Composable
 fun AudioVisualizer(
     modifier: Modifier = Modifier,
-    levels: List<Float> = emptyList(),
+    levelsFlow: StateFlow<List<Float>>,
     settings: VisualizerSettings = VisualizerSettings()
 ) {
     val engine = remember { SpectrumEngine() }
-    val activeLevels by rememberUpdatedState(levels)
+    // StateFlow é lido a cada frame, sem recompor toda a interface nas capturas FFT.
     val activeSettings by rememberUpdatedState(settings)
     var drawTick by remember { mutableIntStateOf(0) }
+    val geometry = remember(settings.barCount, settings.quality, settings.palette) {
+        SpectrumGeometry(renderBarCount(settings), settings.palette)
+    }
+    val particles = remember { ParticlePattern() }
 
-    LaunchedEffect(engine) {
+    LaunchedEffect(engine, levelsFlow) {
         var lastUpdated = 0L
         while (coroutineContext.isActive) {
             withFrameNanos { now ->
-                val fpsLimit = if (activeSettings.quality == RenderQuality.ECO) 30 else 60
+                // 30 FPS estáveis costumam ser preferíveis a 60 FPS com quadros perdidos.
+                // O perfil Máximo preserva os 60 FPS para dispositivos mais rápidos.
+                val fpsLimit = if (activeSettings.quality == RenderQuality.HIGH) 60 else 30
                 val interval = 1_000_000_000L / fpsLimit
                 if (lastUpdated == 0L || now - lastUpdated >= interval - 1_000_000L) {
                     val dt = if (lastUpdated == 0L) 1f / fpsLimit
                         else ((now - lastUpdated) / 1_000_000_000f).coerceAtMost(0.05f)
                     lastUpdated = now
-                    engine.update(activeLevels, activeSettings, dt)
+                    engine.update(levelsFlow.value, activeSettings, dt)
                     drawTick++
                 }
             }
@@ -80,7 +87,7 @@ fun AudioVisualizer(
         )
 
         if (settings.particlesEnabled) {
-            drawParticles(engine, settings, impact)
+            drawParticles(engine, settings, impact, particles)
         }
         val shake = unit * 0.014f * settings.shakeStrength * impact
         val offsetX = sin(engine.time * 37f).toFloat() * shake
@@ -91,7 +98,7 @@ fun AudioVisualizer(
             translate(left = offsetX, top = offsetY)
             scale(scaleX = zoom, scaleY = zoom, pivot = middle)
         }) {
-            drawSpectrum(engine, settings, pulse)
+            drawSpectrum(engine, settings, pulse, geometry)
         }
 
         if (settings.vignetteStrength > 0f) {
@@ -119,9 +126,10 @@ fun AudioVisualizer(
 private fun DrawScope.drawSpectrum(
     engine: SpectrumEngine,
     settings: VisualizerSettings,
-    pulse: Float
+    pulse: Float,
+    geometry: SpectrumGeometry
 ) {
-    val count = settings.barCount.coerceIn(16, 192)
+    val count = geometry.count
     val center = Offset(size.width / 2f, size.height / 2f)
     val unit = min(size.width, size.height)
     val palette = settings.palette
@@ -135,7 +143,7 @@ private fun DrawScope.drawSpectrum(
             val level = engine.level(source.coerceIn(0, count - 1))
             val x = (index + .5f) * step
             val height = (0.015f + level * level * 0.985f) * halfHeight * (1f + pulse * 0.3f)
-            val color = paletteAt(palette, index.toFloat() / count)
+            val color = geometry.colors[index]
             val start = Offset(x, center.y - height)
             val end = Offset(x, center.y + height)
             drawNeonLine(start, end, color, step * settings.thickness, settings)
@@ -159,14 +167,14 @@ private fun DrawScope.drawSpectrum(
     )
 
     when (settings.style) {
-        SpectrumStyle.WAVE -> drawWave(engine, settings, center, radius, free, count)
+        SpectrumStyle.WAVE -> drawWave(engine, settings, center, radius, free, geometry)
         SpectrumStyle.ORBIT -> {
             for (i in 0 until count) {
-                val angle = 2f * PI.toFloat() * i / count - PI.toFloat() / 2f
                 val level = engine.level(i)
                 val dist = radius + level * free * 0.83f
-                val dot = Offset(center.x + cos(angle) * dist, center.y + sin(angle) * dist)
-                val color = paletteAt(palette, i.toFloat() / count)
+                val dot = Offset(center.x + geometry.cosines[i] * dist,
+                    center.y + geometry.sines[i] * dist)
+                val color = geometry.colors[i]
                 if (settings.glowStrength > 0f) {
                     drawCircle(color.copy(alpha = 0.13f * settings.glowStrength),
                         radius = stroke * (1.4f + settings.glowStrength), center = dot)
@@ -176,16 +184,15 @@ private fun DrawScope.drawSpectrum(
         }
         else -> {
             for (i in 0 until count) {
-                val angle = 2f * PI.toFloat() * i / count - PI.toFloat() / 2f
-                val dx = cos(angle)
-                val dy = sin(angle)
+                val dx = geometry.cosines[i]
+                val dy = geometry.sines[i]
                 val level = engine.level(i)
                 val reach = (4f + level * level * free * .95f).coerceAtMost(free)
                 val fromRadius = if (settings.style == SpectrumStyle.RING) radius - reach * 0.30f else radius
                 val toRadius = if (settings.style == SpectrumStyle.RING) radius + reach * 0.70f else radius + reach
                 val start = Offset(center.x + dx * fromRadius, center.y + dy * fromRadius)
                 val end = Offset(center.x + dx * toRadius, center.y + dy * toRadius)
-                val color = paletteAt(palette, i.toFloat() / count)
+                val color = geometry.colors[i]
                 drawNeonLine(start, end, color, stroke, settings)
             }
         }
@@ -198,15 +205,16 @@ private fun DrawScope.drawWave(
     center: Offset,
     radius: Float,
     free: Float,
-    count: Int
+    geometry: SpectrumGeometry
 ) {
+    val count = geometry.count
     val path = Path()
     fun pointAt(index: Int): Offset {
         val i = index % count
-        val a = 2f * PI.toFloat() * i / count - PI.toFloat() / 2f
         // Ondulação com relevo mínimo, perceptível mesmo entre beats.
         val r = radius + free * (0.035f + engine.level(i) * 0.75f)
-        return Offset(center.x + cos(a) * r, center.y + sin(a) * r)
+        return Offset(center.x + geometry.cosines[i] * r,
+            center.y + geometry.sines[i] * r)
     }
     val last = pointAt(count - 1)
     val first = pointAt(0)
@@ -241,7 +249,7 @@ private fun DrawScope.drawNeonLine(
     settings: VisualizerSettings
 ) {
     val stroke = max(1f, width)
-    if (settings.trailStrength > 0f) {
+    if (settings.quality != RenderQuality.ECO && settings.trailStrength > 0f) {
         val shift = 3f + settings.trailStrength * 7f
         drawLine(
             color.copy(alpha = settings.trailStrength * .13f),
@@ -258,7 +266,7 @@ private fun DrawScope.drawNeonLine(
             cap = StrokeCap.Round
         )
     }
-    if (settings.chromaticStrength > 0f) {
+    if (settings.quality != RenderQuality.ECO && settings.chromaticStrength > 0f) {
         val offset = settings.chromaticStrength * 6f
         drawLine(Color(0xFFFF547A).copy(alpha = settings.chromaticStrength * .34f),
             start + Offset(-offset, 0f), end + Offset(-offset, 0f),
@@ -274,7 +282,8 @@ private fun DrawScope.drawNeonLine(
 private fun DrawScope.drawParticles(
     engine: SpectrumEngine,
     settings: VisualizerSettings,
-    beat: Float
+    beat: Float,
+    particles: ParticlePattern
 ) {
     val limit = when (settings.quality) {
         RenderQuality.ECO -> min(18, settings.particleCount)
@@ -282,16 +291,50 @@ private fun DrawScope.drawParticles(
         RenderQuality.HIGH -> settings.particleCount
     }.coerceIn(0, 96)
     for (i in 0 until limit) {
-        val seed = i.toFloat() + 1f
-        val x = noise(seed * 12.31f) * size.width
-        val speed = .014f + noise(seed * 2.77f) * 0.055f
-        var vertical = (noise(seed * 5.71f) - engine.time * speed) % 1f
+        val x = particles.x[i] * size.width
+        val speed = particles.speed[i]
+        var vertical = (particles.y[i] - engine.time * speed) % 1f
         if (vertical < 0f) vertical += 1f
         val y = vertical * size.height
-        val alpha = (.11f + noise(seed * 11.07f) * .42f + beat * .16f).coerceAtMost(.65f)
-        val radius = 0.65f + noise(seed * 18.3f) * 1.8f + beat * 0.65f
+        val alpha = (.11f + particles.alpha[i] * .42f + beat * .16f).coerceAtMost(.65f)
+        val radius = 0.65f + particles.radius[i] * 1.8f + beat * 0.65f
         val color = if (i % 4 == 0) settings.palette.bottom else settings.palette.middle
         drawCircle(color.copy(alpha = alpha), radius = radius, center = Offset(x, y))
+    }
+}
+
+/** Geometria e cores são calculadas quando o usuário muda a configuração, nunca por frame. */
+private class SpectrumGeometry(val count: Int, palette: SpectrumPalette) {
+    val cosines = FloatArray(count)
+    val sines = FloatArray(count)
+    val colors = Array(count) { i -> paletteAt(palette, i.toFloat() / count) }
+
+    init {
+        for (i in 0 until count) {
+            val angle = (2.0 * PI * i / count - PI / 2).toFloat()
+            cosines[i] = cos(angle)
+            sines[i] = sin(angle)
+        }
+    }
+}
+
+/** Sementes de partículas fixas; evita 5 funções trigonométricas por partícula em cada frame. */
+private class ParticlePattern {
+    val x = FloatArray(96)
+    val y = FloatArray(96)
+    val speed = FloatArray(96)
+    val alpha = FloatArray(96)
+    val radius = FloatArray(96)
+
+    init {
+        for (i in 0 until 96) {
+            val seed = (i + 1).toFloat()
+            x[i] = noise(seed * 12.31f)
+            y[i] = noise(seed * 5.71f)
+            speed[i] = .014f + noise(seed * 2.77f) * .055f
+            alpha[i] = noise(seed * 11.07f)
+            radius[i] = noise(seed * 18.3f)
+        }
     }
 }
 

@@ -4,6 +4,14 @@ import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 
+/** Orçamento de geometria por perfil: evita desenhar 192 barras em modo leve. */
+internal fun renderBarCount(s: VisualizerSettings): Int =
+    s.barCount.coerceIn(16, when (s.quality) {
+        RenderQuality.ECO -> 64
+        RenderQuality.BALANCED -> 112
+        RenderQuality.HIGH -> 192
+    })
+
 /**
  * Atualiza 192 amplitudes num único loop de frames, em vez de criar
  * uma animação Compose para cada barra. Não faz alocações por barra.
@@ -25,7 +33,7 @@ internal class SpectrumEngine {
     fun update(levels: List<Float>, settings: VisualizerSettings, seconds: Float) {
         val dt = seconds.coerceIn(0.001f, 0.05f)
         time += dt
-        val n = settings.barCount.coerceIn(16, 192)
+        val n = renderBarCount(settings)
         val attackSpeed = 9f + settings.attack.coerceIn(0f, 1f) * 62f
         val releaseSpeed = 2f + settings.release.coerceIn(0f, 1f) * 23f
         val attackMix = 1f - exp((-dt * attackSpeed).toDouble()).toFloat()

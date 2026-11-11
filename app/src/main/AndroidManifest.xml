@@ -8,10 +8,11 @@
         android:allowBackup="false"
         android:label="Eterno Visualizer"
         android:supportsRtl="true"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        android:theme="@android:style/Theme.Material.NoActionBar">
 
         <activity
             android:name="com.eterno.visualizer.MainActivity"
+            android:windowSoftInputMode="adjustResize"
             android:exported="true">
 
             <intent-filter>

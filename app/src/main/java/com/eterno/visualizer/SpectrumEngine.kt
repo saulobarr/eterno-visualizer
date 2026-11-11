@@ -1,0 +1,73 @@
+package com.eterno.visualizer
+
+import kotlin.math.exp
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * Atualiza 192 amplitudes num único loop de frames, em vez de criar
+ * uma animação Compose para cada barra. Não faz alocações por barra.
+ * Os dados de entrada já são as 64 bandas produzidas pelo AudioAnalyzer.
+ */
+internal class SpectrumEngine {
+    private val amplitudes = FloatArray(192)
+    private var bassAverage = 0f
+
+    var bass: Float = 0f
+        private set
+    var beat: Float = 0f
+        private set
+    var time: Float = 0f
+        private set
+
+    fun level(index: Int): Float = amplitudes[index.coerceIn(0, amplitudes.lastIndex)]
+
+    fun update(levels: List<Float>, settings: VisualizerSettings, seconds: Float) {
+        val dt = seconds.coerceIn(0.001f, 0.05f)
+        time += dt
+        val n = settings.barCount.coerceIn(16, 192)
+        val attackSpeed = 9f + settings.attack.coerceIn(0f, 1f) * 62f
+        val releaseSpeed = 2f + settings.release.coerceIn(0f, 1f) * 23f
+        val attackMix = 1f - exp((-dt * attackSpeed).toDouble()).toFloat()
+        val releaseMix = 1f - exp((-dt * releaseSpeed).toDouble()).toFloat()
+
+        for (i in 0 until n) {
+            val start = i * levels.size / n
+            val end = max(start + 1, (i + 1) * levels.size / n)
+            var value = 0f
+            // Interpolação para espectros com mais barras do que bandas do FFT.
+            if (n > levels.size && levels.size > 1) {
+                val fraction = i.toFloat() * (levels.size - 1) / max(1, n - 1)
+                val index = fraction.toInt().coerceIn(0, levels.size - 1)
+                val next = min(index + 1, levels.size - 1)
+                val blend = fraction - index
+                value = levels[index] * (1f - blend) + levels[next] * blend
+            } else {
+                for (j in start until min(end, levels.size)) {
+                    value = max(value, levels[j])
+                }
+            }
+            val gain = settings.sensitivity.coerceIn(0.25f, 2.5f)
+            val target = (value * gain + settings.floorLevel.coerceIn(0f, 1f) * .12f)
+                .coerceIn(0f, 1f)
+            val previous = amplitudes[i]
+            val blend = if (target > previous) attackMix else releaseMix
+            amplitudes[i] = (previous + (target - previous) * blend).coerceIn(0f, 1f)
+        }
+
+        // A faixa 35–~75 Hz está próxima das primeiras 8 bandas do nosso FFT.
+        var bassInput = 0f
+        val count = min(8, levels.size)
+        for (i in 0 until count) bassInput += levels[i]
+        bassInput = if (count == 0) 0f else bassInput / count
+        bassInput = (bassInput * settings.sensitivity).coerceIn(0f, 1f)
+        val previousBass = bass
+        bass += (bassInput - bass) * (1f - exp((-dt * 22f).toDouble()).toFloat())
+        bassAverage += (bass - bassAverage) * (1f - exp((-dt * 3f).toDouble()).toFloat())
+        // Detector de transiente aproximado, não um detector de kick baseado em PCM.
+        val transient = max(0f, bass - bassAverage) * 3f +
+            max(0f, bass - previousBass) * 2f
+        val impulse = (transient * 1.55f).coerceIn(0f, 1f)
+        beat = max(beat * exp((-dt * 12f).toDouble()).toFloat(), impulse)
+    }
+}

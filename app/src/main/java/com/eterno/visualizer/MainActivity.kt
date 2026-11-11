@@ -1,12 +1,15 @@
-
 package com.eterno.visualizer
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -17,37 +20,48 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.delay
-import android.Manifest
-import android.content.pm.PackageManager
-import androidx.core.content.ContextCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
-import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
-
-private val Background = Color(0xFF0B0B11)
-private val CardColor = Color(0xFF181821)
-private val Accent = Color(0xFF9B6DFF)
-private val Muted = Color(0xFFAAAAB8)
+private val Night = Color(0xFF080B12)
+private val SurfaceColor = Color(0xFF121824)
+private val Purple = Color(0xFFB5A1FF)
+private val White = Color(0xFFF3F4FF)
+private val Grey = Color(0xFF99A6BA)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme {
-                EternoApp()
-            }
+            MaterialTheme(
+                colorScheme = darkColorScheme(
+                    primary = Purple,
+                    onPrimary = Night,
+                    background = Night,
+                    surface = SurfaceColor,
+                    onSurface = White
+                )
+            ) { EternoApp() }
         }
     }
 }
@@ -55,47 +69,49 @@ class MainActivity : ComponentActivity() {
 @OptIn(UnstableApi::class)
 @Composable
 fun EternoApp() {
-    val context = androidx.compose.ui.platform.LocalContext.current
-
-    val player = remember {
-        ExoPlayer.Builder(context).build()
-
-    }
-
-val audioLevels = remember {
-    MutableStateFlow(List(64) { 0f })
-}
-
-val visualizerLevels by audioLevels.collectAsState()
-
-var audioPermissionGranted by remember {
-    mutableStateOf(
-        ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.RECORD_AUDIO
-        ) == PackageManager.PERMISSION_GRANTED
-    )
-}
-
-val audioPermissionLauncher =
-    rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        audioPermissionGranted = granted
-    }
-
+    val context = LocalContext.current
+    val player = remember { ExoPlayer.Builder(context).build() }
+    val audioLevels = remember { MutableStateFlow(List(64) { 0f }) }
+    val levels by audioLevels.collectAsState()
 
     var currentScreen by remember { mutableStateOf("home") }
+    var settings by remember { mutableStateOf(VisualizerProjectStore.load(context)) }
+    var musicName by remember { mutableStateOf("Nenhuma música selecionada") }
+    var audioSessionId by remember { mutableIntStateOf(0) }
+    var isPlaying by remember { mutableStateOf(false) }
+    var position by remember { mutableLongStateOf(0L) }
+    var duration by remember { mutableLongStateOf(0L) }
+    var permissionGranted by remember {
+        mutableStateOf(ContextCompat.checkSelfPermission(context,
+            Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+    }
 
-    // No Studio, a barra inferior fica oculta. Um gesto na borda a revela temporariamente.
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted -> permissionGranted = granted }
+    LaunchedEffect(Unit) {
+        if (!permissionGranted) permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+    }
+
+    val pickMusic = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            musicName = uri.lastPathSegment?.substringAfterLast('/') ?: "Faixa selecionada"
+            player.setMediaItem(MediaItem.fromUri(uri))
+            player.prepare()
+            player.play()
+            currentScreen = "player"
+        }
+    }
+
+    // Preserva o modo imersivo validado na versão anterior.
     DisposableEffect(currentScreen) {
         val activity = context as? android.app.Activity
         val window = activity?.window
         if (window != null && currentScreen == "editor") {
-            val controller = WindowInsetsControllerCompat(window, window.decorView)
-            controller.systemBarsBehavior =
-                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            controller.hide(WindowInsetsCompat.Type.navigationBars())
+            WindowInsetsControllerCompat(window, window.decorView).apply {
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                hide(WindowInsetsCompat.Type.navigationBars())
+            }
         }
         onDispose {
             if (window != null && currentScreen == "editor") {
@@ -104,464 +120,276 @@ val audioPermissionLauncher =
             }
         }
     }
-    var studioSettings by remember { mutableStateOf(VisualizerSettings()) }
-    var audioSessionId by remember { mutableIntStateOf(0) }
-    var selectedTab by remember { mutableIntStateOf(0) }
-    var musicName by remember { mutableStateOf("Nenhuma música selecionada") }
-    var isPlaying by remember { mutableStateOf(false) }
-    var position by remember { mutableLongStateOf(0L) }
-    var duration by remember { mutableLongStateOf(0L) }
 
-
-LaunchedEffect(Unit) {
-    if (!audioPermissionGranted) {
-        audioPermissionLauncher.launch(
-            Manifest.permission.RECORD_AUDIO
-        )
-    }
-}
-
-
-    val musicPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri: Uri? ->
-        if (uri != null) {
-            musicName = uri.lastPathSegment
-                ?.substringAfterLast("/")
-                ?: "Música selecionada"
-
-            player.setMediaItem(MediaItem.fromUri(uri))
-            player.prepare()
-            player.play()
-            isPlaying = true
-            currentScreen = "player"
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
+            override fun onAudioSessionIdChanged(sessionId: Int) { audioSessionId = sessionId }
+        }
+        player.addListener(listener)
+        audioSessionId = player.audioSessionId
+        onDispose {
+            player.removeListener(listener)
+            player.release()
         }
     }
 
-    
-    
-DisposableEffect(player) {
-    val listener = object : Player.Listener {
-        override fun onIsPlayingChanged(playing: Boolean) {
-            isPlaying = playing
-        }
-
-        override fun onAudioSessionIdChanged(sessionId: Int) {
-            audioSessionId = sessionId
-        }
-    }
-
-    player.addListener(listener)
-    audioSessionId = player.audioSessionId
-
-    onDispose {
-        player.removeListener(listener)
-        player.release()
-    }
-}
-
-
-DisposableEffect(
-    player,
-    audioPermissionGranted,
-    currentScreen,
-    audioSessionId
-) {
-
-    var analyzer: AudioAnalyzer? = null
-
-    if (audioPermissionGranted && (currentScreen == "player" || currentScreen == "editor")) {
-        val sessionId = audioSessionId
-
-        if (sessionId > 0) {
+    DisposableEffect(player, permissionGranted, currentScreen, audioSessionId) {
+        var analyzer: AudioAnalyzer? = null
+        if (permissionGranted && (currentScreen == "player" || currentScreen == "editor") && audioSessionId > 0) {
             try {
-                analyzer = AudioAnalyzer(sessionId) { levels ->
-                    audioLevels.value = levels
-                }
+                analyzer = AudioAnalyzer(audioSessionId) { samples -> audioLevels.value = samples }
                 analyzer?.start()
-            } catch (e: Exception) {
-                android.util.Log.e(
-                    "EternoVisualizer",
-                    "Erro ao iniciar análise de áudio",
-                    e
-                )
+            } catch (error: Exception) {
+                android.util.Log.e("Eterno", "Falha na análise da sessão", error)
                 analyzer?.stop()
             }
         }
+        onDispose {
+            analyzer?.stop()
+            audioLevels.value = List(64) { 0f }
+        }
     }
-
-    onDispose {
-        analyzer?.stop()
-        audioLevels.value = List(64) { 0f }
-    }
-}
-
-
-
 
     LaunchedEffect(player) {
         while (true) {
             position = player.currentPosition.coerceAtLeast(0L)
             duration = player.duration.coerceAtLeast(0L)
-            delay(500)
+            delay(350)
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Background)
-    ) {
-        if (currentScreen == "editor") {
-            VisualizerEditor(
-                levels = visualizerLevels,
-                settings = studioSettings,
-                musicName = musicName,
-                onSettingsChange = { studioSettings = it },
-                onBack = { currentScreen = "player" }
+    Box(Modifier.fillMaxSize().background(Night).statusBarsPadding()) {
+        when (currentScreen) {
+            "editor" -> VisualizerEditor(
+                levels = levels, settings = settings, musicName = musicName,
+                onSettingsChange = { settings = it },
+                onBack = { currentScreen = "player" },
+                onSave = { VisualizerProjectStore.save(context, settings) }
             )
-        } else if (currentScreen == "player") {
-            PlayerScreen(
-                musicName = musicName,
-                isPlaying = isPlaying,
-                position = position,
-                duration = duration,
-                levels = visualizerLevels,
-                settings = studioSettings,
-                onEdit = { currentScreen = "editor" },
+            "player" -> EternoPlayer(
+                levels = levels, settings = settings,
+                name = musicName, isPlaying = isPlaying,
+                position = position, duration = duration,
                 onBack = { currentScreen = "home" },
-                onChooseMusic = {
-                    musicPicker.launch(arrayOf("audio/*"))
-                },
-                onPlayPause = {
-                    if (player.isPlaying) player.pause()
-                    else player.play()
-                },
+                onEdit = { currentScreen = "editor" },
+                onPick = { pickMusic.launch(arrayOf("audio/*")) },
+                onPlayPause = { if (player.isPlaying) player.pause() else player.play() },
                 onSeek = { fraction ->
-                    if (duration > 0) {
-                        player.seekTo((duration * fraction).toLong())
-                    }
+                    if (duration > 0L) player.seekTo((duration * fraction).toLong())
                 }
             )
-        } else {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(24.dp)
-            ) {
-                Spacer(Modifier.height(22.dp))
-
-                Text(
-                    "ETERNO",
-                    color = Color.White,
-                    fontSize = 30.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 3.sp
-                )
-
-                Text(
-                    "VISUALIZER",
-                    color = Accent,
-                    fontSize = 12.sp,
-                    letterSpacing = 5.sp
-                )
-
-                Spacer(Modifier.height(38.dp))
-
-                Text(
-                    "Sua criatividade começa aqui.",
-                    color = Color.White,
-                    fontSize = 25.sp,
-                    fontWeight = FontWeight.Bold,
-                    lineHeight = 32.sp
-                )
-
-                Spacer(Modifier.height(10.dp))
-
-                Text(
-                    "Transforme suas músicas em experiências visuais.",
-                    color = Muted,
-                    fontSize = 14.sp
-                )
-
-                Spacer(Modifier.height(30.dp))
-
-                Button(
-                    onClick = {
-                        musicPicker.launch(arrayOf("audio/*"))
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(58.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Accent
-                    )
-                ) {
-                    Text(
-                        "＋  Criar novo projeto",
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-                Spacer(Modifier.height(38.dp))
-
-                Text(
-                    "Ferramentas",
-                    color = Color.White,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Spacer(Modifier.height(16.dp))
-
-                ToolCard(
-                    "◉",
-                    "Music Visualizer",
-                    "Importe uma música para começar."
-                ) {
-                    musicPicker.launch(arrayOf("audio/*"))
-                }
-
-                Spacer(Modifier.height(12.dp))
-
-                ToolCard(
-                    "♫",
-                    "Lyrics Studio",
-                    "Em desenvolvimento."
-                ) {}
-
-                Spacer(Modifier.height(12.dp))
-
-                ToolCard(
-                    "▣",
-                    "Meus projetos",
-                    "Em desenvolvimento."
-                ) {}
-
-                Spacer(Modifier.height(32.dp))
-
-                Text(
-                    "ETERNO VISUALIZER  •  v0.3.0",
-                    color = Muted,
-                    fontSize = 11.sp
-                )
-            }
-
-            NavigationBar(containerColor = CardColor) {
-                listOf("Início", "Projetos", "Ajustes")
-                    .forEachIndexed { index, title ->
-                        NavigationBarItem(
-                            selected = selectedTab == index,
-                            onClick = { selectedTab = index },
-                            icon = {
-                                Text(
-                                    when (index) {
-                                        0 -> "⌂"
-                                        1 -> "▣"
-                                        else -> "⚙"
-                                    },
-                                    fontSize = 22.sp
-                                )
-                            },
-                            label = { Text(title) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = Accent,
-                                selectedTextColor = Accent,
-                                indicatorColor = Color(0xFF302445),
-                                unselectedIconColor = Muted,
-                                unselectedTextColor = Muted
-                            )
-                        )
-                    }
-            }
+            else -> EternoHome(
+                hasMusic = player.currentMediaItem != null,
+                onNew = { pickMusic.launch(arrayOf("audio/*")) },
+                onContinue = { currentScreen = "player" }
+            )
         }
     }
 }
 
 @Composable
-fun ToolCard(
-    symbol: String,
-    title: String,
-    description: String,
-    onClick: () -> Unit
+private fun EternoHome(
+    hasMusic: Boolean,
+    onNew: () -> Unit,
+    onContinue: () -> Unit
 ) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(18.dp),
-        color = CardColor
+    Column(
+        modifier = Modifier.fillMaxSize().navigationBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 23.dp)
     ) {
-        Row(
-            modifier = Modifier.padding(20.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Spacer(Modifier.height(25.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
-                modifier = Modifier
-                    .size(52.dp)
-                    .background(
-                        Color(0xFF302445),
-                        RoundedCornerShape(14.dp)
-                    ),
+                modifier = Modifier.size(39.dp).clip(RoundedCornerShape(12.dp))
+                    .background(Brush.linearGradient(listOf(Purple, Color(0xFF60CDF8)))),
                 contentAlignment = Alignment.Center
             ) {
-                Text(symbol, color = Accent, fontSize = 26.sp)
+                Text("∞", color = Night, fontSize = 26.sp, fontWeight = FontWeight.Black)
             }
-
-            Spacer(Modifier.width(16.dp))
-
+            Spacer(Modifier.width(12.dp))
             Column {
-                Text(
-                    title,
-                    color = Color.White,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-
-                Spacer(Modifier.height(5.dp))
-
-                Text(
-                    description,
-                    color = Muted,
-                    fontSize = 12.sp
-                )
+                Text("ETERNO", color = White, fontSize = 19.sp, fontWeight = FontWeight.Black,
+                    letterSpacing = 3.sp)
+                Text("MUSIC VISUAL STUDIO", color = Grey, fontSize = 9.sp,
+                    letterSpacing = 1.6.sp)
             }
+            Spacer(Modifier.weight(1f))
+            Text("BETA 04", color = Purple, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(40.dp))
+        Text("FAÇA O SOM", color = Grey, fontSize = 11.sp,
+            letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(9.dp))
+        Text("ganhar forma.", color = White, fontSize = 38.sp,
+            letterSpacing = (-1.1f).sp, fontWeight = FontWeight.Black)
+        Spacer(Modifier.height(12.dp))
+        Text("Seu som, seu movimento, sua identidade. Crie visuais que realmente acompanham a música.",
+            color = Grey, fontSize = 14.sp, lineHeight = 21.sp)
+        Spacer(Modifier.height(28.dp))
+
+        Box(
+            modifier = Modifier.fillMaxWidth().height(225.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFF17142B), Color(0xFF0A1624))))
+        ) {
+            Canvas(Modifier.fillMaxSize()) {
+                val center = Offset(size.width / 2f, size.height / 2f)
+                val radius = size.height * .29f
+                for (i in 0 until 96) {
+                    val angle = 2f * PI.toFloat() * i / 96 - PI.toFloat() / 2f
+                    val wave = (sin(angle * 7f) + sin(angle * 13f)) * .5f
+                    val extent = 8f + (wave + 1f) * 22f
+                    val dx = cos(angle)
+                    val dy = sin(angle)
+                    drawLine(
+                        color = if (i % 3 == 0) Color(0xFF59D8FF) else Purple,
+                        start = Offset(center.x + dx * radius, center.y + dy * radius),
+                        end = Offset(center.x + dx * (radius + extent), center.y + dy * (radius + extent)),
+                        strokeWidth = 2.3f, cap = StrokeCap.Round
+                    )
+                }
+            }
+            Column(Modifier.align(Alignment.BottomStart).padding(18.dp)) {
+                Text("VISUAL ENGINE / 01", fontSize = 9.sp,
+                    color = Purple, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                Text("Som que vira imagem", color = White,
+                    fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        Spacer(Modifier.height(23.dp))
+        Button(
+            onClick = onNew, modifier = Modifier.fillMaxWidth().height(56.dp),
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Purple)
+        ) {
+            Text("+  Criar novo visual", fontWeight = FontWeight.Bold,
+                fontSize = 15.sp, color = Night)
+        }
+        if (hasMusic) {
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(onClick = onContinue, modifier = Modifier.fillMaxWidth(),
+                border = BorderStroke(1.dp, Color(0xFF303B51))) {
+                Text("Continuar sessão de áudio", color = White)
+            }
+        }
+        Spacer(Modifier.height(32.dp))
+        Text("FERRAMENTAS", color = Grey, fontSize = 11.sp,
+            letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(13.dp))
+        HomeFeature("01", "Visual Studio", "Espectros, presets e efeitos reativos", active = true, onClick = onNew)
+        HomeFeature("02", "Lyrics Studio", "Planejado para uma próxima fase", active = false)
+        HomeFeature("03", "Video Export", "Renderização MP4 em desenvolvimento", active = false)
+        Spacer(Modifier.height(22.dp))
+        Text("ETERNO VISUALIZER  /  v0.4.0", color = Grey.copy(alpha = .65f),
+            fontSize = 10.sp, letterSpacing = 1.3.sp)
+        Spacer(Modifier.height(22.dp))
+    }
+}
+
+@Composable
+private fun HomeFeature(
+    number: String, title: String, detail: String, active: Boolean,
+    onClick: (() -> Unit)? = null
+) {
+    val base = Modifier.fillMaxWidth().padding(bottom = 9.dp)
+    Surface(
+        modifier = if (onClick != null) base.clickable(onClick = onClick) else base,
+        shape = RoundedCornerShape(13.dp),
+        color = SurfaceColor,
+        border = BorderStroke(1.dp, Color(0xFF222D3E))
+    ) {
+        Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(number, color = if (active) Purple else Grey, fontSize = 13.sp,
+                fontWeight = FontWeight.Bold)
+            Spacer(Modifier.width(16.dp))
+            Column {
+                Text(title, color = White, fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold)
+                Text(detail, color = Grey, fontSize = 11.sp)
+            }
+            Spacer(Modifier.weight(1f))
+            if (active) Text("ATIVO", fontSize = 9.sp, color = Color(0xFF8DDEBD))
         }
     }
 }
 
 @Composable
-fun PlayerScreen(
-    levels: List<Float>,
-    settings: VisualizerSettings,
-    onEdit: () -> Unit,
-    musicName: String,
-    isPlaying: Boolean,
-    position: Long,
-    duration: Long,
-    onBack: () -> Unit,
-    onChooseMusic: () -> Unit,
-    onPlayPause: () -> Unit,
-    onSeek: (Float) -> Unit
+private fun EternoPlayer(
+    levels: List<Float>, settings: VisualizerSettings,
+    name: String, isPlaying: Boolean, position: Long, duration: Long,
+    onBack: () -> Unit, onEdit: () -> Unit,
+    onPick: () -> Unit, onPlayPause: () -> Unit, onSeek: (Float) -> Unit
 ) {
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+        modifier = Modifier.fillMaxSize().navigationBarsPadding()
+            .padding(horizontal = 18.dp)
     ) {
-        TextButton(
-            onClick = onBack,
-            modifier = Modifier.align(Alignment.Start)
-        ) {
-            Text("← Voltar", color = Accent)
-        }
-
-        Spacer(Modifier.height(32.dp))
-
-        Text(
-            "ETERNO PLAYER",
-            color = Color.White,
-            fontSize = 23.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 2.sp
-        )
-
-        Spacer(Modifier.height(42.dp))
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .background(
-                    CardColor,
-                    RoundedCornerShape(24.dp)
-                ),
-            contentAlignment = Alignment.Center
-        
-        
-    ) {
-
-        AudioVisualizer(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(20.dp),
-            levels = levels,
-            settings = settings
-        )
-
-     }
-
-        Spacer(Modifier.height(14.dp))
-
-        OutlinedButton(onClick = onEdit) {
-            Text("✦  Abrir Eterno Studio", color = Accent)
-        }
-
-        Spacer(Modifier.height(14.dp))
-
-        Text(
-            musicName,
-            color = Color.White,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-
-        Spacer(Modifier.height(24.dp))
-
-        Slider(
-            value = if (duration > 0)
-                (position.toFloat() / duration).coerceIn(0f, 1f)
-            else 0f,
-            onValueChange = onSeek,
-            colors = SliderDefaults.colors(
-                thumbColor = Accent,
-                activeTrackColor = Accent
-            )
-        )
-
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().height(58.dp),
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(formatTime(position), color = Muted)
-            Text(formatTime(duration), color = Muted)
+            TextButton(onClick = onBack) { Text("‹  Início", color = Grey) }
+            Text("ETERNO  /  PLAYER", color = White, fontSize = 13.sp,
+                letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+            Text("LIVE", color = Color(0xFF8DDEBD), fontSize = 10.sp)
         }
-
-        Spacer(Modifier.height(24.dp))
-
-        Button(
-            onClick = onPlayPause,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Accent
-            ),
-            modifier = Modifier
-                .width(160.dp)
-                .height(56.dp)
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center
         ) {
-            Text(
-                if (isPlaying) "❚❚  Pausar" else "▶  Reproduzir",
-                color = Color.White
-            )
+            val previewSide = maxWidth.coerceAtMost(maxHeight)
+            Box(
+                Modifier.size(previewSide).clip(RoundedCornerShape(20.dp))
+                    .background(SurfaceColor)
+            ) {
+                AudioVisualizer(Modifier.fillMaxSize(), levels, settings)
+                Text("ETERNO  /  AUDIO REACTIVE",
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp),
+                    color = White.copy(alpha = .48f), fontSize = 9.sp, letterSpacing = 1.3.sp)
+            }
         }
-
-        Spacer(Modifier.height(16.dp))
-
-        TextButton(onClick = onChooseMusic) {
-            Text("Escolher outra música", color = Accent)
+        Spacer(Modifier.height(7.dp))
+        Text(name, color = White, fontSize = 17.sp,
+            fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text("PRÉVIA EM TEMPO REAL", color = Grey, fontSize = 10.sp,
+            letterSpacing = 1.5.sp)
+        Spacer(Modifier.height(12.dp))
+        Slider(
+            value = if (duration > 0L) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f,
+            onValueChange = onSeek,
+            colors = SliderDefaults.colors(thumbColor = Purple, activeTrackColor = Purple)
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(formatTime(position), color = Grey, fontSize = 11.sp)
+            Text(formatTime(duration), color = Grey, fontSize = 11.sp)
         }
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            OutlinedButton(onClick = onPick, modifier = Modifier.weight(1f),
+                border = BorderStroke(1.dp, Color(0xFF303B51))) {
+                Text("Trocar faixa", color = White, fontSize = 12.sp)
+            }
+            Button(onClick = onPlayPause, modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(containerColor = SurfaceColor)) {
+                Text(if (isPlaying) "❚❚  Pausar" else "▶  Reproduzir",
+                    color = White, fontSize = 12.sp)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Button(
+            onClick = onEdit, modifier = Modifier.fillMaxWidth().height(52.dp),
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Purple)
+        ) {
+            Text("✦  Abrir Eterno Studio", color = Night, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(17.dp))
     }
 }
 
 private fun formatTime(milliseconds: Long): String {
-    val seconds = milliseconds.coerceAtLeast(0L) / 1000
-    return "%02d:%02d".format(
-        seconds / 60,
-        seconds % 60
-    )
+    val seconds = milliseconds.coerceAtLeast(0L) / 1000L
+    return "%02d:%02d".format(seconds / 60L, seconds % 60L)
 }

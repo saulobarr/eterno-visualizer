@@ -1,0 +1,70 @@
+package com.eterno.visualizer
+
+import android.content.Context
+import org.json.JSONObject
+
+/** Salva somente o visual (configurações), não a música ou os assets. */
+internal object VisualizerProjectStore {
+    private const val PREFS = "eterno_projects_v1"
+    private const val KEY = "active_visual"
+
+    fun save(context: Context, s: VisualizerSettings): Boolean = runCatching {
+        val json = JSONObject().apply {
+            put("version", 1)
+            put("barCount", s.barCount)
+            put("sensitivity", s.sensitivity.toDouble())
+            put("palette", s.palette.name)
+            put("style", s.style.name)
+            put("radius", s.radius.toDouble())
+            put("thickness", s.thickness.toDouble())
+            put("bassStrength", s.bassStrength.toDouble())
+            put("glowStrength", s.glowStrength.toDouble())
+            put("attack", s.attack.toDouble())
+            put("release", s.release.toDouble())
+            put("floorLevel", s.floorLevel.toDouble())
+            put("shakeStrength", s.shakeStrength.toDouble())
+            put("zoomStrength", s.zoomStrength.toDouble())
+            put("chromaticStrength", s.chromaticStrength.toDouble())
+            put("trailStrength", s.trailStrength.toDouble())
+            put("flashStrength", s.flashStrength.toDouble())
+            put("vignetteStrength", s.vignetteStrength.toDouble())
+            put("particlesEnabled", s.particlesEnabled)
+            put("particleCount", s.particleCount)
+            put("quality", s.quality.name)
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(KEY, json.toString()).commit()
+    }.getOrDefault(false)
+
+    fun load(context: Context): VisualizerSettings {
+        val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY, null) ?: return VisualizerSettings()
+        return runCatching {
+            val json = JSONObject(saved)
+            val d = VisualizerSettings()
+            fun number(name: String, fallback: Float): Float = json.optDouble(name, fallback.toDouble()).toFloat()
+            VisualizerSettings(
+                barCount = json.optInt("barCount", d.barCount).coerceIn(16, 192),
+                sensitivity = number("sensitivity", d.sensitivity).coerceIn(.25f, 2.5f),
+                palette = enumValueOf<SpectrumPalette>(json.optString("palette", d.palette.name)),
+                style = enumValueOf<SpectrumStyle>(json.optString("style", d.style.name)),
+                radius = number("radius", d.radius).coerceIn(.22f, .70f),
+                thickness = number("thickness", d.thickness).coerceIn(.15f, 1f),
+                bassStrength = number("bassStrength", d.bassStrength).coerceIn(0f, 1f),
+                glowStrength = number("glowStrength", d.glowStrength).coerceIn(0f, 1f),
+                attack = number("attack", d.attack).coerceIn(0f, 1f),
+                release = number("release", d.release).coerceIn(0f, 1f),
+                floorLevel = number("floorLevel", d.floorLevel).coerceIn(0f, 1f),
+                shakeStrength = number("shakeStrength", d.shakeStrength).coerceIn(0f, 1f),
+                zoomStrength = number("zoomStrength", d.zoomStrength).coerceIn(0f, 1f),
+                chromaticStrength = number("chromaticStrength", d.chromaticStrength).coerceIn(0f, 1f),
+                trailStrength = number("trailStrength", d.trailStrength).coerceIn(0f, 1f),
+                flashStrength = number("flashStrength", d.flashStrength).coerceIn(0f, 1f),
+                vignetteStrength = number("vignetteStrength", d.vignetteStrength).coerceIn(0f, 1f),
+                particlesEnabled = json.optBoolean("particlesEnabled", d.particlesEnabled),
+                particleCount = json.optInt("particleCount", d.particleCount).coerceIn(0, 96),
+                quality = enumValueOf<RenderQuality>(json.optString("quality", d.quality.name))
+            )
+        }.getOrElse { VisualizerSettings() }
+    }
+}

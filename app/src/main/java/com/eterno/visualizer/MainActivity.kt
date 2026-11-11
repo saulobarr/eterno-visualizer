@@ -84,6 +84,7 @@ val audioPermissionLauncher =
 
 
     var currentScreen by remember { mutableStateOf("home") }
+    var studioSettings by remember { mutableStateOf(VisualizerSettings()) }
     var audioSessionId by remember { mutableIntStateOf(0) }
     var selectedTab by remember { mutableIntStateOf(0) }
     var musicName by remember { mutableStateOf("Nenhuma música selecionada") }
@@ -149,7 +150,7 @@ DisposableEffect(
 
     var analyzer: AudioAnalyzer? = null
 
-    if (audioPermissionGranted && currentScreen == "player") {
+    if (audioPermissionGranted && (currentScreen == "player" || currentScreen == "editor")) {
         val sessionId = audioSessionId
 
         if (sessionId > 0) {
@@ -191,13 +192,23 @@ DisposableEffect(
             .fillMaxSize()
             .background(Background)
     ) {
-        if (currentScreen == "player") {
+        if (currentScreen == "editor") {
+            VisualizerEditor(
+                levels = visualizerLevels,
+                settings = studioSettings,
+                musicName = musicName,
+                onSettingsChange = { studioSettings = it },
+                onBack = { currentScreen = "player" }
+            )
+        } else if (currentScreen == "player") {
             PlayerScreen(
                 musicName = musicName,
                 isPlaying = isPlaying,
                 position = position,
                 duration = duration,
                 levels = visualizerLevels,
+                settings = studioSettings,
+                onEdit = { currentScreen = "editor" },
                 onBack = { currentScreen = "home" },
                 onChooseMusic = {
                     musicPicker.launch(arrayOf("audio/*"))
@@ -405,6 +416,8 @@ fun ToolCard(
 @Composable
 fun PlayerScreen(
     levels: List<Float>,
+    settings: VisualizerSettings,
+    onEdit: () -> Unit,
     musicName: String,
     isPlaying: Boolean,
     position: Long,
@@ -456,12 +469,19 @@ fun PlayerScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(20.dp),
-            levels = levels
+            levels = levels,
+            settings = settings
         )
 
      }
 
-        Spacer(Modifier.height(30.dp))
+        Spacer(Modifier.height(14.dp))
+
+        OutlinedButton(onClick = onEdit) {
+            Text("✦  Abrir Eterno Studio", color = Accent)
+        }
+
+        Spacer(Modifier.height(14.dp))
 
         Text(
             musicName,

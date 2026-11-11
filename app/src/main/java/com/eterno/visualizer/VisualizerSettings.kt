@@ -15,6 +15,8 @@ data class VisualizerSettings(
     val release: Float = 0.36f,
     val floorLevel: Float = 0.12f,
     val shakeStrength: Float = 0.12f,
+    val shakeMode: ShakeMode = ShakeMode.CLASSIC,
+    val scene: StudioScene = StudioScene.CLASSIC,
     val zoomStrength: Float = 0.30f,
     val chromaticStrength: Float = 0f,
     val trailStrength: Float = 0.22f,
@@ -30,6 +32,16 @@ data class VisualizerSettings(
     val beatSyncImpact: Float = 1f,
     val beatSyncOffsetMs: Int = 0
 )
+
+enum class ShakeMode(val label: String, val subtitle: String) {
+    CLASSIC("Clássico", "Treme somente o espectro"),
+    IMPACT("Impacto", "Move a composição inteira"),
+    CHAOS("Terremoto", "Movimento, rotação e zoom no kick")
+}
+
+enum class StudioScene {
+    CLASSIC, CHROME_PULSE
+}
 
 enum class SpectrumStyle(val label: String, val subtitle: String) {
     LINEAR("Barras", "Linha vertical"),
@@ -63,7 +75,8 @@ enum class StudioPreset(val label: String, val subtitle: String) {
     NIGHTDRIVE("Nightdrive", "Neon limpo e espacial"),
     IMPACT("Impact", "Graves fortes e movimento"),
     SILK("Silk", "Ondas suaves e elegantes"),
-    MINIMAL("Minimal", "Simples, preciso e discreto");
+    MINIMAL("Minimal", "Simples, preciso e discreto"),
+    CHROME_PULSE("Chrome Pulse", "Metal líquido, partículas e kick cinematográfico");
 
     fun apply(): VisualizerSettings = when (this) {
         NIGHTDRIVE -> VisualizerSettings()
@@ -81,6 +94,25 @@ enum class StudioPreset(val label: String, val subtitle: String) {
             release = 0.22f, glowStrength = 0.68f,
             bassStrength = 0.24f, shakeStrength = 0f,
             zoomStrength = 0.12f, particleCount = 22
+        )
+        CHROME_PULSE -> VisualizerSettings(
+            scene = StudioScene.CHROME_PULSE,
+            palette = SpectrumPalette.MONO,
+            style = SpectrumStyle.RING,
+            barCount = 96,
+            gpuPreviewEnabled = true,
+            showPerformanceHud = false,
+            bassStrength = 0.82f,
+            shakeStrength = 2.15f,
+            shakeMode = ShakeMode.CHAOS,
+            zoomStrength = 0.70f,
+            glowStrength = 0.78f,
+            chromaticStrength = 0.05f,
+            vignetteStrength = 0.46f,
+            flashStrength = 0.20f,
+            particlesEnabled = true,
+            particleCount = 48,
+            beatSyncImpact = 1.35f
         )
         MINIMAL -> VisualizerSettings(
             barCount = 64, style = SpectrumStyle.RING,

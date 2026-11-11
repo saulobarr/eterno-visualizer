@@ -1,5 +1,12 @@
 package com.eterno.visualizer
 
+import android.graphics.Bitmap
+import android.graphics.Canvas as BitmapCanvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Shader
+import android.graphics.Typeface
+import android.opengl.GLUtils
 import android.opengl.GLES30
 import android.opengl.GLSurfaceView
 import android.util.Log
@@ -111,6 +118,8 @@ internal class EternoGpuRenderer(
     private var width = 1
     private var height = 1
     private var sceneProgram = 0
+    private var chromeProgram = 0
+    private var logoTexture = 0
     private var barsProgram = 0
     private var blurProgram = 0
     private var compositeProgram = 0
@@ -132,6 +141,8 @@ internal class EternoGpuRenderer(
         GLES30.glDisable(GLES30.GL_DEPTH_TEST)
         GLES30.glDisable(GLES30.GL_CULL_FACE)
         sceneProgram = link(FULLSCREEN_VS, BACKGROUND_FS)
+        chromeProgram = link(FULLSCREEN_VS, CHROME_FS)
+        logoTexture = createChromeLogo()
         barsProgram = link(BARS_VS, BARS_FS)
         blurProgram = link(FULLSCREEN_VS, BLUR_FS)
         compositeProgram = link(FULLSCREEN_VS, COMPOSITE_FS)
@@ -209,22 +220,49 @@ internal class EternoGpuRenderer(
             uniform1f(compositeProgram, "uVignette", s.vignetteStrength)
             uniform1f(compositeProgram, "uFlash", engine.beat * s.flashStrength * 0.09f)
             uniform2f(compositeProgram, "uPixel", 1f / width, 1f / height)
+            // Screen-space impact: affects the background, chrome emblem and particles together.
+            // CLASSIC preserves the original spectrum-only shake for existing projects.
+            val impact = engine.beat.coerceIn(0f, 1f)
+            val power = s.shakeStrength.coerceIn(0f, 3f) * impact
+            val wholeScene = s.shakeMode != ShakeMode.CLASSIC
+            val shakeX = if (wholeScene) sin(engine.time * 89f) * power * 0.012f else 0f
+            val shakeY = if (wholeScene) cos(engine.time * 73f) * power * 0.010f else 0f
+            val angle = if (s.shakeMode == ShakeMode.CHAOS) sin(engine.time * 67f) * power * 0.037f
+                else if (s.shakeMode == ShakeMode.IMPACT) sin(engine.time * 54f) * power * 0.012f
+                else 0f
+            val impactZoom = if (wholeScene) power * (if (s.shakeMode == ShakeMode.CHAOS) 0.042f else 0.026f) else 0f
+            uniform2f(compositeProgram, "uShake", shakeX, shakeY)
+            uniform1f(compositeProgram, "uShakeAngle", angle)
+            uniform1f(compositeProgram, "uImpactZoom", impactZoom)
+            uniform1f(compositeProgram, "uAspectRatio", width.toFloat() / height.coerceAtLeast(1))
             GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         }
         updateStats(started, System.nanoTime(), bloomB != null)
     }
 
     private fun drawBackground(s: VisualizerSettings) {
-        GLES30.glUseProgram(sceneProgram)
-        uniform1f(sceneProgram, "uTime", engine.time)
-        uniform1f(sceneProgram, "uBass", engine.bass * s.bassStrength)
-        val c = s.palette.middle
-        uniform3f(sceneProgram, "uAccent", c.red, c.green, c.blue)
-        uniform2f(sceneProgram, "uAspect", width.toFloat(), height.toFloat())
+        val chrome = s.scene == StudioScene.CHROME_PULSE
+        val program = if (chrome) chromeProgram else sceneProgram
+        GLES30.glUseProgram(program)
+        uniform1f(program, "uTime", engine.time)
+        uniform1f(program, "uBass", engine.bass * s.bassStrength)
+        uniform2f(program, "uAspect", width.toFloat(), height.toFloat())
+        if (chrome) {
+            uniform1f(program, "uKick", engine.beat)
+            texture(2, logoTexture)
+            uniform1i(program, "uLogo", 2)
+        } else {
+            val c = s.palette.middle
+            uniform3f(program, "uAccent", c.red, c.green, c.blue)
+        }
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
     }
 
     private fun drawGeometry(s: VisualizerSettings) {
+        if (s.scene == StudioScene.CHROME_PULSE) {
+            drawChromeParticles(s)
+            return
+        }
         geometry.clear(width, height)
         val centerX = width * 0.5f
         val centerY = height * 0.5f
@@ -232,7 +270,7 @@ internal class EternoGpuRenderer(
         val pulse = (engine.bass * s.bassStrength).coerceIn(0f, 1f)
         // Kick controls impact independently of the continuous bass-energy slider.
         val impact = engine.beat.coerceIn(0f, 1f)
-        val shake = unit * 0.014f * s.shakeStrength * impact
+        val shake = if (s.shakeMode == ShakeMode.CLASSIC) unit * 0.014f * s.shakeStrength * impact else 0f
         val cx = centerX + sin(engine.time * 37f) * shake
         val cy = centerY + cos(engine.time * 31f) * shake * 0.7f
         val zoom = 1f + s.zoomStrength * pulse * 0.085f
@@ -322,6 +360,86 @@ internal class EternoGpuRenderer(
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, geometry.vertexCount)
         GLES30.glBindVertexArray(0)
         GLES30.glDisable(GLES30.GL_BLEND)
+    }
+
+    /** Sparse white crosses, outlines and dust. The chrome shape itself is drawn in GLSL. */
+    private fun drawChromeParticles(s: VisualizerSettings) {
+        geometry.clear(width, height)
+        if (s.particlesEnabled) {
+            val n = min(s.particleCount, if (s.quality == RenderQuality.ECO) 24 else 80)
+            val white = Color.White
+            val unit = min(width, height).toFloat()
+            for (i in 0 until n) {
+                val seed = i * 13.73f
+                val x = (sin(seed * 2.11f) * .5f + .5f) * width
+                val y = ((cos(seed * 1.71f) * .5f + .5f) * height -
+                    engine.time * (5f + i % 5) + height * 10f) % height
+                val alpha = (.14f + .13f * sin(seed + engine.time * .9f)).coerceIn(.04f, .34f)
+                val size = 1.4f + i % 4
+                when (i % 11) {
+                    0, 1 -> {
+                        geometry.beam(x - size, y, x + size, y, 1.0f, white, alpha, .12f)
+                        geometry.beam(x, y - size, x, y + size, 1.0f, white, alpha, .12f)
+                    }
+                    2 -> {
+                        val r = size * 3.2f
+                        geometry.beam(x - r, y - r, x + r, y - r, 1f, white, alpha * .4f, 0f)
+                        geometry.beam(x + r, y - r, x + r, y + r, 1f, white, alpha * .4f, 0f)
+                        geometry.beam(x + r, y + r, x - r, y + r, 1f, white, alpha * .4f, 0f)
+                        geometry.beam(x - r, y + r, x - r, y - r, 1f, white, alpha * .4f, 0f)
+                    }
+                    else -> geometry.dot(x, y, size * .45f, white, alpha, .10f)
+                }
+            }
+            // Four vertical liquid streaks drift near the outer edges of the composition.
+            for (i in 0 until 4) {
+                val x = width * (.08f + i * .27f) + sin(engine.time * .4f + i) * unit * .06f
+                val top = height * (.13f + (i % 3) * .19f)
+                geometry.beam(x, top, x + sin(engine.time + i) * unit * .025f,
+                    top + height * .19f, 1.4f, white, .08f, .2f)
+            }
+        }
+        geometry.upload(buffer)
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE)
+        GLES30.glUseProgram(barsProgram)
+        GLES30.glBindVertexArray(vao)
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vbo)
+        GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, geometry.floatCount * 4, buffer, GLES30.GL_STREAM_DRAW)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, geometry.vertexCount)
+        GLES30.glBindVertexArray(0)
+        GLES30.glDisable(GLES30.GL_BLEND)
+    }
+
+    /** Generated locally: no brand/logo asset from the reference video is copied. */
+    private fun createChromeLogo(): Int {
+        val bitmap = Bitmap.createBitmap(512, 256, Bitmap.Config.ARGB_8888)
+        val canvas = BitmapCanvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD_ITALIC)
+            textSize = 95f
+            shader = LinearGradient(0f, 45f, 0f, 170f,
+                intArrayOf(android.graphics.Color.LTGRAY, android.graphics.Color.WHITE,
+                    android.graphics.Color.DKGRAY, android.graphics.Color.WHITE),
+                floatArrayOf(0f, .38f, .75f, 1f), Shader.TileMode.CLAMP)
+        }
+        canvas.drawText("ETERNO", 256f, 134f, paint)
+        paint.shader = null
+        paint.typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        paint.textSize = 21f
+        paint.color = android.graphics.Color.LTGRAY
+        canvas.drawText("C H R O M E   P U L S E", 256f, 180f, paint)
+        val id = IntArray(1)
+        GLES30.glGenTextures(1, id, 0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, id[0])
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+        GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, bitmap, 0)
+        bitmap.recycle()
+        return id[0]
     }
 
     private fun blurPass(sourceTexture: Int, target: GpuTarget, dx: Float, dy: Float, threshold: Int) {
@@ -574,20 +692,106 @@ uniform float uChromatic;
 uniform float uVignette;
 uniform float uFlash;
 uniform vec2 uPixel;
+uniform vec2 uShake;
+uniform float uShakeAngle;
+uniform float uImpactZoom;
+uniform float uAspectRatio;
 out vec4 frag;
 void main() {
     vec2 centered = vUv - 0.5;
+    vec2 q = centered;
+    q.x *= uAspectRatio;
+    float cs = cos(uShakeAngle);
+    float sn = sin(uShakeAngle);
+    q = mat2(cs, sn, -sn, cs) * q / (1.0 + uImpactZoom);
+    q.x /= max(0.1, uAspectRatio);
+    vec2 uv = clamp(q + 0.5 + uShake, vec2(0.001), vec2(0.999));
     vec2 offset = centered * uChromatic * 4.0 * uPixel;
-    vec3 scene = texture(uScene,vUv).rgb;
+    vec3 scene = texture(uScene,uv).rgb;
     if (uChromatic > 0.001) {
-        scene.r = texture(uScene,vUv + offset).r;
-        scene.b = texture(uScene,vUv - offset).b;
+        scene.r = texture(uScene,clamp(uv + offset, vec2(0.001), vec2(0.999))).r;
+        scene.b = texture(uScene,clamp(uv - offset, vec2(0.001), vec2(0.999))).b;
     }
-    vec3 bloom = texture(uBloom,vUv).rgb;
+    vec3 bloom = texture(uBloom,uv).rgb;
     vec3 color = scene + bloom * uBloomStrength;
     float vignette = 1.0 - uVignette * 0.72 * smoothstep(0.16, 0.70, length(centered));
     color = color * vignette + vec3(uFlash);
     color = color / (1.0 + color * 0.25);
     frag = vec4(color,1.0);
+}
+"""
+
+/** Monochrome liquid-metal composition inspired by the user's reference clip. */
+private const val CHROME_FS = """#version 300 es
+precision highp float;
+in vec2 vUv;
+uniform vec2 uAspect;
+uniform float uTime;
+uniform float uBass;
+uniform float uKick;
+uniform sampler2D uLogo;
+out vec4 frag;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
+float noise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f*f*(3.0-2.0*f);
+    return mix(mix(hash(i), hash(i+vec2(1.0,0.0)), f.x),
+               mix(hash(i+vec2(0.0,1.0)), hash(i+vec2(1.0,1.0)), f.x), f.y);
+}
+float fbm(vec2 p) {
+    float v = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 2; ++i) {
+        v += noise(p) * a;
+        p *= 2.05;
+        a *= 0.5;
+    }
+    return v;
+}
+void main() {
+    float unit = max(1.0, min(uAspect.x, uAspect.y));
+    vec2 p = (vUv - 0.5) * uAspect / unit;
+    float r = length(p);
+    float a = atan(p.y, p.x);
+    float t = uTime;
+    float smoke = fbm(p * 5.8 + vec2(sin(t*.12), -t*.10));
+    float smoke2 = noise(p * 10.0 - vec2(t*.09, t*.14));
+    vec3 col = vec3(0.003 + 0.038 * smoke * smoke + 0.018 * smoke2);
+    col += 0.05 * exp(-r*r*5.0) * smoke;
+    // Symmetric liquid chrome ring, breathing with bass and expanding on kicks.
+    float wobble = 0.055*sin(5.0*a + t*1.35) * sin(3.0*a - t*.84);
+    wobble += 0.022*sin(11.0*a - t*2.3);
+    wobble += 0.013*sin(17.0*a + t*1.9);
+    float radius = 0.275 + wobble + uBass * 0.019 + uKick * 0.075 * sin(4.0*a+t*5.0);
+    float d = abs(r - radius);
+    float chrome = exp(-pow(d / 0.009, 2.0));
+    float edge = exp(-pow((d - 0.014) / 0.0045, 2.0));
+    float steel = 0.48 + 0.52 * sin(a*9.0 + t*1.8 + r*55.0);
+    col += vec3(chrome * (0.46 + steel * 0.47) + edge * (0.12 + steel*.13));
+    col += vec3(exp(-d * 37.0) * (0.025 + 0.09*uKick));
+    // Soft liquid filaments on the sides, with high-contrast metallic reflections.
+    float xWarp = p.x + 0.09*sin(p.y*5.8+t*.8) + 0.035*sin(p.y*16.0-t*1.7);
+    float side = abs(abs(xWarp) - (0.42 + 0.035*sin(p.y*4.0-t*.55)));
+    float ribbon = exp(-pow(side / 0.011, 2.0));
+    float ribbonHighlight = exp(-pow((side - .016) / .004, 2.0));
+    col += vec3((ribbon * .32 + ribbonHighlight * .13) * (0.55 + .45*smoke));
+    // Floating square outlines and fine white dust, especially at screen edges.
+    vec2 cell = floor((p + vec2(1.0)) * 14.0);
+    vec2 local = fract((p + vec2(1.0)) * 14.0) - .5;
+    float chance = step(.945, hash(cell));
+    float square = 1.0 - smoothstep(.017, .042, abs(max(abs(local.x),abs(local.y)) - .34));
+    col += vec3(square * chance * .09);
+    float grain = hash(vUv * uAspect + fract(t*.1));
+    col += vec3((grain - .5) * .012);
+    // Center remains dark; logo is rendered from an Eterno-owned texture.
+    float mask = 1.0 - smoothstep(.175, .235, r);
+    col *= 1.0 - .84 * mask;
+    vec2 logoUv = vec2(p.x / .56 + .5, .5 - p.y / .28);
+    if (logoUv.x > 0.0 && logoUv.x < 1.0 && logoUv.y > 0.0 && logoUv.y < 1.0) {
+        vec4 logo = texture(uLogo, logoUv);
+        col = mix(col, vec3(logo.rgb) * (0.75 + .20*uKick), logo.a);
+    }
+    col += vec3(uKick * .065 * exp(-pow((r-.32)/.13,2.0)));
+    frag = vec4(max(col, vec3(0.0)), 1.0);
 }
 """

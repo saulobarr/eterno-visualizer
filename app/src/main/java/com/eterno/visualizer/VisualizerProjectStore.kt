@@ -23,6 +23,8 @@ internal object VisualizerProjectStore {
             put("release", s.release.toDouble())
             put("floorLevel", s.floorLevel.toDouble())
             put("shakeStrength", s.shakeStrength.toDouble())
+            put("shakeMode", s.shakeMode.name)
+            put("scene", s.scene.name)
             put("zoomStrength", s.zoomStrength.toDouble())
             put("chromaticStrength", s.chromaticStrength.toDouble())
             put("trailStrength", s.trailStrength.toDouble())
@@ -61,7 +63,9 @@ internal object VisualizerProjectStore {
                 attack = number("attack", d.attack).coerceIn(0f, 1f),
                 release = number("release", d.release).coerceIn(0f, 1f),
                 floorLevel = number("floorLevel", d.floorLevel).coerceIn(0f, 1f),
-                shakeStrength = number("shakeStrength", d.shakeStrength).coerceIn(0f, 1f),
+                shakeStrength = number("shakeStrength", d.shakeStrength).coerceIn(0f, 3f),
+                shakeMode = enumValueOf<ShakeMode>(json.optString("shakeMode", d.shakeMode.name)),
+                scene = enumValueOf<StudioScene>(json.optString("scene", d.scene.name)),
                 zoomStrength = number("zoomStrength", d.zoomStrength).coerceIn(0f, 1f),
                 chromaticStrength = number("chromaticStrength", d.chromaticStrength).coerceIn(0f, 1f),
                 trailStrength = number("trailStrength", d.trailStrength).coerceIn(0f, 1f),

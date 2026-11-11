@@ -84,7 +84,7 @@ internal fun VisualizerEditor(
                     Text("S T U D I O", fontSize = 9.sp, letterSpacing = 2.2.sp,
                         color = Accent)
                 }
-                Text("05.1 / BEATSYNC", fontSize = 10.sp, color = Secondary,
+                Text("05.1 / CHROME LAB", fontSize = 10.sp, color = Secondary,
                     fontWeight = FontWeight.SemiBold)
             }
 
@@ -250,10 +250,17 @@ internal fun VisualizerEditor(
                     }
                     2 -> {
                         StudioTitle("Efeitos", "Movimento e profundidade, sob seu controle")
-                        StudioSlider("Shake", settings.shakeStrength, 0f..1f,
-                            percent(settings.shakeStrength)) {
+                        StudioLabel("SHAKE PRO · GPU")
+                        StudioSlider("Intensidade do shake", settings.shakeStrength, 0f..3f,
+                            "${(settings.shakeStrength * 100).roundToInt()}%") {
                             onSettingsChange(settings.copy(shakeStrength = it))
                         }
+                        ShakeMode.values().forEach { mode ->
+                            StudioSwitch(mode.label, mode.subtitle, settings.shakeMode == mode) { checked ->
+                                if (checked) onSettingsChange(settings.copy(shakeMode = mode))
+                            }
+                        }
+                        Hint("Impacto e Terremoto movem a imagem inteira na GPU. O modo Clássico mantém o shake anterior. Intensidade acima de 100% pode causar tremores fortes.")
                         StudioSlider("Zoom no grave", settings.zoomStrength, 0f..1f,
                             percent(settings.zoomStrength)) {
                             onSettingsChange(settings.copy(zoomStrength = it))
@@ -330,12 +337,12 @@ internal fun VisualizerEditor(
                             Surface(
                                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
                                     .clickable { onSettingsChange(preset.apply().copy(
-                                        gpuPreviewEnabled = settings.gpuPreviewEnabled,
-                                        showPerformanceHud = settings.showPerformanceHud,
+                                        gpuPreviewEnabled = if (preset == StudioPreset.CHROME_PULSE) true else settings.gpuPreviewEnabled,
+                                        showPerformanceHud = if (preset == StudioPreset.CHROME_PULSE) false else settings.showPerformanceHud,
                                         quality = settings.quality,
                                         beatSyncEnabled = settings.beatSyncEnabled,
                                         beatSyncSensitivity = settings.beatSyncSensitivity,
-                                        beatSyncImpact = settings.beatSyncImpact,
+                                        beatSyncImpact = if (preset == StudioPreset.CHROME_PULSE) 1.35f else settings.beatSyncImpact,
                                         beatSyncOffsetMs = settings.beatSyncOffsetMs
                                     )) },
                                 shape = RoundedCornerShape(12.dp),
@@ -353,6 +360,7 @@ internal fun VisualizerEditor(
                                 }
                             }
                         }
+                        Hint("Chrome Pulse foi inspirado no vídeo de referência: visual monocromático, metal líquido e impactos fortes. É um preset original do Eterno; não importa arquivos .viz nem reproduz o logotipo do vídeo.")
                         Spacer(Modifier.height(10.dp))
                         StudioLabel("GPU LAB — EXPERIMENTAL")
                         StudioSwitch(

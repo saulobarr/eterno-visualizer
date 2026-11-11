@@ -39,6 +39,19 @@ fun AudioVisualizer(
         animated[i] = value
     }
 
+    // Aproximação de energia grave a partir das primeiras bandas do analisador.
+    // Não é um detector de kick independente; depende da saída do AudioAnalyzer.
+    val bassTarget = (levels.take(8).let { low ->
+        if (low.isEmpty()) 0f else low.sum() / low.size
+    } * settings.sensitivity).coerceIn(0f, 1f)
+    val bass by animateFloatAsState(
+        targetValue = bassTarget,
+        animationSpec = tween(durationMillis = 125),
+        label = "bass_reactor"
+    )
+    val pulse = bass * settings.bassStrength.coerceIn(0f, 1f)
+    val glow = settings.glowStrength.coerceIn(0f, 1f)
+
     Canvas(modifier = modifier.fillMaxSize()) {
         val palette = settings.palette
         val thickness = settings.thickness.coerceIn(0.2f, 1f)
@@ -49,14 +62,14 @@ fun AudioVisualizer(
             val maxHalf = size.height * 0.43f
             for (i in 0 until count) {
                 val level = animated[i]
-                val half = (0.012f + level * level * 0.988f) * maxHalf
+                val half = (0.012f + level * level * 0.988f) * maxHalf * (1f + pulse * 0.30f)
                 val x = (i + 0.5f) * step
                 val top = mid - half
                 val bottom = mid + half
                 drawLine(
-                    color = palette.middle.copy(alpha = 0.15f),
+                    color = palette.middle.copy(alpha = 0.05f + glow * 0.30f),
                     start = Offset(x, top), end = Offset(x, bottom),
-                    strokeWidth = barWidth * 2f, cap = StrokeCap.Round
+                    strokeWidth = barWidth * (1.4f + glow * 1.8f), cap = StrokeCap.Round
                 )
                 drawLine(
                     brush = Brush.verticalGradient(
@@ -70,7 +83,7 @@ fun AudioVisualizer(
         } else {
             val center = Offset(size.width / 2f, size.height / 2f)
             val halfSide = min(size.width, size.height) / 2f
-            val ringRadius = halfSide * settings.radius.coerceIn(0.22f, 0.7f)
+            val ringRadius = halfSide * settings.radius.coerceIn(0.22f, 0.7f) * (1f + pulse * 0.075f)
             val maxLength = (halfSide - ringRadius - 8f).coerceAtLeast(0f)
             val circumferenceStep = (2f * PI.toFloat() * ringRadius) / count
             val barWidth = (circumferenceStep * thickness).coerceAtLeast(1f)
@@ -84,11 +97,12 @@ fun AudioVisualizer(
                     else -> (4f + level * level * maxLength * 0.95f).coerceAtMost(maxLength)
                 }
                 val start = Offset(center.x + dx * ringRadius, center.y + dy * ringRadius)
-                val end = Offset(center.x + dx * (ringRadius + length), center.y + dy * (ringRadius + length))
+                val reactiveLength = (length * (1f + pulse * 0.35f)).coerceAtMost(maxLength)
+                val end = Offset(center.x + dx * (ringRadius + reactiveLength), center.y + dy * (ringRadius + reactiveLength))
                 drawLine(
-                    color = palette.middle.copy(alpha = 0.16f),
+                    color = palette.middle.copy(alpha = 0.05f + glow * 0.30f),
                     start = start, end = end,
-                    strokeWidth = barWidth * 1.8f, cap = StrokeCap.Round
+                    strokeWidth = barWidth * (1.4f + glow * 1.8f), cap = StrokeCap.Round
                 )
                 drawLine(
                     brush = Brush.linearGradient(listOf(palette.top, palette.middle, palette.bottom), start, end),

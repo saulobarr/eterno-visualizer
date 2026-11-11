@@ -8,7 +8,9 @@ data class VisualizerSettings(
     val palette: SpectrumPalette = SpectrumPalette.ETERNAL,
     val style: SpectrumStyle = SpectrumStyle.LINEAR,
     val radius: Float = 0.48f,
-    val thickness: Float = 0.60f
+    val thickness: Float = 0.60f,
+    val bassStrength: Float = 0.45f,
+    val glowStrength: Float = 0.40f
 )
 
 enum class SpectrumStyle(val label: String) {

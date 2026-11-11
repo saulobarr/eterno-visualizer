@@ -37,7 +37,7 @@ fun VisualizerEditor(
         ) {
             TextButton(onClick = onBack) { Text("← Player", color = StudioAccent) }
             Text("ETERNO STUDIO", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            Text("2.0", color = StudioAccent, fontSize = 12.sp)
+            Text("3.0", color = StudioAccent, fontSize = 12.sp)
         }
         BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(0.92f), contentAlignment = Alignment.Center) {
             val previewSize = maxWidth.coerceAtMost(maxHeight)
@@ -96,6 +96,9 @@ fun VisualizerEditor(
                     StudioSlider("Sensibilidade", settings.sensitivity, 0.25f..2f, "${(settings.sensitivity * 100).roundToInt()}%") {
                         onSettingsChange(settings.copy(sensitivity = it))
                     }
+                    StudioSlider("Reação aos graves", settings.bassStrength, 0f..1f, "${(settings.bassStrength * 100).roundToInt()}%") {
+                        onSettingsChange(settings.copy(bassStrength = it))
+                    }
                     if (settings.style != SpectrumStyle.LINEAR) {
                         StudioSlider("Raio", settings.radius, 0.22f..0.70f, "${(settings.radius * 100).roundToInt()}%") {
                             onSettingsChange(settings.copy(radius = it))
@@ -113,6 +116,9 @@ fun VisualizerEditor(
                             )
                             Text(palette.label, color = Color.White)
                         }
+                    }
+                    StudioSlider("Intensidade do brilho", settings.glowStrength, 0f..1f, "${(settings.glowStrength * 100).roundToInt()}%") {
+                        onSettingsChange(settings.copy(glowStrength = it))
                     }
                     StudioSlider("Espessura das barras", settings.thickness, 0.2f..1f, "${(settings.thickness * 100).roundToInt()}%") {
                         onSettingsChange(settings.copy(thickness = it))

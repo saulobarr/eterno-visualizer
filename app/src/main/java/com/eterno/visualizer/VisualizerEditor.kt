@@ -46,6 +46,7 @@ internal fun VisualizerEditor(
     var selectedTab by remember { mutableIntStateOf(0) }
     var fullscreen by remember { mutableStateOf(false) }
     var savedMessage by remember { mutableStateOf("") }
+    var advancedMode by remember { mutableStateOf(false) }
 
     if (fullscreen) {
         Box(Modifier.fillMaxSize().background(Ink)) {
@@ -84,7 +85,7 @@ internal fun VisualizerEditor(
                     Text("S T U D I O", fontSize = 9.sp, letterSpacing = 2.2.sp,
                         color = Accent)
                 }
-                Text("05.1 / CHROME LAB", fontSize = 10.sp, color = Secondary,
+                Text("05.2 / CREATIVE", fontSize = 10.sp, color = Secondary,
                     fontWeight = FontWeight.SemiBold)
             }
 
@@ -143,6 +144,17 @@ internal fun VisualizerEditor(
             }
 
             Row(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                StudioTab("Essencial", !advancedMode) { advancedMode = false }
+                StudioTab("Avançado", advancedMode) { advancedMode = true }
+                Spacer(Modifier.weight(1f))
+                Text(if (advancedMode) "CONTROLES PRO" else "EDIÇÃO RÁPIDA",
+                    color = Secondary, fontSize = 9.sp)
+            }
+            Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
                     .padding(bottom = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(7.dp)
@@ -163,6 +175,39 @@ internal fun VisualizerEditor(
                 when (selectedTab) {
                     0 -> {
                         StudioTitle("Geometria", "Escolha como a música toma forma")
+                        StudioLabel("CENAS PROCEDURAIS · GPU")
+                        StudioScene.values().toList().chunked(2).forEach { pair ->
+                            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                pair.forEach { scene ->
+                                    ChoiceTile(
+                                        modifier = Modifier.weight(1f),
+                                        label = when(scene) {
+                                            StudioScene.CLASSIC -> "Original"
+                                            StudioScene.CHROME_PULSE -> "Chrome Pulse"
+                                            StudioScene.FLAME_REACTOR -> "Flame Reactor"
+                                            StudioScene.TIDAL_FLOW -> "Tidal Flow"
+                                            StudioScene.AURORA_DREAM -> "Aurora Dream"
+                                            StudioScene.PRISM_ORB -> "Prism Orb"
+                                        },
+                                        subtitle = when(scene) {
+                                            StudioScene.CLASSIC -> "Espectro clássico"
+                                            StudioScene.CHROME_PULSE -> "Metal líquido"
+                                            StudioScene.FLAME_REACTOR -> "Fogo orgânico"
+                                            StudioScene.TIDAL_FLOW -> "Água luminosa"
+                                            StudioScene.AURORA_DREAM -> "Luzes boreais"
+                                            StudioScene.PRISM_ORB -> "Esfera prismática"
+                                        },
+                                        selected = settings.scene == scene,
+                                        onClick = { onSettingsChange(settings.copy(scene = scene,
+                                            gpuPreviewEnabled = if(scene != StudioScene.CLASSIC) true else settings.gpuPreviewEnabled)) }
+                                    )
+                                }
+                                if (pair.size == 1) Spacer(Modifier.weight(1f))
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        StudioLabel("ESPECTRO")
                         SpectrumStyle.values().toList().chunked(2).forEach { pair ->
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
@@ -184,11 +229,13 @@ internal fun VisualizerEditor(
                             "${settings.barCount}") {
                             onSettingsChange(settings.copy(barCount = ((it / 8f).roundToInt() * 8).coerceIn(16, 192)))
                         }
-                        StudioSlider("Espessura", settings.thickness, .15f..1f,
-                            percent(settings.thickness)) {
-                            onSettingsChange(settings.copy(thickness = it))
+                        if (advancedMode) {
+                            StudioSlider("Espessura", settings.thickness, .15f..1f,
+                                percent(settings.thickness)) {
+                                onSettingsChange(settings.copy(thickness = it))
+                            }
                         }
-                        if (settings.style != SpectrumStyle.LINEAR && settings.style != SpectrumStyle.MIRROR) {
+                        if (advancedMode && settings.style != SpectrumStyle.LINEAR && settings.style != SpectrumStyle.MIRROR) {
                             StudioSlider("Raio", settings.radius, .22f..0.70f,
                                 percent(settings.radius)) {
                                 onSettingsChange(settings.copy(radius = it))
@@ -205,16 +252,18 @@ internal fun VisualizerEditor(
                             percent(settings.bassStrength)) {
                             onSettingsChange(settings.copy(bassStrength = it))
                         }
-                        StudioSlider("Ataque", settings.attack, 0f..1f, percent(settings.attack)) {
-                            onSettingsChange(settings.copy(attack = it))
-                        }
-                        StudioSlider("Decaimento", settings.release, 0f..1f,
-                            percent(settings.release)) {
-                            onSettingsChange(settings.copy(release = it))
-                        }
-                        StudioSlider("Movimento mínimo", settings.floorLevel, 0f..1f,
-                            percent(settings.floorLevel)) {
-                            onSettingsChange(settings.copy(floorLevel = it))
+                        if (advancedMode) {
+                            StudioSlider("Ataque", settings.attack, 0f..1f, percent(settings.attack)) {
+                                onSettingsChange(settings.copy(attack = it))
+                            }
+                            StudioSlider("Decaimento", settings.release, 0f..1f,
+                                percent(settings.release)) {
+                                onSettingsChange(settings.copy(release = it))
+                            }
+                            StudioSlider("Movimento mínimo", settings.floorLevel, 0f..1f,
+                                percent(settings.floorLevel)) {
+                                onSettingsChange(settings.copy(floorLevel = it))
+                            }
                         }
                         Spacer(Modifier.height(13.dp))
                         StudioLabel("BEATSYNC 5.1 ALPHA")
@@ -246,12 +295,18 @@ internal fun VisualizerEditor(
                             "${if (settings.beatSyncOffsetMs > 0) "+" else ""}${settings.beatSyncOffsetMs} ms") {
                             onSettingsChange(settings.copy(beatSyncOffsetMs = ((it / 5f).roundToInt() * 5).coerceIn(-250, 350)))
                         }
-                        Hint("Offset positivo atrasa a imagem; negativo antecipa. A análise offline só controla o motor GPU. A visualização de barras permanece no analisador antigo nesta Alpha.")
+                        if (advancedMode) {
+                            StudioSlider("Filtro de falsos kicks", settings.beatSyncStrictness, 0f..1f,
+                                percent(settings.beatSyncStrictness)) {
+                                onSettingsChange(settings.copy(beatSyncStrictness = it))
+                            }
+                            Hint("Maior rigor = menos disparos falsos, mas pode ignorar kicks sutis. Offset positivo atrasa a imagem; negativo antecipa. As barras ainda usam o analisador de sessão do Android.")
+                        } else Hint("Se o shake disparar sem kick, aumente o rigor no modo Avançado.")
                     }
                     2 -> {
                         StudioTitle("Efeitos", "Movimento e profundidade, sob seu controle")
                         StudioLabel("SHAKE PRO · GPU")
-                        StudioSlider("Intensidade do shake", settings.shakeStrength, 0f..3f,
+                        StudioSlider("Intensidade do shake", settings.shakeStrength, 0f..5f,
                             "${(settings.shakeStrength * 100).roundToInt()}%") {
                             onSettingsChange(settings.copy(shakeStrength = it))
                         }
@@ -260,7 +315,21 @@ internal fun VisualizerEditor(
                                 if (checked) onSettingsChange(settings.copy(shakeMode = mode))
                             }
                         }
-                        Hint("Impacto e Terremoto movem a imagem inteira na GPU. O modo Clássico mantém o shake anterior. Intensidade acima de 100% pode causar tremores fortes.")
+                        if (advancedMode) {
+                            StudioSlider("Frequência do shake", settings.shakeFrequency, 2f..20f,
+                                "${settings.shakeFrequency.roundToInt()} Hz") {
+                                onSettingsChange(settings.copy(shakeFrequency = it))
+                            }
+                            StudioSlider("Duração do impacto", settings.shakeDecayMs, 40f..400f,
+                                "${settings.shakeDecayMs.roundToInt()} ms") {
+                                onSettingsChange(settings.copy(shakeDecayMs = it))
+                            }
+                            StudioSlider("Giro de câmera", settings.shakeRotation, 0f..1f,
+                                percent(settings.shakeRotation)) {
+                                onSettingsChange(settings.copy(shakeRotation = it))
+                            }
+                        }
+                        Hint("O novo shake reinicia sua fase em cada kick detectado. Impacto e Terremoto movem a composição inteira; o Clássico só movimenta o espectro.")
                         StudioSlider("Zoom no grave", settings.zoomStrength, 0f..1f,
                             percent(settings.zoomStrength)) {
                             onSettingsChange(settings.copy(zoomStrength = it))
@@ -269,21 +338,34 @@ internal fun VisualizerEditor(
                             percent(settings.glowStrength)) {
                             onSettingsChange(settings.copy(glowStrength = it))
                         }
-                        StudioSlider("Rastro", settings.trailStrength, 0f..1f,
-                            percent(settings.trailStrength)) {
-                            onSettingsChange(settings.copy(trailStrength = it))
-                        }
-                        StudioSlider("Separação RGB", settings.chromaticStrength, 0f..1f,
-                            percent(settings.chromaticStrength)) {
-                            onSettingsChange(settings.copy(chromaticStrength = it))
+                        if (advancedMode) {
+                            StudioSlider("Rastro", settings.trailStrength, 0f..1f,
+                                percent(settings.trailStrength)) {
+                                onSettingsChange(settings.copy(trailStrength = it))
+                            }
+                            StudioSlider("Separação RGB", settings.chromaticStrength, 0f..1f,
+                                percent(settings.chromaticStrength)) {
+                                onSettingsChange(settings.copy(chromaticStrength = it))
+                            }
+                            StudioLabel("MATERIAIS E SIMULAÇÃO")
+                            StudioSlider("Movimento do material", settings.sceneSpeed, .2f..2.5f,
+                                "${(settings.sceneSpeed * 100).roundToInt()}%") {
+                                onSettingsChange(settings.copy(sceneSpeed = it))
+                            }
+                            StudioSlider("Fluidez / deformação", settings.fluidStrength, 0f..1.5f,
+                                "${(settings.fluidStrength * 100).roundToInt()}%") {
+                                onSettingsChange(settings.copy(fluidStrength = it))
+                            }
                         }
                         StudioSlider("Flash no beat", settings.flashStrength, 0f..1f,
                             percent(settings.flashStrength)) {
                             onSettingsChange(settings.copy(flashStrength = it))
                         }
-                        StudioSlider("Vinheta", settings.vignetteStrength, 0f..1f,
-                            percent(settings.vignetteStrength)) {
-                            onSettingsChange(settings.copy(vignetteStrength = it))
+                        if (advancedMode) {
+                            StudioSlider("Vinheta", settings.vignetteStrength, 0f..1f,
+                                percent(settings.vignetteStrength)) {
+                                onSettingsChange(settings.copy(vignetteStrength = it))
+                            }
                         }
                         StudioSwitch("Partículas", "Pontos em movimento no fundo",
                             settings.particlesEnabled) {
@@ -332,26 +414,56 @@ internal fun VisualizerEditor(
                     }
                     else -> {
                         StudioTitle("Seu projeto", "Comece com uma base. Depois faça do seu jeito.")
+                        StudioLabel("SUA IDENTIDADE")
+                        StudioSwitch("Texto no centro", "Personalize o título dos templates GPU.",
+                            settings.centerTextEnabled) {
+                            onSettingsChange(settings.copy(centerTextEnabled = it))
+                        }
+                        if (settings.centerTextEnabled) {
+                            OutlinedTextField(
+                                value = settings.centerText,
+                                onValueChange = { onSettingsChange(settings.copy(centerText = it.take(24))) },
+                                label = { Text("Nome / palavra", color = Secondary, fontSize = 12.sp) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedTextColor = TextColor,
+                                    unfocusedTextColor = TextColor,
+                                    focusedBorderColor = Accent,
+                                    unfocusedBorderColor = Line
+                                )
+                            )
+                            Spacer(Modifier.height(13.dp))
+                        }
                         StudioLabel("PRESETS")
                         StudioPreset.values().forEach { preset ->
                             Surface(
                                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
                                     .clickable { onSettingsChange(preset.apply().copy(
-                                        gpuPreviewEnabled = if (preset == StudioPreset.CHROME_PULSE) true else settings.gpuPreviewEnabled,
-                                        showPerformanceHud = if (preset == StudioPreset.CHROME_PULSE) false else settings.showPerformanceHud,
+                                        gpuPreviewEnabled = if (preset.apply().scene != StudioScene.CLASSIC) true else settings.gpuPreviewEnabled,
+                                        showPerformanceHud = if (preset.apply().scene != StudioScene.CLASSIC) false else settings.showPerformanceHud,
                                         quality = settings.quality,
                                         beatSyncEnabled = settings.beatSyncEnabled,
-                                        beatSyncSensitivity = settings.beatSyncSensitivity,
                                         beatSyncImpact = if (preset == StudioPreset.CHROME_PULSE) 1.35f else settings.beatSyncImpact,
-                                        beatSyncOffsetMs = settings.beatSyncOffsetMs
+                                        beatSyncOffsetMs = settings.beatSyncOffsetMs,
+                                        beatSyncSensitivity = settings.beatSyncSensitivity,
+                                        beatSyncStrictness = settings.beatSyncStrictness,
+                                        centerText = settings.centerText,
+                                        centerTextEnabled = settings.centerTextEnabled
                                     )) },
                                 shape = RoundedCornerShape(12.dp),
                                 color = Color(0xFF1B2330), border = BorderStroke(1.dp, Line)
                             ) {
                                 Row(Modifier.fillMaxWidth().padding(12.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                                     verticalAlignment = Alignment.CenterVertically) {
-                                    Column {
+                                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp))
+                                        .background(Brush.linearGradient(listOf(
+                                            preset.apply().palette.top,
+                                            preset.apply().palette.middle,
+                                            preset.apply().palette.bottom
+                                        ))))
+                                    Column(Modifier.weight(1f)) {
                                         Text(preset.label, color = TextColor, fontSize = 14.sp,
                                             fontWeight = FontWeight.Bold)
                                         Text(preset.subtitle, color = Secondary, fontSize = 11.sp)
@@ -360,8 +472,9 @@ internal fun VisualizerEditor(
                                 }
                             }
                         }
-                        Hint("Chrome Pulse foi inspirado no vídeo de referência: visual monocromático, metal líquido e impactos fortes. É um preset original do Eterno; não importa arquivos .viz nem reproduz o logotipo do vídeo.")
+                        Hint("Templates originais com materiais gerados por shaders GPU. Inspirados na linguagem visual dos vídeos e nos conceitos dos .viz, sem copiar logos ou recursos protegidos.")
                         Spacer(Modifier.height(10.dp))
+                        if (advancedMode) {
                         StudioLabel("GPU LAB — EXPERIMENTAL")
                         StudioSwitch(
                             "Motor gráfico GPU",
@@ -373,7 +486,7 @@ internal fun VisualizerEditor(
                             "FPS e tempo de desenho CPU p95 (não mede tempo da GPU).",
                             settings.showPerformanceHud
                         ) { onSettingsChange(settings.copy(showPerformanceHud = it)) }
-                        Hint("O GPU Lab 5.1 recebe Kick/Bass offline quando disponível. O Canvas continua com o detector 5.0. Exportação de vídeo ainda não está disponível.")
+                        Hint("BeatSync 5.2 sincroniza barras, bass e kick offline no motor GPU. O Canvas continua com o sistema anterior. Exportação ainda não está disponível.")
                         Spacer(Modifier.height(14.dp))
                         StudioLabel("RENDERIZAÇÃO")
                         RenderQuality.values().forEach { option ->
@@ -389,6 +502,7 @@ internal fun VisualizerEditor(
                             }
                         }
                         Hint("Se o app engasgar, use Equilibrado ou Econômico. A quantidade de elementos escolhida fica salva; o limite afeta apenas a prévia no perfil selecionado.")
+                        }
                         Spacer(Modifier.height(14.dp))
                         Button(
                             onClick = {
@@ -416,7 +530,7 @@ internal fun VisualizerEditor(
                             Text(savedMessage, modifier = Modifier.padding(top = 8.dp),
                                 color = Accent, fontSize = 11.sp)
                         }
-                        Hint("Nesta versão o app guarda as configurações do visual. Ainda não armazena a música, não importa .viz e não exporta vídeo.")
+                        Hint("5.2: novas cenas e efeitos em tempo real. O app ainda não exporta MP4, não importa .viz diretamente e não possui editor completo de camadas/keyframes.")
                     }
                 }
                 Spacer(Modifier.height(18.dp))

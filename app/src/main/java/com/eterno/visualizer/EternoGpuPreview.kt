@@ -111,6 +111,8 @@ internal class EternoGpuRenderer(
     private val beatSync: BeatSyncBridge
 ) : GLSurfaceView.Renderer {
     private val beatFrame = BeatSyncFrame()
+    private val spectrumFrame = FloatArray(64)
+    private val spectrumList: List<Float> = spectrumFrame.asList()
     @Volatile var settings: VisualizerSettings = VisualizerSettings()
     val stats = MutableStateFlow(EternoRenderStats())
     private val engine = SpectrumEngine()
@@ -119,7 +121,9 @@ internal class EternoGpuRenderer(
     private var height = 1
     private var sceneProgram = 0
     private var chromeProgram = 0
+    private var elementsProgram = 0
     private var logoTexture = 0
+    private var cachedLogoTitle = ""
     private var barsProgram = 0
     private var blurProgram = 0
     private var compositeProgram = 0
@@ -142,7 +146,9 @@ internal class EternoGpuRenderer(
         GLES30.glDisable(GLES30.GL_CULL_FACE)
         sceneProgram = link(FULLSCREEN_VS, BACKGROUND_FS)
         chromeProgram = link(FULLSCREEN_VS, CHROME_FS)
-        logoTexture = createChromeLogo()
+        elementsProgram = link(FULLSCREEN_VS, ELEMENTAL_FS)
+        logoTexture = createChromeLogo(settings.centerText)
+        cachedLogoTitle = settings.centerText
         barsProgram = link(BARS_VS, BARS_FS)
         blurProgram = link(FULLSCREEN_VS, BLUR_FS)
         compositeProgram = link(FULLSCREEN_VS, COMPOSITE_FS)
@@ -173,12 +179,22 @@ internal class EternoGpuRenderer(
     override fun onDrawFrame(gl: GL10?) {
         val started = System.nanoTime()
         val s = settings
+        if (s.centerText != cachedLogoTitle) {
+            if (logoTexture != 0) GLES30.glDeleteTextures(1, intArrayOf(logoTexture), 0)
+            logoTexture = createChromeLogo(s.centerText)
+            cachedLogoTitle = s.centerText
+        }
         val dt = if (lastFrameNs == 0L) 1f / 30f
             else ((started - lastFrameNs) / 1_000_000_000f).coerceIn(0.001f, 0.05f)
         lastFrameNs = started
-        engine.update(levelsFlow.value, s, dt)
-        if (s.beatSyncEnabled && beatSync.sample(s.beatSyncSensitivity, s.beatSyncOffsetMs, beatFrame)) {
+        val offlineReady = s.beatSyncEnabled && beatSync.sample(
+            s.beatSyncSensitivity, s.beatSyncOffsetMs, beatFrame, s.beatSyncStrictness)
+        if (offlineReady) {
+            beatSync.sampleSpectrum(beatFrame.mediaTimeUs, spectrumFrame)
+            engine.update(spectrumList, s, dt)
             engine.applyBeatSync(beatFrame, s.beatSyncImpact)
+        } else {
+            engine.update(levelsFlow.value, s, dt)
         }
         val scale = when (s.quality) {
             RenderQuality.ECO -> 0.65f
@@ -222,15 +238,26 @@ internal class EternoGpuRenderer(
             uniform2f(compositeProgram, "uPixel", 1f / width, 1f / height)
             // Screen-space impact: affects the background, chrome emblem and particles together.
             // CLASSIC preserves the original spectrum-only shake for existing projects.
+            // Phase of the camera motion resets at each detected kick.
+            // The previous implementation used global time, making kicks look random.
             val impact = engine.beat.coerceIn(0f, 1f)
-            val power = s.shakeStrength.coerceIn(0f, 3f) * impact
             val wholeScene = s.shakeMode != ShakeMode.CLASSIC
-            val shakeX = if (wholeScene) sin(engine.time * 89f) * power * 0.012f else 0f
-            val shakeY = if (wholeScene) cos(engine.time * 73f) * power * 0.010f else 0f
-            val angle = if (s.shakeMode == ShakeMode.CHAOS) sin(engine.time * 67f) * power * 0.037f
-                else if (s.shakeMode == ShakeMode.IMPACT) sin(engine.time * 54f) * power * 0.012f
-                else 0f
-            val impactZoom = if (wholeScene) power * (if (s.shakeMode == ShakeMode.CHAOS) 0.042f else 0.026f) else 0f
+            val kickImpulse = if (engine.kickAgeMs >= 0f)
+                (engine.kickConfidence * s.beatSyncImpact).coerceIn(0f, 1f)
+                else impact
+            val camera = if (wholeScene) {
+                KickCamera.evaluate(
+                    ageMs = if (engine.kickAgeMs >= 0f) engine.kickAgeMs else (engine.time * 1000f) % 250f,
+                    impulse = kickImpulse, strength = s.shakeStrength,
+                    frequencyHz = s.shakeFrequency, decayMs = s.shakeDecayMs,
+                    rotate = s.shakeRotation,
+                    chaos = s.shakeMode == ShakeMode.CHAOS
+                )
+            } else KickCamera.Sample(0f, 0f, 0f, 0f)
+            val shakeX = camera.x
+            val shakeY = camera.y
+            val angle = camera.rotation
+            val impactZoom = camera.zoom
             uniform2f(compositeProgram, "uShake", shakeX, shakeY)
             uniform1f(compositeProgram, "uShakeAngle", angle)
             uniform1f(compositeProgram, "uImpactZoom", impactZoom)
@@ -242,18 +269,37 @@ internal class EternoGpuRenderer(
 
     private fun drawBackground(s: VisualizerSettings) {
         val chrome = s.scene == StudioScene.CHROME_PULSE
-        val program = if (chrome) chromeProgram else sceneProgram
+        val elements = s.scene != StudioScene.CLASSIC && !chrome
+        val program = when {
+            chrome -> chromeProgram
+            elements -> elementsProgram
+            else -> sceneProgram
+        }
         GLES30.glUseProgram(program)
-        uniform1f(program, "uTime", engine.time)
+        uniform1f(program, "uTime", engine.time * s.sceneSpeed)
         uniform1f(program, "uBass", engine.bass * s.bassStrength)
         uniform2f(program, "uAspect", width.toFloat(), height.toFloat())
+        val color = s.palette.middle
+        uniform3f(program, "uAccent", color.red, color.green, color.blue)
         if (chrome) {
             uniform1f(program, "uKick", engine.beat)
             texture(2, logoTexture)
             uniform1i(program, "uLogo", 2)
-        } else {
-            val c = s.palette.middle
-            uniform3f(program, "uAccent", c.red, c.green, c.blue)
+            uniform1f(program, "uShowLogo", if (s.centerTextEnabled) 1f else 0f)
+        } else if (elements) {
+            uniform1f(program, "uKick", engine.beat)
+            uniform1f(program, "uFluid", s.fluidStrength)
+            texture(2, logoTexture)
+            uniform1i(program, "uLogo", 2)
+            uniform1f(program, "uShowLogo", if (s.centerTextEnabled) 1f else 0f)
+            uniform1f(program, "uDetail", if (s.quality == RenderQuality.ECO) .60f else 1f)
+            uniform1i(program, "uMode", when (s.scene) {
+                StudioScene.FLAME_REACTOR -> 0
+                StudioScene.TIDAL_FLOW -> 1
+                StudioScene.AURORA_DREAM -> 2
+                StudioScene.PRISM_ORB -> 3
+                else -> 0
+            })
         }
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
     }
@@ -271,14 +317,16 @@ internal class EternoGpuRenderer(
         // Kick controls impact independently of the continuous bass-energy slider.
         val impact = engine.beat.coerceIn(0f, 1f)
         val shake = if (s.shakeMode == ShakeMode.CLASSIC) unit * 0.014f * s.shakeStrength * impact else 0f
-        val cx = centerX + sin(engine.time * 37f) * shake
-        val cy = centerY + cos(engine.time * 31f) * shake * 0.7f
+        val phase = if (engine.kickAgeMs >= 0f) engine.kickAgeMs * .001f else engine.time
+        val cx = centerX + sin(phase * s.shakeFrequency * 6.28318f) * shake
+        val cy = centerY + cos(phase * s.shakeFrequency * 6.28318f) * shake * 0.7f
         val zoom = 1f + s.zoomStrength * pulse * 0.085f
         val count = min(s.barCount, when (s.quality) {
             RenderQuality.ECO -> 64
             RenderQuality.BALANCED -> 112
             RenderQuality.HIGH -> 192
         }).coerceAtLeast(16)
+        val sceneOpacity = if (s.scene == StudioScene.CLASSIC) 1f else .55f
         val colorA = s.palette.top
         val colorB = s.palette.middle
         val colorC = s.palette.bottom
@@ -293,7 +341,7 @@ internal class EternoGpuRenderer(
                 val b = (i + 1) * (2f * PI.toFloat() / segments)
                 geometry.beam(cx + cos(a) * baseRadius, cy + sin(a) * baseRadius,
                     cx + cos(b) * baseRadius, cy + sin(b) * baseRadius,
-                    max(1f, thickness * .22f), colorB, .20f, glow * .15f)
+                    max(1f, thickness * .22f), colorB, .20f * sceneOpacity, glow * .15f)
             }
         }
         for (i in 0 until count) {
@@ -308,7 +356,7 @@ internal class EternoGpuRenderer(
                 val x = (i + .5f) * width / count
                 val half = (0.015f + v * v * .985f) * height * .39f * zoom
                 geometry.beam(x, cy - half, x, cy + half,
-                    max(1f, width.toFloat() / count * s.thickness), color, .9f, glow)
+                    max(1f, width.toFloat() / count * s.thickness), color, .9f * sceneOpacity, glow)
                 continue
             }
             val angle = (2f * PI.toFloat() * fraction) - PI.toFloat() / 2f
@@ -324,19 +372,19 @@ internal class EternoGpuRenderer(
                     val rn = baseRadius + nextReach
                     geometry.beam(cx + dx * r, cy + dy * r,
                         cx + cos(nextAngle) * rn, cy + sin(nextAngle) * rn,
-                        max(2f, thickness * .55f), color, .86f, glow)
+                        max(2f, thickness * .55f), color, .86f * sceneOpacity, glow)
                 }
                 SpectrumStyle.ORBIT -> {
                     val r = baseRadius + reach
                     geometry.dot(cx + dx * r, cy + dy * r,
-                        max(1.8f, thickness * .50f), color, .92f, glow)
+                        max(1.8f, thickness * .50f), color, .92f * sceneOpacity, glow)
                 }
                 else -> {
                     val inner = if (s.style == SpectrumStyle.RING) baseRadius - reach * .3f else baseRadius
                     val outer = if (s.style == SpectrumStyle.RING) baseRadius + reach * .7f else baseRadius + reach
                     geometry.beam(cx + dx * inner, cy + dy * inner,
                         cx + dx * outer, cy + dy * outer,
-                        thickness, color, .92f, glow)
+                        thickness, color, .92f * sceneOpacity, glow)
                 }
             }
         }
@@ -412,7 +460,7 @@ internal class EternoGpuRenderer(
     }
 
     /** Generated locally: no brand/logo asset from the reference video is copied. */
-    private fun createChromeLogo(): Int {
+    private fun createChromeLogo(text: String): Int {
         val bitmap = Bitmap.createBitmap(512, 256, Bitmap.Config.ARGB_8888)
         val canvas = BitmapCanvas(bitmap)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -424,12 +472,17 @@ internal class EternoGpuRenderer(
                     android.graphics.Color.DKGRAY, android.graphics.Color.WHITE),
                 floatArrayOf(0f, .38f, .75f, 1f), Shader.TileMode.CLAMP)
         }
-        canvas.drawText("ETERNO", 256f, 134f, paint)
+        val label = text.take(24).ifBlank { " " }
+        // Fit longer artist names without clipping the bitmap.
+        paint.textSize = 95f
+        val measured = paint.measureText(label)
+        if (measured > 440f) paint.textSize *= 440f / measured
+        canvas.drawText(label, 256f, 134f, paint)
         paint.shader = null
         paint.typeface = Typeface.create("sans-serif", Typeface.BOLD)
         paint.textSize = 21f
         paint.color = android.graphics.Color.LTGRAY
-        canvas.drawText("C H R O M E   P U L S E", 256f, 180f, paint)
+        canvas.drawText("E T E R N O   S T U D I O", 256f, 180f, paint)
         val id = IntArray(1)
         GLES30.glGenTextures(1, id, 0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, id[0])
@@ -730,6 +783,7 @@ uniform float uTime;
 uniform float uBass;
 uniform float uKick;
 uniform sampler2D uLogo;
+uniform float uShowLogo;
 out vec4 frag;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
 float noise(vec2 p) {
@@ -789,9 +843,122 @@ void main() {
     vec2 logoUv = vec2(p.x / .56 + .5, .5 - p.y / .28);
     if (logoUv.x > 0.0 && logoUv.x < 1.0 && logoUv.y > 0.0 && logoUv.y < 1.0) {
         vec4 logo = texture(uLogo, logoUv);
-        col = mix(col, vec3(logo.rgb) * (0.75 + .20*uKick), logo.a);
+        col = mix(col, vec3(logo.rgb) * (0.75 + .20*uKick), logo.a*uShowLogo);
     }
     col += vec3(uKick * .065 * exp(-pow((r-.32)/.13,2.0)));
     frag = vec4(max(col, vec3(0.0)), 1.0);
+}
+"""
+
+/** Four original procedural atmospheres inspired by the user's reference videos. No external assets. */
+private const val ELEMENTAL_FS = """#version 300 es
+precision highp float;
+in vec2 vUv;
+uniform vec2 uAspect;
+uniform float uTime;
+uniform float uBass;
+uniform float uKick;
+uniform float uFluid;
+uniform float uDetail;
+uniform vec3 uAccent;
+uniform int uMode;
+uniform sampler2D uLogo;
+uniform float uShowLogo;
+out vec4 frag;
+float h21(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123); }
+float no(vec2 p) {
+    vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f);
+    return mix(mix(h21(i),h21(i+vec2(1.,0.)),f.x),
+               mix(h21(i+vec2(0.,1.)),h21(i+vec2(1.,1.)),f.x),f.y);
+}
+float fbm(vec2 p) {
+    float v=0.0, a=.55;
+    for(int i=0;i<3;i++) { v+=a*no(p); p=p*2.06+vec2(3.2,8.9); a*=.48; }
+    return v;
+}
+float glow(float x,float k) { return exp(-abs(x)*k); }
+void main() {
+    float mn=max(1.0,min(uAspect.x,uAspect.y));
+    vec2 p=(vUv-.5)*uAspect/mn;
+    float t=uTime, bass=clamp(uBass,0.,1.), kick=clamp(uKick,0.,1.);
+    float flow=clamp(uFluid,0.,1.5);
+    float r=length(p),a=atan(p.y,p.x);
+    float n=fbm(p*4.+vec2(t*.16,-t*.34));
+    vec3 col=vec3(.003,.005,.012);
+    if(uMode==0) {
+        // Flame reactor: amber-hot core, magenta gas and radial tongues.
+        float vortex=sin(a*7. + t*.9 + sin(a*3.-t*.5)*2.5);
+        float lick=fbm(vec2(a*2.8 + t*.18, r*9. - t*.86));
+        float edge=.245 + (.055 + .060*flow)*(lick-.35) + .028*vortex + .045*kick;
+        float tongue=glow(r-edge,23.+10.*(1.-flow));
+        float inner=1.-smoothstep(.04,edge+.05,r);
+        float heat=clamp(tongue*.9 + inner*.48 + kick*glow(r-.27,15.)*.38,0.,1.8);
+        col=vec3(.012,.003,.019)+vec3(.040,.005,.035)*n;
+        col += vec3(1.05,.22,.045)*heat*.68;
+        col += vec3(1.0,.74,.24)*pow(heat,3.)*.7;
+        col += vec3(.66,.015,.22)*glow(r-edge,.0+7.)*.13;
+        col += vec3(.65,.13,.33)*glow(r-.34,10.)*(.06+.10*bass);
+        float spark=step(.992,h21(floor((p+vec2(.7))*vec2(50.,72.)+t*2.)));
+        col+=vec3(1.0,.62,.28)*spark*.3*(.3+kick);
+    } else if(uMode==1) {
+        // Water: iridescent wavefronts and translucent concentric ripples.
+        float w=fbm(p*5.+vec2(t*.23,t*.11));
+        float shift=(w-.5)*(.13+.18*flow) + .026*sin(p.x*14.-t*1.7);
+        float dist=p.y + shift;
+        float layer=sin(dist*19. + sin(p.x*5.-t)*1.7 -t*1.5);
+        float wave=pow(.5+.5*layer,8.);
+        float caustic=pow(.5+.5*sin((p.x+shift)*25.+t+sin(p.y*14.)),13.);
+        float ring=glow(r-(.26+.018*sin(a*8.+t)+kick*.047),58.);
+        float halo=glow(r-.30,8.);
+        col=vec3(.007,.021,.062)+vec3(.008,.075,.115)*w;
+        col+=mix(vec3(.05,.31,.55),vec3(.27,.84,.90),clamp(p.y+.4,0.,1.)) * wave*.65;
+        col+=vec3(.2,.75,1.)*caustic*.28;
+        col+=vec3(.39,.93,1.)*ring*(.68+.32*bass);
+        col+=vec3(.10,.33,.70)*halo*.18;
+    } else if(uMode==2) {
+        // Aurora: silk ribbons with low-frequency undulation; sparse stars.
+        float v=.2+.15*sin(p.y*3. + t*.30);
+        float band=abs(p.x -(.16*sin(p.y*3.1+t*.25)+(.11+.08*flow)*sin(p.y*5.2-t*.21)));
+        float ribbon=glow(band-.11,12.);
+        float ribbon2=glow(abs(p.x+.27*sin(p.y*4.7+t*.2))-.25,14.);
+        float radial=glow(r-.31,16.);
+        vec3 mint=vec3(.15,.85,.69),blue=vec3(.21,.37,.96),pink=vec3(.77,.31,.94);
+        col=vec3(.004,.007,.025)+vec3(.020,.018,.07)*n;
+        col+=mix(mint,blue,.5+.5*sin(p.y*6.+t*.7))*ribbon*(.18+.26*flow+.20*bass);
+        col+=pink*ribbon2*(.17+.21*flow);
+        col+=uAccent*radial*(.07+.12*kick);
+        vec2 g=floor(vUv*uAspect/8.);
+        float star=step(.997,h21(g));
+        col+=vec3(.7,.85,1.)*star*(.4+.5*pow(no(g),3.));
+    } else {
+        // Prism orb: soft glossy sphere, fresnel lighting, flowing refraction.
+        float distort=fbm(p*5.+vec2(t*.14,-t*.19));
+        float radius=.285 + .012*sin(a*7.+t*.63) + (distort-.5)*.05*flow + kick*.034;
+        float d=r-radius;
+        float inside=1.-smoothstep(-.012,.013,d);
+        vec2 q=p/max(.001,radius);
+        float sphereZ=sqrt(max(0.,1.-dot(q,q)));
+        float fresnel=pow(1.-sphereZ,2.5);
+        float sw=sin(p.x*18.+p.y*11.+t*.8+distort*6.);
+        vec3 pearly=mix(vec3(.055,.12,.38),vec3(.12,.72,.96),.5+.5*sw);
+        pearly=mix(pearly,vec3(.78,.39,.88),.5+.5*sin(p.y*13.-t*.52));
+        col=vec3(.002,.003,.014)+vec3(.018,.024,.059)*n;
+        col+=inside*(pearly*(.26+.42*sphereZ) + vec3(.8,.89,1.)*fresnel*.72);
+        col+=vec3(.42,.73,1.)*glow(d,31.)*(.14+.16*kick);
+        col+=vec3(.38,.13,.65)*glow(r-.36,8.)*.11;
+        float spark=step(.995,h21(floor(p*45.)));
+        col+=spark*vec3(.52,.78,1.)*.17;
+    }
+    col+=uAccent*glow(r-.48,5.)*(.014+.028*bass);
+    col*=1.-.35*smoothstep(.35,.9,length(p));
+    // 8-bit-friendly gentle dithering, no hard overexposure.
+    col+=(h21(vUv*uAspect + fract(t*.07))-.5)/330.;
+    // Optional editable title overlay, kept understated on procedural scenes.
+    vec2 labelUv=vec2(p.x/.64+.5, .5-p.y/.32);
+    if(uShowLogo>.5 && labelUv.x>0. && labelUv.x<1. && labelUv.y>0. && labelUv.y<1.) {
+        vec4 title=texture(uLogo,labelUv);
+        col=mix(col,vec3(title.rgb)*(.62+.23*kick),title.a*.75);
+    }
+    frag=vec4(max(col,vec3(0.)),1.);
 }
 """

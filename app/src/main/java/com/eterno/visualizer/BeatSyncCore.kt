@@ -6,6 +6,7 @@ import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -20,17 +21,20 @@ internal data class BeatSyncTimeline(
     val kickTimesUs: LongArray,
     val kickStrengths: FloatArray,
     val sampleRate: Int,
-    val durationUs: Long
+    val durationUs: Long,
+    val spectrum: ByteArray = ByteArray(0)
 ) {
     init {
         require(timesUs.size == bass.size)
         require(kickTimesUs.size == kickStrengths.size)
+        require(spectrum.isEmpty() || spectrum.size == timesUs.size * 64)
     }
 
-    fun sample(mediaTimeUs: Long, sensitivity: Float, out: BeatSyncFrame) {
+    fun sample(mediaTimeUs: Long, sensitivity: Float, out: BeatSyncFrame, strictness: Float = .70f) {
         out.bass = 0f
         out.kick = 0f
         out.kickAgeMs = -1f
+        out.confidence = 0f
         if (timesUs.isNotEmpty()) {
             val idx = floorIndex(timesUs, mediaTimeUs)
             if (idx >= 0) {
@@ -47,18 +51,42 @@ internal data class BeatSyncTimeline(
         while (index >= 0 && inspected < 5) {
             val ageUs = mediaTimeUs - kickTimesUs[index]
             if (ageUs > 600_000L) break
-            val threshold = (1.30f - sensitivity.coerceIn(0.5f, 2f) * 0.34f).coerceIn(.48f, 1.20f)
+            // Strictness filters weak candidates; sensitivity remains an intuitive macro.
+            val threshold = (.50f + strictness.coerceIn(0f, 1f) * .27f -
+                (sensitivity.coerceIn(.5f, 2f) - 1f) * .24f).coerceIn(.30f, .90f)
             val strength = kickStrengths[index]
-            if (strength >= threshold * .35f) {
+            if (strength >= threshold) {
                 val elapsedMs = ageUs / 1000f
                 val envelope = strength * exp((-elapsedMs / 125f).toDouble()).toFloat()
                 if (envelope > out.kick) {
                     out.kick = envelope.coerceIn(0f, 1f)
                     out.kickAgeMs = elapsedMs
+                    out.confidence = strength
                 }
             }
             index--
             inspected++
+        }
+    }
+
+    /** Interpolate precomputed 64-band FFT from the same media clock as kick events. */
+    fun sampleSpectrum(mediaTimeUs: Long, out: FloatArray) {
+        require(out.size >= 64)
+        if (spectrum.isEmpty() || timesUs.isEmpty()) {
+            java.util.Arrays.fill(out, 0f)
+            return
+        }
+        val i = floorIndex(timesUs, mediaTimeUs).coerceIn(0, timesUs.lastIndex)
+        val j = min(i + 1, timesUs.lastIndex)
+        val width = timesUs[j] - timesUs[i]
+        val mix = if (width <= 0L) 0f
+            else ((mediaTimeUs - timesUs[i]).toDouble() / width).toFloat().coerceIn(0f, 1f)
+        val startA = i * 64
+        val startB = j * 64
+        for (k in 0 until 64) {
+            val a = (spectrum[startA + k].toInt() and 0xff) * (1f / 255f)
+            val b = (spectrum[startB + k].toInt() and 0xff) * (1f / 255f)
+            out[k] = a + (b - a) * mix
         }
     }
 
@@ -78,6 +106,8 @@ internal class BeatSyncFrame {
     var bass: Float = 0f
     var kick: Float = 0f
     var kickAgeMs: Float = -1f
+    var confidence: Float = 0f
+    var mediaTimeUs: Long = 0L
 }
 
 internal class BeatSyncAnalyzer(private val sampleRate: Int, private val initialTimeUs: Long = 0L) {
@@ -92,6 +122,7 @@ internal class BeatSyncAnalyzer(private val sampleRate: Int, private val initial
     private val times = ArrayList<Long>()
     private val bassDb = ArrayList<Float>()
     private val scores = ArrayList<Float>()
+    private val spectrumFrames = ArrayList<ByteArray>()
     private var previousLow = -95f
     private var previousPunch = -95f
     private var previousClick = -95f
@@ -113,13 +144,17 @@ internal class BeatSyncAnalyzer(private val sampleRate: Int, private val initial
             im[i] = 0f
         }
         fft.transform(re, im)
+        // A compact 64 x 8-bit timelined spectrogram replaces the delayed
+        // android.media.audiofx.Visualizer input when offline analysis is ready.
+        spectrumFrames.add(computeSpectrum())
         val low = bandDb(30f, 120f)
         val punch = bandDb(120f, 300f)
         val click = bandDb(2500f, 6000f)
         val nLow = ((low - previousLow).coerceAtLeast(0f) / 7f).coerceAtMost(1.8f)
         val nPunch = ((punch - previousPunch).coerceAtLeast(0f) / 7f).coerceAtMost(1.8f)
         val nClick = ((click - previousClick).coerceAtLeast(0f) / 7f).coerceAtMost(1.8f)
-        val novelty = if (nLow + nPunch > .22f) (.62f * nLow + .30f * nPunch + .08f * nClick) else 0f
+        val novelty = if (times.isNotEmpty() && nLow + nPunch > .22f &&
+            (nPunch >= .30f || (nLow >= .42f && nClick >= .25f))) (.62f * nLow + .30f * nPunch + .08f * nClick) else 0f
         val centerSample = totalSamples - size / 2
         times.add(initialTimeUs + centerSample * 1_000_000L / sampleRate)
         bassDb.add(low)
@@ -127,6 +162,30 @@ internal class BeatSyncAnalyzer(private val sampleRate: Int, private val initial
         previousLow = low
         previousPunch = punch
         previousClick = click
+    }
+
+    private fun computeSpectrum(): ByteArray {
+        val encoded = ByteArray(64)
+        val nyquist = sampleRate * .5
+        val lowHz = 35.0
+        val highHz = min(15000.0, nyquist * .94)
+        for (b in 0 until 64) {
+            val x = b / 64.0
+            val y = (b + 1) / 64.0
+            val f0 = lowHz * (highHz / lowHz).pow(x)
+            val f1 = lowHz * (highHz / lowHz).pow(y)
+            val k0 = max(1, (f0 * size / sampleRate).toInt())
+            val k1 = min(size / 2 - 1, max(k0, (f1 * size / sampleRate).toInt()))
+            var maxPower = 0.0
+            for (k in k0..k1) {
+                val power = re[k].toDouble() * re[k] + im[k].toDouble() * im[k]
+                if (power > maxPower) maxPower = power
+            }
+            val amplitude = sqrt(maxPower) / size
+            val scaled = (amplitude * 16.0).coerceIn(0.0, 1.0).pow(.64)
+            encoded[b] = (scaled * 255.0).toInt().coerceIn(0, 255).toByte()
+        }
+        return encoded
     }
 
     private fun bandDb(fromHz: Float, toHz: Float): Float {
@@ -166,12 +225,12 @@ internal class BeatSyncAnalyzer(private val sampleRate: Int, private val initial
         val localFrames = max(3, sampleRate / hop / 2)
         for (i in 2 until n - 2) {
             val score = scores[i]
-            if (score < .18f) continue
+            if (score < .23f) continue
             if (score < scores[i - 1] || score <= scores[i + 1] || score < scores[i - 2] || score < scores[i + 2]) continue
             val low = max(0, i - localFrames)
             val high = min(n, i + localFrames + 1)
             val neighborhood = ((prefix[high] - prefix[low] - score) / max(1, high - low - 1)).toFloat()
-            val threshold = max(.18f, neighborhood * 1.7f + .10f)
+            val threshold = max(.23f, neighborhood * 1.9f + .14f)
             if (score <= threshold) continue
             val moment = timestamps[i].coerceAtLeast(0L)
             // A decaying kick may create a late novelty peak. Compare against
@@ -183,7 +242,11 @@ internal class BeatSyncAnalyzer(private val sampleRate: Int, private val initial
                 }
                 if (bassDb[i] < earlierPeak - 14f && score < .75f) continue
             }
-            val confidence = ((score - threshold) / .52f + .37f).coerceIn(.20f, 1f)
+            val confidence = ((score - threshold) / .72f + .48f).coerceIn(.20f, 1f)
+            // A kick tail can produce a second, weak peak shortly after the hit.
+            // Preserve genuinely strong rapid double-kicks, reject weak echoes.
+            if (moment - lastAccepted < 170_000L && confidence < .80f &&
+                strengths.isNotEmpty() && strengths.last() >= .80f) continue
             if (moment - lastAccepted < 85_000L) {
                 if (strengths.isNotEmpty() && confidence > strengths.last()) {
                     kickTimes[kickTimes.lastIndex] = moment
@@ -196,12 +259,15 @@ internal class BeatSyncAnalyzer(private val sampleRate: Int, private val initial
             strengths.add(confidence)
             lastAccepted = moment
         }
+        val spectrogram = ByteArray(n * 64)
+        for (i in 0 until n) spectrumFrames[i].copyInto(spectrogram, destinationOffset = i * 64)
         return BeatSyncTimeline(
             timestamps, bassLevels,
             LongArray(kickTimes.size) { kickTimes[it] },
             FloatArray(strengths.size) { strengths[it] },
             sampleRate,
-            max(0L, totalSamples * 1_000_000L / sampleRate)
+            max(0L, totalSamples * 1_000_000L / sampleRate),
+            spectrogram
         )
     }
 }

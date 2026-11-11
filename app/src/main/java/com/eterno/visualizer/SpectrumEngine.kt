@@ -25,6 +25,10 @@ internal class SpectrumEngine {
         private set
     var beat: Float = 0f
         private set
+    var kickAgeMs: Float = -1f
+        private set
+    var kickConfidence: Float = 0f
+        private set
     var time: Float = 0f
         private set
 
@@ -34,6 +38,8 @@ internal class SpectrumEngine {
     fun applyBeatSync(frame: BeatSyncFrame, strength: Float) {
         bass = frame.bass.coerceIn(0f, 1f)
         beat = (frame.kick * strength).coerceIn(0f, 1f)
+        kickAgeMs = frame.kickAgeMs
+        kickConfidence = frame.confidence
     }
 
     fun update(levels: List<Float>, settings: VisualizerSettings, seconds: Float) {
@@ -69,6 +75,8 @@ internal class SpectrumEngine {
             amplitudes[i] = (previous + (target - previous) * blend).coerceIn(0f, 1f)
         }
 
+        kickAgeMs = -1f
+        kickConfidence = 0f
         // A faixa 35–~75 Hz está próxima das primeiras 8 bandas do nosso FFT.
         var bassInput = 0f
         val count = min(8, levels.size)

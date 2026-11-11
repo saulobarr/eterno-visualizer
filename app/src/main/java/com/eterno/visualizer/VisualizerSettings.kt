@@ -30,7 +30,15 @@ data class VisualizerSettings(
     val beatSyncEnabled: Boolean = true,
     val beatSyncSensitivity: Float = 1f,
     val beatSyncImpact: Float = 1f,
-    val beatSyncOffsetMs: Int = 0
+    val beatSyncOffsetMs: Int = 0,
+    val sceneSpeed: Float = 1f,
+    val fluidStrength: Float = .55f,
+    val shakeFrequency: Float = 9f,
+    val shakeDecayMs: Float = 140f,
+    val shakeRotation: Float = .55f,
+    val beatSyncStrictness: Float = .70f,
+    val centerText: String = "ETERNO",
+    val centerTextEnabled: Boolean = true
 )
 
 enum class ShakeMode(val label: String, val subtitle: String) {
@@ -40,7 +48,7 @@ enum class ShakeMode(val label: String, val subtitle: String) {
 }
 
 enum class StudioScene {
-    CLASSIC, CHROME_PULSE
+    CLASSIC, CHROME_PULSE, FLAME_REACTOR, TIDAL_FLOW, AURORA_DREAM, PRISM_ORB
 }
 
 enum class SpectrumStyle(val label: String, val subtitle: String) {
@@ -64,7 +72,11 @@ enum class SpectrumPalette(
     EMERALD("Esmeralda", Color(0xFFD5FFEA), Color(0xFF48E2B4), Color(0xFF3DABA4)),
     EMBER("Brasa", Color(0xFFFFD9BF), Color(0xFFFF8175), Color(0xFFFF3B67)),
     MONO("Prata", Color(0xFFFFFFFF), Color(0xFFBEC8D9), Color(0xFF7789A3)),
-    LIME("Volt", Color(0xFFE9FFAC), Color(0xFFB0FF69), Color(0xFF53CF9E))
+    LIME("Volt", Color(0xFFE9FFAC), Color(0xFFB0FF69), Color(0xFF53CF9E)),
+    FIRE("Chama", Color(0xFFFFE0A7), Color(0xFFFF8B48), Color(0xFFEC4AA8)),
+    ABYSS("Mar profundo", Color(0xFFB1F7FF), Color(0xFF44BEEA), Color(0xFF3443AF)),
+    COSMIC("Aurora", Color(0xFFC5FDF8), Color(0xFF81AAFF), Color(0xFFCD78EC)),
+    PEARL("Prisma", Color(0xFFEBF8FF), Color(0xFF8ED9F9), Color(0xFFF0B7FF))
 }
 
 enum class RenderQuality(val label: String) {
@@ -76,7 +88,11 @@ enum class StudioPreset(val label: String, val subtitle: String) {
     IMPACT("Impact", "Graves fortes e movimento"),
     SILK("Silk", "Ondas suaves e elegantes"),
     MINIMAL("Minimal", "Simples, preciso e discreto"),
-    CHROME_PULSE("Chrome Pulse", "Metal líquido, partículas e kick cinematográfico");
+    CHROME_PULSE("Chrome Pulse", "Metal líquido, partículas e kick cinematográfico"),
+    FLAME_REACTOR("Flame Reactor", "Chamas fluidas e ondas de calor"),
+    TIDAL_FLOW("Tidal Flow", "Água luminosa e ondas orgânicas"),
+    AURORA_DREAM("Aurora Dream", "Faixas boreais, estrelas e movimento suave"),
+    PRISM_ORB("Prism Orb", "Núcleo iridescente e reflexos cromáticos");
 
     fun apply(): VisualizerSettings = when (this) {
         NIGHTDRIVE -> VisualizerSettings()
@@ -113,6 +129,40 @@ enum class StudioPreset(val label: String, val subtitle: String) {
             particlesEnabled = true,
             particleCount = 48,
             beatSyncImpact = 1.35f
+        )
+        FLAME_REACTOR -> VisualizerSettings(
+            scene = StudioScene.FLAME_REACTOR, gpuPreviewEnabled = true,
+            palette = SpectrumPalette.FIRE, style = SpectrumStyle.WAVE, barCount = 80,
+            shakeStrength = 1.55f, shakeMode = ShakeMode.IMPACT, beatSyncImpact = 1.2f,
+            glowStrength = .76f, bassStrength = .72f, zoomStrength = .38f,
+            particleCount = 38, flashStrength = .12f, fluidStrength = .82f,
+            showPerformanceHud = false
+        )
+        TIDAL_FLOW -> VisualizerSettings(
+            scene = StudioScene.TIDAL_FLOW, gpuPreviewEnabled = true,
+            palette = SpectrumPalette.ABYSS, style = SpectrumStyle.WAVE,
+            barCount = 72, thickness = .42f, glowStrength = .65f,
+            fluidStrength = .85f, sceneSpeed = .72f, bassStrength = .58f,
+            shakeStrength = .7f, shakeMode = ShakeMode.IMPACT,
+            zoomStrength = .22f, particleCount = 34, showPerformanceHud = false
+        )
+        AURORA_DREAM -> VisualizerSettings(
+            scene = StudioScene.AURORA_DREAM, gpuPreviewEnabled = true,
+            palette = SpectrumPalette.COSMIC, style = SpectrumStyle.ORBIT,
+            barCount = 64, thickness = .28f, fluidStrength = .63f,
+            sceneSpeed = .65f, glowStrength = .66f, bassStrength = .48f,
+            shakeStrength = .42f, shakeMode = ShakeMode.IMPACT,
+            particlesEnabled = true, particleCount = 55, showPerformanceHud = false
+        )
+        PRISM_ORB -> VisualizerSettings(
+            scene = StudioScene.PRISM_ORB, gpuPreviewEnabled = true,
+            palette = SpectrumPalette.PEARL, style = SpectrumStyle.RING,
+            barCount = 88, radius = .39f, thickness = .30f,
+            fluidStrength = .74f, sceneSpeed = .8f,
+            glowStrength = .8f, bassStrength = .62f,
+            chromaticStrength = .12f, shakeStrength = 1.0f,
+            shakeMode = ShakeMode.IMPACT, zoomStrength = .48f,
+            showPerformanceHud = false
         )
         MINIMAL -> VisualizerSettings(
             barCount = 64, style = SpectrumStyle.RING,

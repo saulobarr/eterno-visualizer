@@ -39,6 +39,14 @@ internal object VisualizerProjectStore {
             put("beatSyncSensitivity", s.beatSyncSensitivity.toDouble())
             put("beatSyncImpact", s.beatSyncImpact.toDouble())
             put("beatSyncOffsetMs", s.beatSyncOffsetMs)
+            put("sceneSpeed", s.sceneSpeed.toDouble())
+            put("fluidStrength", s.fluidStrength.toDouble())
+            put("shakeFrequency", s.shakeFrequency.toDouble())
+            put("shakeDecayMs", s.shakeDecayMs.toDouble())
+            put("shakeRotation", s.shakeRotation.toDouble())
+            put("beatSyncStrictness", s.beatSyncStrictness.toDouble())
+            put("centerText", s.centerText)
+            put("centerTextEnabled", s.centerTextEnabled)
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putString(KEY, json.toString()).commit()
@@ -63,7 +71,7 @@ internal object VisualizerProjectStore {
                 attack = number("attack", d.attack).coerceIn(0f, 1f),
                 release = number("release", d.release).coerceIn(0f, 1f),
                 floorLevel = number("floorLevel", d.floorLevel).coerceIn(0f, 1f),
-                shakeStrength = number("shakeStrength", d.shakeStrength).coerceIn(0f, 3f),
+                shakeStrength = number("shakeStrength", d.shakeStrength).coerceIn(0f, 5f),
                 shakeMode = enumValueOf<ShakeMode>(json.optString("shakeMode", d.shakeMode.name)),
                 scene = enumValueOf<StudioScene>(json.optString("scene", d.scene.name)),
                 zoomStrength = number("zoomStrength", d.zoomStrength).coerceIn(0f, 1f),
@@ -79,7 +87,15 @@ internal object VisualizerProjectStore {
                 beatSyncEnabled = json.optBoolean("beatSyncEnabled", d.beatSyncEnabled),
                 beatSyncSensitivity = number("beatSyncSensitivity", d.beatSyncSensitivity).coerceIn(.5f, 2f),
                 beatSyncImpact = number("beatSyncImpact", d.beatSyncImpact).coerceIn(0f, 1.6f),
-                beatSyncOffsetMs = json.optInt("beatSyncOffsetMs", d.beatSyncOffsetMs).coerceIn(-250, 350)
+                beatSyncOffsetMs = json.optInt("beatSyncOffsetMs", d.beatSyncOffsetMs).coerceIn(-250, 350),
+                sceneSpeed = number("sceneSpeed", d.sceneSpeed).coerceIn(.2f, 2.5f),
+                fluidStrength = number("fluidStrength", d.fluidStrength).coerceIn(0f, 1.5f),
+                shakeFrequency = number("shakeFrequency", d.shakeFrequency).coerceIn(2f, 20f),
+                shakeDecayMs = number("shakeDecayMs", d.shakeDecayMs).coerceIn(40f, 400f),
+                shakeRotation = number("shakeRotation", d.shakeRotation).coerceIn(0f, 1f),
+                beatSyncStrictness = number("beatSyncStrictness", d.beatSyncStrictness).coerceIn(0f, 1f),
+                centerText = json.optString("centerText", d.centerText).take(24),
+                centerTextEnabled = json.optBoolean("centerTextEnabled", d.centerTextEnabled)
             )
         }.getOrElse { VisualizerSettings() }
     }

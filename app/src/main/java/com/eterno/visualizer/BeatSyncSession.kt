@@ -30,10 +30,15 @@ internal class BeatSyncBridge {
     private val anchor = AtomicReference(PlaybackAnchor(0L, System.nanoTime(), 1f, false))
     private val timeline = AtomicReference<BeatSyncTimeline?>(null)
     fun replaceTimeline(value: BeatSyncTimeline?) { timeline.set(value) }
+    fun sampleSpectrum(timeUs: Long, out: FloatArray) {
+        val current = timeline.get()
+        if (current != null) current.sampleSpectrum(timeUs, out)
+        else java.util.Arrays.fill(out, 0f)
+    }
     fun publishPlayback(positionMs: Long, playing: Boolean, speed: Float) {
         anchor.set(PlaybackAnchor(positionMs.coerceAtLeast(0L) * 1000L, System.nanoTime(), speed.coerceIn(.1f, 4f), playing))
     }
-    fun sample(sensitivity: Float, offsetMs: Int, out: BeatSyncFrame): Boolean {
+    fun sample(sensitivity: Float, offsetMs: Int, out: BeatSyncFrame, strictness: Float = .70f): Boolean {
         val current = timeline.get() ?: return false
         val p = anchor.get()
         if (!p.playing) {
@@ -42,7 +47,8 @@ internal class BeatSyncBridge {
         }
         val deltaNs = (System.nanoTime() - p.sampledAtNs).coerceIn(0L, 70_000_000L)
         val timeUs = p.posUs + (deltaNs / 1000.0 * p.speed).toLong() - offsetMs * 1000L
-        current.sample(timeUs.coerceAtLeast(0L), sensitivity, out)
+        out.mediaTimeUs = timeUs.coerceAtLeast(0L)
+        current.sample(out.mediaTimeUs, sensitivity, out, strictness)
         return true
     }
 }

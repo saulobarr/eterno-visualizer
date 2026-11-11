@@ -37,6 +37,8 @@ fun VisualizerEditor(
     levelsFlow: StateFlow<List<Float>>,
     settings: VisualizerSettings,
     musicName: String,
+    beatSync: BeatSyncBridge,
+    beatSyncStatus: BeatSyncStatus,
     onSettingsChange: (VisualizerSettings) -> Unit,
     onBack: () -> Unit,
     onSave: () -> Boolean = { false }
@@ -47,7 +49,7 @@ fun VisualizerEditor(
 
     if (fullscreen) {
         Box(Modifier.fillMaxSize().background(Ink)) {
-            StudioPreview(modifier = Modifier.fillMaxSize(), levelsFlow = levelsFlow, settings = settings)
+            StudioPreview(modifier = Modifier.fillMaxSize(), levelsFlow = levelsFlow, settings = settings, beatSync = beatSync)
             Row(
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -82,7 +84,7 @@ fun VisualizerEditor(
                     Text("S T U D I O", fontSize = 9.sp, letterSpacing = 2.2.sp,
                         color = Accent)
                 }
-                Text("05.0 / GPU LAB", fontSize = 10.sp, color = Secondary,
+                Text("05.1 / BEATSYNC", fontSize = 10.sp, color = Secondary,
                     fontWeight = FontWeight.SemiBold)
             }
 
@@ -97,7 +99,7 @@ fun VisualizerEditor(
                         .background(Panel)
                 ) {
                     StudioPreview(
-                        modifier = Modifier.fillMaxSize(), levelsFlow = levelsFlow, settings = settings
+                        modifier = Modifier.fillMaxSize(), levelsFlow = levelsFlow, settings = settings, beatSync = beatSync
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(14.dp),
@@ -214,7 +216,37 @@ fun VisualizerEditor(
                             percent(settings.floorLevel)) {
                             onSettingsChange(settings.copy(floorLevel = it))
                         }
-                        Hint("O grave usa uma aproximação baseada nas bandas de áudio disponíveis. Ainda não é um detector de kick independente.")
+                        Spacer(Modifier.height(13.dp))
+                        StudioLabel("BEATSYNC 5.1 ALPHA")
+                        StudioSwitch(
+                            "Kick independente (PCM)",
+                            "Se a análise estiver pronta, o kick controla os impactos e o bass alimenta os movimentos contínuos. Se indisponível, volta ao motor 5.0.",
+                            settings.beatSyncEnabled
+                        ) { onSettingsChange(settings.copy(beatSyncEnabled = it)) }
+                        Text(
+                            when (beatSyncStatus.phase) {
+                                BeatSyncPhase.IDLE -> "BeatSync: selecione uma música"
+                                BeatSyncPhase.ANALYZING -> "Analisando música... ${beatSyncStatus.progress}%"
+                                BeatSyncPhase.READY -> "✓ ${beatSyncStatus.detail}"
+                                BeatSyncPhase.FALLBACK -> "⚠ ${beatSyncStatus.detail}"
+                            },
+                            color = if (beatSyncStatus.phase == BeatSyncPhase.READY) Color(0xFF80DEAA) else Secondary,
+                            fontSize = 11.sp,
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                        StudioSlider("Detecção de kick", settings.beatSyncSensitivity, .5f..2f,
+                            "${(settings.beatSyncSensitivity * 100).roundToInt()}%") {
+                            onSettingsChange(settings.copy(beatSyncSensitivity = it))
+                        }
+                        StudioSlider("Impacto do kick", settings.beatSyncImpact, 0f..1.6f,
+                            "${(settings.beatSyncImpact * 100).roundToInt()}%") {
+                            onSettingsChange(settings.copy(beatSyncImpact = it))
+                        }
+                        StudioSlider("Ajuste de sincronia", settings.beatSyncOffsetMs.toFloat(), -250f..350f,
+                            "${if (settings.beatSyncOffsetMs > 0) "+" else ""}${settings.beatSyncOffsetMs} ms") {
+                            onSettingsChange(settings.copy(beatSyncOffsetMs = ((it / 5f).roundToInt() * 5).coerceIn(-250, 350)))
+                        }
+                        Hint("Offset positivo atrasa a imagem; negativo antecipa. A análise offline só controla o motor GPU. A visualização de barras permanece no analisador antigo nesta Alpha.")
                     }
                     2 -> {
                         StudioTitle("Efeitos", "Movimento e profundidade, sob seu controle")
@@ -300,7 +332,11 @@ fun VisualizerEditor(
                                     .clickable { onSettingsChange(preset.apply().copy(
                                         gpuPreviewEnabled = settings.gpuPreviewEnabled,
                                         showPerformanceHud = settings.showPerformanceHud,
-                                        quality = settings.quality
+                                        quality = settings.quality,
+                                        beatSyncEnabled = settings.beatSyncEnabled,
+                                        beatSyncSensitivity = settings.beatSyncSensitivity,
+                                        beatSyncImpact = settings.beatSyncImpact,
+                                        beatSyncOffsetMs = settings.beatSyncOffsetMs
                                     )) },
                                 shape = RoundedCornerShape(12.dp),
                                 color = Color(0xFF1B2330), border = BorderStroke(1.dp, Line)
@@ -329,7 +365,7 @@ fun VisualizerEditor(
                             "FPS e tempo de desenho CPU p95 (não mede tempo da GPU).",
                             settings.showPerformanceHud
                         ) { onSettingsChange(settings.copy(showPerformanceHud = it)) }
-                        Hint("GPU LAB é um experimento: alguns efeitos ainda diferem do Canvas. Não inclui exportação de vídeo.")
+                        Hint("O GPU Lab 5.1 recebe Kick/Bass offline quando disponível. O Canvas continua com o detector 5.0. Exportação de vídeo ainda não está disponível.")
                         Spacer(Modifier.height(14.dp))
                         StudioLabel("RENDERIZAÇÃO")
                         RenderQuality.values().forEach { option ->
@@ -481,7 +517,8 @@ private fun percent(value: Float): String = "${(value * 100f).roundToInt()}%"
 private fun StudioPreview(
     modifier: Modifier,
     levelsFlow: StateFlow<List<Float>>,
-    settings: VisualizerSettings
+    settings: VisualizerSettings,
+    beatSync: BeatSyncBridge
 ) {
     val context = LocalContext.current
     val gl3Available = remember(context) {
@@ -489,7 +526,7 @@ private fun StudioPreview(
         (manager?.deviceConfigurationInfo?.reqGlEsVersion ?: 0) >= 0x30000
     }
     if (settings.gpuPreviewEnabled && gl3Available) {
-        EternoGpuPreview(levelsFlow = levelsFlow, settings = settings, modifier = modifier)
+        EternoGpuPreview(levelsFlow = levelsFlow, settings = settings, beatSync = beatSync, modifier = modifier)
     } else {
         AudioVisualizer(modifier = modifier, levelsFlow = levelsFlow, settings = settings)
     }

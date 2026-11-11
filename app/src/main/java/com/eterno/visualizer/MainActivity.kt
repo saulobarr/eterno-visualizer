@@ -73,6 +73,11 @@ fun EternoApp() {
     val context = LocalContext.current
     val player = remember { ExoPlayer.Builder(context).build() }
     val audioLevels = remember { MutableStateFlow(List(64) { 0f }) }
+    val beatSyncSession = remember { BeatSyncSession(context.applicationContext) }
+    val beatSyncStatus by beatSyncSession.status.collectAsState()
+    DisposableEffect(beatSyncSession) {
+        onDispose { beatSyncSession.close() }
+    }
     // Não coletar o FFT como estado Compose: isso recompunha o player/Studio em cada captura.
     // O Visual Engine lê o StateFlow diretamente no seu frame loop.
 
@@ -98,6 +103,7 @@ fun EternoApp() {
     val pickMusic = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
             musicName = uri.lastPathSegment?.substringAfterLast('/') ?: "Faixa selecionada"
+            beatSyncSession.open(uri)
             player.setMediaItem(MediaItem.fromUri(uri))
             player.prepare()
             player.play()
@@ -161,10 +167,23 @@ fun EternoApp() {
         }
     }
 
+    // Player reads stay on its application thread (main); the GL thread sees only an atomic anchor.
+    LaunchedEffect(player, beatSyncSession) {
+        while (true) {
+            beatSyncSession.bridge.publishPlayback(
+                player.currentPosition.coerceAtLeast(0L),
+                player.isPlaying,
+                player.playbackParameters.speed
+            )
+            delay(25L)
+        }
+    }
+
     Box(Modifier.fillMaxSize().background(Night).statusBarsPadding()) {
         when (currentScreen) {
             "editor" -> VisualizerEditor(
                 levelsFlow = audioLevels, settings = settings, musicName = musicName,
+                beatSync = beatSyncSession.bridge, beatSyncStatus = beatSyncStatus,
                 onSettingsChange = { settings = it },
                 onBack = { currentScreen = "player" },
                 onSave = { VisualizerProjectStore.save(context, settings) }

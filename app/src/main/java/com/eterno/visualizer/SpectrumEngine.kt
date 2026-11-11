@@ -30,6 +30,12 @@ internal class SpectrumEngine {
 
     fun level(index: Int): Float = amplitudes[index.coerceIn(0, amplitudes.lastIndex)]
 
+    /** Audio PCM overrides the legacy approximate transient on the GPU path only. */
+    fun applyBeatSync(frame: BeatSyncFrame, strength: Float) {
+        bass = frame.bass.coerceIn(0f, 1f)
+        beat = (frame.kick * strength).coerceIn(0f, 1f)
+    }
+
     fun update(levels: List<Float>, settings: VisualizerSettings, seconds: Float) {
         val dt = seconds.coerceIn(0.001f, 0.05f)
         time += dt

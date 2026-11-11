@@ -13,8 +13,8 @@ android {
         applicationId = "com.eterno.visualizer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.5.0-gpu-lab"
+        versionCode = 7
+        versionName = "0.5.1-beatsync-alpha"
     }
 
     buildTypes {
@@ -40,6 +40,7 @@ android {
 dependencies {
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-common:1.5.1")
+    testImplementation("junit:junit:4.13.2")
 
     val composeBom = platform(
         "androidx.compose:compose-bom:2024.12.01"

@@ -50,10 +50,11 @@ import kotlin.math.sqrt
 internal fun EternoGpuPreview(
     levelsFlow: StateFlow<List<Float>>,
     settings: VisualizerSettings,
+    beatSync: BeatSyncBridge,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val renderer = remember(levelsFlow) { EternoGpuRenderer(levelsFlow) }
+    val renderer = remember(levelsFlow, beatSync) { EternoGpuRenderer(levelsFlow, beatSync) }
     val currentSettings by rememberUpdatedState(settings)
     val view = remember(renderer) {
         GLSurfaceView(context).apply {
@@ -99,8 +100,10 @@ internal fun EternoGpuPreview(
 internal data class EternoRenderStats(val fps: Int = 0, val cpuP95Ms: String = "–", val bloom: Boolean = false)
 
 internal class EternoGpuRenderer(
-    private val levelsFlow: StateFlow<List<Float>>
+    private val levelsFlow: StateFlow<List<Float>>,
+    private val beatSync: BeatSyncBridge
 ) : GLSurfaceView.Renderer {
+    private val beatFrame = BeatSyncFrame()
     @Volatile var settings: VisualizerSettings = VisualizerSettings()
     val stats = MutableStateFlow(EternoRenderStats())
     private val engine = SpectrumEngine()
@@ -163,6 +166,9 @@ internal class EternoGpuRenderer(
             else ((started - lastFrameNs) / 1_000_000_000f).coerceIn(0.001f, 0.05f)
         lastFrameNs = started
         engine.update(levelsFlow.value, s, dt)
+        if (s.beatSyncEnabled && beatSync.sample(s.beatSyncSensitivity, s.beatSyncOffsetMs, beatFrame)) {
+            engine.applyBeatSync(beatFrame, s.beatSyncImpact)
+        }
         val scale = when (s.quality) {
             RenderQuality.ECO -> 0.65f
             RenderQuality.BALANCED -> 0.80f
@@ -224,7 +230,8 @@ internal class EternoGpuRenderer(
         val centerY = height * 0.5f
         val unit = min(width, height).toFloat()
         val pulse = (engine.bass * s.bassStrength).coerceIn(0f, 1f)
-        val impact = (engine.beat * s.bassStrength).coerceIn(0f, 1f)
+        // Kick controls impact independently of the continuous bass-energy slider.
+        val impact = engine.beat.coerceIn(0f, 1f)
         val shake = unit * 0.014f * s.shakeStrength * impact
         val cx = centerX + sin(engine.time * 37f) * shake
         val cy = centerY + cos(engine.time * 31f) * shake * 0.7f

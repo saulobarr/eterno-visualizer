@@ -1,0 +1,97 @@
+package com.eterno.visualizer
+
+import android.content.Context
+import android.net.Uri
+import android.os.Process
+import android.util.Log
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.Executors
+
+internal enum class BeatSyncPhase { IDLE, ANALYZING, READY, FALLBACK }
+internal data class BeatSyncStatus(
+    val phase: BeatSyncPhase = BeatSyncPhase.IDLE,
+    val progress: Int = 0,
+    val kicks: Int = 0,
+    val detail: String = "Escolha uma música para analisar"
+)
+
+/** The GL thread only reads atomic snapshots; it never calls ExoPlayer or performs I/O. */
+internal class BeatSyncBridge {
+    private data class PlaybackAnchor(val posUs: Long, val sampledAtNs: Long, val speed: Float, val playing: Boolean)
+    private val anchor = AtomicReference(PlaybackAnchor(0L, System.nanoTime(), 1f, false))
+    private val timeline = AtomicReference<BeatSyncTimeline?>(null)
+    fun replaceTimeline(value: BeatSyncTimeline?) { timeline.set(value) }
+    fun publishPlayback(positionMs: Long, playing: Boolean, speed: Float) {
+        anchor.set(PlaybackAnchor(positionMs.coerceAtLeast(0L) * 1000L, System.nanoTime(), speed.coerceIn(.1f, 4f), playing))
+    }
+    fun sample(sensitivity: Float, offsetMs: Int, out: BeatSyncFrame): Boolean {
+        val current = timeline.get() ?: return false
+        val p = anchor.get()
+        if (!p.playing) {
+            out.bass = 0f; out.kick = 0f; out.kickAgeMs = -1f
+            return true
+        }
+        val deltaNs = (System.nanoTime() - p.sampledAtNs).coerceIn(0L, 70_000_000L)
+        val timeUs = p.posUs + (deltaNs / 1000.0 * p.speed).toLong() - offsetMs * 1000L
+        current.sample(timeUs.coerceAtLeast(0L), sensitivity, out)
+        return true
+    }
+}
+
+internal class BeatSyncSession(private val context: Context) {
+    val bridge = BeatSyncBridge()
+    val status = MutableStateFlow(BeatSyncStatus())
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val analysisThread = Executors.newSingleThreadExecutor { task ->
+        Thread({
+            Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
+            task.run()
+        }, "Eterno-BeatSync-PCM")
+    }
+    private val analysisDispatcher = analysisThread.asCoroutineDispatcher()
+    private var job: Job? = null
+
+    fun open(uri: Uri) {
+        job?.cancel()
+        bridge.replaceTimeline(null)
+        status.value = BeatSyncStatus(BeatSyncPhase.ANALYZING, 0, 0, "Analisando kicks e graves...")
+        job = scope.launch {
+            try {
+                val timeline = withContext(analysisDispatcher) {
+                    BeatSyncDecoder.analyze(context, uri) { value ->
+                        val progress = (value * 100f).toInt().coerceIn(0, 100)
+                        if (progress % 5 == 0) {
+                            status.value = BeatSyncStatus(BeatSyncPhase.ANALYZING, progress, 0, "Analisando áudio PCM...")
+                        }
+                    }
+                }
+                bridge.replaceTimeline(timeline)
+                status.value = BeatSyncStatus(BeatSyncPhase.READY, 100, timeline.kickTimesUs.size,
+                    "Kick + Bass offline · ${timeline.kickTimesUs.size} impactos")
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w("EternoBeatSync", "Fallback para analisador 5.0", error)
+                bridge.replaceTimeline(null)
+                status.value = BeatSyncStatus(BeatSyncPhase.FALLBACK, 0, 0,
+                    "Áudio offline indisponível; usando motor 5.0")
+            }
+        }
+    }
+
+    fun close() {
+        job?.cancel()
+        scope.cancel()
+        analysisDispatcher.close()
+        bridge.replaceTimeline(null)
+    }
+}

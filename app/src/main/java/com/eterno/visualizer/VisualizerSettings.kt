@@ -24,7 +24,11 @@ data class VisualizerSettings(
     val particleCount: Int = 30,
     val quality: RenderQuality = RenderQuality.BALANCED,
     val gpuPreviewEnabled: Boolean = false,
-    val showPerformanceHud: Boolean = true
+    val showPerformanceHud: Boolean = true,
+    val beatSyncEnabled: Boolean = true,
+    val beatSyncSensitivity: Float = 1f,
+    val beatSyncImpact: Float = 1f,
+    val beatSyncOffsetMs: Int = 0
 )
 
 enum class SpectrumStyle(val label: String, val subtitle: String) {

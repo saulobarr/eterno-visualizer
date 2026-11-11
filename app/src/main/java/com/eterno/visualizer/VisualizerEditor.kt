@@ -33,7 +33,7 @@ private val TextColor = Color(0xFFEFF1FA)
 private val Secondary = Color(0xFF9DA9BE)
 
 @Composable
-fun VisualizerEditor(
+internal fun VisualizerEditor(
     levelsFlow: StateFlow<List<Float>>,
     settings: VisualizerSettings,
     musicName: String,

@@ -31,6 +31,8 @@ internal object VisualizerProjectStore {
             put("particlesEnabled", s.particlesEnabled)
             put("particleCount", s.particleCount)
             put("quality", s.quality.name)
+            put("gpuPreviewEnabled", s.gpuPreviewEnabled)
+            put("showPerformanceHud", s.showPerformanceHud)
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putString(KEY, json.toString()).commit()
@@ -63,7 +65,9 @@ internal object VisualizerProjectStore {
                 vignetteStrength = number("vignetteStrength", d.vignetteStrength).coerceIn(0f, 1f),
                 particlesEnabled = json.optBoolean("particlesEnabled", d.particlesEnabled),
                 particleCount = json.optInt("particleCount", d.particleCount).coerceIn(0, 96),
-                quality = enumValueOf<RenderQuality>(json.optString("quality", d.quality.name))
+                quality = enumValueOf<RenderQuality>(json.optString("quality", d.quality.name)),
+                gpuPreviewEnabled = json.optBoolean("gpuPreviewEnabled", d.gpuPreviewEnabled),
+                showPerformanceHud = json.optBoolean("showPerformanceHud", d.showPerformanceHud)
             )
         }.getOrElse { VisualizerSettings() }
     }

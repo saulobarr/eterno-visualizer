@@ -22,7 +22,9 @@ data class VisualizerSettings(
     val vignetteStrength: Float = 0.34f,
     val particlesEnabled: Boolean = true,
     val particleCount: Int = 30,
-    val quality: RenderQuality = RenderQuality.BALANCED
+    val quality: RenderQuality = RenderQuality.BALANCED,
+    val gpuPreviewEnabled: Boolean = false,
+    val showPerformanceHud: Boolean = true
 )
 
 enum class SpectrumStyle(val label: String, val subtitle: String) {

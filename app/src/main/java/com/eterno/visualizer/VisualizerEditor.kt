@@ -1,5 +1,8 @@
 package com.eterno.visualizer
 
+import android.app.ActivityManager
+import android.content.Context
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,6 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.StateFlow
 
 private val Ink = Color(0xFF080B12)
 private val Panel = Color(0xFF111722)
@@ -30,7 +34,7 @@ private val Secondary = Color(0xFF9DA9BE)
 
 @Composable
 fun VisualizerEditor(
-    levels: List<Float>,
+    levelsFlow: StateFlow<List<Float>>,
     settings: VisualizerSettings,
     musicName: String,
     onSettingsChange: (VisualizerSettings) -> Unit,
@@ -43,7 +47,7 @@ fun VisualizerEditor(
 
     if (fullscreen) {
         Box(Modifier.fillMaxSize().background(Ink)) {
-            AudioVisualizer(modifier = Modifier.fillMaxSize(), levels = levels, settings = settings)
+            StudioPreview(modifier = Modifier.fillMaxSize(), levelsFlow = levelsFlow, settings = settings)
             Row(
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -78,7 +82,7 @@ fun VisualizerEditor(
                     Text("S T U D I O", fontSize = 9.sp, letterSpacing = 2.2.sp,
                         color = Accent)
                 }
-                Text("04 / BETA", fontSize = 10.sp, color = Secondary,
+                Text("05.0 / GPU LAB", fontSize = 10.sp, color = Secondary,
                     fontWeight = FontWeight.SemiBold)
             }
 
@@ -92,8 +96,8 @@ fun VisualizerEditor(
                         .clip(RoundedCornerShape(20.dp))
                         .background(Panel)
                 ) {
-                    AudioVisualizer(
-                        modifier = Modifier.fillMaxSize(), levels = levels, settings = settings
+                    StudioPreview(
+                        modifier = Modifier.fillMaxSize(), levelsFlow = levelsFlow, settings = settings
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(14.dp),
@@ -104,7 +108,7 @@ fun VisualizerEditor(
                             Text("LIVE PREVIEW", color = TextColor.copy(alpha = .72f),
                                 fontSize = 9.sp, letterSpacing = 1.5.sp,
                                 fontWeight = FontWeight.Bold)
-                            Text("1:1  •  áudio reativo", color = Secondary.copy(alpha = .75f), fontSize = 9.sp)
+                            Text(if (settings.gpuPreviewEnabled) "GPU / OpenGL ES 3.0" else "1:1  •  áudio reativo", color = Secondary.copy(alpha = .75f), fontSize = 9.sp)
                         }
                         Surface(
                             modifier = Modifier.clickable { fullscreen = true },
@@ -293,7 +297,11 @@ fun VisualizerEditor(
                         StudioPreset.values().forEach { preset ->
                             Surface(
                                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
-                                    .clickable { onSettingsChange(preset.apply()) },
+                                    .clickable { onSettingsChange(preset.apply().copy(
+                                        gpuPreviewEnabled = settings.gpuPreviewEnabled,
+                                        showPerformanceHud = settings.showPerformanceHud,
+                                        quality = settings.quality
+                                    )) },
                                 shape = RoundedCornerShape(12.dp),
                                 color = Color(0xFF1B2330), border = BorderStroke(1.dp, Line)
                             ) {
@@ -310,19 +318,33 @@ fun VisualizerEditor(
                             }
                         }
                         Spacer(Modifier.height(10.dp))
+                        StudioLabel("GPU LAB — EXPERIMENTAL")
+                        StudioSwitch(
+                            "Motor gráfico GPU",
+                            "Prévia com OpenGL ES 3.0, shaders e bloom em duas passagens. Desative para voltar ao Canvas 4.1.",
+                            settings.gpuPreviewEnabled
+                        ) { onSettingsChange(settings.copy(gpuPreviewEnabled = it)) }
+                        StudioSwitch(
+                            "Mostrar diagnóstico",
+                            "FPS e tempo de desenho CPU p95 (não mede tempo da GPU).",
+                            settings.showPerformanceHud
+                        ) { onSettingsChange(settings.copy(showPerformanceHud = it)) }
+                        Hint("GPU LAB é um experimento: alguns efeitos ainda diferem do Canvas. Não inclui exportação de vídeo.")
+                        Spacer(Modifier.height(14.dp))
                         StudioLabel("RENDERIZAÇÃO")
                         RenderQuality.values().forEach { option ->
                             StudioSwitch(option.label,
                                 when (option) {
-                                    RenderQuality.ECO -> "Prévia a 30 FPS, menos partículas"
-                                    RenderQuality.BALANCED -> "Até 60 FPS, partículas moderadas"
-                                    RenderQuality.HIGH -> "Até 60 FPS, partículas completas"
+                                    RenderQuality.ECO -> "30 FPS · até 64 elementos · efeitos simplificados"
+                                    RenderQuality.BALANCED -> "30 FPS · até 112 elementos · FX completos"
+                                    RenderQuality.HIGH -> "Até 60 FPS · até 192 elementos · FX completos"
                                 },
                                 settings.quality == option
                             ) { checked ->
                                 if (checked) onSettingsChange(settings.copy(quality = option))
                             }
                         }
+                        Hint("Se o app engasgar, use Equilibrado ou Econômico. A quantidade de elementos escolhida fica salva; o limite afeta apenas a prévia no perfil selecionado.")
                         Spacer(Modifier.height(14.dp))
                         Button(
                             onClick = {
@@ -454,3 +476,21 @@ private fun Hint(message: String) {
 }
 
 private fun percent(value: Float): String = "${(value * 100f).roundToInt()}%"
+
+@Composable
+private fun StudioPreview(
+    modifier: Modifier,
+    levelsFlow: StateFlow<List<Float>>,
+    settings: VisualizerSettings
+) {
+    val context = LocalContext.current
+    val gl3Available = remember(context) {
+        val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        (manager?.deviceConfigurationInfo?.reqGlEsVersion ?: 0) >= 0x30000
+    }
+    if (settings.gpuPreviewEnabled && gl3Available) {
+        EternoGpuPreview(levelsFlow = levelsFlow, settings = settings, modifier = modifier)
+    } else {
+        AudioVisualizer(modifier = modifier, levelsFlow = levelsFlow, settings = settings)
+    }
+}

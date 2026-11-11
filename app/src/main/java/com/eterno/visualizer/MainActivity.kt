@@ -39,6 +39,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -72,7 +73,8 @@ fun EternoApp() {
     val context = LocalContext.current
     val player = remember { ExoPlayer.Builder(context).build() }
     val audioLevels = remember { MutableStateFlow(List(64) { 0f }) }
-    val levels by audioLevels.collectAsState()
+    // Não coletar o FFT como estado Compose: isso recompunha o player/Studio em cada captura.
+    // O Visual Engine lê o StateFlow diretamente no seu frame loop.
 
     var currentScreen by remember { mutableStateOf("home") }
     var settings by remember { mutableStateOf(VisualizerProjectStore.load(context)) }
@@ -162,13 +164,13 @@ fun EternoApp() {
     Box(Modifier.fillMaxSize().background(Night).statusBarsPadding()) {
         when (currentScreen) {
             "editor" -> VisualizerEditor(
-                levels = levels, settings = settings, musicName = musicName,
+                levelsFlow = audioLevels, settings = settings, musicName = musicName,
                 onSettingsChange = { settings = it },
                 onBack = { currentScreen = "player" },
                 onSave = { VisualizerProjectStore.save(context, settings) }
             )
             "player" -> EternoPlayer(
-                levels = levels, settings = settings,
+                levelsFlow = audioLevels, settings = settings,
                 name = musicName, isPlaying = isPlaying,
                 position = position, duration = duration,
                 onBack = { currentScreen = "home" },
@@ -216,7 +218,7 @@ private fun EternoHome(
                     letterSpacing = 1.6.sp)
             }
             Spacer(Modifier.weight(1f))
-            Text("BETA 04", color = Purple, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text("GPU LAB 05.0", color = Purple, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(40.dp))
         Text("FAÇA O SOM", color = Grey, fontSize = 11.sp,
@@ -282,7 +284,7 @@ private fun EternoHome(
         HomeFeature("02", "Lyrics Studio", "Planejado para uma próxima fase", active = false)
         HomeFeature("03", "Video Export", "Renderização MP4 em desenvolvimento", active = false)
         Spacer(Modifier.height(22.dp))
-        Text("ETERNO VISUALIZER  /  v0.4.0", color = Grey.copy(alpha = .65f),
+        Text("ETERNO VISUALIZER  /  v0.4.1", color = Grey.copy(alpha = .65f),
             fontSize = 10.sp, letterSpacing = 1.3.sp)
         Spacer(Modifier.height(22.dp))
     }
@@ -317,7 +319,7 @@ private fun HomeFeature(
 
 @Composable
 private fun EternoPlayer(
-    levels: List<Float>, settings: VisualizerSettings,
+    levelsFlow: StateFlow<List<Float>>, settings: VisualizerSettings,
     name: String, isPlaying: Boolean, position: Long, duration: Long,
     onBack: () -> Unit, onEdit: () -> Unit,
     onPick: () -> Unit, onPlayPause: () -> Unit, onSeek: (Float) -> Unit
@@ -344,7 +346,7 @@ private fun EternoPlayer(
                 Modifier.size(previewSide).clip(RoundedCornerShape(20.dp))
                     .background(SurfaceColor)
             ) {
-                AudioVisualizer(Modifier.fillMaxSize(), levels, settings)
+                AudioVisualizer(Modifier.fillMaxSize(), levelsFlow, settings)
                 Text("ETERNO  /  AUDIO REACTIVE",
                     modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp),
                     color = White.copy(alpha = .48f), fontSize = 9.sp, letterSpacing = 1.3.sp)

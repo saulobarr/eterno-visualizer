@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -63,30 +64,31 @@ internal fun AveeCompositionsPanel(
         Row(verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1f)) {
-                Text("Composições", color=VizText, fontSize=23.sp,
+                Text(stringResource(R.string.studio_compositions), color=VizText, fontSize=23.sp,
                     fontWeight=FontWeight.SemiBold)
-                Text("Camadas e parâmetros originais do arquivo Avee.",
+                Text(stringResource(R.string.studio_original_layer_parameters),
                     fontSize=12.sp,color=VizDim)
             }
             OutlinedButton(onClick=onImport,enabled=!isSaving) {
-                Text(if(graph == null) "Importar .viz" else "Outro .viz",
+                Text(if(graph == null) stringResource(R.string.studio_import_viz)
+                    else stringResource(R.string.studio_import_other_viz),
                     fontSize=12.sp)
             }
         }
         when {
             isLoading -> {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
-                Text("Lendo o arquivo sem descartar camadas...",color=VizDim,fontSize=12.sp)
+                Text(stringResource(R.string.studio_import_progress),color=VizDim,fontSize=12.sp)
             }
             graph == null -> {
                 Text(if (error.isNotEmpty()) error
-                    else "Importe um projeto .viz para visualizar e editar sua estrutura.",
+                    else stringResource(R.string.studio_import_hint),
                     color=if(error.isNotEmpty()) Color(0xFFFFAFAF) else VizDim,
                     fontSize=12.sp)
             }
             else -> {
-                Text("${graph.compositions.size} composições · ${graph.elements.size} elementos · " +
-                    "${graph.countByType().size} famílias de efeitos",
+                Text(stringResource(R.string.studio_composition_summary,
+                    graph.compositions.size, graph.elements.size, graph.countByType().size),
                     color=VizAccent,fontSize=12.sp,fontWeight=FontWeight.Medium)
                 val previewIndex = selectedPreviewComposition.coerceIn(0,
                     graph.compositions.size - 1)
@@ -102,7 +104,7 @@ internal fun AveeCompositionsPanel(
                         verticalArrangement=Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment=Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("Renderizador .viz experimental",color=VizText,
+                                Text(stringResource(R.string.studio_render_experimental),color=VizText,
                                     fontSize=13.sp,fontWeight=FontWeight.SemiBold)
                                 Text("Desenha imagens originais e Bars circulares " +
                                     "pela estrutura importada, não pelo shader genérico.",
@@ -183,7 +185,7 @@ internal fun AveeCompositionsPanel(
                             horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                             Button(onClick={ AveeVizDebugStore.request() },
                                 enabled=nativePreviewEnabled && !isSaving) {
-                                Text("Analisar quadro",fontSize=11.sp)
+                                Text(stringResource(R.string.studio_frame_inspector),fontSize=11.sp
                             }
                             Text("Captura brilho e transparência das composições " +
                                 "num único frame, sem gravar vídeo.",

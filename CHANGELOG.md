@@ -9,6 +9,7 @@ Mudanças técnicas registradas em ordem cronológica, separando código, CI e t
 - Gradle Wrapper 8.9 **oficial** versionado (JAR SHA-256 confirmado pelo workflow de bootstrap); CI passa a usar `./gradlew`.
 - Recursos Android em pt-BR com identidade adaptativa, sem alterar o motor de renderização.
 - Migração incremental de `AveeVizCircleGeometry` para `render/`, com importadores e testes adaptados.
+- Migração inicial de rótulos do painel Avee para `strings.xml` em pt-BR.
 - **Status:** implementar e validar em CI; a Fase 0 não está aprovada sem pipeline verde.
 
 ## [0.5.6.2-viz-particles-fix] — base anterior

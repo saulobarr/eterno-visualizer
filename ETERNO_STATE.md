@@ -29,10 +29,15 @@
 - [x] Wrapper oficial versionado (JAR + scripts + properties), gerado por Gradle 8.9 e SHA-256 validado no GitHub Actions.
 - [ ] CI executa o Wrapper, produz APK e relatórios JUnit sem falhas.
 - [x] README/CHANGELOG/STATE publicados.
-- [ ] Recursos Android e ícone compilam sem regressão (CI em validação).
+- [x] Recursos Android e ícone compilam na CI verde (run 43323299671).
+- [ ] Avaliar ícone e textos visualmente no Redmi; migração completa de UI continua pendente.
 - [ ] Conferir abertura do projeto 5.3 / 5.6 e assinatura Beta no Redmi.
 - [x] Primeira migração de geometria para `render/` (compilação ainda precisa ser validada).
 - [ ] Prosseguir migração dos demais pacotes apenas com CI verde.
+
+## Progresso da compilação
+- Build baseado no wrapper, verificação SHA, relatórios JUnit e APK: CI **sucesso** no run 43323299671.
+- Migração inicial de títulos/ações do painel de composições para strings.xml: nova alteração exige reconfirmação na CI.
 
 ## Próximo passo
 Wrapper gerado e verificado. Workflow alterado para `./gradlew` e bootstrap transitório removido. Validar agora a CI e conferir abertura/compatibilidade no Redmi antes de encerrar a Fase 0.

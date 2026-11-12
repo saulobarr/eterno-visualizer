@@ -13,4 +13,9 @@
     <string name="studio_render_experimental">Renderizador .viz experimental</string>
     <string name="studio_visual_approximation">Reconstrução aproximada — não equivale à renderização do Avee.</string>
     <string name="studio_frame_inspector">Analisar quadro</string>
+    <string name="studio_original_layer_parameters">Camadas e parâmetros originais do arquivo Avee.</string>
+    <string name="studio_import_other_viz">Outro .viz</string>
+    <string name="studio_import_progress">Lendo o arquivo sem descartar camadas…</string>
+    <string name="studio_import_hint">Importe um projeto .viz para visualizar e editar sua estrutura.</string>
+    <string name="studio_composition_summary">%1$d composições · %2$d elementos · %3$d famílias de efeitos</string>
 </resources>

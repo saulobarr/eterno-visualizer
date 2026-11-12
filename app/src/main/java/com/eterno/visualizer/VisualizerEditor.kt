@@ -141,6 +141,17 @@ internal fun VisualizerEditor(
                 }
                 StudioHeaderAction("↥ MP4", highlighted = true) { showExport = true }
             }
+            // Fast navigation lives above the canvas; no controls cover tiny previews.
+            Row(
+                modifier = Modifier.fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()).padding(bottom = 5.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                StudioTab("◈ Visual", selectedTab == 0) { selectedTab = 0 }
+                StudioTab("▤ Camadas", selectedTab == 4) { selectedTab = 4 }
+                StudioTab("▣ Logo / texto", selectedTab == 5) { selectedTab = 5 }
+                StudioTab("⛶ Prévia", false) { fullscreen = true }
+            }
             if (savedMessage == "Não foi possível salvar.") {
                 Text(savedMessage, color = Color(0xFFFF9696), fontSize = 11.sp)
             }
@@ -333,6 +344,11 @@ internal fun VisualizerEditor(
                             }
                             Hint("O espectro orgânico usa as 64 bandas do Aura. " +
                                 "Os ajustes de tamanho, camadas e cor atuam sobre a cena GPU.")
+                            if (settings.scene == StudioScene.CRIMSON) {
+                                CrimsonStudioControls(settings.crimson, advancedMode) { updated ->
+                                    onSettingsChange(settings.copy(crimson = updated.sanitized()))
+                                }
+                            }
                         } else {
                         StudioLabel("ESPECTRO")
                         SpectrumStyle.values().toList().chunked(2).forEach { pair ->

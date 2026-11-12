@@ -585,6 +585,7 @@ internal class EternoGpuRenderer(
         val identity = s.artPalette().middle
         uniform3f(titleProgram, "uTint", identity.red, identity.green, identity.blue)
         uniform1f(titleProgram, "uRecolor", 1f)
+        uniform1f(titleProgram, "uIdentityGlow", s.glowStrength)
         if (crimsonTitleTexture != 0 && 1f-logoWeight > .001f) {
             texture(2, crimsonTitleTexture)
             uniform1f(titleProgram, "uOpacity", layer.opacity * (1f-logoWeight))
@@ -622,6 +623,7 @@ internal class EternoGpuRenderer(
         val identity = s.artPalette().middle
         uniform3f(titleProgram, "uTint", identity.red, identity.green, identity.blue)
         uniform1f(titleProgram, "uRecolor", 1f)
+        uniform1f(titleProgram, "uIdentityGlow", s.glowStrength)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         GLES30.glDisable(GLES30.GL_BLEND)
     }
@@ -716,6 +718,7 @@ internal class EternoGpuRenderer(
         texture(2, logoTexture)
         uniform1i(titleProgram, "uLogo", 2)
         uniform1f(titleProgram, "uRecolor", 0f)
+        uniform1f(titleProgram, "uIdentityGlow", 0f)
         uniform2f(titleProgram, "uAspect", width.toFloat(), height.toFloat())
         uniform1f(titleProgram, "uOpacity", layer.opacity)
         uniform1f(titleProgram, "uReactive", response.total)
@@ -1256,6 +1259,7 @@ uniform float uRotation;
 uniform float uSoftMask;
 uniform vec3 uTint;
 uniform float uRecolor;
+uniform float uIdentityGlow;
 out vec4 frag;
 void main() {
     vec2 p = (vUv - .5) * uAspect / max(1., min(uAspect.x, uAspect.y));
@@ -1270,8 +1274,18 @@ void main() {
     float brightness = dot(logo.rgb, vec3(.2126,.7152,.0722));
     vec3 brand = uTint * (.70 + .30*brightness);
     vec3 inkColor = mix(logo.rgb,brand,clamp(uRecolor,0.,1.));
-    frag = vec4(inkColor * (.85 + .25*clamp(uReactive,0.,2.)),
-                logo.a*uOpacity*softness);
+    float glow = 0.0;
+    if (uRecolor > .5 && uIdentityGlow > .001) {
+        // Cheap 4-tap local aura, only evaluated over the title/logo quad.
+        glow = (texture(uLogo,uv+vec2(.024,0.)).a
+              + texture(uLogo,uv-vec2(.024,0.)).a
+              + texture(uLogo,uv+vec2(0.,.035)).a
+              + texture(uLogo,uv-vec2(0.,.035)).a)*.25;
+        glow = max(glow-logo.a,0.) * .65*uIdentityGlow;
+    }
+    vec3 finalInk = inkColor * (.85 + .25*clamp(uReactive,0.,2.))
+                  + uTint * glow * 1.7;
+    frag = vec4(finalInk, clamp(logo.a+glow,0.,1.)*uOpacity*softness);
 }
 """
 private const val BARS_FS = """#version 300 es

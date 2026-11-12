@@ -63,9 +63,7 @@ internal class AveeGlesTextPass {
             lastLabel=label;lastColor=color;cachedSize=pointSize
         }
         val pos=AveeVizAnimation.pair(node.propertyValue("position"),.5f,.5f)
-        GLES30.glEnable(GLES30.GL_BLEND)
-        GLES30.glBlendFuncSeparate(GLES30.GL_ONE,GLES30.GL_ONE_MINUS_SRC_ALPHA,
-            GLES30.GL_ONE,GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        AveeVizBlendModes.apply(node.blendMode)
         GLES30.glUseProgram(program)
         GLES30.glUniform1i(GLES30.glGetUniformLocation(program,"uText"),0)
         GLES30.glUniform2f(GLES30.glGetUniformLocation(program,"uPosition"),

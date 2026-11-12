@@ -49,7 +49,8 @@ internal class AveeGlesBarsPass {
             GLES30.GL_RED,GLES30.GL_UNSIGNED_BYTE,bytes)
         GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT,4)
     }
-    fun draw(node:AveeGraphNode,width:Int,height:Int,kick:Float):Boolean {
+    fun draw(node:AveeGraphNode,width:Int,height:Int,kick:Float,
+        sampleOutCount:Int=64):Boolean {
         if(!node.visible || node.type!="Bars" ||
             node.propertyValue("ShapePath")!="Circle" ||
             node.propertyValue("Segment1")!="Line") return false
@@ -73,7 +74,8 @@ internal class AveeGlesBarsPass {
             ?.toFloat()?.coerceIn(-3f,3f) ?: 1f
         val fixed=segment?.optJSONObject("fixedHeight")?.optDouble("v",0.0)
             ?.toFloat()?.coerceIn(-10f,10f) ?: 0f
-        val index=node.propertyValue("audioProviderIndex")?.toFloatOrNull() ?: 0f
+        val mirror=segment?.optJSONObject("mirror")?.optInt("v",0)==1
+        val alternate=segment?.optJSONObject("flipEveryOther")?.optInt("v",0)==1
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFuncSeparate(GLES30.GL_ONE,GLES30.GL_ONE_MINUS_SRC_ALPHA,
             GLES30.GL_ONE,GLES30.GL_ONE_MINUS_SRC_ALPHA)
@@ -98,7 +100,9 @@ internal class AveeGlesBarsPass {
         u1("uMinHeight",minHeight)
         u1("uHeightScale",heightScale*amp)
         u1("uFixedHeight",fixed)
-        u1("uAudioIndex",index)
+        u1("uSampleCount",sampleOutCount.toFloat().coerceIn(16f,512f))
+        u1("uMirror",if(mirror)1f else 0f)
+        u1("uAlternate",if(alternate)1f else 0f)
         u1("uKick",kick.coerceIn(0f,1f))
         color("uColorFrom",from);color("uColorTo",to)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP,0,4)
@@ -145,7 +149,7 @@ in vec2 vUv;
 out vec4 frag;
 uniform sampler2D uBands;
 uniform vec2 uSize,uPosition,uScale;
-uniform float uRadius,uGap,uMinHeight,uHeightScale,uFixedHeight,uAudioIndex,uKick;
+uniform float uRadius,uGap,uMinHeight,uHeightScale,uFixedHeight,uSampleCount,uMirror,uAlternate,uKick;
 uniform vec4 uColorFrom,uColorTo;
 const float PI=3.141592653589793;
 void main(){
@@ -154,18 +158,33 @@ float ar=uSize.x/max(uSize.y,1.);
 delta.x*=ar;
 float angle=atan(delta.y,delta.x);
 float q=fract((angle+PI)/(2.*PI));
-float strength=texture(uBands,vec2(fract(q+.016*uAudioIndex),.5)).r;
+// Draw actual angular segments rather than a single smooth wavering ring.
+float segment=q*uSampleCount;
+float segmentIndex=floor(segment);
+float within=fract(segment);
+float sourceIndex=(segmentIndex+.5)/uSampleCount;
+float strength=texture(uBands,vec2(sourceIndex,.5)).r;
 float radius=.242*uRadius*(uScale.x/.37);
 float distanceToCenter=length(delta);
-float thickness=.004+uMinHeight*.28;
-float amplitude=.020*uHeightScale*strength+.009*uKick+uFixedHeight*.002;
-float d=abs(distanceToCenter-(radius+amplitude));
-float aa=max(.001,1.5/uSize.y);
-float stripe=1.-smoothstep(thickness,thickness+aa,d);
+float pixel=max(.0006,1.5/uSize.y);
+float minimum=max(pixel*1.1,uMinHeight*.008);
+float amplitude=max(minimum,.048*max(0.,uHeightScale)*strength
+  +max(0.,uFixedHeight)*.001+uKick*.0025);
+float signedDistance=distanceToCenter-radius;
+if(uAlternate>.5 && mod(segmentIndex,2.)>.5)
+  signedDistance=-signedDistance;
+float outside=smoothstep(-pixel,0.,signedDistance)*
+  (1.-smoothstep(amplitude,amplitude+pixel,signedDistance));
+if(uMirror>.5) {
+  float inside=smoothstep(-amplitude-pixel,-amplitude,signedDistance)*
+    (1.-smoothstep(0.,pixel,signedDistance));
+  outside=max(outside,inside);
+}
+float wedge=smoothstep(0.,.11,within)*
+  (1.-smoothstep(.89,1.,within));
 float gapWindow=1.-step(1.-uGap,q);
-float z=clamp(strength,0.,1.);
-vec4 ink=mix(uColorFrom,uColorTo,z);
-float alpha=ink.a*stripe*gapWindow;
+vec4 ink=mix(uColorFrom,uColorTo,clamp(strength,0.,1.));
+float alpha=ink.a*outside*wedge*gapWindow;
 frag=vec4(ink.rgb*alpha,alpha);
 }"""
     }

@@ -151,7 +151,7 @@ data class CompositionProject(
     fun withEffect(updated: EffectLayer) = copy(effects = effects.map { if (it.key == updated.key) updated.copy(config = updated.config.sanitized()) else it })
 
     fun addEffect(kind: EffectKind): CompositionProject {
-        if (effects.size >= 12) return this
+        if (effects.size >= 32) return this
         var number = 1
         while (effects.any { it.key == "fx$number" }) number++
         val key = "fx$number"

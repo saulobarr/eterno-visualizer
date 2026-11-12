@@ -50,7 +50,7 @@ internal object VisualizerProjectStore {
         }
         val extras = mutableListOf<EffectLayer>()
         json.optJSONArray("effects")?.let { entries ->
-            for (i in 0 until entries.length().coerceAtMost(12)) {
+            for (i in 0 until entries.length().coerceAtMost(32)) {
                 val obj = entries.optJSONObject(i) ?: continue
                 val key = obj.optString("key")
                 if (!key.matches(Regex("fx[0-9]{1,5}")) || extras.any { it.key == key }) continue
@@ -62,7 +62,7 @@ internal object VisualizerProjectStore {
         }
         val order = mutableListOf<String>()
         json.optJSONArray("drawOrder")?.let { entries ->
-            for (i in 0 until entries.length().coerceAtMost(24)) {
+            for (i in 0 until entries.length().coerceAtMost(64)) {
                 val key = entries.optString(i)
                 if (key !in order) order += key
             }

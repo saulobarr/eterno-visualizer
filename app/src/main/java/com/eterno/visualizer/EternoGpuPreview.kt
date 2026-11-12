@@ -104,6 +104,19 @@ internal fun EternoGpuPreview(
     }
     Box(modifier) {
         AndroidView(factory = { view }, modifier = Modifier.fillMaxSize())
+        val vizMessage by renderer.vizDiagnostics.collectAsState()
+        if (settings.scene == StudioScene.REFERENCE &&
+            settings.nativeVizPreviewEnabled && vizMessage.isNotBlank()) {
+            Text(
+                text = vizMessage,
+                color = Color(0xFFFFC8A7),
+                fontSize = 9.sp,
+                modifier = Modifier.align(Alignment.BottomCenter)
+                    .padding(10.dp)
+                    .background(Color(0xDD0B111C), RoundedCornerShape(7.dp))
+                    .padding(horizontal = 8.dp, vertical = 5.dp)
+            )
+        }
         if (settings.showPerformanceHud) {
             val stats by renderer.stats.collectAsState()
             Column(
@@ -160,6 +173,7 @@ internal class EternoGpuRenderer(
     @Volatile var fixedMediaTimeUs: Long? = null
 
     val stats = MutableStateFlow(EternoRenderStats())
+    val vizDiagnostics = MutableStateFlow("")
     private val engine = SpectrumEngine()
     private val geometry = GpuGeometry()
     private var width = 1
@@ -420,13 +434,19 @@ internal class EternoGpuRenderer(
                     s.referenceScenePath, s.referenceSceneEditsPath,
                     if (scene != null) scene!!.w else width,
                     if (scene != null) scene!!.h else height,
-                    spectrumFrame, engine.beat, engine.time) ?: false
+                    spectrumFrame, engine.beat, engine.time,
+                    s.nativeVizPreviewComposition) ?: false
+                val diagnostic = vizNativeExecutor?.diagnostic
+                    ?: "Contexto GPU indisponível para o renderizador .viz"
+                if (vizDiagnostics.value != diagnostic)
+                    vizDiagnostics.value = diagnostic
                 if (!drawn) {
                     // Do not silently replace unavailable .viz components with Aura.
                     GLES30.glClearColor(.008f,.003f,.007f,1f)
                     GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
                 }
             } else {
+                if (vizDiagnostics.value.isNotEmpty()) vizDiagnostics.value = ""
                 drawReference(s)
             }
             return

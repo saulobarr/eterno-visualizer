@@ -38,6 +38,9 @@ internal fun AveeCompositionsPanel(
     isSaving: Boolean,
     nativePreviewEnabled: Boolean,
     selectedPreviewComposition: Int,
+    scenePath: String,
+    debugMode: Int,
+    onDebugModeChange: (Int) -> Unit,
     onPreviewCompositionChange: (Int) -> Unit,
     onNativePreviewChange: (Boolean) -> Unit,
     onImport: () -> Unit,
@@ -48,6 +51,8 @@ internal fun AveeCompositionsPanel(
     var propertySearch by rememberSaveable { mutableStateOf("") }
     var expandedProperties by rememberSaveable { mutableStateOf(false) }
     var showCompositionSelector by remember { mutableStateOf(false) }
+    var showDebugModes by remember { mutableStateOf(false) }
+    val captured by AveeVizDebugStore.snapshot.collectAsState()
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically,
@@ -136,6 +141,75 @@ internal fun AveeCompositionsPanel(
                         Text("Use uma composição isolada para testar imagens, " +
                             "espectros e efeitos separadamente; a opção Final monta " +
                             "a cadeia completa.",color=VizDim,fontSize=11.sp)
+                        HorizontalDivider(color=VizBorder)
+                        Text("Diagnóstico GPU — onde a imagem desaparece",
+                            color=VizText,fontSize=12.sp,
+                            fontWeight=FontWeight.SemiBold)
+                        Text("Troque um teste de cada vez. São mudanças apenas " +
+                            "na prévia/render experimental; o arquivo .viz fica intacto.",
+                            color=VizDim,fontSize=11.sp)
+                        Box {
+                            OutlinedButton(onClick={showDebugModes=true},
+                                enabled=nativePreviewEnabled && !isSaving) {
+                                Text(AveeVizDebugMode.of(debugMode).label,
+                                    fontSize=11.sp,maxLines=1)
+                            }
+                            DropdownMenu(expanded=showDebugModes,
+                                onDismissRequest={showDebugModes=false}) {
+                                AveeVizDebugMode.entries.forEach { mode ->
+                                    DropdownMenuItem(text={
+                                        Text(mode.label,fontSize=12.sp)
+                                    },onClick={
+                                        onDebugModeChange(mode.ordinal)
+                                        showDebugModes=false
+                                    })
+                                }
+                            }
+                        }
+                        Row(verticalAlignment=Alignment.CenterVertically,
+                            horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                            Button(onClick={ AveeVizDebugStore.request() },
+                                enabled=nativePreviewEnabled && !isSaving) {
+                                Text("Analisar quadro",fontSize=11.sp)
+                            }
+                            Text("Captura brilho e transparência das composições " +
+                                "num único frame, sem gravar vídeo.",
+                                modifier=Modifier.weight(1f),
+                                color=VizDim,fontSize=10.sp)
+                        }
+                        val frame=captured
+                        if(frame!=null && frame.scenePath==scenePath &&
+                            frame.selectedComposition==previewIndex &&
+                            frame.mode==AveeVizDebugMode.of(debugMode)) {
+                            Text("Quadro em ${frame.timeSeconds.toInt()}s · " +
+                                "${frame.stats.size} composições medidas · " +
+                                "${frame.emptyCount} quase pretas",
+                                color=VizAccent,fontSize=11.sp,
+                                fontWeight=FontWeight.SemiBold)
+                            if(frame.stats.isEmpty())
+                                Text("A GPU não entregou estatísticas. Verifique " +
+                                    "os avisos abaixo ou a mensagem da prévia.",
+                                    color=Color(0xFFFFB3A2),fontSize=11.sp)
+                            frame.stats.forEach { stats ->
+                                Text(stats.description(),fontSize=10.sp,
+                                    color=if(stats.likelyBlack) Color(0xFFFFC59C)
+                                        else VizDim)
+                            }
+                            frame.biggestDrop?.let { (before,after) ->
+                                Text("Sinal visível em C${before+1}, " +
+                                    "mas quase ausente em C${after+1}. " +
+                                    "Compare os modos de teste acima.",
+                                    color=Color(0xFFFFC59C),fontSize=11.sp)
+                            }
+                            frame.problems.forEach { problem ->
+                                Text(problem,color=Color(0xFFFFB3A2),
+                                    fontSize=10.sp)
+                            }
+                        } else if (nativePreviewEnabled) {
+                            Text("Toque em Analisar quadro para medir o resultado " +
+                                "real da GPU. O contador antigo só media draw calls.",
+                                color=VizDim,fontSize=10.sp)
+                        }
                         Text("O projeto permanece 100% preservado. " +
                             "Este modo visual não reproduz máscaras e " +
                             "efeitos avançados integralmente; use-o apenas para testes.",

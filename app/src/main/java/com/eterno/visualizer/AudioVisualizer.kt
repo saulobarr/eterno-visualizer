@@ -40,8 +40,9 @@ fun AudioVisualizer(
     // StateFlow é lido a cada frame, sem recompor toda a interface nas capturas FFT.
     val activeSettings by rememberUpdatedState(settings)
     var drawTick by remember { mutableIntStateOf(0) }
-    val geometry = remember(settings.barCount, settings.quality, settings.palette) {
-        SpectrumGeometry(renderBarCount(settings), settings.palette)
+    val colors = settings.artPalette()
+    val geometry = remember(settings.barCount, settings.quality, colors) {
+        SpectrumGeometry(renderBarCount(settings), colors)
     }
     val particles = remember { ParticlePattern() }
 
@@ -67,7 +68,7 @@ fun AudioVisualizer(
     Canvas(modifier = modifier.fillMaxSize()) {
         // Leitura deliberadamente na fase de desenho: não recompõe controles a cada frame.
         drawTick
-        val palette = settings.palette
+        val palette = settings.artPalette()
         val middle = Offset(size.width / 2f, size.height / 2f)
         val unit = min(size.width, size.height)
         val impact = (engine.beat * settings.bassStrength).coerceIn(0f, 1f)
@@ -132,7 +133,7 @@ private fun DrawScope.drawSpectrum(
     val count = geometry.count
     val center = Offset(size.width / 2f, size.height / 2f)
     val unit = min(size.width, size.height)
-    val palette = settings.palette
+    val palette = settings.artPalette()
     if (settings.style == SpectrumStyle.LINEAR || settings.style == SpectrumStyle.MIRROR) {
         val step = size.width / count
         val halfHeight = size.height * 0.39f
@@ -225,7 +226,7 @@ private fun DrawScope.drawWave(
         path.quadraticBezierTo(p.x, p.y, (p.x + next.x) / 2f, (p.y + next.y) / 2f)
     }
     path.close()
-    val color = settings.palette.middle
+    val color = settings.artPalette().middle
     if (settings.trailStrength > 0f) {
         drawPath(
             path, color = color.copy(alpha = settings.trailStrength * 0.08f),
@@ -238,7 +239,7 @@ private fun DrawScope.drawWave(
             style = Stroke(width = 5f + settings.glowStrength * 9f)
         )
     }
-    drawPath(path, color = settings.palette.top.copy(alpha = 0.92f), style = Stroke(width = 2.8f))
+    drawPath(path, color = settings.artPalette().top.copy(alpha = 0.92f), style = Stroke(width = 2.8f))
 }
 
 private fun DrawScope.drawNeonLine(
@@ -298,13 +299,13 @@ private fun DrawScope.drawParticles(
         val y = vertical * size.height
         val alpha = (.11f + particles.alpha[i] * .42f + beat * .16f).coerceAtMost(.65f)
         val radius = 0.65f + particles.radius[i] * 1.8f + beat * 0.65f
-        val color = if (i % 4 == 0) settings.palette.bottom else settings.palette.middle
+        val color = if (i % 4 == 0) settings.artPalette().bottom else settings.artPalette().middle
         drawCircle(color.copy(alpha = alpha), radius = radius, center = Offset(x, y))
     }
 }
 
 /** Geometria e cores são calculadas quando o usuário muda a configuração, nunca por frame. */
-private class SpectrumGeometry(val count: Int, palette: SpectrumPalette) {
+private class SpectrumGeometry(val count: Int, palette: StudioArtPalette) {
     val cosines = FloatArray(count)
     val sines = FloatArray(count)
     val colors = Array(count) { i -> paletteAt(palette, i.toFloat() / count) }
@@ -338,7 +339,7 @@ private class ParticlePattern {
     }
 }
 
-private fun paletteAt(p: SpectrumPalette, t: Float): Color {
+private fun paletteAt(p: StudioArtPalette, t: Float): Color {
     val value = t.coerceIn(0f, 1f)
     return if (value < .5f) lerp(p.top, p.middle, value * 2f)
         else lerp(p.middle, p.bottom, (value - .5f) * 2f)

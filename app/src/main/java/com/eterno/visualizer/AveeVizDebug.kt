@@ -15,7 +15,8 @@ internal enum class AveeVizDebugMode(val label: String) {
     BYPASS_FX("Ignorar Blur / RGB / Motion FX"),
     NO_VIGNETTES("Ignorar vinhetas"),
     NEUTRAL_TINT("Remover tonalização de imagens"),
-    FORCE_BEAT_COLOR_TO("Forçar ColorTo nas imagens com Beat");
+    FORCE_BEAT_COLOR_TO("Forçar ColorTo nas imagens com Beat"),
+    SOURCE_RECONSTRUCTION("Recriar visual com camadas originais");
 
     companion object {
         fun of(index: Int): AveeVizDebugMode =

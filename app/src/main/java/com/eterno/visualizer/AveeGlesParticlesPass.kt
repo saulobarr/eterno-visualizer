@@ -23,7 +23,10 @@ internal class AveeGlesParticlesPass {
         val image=node.propertyValue("customImage").orEmpty()
         if(image !in setOf("internalres:particle_circle_blur4",
             "internalres:particle_blur01","internalres:particle_circle",
-            "internalres:particle_circle_blur1","internalres:white"))return false
+            "internalres:particle_circle_blur1",
+            "internalres:particle_blur01_more",
+            "internalres:particle_circle_w_a_64",
+            "internalres:white"))return false
         if(program==0)program=buildProgram()
         if(program<=0)return false
         val life=(node.propertyValue("lifetime")?.toFloatOrNull() ?: 4f).coerceIn(.1f,60f)
@@ -55,6 +58,12 @@ internal class AveeGlesParticlesPass {
         fun u4(n:String,v:FloatArray)=GLES30.glUniform4f(
             GLES30.glGetUniformLocation(program,n),v[0],v[1],v[2],v[3])
         u1("uTime",time);u1("uLife",life);u1("uSpawn",spawn);u1("uSeed",seed)
+        u1("uSpriteKind",when(image) {
+            "internalres:particle_circle_w_a_64" -> 1f
+            "internalres:particle_circle" -> 2f
+            "internalres:white" -> 3f
+            else -> 0f
+        })
         u1("uSpeed",speed);u1("uKick",kick.coerceIn(0f,1f))
         u1("uStartSize",startSize);u1("uEndSize",endSize);u1("uParticleScale",size)
         u1("uFade",fade);u1("uOpacity",alpha)
@@ -103,6 +112,7 @@ internal class AveeGlesParticlesPass {
 precision highp float;
 uniform float uTime,uLife,uSpawn,uSeed,uSpeed,uKick,uStartSize,uEndSize;
 uniform float uParticleScale,uFade,uOpacity,uHeight;
+uniform float uSpriteKind;
 uniform vec2 uCenter,uArea,uGravity;
 uniform vec4 uFrom,uTo;
 out vec4 vColor;
@@ -140,7 +150,16 @@ out vec4 frag;
 void main(){
 vec2 p=gl_PointCoord*2.-1.;
 float r=dot(p,p);
-float a=vColor.a*exp(-r*4.)*(1.-smoothstep(.9,1.2,r));
+float coverage=exp(-r*4.)*(1.-smoothstep(.9,1.2,r));
+if(uSpriteKind>.5 && uSpriteKind<1.5) {
+  // Ring particle from Avee's built-in circular stencil.
+  float radius=sqrt(max(0.,r));
+  coverage=(1.-smoothstep(.35,.55,abs(radius-.70)))*
+           (1.-smoothstep(.90,1.03,radius));
+}else if(uSpriteKind>1.5 && uSpriteKind<2.5)
+  coverage=1.-smoothstep(.75,1.,r);
+else if(uSpriteKind>2.5)coverage=1.;
+float a=vColor.a*coverage;
 frag=vec4(vColor.rgb*a,a);
 }"""
     }

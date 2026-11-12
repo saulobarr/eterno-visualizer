@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,15 +55,19 @@ internal fun VisualizerEditor(
     onDismissExport: () -> Unit,
     onSave: () -> Boolean = { false }
 ) {
-    var selectedTab by remember { mutableIntStateOf(0) }
-    var fullscreen by remember { mutableStateOf(false) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var fullscreen by rememberSaveable { mutableStateOf(false) }
     var savedMessage by remember { mutableStateOf("") }
-    var advancedMode by remember { mutableStateOf(false) }
-    // Focus is adjustable without removing any tools or forcing fullscreen mode.
-    var editingFocus by remember { mutableStateOf(false) }
-    var portraitPreview by remember { mutableStateOf(true) }
-    var selectedLayerKey by remember { mutableStateOf("SPECTRUM") }
+    var advancedMode by rememberSaveable { mutableStateOf(false) }
+    // Keep preview and editing tools available simultaneously on narrow devices.
+    var editingFocus by rememberSaveable { mutableStateOf(false) }
+    var portraitPreview by rememberSaveable { mutableStateOf(true) }
+    var selectedLayerKey by rememberSaveable { mutableStateOf("SPECTRUM") }
     var showExport by remember { mutableStateOf(false) }
+    val inspectorScroll = rememberScrollState()
+    LaunchedEffect(selectedTab) { inspectorScroll.scrollTo(0) }
+    // A successful save should not remain displayed after a further edit.
+    LaunchedEffect(settings) { savedMessage = "" }
 
     if (fullscreen) {
         Box(Modifier.fillMaxSize().background(Ink)) {
@@ -88,32 +93,33 @@ internal fun VisualizerEditor(
             modifier = Modifier.fillMaxSize().background(Ink).padding(horizontal = 16.dp)
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier.fillMaxWidth().height(58.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) {
-                    Text("‹  Voltar", color = Secondary, fontSize = 14.sp)
-                }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("ETERNO", fontSize = 17.sp, fontWeight = FontWeight.Black,
-                        letterSpacing = 3.sp, color = TextColor)
-                    Text(projectName.take(24), fontSize = 9.sp,
-                        color = Accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Surface(
-                    modifier = Modifier.clickable { showExport = true },
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFF24203A),
-                    border = BorderStroke(1.dp, Accent.copy(alpha = .65f))
+                TextButton(
+                    onClick = onBack,
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                 ) {
-                    Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Text("↥", color = Accent, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.width(5.dp))
-                        Text("MP4", color = TextColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
+                    Text("‹", color = Secondary, fontSize = 28.sp)
                 }
+                Column(Modifier.weight(1f)) {
+                    Text("ETERNO  /  EDITOR", fontSize = 13.sp,
+                        fontWeight = FontWeight.Black, letterSpacing = 1.5.sp, color = TextColor)
+                    Text(projectName, fontSize = 10.sp, color = Accent,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                StudioHeaderAction(
+                    if (savedMessage == "Visual salvo neste aparelho.") "✓ Salvo" else "Salvar",
+                    highlighted = false
+                ) {
+                    savedMessage = if (onSave()) "Visual salvo neste aparelho."
+                        else "Não foi possível salvar."
+                }
+                StudioHeaderAction("↥ MP4", highlighted = true) { showExport = true }
+            }
+            if (savedMessage == "Não foi possível salvar.") {
+                Text(savedMessage, color = Color(0xFFFF9696), fontSize = 11.sp)
             }
 
             BoxWithConstraints(
@@ -161,32 +167,24 @@ internal fun VisualizerEditor(
                 }
             }
 
+            StudioTransportDock(
+                musicName = musicName, positionMs = positionMs, durationMs = durationMs,
+                isPlaying = isPlaying, onPickAudio = onPickAudio,
+                onPlayPause = onPlayPause, onSeekTo = onSeekTo
+            )
+            Spacer(Modifier.height(8.dp))
             Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                    .padding(bottom = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(Modifier.size(7.dp).background(Color(0xFF80DEAA), RoundedCornerShape(5.dp)))
-                Spacer(Modifier.width(9.dp))
-                Text(musicName, color = Secondary, fontSize = 12.sp,
-                    overflow = TextOverflow.Ellipsis, maxLines = 1,
-                    modifier = Modifier.weight(1f))
-                Spacer(Modifier.width(8.dp))
-                TextButton(onClick = onPickAudio, contentPadding = PaddingValues(0.dp)) {
-                    Text("↥ ÁUDIO", fontSize = 10.sp, color = Accent, letterSpacing = 1.sp)
-                }
-            }
-
-            Row(Modifier.fillMaxWidth().padding(bottom = 5.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                StudioTab(if (editingFocus) "◧ Prévia ampla" else "▤ Foco na edição", editingFocus) {
-                    editingFocus = !editingFocus
-                }
+                StudioTab("◧ Prévia", !editingFocus) { editingFocus = false }
+                StudioTab("▤ Ferramentas", editingFocus) { editingFocus = true }
                 StudioTab(if (portraitPreview) "9:16" else "1:1", portraitPreview) {
                     portraitPreview = !portraitPreview
                 }
-                Spacer(Modifier.weight(1f))
-                Text("VISUAL FIRST", color = Secondary, fontSize = 9.sp)
+                StudioTab("⛶ Tela cheia", false) { fullscreen = true }
             }
             Row(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
@@ -196,25 +194,30 @@ internal fun VisualizerEditor(
                 StudioTab("Essencial", !advancedMode) { advancedMode = false }
                 StudioTab("Avançado", advancedMode) { advancedMode = true }
                 Spacer(Modifier.weight(1f))
-                Text(if (advancedMode) "CONTROLES PRO" else "EDIÇÃO RÁPIDA",
-                    color = Secondary, fontSize = 9.sp)
+                Text(if (advancedMode) "EDIÇÃO PRO" else "EDIÇÃO SIMPLES",
+                    color = if (advancedMode) Accent else Secondary, fontSize = 9.sp)
             }
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-                    .padding(bottom = 7.dp),
-                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    .padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                listOf("Forma", "Dinâmica", "FX", "Estética", "Camadas", "Projeto")
-                    .forEachIndexed { index, name ->
-                        StudioTab(name, selectedTab == index) { selectedTab = index }
-                    }
+                listOf(
+                    "◈" to "Visual", "♫" to "Beat", "✧" to "FX",
+                    "◒" to "Estética", "▤" to "Camadas", "▣" to "Projeto"
+                ).forEachIndexed { index, item ->
+                    StudioToolTab(
+                        symbol = item.first, title = item.second,
+                        selected = selectedTab == index
+                    ) { selectedTab = index }
+                }
             }
 
             Column(
                 modifier = Modifier.fillMaxWidth().weight(if (editingFocus) 1.50f else .93f)
                     .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
                     .background(Panel)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(inspectorScroll)
                     .padding(horizontal = 14.dp, vertical = 14.dp)
             ) {
                 when (selectedTab) {
@@ -885,6 +888,111 @@ private fun StudioLayerCard(
         } else if (advanced) {
             Text("Toque para editar", color = Accent, fontSize = 10.sp,
                 modifier = Modifier.clickable(onClick = onSelect).padding(top = 6.dp))
+        }
+    }
+}
+
+@Composable
+private fun StudioHeaderAction(
+    label: String,
+    highlighted: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(11.dp),
+        color = if (highlighted) Accent else Color(0xFF202537),
+        border = BorderStroke(1.dp, if (highlighted) Accent else Line)
+    ) {
+        Text(label,
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 10.dp),
+            color = if (highlighted) Ink else TextColor,
+            fontWeight = FontWeight.Bold, fontSize = 11.sp)
+    }
+}
+
+/** Editor navigation lives outside the scrolling inspector to stay accessible. */
+@Composable
+private fun StudioToolTab(
+    symbol: String, title: String, selected: Boolean, onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(12.dp),
+        color = if (selected) Color(0xFF302847) else Color(0xFF151B27),
+        border = BorderStroke(1.dp, if (selected) Accent else Line)
+    ) {
+        Row(
+            Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Text(symbol, fontSize = 15.sp, color = if (selected) Accent else Secondary)
+            Text(title, fontSize = 12.sp,
+                color = if (selected) TextColor else Secondary,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+        }
+    }
+}
+
+/** Slim playback dock: music selection, pause and accurate seeking stay visible in all tool tabs. */
+@Composable
+private fun StudioTransportDock(
+    musicName: String,
+    positionMs: Long,
+    durationMs: Long,
+    isPlaying: Boolean,
+    onPickAudio: () -> Unit,
+    onPlayPause: () -> Unit,
+    onSeekTo: (Long) -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = Color(0xFF171D2A),
+        border = BorderStroke(1.dp, Line),
+        shape = RoundedCornerShape(15.dp)
+    ) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 7.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(7.dp)
+                    .background(if (durationMs > 0) Color(0xFF80DEAA) else Secondary,
+                        RoundedCornerShape(5.dp)))
+                Spacer(Modifier.width(9.dp))
+                Text(musicName.ifBlank { "Nenhuma música selecionada" },
+                    color = TextColor, fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    overflow = TextOverflow.Ellipsis, maxLines = 1,
+                    modifier = Modifier.weight(1f))
+                TextButton(onClick = onPickAudio, contentPadding = PaddingValues(0.dp)) {
+                    Text("TROCAR", fontSize = 10.sp, color = Accent)
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Surface(
+                    modifier = Modifier.size(33.dp).clickable(enabled = durationMs > 0L,
+                        onClick = onPlayPause),
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (durationMs > 0L) Accent else Line
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(if (isPlaying) "Ⅱ" else "▶",
+                            color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Text(StudioTransportLogic.clock(positionMs), color = Secondary, fontSize = 10.sp)
+                Slider(
+                    value = StudioTransportLogic.progress(positionMs, durationMs),
+                    onValueChange = { onSeekTo(StudioTransportLogic.seekMs(it, durationMs)) },
+                    enabled = durationMs > 0L,
+                    modifier = Modifier.weight(1f).height(30.dp),
+                    colors = SliderDefaults.colors(
+                        thumbColor = Accent, activeTrackColor = Accent,
+                        inactiveTrackColor = Color(0xFF364154)
+                    )
+                )
+                Text(StudioTransportLogic.clock(durationMs), color = Secondary, fontSize = 10.sp)
+            }
         }
     }
 }

@@ -76,6 +76,21 @@ internal data class AveeVizFrameSnapshot(
     val stats: List<AveeVizPassStats>,
     val problems: List<String>
 ) {
+    fun asText(): String = buildString {
+        appendLine("ETERNO STUDIO — GPU FRAME INSPECTOR")
+        appendLine("Composição selecionada: ${selectedComposition+1}")
+        appendLine("Modo: ${mode.label}")
+        appendLine("Tempo da música: ${timeSeconds.toInt()}s")
+        appendLine("Ordem de renderização: ${stats.joinToString(" → ") { "C${it.composition+1}" }}")
+        appendLine("Brilho e transparência medidos após os passes:")
+        if(stats.isEmpty())appendLine("Nenhum FBO foi analisado")
+        stats.forEach { appendLine(it.description()) }
+        if(problems.isNotEmpty()) {
+            appendLine("AVISOS:")
+            problems.forEach { appendLine(it) }
+        }
+        appendLine("Valores são amostras de 16x16 pixels GPU (não uma confirmação de fidelidade).")
+    }
     val emptyCount: Int get() = stats.count { it.likelyBlack }
     val biggestDrop: Pair<Int,Int>? get() {
         if(stats.size < 2) return null

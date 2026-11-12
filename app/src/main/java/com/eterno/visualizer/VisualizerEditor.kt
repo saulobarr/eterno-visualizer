@@ -117,6 +117,7 @@ internal fun VisualizerEditor(
                 onSettingsChange(base.copy(
                     referenceScenePath = full.sceneFile.absolutePath,
                     referenceSceneEditsPath = "",
+                    nativeVizPreviewEnabled = false,
                     centerLogoUri = identity?.profileLogo ?: "",
                     profileNameImageUri = identity?.profileNameArt ?: "",
                     centerTextEnabled = true,
@@ -779,6 +780,10 @@ internal fun VisualizerEditor(
                             isLoading = sceneGraphLoading,
                             error = sceneGraphError,
                             isSaving = sceneGraphSaving,
+                            nativePreviewEnabled = settings.nativeVizPreviewEnabled,
+                            onNativePreviewChange = { enabled ->
+                                onSettingsChange(settings.copy(nativeVizPreviewEnabled = enabled))
+                            },
                             onImport = { vizPicker.launch(arrayOf("*/*")) },
                             onEdit = { compIndex, elementIndex, propertyPath, replacement ->
                                 if (!sceneGraphSaving) {

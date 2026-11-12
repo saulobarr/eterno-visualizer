@@ -436,7 +436,8 @@ internal class EternoGpuRenderer(
                     if (scene != null) scene!!.h else height,
                     spectrumFrame, engine.beat, engine.time,
                     beatSync.trackDurationSeconds(),
-                    s.nativeVizPreviewComposition) ?: false
+                    s.nativeVizPreviewComposition,
+                    AveeVizDebugMode.of(s.nativeVizDebugMode)) ?: false
                 val diagnostic = vizNativeExecutor?.diagnostic
                     ?: "Contexto GPU indisponível para o renderizador .viz"
                 if (vizDiagnostics.value != diagnostic)

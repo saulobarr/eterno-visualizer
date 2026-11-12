@@ -22,6 +22,31 @@ internal enum class AveeVizDebugMode(val label: String) {
     }
 }
 
+/** Reversible per-renderer overrides; never touch scene.json or edit snapshots. */
+internal object AveeVizDebugRules {
+    fun skipImage(node: AveeGraphNode, mode: AveeVizDebugMode): Boolean {
+        val source=node.propertyValue("customImage").orEmpty()
+        if(mode==AveeVizDebugMode.NO_VIGNETTES &&
+            source=="internalres:vignette80") return true
+        if(mode!=AveeVizDebugMode.NO_DARK_OVERLAYS ||
+            source!="internalres:particle_circle_blur4") return false
+        val lightness=AveeVizAnimation.pair(node.propertyValue("Color"),0f,0f)
+        val values=node.propertyValue("Color").orEmpty()
+            .trim().split(Regex("\\s+"))
+        val l=values.getOrNull(2)?.toFloatOrNull() ?: 1f
+        val s=AveeVizAnimation.pair(node.propertyValue("scale"),1f,1f)
+        return l<=.04f && maxOf(s[0],s[1])>=1.8f &&
+            lightness.all { it.isFinite() }
+    }
+
+    fun ignoreMask(mode: AveeVizDebugMode): Boolean =
+        mode==AveeVizDebugMode.NO_MASKS
+    fun bypassFx(mode: AveeVizDebugMode): Boolean =
+        mode==AveeVizDebugMode.BYPASS_FX
+    fun neutralTint(mode: AveeVizDebugMode): Boolean =
+        mode==AveeVizDebugMode.NEUTRAL_TINT
+}
+
 internal data class AveeVizPassStats(
     val composition: Int,
     val meanLuminance: Float,

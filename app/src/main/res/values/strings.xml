@@ -25,6 +25,6 @@
     <string name="studio_element_text">Texto do elemento</string>
     <string name="studio_element_pick_image">Escolher imagem da camada</string>
     <string name="studio_element_clear_image">Remover imagem da camada</string>
-    <string name="studio_element_fov_note">Perspectiva: o modelo é editável, mas o passe GPU ainda está sendo implementado.</string>
+    <string name="studio_element_fov_note">Perspectiva: ajuste escala, rotação e reatividade para deformar o campo de visão em tempo de mídia.</string>
     <string name="studio_element_structure_note">Elemento estrutural: participa da composição sem desenhar pixels diretamente.</string>
 </resources>

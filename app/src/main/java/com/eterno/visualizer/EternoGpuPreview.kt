@@ -379,9 +379,11 @@ internal class EternoGpuRenderer(
         }
         // The native VIZ pipeline already draws the imported scene in graph order.
         // Never paint the old synthetic Aura/Crimson layers on top of it.
-        if (!nativeViz) {
-        // Background and camera are special passes; the others can be reordered.
+        // On imported .viz we skip only the old synthetic background-companion
+        // spectrum/title layers. User-added Studio effects and elements remain usable.
         for (key in s.composition.orderedVisualKeys()) {
+            if (nativeViz && (key == "SPECTRUM" ||
+                    key == "PARTICLES" || key == "TITLE")) continue
             when (key) {
                 "SPECTRUM" -> drawGeometry(s, renderSpectrum = true, renderParticles = false)
                 "PARTICLES" -> drawGeometry(s, renderSpectrum = false, renderParticles = true)
@@ -392,8 +394,29 @@ internal class EternoGpuRenderer(
                         drawCrimsonTimecode(s)
                 }
                 else -> if (key.startsWith("el")) {
-                    s.composition.elements.firstOrNull { it.key == key }
-                        ?.let { drawStudioElement(s, it) }
+                    s.composition.elements.firstOrNull { it.key == key }?.let { element ->
+                        if (element.kind == NativeElementKind.FOV) {
+                            val input = target
+                            val params = element.config.at(mediaTimeMs)
+                            if (input != null && params.visible && params.opacity > .001f) {
+                                val output = if (input === scene) {
+                                    postScratch ?: GpuTarget.create(input.w, input.h)?.also {
+                                        postScratch = it
+                                    }
+                                } else scene
+                                if (output != null && postProcessor.drawFov(
+                                        input.texture, output.fbo, output.w, output.h,
+                                        params, mediaTimeMs, engine.bass, engine.beat
+                                    )) {
+                                    target = output
+                                } else {
+                                    postEffectFailures++
+                                    GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, input.fbo)
+                                    GLES30.glViewport(0, 0, input.w, input.h)
+                                }
+                            }
+                        } else drawStudioElement(s, element)
+                    }
                 } else s.composition.effects.firstOrNull { it.key == key }?.let { effect ->
                     if (StudioPostEffects.supports(effect.kind)) {
                         val input = target
@@ -421,7 +444,6 @@ internal class EternoGpuRenderer(
                     } else drawEffectLayer(s, effect)
                 }
             }
-        }
         }
         if (target != null) {
             val a = bloomA

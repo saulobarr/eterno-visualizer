@@ -26,8 +26,17 @@ internal class StudioPostEffects {
 
     fun draw(source: Int, outputFbo: Int, width: Int, height: Int,
              kind: EffectKind, config: LayerConfig, mediaTimeMs: Long,
-             bass: Float, kick: Float): Boolean {
-        val mode = modeFor(kind)
+             bass: Float, kick: Float): Boolean = drawMode(
+        source, outputFbo, width, height, modeFor(kind), config, mediaTimeMs, bass, kick)
+
+    fun drawFov(source: Int, outputFbo: Int, width: Int, height: Int,
+                config: LayerConfig, mediaTimeMs: Long,
+                bass: Float, kick: Float): Boolean = drawMode(
+        source, outputFbo, width, height, 16, config, mediaTimeMs, bass, kick)
+
+    private fun drawMode(source: Int, outputFbo: Int, width: Int, height: Int,
+                         mode: Int, config: LayerConfig, mediaTimeMs: Long,
+                         bass: Float, kick: Float): Boolean {
         if (mode <= 0 || source <= 0 || outputFbo <= 0) return false
         if (program <= 0) {
             program = compile() ?: return false
@@ -232,6 +241,11 @@ void main() {
         float signFactor=uRotation<0.0?-1.0:1.0;
         float bulge=1.0-signFactor*strength*.48*exp(-r*r*10.0);
         result=sampleTex(uCenter+p*bulge);
+    } else if(uMode==16) { // FOV: centered perspective-lens deformation
+        float cameraTilt=sin(radians(uRotation))*.5;
+        float depth=1.0+(p.y+cameraTilt)*strength*uScale*1.15;
+        vec2 q=uCenter+vec2(p.x/max(.32,depth),p.y/max(.32,depth));
+        result=sampleTex(q);
     }
     fragColor=clamp(result,0.0,1.0);
 }

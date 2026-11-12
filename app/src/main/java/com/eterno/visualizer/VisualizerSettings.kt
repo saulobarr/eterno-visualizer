@@ -47,6 +47,7 @@ data class VisualizerSettings(
     val centerTextEnabled: Boolean = true,
     // Optional image stays as a persisted document URI: no hidden asset copies.
     val centerLogoUri: String = "",
+    val profileNameImageUri: String = "",
     val logoPeriodSeconds: Float = 6f,
     val showTimecode: Boolean = true,
     // Individual controls for the source-inspired scene, not hardcoded values.
@@ -63,7 +64,7 @@ enum class ShakeMode(val label: String, val subtitle: String) {
 }
 
 enum class StudioScene {
-    CLASSIC, CHROME_PULSE, FLAME_REACTOR, TIDAL_FLOW, AURORA_DREAM, PRISM_ORB, AURA, CRIMSON
+    CLASSIC, CHROME_PULSE, FLAME_REACTOR, TIDAL_FLOW, AURORA_DREAM, PRISM_ORB, AURA, CRIMSON, REFERENCE
 }
 
 enum class SpectrumStyle(val label: String, val subtitle: String) {
@@ -109,7 +110,8 @@ enum class StudioPreset(val label: String, val subtitle: String) {
     AURORA_DREAM("Aurora Dream", "Faixas boreais, estrelas e movimento suave"),
     PRISM_ORB("Prism Orb", "Núcleo iridescente e reflexos cromáticos"),
     AURA("Aura · Signature", "Núcleo vivo, anel orgânico e ecos do kick"),
-    CRIMSON("Crimson · Avee Flow", "Dois espectros externos, anel e identidade alternada");
+    CRIMSON("Crimson · Avee Flow", "Legado; projetos antigos permanecem acessíveis"),
+    AVEE_REFERENCE("Avee · Reference", "Seis anéis, barras e curvas do arquivo .viz");
 
     /**
      * A template is a whole coherent composition, not a background swapped behind
@@ -134,7 +136,7 @@ enum class StudioPreset(val label: String, val subtitle: String) {
                 .withLayer(clean.layer(LayerId.PARTICLES).copy(opacity = .42f))
             PRISM_ORB -> subduedSpectrum(noTitle(clean), .18f)
             AURA -> noTitle(clean).withLayer(clean.layer(LayerId.PARTICLES).copy(visible = false))
-            CRIMSON -> clean // Native Crimson shader owns its procedural particles.
+            CRIMSON, AVEE_REFERENCE -> clean // Native shaders own their particles.
         }
         return fresh.copy(
             quality = current.quality,
@@ -144,8 +146,9 @@ enum class StudioPreset(val label: String, val subtitle: String) {
             beatSyncOffsetMs = current.beatSyncOffsetMs,
             beatSyncImpact = current.beatSyncImpact,
             spectrumPunch = current.spectrumPunch,
-            centerText = if (this == CRIMSON) fresh.centerText else current.centerText,
-            centerTextEnabled = this == NIGHTDRIVE || this == IMPACT || this == SILK || this == CRIMSON,
+            centerText = if (this == CRIMSON || this == AVEE_REFERENCE) fresh.centerText else current.centerText,
+            centerTextEnabled = this == NIGHTDRIVE || this == IMPACT || this == SILK ||
+                this == CRIMSON || this == AVEE_REFERENCE,
             composition = composition,
             exportSize = current.exportSize,
             exportFps = current.exportFps
@@ -247,6 +250,21 @@ enum class StudioPreset(val label: String, val subtitle: String) {
             particlesEnabled = true, particleCount = 60, showPerformanceHud = false,
             centerText = "SAULO SONGS", centerTextEnabled = true,
             logoPeriodSeconds = 6f, showTimecode = true
+        )
+        AVEE_REFERENCE -> VisualizerSettings(
+            scene = StudioScene.REFERENCE, gpuPreviewEnabled = true,
+            colorMode = StudioColorMode.GRADIENT,
+            customColorTop = "#FFE0E1", customColorMiddle = "#FF454E",
+            customColorBottom = "#52060B",
+            style = SpectrumStyle.WAVE, radius = .39f, thickness = .41f,
+            barCount = 96, fluidStrength = .80f, sceneSpeed = .92f,
+            glowStrength = .64f, bassStrength = .77f,
+            beatSyncImpact = 1.17f, spectrumPunch = 1.06f,
+            shakeStrength = .09f, shakeMode = ShakeMode.IMPACT,
+            zoomStrength = .08f, chromaticStrength = 0f,
+            particlesEnabled = true, particleCount = 72,
+            showPerformanceHud = false, centerText = "SAULO SONGS",
+            centerTextEnabled = true, logoPeriodSeconds = 6f, showTimecode = true
         )
         MINIMAL -> VisualizerSettings(
             barCount = 64, style = SpectrumStyle.RING,

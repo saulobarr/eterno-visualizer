@@ -162,6 +162,48 @@ internal object StudioProjectLibrary {
         return created.takeIf { ok }
     }
 
+    /** Export snapshots without song bytes or private SAF document URIs. */
+    fun exportBackup(context: Context): String {
+        val prefs = preferences(context)
+        val items = list(context)
+        require(items.isNotEmpty()) { "Nenhum projeto para salvar." }
+        val entries = items.map { item ->
+            val snapshot = prefs.getString(SNAPSHOT_PREFIX + item.id, null)
+                ?: throw IllegalStateException("Projeto indisponível: " + item.name)
+            StudioBackupEntry(item.name, snapshot, item.audioName)
+        }
+        return StudioBackupFormat.encode(entries)
+    }
+
+    /**
+     * Restore is additive: it never deletes or replaces existing work.
+     * All new snapshots and the updated index are committed together.
+     */
+    fun importBackup(context: Context, payload: String): Int {
+        val entries = StudioBackupFormat.decode(payload)
+        val original = list(context)
+        require(original.size + entries.size <= MAX_PROJECTS) {
+            "Limite de 60 projetos. Exclua cópias desnecessárias antes de restaurar."
+        }
+        val items = entries.map { entry ->
+            StudioProject(
+                id = UUID.randomUUID().toString(),
+                name = normalizeName(entry.name),
+                updatedAt = System.currentTimeMillis(),
+                scene = VisualizerProjectStore.deserialize(entry.settingsJson).scene,
+                audioUri = null,
+                audioName = entry.audioName
+            ) to entry.settingsJson
+        }
+        val editor = preferences(context).edit()
+        items.forEach { (project, snapshot) ->
+            editor.putString(SNAPSHOT_PREFIX + project.id, snapshot)
+        }
+        editor.putString(INDEX, encodeIndex(original + items.map { it.first }))
+        check(editor.commit()) { "Falha ao gravar o backup. Dados antigos preservados." }
+        return items.size
+    }
+
     fun delete(context: Context, id: String): Boolean {
         val existing = list(context)
         if (existing.none { it.id == id }) return false

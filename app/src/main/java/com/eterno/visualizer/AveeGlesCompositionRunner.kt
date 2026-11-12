@@ -24,6 +24,7 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
     private val bars=AveeGlesBarsPass()
     private val effects=AveeGlesEffectPass()
     private val particles=AveeGlesParticlesPass()
+    private val textPass=AveeGlesTextPass()
     private val inspector=AveeGlesFrameInspector()
     private var lastProbeId=0
     private val live=mutableMapOf<Int,Target>()
@@ -41,6 +42,7 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
         w=0;h=0;screenProgram=0;lastError=""
         assets.resetContext();bars.resetContext();effects.resetContext()
         particles.resetContext()
+        textPass.resetContext()
         inspector.resetContext()
         lastProbeId=0
     }
@@ -51,6 +53,7 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
         if(screenProgram>0)GLES30.glDeleteProgram(screenProgram)
         screenProgram=0
         assets.release();bars.release();effects.release();particles.release()
+        textPass.release()
         inspector.release()
         lastKey="";plan=null;audioRouter=null
     }
@@ -141,6 +144,7 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
                                     ?.sampleOutCount ?: 64)
                         }
                         "Particles" -> particles.draw(node,w,h,timeSeconds,kick)
+                        "Text" -> textPass.draw(node,w,h,timeSeconds,durationSeconds)
                         "MirrorEffect","BlurEffect","RgbSplitEffect",
                         "MotionBlurEffect","EdgeEffect","FOV",
                         "ColorCorrection","LiquifyEffect" ->

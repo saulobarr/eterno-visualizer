@@ -1,5 +1,9 @@
 package com.eterno.visualizer
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -53,6 +57,7 @@ internal fun AveeCompositionsPanel(
     var showCompositionSelector by remember { mutableStateOf(false) }
     var showDebugModes by remember { mutableStateOf(false) }
     val captured by AveeVizDebugStore.snapshot.collectAsState()
+    val androidContext=LocalContext.current
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically,
@@ -204,6 +209,14 @@ internal fun AveeCompositionsPanel(
                             frame.problems.forEach { problem ->
                                 Text(problem,color=Color(0xFFFFB3A2),
                                     fontSize=10.sp)
+                            }
+                            OutlinedButton(onClick={
+                                val manager=androidContext.getSystemService(
+                                    Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                manager?.setPrimaryClip(ClipData.newPlainText(
+                                    "Eterno GPU",frame.asText()))
+                            }) {
+                                Text("Copiar diagnóstico completo",fontSize=11.sp)
                             }
                         } else if (nativePreviewEnabled) {
                             Text("Toque em Analisar quadro para medir o resultado " +

@@ -27,7 +27,7 @@ Claude's independent 12 Nov 2026 review (of the TXT and five screenshots, NOT of
 The **Composições → Diagnóstico GPU** dropdown has six options:
 - `Original (sem alterações)`: baseline, default 0.
 - `Ignorar discos pretos grandes`: skips only black `particle_circle_blur4` images with scale >= 1.8 and HSL lightness <= 0.04; this targets the huge `intro black` and black matte in comp 5.
-- `Ignorar máscaras (teste)`: no alpha masks on `Image` nodes.
+- `Ocultar imagens com máscara`: omit only Image layers with a non-empty MaskImage; do **not** draw previously masked black fullscreen overlays as unmasked opaque layers. The other Image layers continue unchanged.
 - `Ignorar Blur / RGB / Motion FX`: passes source composition unchanged through supported FX wrappers, instead of the effect kernel; useful for testing whether bloom/motion passes kill the signal.
 - `Ignorar vinhetas`: skips only `internalres:vignette80` images.
 - `Remover tonalização de imagens`: sets image tint to neutral white in the GPU only.
@@ -44,7 +44,7 @@ JUnit covers representative real source JSON patterns (black 5x scale image, vig
 2. Load `Template_Aveeplayer.viz`; turn ON native `.viz` render, select **Final (1)**. Seek to **00:52** or **01:32**.
 3. Leave dropdown at **Original (sem alterações)** and press **Analisar quadro**. Tap **Copiar diagnóstico completo** and paste the text into the ChatGPT conversation.
 4. At the SAME track timestamp, select **Ignorar discos pretos grandes**, press **Analisar quadro**, copy/paste output. Note whether wallpaper and circular Bars reappear visibly.
-5. Repeat (separately, not cumulatively) with **Ignorar máscaras (teste)** and **Ignorar Blur / RGB / Motion FX**; copy results.
+5. Repeat (separately, not cumulatively) with **Ocultar imagens com máscara** and **Ignorar Blur / RGB / Motion FX**; copy results.
 6. If all still black, test **Remover tonalização de imagens**. This distinguishes source color darkening from masks/FX.
 7. Return dropdown to **Original**. Verify isolated C8/C20/C21 still behave as in 5.5.5. Do not change or save scene properties during tests.
 8. **Do not call the visualizer 100% compatible** until real pixel/frame tests pass and all native Avee effect families are supported.

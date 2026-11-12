@@ -191,7 +191,8 @@ internal class EternoGpuRenderer(
     private val geometry = GpuGeometry()
     private val studioBoxPoints = FloatArray(16)
     private val studioTextTextures = mutableMapOf<String, Int>()
-    private val studioImageTextures = mutableMapOf<String, Int>()
+    private val studioImageLayer = StudioImageLayer(appContext)
+    private val studioTint = FloatArray(3)
     private var geometryDrops: Long = 0L
     private var width = 1
     private var height = 1
@@ -249,7 +250,7 @@ internal class EternoGpuRenderer(
         cachedCrimsonTime = ""
         logoTexture = createChromeLogo(settings.centerText)
         studioTextTextures.clear()
-        studioImageTextures.clear()
+        studioImageLayer.resetContext()
         cachedLogoTitle = settings.centerText
         barsProgram = link(BARS_VS, BARS_FS)
         titleProgram = link(FULLSCREEN_VS, TITLE_FS)
@@ -274,7 +275,7 @@ internal class EternoGpuRenderer(
         postEffectFailures = 0L
         geometryDrops = 0L
         studioTextTextures.clear()
-        studioImageTextures.clear()
+        studioImageLayer.resetContext()
         lastTargetProfile = ""
         lastFrameNs = 0L
     }
@@ -294,7 +295,8 @@ internal class EternoGpuRenderer(
             logoTexture = createChromeLogo(s.centerText)
             cachedLogoTitle = s.centerText
         }
-        if (s.scene == StudioScene.CRIMSON || s.scene == StudioScene.REFERENCE) {
+        if (s.scene == StudioScene.CRIMSON || s.scene == StudioScene.REFERENCE ||
+            s.templateId.isNotBlank()) {
             if (crimsonTitleTexture == 0 || s.centerText != cachedCrimsonTitle) {
                 if (crimsonTitleTexture != 0) GLES30.glDeleteTextures(1, intArrayOf(crimsonTitleTexture), 0)
                 crimsonTitleTexture = createCrimsonTitle(s.centerText)
@@ -539,7 +541,8 @@ internal class EternoGpuRenderer(
             return
         }
         val chrome = s.scene == StudioScene.CHROME_PULSE
-        val elements = s.scene != StudioScene.CLASSIC && !chrome
+        val elements = s.templateId.isNotBlank() ||
+            (s.scene != StudioScene.CLASSIC && !chrome)
         val backgroundLayer = s.composition.layer(LayerId.BACKGROUND).at(mediaTimeMs)
         val response = CompositionAudio.sample(backgroundLayer, engine.bass, engine.beat)
         val program = when {
@@ -571,13 +574,21 @@ internal class EternoGpuRenderer(
             uniform1i(program, "uLogo", 2)
             uniform1f(program, "uShowLogo", 0f) // Title is a separate composition pass now.
             uniform1f(program, "uDetail", if (s.quality == RenderQuality.ECO) .60f else 1f)
-            uniform1i(program, "uMode", when (s.scene) {
-                StudioScene.FLAME_REACTOR -> 0
-                StudioScene.TIDAL_FLOW -> 1
-                StudioScene.AURORA_DREAM -> 2
-                StudioScene.PRISM_ORB -> 3
-                else -> 0
-            })
+            val mode = when (s.templateId) {
+                "NEBULA_PULSE" -> 4
+                "NEON_GRID" -> 5
+                "LIQUID_AURA" -> 6
+                "KALEIDO_BLOOM" -> 7
+                "CINEMATIC_EQ" -> 8
+                else -> when (s.scene) {
+                    StudioScene.FLAME_REACTOR -> 0
+                    StudioScene.TIDAL_FLOW -> 1
+                    StudioScene.AURORA_DREAM -> 2
+                    StudioScene.PRISM_ORB -> 3
+                    else -> 0
+                }
+            }
+            uniform1i(program, "uMode", mode)
         }
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
     }
@@ -1028,25 +1039,26 @@ internal class EternoGpuRenderer(
     private fun drawStudioElement(s: VisualizerSettings, item: StudioElement) {
         val layer = item.config.at(mediaTimeMs)
         if (!layer.visible || layer.opacity <= .001f) return
+        if (item.kind == NativeElementKind.IMAGE) {
+            if (item.imageUri.isBlank()) return
+            val tint = s.artPalette().middle
+            studioTint[0] = tint.red
+            studioTint[1] = tint.green
+            studioTint[2] = tint.blue
+            if (!studioImageLayer.draw(item.imageUri, width, height, mediaTimeMs,
+                    engine.beat, layer.opacity, studioTint)) postEffectFailures++
+            return
+        }
         when (item.kind) {
             NativeElementKind.COMPOSITION, NativeElementKind.AUDIOPROVIDER,
             NativeElementKind.DUMMYELEMENT, NativeElementKind.FOV -> return
-            NativeElementKind.TEXT, NativeElementKind.IMAGE,
+            NativeElementKind.TEXT,
             NativeElementKind.APPLOGO, NativeElementKind.STATTEXT -> {
                 val cached = when (item.kind) {
                     NativeElementKind.TEXT -> {
                         val name = item.content.ifBlank { s.centerText }.take(100)
                         studioTextTextures[name] ?: if (studioTextTextures.size < 12) {
                             createChromeLogo(name).also { studioTextTextures[name] = it }
-                        } else 0
-                    }
-                    NativeElementKind.IMAGE -> {
-                        val uri = item.imageUri.ifBlank { s.centerLogoUri }
-                        studioImageTextures[uri] ?: if (uri.isNotBlank() &&
-                            studioImageTextures.size < 12) {
-                            createImportedCrimsonLogo(uri).also {
-                                if (it != 0) studioImageTextures[uri] = it
-                            }
                         } else 0
                     }
                     NativeElementKind.APPLOGO -> if (crimsonLogoTexture != 0)

@@ -19,6 +19,7 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
     private data class Target(val fbo:Int,val texture:Int,val w:Int,val h:Int)
     private var lastKey=""
     private var plan: AveeRenderPlan?=null
+    private var audioRouter: AveeVizAudioRouter?=null
     private val assets=AveeGlesImagePass(context)
     private val bars=AveeGlesBarsPass()
     private val effects=AveeGlesEffectPass()
@@ -36,7 +37,7 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
     val diagnostic: String get()=lastError
 
     fun resetContext() {
-        lastKey="";plan=null;live.clear();free.clear()
+        lastKey="";plan=null;audioRouter=null;live.clear();free.clear()
         w=0;h=0;screenProgram=0;lastError=""
         assets.resetContext();bars.resetContext();effects.resetContext()
         particles.resetContext()
@@ -51,7 +52,7 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
         screenProgram=0
         assets.release();bars.release();effects.release();particles.release()
         inspector.release()
-        lastKey="";plan=null
+        lastKey="";plan=null;audioRouter=null
     }
 
     fun render(
@@ -68,6 +69,7 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
                 AveeSceneEditStore.load(context,sourcePath,editPath)
             }.onFailure { Log.e("EternoViz","Falha ao ler árvore importada",it) }.getOrNull()
             plan=graph?.let {
+                audioRouter=AveeVizAudioRouter(it)
                 val root=rootCompositionIndex.coerceIn(0,it.compositions.lastIndex)
                 AveeRenderPlanner.compile(it,root)
             }
@@ -89,7 +91,7 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
         GLES30.glGetIntegerv(GLES30.GL_FRAMEBUFFER_BINDING,savedFb,0)
         GLES30.glGetIntegerv(GLES30.GL_VIEWPORT,savedVp,0)
         live.clear()
-        bars.setBands(spectrum)
+        val providerFrames=mutableMapOf<Int,FloatArray>()
         val uses=mutableMapOf<Int,Int>()
         for(pass in pipeline.ordered) {
             for(ref in pass.dependencies.map { it.targetComposition }.distinct())
@@ -126,7 +128,18 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
                     val drawn=when(node.type) {
                         "Image" -> assets.draw(node,sourcePath,allowedSource,w,h,
                             timeSeconds,durationSeconds,kick,spectrum,debugMode)
-                        "Bars" -> bars.draw(node,w,h,kick)
+                        "Bars" -> {
+                            val providerIndex=node.propertyValue("audioProviderIndex")
+                                ?.toIntOrNull() ?: 0
+                            val sampled=providerFrames.getOrPut(providerIndex) {
+                                audioRouter?.resolve(providerIndex,spectrum)
+                                    ?:spectrum
+                            }
+                            bars.setBands(sampled)
+                            bars.draw(node,w,h,kick,
+                                audioRouter?.providers?.getOrNull(providerIndex)
+                                    ?.sampleOutCount ?: 64)
+                        }
                         "Particles" -> particles.draw(node,w,h,timeSeconds,kick)
                         "MirrorEffect","BlurEffect","RgbSplitEffect",
                         "MotionBlurEffect","EdgeEffect","FOV",

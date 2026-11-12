@@ -50,9 +50,20 @@ internal fun EternoExportDialog(
     var codec by remember { mutableStateOf(ExportCodec.AVC) }
     var quality by remember { mutableStateOf(ExportQuality.HIGH) }
     var manualBitrate by remember { mutableStateOf<Int?>(null) }
-    val bitrate = manualBitrate ?: EternoBitratePlanner.recommend(size, fps, quality, codec)
-    val encoderSupported = remember(size, fps, codec, bitrate) {
-        EternoEncoderSupport.find(codec, size, fps, bitrate) != null
+    var customResolution by remember { mutableStateOf(false) }
+    var customWidthText by remember { mutableStateOf(settings.exportSize.width.toString()) }
+    var customHeightText by remember { mutableStateOf(settings.exportSize.height.toString()) }
+    val customWidth = if (customResolution) customWidthText.toIntOrNull() else null
+    val customHeight = if (customResolution) customHeightText.toIntOrNull() else null
+    val dimensionProblem = if (customResolution)
+        EternoCustomDimensions.problem(customWidth, customHeight) else null
+    val outputWidth = if (customResolution) customWidth ?: size.width else size.width
+    val outputHeight = if (customResolution) customHeight ?: size.height else size.height
+    val bitrate = manualBitrate ?: EternoBitratePlanner.recommend(
+        outputWidth,outputHeight,fps,quality,codec)
+    val encoderSupported = remember(outputWidth,outputHeight,fps,codec,bitrate,dimensionProblem) {
+        dimensionProblem == null && EternoEncoderSupport.find(
+            codec, outputWidth, outputHeight, fps, bitrate) != null
     }
     var audio by remember { mutableStateOf(true) }
     var audioKbps by remember { mutableIntStateOf(192) }
@@ -132,24 +143,60 @@ internal fun EternoExportDialog(
                             }
                         }
                     }
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                        Text("MEDIDAS PERSONALIZADAS",fontSize=11.sp,color=ExportDim,
+                            modifier=Modifier.weight(1f))
+                        Switch(checked=customResolution,onCheckedChange={
+                            if (!status.running) customResolution=it
+                        },enabled=!status.running)
+                    }
+                    if (customResolution) {
+                        Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                            OutlinedTextField(
+                                value=customWidthText,
+                                onValueChange={customWidthText=it.filter(Char::isDigit).take(5)},
+                                label={Text("Largura (px)")},
+                                modifier=Modifier.weight(1f),singleLine=true,
+                                enabled=!status.running,
+                                keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number)
+                            )
+                            OutlinedTextField(
+                                value=customHeightText,
+                                onValueChange={customHeightText=it.filter(Char::isDigit).take(5)},
+                                label={Text("Altura (px)")},
+                                modifier=Modifier.weight(1f),singleLine=true,
+                                enabled=!status.running,
+                                keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number)
+                            )
+                        }
+                        Text("O resultado será renderizado exatamente nessas dimensões, " +
+                            "se a GPU e o encoder permitirem. Sem ampliação artificial.",
+                            fontSize=11.sp,color=ExportDim)
+                        if (dimensionProblem != null) {
+                            Text(dimensionProblem,color=Color(0xFFFFB0A3),fontSize=12.sp)
+                        }
+                    }
                     Text("FORMATO DE COMPRESSÃO", fontSize = 11.sp, color = ExportAccent)
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         ExportCodec.values().forEach { candidate ->
                             EternoOptionChip(candidate.label, codec == candidate, !status.running &&
-                                EternoEncoderSupport.find(candidate, size, fps) != null) {
+                                EternoEncoderSupport.find(
+                                    candidate,outputWidth,outputHeight,fps) != null) {
                                 codec = candidate
                             }
                         }
                     }
-                    Text("${size.width} × ${size.height} · ${codec.label} · MP4", fontSize = 12.sp,
+                    Text("${outputWidth} × ${outputHeight} · ${codec.label} · MP4",
+                        fontSize = 12.sp,
                         color = ExportDim)
                     Text("FLUIDEZ", fontSize = 11.sp, color = ExportAccent,
                         fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         listOf(24, 30, 60).forEach { value ->
                             EternoOptionChip("$value FPS", fps == value, !status.running &&
-                                EternoEncoderSupport.find(codec, size, value) != null) { fps = value }
+                                EternoEncoderSupport.find(
+                                    codec,outputWidth,outputHeight,value) != null) { fps = value }
                         }
                     }
                     Text("QUALIDADE DO VÍDEO", fontSize = 11.sp, color = ExportAccent)
@@ -248,7 +295,8 @@ internal fun EternoExportDialog(
                         val startMs = requireNotNull(startSec) * 1000L
                         val clipEndMs = minOf(requireNotNull(endSec) * 1000L, startMs + 5_000L)
                         onExport(EternoExportOptions(size, fps, bitrate, audio, audioKbps,
-                            startMs, clipEndMs, "Eterno_Preview_5s.mp4", codec))
+                            startMs, clipEndMs, "Eterno_Preview_5s.mp4", codec,
+                            customWidth, customHeight))
                     }, modifier = Modifier.fillMaxWidth()) {
                         Text("↗  Exportar prévia rápida (até 5s)", color = ExportAccent, fontSize = 12.sp)
                     }
@@ -264,7 +312,7 @@ internal fun EternoExportDialog(
                             onExport(EternoExportOptions(size, fps, bitrate, audio, audioKbps,
                                 requireNotNull(startSec) * 1000L, requireNotNull(endSec) * 1000L,
                                 if (filename.endsWith(".mp4", true)) filename else "$filename.mp4",
-                                codec))
+                                codec, customWidth, customHeight))
                         },
                         enabled = validRange && beatSyncReady && encoderSupported &&
                             !status.running && !status.completed,

@@ -49,6 +49,8 @@ data class VisualizerSettings(
     val centerLogoUri: String = "",
     val logoPeriodSeconds: Float = 6f,
     val showTimecode: Boolean = true,
+    // Individual controls for the source-inspired scene, not hardcoded values.
+    val crimson: CrimsonControls = CrimsonControls(),
     val composition: CompositionProject = CompositionProject(),
     val exportSize: ExportSize = ExportSize.PORTRAIT_1080,
     val exportFps: Int = 30

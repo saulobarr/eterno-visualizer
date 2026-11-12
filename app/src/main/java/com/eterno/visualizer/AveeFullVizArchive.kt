@@ -198,7 +198,7 @@ internal object AveeFullVizArchive {
         }.getOrNull()
     }
 
-    private fun safeDiskName(name: String): String =
+    internal fun safeDiskName(name: String): String =
         MessageDigest.getInstance("SHA-256")
             .digest(name.toByteArray(Charsets.UTF_8)).toHex() + ".dat"
 

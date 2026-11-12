@@ -57,7 +57,7 @@ enum class ShakeMode(val label: String, val subtitle: String) {
 }
 
 enum class StudioScene {
-    CLASSIC, CHROME_PULSE, FLAME_REACTOR, TIDAL_FLOW, AURORA_DREAM, PRISM_ORB
+    CLASSIC, CHROME_PULSE, FLAME_REACTOR, TIDAL_FLOW, AURORA_DREAM, PRISM_ORB, AURA
 }
 
 enum class SpectrumStyle(val label: String, val subtitle: String) {
@@ -101,7 +101,8 @@ enum class StudioPreset(val label: String, val subtitle: String) {
     FLAME_REACTOR("Flame Reactor", "Chamas fluidas e ondas de calor"),
     TIDAL_FLOW("Tidal Flow", "Água luminosa e ondas orgânicas"),
     AURORA_DREAM("Aurora Dream", "Faixas boreais, estrelas e movimento suave"),
-    PRISM_ORB("Prism Orb", "Núcleo iridescente e reflexos cromáticos");
+    PRISM_ORB("Prism Orb", "Núcleo iridescente e reflexos cromáticos"),
+    AURA("Aura · Signature", "Núcleo vivo, anel orgânico e ecos do kick");
 
     /**
      * A template is a whole coherent composition, not a background swapped behind
@@ -125,6 +126,7 @@ enum class StudioPreset(val label: String, val subtitle: String) {
             AURORA_DREAM -> subduedSpectrum(noTitle(clean), .22f)
                 .withLayer(clean.layer(LayerId.PARTICLES).copy(opacity = .42f))
             PRISM_ORB -> subduedSpectrum(noTitle(clean), .18f)
+            AURA -> noTitle(clean).withLayer(clean.layer(LayerId.PARTICLES).copy(visible = false))
         }
         return fresh.copy(
             quality = current.quality,
@@ -211,6 +213,18 @@ enum class StudioPreset(val label: String, val subtitle: String) {
             chromaticStrength = .12f, shakeStrength = 1.0f,
             shakeMode = ShakeMode.IMPACT, zoomStrength = .48f,
             showPerformanceHud = false
+        )
+        AURA -> VisualizerSettings(
+            scene = StudioScene.AURA, gpuPreviewEnabled = true,
+            palette = SpectrumPalette.ETERNAL, style = SpectrumStyle.RING,
+            barCount = 96, radius = .39f, thickness = .34f,
+            fluidStrength = .78f, sceneSpeed = .82f,
+            glowStrength = .72f, bassStrength = .68f,
+            beatSyncImpact = 1.15f, spectrumPunch = 1.0f,
+            shakeStrength = .24f, shakeMode = ShakeMode.IMPACT,
+            zoomStrength = .23f, flashStrength = 0f,
+            particlesEnabled = false, showPerformanceHud = false,
+            centerTextEnabled = false
         )
         MINIMAL -> VisualizerSettings(
             barCount = 64, style = SpectrumStyle.RING,

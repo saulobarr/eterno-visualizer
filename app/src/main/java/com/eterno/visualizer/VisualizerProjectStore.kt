@@ -60,15 +60,37 @@ internal object VisualizerProjectStore {
                     readLayerConfig(obj, defaultConfig))
             }
         }
+        val nativeElements = mutableListOf<StudioElement>()
+        json.optJSONArray("elements")?.let { entries ->
+            for (i in 0 until entries.length().coerceAtMost(32)) {
+                val obj = entries.optJSONObject(i) ?: continue
+                val key = obj.optString("key")
+                if (!key.matches(Regex("el[0-9]{1,5}")) ||
+                    nativeElements.any { it.key == key }) continue
+                val kind = runCatching {
+                    enumValueOf<NativeElementKind>(obj.optString("kind"))
+                }.getOrNull() ?: continue
+                val defaults = LayerConfig(LayerId.PARTICLES)
+                nativeElements += StudioElement(
+                    key, kind, obj.optString("name", kind.displayName).take(40),
+                    readLayerConfig(obj, defaults),
+                    obj.optString("content", "").take(200),
+                    obj.optString("imageUri", "").take(1024)
+                        .takeIf { it.isBlank() || it.startsWith("content://") ||
+                            it.startsWith("file://") } ?: ""
+                )
+            }
+        }
         val order = mutableListOf<String>()
         json.optJSONArray("drawOrder")?.let { entries ->
-            for (i in 0 until entries.length().coerceAtMost(64)) {
+            for (i in 0 until entries.length().coerceAtMost(80)) {
                 val key = entries.optString(i)
                 if (key !in order) order += key
             }
         }
-        return project.copy(effects = extras,
-            drawOrder = if (order.isEmpty()) project.drawOrder + extras.map { it.key } else order)
+        return project.copy(effects = extras, elements = nativeElements,
+            drawOrder = if (order.isEmpty()) project.drawOrder +
+                extras.map { it.key } + nativeElements.map { it.key } else order)
     }
 
     private fun writeConfig(obj: JSONObject, layer: LayerConfig) {
@@ -170,6 +192,16 @@ internal object VisualizerProjectStore {
                     put("kind", layer.kind.name)
                     put("name", layer.name)
                     writeConfig(this, layer.config)
+                }) }
+            })
+            put("elements", JSONArray().apply {
+                s.composition.elements.forEach { item -> put(JSONObject().apply {
+                    put("key", item.key)
+                    put("kind", item.kind.name)
+                    put("name", item.name)
+                    put("content", item.content)
+                    put("imageUri", item.imageUri)
+                    writeConfig(this, item.config)
                 }) }
             })
             put("drawOrder", JSONArray().apply {

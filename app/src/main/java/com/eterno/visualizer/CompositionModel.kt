@@ -127,6 +127,29 @@ data class LayerConfig(
     fun withoutKeyframe(timeMs: Long): LayerConfig = copy(keyframes = keyframes.filterNot { it.timeMs == timeMs })
 }
 
+enum class NativeElementKind(val displayName: String, val description: String) {
+    COMPOSITION("Composição", "Grupo de elementos independentes"),
+    TEXT("Texto", "Texto personalizável com animação"),
+    BARS("Barras", "Espectro ligado ao BeatSync"),
+    PARTICLES("Partículas", "Pontos, brilhos e movimento"),
+    IMAGE("Imagem", "Camada de imagem selecionada pelo usuário"),
+    AUDIOPROVIDER("Provedor de áudio", "Fonte de dados de frequências"),
+    APPLOGO("Logo", "Logo e marca do projeto"),
+    STATTEXT("Informações", "Título, duração e tempo da faixa"),
+    DUMMYELEMENT("Elemento auxiliar", "Elemento invisível para composição"),
+    FOV("Perspectiva", "Transformação de campo de visão"),
+    BOX3D("3DBOX", "Cubo com profundidade e rotação")
+}
+
+data class StudioElement(
+    val key: String,
+    val kind: NativeElementKind,
+    val name: String = kind.displayName,
+    val config: LayerConfig = LayerConfig(LayerId.PARTICLES),
+    val content: String = "",
+    val imageUri: String = ""
+)
+
 data class EffectLayer(
     val key: String,
     val kind: EffectKind,
@@ -139,7 +162,8 @@ data class EffectLayer(
 data class CompositionProject(
     val layers: List<LayerConfig> = defaults(),
     val effects: List<EffectLayer> = emptyList(),
-    val drawOrder: List<String> = listOf("SPECTRUM", "PARTICLES", "TITLE")
+    val drawOrder: List<String> = listOf("SPECTRUM", "PARTICLES", "TITLE"),
+    val elements: List<StudioElement> = emptyList()
 ) {
     fun layer(id: LayerId): LayerConfig = layers.firstOrNull { it.id == id }
         ?: defaults().first { it.id == id }
@@ -149,6 +173,29 @@ data class CompositionProject(
     )
 
     fun withEffect(updated: EffectLayer) = copy(effects = effects.map { if (it.key == updated.key) updated.copy(config = updated.config.sanitized()) else it })
+
+    fun withElement(updated: StudioElement): CompositionProject = copy(
+        elements = elements.map {
+            if (it.key == updated.key) updated.copy(config = updated.config.sanitized()) else it
+        }
+    )
+
+    fun addElement(kind: NativeElementKind): CompositionProject {
+        if (elements.size >= 32) return this
+        var number = 1
+        while (elements.any { it.key == "el$number" }) number++
+        val key = "el$number"
+        val config = LayerConfig(LayerId.PARTICLES,
+            audioRoute = if (kind == NativeElementKind.AUDIOPROVIDER) AudioRoute.NONE else AudioRoute.BOTH,
+            reactivity = .65f, opacity = .85f)
+        return copy(elements = elements + StudioElement(key, kind, config = config),
+            drawOrder = orderedVisualKeys() + key)
+    }
+
+    fun removeElement(key: String): CompositionProject = copy(
+        elements = elements.filterNot { it.key == key },
+        drawOrder = drawOrder.filterNot { it == key }
+    )
 
     fun addEffect(kind: EffectKind): CompositionProject {
         if (effects.size >= 32) return this
@@ -166,7 +213,7 @@ data class CompositionProject(
         drawOrder = drawOrder.filterNot { it == key })
 
     fun orderedVisualKeys(): List<String> {
-        val allowed = listOf("SPECTRUM", "PARTICLES", "TITLE") + effects.map { it.key }
+        val allowed = listOf("SPECTRUM", "PARTICLES", "TITLE") + effects.map { it.key } + elements.map { it.key }
         return drawOrder.filter { it in allowed }.distinct() + allowed.filterNot { it in drawOrder }
     }
 

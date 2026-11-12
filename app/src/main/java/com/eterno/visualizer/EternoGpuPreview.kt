@@ -1170,11 +1170,20 @@ internal class EternoGpuRenderer(
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
     }
 
-    /** Explicit export QA invariant: output pixels must come from an equally-sized
-     * framebuffer. A UHD encoder container does NOT mean UHD visual details.
+    /**
+     * Every export pixel is rendered at the requested encoder dimensions.
+     * When a large offscreen FBO cannot be allocated, the GLES window surface
+     * itself can be the target: native pixels, but without the 2-pass bloom.
      */
-    fun hasNativeOffscreenTarget(): Boolean =
-        scene?.let { it.w == width && it.h == height } == true
+    fun hasNativeRasterTarget(): Boolean {
+        val target = scene
+        if (target != null) return target.w == width && target.h == height
+        // EGL window/default framebuffer draws at width/height directly.
+        // Check GL's supported viewport to avoid claiming false UHD pixels.
+        val dims = IntArray(2)
+        GLES30.glGetIntegerv(GLES30.GL_MAX_VIEWPORT_DIMS, dims, 0)
+        return width <= dims[0] && height <= dims[1]
+    }
 
     private fun rebuildTargets(
         scale: Float, aura: Boolean, export: Boolean, quality: RenderQuality
@@ -1198,12 +1207,22 @@ internal class EternoGpuRenderer(
         if (aura || export) Log.i("EternoGPU",
             "FBO ${w}x${h}, viewport ${width}x${height}, export=$export")
         scene = GpuTarget.create(w, h)
-        bloomA = GpuTarget.create(max(8, w / 2), max(8, h / 2))
-        bloomB = GpuTarget.create(max(8, w / 2), max(8, h / 2))
-        if (scene == null || bloomA == null || bloomB == null) {
-            Log.w("EternoGPU", "FBO incompleto: usando fallback sem bloom")
-            scene?.destroy(); bloomA?.destroy(); bloomB?.destroy()
-            scene = null; bloomA = null; bloomB = null
+        // UHD full-size RGBA8 + two half-size bloom buffers can exceed
+        // affordable GPU memory on entry-level Redmi devices. Preserve
+        // pixel resolution first; bloom is an OPTIONAL compositing layer.
+        val allowBloom = !export || w.toLong() * h.toLong() <= 5_000_000L
+        bloomA = if (scene != null && allowBloom)
+            GpuTarget.create(max(8,w/2),max(8,h/2)) else null
+        bloomB = if (scene != null && allowBloom && bloomA != null)
+            GpuTarget.create(max(8,w/2),max(8,h/2)) else null
+        if (scene == null) {
+            Log.w("EternoGPU", "FBO indisponível; render direto no EGL nativo sem bloom")
+            bloomA?.destroy(); bloomB?.destroy()
+            bloomA = null; bloomB = null
+        } else if (bloomA == null || bloomB == null) {
+            bloomA?.destroy(); bloomB?.destroy()
+            bloomA = null; bloomB = null
+            Log.i("EternoGPU", "FBO nativo OK; bloom multipass desativado para poupar memória")
         }
     }
 

@@ -1021,13 +1021,19 @@ internal class EternoGpuRenderer(
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
     }
 
+    /** Explicit export QA invariant: output pixels must come from an equally-sized
+     * framebuffer. A UHD encoder container does NOT mean UHD visual details.
+     */
+    fun hasNativeOffscreenTarget(): Boolean =
+        scene?.let { it.w == width && it.h == height } == true
+
     private fun rebuildTargets(
         scale: Float, aura: Boolean, export: Boolean, quality: RenderQuality
     ) {
         scene?.destroy(); bloomA?.destroy(); bloomB?.destroy()
-        val target = if (aura) {
-            // Keep the aspect ratio on Signature scenes. The legacy path is untouched.
-            // Export is offline: use full requested resolution when the GPU allows it.
+        val target = if (aura || export) {
+            // Export ALL templates at their native raster size, never stretch an
+            // old 900x900 legacy framebuffer into a high-resolution 9:16 MP4.
             val maxSide = if (export) max(width, height) else when (quality) {
                 RenderQuality.ECO -> 960
                 RenderQuality.BALANCED -> 1280
@@ -1035,12 +1041,13 @@ internal class EternoGpuRenderer(
             }
             val maxTexture = IntArray(1)
             GLES30.glGetIntegerv(GLES30.GL_MAX_TEXTURE_SIZE, maxTexture, 0)
-            AuraTargetSizing.calculate(width, height, scale, min(maxSide,
-                maxTexture[0].coerceAtLeast(16)))
+            AuraTargetSizing.calculate(width, height, if (export) 1f else scale,
+                min(maxSide, maxTexture[0].coerceAtLeast(16)))
         } else null
         val w = target?.width ?: min(900, max(16, (width * scale).toInt()))
         val h = target?.height ?: min(900, max(16, (height * scale).toInt()))
-        if (aura) Log.i("EternoGPU", "Aura FBO ${w}x${h}, viewport ${width}x${height}, export=$export")
+        if (aura || export) Log.i("EternoGPU",
+            "FBO ${w}x${h}, viewport ${width}x${height}, export=$export")
         scene = GpuTarget.create(w, h)
         bloomA = GpuTarget.create(max(8, w / 2), max(8, h / 2))
         bloomB = GpuTarget.create(max(8, w / 2), max(8, h / 2))

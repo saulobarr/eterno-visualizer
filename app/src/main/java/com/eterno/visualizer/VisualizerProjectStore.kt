@@ -140,6 +140,7 @@ internal object VisualizerProjectStore {
             put("centerLogoUri", s.centerLogoUri)
             put("profileNameImageUri", s.profileNameImageUri)
             put("referenceScenePath", s.referenceScenePath)
+            put("referenceSceneEditsPath", s.referenceSceneEditsPath)
             put("logoPeriodSeconds", s.logoPeriodSeconds.toDouble())
             put("showTimecode", s.showTimecode)
             put("crimson", JSONObject().apply {
@@ -257,6 +258,10 @@ internal object VisualizerProjectStore {
                 referenceScenePath = json.optString("referenceScenePath", "").take(1024)
                     .takeIf { it.isEmpty() ||
                         it.contains("/avee_scene_archives/") && it.endsWith("/scene.json") }
+                    ?: "",
+                referenceSceneEditsPath = json.optString("referenceSceneEditsPath", "").take(1024)
+                    .takeIf { it.isEmpty() ||
+                        it.contains("/avee_scene_edits/") && it.endsWith("/scene.json") }
                     ?: "",
                 logoPeriodSeconds = number("logoPeriodSeconds", d.logoPeriodSeconds).coerceIn(2f, 20f),
                 showTimecode = json.optBoolean("showTimecode", d.showTimecode),

@@ -37,6 +37,8 @@ internal fun AveeCompositionsPanel(
     error: String,
     isSaving: Boolean,
     nativePreviewEnabled: Boolean,
+    selectedPreviewComposition: Int,
+    onPreviewCompositionChange: (Int) -> Unit,
     onNativePreviewChange: (Boolean) -> Unit,
     onImport: () -> Unit,
     onEdit: (Int, Int, List<String>, String) -> Unit
@@ -45,6 +47,7 @@ internal fun AveeCompositionsPanel(
     var selectedElement by rememberSaveable { mutableIntStateOf(-1) }
     var propertySearch by rememberSaveable { mutableStateOf("") }
     var expandedProperties by rememberSaveable { mutableStateOf(false) }
+    var showCompositionSelector by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically,
@@ -75,7 +78,11 @@ internal fun AveeCompositionsPanel(
                 Text("${graph.compositions.size} composições · ${graph.elements.size} elementos · " +
                     "${graph.countByType().size} famílias de efeitos",
                     color=VizAccent,fontSize=12.sp,fontWeight=FontWeight.Medium)
-                val nativePlan = remember(graph) { AveeRenderPlanner.compile(graph) }
+                val previewIndex = selectedPreviewComposition.coerceIn(0,
+                    graph.compositions.size - 1)
+                val nativePlan = remember(graph, previewIndex) {
+                    AveeRenderPlanner.compile(graph, root = previewIndex)
+                }
                 val uncovered = remember(nativePlan) {
                     AveeRenderCoverage.unimplementedByType(nativePlan)
                 }
@@ -100,13 +107,48 @@ internal fun AveeCompositionsPanel(
                             else uncovered.entries.joinToString(" · ") {
                                 "${it.key} (${it.value})"
                             },color=Color(0xFFFFC59C),fontSize=11.sp)
+                        Row(verticalAlignment=Alignment.CenterVertically,
+                            horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            Text("Prévia da composição:",color=VizDim,fontSize=11.sp)
+                            Box {
+                                OutlinedButton(onClick={showCompositionSelector=true},
+                                    enabled=!isSaving) {
+                                    Text(if (previewIndex==0) "Final (1)" else
+                                        "Composição ${previewIndex+1}",fontSize=11.sp)
+                                }
+                                DropdownMenu(expanded=showCompositionSelector,
+                                    onDismissRequest={showCompositionSelector=false}) {
+                                    graph.compositions.forEach { comp ->
+                                        DropdownMenuItem(
+                                            text={Text(
+                                                if(comp.index==0) "Final / Composição 1"
+                                                else "Composição ${comp.index+1} · ${comp.elements.size} elementos",
+                                                fontSize=12.sp)},
+                                            onClick={
+                                                onPreviewCompositionChange(comp.index)
+                                                showCompositionSelector=false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Text("Use uma composição isolada para testar imagens, " +
+                            "espectros e efeitos separadamente; a opção Final monta " +
+                            "a cadeia completa.",color=VizDim,fontSize=11.sp)
                         Text("O projeto permanece 100% preservado. " +
                             "Este modo visual não reproduz máscaras e " +
                             "efeitos avançados integralmente; use-o apenas para testes.",
                             color=VizDim,fontSize=11.sp)
+                        if(nativePlan.feedbackReferences.isNotEmpty())
+                            Text("Referências circulares isoladas: " +
+                                nativePlan.feedbackReferences.take(2).joinToString() +
+                                ". O Eterno não bloqueia o restante da cena.",
+                                color=Color(0xFFFFD299),fontSize=11.sp)
                         if(nativePlan.unresolvedReferences.isNotEmpty())
-                            Text("Referências inválidas: " +
-                                nativePlan.unresolvedReferences.take(2).joinToString(),
+                            Text("Recursos não encontrados: " +
+                                nativePlan.unresolvedReferences.take(2).joinToString() +
+                                ". Outras camadas continuam renderizando.",
                                 color=Color(0xFFFFA6A6),fontSize=11.sp)
                     }
                 }

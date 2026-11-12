@@ -17,6 +17,10 @@ import android.os.Looper
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -147,6 +151,57 @@ fun EternoApp() {
                 workspaceProjects = StudioProjectLibrary.list(context)
             }
             currentScreen = "editor"
+        }
+    }
+
+    val saveBackup = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri: Uri? ->
+        if (uri != null) {
+            exportScope.launch {
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        val content = StudioProjectLibrary.exportBackup(context)
+                        val output = context.contentResolver.openOutputStream(uri, "w")
+                            ?: error("Não foi possível abrir o arquivo escolhido.")
+                        output.bufferedWriter(Charsets.UTF_8).use { it.write(content) }
+                    }
+                }.onSuccess {
+                    Toast.makeText(context,
+                        "Backup salvo! Guarde o JSON. As músicas não são incluídas.",
+                        Toast.LENGTH_LONG).show()
+                }.onFailure { error ->
+                    Toast.makeText(context,
+                        "Erro ao exportar backup: " + (error.message ?: "desconhecido"),
+                        Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    val restoreBackup = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            exportScope.launch {
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        val input = context.contentResolver.openInputStream(uri)
+                            ?: error("Arquivo não encontrado.")
+                        val raw = input.use(::readLimitedBackup)
+                        StudioProjectLibrary.importBackup(context, raw)
+                    }
+                }.onSuccess { count ->
+                    workspaceProjects = StudioProjectLibrary.list(context)
+                    Toast.makeText(context,
+                        count.toString() + " projeto(s) restaurado(s). Revincule os áudios.",
+                        Toast.LENGTH_LONG).show()
+                }.onFailure { error ->
+                    Toast.makeText(context,
+                        "Backup não importado: " + (error.message ?: "arquivo inválido"),
+                        Toast.LENGTH_LONG).show()
+                }
+            }
         }
     }
 
@@ -388,6 +443,15 @@ fun EternoApp() {
                             Toast.LENGTH_LONG).show()
                     }
                 },
+                onBackup = {
+                    if (activeProjectId != null && !saveActiveProject()) {
+                        Toast.makeText(context, "Salve o projeto antes de criar o backup.",
+                            Toast.LENGTH_LONG).show()
+                    } else {
+                        saveBackup.launch("EternoStudio-Backup.json")
+                    }
+                },
+                onRestore = { restoreBackup.launch(arrayOf("application/json", "text/plain", "*/*")) },
                 onContinue = { currentScreen = "player" },
                 onOpen = { openProject(it) },
                 onTemplate = { preset ->
@@ -412,6 +476,24 @@ fun EternoApp() {
             )
         }
     }
+}
+
+/** Limit untrusted SAF input before parsing JSON to avoid oversized allocations. */
+private fun readLimitedBackup(input: InputStream): String {
+    val output = ByteArrayOutputStream()
+    val buffer = ByteArray(8192)
+    var total = 0
+    while (true) {
+        val length = input.read(buffer)
+        if (length < 0) break
+        if (length == 0) continue
+        total += length
+        require(total <= StudioBackupFormat.MAX_BYTES) {
+            "Arquivo maior que o limite de 4 MB."
+        }
+        output.write(buffer, 0, length)
+    }
+    return output.toString(Charsets.UTF_8.name())
 }
 
 @Composable

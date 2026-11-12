@@ -98,15 +98,8 @@ internal class AveeGlesEffectPass {
         val vertical=if(node.propertyValue("mirrorMode")?.contains("Vertical",true)==true)1f else 0f
         val sourceAlpha=node.propertyValue("color")?.toLongOrNull()
             ?.let { (((it.toInt() ushr 24) and 255)/255f) } ?:1f
-        GLES30.glEnable(GLES30.GL_BLEND)
-        when(if(bypass) "PreMulAlpha" else node.blendMode) {
-            "Add","AddAlpha"-> GLES30.glBlendFuncSeparate(GLES30.GL_ONE,
-                GLES30.GL_ONE,GLES30.GL_ONE,GLES30.GL_ONE)
-            "Screen"->GLES30.glBlendFuncSeparate(GLES30.GL_ONE,
-                GLES30.GL_ONE_MINUS_SRC_COLOR,GLES30.GL_ONE,GLES30.GL_ONE_MINUS_SRC_ALPHA)
-            else->GLES30.glBlendFuncSeparate(GLES30.GL_ONE,
-                GLES30.GL_ONE_MINUS_SRC_ALPHA,GLES30.GL_ONE,GLES30.GL_ONE_MINUS_SRC_ALPHA)
-        }
+        AveeVizBlendModes.apply(
+            if(bypass)"PreMulAlpha" else node.blendMode)
         GLES30.glUseProgram(program)
         fun ui(key:String,value:Int)=GLES30.glUniform1i(
             GLES30.glGetUniformLocation(program,key),value)

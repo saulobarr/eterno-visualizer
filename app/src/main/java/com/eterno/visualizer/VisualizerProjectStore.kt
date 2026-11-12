@@ -123,6 +123,7 @@ internal object VisualizerProjectStore {
             put("beatSyncEnabled", s.beatSyncEnabled)
             put("beatSyncSensitivity", s.beatSyncSensitivity.toDouble())
             put("beatSyncImpact", s.beatSyncImpact.toDouble())
+            put("spectrumPunch", s.spectrumPunch.toDouble())
             put("beatSyncOffsetMs", s.beatSyncOffsetMs)
             put("sceneSpeed", s.sceneSpeed.toDouble())
             put("fluidStrength", s.fluidStrength.toDouble())
@@ -191,6 +192,7 @@ internal object VisualizerProjectStore {
                 beatSyncEnabled = json.optBoolean("beatSyncEnabled", d.beatSyncEnabled),
                 beatSyncSensitivity = number("beatSyncSensitivity", d.beatSyncSensitivity).coerceIn(.5f, 2f),
                 beatSyncImpact = number("beatSyncImpact", d.beatSyncImpact).coerceIn(0f, 1.6f),
+                spectrumPunch = number("spectrumPunch", d.spectrumPunch).coerceIn(0f, 2.5f),
                 beatSyncOffsetMs = json.optInt("beatSyncOffsetMs", d.beatSyncOffsetMs).coerceIn(-250, 350),
                 sceneSpeed = number("sceneSpeed", d.sceneSpeed).coerceIn(.2f, 2.5f),
                 fluidStrength = number("fluidStrength", d.fluidStrength).coerceIn(0f, 1.5f),

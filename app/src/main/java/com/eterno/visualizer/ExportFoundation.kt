@@ -4,16 +4,19 @@ package com.eterno.visualizer
 enum class ExportSize(val label: String, val width: Int, val height: Int) {
     PORTRAIT_720("720p vertical", 720, 1280),
     PORTRAIT_1080("1080p vertical", 1080, 1920),
+    PORTRAIT_1440("2K vertical", 1440, 2560),
     SQUARE_1080("1080p quadrado", 1080, 1080)
 }
 
 internal data class ExportPlan(
     val size: ExportSize = ExportSize.PORTRAIT_1080,
     val fps: Int = 30,
-    val durationUs: Long
+    val durationUs: Long,
+    val startUs: Long = 0L
 ) {
     init {
         require(fps == 24 || fps == 30 || fps == 60)
+        require(startUs >= 0L)
         require(durationUs >= 0L)
         require(durationUs <= 24L * 60 * 60 * 1_000_000L)
     }
@@ -23,7 +26,7 @@ internal data class ExportPlan(
     /** Derived from the frame number rather than successive floating point additions. */
     fun timeUs(frameIndex: Long): Long {
         require(frameIndex >= 0L && frameIndex < frameCount)
-        return frameIndex * 1_000_000L / fps
+        return startUs + frameIndex * 1_000_000L / fps
     }
 
     val estimatedSeconds: Float get() = durationUs / 1_000_000f

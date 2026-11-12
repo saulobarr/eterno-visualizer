@@ -46,6 +46,10 @@ internal fun VisualizerEditor(
     onPlayPause: () -> Unit,
     onSettingsChange: (VisualizerSettings) -> Unit,
     onBack: () -> Unit,
+    exportStatus: EternoExportStatus,
+    onExport: (EternoExportOptions) -> Unit,
+    onCancelExport: () -> Unit,
+    onDismissExport: () -> Unit,
     onSave: () -> Boolean = { false }
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -56,10 +60,11 @@ internal fun VisualizerEditor(
     var editingFocus by remember { mutableStateOf(false) }
     var portraitPreview by remember { mutableStateOf(true) }
     var selectedLayerKey by remember { mutableStateOf("SPECTRUM") }
+    var showExport by remember { mutableStateOf(false) }
 
     if (fullscreen) {
         Box(Modifier.fillMaxSize().background(Ink)) {
-            StudioPreview(modifier = Modifier.fillMaxSize(), levelsFlow = levelsFlow, settings = settings, beatSync = beatSync)
+            StudioPreview(modifier = Modifier.fillMaxSize(), levelsFlow = levelsFlow, settings = settings, beatSync = beatSync, suspendPreview = exportStatus.running)
             Row(
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -94,8 +99,19 @@ internal fun VisualizerEditor(
                     Text("S T U D I O", fontSize = 9.sp, letterSpacing = 2.2.sp,
                         color = Accent)
                 }
-                Text("05.3 / STUDIO III", fontSize = 10.sp, color = Secondary,
-                    fontWeight = FontWeight.SemiBold)
+                Surface(
+                    modifier = Modifier.clickable { showExport = true },
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xFF24203A),
+                    border = BorderStroke(1.dp, Accent.copy(alpha = .65f))
+                ) {
+                    Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text("↥", color = Accent, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.width(5.dp))
+                        Text("MP4", color = TextColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
             }
 
             BoxWithConstraints(
@@ -112,7 +128,8 @@ internal fun VisualizerEditor(
                         .background(Panel)
                 ) {
                     StudioPreview(
-                        modifier = Modifier.fillMaxSize(), levelsFlow = levelsFlow, settings = settings, beatSync = beatSync
+                        modifier = Modifier.fillMaxSize(), levelsFlow = levelsFlow, settings = settings, beatSync = beatSync,
+                        suspendPreview = exportStatus.running
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(14.dp),
@@ -323,6 +340,10 @@ internal fun VisualizerEditor(
                             "${(settings.beatSyncImpact * 100).roundToInt()}%") {
                             onSettingsChange(settings.copy(beatSyncImpact = it))
                         }
+                        StudioSlider("Punch do espectro", settings.spectrumPunch, 0f..2.5f,
+                            "${(settings.spectrumPunch * 100).roundToInt()}%") {
+                            onSettingsChange(settings.copy(spectrumPunch = it))
+                        }
                         StudioSlider("Ajuste de sincronia", settings.beatSyncOffsetMs.toFloat(), -250f..350f,
                             "${if (settings.beatSyncOffsetMs > 0) "+" else ""}${settings.beatSyncOffsetMs} ms") {
                             onSettingsChange(settings.copy(beatSyncOffsetMs = ((it / 5f).roundToInt() * 5).coerceIn(-250, 350)))
@@ -332,7 +353,7 @@ internal fun VisualizerEditor(
                                 percent(settings.beatSyncStrictness)) {
                                 onSettingsChange(settings.copy(beatSyncStrictness = it))
                             }
-                            Hint("Maior rigor = menos disparos falsos, mas pode ignorar kicks sutis. Offset positivo atrasa a imagem; negativo antecipa. As barras ainda usam o analisador de sessão do Android.")
+                            Hint("Maior rigor = menos falsos disparos. Offset positivo atrasa a imagem; negativo antecipa. No GPU, as barras e a câmera usam o tempo musical do BeatSync quando o PCM está pronto.")
                         } else Hint("Se o shake disparar sem kick, aumente o rigor no modo Avançado.")
                     }
                     2 -> {
@@ -606,7 +627,7 @@ internal fun VisualizerEditor(
                             "FPS e tempo de desenho CPU p95 (não mede tempo da GPU).",
                             settings.showPerformanceHud
                         ) { onSettingsChange(settings.copy(showPerformanceHud = it)) }
-                        Hint("BeatSync 5.2 sincroniza barras, bass e kick offline no motor GPU. O Canvas continua com o sistema anterior. Exportação ainda não está disponível.")
+                        Hint("BeatSync sincroniza barras, graves, kicks e câmera offline no GPU. No modo Canvas, algumas respostas ainda são aproximadas. Para exportar MP4, toque no ícone ↥ no topo do Studio.")
                         Spacer(Modifier.height(14.dp))
                         StudioLabel("RENDERIZAÇÃO")
                         RenderQuality.values().forEach { option ->
@@ -650,33 +671,23 @@ internal fun VisualizerEditor(
                             Text(savedMessage, modifier = Modifier.padding(top = 8.dp),
                                 color = Accent, fontSize = 11.sp)
                         }
-                        StudioLabel("EXPORT FOUNDATION · 5.3")
-                        Hint("Prévia e plano de exportação utilizam os mesmos timestamps de mídia e dados BeatSync offline. Ainda não gera MP4.")
-                        if (advancedMode) {
-                            ExportSize.values().forEach { size ->
-                                StudioSwitch(size.label, "${size.width} × ${size.height}",
-                                    settings.exportSize == size) { checked ->
-                                    if (checked) onSettingsChange(settings.copy(exportSize = size))
-                                }
-                            }
-                            listOf(24, 30, 60).forEach { fps ->
-                                StudioSwitch("$fps FPS", "Taxa de quadros desejada",
-                                    settings.exportFps == fps) { checked ->
-                                    if (checked) onSettingsChange(settings.copy(exportFps = fps))
-                                }
-                            }
-                        }
-                        val plan = ExportPlan(settings.exportSize, settings.exportFps,
-                            durationMs.coerceIn(0L, 86_400_000L) * 1000L)
-                        Text("${plan.size.width} × ${plan.size.height} • ${plan.fps} FPS • ${plan.frameCount} quadros previstos",
-                            color = Accent, fontSize = 11.sp,
-                            modifier = Modifier.padding(top = 8.dp))
-                        Hint("Etapa 3: prévia e futura exportação compartilham o relógio musical quando a análise PCM está pronta. MP4 ainda não está disponível.")
+                        Spacer(Modifier.height(6.dp))
+                        Hint("Exportar é uma ferramenta independente. Toque em ↥ MP4 no canto superior direito para escolher resolução, FPS, áudio e intervalo. Seus projetos continuam nesta aba.")
                     }
                 }
                 Spacer(Modifier.height(18.dp))
             }
         }
+    }
+    if (showExport) {
+        EternoExportDialog(
+            durationMs = durationMs, settings = settings,
+            beatSyncReady = beatSyncStatus.phase == BeatSyncPhase.READY,
+            status = exportStatus,
+            onDismiss = { showExport = false; onDismissExport() },
+            onCancel = onCancelExport,
+            onExport = onExport
+        )
     }
 }
 
@@ -912,7 +923,8 @@ private fun StudioPreview(
     modifier: Modifier,
     levelsFlow: StateFlow<List<Float>>,
     settings: VisualizerSettings,
-    beatSync: BeatSyncBridge
+    beatSync: BeatSyncBridge,
+    suspendPreview: Boolean = false
 ) {
     val context = LocalContext.current
     val gl3Available = remember(context) {
@@ -920,7 +932,8 @@ private fun StudioPreview(
         (manager?.deviceConfigurationInfo?.reqGlEsVersion ?: 0) >= 0x30000
     }
     if (settings.gpuPreviewEnabled && gl3Available) {
-        EternoGpuPreview(levelsFlow = levelsFlow, settings = settings, beatSync = beatSync, modifier = modifier)
+        EternoGpuPreview(levelsFlow = levelsFlow, settings = settings, beatSync = beatSync,
+            modifier = modifier, suspendPreview = suspendPreview)
     } else {
         AudioVisualizer(modifier = modifier, levelsFlow = levelsFlow, settings = settings)
     }

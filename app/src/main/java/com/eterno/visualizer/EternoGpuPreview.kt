@@ -58,7 +58,8 @@ internal fun EternoGpuPreview(
     levelsFlow: StateFlow<List<Float>>,
     settings: VisualizerSettings,
     beatSync: BeatSyncBridge,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    suspendPreview: Boolean = false
 ) {
     val context = LocalContext.current
     val renderer = remember(levelsFlow, beatSync) { EternoGpuRenderer(levelsFlow, beatSync) }
@@ -66,12 +67,17 @@ internal fun EternoGpuPreview(
     val view = remember(renderer) {
         GLSurfaceView(context).apply {
             setEGLContextClientVersion(3)
-            preserveEGLContextOnPause = true
+            preserveEGLContextOnPause = false
             setRenderer(renderer)
             renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
         }
     }
-    LaunchedEffect(view, settings.quality) {
+    LaunchedEffect(view, settings.quality, suspendPreview) {
+        if (suspendPreview) {
+            view.onPause()
+            return@LaunchedEffect
+        }
+        view.onResume()
         var lastRequest = 0L
         while (coroutineContext.isActive) {
             withFrameNanos { now ->
@@ -211,7 +217,7 @@ internal class EternoGpuRenderer(
             beatSync.sampleSpectrum((beatFrame.mediaTimeUs - 45_000L).coerceAtLeast(0L), spectrumHistory45)
             SpectrumTimeEnvelope.blend(spectrumFrame, spectrumHistory20, spectrumHistory45)
             engine.updateFromTimeline(spectrumList, s, beatFrame.mediaTimeUs)
-            engine.applyBeatSync(beatFrame, s.beatSyncImpact)
+            engine.applyBeatSync(beatFrame, s.beatSyncImpact, s.spectrumPunch)
         } else {
             // Legacy Visualizer is a nondeterministic compatibility fallback only.
             engine.update(levelsFlow.value, s, dt)
@@ -278,13 +284,15 @@ internal class EternoGpuRenderer(
             // The previous implementation used global time, making kicks look random.
             val impact = engine.beat.coerceIn(0f, 1f)
             val wholeScene = cameraLayer.visible && s.shakeMode != ShakeMode.CLASSIC
-            val rawKick = if (engine.kickAgeMs >= 0f)
-                (engine.kickConfidence * s.beatSyncImpact).coerceIn(0f, 1f)
-                else impact
-            val kickImpulse = CompositionAudio.sample(cameraLayer, engine.bass, rawKick).total
-            val camera = if (wholeScene) {
+            // Stage 4: camera IMPULSE must originate from a timestamped kick only.
+            // Never turn a continuous bass signal into global-time pseudo-shake.
+            val kickValid = offlineReady && engine.kickAgeMs >= 0f
+            val rawKick = if (kickValid) (engine.kickConfidence * s.beatSyncImpact).coerceIn(0f, 1f) else 0f
+            val kickImpulse = if (cameraLayer.audioRoute == AudioRoute.NONE) 0f else
+                (rawKick * cameraLayer.reactivity).coerceIn(0f, 1f)
+            val camera = if (wholeScene && kickValid) {
                 KickCamera.evaluate(
-                    ageMs = if (engine.kickAgeMs >= 0f) engine.kickAgeMs else (engine.time * 1000f) % 250f,
+                    ageMs = engine.kickAgeMs,
                     impulse = kickImpulse, strength = s.shakeStrength * cameraLayer.opacity,
                     frequencyHz = s.shakeFrequency, decayMs = s.shakeDecayMs,
                     rotate = s.shakeRotation,

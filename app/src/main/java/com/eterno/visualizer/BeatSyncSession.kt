@@ -30,6 +30,7 @@ internal class BeatSyncBridge {
     private val anchor = AtomicReference(PlaybackAnchor(0L, System.nanoTime(), 1f, false))
     private val timeline = AtomicReference<BeatSyncTimeline?>(null)
     fun replaceTimeline(value: BeatSyncTimeline?) { timeline.set(value) }
+    fun hasTimeline(): Boolean = timeline.get() != null
     fun sampleSpectrum(timeUs: Long, out: FloatArray) {
         val current = timeline.get()
         if (current != null) current.sampleSpectrum(timeUs, out)

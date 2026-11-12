@@ -20,6 +20,7 @@ internal fun renderBarCount(s: VisualizerSettings): Int =
 internal class SpectrumEngine {
     private val amplitudes = FloatArray(192)
     private var bassAverage = 0f
+    private var spectrumImpact = 0f
 
     var bass: Float = 0f
         private set
@@ -32,12 +33,16 @@ internal class SpectrumEngine {
     var time: Float = 0f
         private set
 
-    fun level(index: Int): Float = amplitudes[index.coerceIn(0, amplitudes.lastIndex)]
+    fun level(index: Int): Float {
+        val base = amplitudes[index.coerceIn(0, amplitudes.lastIndex)]
+        return (base * (1f + spectrumImpact * 1.45f) + spectrumImpact * .055f).coerceIn(0f, 1f)
+    }
 
     /** Audio PCM overrides the legacy approximate transient on the GPU path only. */
-    fun applyBeatSync(frame: BeatSyncFrame, strength: Float) {
+    fun applyBeatSync(frame: BeatSyncFrame, strength: Float, spectrumPunch: Float = .85f) {
         bass = frame.bass.coerceIn(0f, 1f)
         beat = (frame.kick * strength).coerceIn(0f, 1f)
+        spectrumImpact = (beat * spectrumPunch.coerceIn(0f, 2.5f)).coerceIn(0f, 2f)
         kickAgeMs = frame.kickAgeMs
         kickConfidence = frame.confidence
     }
@@ -67,6 +72,7 @@ internal class SpectrumEngine {
         }
         kickAgeMs = -1f
         kickConfidence = 0f
+        spectrumImpact = 0f
         bass = 0f
         beat = 0f
     }
@@ -106,6 +112,7 @@ internal class SpectrumEngine {
 
         kickAgeMs = -1f
         kickConfidence = 0f
+        spectrumImpact = 0f
         // A faixa 35–~75 Hz está próxima das primeiras 8 bandas do nosso FFT.
         var bassInput = 0f
         val count = min(8, levels.size)

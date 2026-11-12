@@ -1,0 +1,244 @@
+package com.eterno.visualizer
+
+import android.content.Context
+import android.media.AudioFormat
+import android.media.MediaCodec
+import android.media.MediaCodecInfo
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import android.net.Uri
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.math.min
+
+/** Encoded AAC samples kept only during export. No player reads and no GL access. */
+internal data class ExportAudioSample(val data: ByteArray, val ptsUs: Long, val flags: Int = 0)
+internal data class ExportAudioTrack(val format: MediaFormat, val samples: List<ExportAudioSample>)
+
+/**
+ * Export audio to MP4. AAC source audio is copied without re-encoding; other supported
+ * local audio (including MP3) is decoded and encoded to AAC-LC 16-bit PCM.
+ * Media timestamps are shifted to the beginning of the requested export selection.
+ */
+internal object ExportAudioTrackBuilder {
+    suspend fun prepare(context: Context, uri: Uri, startUs: Long, endUs: Long,
+                        bitrate: Int): ExportAudioTrack {
+        val extractor = MediaExtractor()
+        try {
+            extractor.setDataSource(context, uri, null)
+            val trackIndex = (0 until extractor.trackCount).firstOrNull { i ->
+                extractor.getTrackFormat(i).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
+            } ?: error("Não foi encontrada uma faixa de áudio")
+            val format = extractor.getTrackFormat(trackIndex)
+            val mime = format.getString(MediaFormat.KEY_MIME) ?: error("Formato de áudio desconhecido")
+            extractor.selectTrack(trackIndex)
+            if (mime == MediaFormat.MIMETYPE_AUDIO_AAC && startUs == 0L) {
+                return copyAac(extractor, format, endUs)
+            }
+            return transcodeToAac(extractor, format, mime, startUs, endUs, bitrate)
+        } finally {
+            extractor.release()
+        }
+    }
+
+    private suspend fun copyAac(extractor: MediaExtractor, format: MediaFormat,
+                                endUs: Long): ExportAudioTrack {
+        val samples = ArrayList<ExportAudioSample>()
+        val scratch = ByteBuffer.allocateDirect(512 * 1024)
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val pts = extractor.sampleTime
+            if (pts < 0L || pts >= endUs) break
+            scratch.clear()
+            val size = extractor.readSampleData(scratch, 0)
+            if (size <= 0) break
+            val bytes = ByteArray(size)
+            scratch.position(0)
+            scratch.get(bytes)
+            samples += ExportAudioSample(bytes, pts, extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC)
+            if (samples.size > 150_000) error("Áudio muito longo para exportar")
+            extractor.advance()
+        }
+        require(samples.isNotEmpty()) { "Nenhuma amostra de áudio para exportar" }
+        return ExportAudioTrack(format, samples)
+    }
+
+    private suspend fun transcodeToAac(extractor: MediaExtractor, inputFormat: MediaFormat,
+                                       mime: String, startUs: Long, endUs: Long,
+                                       bitrate: Int): ExportAudioTrack {
+        val decoder = MediaCodec.createDecoderByType(mime)
+        var encoder: MediaCodec? = null
+        var encoderFormat: MediaFormat? = null
+        var rate = 0
+        var channels = 0
+        var encoding = AudioFormat.ENCODING_PCM_16BIT
+        val outputSamples = ArrayList<ExportAudioSample>()
+        val inInfo = MediaCodec.BufferInfo()
+        val encodedInfo = MediaCodec.BufferInfo()
+        var decoderDone = false
+        var inputDone = false
+        var encoderDone = false
+        var encoderEosQueued = false
+        var lastSampleFrame = 0L
+        var decoderOutputFormat = inputFormat
+        try {
+            decoder.configure(inputFormat, null, null, 0)
+            decoder.start()
+            // Decoder output sample rate can differ from the container rate (e.g. HE-AAC).
+            fun configureEncoder(output: MediaFormat) {
+                if (encoder != null) return
+                rate = output.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                channels = output.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                require(channels in 1..2 && rate in 8000..96000) {
+                    "Áudio multicanal ou taxa não suportada nesta versão"
+                }
+                encoding = if (output.containsKey(MediaFormat.KEY_PCM_ENCODING))
+                    output.getInteger(MediaFormat.KEY_PCM_ENCODING) else AudioFormat.ENCODING_PCM_16BIT
+                require(encoding == AudioFormat.ENCODING_PCM_FLOAT || encoding == AudioFormat.ENCODING_PCM_16BIT) {
+                    "Formato PCM não suportado: $encoding"
+                }
+                val desired = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, rate, channels)
+                desired.setInteger(MediaFormat.KEY_BIT_RATE, bitrate)
+                desired.setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+                desired.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 32768)
+                encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC).apply {
+                    configure(desired, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                    start()
+                }
+            }
+            // Drain AAC output frequently while feeding decoder to avoid codec deadlocks.
+            fun drainAac(waitUs: Long = 0L) {
+                val enc = encoder ?: return
+                while (true) {
+                    val index = enc.dequeueOutputBuffer(encodedInfo, waitUs)
+                    when {
+                        index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> encoderFormat = enc.outputFormat
+                        index == MediaCodec.INFO_TRY_AGAIN_LATER -> return
+                        index >= 0 -> {
+                            if (encodedInfo.size > 0 && encodedInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
+                                val data = enc.getOutputBuffer(index) ?: error("Buffer AAC ausente")
+                                data.position(encodedInfo.offset)
+                                data.limit(encodedInfo.offset + encodedInfo.size)
+                                val bytes = ByteArray(encodedInfo.size)
+                                data.get(bytes)
+                                outputSamples += ExportAudioSample(bytes, encodedInfo.presentationTimeUs,
+                                    encodedInfo.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME)
+                            }
+                            encoderDone = encodedInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
+                            enc.releaseOutputBuffer(index, false)
+                            if (encoderDone) return
+                        }
+                        else -> return
+                    }
+                }
+            }
+            var idle = 0
+            while (!decoderDone) {
+                currentCoroutineContext().ensureActive()
+                var progressed = false
+                if (!inputDone) {
+                    val i = decoder.dequeueInputBuffer(10_000)
+                    if (i >= 0) {
+                        val buf = decoder.getInputBuffer(i) ?: error("Entrada PCM ausente")
+                        buf.clear()
+                        val bytes = extractor.readSampleData(buf, 0)
+                        val pts = extractor.sampleTime
+                        if (bytes < 0 || pts >= endUs) {
+                            decoder.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                            inputDone = true
+                        } else {
+                            decoder.queueInputBuffer(i, 0, bytes, pts.coerceAtLeast(0), 0)
+                            extractor.advance()
+                        }
+                        progressed = true
+                    }
+                }
+                when (val i = decoder.dequeueOutputBuffer(inInfo, 10_000)) {
+                    MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                        decoderOutputFormat = decoder.outputFormat
+                        configureEncoder(decoderOutputFormat)
+                        progressed = true
+                    }
+                    MediaCodec.INFO_TRY_AGAIN_LATER -> Unit
+                    else -> if (i >= 0) {
+                        configureEncoder(decoderOutputFormat)
+                        if (inInfo.size > 0) {
+                            val src = decoder.getOutputBuffer(i) ?: error("Saída PCM ausente")
+                            src.position(inInfo.offset)
+                            src.limit(inInfo.offset + inInfo.size)
+                            src.order(ByteOrder.LITTLE_ENDIAN)
+                            val bytesPerInput = if (encoding == AudioFormat.ENCODING_PCM_FLOAT) 4 else 2
+                            val frameBytes = channels * bytesPerInput
+                            val availableFrames = src.remaining() / frameBytes
+                            val alignedStart = (startUs - inInfo.presentationTimeUs).coerceAtLeast(0L)
+                            val alignedEnd = (endUs - inInfo.presentationTimeUs).coerceAtLeast(0L)
+                            val skip = (alignedStart * rate / 1_000_000L).toInt().coerceIn(0, availableFrames)
+                            val until = (alignedEnd * rate / 1_000_000L).toInt().coerceIn(0, availableFrames)
+                            val frames = (until - skip).coerceAtLeast(0)
+                            src.position(inInfo.offset + skip * frameBytes)
+                            var left = frames
+                            val enc = requireNotNull(encoder)
+                            while (left > 0) {
+                                currentCoroutineContext().ensureActive()
+                                drainAac()
+                                val j = enc.dequeueInputBuffer(10_000)
+                                if (j < 0) continue
+                                val dst = enc.getInputBuffer(j) ?: error("AAC input ausente")
+                                dst.clear()
+                                val take = min(left, dst.remaining() / (channels * 2))
+                                require(take > 0) { "Buffer AAC insuficiente" }
+                                if (encoding == AudioFormat.ENCODING_PCM_16BIT) {
+                                    val byteCount = take * channels * 2
+                                    val copy = src.duplicate().apply { limit(src.position() + byteCount) }
+                                    dst.put(copy)
+                                    src.position(src.position() + byteCount)
+                                } else {
+                                    dst.order(ByteOrder.LITTLE_ENDIAN)
+                                    repeat(take * channels) {
+                                        val value = src.float.coerceIn(-1f, 1f)
+                                        dst.putShort((value * 32767f).toInt().toShort())
+                                    }
+                                }
+                                val pts = lastSampleFrame * 1_000_000L / rate
+                                enc.queueInputBuffer(j, 0, take * channels * 2, pts, 0)
+                                lastSampleFrame += take
+                                left -= take
+                            }
+                        }
+                        decoderDone = inInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
+                        decoder.releaseOutputBuffer(i, false)
+                        progressed = true
+                    }
+                }
+                drainAac()
+                idle = if (progressed) 0 else idle + 1
+                if (idle > 1500) error("Tempo limite na conversão de áudio")
+            }
+            val enc = requireNotNull(encoder) { "Falha ao iniciar AAC" }
+            while (!encoderEosQueued) {
+                currentCoroutineContext().ensureActive()
+                drainAac()
+                val j = enc.dequeueInputBuffer(10_000)
+                if (j >= 0) {
+                    enc.queueInputBuffer(j, 0, 0, lastSampleFrame * 1_000_000L / rate,
+                        MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                    encoderEosQueued = true
+                }
+            }
+            var remaining = 300
+            while (!encoderDone && remaining-- > 0) {
+                currentCoroutineContext().ensureActive()
+                drainAac(10_000)
+            }
+            check(encoderDone) { "Codificador AAC não finalizou" }
+            return ExportAudioTrack(requireNotNull(encoderFormat) { "Formato AAC indisponível" }, outputSamples)
+        } finally {
+            runCatching { decoder.stop() }
+            runCatching { decoder.release() }
+            runCatching { encoder?.stop() }
+            runCatching { encoder?.release() }
+        }
+    }
+}

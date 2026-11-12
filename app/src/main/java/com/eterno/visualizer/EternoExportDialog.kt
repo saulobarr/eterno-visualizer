@@ -1,0 +1,233 @@
+package com.eterno.visualizer
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+
+internal data class EternoExportStatus(
+    val running: Boolean = false,
+    val percent: Int = 0,
+    val message: String = "",
+    val completed: Boolean = false
+)
+
+private val ExportBg = Color(0xFF10141F)
+private val ExportCard = Color(0xFF1A2030)
+private val ExportAccent = Color(0xFFB5A1FF)
+private val ExportDim = Color(0xFF9EA8BC)
+
+@Composable
+internal fun EternoExportDialog(
+    durationMs: Long,
+    settings: VisualizerSettings,
+    beatSyncReady: Boolean,
+    status: EternoExportStatus,
+    onDismiss: () -> Unit,
+    onCancel: () -> Unit,
+    onExport: (EternoExportOptions) -> Unit
+) {
+    var size by remember { mutableStateOf(settings.exportSize) }
+    var fps by remember { mutableIntStateOf(settings.exportFps) }
+    var bitrate by remember { mutableIntStateOf(12) }
+    var audio by remember { mutableStateOf(true) }
+    var audioKbps by remember { mutableIntStateOf(192) }
+    var fileName by remember { mutableStateOf("Eterno_Studio.mp4") }
+    var start by remember { mutableStateOf("0") }
+    var end by remember(durationMs) { mutableStateOf((durationMs / 1000L).toString()) }
+    var advanced by remember { mutableStateOf(false) }
+    val startSec = start.toLongOrNull()
+    val endSec = end.toLongOrNull()
+    val validRange = startSec != null && endSec != null && startSec >= 0 && endSec > startSec &&
+        endSec * 1000L <= durationMs && endSec - startSec <= 600L
+
+    Dialog(onDismissRequest = { if (!status.running) onDismiss() },
+        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(.96f).fillMaxHeight(.90f),
+            shape = RoundedCornerShape(25.dp), color = ExportBg,
+            border = BorderStroke(1.dp, Color(0xFF38405A)),
+            tonalElevation = 8.dp
+        ) {
+            Column(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxWidth().height(7.dp).background(Brush.horizontalGradient(
+                    listOf(Color(0xFF4BD7FD), ExportAccent, Color(0xFFDC64F7)))))
+                Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(42.dp).background(ExportCard, RoundedCornerShape(13.dp)),
+                        contentAlignment = Alignment.Center) {
+                        Text("↥", fontSize = 28.sp, fontWeight = FontWeight.Black, color = ExportAccent)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Exportar vídeo", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                        Text("ETERNO  /  VIDEO ENGINE 5.3", color = ExportDim, fontSize = 10.sp,
+                            letterSpacing = 1.sp)
+                    }
+                    TextButton(onClick = onDismiss, enabled = !status.running) {
+                        Text("✕", fontSize = 19.sp, color = ExportDim)
+                    }
+                }
+                HorizontalDivider(color = Color(0xFF2C3448))
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())
+                    .padding(horizontal = 18.dp, vertical = 15.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    if (status.message.isNotEmpty()) {
+                        Surface(color = if (status.completed) Color(0xFF123A30) else ExportCard,
+                            shape = RoundedCornerShape(14.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                                Text(status.message, color = Color.White, fontSize = 13.sp)
+                                if (status.running) {
+                                    Spacer(Modifier.height(8.dp))
+                                    LinearProgressIndicator(progress = { status.percent / 100f },
+                                        modifier = Modifier.fillMaxWidth(), color = ExportAccent)
+                                    Text("${status.percent}%", color = ExportDim, fontSize = 11.sp)
+                                }
+                            }
+                        }
+                    }
+                    Text("FORMATO DO VÍDEO", fontSize = 11.sp, color = ExportAccent,
+                        fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        ExportSize.values().forEach { candidate ->
+                            EternoOptionChip(candidate.label, size == candidate, !status.running) { size = candidate }
+                        }
+                    }
+                    Text("${size.width} × ${size.height}  •  H.264 / MP4", fontSize = 12.sp,
+                        color = ExportDim)
+                    Text("FLUIDEZ", fontSize = 11.sp, color = ExportAccent,
+                        fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        listOf(24, 30, 60).forEach { value ->
+                            EternoOptionChip("$value FPS", fps == value, !status.running) { fps = value }
+                        }
+                    }
+                    Text("ÁUDIO", fontSize = 11.sp, color = ExportAccent,
+                        fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Row(Modifier.fillMaxWidth().background(ExportCard, RoundedCornerShape(14.dp))
+                        .clickable(enabled = !status.running) { audio = !audio }.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = audio, onCheckedChange = { audio = it }, enabled = !status.running)
+                        Column(Modifier.weight(1f)) {
+                            Text("Incluir música no MP4", color = Color.White, fontSize = 13.sp)
+                            Text("AAC estéreo quando compatível; mono para fontes mono",
+                                color = ExportDim, fontSize = 10.sp)
+                        }
+                    }
+                    Text("INTERVALO", fontSize = 11.sp, color = ExportAccent,
+                        fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(value = start, onValueChange = { start = it.filter(Char::isDigit).take(5) },
+                            label = { Text("Início (s)") }, singleLine = true,
+                            modifier = Modifier.weight(1f), enabled = !status.running,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                        OutlinedTextField(value = end, onValueChange = { end = it.filter(Char::isDigit).take(5) },
+                            label = { Text("Fim (s)") }, singleLine = true,
+                            modifier = Modifier.weight(1f), enabled = !status.running,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    }
+                    Text("Duração disponível: ${durationMs / 1000L} segundos. Limite Alpha: 10 minutos por exportação.",
+                        color = ExportDim, fontSize = 11.sp)
+                    if (!validRange) Text("Selecione um intervalo válido.", color = Color(0xFFFFA7AE), fontSize = 11.sp)
+                    Surface(color = ExportCard, shape = RoundedCornerShape(13.dp)) {
+                        Row(Modifier.fillMaxWidth().clickable(enabled = !status.running) { advanced = !advanced }
+                            .padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Configurações avançadas", color = Color.White, fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f))
+                            Text(if (advanced) "⌃" else "⌄", color = ExportAccent, fontSize = 18.sp)
+                        }
+                    }
+                    if (advanced) {
+                        Text("BITRATE DO VÍDEO", fontSize = 11.sp, color = ExportAccent)
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(6, 12, 20, 36, 60).forEach { value ->
+                                EternoOptionChip("$value Mbps", bitrate == value, !status.running) { bitrate = value }
+                            }
+                        }
+                        if (audio) {
+                            Text("QUALIDADE DO ÁUDIO", fontSize = 11.sp, color = ExportAccent)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf(128, 192, 256).forEach { value ->
+                                    EternoOptionChip("$value kbps", audioKbps == value, !status.running) {
+                                        audioKbps = value
+                                    }
+                                }
+                            }
+                        }
+                        OutlinedTextField(value = fileName,
+                            onValueChange = { fileName = it.take(65).replace("/", "_") },
+                            label = { Text("Nome sugerido do arquivo") }, singleLine = true,
+                            modifier = Modifier.fillMaxWidth(), enabled = !status.running)
+                        Text("O áudio AAC original pode ser preservado; qualidade em kbps é aplicada ao áudio convertido. O vídeo é renderizado quadro a quadro; 60 FPS e 1080p dependem da capacidade do dispositivo.",
+                            color = ExportDim, fontSize = 11.sp)
+                    }
+                    if (!beatSyncReady) {
+                        Text("Aguardando análise BeatSync. Exportação determinística fica disponível quando a música estiver pronta.",
+                            color = Color(0xFFFFD59A), fontSize = 12.sp)
+                    }
+                }
+                HorizontalDivider(color = Color(0xFF2C3448))
+                if (validRange && beatSyncReady && !status.running && !status.completed) {
+                    TextButton(onClick = {
+                        val startMs = requireNotNull(startSec) * 1000L
+                        val clipEndMs = minOf(requireNotNull(endSec) * 1000L, startMs + 5_000L)
+                        onExport(EternoExportOptions(size, fps, bitrate, audio, audioKbps,
+                            startMs, clipEndMs, "Eterno_Preview_5s.mp4"))
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        Text("↗  Exportar prévia rápida (até 5s)", color = ExportAccent, fontSize = 12.sp)
+                    }
+                }
+                Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    OutlinedButton(onClick = { if (status.running) onCancel() else onDismiss() },
+                        modifier = Modifier.weight(1f)) {
+                        Text(if (status.running) "Cancelar" else "Fechar")
+                    }
+                    Button(
+                        onClick = {
+                            val filename = fileName.trim().ifBlank { "Eterno_Studio.mp4" }
+                            onExport(EternoExportOptions(size, fps, bitrate, audio, audioKbps,
+                                requireNotNull(startSec) * 1000L, requireNotNull(endSec) * 1000L,
+                                if (filename.endsWith(".mp4", true)) filename else "$filename.mp4"))
+                        },
+                        enabled = validRange && beatSyncReady && !status.running && !status.completed,
+                        modifier = Modifier.weight(1.35f),
+                        colors = ButtonDefaults.buttonColors(containerColor = ExportAccent)
+                    ) {
+                        Text(if (status.completed) "Concluído" else "Exportar MP4", color = ExportBg,
+                            fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EternoOptionChip(label: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    Surface(shape = RoundedCornerShape(11.dp),
+        color = if (selected) ExportAccent else ExportCard,
+        border = BorderStroke(1.dp, if (selected) ExportAccent else Color(0xFF3D455A)),
+        modifier = Modifier.clickable(enabled = enabled, onClick = onClick)) {
+        Text(label, modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
+            color = if (selected) ExportBg else Color.White,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, fontSize = 12.sp)
+    }
+}

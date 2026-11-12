@@ -8,6 +8,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import android.os.Handler
+import android.os.Looper
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -71,6 +76,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun EternoApp() {
     val context = LocalContext.current
+    val exportScope = rememberCoroutineScope()
+    val progressHandler = remember { Handler(Looper.getMainLooper()) }
     val player = remember { ExoPlayer.Builder(context).build() }
     val audioLevels = remember { MutableStateFlow(List(64) { 0f }) }
     val beatSyncSession = remember { BeatSyncSession(context.applicationContext) }
@@ -88,6 +95,10 @@ fun EternoApp() {
     var isPlaying by remember { mutableStateOf(false) }
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
+    var selectedMusicUri by remember { mutableStateOf<Uri?>(null) }
+    var exportStatus by remember { mutableStateOf(EternoExportStatus()) }
+    var exportJob by remember { mutableStateOf<Job?>(null) }
+    var pendingExport by remember { mutableStateOf<EternoExportOptions?>(null) }
     var permissionGranted by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context,
             Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
@@ -102,12 +113,48 @@ fun EternoApp() {
 
     val pickMusic = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
+            selectedMusicUri = uri
             musicName = uri.lastPathSegment?.substringAfterLast('/') ?: "Faixa selecionada"
             beatSyncSession.open(uri)
             player.setMediaItem(MediaItem.fromUri(uri))
             player.prepare()
             player.play()
             currentScreen = "player"
+        }
+    }
+
+    val saveMp4 = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("video/mp4")
+    ) { destination: Uri? ->
+        val options = pendingExport
+        val source = selectedMusicUri
+        pendingExport = null
+        if (destination != null && options != null && source != null) {
+            player.pause()
+            exportStatus = EternoExportStatus(true, 0, "Preparando codificadores de áudio e vídeo...")
+            exportJob = exportScope.launch {
+                try {
+                    // Give GLSurfaceView a chance to pause before the encoder takes the GPU.
+                    delay(120L)
+                    EternoExportEngine.export(context.applicationContext, source, destination,
+                        settings, beatSyncSession.bridge, options) { percent ->
+                        progressHandler.post {
+                            if (exportStatus.running) exportStatus = EternoExportStatus(true,
+                                percent, if (percent < 9) "Preparando áudio AAC..." else "Renderizando vídeo H.264...")
+                        }
+                    }
+                    exportStatus = EternoExportStatus(false, 100,
+                        "MP4 exportado! O arquivo foi salvo no local escolhido.", true)
+                } catch (cancel: CancellationException) {
+                    exportStatus = EternoExportStatus(false, 0, "Exportação cancelada")
+                } catch (error: Exception) {
+                    android.util.Log.e("EternoExport", "Falha de exportação", error)
+                    exportStatus = EternoExportStatus(false, 0,
+                        "Não foi possível exportar: ${error.message ?: "erro desconhecido"}")
+                } finally {
+                    exportJob = null
+                }
+            }
         }
     }
 
@@ -137,6 +184,7 @@ fun EternoApp() {
         player.addListener(listener)
         audioSessionId = player.audioSessionId
         onDispose {
+            exportJob?.cancel()
             player.removeListener(listener)
             player.release()
         }
@@ -189,6 +237,20 @@ fun EternoApp() {
                 onPlayPause = { if (player.isPlaying) player.pause() else player.play() },
                 onSettingsChange = { settings = it },
                 onBack = { currentScreen = "player" },
+                exportStatus = exportStatus,
+                onExport = { options ->
+                    if (selectedMusicUri == null) {
+                        exportStatus = EternoExportStatus(message = "Selecione uma música antes de exportar")
+                    } else if (!beatSyncSession.bridge.hasTimeline()) {
+                        exportStatus = EternoExportStatus(message = "Aguarde a análise PCM terminar")
+                    } else {
+                        exportStatus = EternoExportStatus()
+                        pendingExport = options
+                        saveMp4.launch(options.fileName)
+                    }
+                },
+                onCancelExport = { exportJob?.cancel() },
+                onDismissExport = { if (!exportStatus.running) exportStatus = EternoExportStatus() },
                 onSave = { VisualizerProjectStore.save(context, settings) }
             )
             "player" -> EternoPlayer(

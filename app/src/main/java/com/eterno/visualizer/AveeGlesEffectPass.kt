@@ -15,6 +15,10 @@ internal class AveeGlesEffectPass {
     private var program=0
     private data class History(val texture:Int,val w:Int,val h:Int,var time:Float)
     private val history=mutableMapOf<String,History>()
+    fun clearHistory(){
+        for(h in history.values)GLES30.glDeleteTextures(1,intArrayOf(h.texture),0)
+        history.clear()
+    }
     fun resetContext(){program=0;history.clear()}
     fun release(){
         if(program>0)GLES30.glDeleteProgram(program)
@@ -277,8 +281,10 @@ else if(uMode==2){
 }
 else if(uMode==3){
   vec2 split=vec2(uStrength*(1.+uKick),.003)*.55;
-  c.r=source(uv+split).r;
-  c.b=source(uv-split).b;
+  vec4 left=source(uv+split),right=source(uv-split);
+  c.r=left.r;
+  c.b=right.b;
+  c.a=max(c.a,max(left.a,right.a));
 }
 else if(uMode==4){
   vec2 stepPx=vec2(uStrength*(.1+.2*uKick),.002);
@@ -295,7 +301,8 @@ else if(uMode==5){
   vec2 dy=vec2(0.,max(1.,uStrength*30.)*uPixel.y);
   vec3 gx=source(uv+dx).rgb-source(uv-dx).rgb;
   vec3 gy=source(uv+dy).rgb-source(uv-dy).rgb;
-  c=vec4(clamp(length(gx)+length(gy),0.,1.)*vec3(1.),source(uv).a);
+  float a=source(uv).a;
+  c=vec4(clamp(length(gx)+length(gy),0.,1.)*vec3(a),a);
 }
 else if(uMode==6){
   vec2 q=(uv-.5)/(1.+uStrength*.1*(.5+uKick))+.5;
@@ -312,7 +319,9 @@ else if(uMode==8){
   c=source(mat2(a,-b,b,a)*p+.5);
 }
 c*=uOpacity;
-frag=vec4(clamp(c.rgb,0.,1.),clamp(c.a,0.,1.));
+// Preserve premultiplied RGBA invariant across post-processing passes.
+float outputAlpha=clamp(c.a,0.,1.);
+frag=vec4(min(clamp(c.rgb,0.,1.),vec3(outputAlpha)),outputAlpha);
 }"""
     }
 }

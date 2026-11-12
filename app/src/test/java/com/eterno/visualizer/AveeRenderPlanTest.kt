@@ -60,8 +60,11 @@ class AveeRenderPlanTest {
         """.trimIndent()
         val result=AveeRenderPlanner.compile(AveeCompositionGraph.parse(broken))
         assertEquals(2,result.ordered.size)
-        assertTrue(result.unresolvedReferences.any { it.contains("Ciclo") })
+        assertTrue(result.feedbackReferences.any { it.contains("Composição") })
         assertTrue(result.unresolvedReferences.any { it.contains("composition:99") })
+        assertTrue(result.ordered.first().dependencies.none {
+            it.targetComposition == result.ordered.last().index
+        })
     }
 
     @Test fun allPreservedEffectTypesAreReportableWithoutPretendingToRenderThem() {
@@ -80,6 +83,33 @@ class AveeRenderPlanTest {
         assertTrue(uncovered.containsKey("FutureFX"))
         assertFalse(uncovered.containsKey("Image"))
         assertFalse(uncovered.containsKey("Bars"))
+    }
+
+    @Test fun feedbackCyclesDoNotInvalidateUnrelatedVisibleElements() {
+        val data = """
+        {"objType":"Root","ver":10,"compositions":[
+           {"elements":[
+             {"objType":"Image","visible":{"v":1},
+                "customImage":{"v":"composition:1"}},
+             {"objType":"Image","visible":{"v":1},
+                "customImage":{"v":"local:background.png"}}]},
+           {"elements":[
+             {"objType":"Image","visible":{"v":1},
+                "customImage":{"v":"composition:0"}},
+             {"objType":"Bars","visible":{"v":1},
+                "ShapePath":{"v":"Circle"}}]}
+        ]}
+        """.trimIndent()
+        val graph=AveeCompositionGraph.parse(data)
+        val p=AveeRenderPlanner.compile(graph)
+        assertEquals(listOf(1,0),p.ordered.map { it.index })
+        assertEquals(1,p.feedbackReferences.size)
+        assertTrue(p.unresolvedReferences.isEmpty())
+        assertEquals(4,p.totalVisibleElements)
+        // The file still has its original reference; only the render order
+        // suppresses the feedback edge for this frame.
+        assertEquals("composition:0",
+            graph.compositions[1].elements[0].propertyValue("customImage"))
     }
 
     @Test fun nativeVizPreviewDisabledByDefaultAndPersistsWhenEnabled() {

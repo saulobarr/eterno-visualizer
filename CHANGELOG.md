@@ -2,7 +2,14 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
-## [Em desenvolvimento] — Fase 0 / Prompt Mestre V2 — 2026-11-12
+## [Fase 1] — Render GPU nativo e geometria — 2026-11-12
+
+- Buffer de vértices cresce em saltos geométricos; encerra truncamento silencioso aos 100 mil floats.
+- Limite de memória explicitado (6 MiB no vetor de floats; staging/GL adicionais), omissões visíveis no HUD.
+- Três testes JVM novos; GitHub Actions `43325766786` aprovado.
+- Rendering nativo de exportação e passes FBO do compositor `.viz` mantidos. Ainda falta teste de nitidez em aparelho e instanciamento.
+
+## [Fase 0] — Prompt Mestre V2 — 2026-11-12
 
 - Documentação do projeto, arquitetura, limites de compatibilidade e roteiro para efeitos, templates e codecs.
 - Registro operacional `ETERNO_STATE.md`.

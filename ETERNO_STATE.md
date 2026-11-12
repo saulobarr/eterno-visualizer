@@ -1,6 +1,6 @@
 # ETERNO_STATE — registro contínuo do projeto
 
-**Atualizado:** 2026-11-12. **Fase ativa:** Fase 0 do Prompt Mestre V2.
+**Atualizado:** 2026-11-12. **Fase ativa:** Fase 1 — segurança do render GPU; Fase 0 compilada e aprovada na CI.
 
 ## Base da fase
 - Repositório: `saulobarr/eterno-visualizer`; `main` é antiga (5.3).
@@ -46,3 +46,15 @@ Wrapper gerado e verificado. Workflow alterado para `./gradlew` e bootstrap tran
 - O compositor `.viz` ainda não foi confirmado visualmente após a correção de `uSpriteKind`.
 - Alguns efeitos e assets Avee não têm renderização fiel.
 - Tempos p50/p95 de GPU, temperatura e sincronização medidos no Redmi permanecem desconhecidos.
+
+
+## Fase 1 — resultado desta entrega
+- Base: branch `phase-0-v2-infra-foundation` (commit `5b50134`), CI verde `43324079735`.
+- Branch: `phase-1-v2-native-render-geometry`. CI verde `43325766786` (testes e APK).
+- `EternoGpuPreview.kt`: geometria passa a crescer sob demanda, com staging FloatBuffer direto redimensionado somente quando necessário, em vez do teto fixo de 100 mil floats.
+- Limite explícito de 1.572.864 floats para proteger dispositivos fracos; qualquer vértice além desse limite é contabilizado no HUD (sem descarte silencioso).
+- `render/GeometryBufferPlanner.kt` + três testes unitários (crescimento, limite, entradas inválidas).
+- Já existiam alvos nativos na exportação (`AuraTargetSizing`) e pool de FBO no compositor `.viz`, preservados.
+- Não implementado nesta entrega: instanced rendering, biblioteca genérica de pós-processamento de Fase 2, comparação raster de linhas de 1 px no Redmi, p50/p95 GPU e testes de longa duração.
+- **Nenhum teste de aparelho declarado.** A nitidez real 2K ainda requer inspeção visual no Redmi.
+- Próximo: Fase 2, ampliar catálogo de efeitos mantendo modelos antigos, serialização e ordenação; não atualizar `main` automaticamente.

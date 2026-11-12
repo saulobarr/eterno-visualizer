@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 internal enum class AveeVizDebugMode(val label: String) {
     NORMAL("Original (sem alterações)"),
     NO_DARK_OVERLAYS("Ignorar discos pretos grandes"),
-    NO_MASKS("Ignorar máscaras (teste)"),
+    NO_MASKS("Ocultar imagens com máscara"),
     BYPASS_FX("Ignorar Blur / RGB / Motion FX"),
     NO_VIGNETTES("Ignorar vinhetas"),
     NEUTRAL_TINT("Remover tonalização de imagens");
@@ -26,6 +26,11 @@ internal enum class AveeVizDebugMode(val label: String) {
 internal object AveeVizDebugRules {
     fun skipImage(node: AveeGraphNode, mode: AveeVizDebugMode): Boolean {
         val source=node.propertyValue("customImage").orEmpty()
+        // Do NOT simply unmask the Image: a masked black fullscreen overlay
+        // would become opaque, faking an even darker scene. Suppress only
+        // mask-dependent Image layers in this reversible diagnostic mode.
+        if(mode==AveeVizDebugMode.NO_MASKS &&
+            !node.propertyValue("MaskImage").isNullOrBlank()) return true
         if(mode==AveeVizDebugMode.NO_VIGNETTES &&
             source=="internalres:vignette80") return true
         if(mode!=AveeVizDebugMode.NO_DARK_OVERLAYS ||

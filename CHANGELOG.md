@@ -2,6 +2,14 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [Fase 2 · marco intermediário] — Efeitos GPU — 2026-11-12
+
+- RANDOMDISPLACEMENT stateless por tempo de mídia e 15 passes GLSL ES 3.0.
+- Pool FBO ping-pong e tratamento de falhas de alocação.
+- 32 efeitos por projeto, compatíveis com schema v3.
+- GitHub Actions #380 verde (testes e APK).
+- Faltam validação GPU no Redmi e elementos visuais adicionais.
+
 ## [Fase 1] — Render GPU nativo e geometria — 2026-11-12
 
 - Buffer de vértices cresce em saltos geométricos; encerra truncamento silencioso aos 100 mil floats.

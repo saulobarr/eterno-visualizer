@@ -1,6 +1,6 @@
 # ETERNO_STATE — registro contínuo do projeto
 
-**Atualizado:** 2026-11-12. **Fase ativa:** Fase 1 — segurança do render GPU; Fase 0 compilada e aprovada na CI.
+**Atualizado:** 2026-11-12. **Fase ativa:** Fase 2 — biblioteca GPU em evolução; Fases 0 e 1 aprovadas na CI.
 
 ## Base da fase
 - Repositório: `saulobarr/eterno-visualizer`; `main` é antiga (5.3).
@@ -58,3 +58,15 @@ Wrapper gerado e verificado. Workflow alterado para `./gradlew` e bootstrap tran
 - Não implementado nesta entrega: instanced rendering, biblioteca genérica de pós-processamento de Fase 2, comparação raster de linhas de 1 px no Redmi, p50/p95 GPU e testes de longa duração.
 - **Nenhum teste de aparelho declarado.** A nitidez real 2K ainda requer inspeção visual no Redmi.
 - Próximo: Fase 2, ampliar catálogo de efeitos mantendo modelos antigos, serialização e ordenação; não atualizar `main` automaticamente.
+
+## Fase 2 — marco intermediário de implementação
+- Branch: phase-2-v2-deterministic-effects-core, base na Fase 1.
+- CI verde no commit 91399a9 (GitHub Actions #380): testes e APK.
+- RANDOMDISPLACEMENT: ruído suave e determinístico por semente, elemento e tempo de mídia, com controles existentes de reatividade, posição, escala e opacidade.
+- 15 pós-efeitos GLSL ES 3.0: Blur, RGB Split, Motion Blur direcional, Mirror, Color Correction, Twirl, Liquify, Kaleidoscope, Zoom Blur, Pixel, Edge, God Rays, Spherify, Curve, Bulge/Pinch.
+- FBO ping-pong entre cena e scratch sob demanda; falhas contabilizadas no HUD.
+- Máximo de 32 efeitos por composição com serialização v3 compatível; novos testes JVM de catálogo, compatibilidade e determinismo.
+- Nenhuma biblioteca nova incorporada; implementação própria. GL Transitions (MIT) continua somente candidato à Fase 3.
+- NÃO É O ACEITE COMPLETO DA FASE 2. Faltam itens de elemento 3D, parametrização específica, testes visuais e prova de fidelidade dos projetos .viz.
+- Riscos: GPU de entrada pode ficar sem memória no scratch FBO nativo em 2K; medir imagem e desempenho no Redmi antes do merge.
+- Próximo: mapear os 11 elementos oficiais, testar efeitos em aparelho e avançar para transições/templates apenas após os critérios relevantes.

@@ -27,11 +27,14 @@ internal data class ExportPlan(
     val size: ExportSize = ExportSize.PORTRAIT_1080,
     val fps: Int = 30,
     val durationUs: Long,
-    val startUs: Long = 0L
+    val startUs: Long = 0L,
+    val outputWidth: Int = size.width,
+    val outputHeight: Int = size.height
 ) {
     init {
         require(fps == 24 || fps == 30 || fps == 60)
         require(startUs >= 0L)
+        require(EternoCustomDimensions.problem(outputWidth,outputHeight) == null)
         require(durationUs >= 0L)
         require(durationUs <= 24L * 60 * 60 * 1_000_000L)
     }

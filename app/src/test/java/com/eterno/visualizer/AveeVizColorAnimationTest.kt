@@ -57,12 +57,17 @@ class AveeVizColorAnimationTest {
         assertEquals(.75f,a[3],.0001f)
     }
 
-    @Test fun unsupportedColorMeasureModesRemainUnmodifiedNotMadeBright() {
+    @Test fun randomShakeAnimatesWallpaperWithinOriginalColorEndpoints() {
         val wallpaper=node(1)
-        val unchanged=AveeVizColorAnimation.blend(
-            wallpaper,.8f,FloatArray(64){1f})
-        assertEquals(.129412f,unchanged[2],.0001f)
-        assertEquals(1f,unchanged[3],.0001f)
+        val audio=FloatArray(64){.75f}
+        val color=AveeVizColorAnimation.blend(
+            wallpaper,.8f,audio,timeSeconds=58f)
+        assertTrue(color[2] in .129412f..77255f)
+        assertEquals(1f,color[3],.0001f)
+        val again=AveeVizColorAnimation.blend(
+            wallpaper,.8f,audio,timeSeconds=58f)
+        assertArrayEquals(color,again,.0001f)
+        // Non-animated color measures still retain their source value.
         val nothing=node(2)
         assertEquals(.6f,AveeVizColorAnimation.blend(nothing,1f,
             FloatArray(64){1f},true)[2],.0001f)

@@ -807,17 +807,31 @@ internal class EternoGpuRenderer(
         return uploadCrimsonBitmap(image)
     }
 
+    private fun logoInput(context: Context, uriString: String): InputStream? {
+        return when {
+            uriString.startsWith("content://") ->
+                context.contentResolver.openInputStream(Uri.parse(uriString))
+            uriString.startsWith("file://") -> {
+                // Only allow files that our vetted VIZ importer wrote privately.
+                val dir = File(context.filesDir, "eterno_reference_assets").canonicalFile
+                val file = File(requireNotNull(Uri.parse(uriString).path)).canonicalFile
+                if (file.parentFile == dir && file.extension == "png")
+                    file.inputStream() else null
+            }
+            else -> null
+        }
+    }
+
     private fun createImportedCrimsonLogo(uriString: String): Int {
         val context = appContext ?: return 0
-        if (!uriString.startsWith("content://")) return 0
+        if (!uriString.startsWith("content://") && !uriString.startsWith("file://"))
+            return 0
         return runCatching {
-            val uri = Uri.parse(uriString)
-            val resolver = context.contentResolver
             val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+            logoInput(context, uriString)?.use { BitmapFactory.decodeStream(it, null, options) }
             options.inJustDecodeBounds = false
             options.inSampleSize = max(1, max(options.outWidth, options.outHeight) / 1024)
-            val source = resolver.openInputStream(uri)?.use {
+            val source = logoInput(context, uriString)?.use {
                 BitmapFactory.decodeStream(it, null, options)
             } ?: return@runCatching 0
             val canvasBitmap = Bitmap.createBitmap(512, 256, Bitmap.Config.ARGB_8888)

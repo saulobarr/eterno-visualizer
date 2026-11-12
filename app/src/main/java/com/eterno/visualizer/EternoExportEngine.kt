@@ -170,6 +170,14 @@ internal object EternoExportEngine {
                 drainVideo(0L)
                 renderer.fixedMediaTimeUs = plan.timeUs(frame)
                 renderer.onDrawFrame(null)
+                if (frame == 0L) {
+                    check(renderer.hasNativeOffscreenTarget()) {
+                        "A GPU não conseguiu criar o framebuffer nativo " +
+                        "${plan.size.width}×${plan.size.height}. " +
+                        "A exportação foi interrompida para não gerar vídeo " +
+                        "com resolução artificial. Selecione um tamanho menor."
+                    }
+                }
                 EGLExt.eglPresentationTimeANDROID(egl.display,
                     egl.window, frame * 1_000_000_000L / options.fps)
                 check(egl.swapBuffers()) { "Falha ao enviar quadro para o codificador" }

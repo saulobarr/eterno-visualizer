@@ -54,6 +54,8 @@ data class VisualizerSettings(
     val referenceSceneEditsPath: String = "",
     // Off by default while individual Avee effects are still being implemented.
     val nativeVizPreviewEnabled: Boolean = false,
+    // Choose a composition to isolate. 0 is the final Avee canvas.
+    val nativeVizPreviewComposition: Int = 0,
     val logoPeriodSeconds: Float = 6f,
     val showTimecode: Boolean = true,
     // Individual controls for the source-inspired scene, not hardcoded values.

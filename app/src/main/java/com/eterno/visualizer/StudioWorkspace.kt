@@ -225,8 +225,12 @@ internal fun StudioWorkspace(
                 Text("Bases para começar ou recriar o visual do seu .viz.",
                     color = Secondary, fontSize = 12.sp)
             }
-            items(listOf(StudioPreset.AVEE_REFERENCE, StudioPreset.AURA,
-                StudioPreset.MINIMAL, StudioPreset.NIGHTDRIVE, StudioPreset.PRISM_ORB)) { preset ->
+            items(listOf(
+                StudioPreset.NEBULA_PULSE, StudioPreset.NEON_GRID,
+                StudioPreset.LIQUID_AURA, StudioPreset.KALEIDO_BLOOM,
+                StudioPreset.CINEMATIC_EQ, StudioPreset.AVEE_REFERENCE,
+                StudioPreset.AURA, StudioPreset.MINIMAL,
+                StudioPreset.NIGHTDRIVE, StudioPreset.PRISM_ORB)) { preset ->
                 Surface(Modifier.fillMaxWidth().clickable { onTemplate(preset) },
                     shape = RoundedCornerShape(17.dp), color = Panel,
                     border = BorderStroke(1.dp, Edge)) {

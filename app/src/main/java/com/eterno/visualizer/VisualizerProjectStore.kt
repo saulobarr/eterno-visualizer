@@ -180,6 +180,8 @@ internal object VisualizerProjectStore {
             })
             put("exportSize", s.exportSize.name)
             put("exportFps", s.exportFps)
+            put("templateId", s.templateId)
+            put("templateTransition", s.templateTransition.name)
             put("layers", JSONArray().apply {
                 s.composition.layers.forEach { layer -> put(JSONObject().apply {
                     put("id", layer.id.name)
@@ -323,6 +325,12 @@ internal object VisualizerProjectStore {
                 exportSize = runCatching { enumValueOf<ExportSize>(json.optString("exportSize")) }
                     .getOrDefault(d.exportSize),
                 exportFps = json.optInt("exportFps", d.exportFps).let { if (it in listOf(24,30,60)) it else 30 },
+                templateId = json.optString("templateId","")
+                    .takeIf { key -> StudioPreset.values().any { it.name == key } } ?: "",
+                templateTransition = runCatching {
+                    enumValueOf<StudioTransitionKind>(json.optString("templateTransition",
+                        d.templateTransition.name))
+                }.getOrDefault(d.templateTransition),
                 composition = readComposition(json)
             )
     }

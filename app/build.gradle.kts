@@ -13,8 +13,8 @@ android {
         applicationId = "com.eterno.visualizer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 25
-        versionName = "0.5.5.5-viz-animated-compositing"
+        versionCode = 26
+        versionName = "0.5.5.6-viz-gpu-frame-inspector"
     }
 
     // A stable signature must be injected by GitHub Actions Secrets.

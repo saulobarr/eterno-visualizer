@@ -112,15 +112,7 @@ internal class AveeGlesImagePass(private val context: Context) {
             if(cover) { if(ratio>1f) sx*=ratio else sy/=max(.001f,ratio) }
             else { if(ratio>1f) sy/=ratio else sx*=ratio }
         }
-        GLES30.glEnable(GLES30.GL_BLEND)
-        when(node.blendMode) {
-            "Add","AddAlpha" -> GLES30.glBlendFuncSeparate(GLES30.GL_ONE,
-                GLES30.GL_ONE,GLES30.GL_ONE,GLES30.GL_ONE)
-            "Screen" -> GLES30.glBlendFuncSeparate(GLES30.GL_ONE,
-                GLES30.GL_ONE_MINUS_SRC_COLOR,GLES30.GL_ONE,GLES30.GL_ONE_MINUS_SRC_ALPHA)
-            else -> GLES30.glBlendFuncSeparate(GLES30.GL_ONE,
-                GLES30.GL_ONE_MINUS_SRC_ALPHA,GLES30.GL_ONE,GLES30.GL_ONE_MINUS_SRC_ALPHA)
-        }
+        AveeVizBlendModes.apply(node.blendMode)
         GLES30.glUseProgram(program)
         u1("uImage",0);u1("uMask",1)
         u1("uKind",kind);u1("uMaskKind",maskKind)

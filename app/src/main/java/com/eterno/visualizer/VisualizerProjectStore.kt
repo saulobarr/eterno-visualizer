@@ -139,6 +139,7 @@ internal object VisualizerProjectStore {
             put("centerTextEnabled", s.centerTextEnabled)
             put("centerLogoUri", s.centerLogoUri)
             put("profileNameImageUri", s.profileNameImageUri)
+            put("referenceScenePath", s.referenceScenePath)
             put("logoPeriodSeconds", s.logoPeriodSeconds.toDouble())
             put("showTimecode", s.showTimecode)
             put("crimson", JSONObject().apply {
@@ -253,6 +254,10 @@ internal object VisualizerProjectStore {
                 profileNameImageUri = json.optString("profileNameImageUri", "").take(1024)
                     .takeIf { it.isEmpty() || it.startsWith("content://") ||
                         it.startsWith("file://") } ?: "",
+                referenceScenePath = json.optString("referenceScenePath", "").take(1024)
+                    .takeIf { it.isEmpty() ||
+                        it.contains("/avee_scene_archives/") && it.endsWith("/scene.json") }
+                    ?: "",
                 logoPeriodSeconds = number("logoPeriodSeconds", d.logoPeriodSeconds).coerceIn(2f, 20f),
                 showTimecode = json.optBoolean("showTimecode", d.showTimecode),
                 crimson = json.optJSONObject("crimson")?.let { o ->

@@ -8,7 +8,7 @@ import android.util.Log
 import kotlin.math.max
 
 /**
- * Real embedded image pass: original VIZ asset, v10 transform, HSVA tint,
+ * Real embedded image pass: original VIZ asset, v10 transform, HSLA tint,
  * alpha/screen/add blending and a referenced composition mask.
  * Never substitutes a generic curve for a missing asset.
  * All functions run on the same EGL thread as the offline MP4 renderer.
@@ -213,9 +213,11 @@ uniform int uKind,uMaskKind,uMaskMode,uFlip;
 uniform vec2 uPosition,uScale,uDimensions;
 uniform float uRotation;
 uniform vec4 uHSVA;
-vec3 hsv(vec3 c){
-vec3 v=abs(fract(c.xxx+vec3(0.,2./3.,1./3.))*6.-3.);
-return c.z*mix(vec3(1.),clamp(v-1.,0.,1.),c.y);
+// Avee encodes Color/ColorFrom as chsla4f, not HSV.
+vec3 hsl(vec3 c){
+vec3 sectors=clamp(abs(fract(c.xxx+vec3(0.,2./3.,1./3.))*6.-3.)-1.,0.,1.);
+float chroma=(1.-abs(2.*c.z-1.))*c.y;
+return clamp(vec3(c.z)+(sectors-.5)*chroma,0.,1.);
 }
 void main(){
 vec2 p=vUv-vec2(uPosition.x,1.-uPosition.y);
@@ -241,7 +243,7 @@ src=vec4(0.,0.,0.,smoothstep(.30,1.,r)*.8);
 float r=length((uv-.5)*2.);
 src=vec4(1.,1.,1.,exp(-r*r*6.));
 }else src=vec4(0.);
-src.rgb*=hsv(uHSVA.rgb);
+src.rgb*=hsl(uHSVA.rgb);
 src.a*=uHSVA.a;
 if(uMaskKind!=0){
   float factor=1.;

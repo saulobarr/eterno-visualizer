@@ -244,7 +244,7 @@ enum class StudioPreset(val label: String, val subtitle: String) {
             glowStrength = .73f, bassStrength = .72f,
             beatSyncImpact = 1.15f, spectrumPunch = 1.0f,
             shakeStrength = .15f, shakeMode = ShakeMode.IMPACT,
-            particlesEnabled = false, showPerformanceHud = false,
+            particlesEnabled = true, particleCount = 60, showPerformanceHud = false,
             centerText = "SAULO SONGS", centerTextEnabled = true,
             logoPeriodSeconds = 6f, showTimecode = true
         )

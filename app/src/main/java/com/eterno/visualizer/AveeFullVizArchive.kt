@@ -28,7 +28,9 @@ internal data class AveeFullVizResult(
     val elementTypes: Map<String, Int>,
     val unavailableExternalImages: List<String>,
     val archiveEntries: Int,
-    val assetNames: List<String>
+    val assetNames: List<String>,
+    val schemaVersion: String,
+    val graphEditable: Boolean
 )
 
 internal object AveeFullVizArchive {
@@ -112,12 +114,19 @@ internal object AveeFullVizArchive {
             val scene = File(temporary, "scene.json")
             require(scene.isFile) { "O .viz não contém scene.json." }
             val jsonText = scene.readText(Charsets.UTF_8)
-            val graph = AveeCompositionGraph.parse(jsonText)
-            require(graph.elements.size <= 4000) {
+            val sceneRoot = JSONObject(jsonText)
+            require(sceneRoot.optString("objType") == "Root") {
+                "O .viz não possui uma cena Avee reconhecível."
+            }
+            // Unknown Avee schema revisions must not cause data loss:
+            // preserve every archive entry and report "not editable yet".
+            // Only the v10 graph has a verified element/property inspector.
+            val graph = runCatching { AveeCompositionGraph.parse(jsonText) }.getOrNull()
+            if (graph != null) require(graph.elements.size <= 4000) {
                 "O arquivo contém elementos demais."
             }
             val missing = linkedSetOf<String>()
-            graph.elements.forEach { node ->
+            graph?.elements?.forEach { node ->
                 // Observe every asset reference, but do not discard effects that
                 // use non-standard image properties or unsupported source modes.
                 val raw = node.properties
@@ -155,12 +164,15 @@ internal object AveeFullVizArchive {
                     File(destination, files.getValue(it).getString("storedName"))
                 },
                 assetsDirectory = destination,
-                compositionCount = graph.compositions.size,
-                elementCount = graph.elements.size,
-                elementTypes = graph.countByType(),
+                compositionCount = graph?.compositions?.size ?:
+                    sceneRoot.optJSONArray("compositions")?.length() ?: 0,
+                elementCount = graph?.elements?.size ?: 0,
+                elementTypes = graph?.countByType() ?: emptyMap(),
                 unavailableExternalImages = missing.toList(),
                 archiveEntries = files.size,
-                assetNames = files.keys.toList()
+                assetNames = files.keys.toList(),
+                schemaVersion = sceneRoot.optString("ver", "desconhecido"),
+                graphEditable = graph != null
             )
         } finally {
             if (!committed) temporary.deleteRecursively()

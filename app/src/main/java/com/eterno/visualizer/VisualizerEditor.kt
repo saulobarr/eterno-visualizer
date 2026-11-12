@@ -926,7 +926,6 @@ private fun StudioHexField(label: String, colorHex: String, onApply: (String) ->
                 }
             },
             label = { Text(label) },
-            prefix = { Text("#") },
             singleLine = true,
             isError = draft.isNotEmpty() && normalized == null,
             modifier = Modifier.weight(1f),

@@ -637,10 +637,11 @@ internal class EternoGpuRenderer(
         val sourceKey = "${s.referenceScenePath}|${s.referenceSceneEditsPath}"
         if (sourceKey != cachedReferenceSceneKey) {
             cachedReferenceSceneKey = sourceKey
+            val app = appContext
             cachedReferenceDescriptor = if (s.referenceScenePath.isBlank() ||
-                appContext == null) AveeVizRuntimeDescriptor()
+                app == null) AveeVizRuntimeDescriptor()
             else runCatching {
-                AveeSceneEditStore.load(appContext,
+                AveeSceneEditStore.load(app,
                     s.referenceScenePath, s.referenceSceneEditsPath)
                     ?.let(AveeVizRuntimeDescriptor::fromGraph)
             }.onFailure {

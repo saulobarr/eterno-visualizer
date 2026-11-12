@@ -755,97 +755,20 @@ internal fun VisualizerEditor(
                         }
                     }
                     5 -> {
-                        StudioTitle("Seu projeto", "Comece com uma base. Depois faça do seu jeito.")
-                        StudioLabel("SUA IDENTIDADE")
-                        if (settings.scene == StudioScene.CRIMSON ||
-                            settings.scene == StudioScene.REFERENCE) {
-                            Hint("Crimson alterna entre o logo importado e o nome do perfil. " +
-                                "Sem imagem, o texto fica visível o tempo todo.")
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = {
-                                    crimsonLogoPicker.launch(arrayOf("image/png", "image/jpeg", "image/webp"))
-                                }) {
-                                    Text(if (settings.centerLogoUri.isBlank()) "Importar logo"
-                                         else "Trocar logo", fontSize = 12.sp)
-                                }
-                                if (settings.centerLogoUri.isNotBlank()) {
-                                    TextButton(onClick = {
-                                        onSettingsChange(settings.copy(centerLogoUri = ""))
-                                    }) { Text("Remover", fontSize = 12.sp) }
-                                }
+                        StudioTitle("Projeto", "Salvar, desempenho e ajustes de renderização.")
+                        StudioLabel("ÁREA DE TRABALHO")
+                        Hint("Cores, identidade, imagens e efeitos ficam em Personalizar. " +
+                            "Os templates estão em Criar. Aqui permanecem somente as " +
+                            "preferências técnicas e as opções do projeto.")
+                        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            OutlinedButton(onClick = { selectedTab = 6 }) {
+                                Text("Personalizar", fontSize = 12.sp)
                             }
-                            if (settings.centerLogoUri.isNotBlank()) {
-                                StudioSlider("Alternância logo/nome", settings.logoPeriodSeconds,
-                                    2f..20f, "${settings.logoPeriodSeconds.roundToInt()} s") {
-                                    onSettingsChange(settings.copy(logoPeriodSeconds = it))
-                                }
-                            }
-                            StudioSwitch("Cronômetro", "Tempo real da faixa sob o círculo",
-                                settings.showTimecode) {
-                                onSettingsChange(settings.copy(showTimecode = it))
-                            }
-                            Hint("O arquivo original do logo deve continuar acessível. " +
-                                "Ao restaurar um backup em outro celular, selecione a imagem novamente.")
-                        }
-                        StudioSwitch("Texto no centro", "Personalize o título dos templates GPU.",
-                            settings.centerTextEnabled) { enabled ->
-                            // A newly enabled title must actually appear even when the template hid it.
-                            val comp = settings.composition
-                            onSettingsChange(settings.copy(centerTextEnabled = enabled,
-                                composition = comp.withLayer(comp.layer(LayerId.TITLE).copy(visible = enabled))))
-                        }
-                        if (settings.centerTextEnabled) {
-                            OutlinedTextField(
-                                value = settings.centerText,
-                                onValueChange = { onSettingsChange(settings.copy(centerText = it.take(24))) },
-                                label = { Text("Nome / palavra", color = Secondary, fontSize = 12.sp) },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedTextColor = TextColor,
-                                    unfocusedTextColor = TextColor,
-                                    focusedBorderColor = Accent,
-                                    unfocusedBorderColor = Line
-                                )
-                            )
-                            Spacer(Modifier.height(13.dp))
-                        }
-                        StudioLabel("PRESETS")
-                        StudioPreset.values().filter { preset ->
-                            preset in listOf(StudioPreset.AVEE_REFERENCE, StudioPreset.AURA,
-                                StudioPreset.MINIMAL, StudioPreset.NIGHTDRIVE,
-                                StudioPreset.PRISM_ORB) ||
-                                preset.apply().scene == settings.scene
-                        }.forEach { preset ->
-                            Surface(
-                                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
-                                    .clickable {
-                                        onSettingsChange(preset.curatedFor(settings))
-                                        selectedLayerKey = "SPECTRUM"
-                                    },
-                                shape = RoundedCornerShape(12.dp),
-                                color = Color(0xFF1B2330), border = BorderStroke(1.dp, Line)
-                            ) {
-                                Row(Modifier.fillMaxWidth().padding(12.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically) {
-                                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp))
-                                        .background(Brush.linearGradient(listOf(
-                                            preset.apply().palette.top,
-                                            preset.apply().palette.middle,
-                                            preset.apply().palette.bottom
-                                        ))))
-                                    Column(Modifier.weight(1f)) {
-                                        Text(preset.label, color = TextColor, fontSize = 14.sp,
-                                            fontWeight = FontWeight.Bold)
-                                        Text(preset.subtitle, color = Secondary, fontSize = 11.sp)
-                                    }
-                                    Text("Aplicar  ›", color = Accent, fontSize = 11.sp)
-                                }
+                            OutlinedButton(onClick = { selectedTab = 0 }) {
+                                Text("Explorar bases", fontSize = 12.sp)
                             }
                         }
-                        Hint("Templates originais com materiais gerados por shaders GPU. Inspirados na linguagem visual dos vídeos e nos conceitos dos .viz, sem copiar logos ou recursos protegidos.")
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(14.dp))
                         if (advancedMode) {
                         StudioLabel("GPU LAB — EXPERIMENTAL")
                         StudioSwitch(

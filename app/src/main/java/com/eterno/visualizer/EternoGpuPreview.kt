@@ -146,6 +146,8 @@ internal class EternoGpuRenderer(
     private var referenceWaveTexture = 0
     private var referenceNameTexture = 0
     private var cachedReferenceNameUri = ""
+    private var cachedReferenceSceneKey = ""
+    private var cachedReferenceDescriptor = AveeVizRuntimeDescriptor()
     private var crimsonTitleTexture = 0
     private var crimsonLogoTexture = 0
     private var crimsonTimeTexture = 0
@@ -200,6 +202,8 @@ internal class EternoGpuRenderer(
         referenceWaveTexture = 0
         referenceNameTexture = 0
         cachedReferenceNameUri = ""
+        cachedReferenceSceneKey = ""
+        cachedReferenceDescriptor = AveeVizRuntimeDescriptor()
         auraSpectrumTexture = 0
         crimsonTitleTexture = 0
         crimsonLogoTexture = 0
@@ -630,6 +634,19 @@ internal class EternoGpuRenderer(
         val audio = CompositionAudio.sample(spectrum, engine.bass, engine.beat)
         val palette = s.artPalette()
         val ctrl = s.crimson.sanitized()
+        val sourceKey = "${s.referenceScenePath}|${s.referenceSceneEditsPath}"
+        if (sourceKey != cachedReferenceSceneKey) {
+            cachedReferenceSceneKey = sourceKey
+            cachedReferenceDescriptor = if (s.referenceScenePath.isBlank() ||
+                appContext == null) AveeVizRuntimeDescriptor()
+            else runCatching {
+                AveeSceneEditStore.load(appContext,
+                    s.referenceScenePath, s.referenceSceneEditsPath)
+                    ?.let(AveeVizRuntimeDescriptor::fromGraph)
+            }.onFailure {
+                Log.w("EternoReference", "Arquivo .viz ainda não interpretado", it)
+            }.getOrNull() ?: AveeVizRuntimeDescriptor()
+        }
         GLES30.glUseProgram(referenceProgram)
         uniform1i(referenceProgram, "uBands", 3)
         uniform1i(referenceProgram, "uWaveArt", 4)
@@ -650,6 +667,10 @@ internal class EternoGpuRenderer(
         uniform1f(referenceProgram, "uRingOpacity", if (spectrum.visible) spectrum.opacity else 0f)
         uniform1f(referenceProgram, "uLayerOpacity", background.opacity)
         uniform1f(referenceProgram, "uRingLevel", ctrl.ringLevel)
+        uniform1f(referenceProgram, "uSourceRingCount",
+            cachedReferenceDescriptor.ringCount.toFloat())
+        uniform1f(referenceProgram, "uSourceRingScale",
+            cachedReferenceDescriptor.ringScale)
         uniform1f(referenceProgram, "uBarsLevel", ctrl.outerBarsLevel)
         uniform1f(referenceProgram, "uBarsWidth", ctrl.outerBarsWidth)
         uniform1f(referenceProgram, "uRibbonsLevel", ctrl.ribbonLevel)

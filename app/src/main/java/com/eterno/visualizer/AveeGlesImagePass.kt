@@ -30,7 +30,8 @@ internal class AveeGlesImagePass(private val context: Context) {
 
     fun draw(
         node: AveeGraphNode, scenePath: String, referenced: (Int)->Int,
-        width: Int, height: Int
+        width: Int, height: Int,
+        timeSeconds: Float, durationSeconds: Float
     ): Boolean {
         if(!node.visible || node.type!="Image") return false
         val src=node.propertyValue("customImage").orEmpty()
@@ -62,9 +63,26 @@ internal class AveeGlesImagePass(private val context: Context) {
                 maskSrc.removePrefix("local:"))?.id ?: 0
             else -> 0
         }
+        // An unresolved mask is NOT an unmasked image: dropping the mask
+        // would allow full-screen black/white overlays to erase the scene.
+        if ((maskSrc.startsWith("composition:") || maskSrc.startsWith("local:")) &&
+            mask <= 0) return false
+        val maskKind=when {
+            mask > 0 -> 1
+            maskSrc == "internalres:white" -> 2
+            maskSrc == "internalres:transparent" -> 3
+            maskSrc == "internalres:black" -> 4
+            else -> 0
+        }
+        val maskMode=when(node.propertyValue("maskMode")) {
+            "InvertedTransparency" -> 1
+            "TransparencyAndBlacks" -> 2
+            "TransparencyAndWhites" -> 3
+            else -> 0
+        }
         if(program==0) program=buildProgram()
         if(program<=0) return false
-        val p=pair(node.propertyValue("position"),.5f,.5f)
+        val p=AveeVizAnimation.position(node,timeSeconds,durationSeconds)
         val s=pair(node.propertyValue("scale"),1f,1f)
         val hsva=vec4(node.propertyValue("Color"),floatArrayOf(0f,0f,1f,1f))
         val viewAspect=width.toFloat()/max(height,1)
@@ -87,7 +105,8 @@ internal class AveeGlesImagePass(private val context: Context) {
         }
         GLES30.glUseProgram(program)
         u1("uImage",0);u1("uMask",1)
-        u1("uKind",kind);u1("uHasMask",if(mask>0)1 else 0)
+        u1("uKind",kind);u1("uMaskKind",maskKind)
+        u1("uMaskMode",maskMode)
         u1("uFlip",if(src.startsWith("local:"))1 else 0)
         u2("uPosition",p[0],p[1]);u2("uScale",sx,sy)
         u2("uDimensions",width.toFloat(),height.toFloat())
@@ -190,7 +209,7 @@ in vec2 vUv;
 out vec4 frag;
 uniform sampler2D uImage;
 uniform sampler2D uMask;
-uniform int uKind,uHasMask,uFlip;
+uniform int uKind,uMaskKind,uMaskMode,uFlip;
 uniform vec2 uPosition,uScale,uDimensions;
 uniform float uRotation;
 uniform vec4 uHSVA;
@@ -224,7 +243,19 @@ src=vec4(1.,1.,1.,exp(-r*r*6.));
 }else src=vec4(0.);
 src.rgb*=hsv(uHSVA.rgb);
 src.a*=uHSVA.a;
-if(uHasMask==1)src.a*=texture(uMask,vUv).a;
+if(uMaskKind!=0){
+  float factor=1.;
+  if(uMaskKind==1){
+    vec4 m=texture(uMask,vUv);
+    factor=m.a;
+    float brightness=dot(m.rgb,vec3(.299,.587,.114));
+    if(uMaskMode==2)factor*=brightness;
+    else if(uMaskMode==3)factor*=(1.-brightness);
+  }else if(uMaskKind==3)factor=0.;
+  // White and black internalres both have opaque alpha.
+  if(uMaskMode==1)factor=1.-factor;
+  src.a*=clamp(factor,0.,1.);
+}
 frag=vec4(src.rgb*src.a,src.a);
 }
 """

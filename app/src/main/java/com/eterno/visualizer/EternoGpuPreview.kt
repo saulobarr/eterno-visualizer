@@ -381,6 +381,61 @@ internal class EternoGpuRenderer(
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
     }
 
+    private fun createAuraSpectrumTexture(): Int {
+        val ids = IntArray(1)
+        GLES30.glGenTextures(1, ids, 0)
+        val id = ids[0]
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, id)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+        auraSpectrumBytes.clear()
+        repeat(64) { auraSpectrumBytes.put(0.toByte()) }
+        auraSpectrumBytes.flip()
+        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R8,
+            64, 1, 0, GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, auraSpectrumBytes)
+        return id
+    }
+
+    private fun drawAura(s: VisualizerSettings) {
+        auraSpectrumBytes.clear()
+        for (i in 0 until 64) {
+            val value = spectrumFrame[i].takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
+            auraSpectrumBytes.put((value * 255f).toInt().toByte())
+        }
+        auraSpectrumBytes.flip()
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE3)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, auraSpectrumTexture)
+        GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, 64, 1,
+            GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, auraSpectrumBytes)
+
+        val background = s.composition.layer(LayerId.BACKGROUND).at(mediaTimeMs)
+        val spectrum = s.composition.layer(LayerId.SPECTRUM).at(mediaTimeMs)
+        val response = CompositionAudio.sample(background, engine.bass, engine.beat)
+        val spectrumResponse = CompositionAudio.sample(spectrum, engine.bass, engine.beat)
+        val palette = s.artPalette()
+        GLES30.glUseProgram(auraProgram)
+        uniform1i(auraProgram, "uBands", 3)
+        uniform2f(auraProgram, "uAspect", width.toFloat(), height.toFloat())
+        uniform1f(auraProgram, "uTime", engine.time * s.sceneSpeed)
+        uniform1f(auraProgram, "uBass", response.bass * s.bassStrength)
+        uniform1f(auraProgram, "uSub", auraAudio.sub)
+        uniform1f(auraProgram, "uMid", auraAudio.mid + auraAudio.lowMid * .35f)
+        uniform1f(auraProgram, "uHigh", auraAudio.high + auraAudio.air * .3f)
+        uniform1f(auraProgram, "uKick", spectrumResponse.kick.coerceIn(0f, 1f))
+        uniform1f(auraProgram, "uKickAge",
+            if (engine.kickAgeMs >= 0f) engine.kickAgeMs * .001f else -1f)
+        uniform1f(auraProgram, "uFluid", s.fluidStrength)
+        uniform1f(auraProgram, "uGlow", s.glowStrength)
+        uniform1f(auraProgram, "uRingOpacity", if (spectrum.visible) spectrum.opacity else 0f)
+        uniform1f(auraProgram, "uLayerOpacity", background.opacity)
+        uniform3f(auraProgram, "uColor0", palette.top.red, palette.top.green, palette.top.blue)
+        uniform3f(auraProgram, "uColor1", palette.middle.red, palette.middle.green, palette.middle.blue)
+        uniform3f(auraProgram, "uColor2", palette.bottom.red, palette.bottom.green, palette.bottom.blue)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+    }
+
     /** Independent title pass: can be hidden or adjusted without hiding the scene. */
     private fun drawTitle(s: VisualizerSettings) {
         val layer = s.composition.layer(LayerId.TITLE).at(mediaTimeMs)

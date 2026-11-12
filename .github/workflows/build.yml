@@ -2,6 +2,12 @@ name: Eterno Visualizer Build
 
 on: [push, workflow_dispatch]
 
+# This project pushes many incremental commits during GPU work. Avoid
+# simultaneous Gradle/D8 builds wasting runner resources on stale SHAs.
+concurrency:
+  group: eterno-android-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest

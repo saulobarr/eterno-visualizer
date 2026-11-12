@@ -32,8 +32,8 @@ class AveeVizColorAnimationTest {
         val (from,to)=AveeVizColorAnimation.pair(node(0))
         assertEquals(1f,from[3],.0001f)
         assertEquals(0f,to[3],.0001f)
-        assertEquals(0f,AveeVizColorAnimation.blend(
-            node(0),kick=0f,spectrum=FloatArray(64))[3] - 1f + 1f,.0001f)
+        assertEquals(1f,AveeVizColorAnimation.blend(
+            node(0),kick=0f,spectrum=FloatArray(64))[3],.0001f)
     }
 
     @Test fun beatControlledVignetteFadesOnPcmSignalAndCanForceColorTo() {

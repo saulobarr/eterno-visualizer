@@ -2,21 +2,22 @@ package com.eterno.visualizer
 
 import android.content.Context
 import android.net.Uri
+import org.json.JSONArray
 import org.json.JSONObject
-import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.security.MessageDigest
+import java.util.UUID
 import java.util.zip.ZipInputStream
 
 /**
- * Stores the complete user-selected Avee .viz archive as data, not executable code.
+ * Lossless archive ingestion: every original entry, every scene composition and
+ * every effect property is stored, including unknown effect types and auxiliary
+ * filenames such as visualizer_v318.json and '21548 (1)null'.
  *
- * Unlike the earlier partial importer this retains EVERY composition, its original
- * property tree and ordering, all numeric embedded assets and visualizer_1.json.
- * No filtering to six Bars, two logos or a preselected set of effect types.
- *
- * This is the full source-data layer for a subsequent per-element renderer;
- * importing an effect does not, by itself, mean that it renders correctly.
+ * Importing and rendering are intentionally separate guarantees: the archive
+ * is lossless; OpenGL parity is tracked by the renderer-coverage audit.
  */
 internal data class AveeFullVizResult(
     val sceneFile: File,
@@ -25,123 +26,182 @@ internal data class AveeFullVizResult(
     val compositionCount: Int,
     val elementCount: Int,
     val elementTypes: Map<String, Int>,
-    val unavailableExternalImages: List<String>
+    val unavailableExternalImages: List<String>,
+    val archiveEntries: Int,
+    val assetNames: List<String>
 )
 
 internal object AveeFullVizArchive {
-    private const val MAX_ENTRIES = 128
-    private const val MAX_SCENE = 6 * 1024 * 1024
-    private const val MAX_ENTRY = 10 * 1024 * 1024
-    private const val MAX_ARCHIVE_INFLATED = 40 * 1024 * 1024
-    private val resourceName = Regex("^[0-9]{1,16}$")
+    private const val MAX_ENTRIES = 512
+    private const val MAX_ENTRY_BYTES = 48L * 1024 * 1024
+    private const val MAX_TOTAL_BYTES = 160L * 1024 * 1024
+    private const val MAX_SCENE_BYTES = 12L * 1024 * 1024
+    private const val MANIFEST_NAME = "eterno_asset_manifest.json"
+    private val HASH_NAME = Regex("^[a-f0-9]{64}\\.dat$")
 
     fun import(context: Context, uri: Uri): AveeFullVizResult {
-        require(uri.scheme == "content") { "Selecione um arquivo .viz com o gerenciador de arquivos." }
-        val files = LinkedHashMap<String, ByteArray>()
-        val stream = context.contentResolver.openInputStream(uri)
-            ?: error("Não foi possível abrir o projeto .viz.")
-        var total = 0
-        stream.use { input ->
-            ZipInputStream(input.buffered()).use { zip ->
-                var entries = 0
-                while (true) {
-                    val entry = zip.nextEntry ?: break
-                    entries++
-                    require(entries <= MAX_ENTRIES) { "Arquivo .viz contém entradas demais." }
-                    val name = entry.name
-                    // ZIP entry paths are NEVER used as file paths. Numeric source
-                    // assets are retained under a trusted app-owned directory.
-                    val allowed = name == "scene.json" || name == "visualizer_1.json" ||
-                        resourceName.matches(name)
-                    if (allowed && !entry.isDirectory) {
-                        val limit = if (name == "scene.json") MAX_SCENE else MAX_ENTRY
-                        val out = ByteArrayOutputStream()
-                        val buffer = ByteArray(32 * 1024)
-                        while (true) {
-                            val n = zip.read(buffer)
-                            if (n < 0) break
-                            total += n
-                            require(total <= MAX_ARCHIVE_INFLATED) {
-                                "O conteúdo extraído excede o limite de segurança."
-                            }
-                            require(out.size() + n <= limit) {
-                                "Arquivo interno .viz muito grande: $name"
-                            }
-                            out.write(buffer, 0, n)
+        require(uri.scheme == "content") {
+            "Selecione o projeto .viz pelo gerenciador de arquivos."
+        }
+        val root = File(context.filesDir, "avee_scene_archives").apply { mkdirs() }
+        val temporary = File(context.cacheDir, "viz_import_${UUID.randomUUID()}").apply {
+            require(mkdirs()) { "Não foi possível preparar a importação." }
+        }
+        var committed = false
+        try {
+            val files = LinkedHashMap<String, JSONObject>()
+            var totalBytes = 0L
+            val stream = context.contentResolver.openInputStream(uri)
+                ?: error("Não foi possível abrir o arquivo .viz.")
+            stream.use { input ->
+                ZipInputStream(input.buffered()).use { zip ->
+                    var count = 0
+                    while (true) {
+                        val entry = zip.nextEntry ?: break
+                        ++count
+                        require(count <= MAX_ENTRIES) {
+                            "O arquivo .viz contém entradas demais."
                         }
-                        require(name !in files) { "Entrada duplicada no .viz: $name" }
-                        files[name] = out.toByteArray()
-                    }
-                    zip.closeEntry()
-                }
-            }
-        }
-        val sourceScene = requireNotNull(files["scene.json"]) {
-            "O arquivo selecionado não contém scene.json"
-        }
-        val root = JSONObject(sourceScene.toString(Charsets.UTF_8))
-        require(root.optString("objType") == "Root") { "Cena Avee inválida." }
-        // Only this schema is known. Newer/older schemas need explicit parsing.
-        require(root.optString("ver") == "10") {
-            "Este importador suporta scene.json versão 10."
-        }
-        val comps = root.optJSONArray("compositions")
-            ?: error("A cena não possui composições.")
-        require(comps.length() in 1..128) { "Quantidade inválida de composições." }
-        val counts = linkedMapOf<String, Int>()
-        var elementCount = 0
-        val external = linkedSetOf<String>()
-        for (i in 0 until comps.length()) {
-            val comp = comps.optJSONObject(i)
-                ?: error("Composição $i não é um objeto.")
-            val elements = comp.optJSONArray("elements")
-                ?: error("Composição $i não possui lista de elementos.")
-            for (j in 0 until elements.length()) {
-                val e = elements.optJSONObject(j)
-                    ?: error("Elemento $i:$j inválido.")
-                val type = e.optString("objType").ifBlank { "Unknown" }
-                counts[type] = (counts[type] ?: 0) + 1
-                elementCount++
-                require(elementCount <= 2000) { "Cena com elementos demais." }
-                if (type == "Image") {
-                    val image = e.optJSONObject("customImage")?.optString("v").orEmpty()
-                    if (image.isNotBlank() && !image.startsWith("internalres:") &&
-                        !resourceName.matches(image) && !files.containsKey(image)) {
-                        external.add(image.take(256))
-                    }
-                }
-            }
-        }
-        // A scene digest yields a stable folder for a repeated import while
-        // allowing another .viz to coexist without replacing previous projects.
-        val digest = MessageDigest.getInstance("SHA-256").digest(sourceScene)
-            .take(12).joinToString("") { "%02x".format(it) }
-        val folder = File(context.filesDir, "avee_scene_archives/$digest").apply { mkdirs() }
-        require(folder.isDirectory) { "Não foi possível criar o diretório do projeto." }
-
-        // Save source scene and EVERY numeric asset. The importer does not
-        // transform/flatten the graph; masks, FX parameters and hidden layers
-        // remain available to future render stages.
-        for ((name, bytes) in files) {
-            File(folder, name).let { destination ->
-                if (!destination.exists() || destination.length() != bytes.size.toLong()) {
-                    val tmp = File(folder, "$name.part")
-                    tmp.outputStream().use { it.write(bytes) }
-                    if (!tmp.renameTo(destination)) {
-                        tmp.copyTo(destination, overwrite = true)
-                        tmp.delete()
+                        val originalName = entry.name
+                        require(originalName.isNotBlank() &&
+                            originalName.length <= 512 &&
+                            !originalName.contains('\\u0000')) {
+                            "Nome de recurso inválido no arquivo .viz."
+                        }
+                        require(originalName !in files) {
+                            "O .viz contém um recurso duplicado: $originalName"
+                        }
+                        // Source entry names are never used as disk paths.
+                        // Hashing also handles spaces, parentheses and slashes
+                        // without Zip Slip or collisions from sanitization.
+                        val outputName = if (originalName == "scene.json")
+                            "scene.json" else safeDiskName(originalName)
+                        val dest = File(temporary, outputName)
+                        var length = 0L
+                        val digest = MessageDigest.getInstance("SHA-256")
+                        if (!entry.isDirectory) {
+                            FileOutputStream(dest).use { output ->
+                                val buffer = ByteArray(64 * 1024)
+                                while (true) {
+                                    val n = zip.read(buffer)
+                                    if (n < 0) break
+                                    length += n
+                                    totalBytes += n
+                                    require(length <= MAX_ENTRY_BYTES &&
+                                        totalBytes <= MAX_TOTAL_BYTES &&
+                                        (originalName != "scene.json" ||
+                                            length <= MAX_SCENE_BYTES)) {
+                                        "O projeto tem recursos que excedem os limites de importação."
+                                    }
+                                    output.write(buffer, 0, n)
+                                    digest.update(buffer, 0, n)
+                                }
+                            }
+                        }
+                        files[originalName] = JSONObject().apply {
+                            put("originalName", originalName)
+                            put("storedName", if (entry.isDirectory) "" else outputName)
+                            put("length", length)
+                            put("sha256", digest.digest().toHex())
+                            put("directory", entry.isDirectory)
+                        }
+                        zip.closeEntry()
                     }
                 }
             }
+            val scene = File(temporary, "scene.json")
+            require(scene.isFile) { "O .viz não contém scene.json." }
+            val jsonText = scene.readText(Charsets.UTF_8)
+            val graph = AveeCompositionGraph.parse(jsonText)
+            require(graph.elements.size <= 4000) {
+                "O arquivo contém elementos demais."
+            }
+            val missing = linkedSetOf<String>()
+            graph.elements.forEach { node ->
+                // Observe every asset reference, but do not discard effects that
+                // use non-standard image properties or unsupported source modes.
+                val raw = node.properties
+                listOf("customImage", "MaskImage", "TargetImage", "targetImage").forEach { key ->
+                    val value = raw.optJSONObject(key)?.optString("v").orEmpty()
+                    if (value.isNotBlank() &&
+                        !value.startsWith("internalres:") &&
+                        !value.startsWith("composition:") &&
+                        value !in files) {
+                        // Only indicate likely external image paths.
+                        if (value.contains('/') || value.contains('\\\\') ||
+                            value.startsWith("content:")) missing.add(value.take(256))
+                    }
+                }
+            }
+            val manifest = JSONObject().apply {
+                put("format", 2)
+                put("entries", JSONArray().apply {
+                    files.values.forEach { put(it) }
+                })
+            }
+            File(temporary, MANIFEST_NAME).writeText(manifest.toString(), Charsets.UTF_8)
+            val destination = File(root, UUID.randomUUID().toString())
+            require(temporary.renameTo(destination)) {
+                "Não foi possível guardar o pacote importado."
+            }
+            committed = true
+            val secondary = files.keys.firstOrNull {
+                it != "scene.json" && it.endsWith(".json", ignoreCase = true) &&
+                    files[it]?.optBoolean("directory") == false
+            }
+            return AveeFullVizResult(
+                sceneFile = File(destination, "scene.json"),
+                visualizerFile = secondary?.let {
+                    File(destination, files.getValue(it).getString("storedName"))
+                },
+                assetsDirectory = destination,
+                compositionCount = graph.compositions.size,
+                elementCount = graph.elements.size,
+                elementTypes = graph.countByType(),
+                unavailableExternalImages = missing.toList(),
+                archiveEntries = files.size,
+                assetNames = files.keys.toList()
+            )
+        } finally {
+            if (!committed) temporary.deleteRecursively()
         }
-        return AveeFullVizResult(
-            sceneFile = File(folder, "scene.json"),
-            visualizerFile = File(folder, "visualizer_1.json").takeIf { it.isFile },
-            assetsDirectory = folder,
-            compositionCount = comps.length(),
-            elementCount = elementCount,
-            elementTypes = counts.toMap(),
-            unavailableExternalImages = external.toList()
-        )
     }
+
+    /** Original Avee filename -> safe on-disk image/auxiliary file, if present. */
+    fun resolveAsset(context: Context, scenePath: String, originalName: String): File? {
+        if (originalName.isBlank()) return null
+        val scene = checkedScene(context, scenePath) ?: return null
+        val manifestFile = File(scene.parentFile, MANIFEST_NAME)
+        val manifest = runCatching { JSONObject(manifestFile.readText(Charsets.UTF_8)) }
+            .getOrNull() ?: return null
+        val entries = manifest.optJSONArray("entries") ?: return null
+        for (i in 0 until entries.length()) {
+            val entry = entries.optJSONObject(i) ?: continue
+            if (entry.optString("originalName") != originalName) continue
+            val diskName = entry.optString("storedName")
+            if (diskName.isEmpty() || !HASH_NAME.matches(diskName)) return null
+            val target = File(scene.parentFile, diskName).canonicalFile
+            return target.takeIf { it.parentFile == scene.parentFile && it.isFile }
+        }
+        return null
+    }
+
+    /** Strict canonical-path guard; scene paths in backup JSON are untrusted. */
+    fun checkedScene(context: Context, scenePath: String): File? {
+        return runCatching {
+            val base = File(context.filesDir, "avee_scene_archives").canonicalFile
+            val scene = File(scenePath).canonicalFile
+            scene.takeIf {
+                it.name == "scene.json" &&
+                    it.isFile && it.parentFile?.parentFile == base
+            }
+        }.getOrNull()
+    }
+
+    private fun safeDiskName(name: String): String =
+        MessageDigest.getInstance("SHA-256")
+            .digest(name.toByteArray(Charsets.UTF_8)).toHex() + ".dat"
+
+    private fun ByteArray.toHex(): String =
+        joinToString("") { "%02x".format(it.toInt() and 0xff) }
 }

@@ -11,8 +11,9 @@ This milestone implements the first **actual composition-driven renderer**, not 
 2. `AveeGlesCompositionRunner`: for every reachable composition, draws the original ordered elements into a GLES3 RGBA8 framebuffer, reusing framebuffer allocations when no parent still needs an intermediate texture. The principal composition is copied into the same scene target used by preview and offline MP4.
 3. `AveeGlesImagePass`: decodes **actual embedded PNG/JPEG images** by the manifest written in 5.5.2. Supports `local:name` sources, `composition:N` images, internalres:white/black/transparent/vignette80/particle_circle_blur4, original position, scale, rotation, native aspect-ratio fit/cover, HSVA tint/alpha, blend (Alpha/PreMulAlpha, Screen, Add) and masks sourced from composition textures. No fake imported replacement artwork.
 4. `AveeGlesBarsPass`: renders each visible **ShapePath=Circle, Segment1=Line Bars** node as its own PCM-FFT-driven circle. Reads position, scale, ShapePath.radius/gap, heightScale, minHeightScale, audioProviderIndex, Segment1.colorFrom/colorTo/fixedHeight/barHeightMultiplier. Distinct layer colors and edit visibility apply to the renderer.
-5. `AveeGlesEffectPass`: **functional approximations** of Mirror, Blur, RGB Split, Motion Blur, Edge, FOV, Color Correction and Liquify. Their composition texture references and certain source parameters are used, but algorithms are NOT guaranteed visually equivalent to Avee, particularly temporal MotionBlur and source-specific audio measurements.
-6. In the **Composições** tab, `Renderizador .viz experimental` is **OFF BY DEFAULT**. Switching it on selects this native scene executor; old Aura/Crimson/Reference renderers are not mixed on top. The same setting persists in project JSON v3 so offline MP4 can use this route. The inspector explicitly shows effect-family gaps.
+5. `AveeGlesParticlesPass`: particle emitters read source `CountLimit`, `spawnTime`, `lifetime`, `Speed`, `particleScale`, start/end sizes, HSVA colors, transparency, gravity and position. Particle seeds derive from media time/IDs for reproducible seek/MP4. Local custom sprite assets, ForceField, trails and 3D perspective are **not** fully reproduced yet.
+6. `AveeGlesEffectPass`: **functional approximations** of Mirror, Blur, RGB Split, Motion Blur, Edge, FOV, Color Correction and Liquify. Their composition texture references and certain source parameters are used, but algorithms are NOT guaranteed visually equivalent to Avee, particularly temporal MotionBlur and source-specific audio measurements.
+7. In the **Composições** tab, `Renderizador .viz experimental` is **OFF BY DEFAULT**. Switching it on selects this native scene executor; old Aura/Crimson/Reference renderers are not mixed on top. The same setting persists in project JSON v3 so offline MP4 can use this route. The inspector explicitly shows effect-family gaps.
 
 ## Actual VIZ sample analysis
 
@@ -24,7 +25,7 @@ The other .viz examples also have valid dependency DAGs (32/23/29 total comps, 2
 
 **Do not call this a complete Avee player emulator or "100% fidelity".**
 
-- `Particles`, `Text`, `AppLogo`, `AudioProvider` dedicated render classes and unknown effect types are **not yet drawn by the native executor**. Their original nodes and source parameters remain in the .viz archive and inspector, and are explicitly reported, not deleted.
+- `Text`, `AppLogo`, `AudioProvider` dedicated render classes and unknown effect types are **not yet drawn by the native executor**. `Particles` now render as a deterministic v10-derived approximation, with incomplete ForceField/trails/local image/perspective support. Their original nodes and source parameters remain in the .viz archive and inspector, and are explicitly reported, not deleted.
 - FX currently use simple one-pass substitutes, not exact Avee pipelines; Motion Blur has no temporal accumulation; mirror/blur/color kernels and masks need parity tests.
 - The ring FFT is from Eterno PCM (64 bands), not a reconstruction of 7 individual Avee AudioProviders/normalizers. Bars per provider index differ by frequency offset; this is not the complete Avee audio graph.
 - Image `ColorTo` animation, secondary shape mask types, non-listed internalres sources and full Av ee transform measure methods are incomplete.
@@ -48,7 +49,7 @@ The other .viz examples also have valid dependency DAGs (32/23/29 total comps, 2
 
 ## Next implementation
 
-- Actual particle spawn/trails/velocity from `Particles` parameters and deterministic media-time effects.
+- Complete particle force-field physics, multi-sprite texture sources, trails, perspective and verified exact emitter synchronization.
 - Original `Text`, `AppLogo` from scene, including timing and masks.
 - Per-`AudioProvider` decoding/analysis, SegmentRenderer variants, shapes other than Circle.
 - Accurate time-history MotionBlur and FBO multi-pass effects incl source color mapping.

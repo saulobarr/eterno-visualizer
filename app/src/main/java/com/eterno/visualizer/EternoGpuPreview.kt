@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.RectF
+import java.io.File
+import java.io.InputStream
 import android.net.Uri
 import android.graphics.Canvas as BitmapCanvas
 import android.graphics.LinearGradient
@@ -140,6 +142,10 @@ internal class EternoGpuRenderer(
     private var auraSpectrumTexture = 0
     private var auraProgram = 0
     private var crimsonProgram = 0
+    private var referenceProgram = 0
+    private var referenceWaveTexture = 0
+    private var referenceNameTexture = 0
+    private var cachedReferenceNameUri = ""
     private var crimsonTitleTexture = 0
     private var crimsonLogoTexture = 0
     private var crimsonTimeTexture = 0
@@ -190,6 +196,10 @@ internal class EternoGpuRenderer(
         // to unsupported driver syntax and remain safe on older devices.
         auraProgram = 0
         crimsonProgram = 0
+        referenceProgram = 0
+        referenceWaveTexture = 0
+        referenceNameTexture = 0
+        cachedReferenceNameUri = ""
         auraSpectrumTexture = 0
         crimsonTitleTexture = 0
         crimsonLogoTexture = 0
@@ -237,7 +247,7 @@ internal class EternoGpuRenderer(
             logoTexture = createChromeLogo(s.centerText)
             cachedLogoTitle = s.centerText
         }
-        if (s.scene == StudioScene.CRIMSON) {
+        if (s.scene == StudioScene.CRIMSON || s.scene == StudioScene.REFERENCE) {
             if (crimsonTitleTexture == 0 || s.centerText != cachedCrimsonTitle) {
                 if (crimsonTitleTexture != 0) GLES30.glDeleteTextures(1, intArrayOf(crimsonTitleTexture), 0)
                 crimsonTitleTexture = createCrimsonTitle(s.centerText)
@@ -247,6 +257,13 @@ internal class EternoGpuRenderer(
                 if (crimsonLogoTexture != 0) GLES30.glDeleteTextures(1, intArrayOf(crimsonLogoTexture), 0)
                 crimsonLogoTexture = createImportedCrimsonLogo(s.centerLogoUri)
                 cachedCrimsonLogoUri = s.centerLogoUri
+            }
+            if (s.scene == StudioScene.REFERENCE &&
+                s.profileNameImageUri != cachedReferenceNameUri) {
+                if (referenceNameTexture != 0) GLES30.glDeleteTextures(1,
+                    intArrayOf(referenceNameTexture), 0)
+                referenceNameTexture = createImportedCrimsonLogo(s.profileNameImageUri)
+                cachedReferenceNameUri = s.profileNameImageUri
             }
         }
         val dt = if (lastFrameNs == 0L) 1f / 30f
@@ -273,7 +290,8 @@ internal class EternoGpuRenderer(
             // Legacy Visualizer is a nondeterministic compatibility fallback only.
             engine.update(levelsFlow.value, s, dt)
         }
-        if (s.scene == StudioScene.AURA || s.scene == StudioScene.CRIMSON) {
+        if (s.scene == StudioScene.AURA || s.scene == StudioScene.CRIMSON ||
+            s.scene == StudioScene.REFERENCE) {
             // The PCM timeline is canonical; only use live FFT when it is unavailable.
             if (!offlineReady) {
                 val live = levelsFlow.value
@@ -287,7 +305,8 @@ internal class EternoGpuRenderer(
             RenderQuality.BALANCED -> 0.80f
             RenderQuality.HIGH -> 1.0f
         }
-        val auraTargets = s.scene == StudioScene.AURA || s.scene == StudioScene.CRIMSON
+        val auraTargets = s.scene == StudioScene.AURA ||
+            s.scene == StudioScene.CRIMSON || s.scene == StudioScene.REFERENCE
         val targetProfile = if (auraTargets) "aura:${s.quality}:${requestedUs != null}" else "legacy"
         if (scale != lastScale || targetProfile != lastTargetProfile) {
             rebuildTargets(scale, auraTargets, requestedUs != null, s.quality)
@@ -316,7 +335,9 @@ internal class EternoGpuRenderer(
                 "PARTICLES" -> drawGeometry(s, renderSpectrum = false, renderParticles = true)
                 "TITLE" -> {
                     drawTitle(s)
-                    if (s.scene == StudioScene.CRIMSON && s.showTimecode) drawCrimsonTimecode(s)
+                    if ((s.scene == StudioScene.CRIMSON ||
+                        s.scene == StudioScene.REFERENCE) && s.showTimecode)
+                        drawCrimsonTimecode(s)
                 }
                 else -> s.composition.effects.firstOrNull { it.key == key }?.let { drawEffectLayer(s, it) }
             }
@@ -378,6 +399,10 @@ internal class EternoGpuRenderer(
     }
 
     private fun drawBackground(s: VisualizerSettings) {
+        if (s.scene == StudioScene.REFERENCE) {
+            drawReference(s)
+            return
+        }
         if (s.scene == StudioScene.CRIMSON) {
             drawCrimson(s)
             return
@@ -568,6 +593,109 @@ internal class EternoGpuRenderer(
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
     }
 
+
+    /**
+     * Source-based .viz scene, not a reuse of the Aura/Crimson shaders.
+     * Multiple circular FFT rings + four user-supplied transparent wave paths.
+     * Both EGL preview and offline MP4 call this same method at the same media time.
+     */
+    private fun drawReference(s: VisualizerSettings) {
+        if (referenceProgram == 0) {
+            referenceProgram = runCatching { link(FULLSCREEN_VS, VizReferenceShader.FRAGMENT) }
+                .onFailure { Log.e("EternoReference", "Shader da referência indisponível", it) }
+                .getOrDefault(-1)
+        }
+        if (referenceProgram < 0) {
+            GLES30.glClearColor(.005f, .001f, .002f, 1f)
+            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+            return
+        }
+        if (referenceWaveTexture == 0) referenceWaveTexture = AveeVizWaveMap.createTexture()
+        if (auraSpectrumTexture == 0) auraSpectrumTexture = createAuraSpectrumTexture()
+        auraSpectrumBytes.clear()
+        for (i in 0 until 64) {
+            val value = spectrumFrame[i].takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
+            auraSpectrumBytes.put((value * 255f).toInt().toByte())
+        }
+        auraSpectrumBytes.flip()
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE3)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, auraSpectrumTexture)
+        GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, 64, 1,
+            GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, auraSpectrumBytes)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE4)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, referenceWaveTexture)
+        val background = s.composition.layer(LayerId.BACKGROUND).at(mediaTimeMs)
+        val spectrum = s.composition.layer(LayerId.SPECTRUM).at(mediaTimeMs)
+        val particles = s.composition.layer(LayerId.PARTICLES).at(mediaTimeMs)
+        val audio = CompositionAudio.sample(spectrum, engine.bass, engine.beat)
+        val palette = s.artPalette()
+        val ctrl = s.crimson.sanitized()
+        GLES30.glUseProgram(referenceProgram)
+        uniform1i(referenceProgram, "uBands", 3)
+        uniform1i(referenceProgram, "uWaveArt", 4)
+        uniform2f(referenceProgram, "uAspect", width.toFloat(), height.toFloat())
+        uniform2f(referenceProgram, "uOffset", spectrum.x, spectrum.y)
+        uniform1f(referenceProgram, "uScale", (s.radius / .39f * spectrum.scale).coerceIn(.30f, 2.5f))
+        uniform1f(referenceProgram, "uTime", engine.time * s.sceneSpeed)
+        uniform1f(referenceProgram, "uBass", (audio.bass * s.bassStrength).coerceIn(0f, 1f))
+        uniform1f(referenceProgram, "uSub", auraAudio.sub)
+        uniform1f(referenceProgram, "uMid", auraAudio.mid)
+        uniform1f(referenceProgram, "uHigh", auraAudio.high + .3f*auraAudio.air)
+        uniform1f(referenceProgram, "uKick", audio.kick.coerceIn(0f, 1f))
+        uniform1f(referenceProgram, "uKickAge",
+            if (engine.kickAgeMs>=0f) engine.kickAgeMs*.001f else -1f)
+        uniform1f(referenceProgram, "uGlow", s.glowStrength)
+        uniform1f(referenceProgram, "uFluid", s.fluidStrength)
+        uniform1f(referenceProgram, "uThickness", s.thickness)
+        uniform1f(referenceProgram, "uRingOpacity", if (spectrum.visible) spectrum.opacity else 0f)
+        uniform1f(referenceProgram, "uLayerOpacity", background.opacity)
+        uniform1f(referenceProgram, "uRingLevel", ctrl.ringLevel)
+        uniform1f(referenceProgram, "uBarsLevel", ctrl.outerBarsLevel)
+        uniform1f(referenceProgram, "uBarsWidth", ctrl.outerBarsWidth)
+        uniform1f(referenceProgram, "uRibbonsLevel", ctrl.ribbonLevel)
+        uniform1f(referenceProgram, "uParticlesLevel",
+            if (particles.visible && s.particlesEnabled)
+                ctrl.particleLevel * particles.opacity else 0f)
+        uniform1f(referenceProgram, "uAtmosphereLevel", ctrl.atmosphereLevel)
+        uniform1f(referenceProgram, "uRippleLevel", ctrl.kickRippleLevel)
+        uniform3f(referenceProgram, "uColor0", palette.top.red, palette.top.green, palette.top.blue)
+        uniform3f(referenceProgram, "uColor1", palette.middle.red, palette.middle.green, palette.middle.blue)
+        uniform3f(referenceProgram, "uColor2", palette.bottom.red, palette.bottom.green, palette.bottom.blue)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+    }
+
+    private fun drawReferenceIdentity(s: VisualizerSettings, layer: LayerConfig, response: Float) {
+        val hasLogo = crimsonLogoTexture != 0
+        val logoOpacity = CrimsonFrameLogic.logoOpacity(mediaTimeMs, s.logoPeriodSeconds, hasLogo)
+        val nameTex = if (referenceNameTexture != 0) referenceNameTexture else crimsonTitleTexture
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        GLES30.glUseProgram(titleProgram)
+        val tint = s.artPalette().middle
+        uniform1i(titleProgram, "uLogo", 2)
+        uniform2f(titleProgram, "uAspect", width.toFloat(), height.toFloat())
+        uniform1f(titleProgram, "uReactive", response)
+        uniform2f(titleProgram, "uOffset", layer.x, layer.y)
+        uniform1f(titleProgram, "uScale", .52f * layer.scale *
+            s.crimson.logoScale * (s.radius/.39f))
+        uniform1f(titleProgram, "uRotation", layer.rotation*.0174532925f)
+        uniform1f(titleProgram, "uSoftMask", layer.softMask)
+        uniform3f(titleProgram, "uTint", tint.red, tint.green, tint.blue)
+        uniform1f(titleProgram, "uRecolor", 1f)
+        uniform1f(titleProgram, "uIdentityGlow", s.glowStrength*.6f)
+        if (nameTex != 0 && logoOpacity < .999f) {
+            texture(2, nameTex)
+            uniform1f(titleProgram, "uOpacity", layer.opacity*(1f-logoOpacity))
+            GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        }
+        if (hasLogo && logoOpacity > .001f) {
+            texture(2, crimsonLogoTexture)
+            uniform1f(titleProgram, "uOpacity", layer.opacity*logoOpacity)
+            GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        }
+        GLES30.glDisable(GLES30.GL_BLEND)
+    }
+
     private fun drawCrimsonIdentity(s: VisualizerSettings, layer: LayerConfig, response: Float) {
         val logoWeight = CrimsonFrameLogic.logoOpacity(
             mediaTimeMs, s.logoPeriodSeconds, crimsonLogoTexture != 0)
@@ -616,8 +744,10 @@ internal class EternoGpuRenderer(
         uniform2f(titleProgram, "uAspect", width.toFloat(), height.toFloat())
         uniform1f(titleProgram, "uOpacity", layer.opacity * .80f)
         uniform1f(titleProgram, "uReactive", 0f)
-        uniform2f(titleProgram, "uOffset", layer.x, layer.y - .88f * s.radius/.39f)
-        uniform1f(titleProgram, "uScale", .57f)
+        uniform2f(titleProgram, "uOffset", layer.x,
+            layer.y - (if (s.scene == StudioScene.REFERENCE) .68f else .88f) *
+                s.radius/.39f)
+        uniform1f(titleProgram, "uScale", if (s.scene == StudioScene.REFERENCE) .40f else .57f)
         uniform1f(titleProgram, "uRotation", 0f)
         uniform1f(titleProgram, "uSoftMask", 0f)
         val identity = s.artPalette().middle
@@ -712,6 +842,10 @@ internal class EternoGpuRenderer(
             drawCrimsonIdentity(s, layer, response.total)
             return
         }
+        if (s.scene == StudioScene.REFERENCE) {
+            drawReferenceIdentity(s, layer, response.total)
+            return
+        }
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
         GLES30.glUseProgram(titleProgram)
@@ -735,7 +869,8 @@ internal class EternoGpuRenderer(
         val particlesLayer = s.composition.layer(LayerId.PARTICLES).at(mediaTimeMs)
         if ((!renderSpectrum || !spectrumLayer.visible) &&
             (!renderParticles || !particlesLayer.visible || !s.particlesEnabled)) return
-        if (s.scene == StudioScene.CRIMSON && (renderSpectrum || renderParticles)) {
+        if ((s.scene == StudioScene.CRIMSON ||
+            s.scene == StudioScene.REFERENCE) && (renderSpectrum || renderParticles)) {
             // Crimson's shader owns its ring, side bands and particles.
             // Do not overpaint them with the legacy geometry batch.
             return

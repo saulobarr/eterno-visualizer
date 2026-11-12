@@ -946,6 +946,9 @@ private fun StudioTransportDock(
     onPlayPause: () -> Unit,
     onSeekTo: (Long) -> Unit
 ) {
+    // Seek only when the gesture ends: constant player.seekTo calls can stutter preview/audio.
+    var draggedProgress by remember { mutableStateOf<Float?>(null) }
+    LaunchedEffect(durationMs) { draggedProgress = null }
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = Color(0xFF171D2A),
@@ -982,8 +985,12 @@ private fun StudioTransportDock(
                 }
                 Text(StudioTransportLogic.clock(positionMs), color = Secondary, fontSize = 10.sp)
                 Slider(
-                    value = StudioTransportLogic.progress(positionMs, durationMs),
-                    onValueChange = { onSeekTo(StudioTransportLogic.seekMs(it, durationMs)) },
+                    value = draggedProgress ?: StudioTransportLogic.progress(positionMs, durationMs),
+                    onValueChange = { draggedProgress = it },
+                    onValueChangeFinished = {
+                        draggedProgress?.let { onSeekTo(StudioTransportLogic.seekMs(it, durationMs)) }
+                        draggedProgress = null
+                    },
                     enabled = durationMs > 0L,
                     modifier = Modifier.weight(1f).height(30.dp),
                     colors = SliderDefaults.colors(

@@ -13,8 +13,8 @@ android {
         applicationId = "com.eterno.visualizer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 13
-        versionName = "0.5.3.4-export-engine-alpha"
+        versionCode = 14
+        versionName = "0.5.4.1-workspace-alpha"
     }
 
     buildTypes {

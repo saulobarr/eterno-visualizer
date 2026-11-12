@@ -182,8 +182,8 @@ internal object EternoExportEngine {
                 renderer.fixedMediaTimeUs = plan.timeUs(frame)
                 renderer.onDrawFrame(null)
                 if (frame == 0L) {
-                    check(renderer.hasNativeOffscreenTarget()) {
-                        "A GPU não conseguiu criar o framebuffer nativo " +
+                    check(renderer.hasNativeRasterTarget()) {
+                        "A GPU não consegue renderizar no tamanho nativo " +
                         "${plan.outputWidth}×${plan.outputHeight}. " +
                         "A exportação foi interrompida para não gerar vídeo " +
                         "com resolução artificial. Selecione um tamanho menor."

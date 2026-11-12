@@ -93,9 +93,11 @@ internal class AveeGlesBarsPass {
         u2("uSize",width.toFloat(),height.toFloat())
         u2("uPosition",pos[0],pos[1])
         u2("uScale",scale[0],scale[1])
-        u1("uRadius",radius)
+        u1("uRadius",AveeVizCircleGeometry.normalizedRadius(
+            width,height,scale[0],scale[1],radius))
         u1("uGap",gap)
-        u1("uMinHeight",minHeight)
+        u1("uMinHeight",AveeVizCircleGeometry.normalizedMinBarHeight(
+            width,height,minHeight))
         u1("uHeightScale",heightScale*amp)
         u1("uFixedHeight",fixed)
         u1("uSampleCount",sampleOutCount.toFloat().coerceIn(16f,512f))
@@ -162,10 +164,12 @@ float segmentIndex=floor(segment);
 float within=fract(segment);
 float sourceIndex=(segmentIndex+.5)/uSampleCount;
 float strength=texture(uBands,vec2(sourceIndex,.5)).r;
-float radius=.242*uRadius*(uScale.x/.37);
+// Ported from Avee SegmentPathCircle: the radius is the minimum
+// measured screen dimension / 2, supplied in normalized viewport height.
+float radius=uRadius;
 float distanceToCenter=length(delta);
 float pixel=max(.0006,1.5/uSize.y);
-float minimum=max(pixel*1.1,uMinHeight*.008);
+float minimum=max(pixel*1.1,uMinHeight);
 float amplitude=max(minimum,.048*max(0.,uHeightScale)*strength
   +max(0.,uFixedHeight)*.001+uKick*.0025);
 float signedDistance=distanceToCenter-radius;

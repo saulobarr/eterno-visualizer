@@ -37,7 +37,8 @@ private val Mint = Color(0xFF7DE2DB)
 @Composable
 internal fun StudioWorkspace(
     projects: List<StudioProject>, hasSession: Boolean,
-    onNew: () -> Unit, onImport: () -> Unit, onContinue: () -> Unit,
+    onNew: () -> Unit, onImport: () -> Unit,
+    onBackup: () -> Unit, onRestore: () -> Unit, onContinue: () -> Unit,
     onOpen: (String) -> Unit, onTemplate: (StudioPreset) -> Unit,
     onRename: (String, String) -> Unit, onDuplicate: (String) -> Unit,
     onDelete: (String) -> Unit
@@ -132,6 +133,31 @@ internal fun StudioWorkspace(
                     shape = RoundedCornerShape(14.dp),
                     border = BorderStroke(1.dp, Edge)) {
                     Text("↥  Importar áudio", color = TextWhite, fontSize = 12.sp)
+                }
+            }
+        }
+        item {
+            Surface(shape = RoundedCornerShape(16.dp), color = Panel,
+                border = BorderStroke(1.dp, Edge)) {
+                Column(Modifier.fillMaxWidth().padding(15.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("✧", color = Mint, fontSize = 20.sp)
+                        Spacer(Modifier.width(9.dp))
+                        Text("Proteja suas criações", color = TextWhite,
+                            fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(Modifier.height(5.dp))
+                    Text("Backup JSON portátil das configurações. As músicas não são copiadas.",
+                        color = Secondary, fontSize = 11.sp, lineHeight = 17.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        TextButton(onClick = onBackup, enabled = projects.isNotEmpty()) {
+                            Text("↓ Exportar backup", fontSize = 12.sp)
+                        }
+                        TextButton(onClick = onRestore) {
+                            Text("↑ Restaurar", fontSize = 12.sp)
+                        }
+                    }
                 }
             }
         }

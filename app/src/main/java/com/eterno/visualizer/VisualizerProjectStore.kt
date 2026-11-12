@@ -140,6 +140,16 @@ internal object VisualizerProjectStore {
             put("centerLogoUri", s.centerLogoUri)
             put("logoPeriodSeconds", s.logoPeriodSeconds.toDouble())
             put("showTimecode", s.showTimecode)
+            put("crimson", JSONObject().apply {
+                put("ringLevel", s.crimson.ringLevel.toDouble())
+                put("outerBarsLevel", s.crimson.outerBarsLevel.toDouble())
+                put("outerBarsWidth", s.crimson.outerBarsWidth.toDouble())
+                put("ribbonLevel", s.crimson.ribbonLevel.toDouble())
+                put("particleLevel", s.crimson.particleLevel.toDouble())
+                put("atmosphereLevel", s.crimson.atmosphereLevel.toDouble())
+                put("logoScale", s.crimson.logoScale.toDouble())
+                put("kickRippleLevel", s.crimson.kickRippleLevel.toDouble())
+            })
             put("exportSize", s.exportSize.name)
             put("exportFps", s.exportFps)
             put("layers", JSONArray().apply {
@@ -240,6 +250,21 @@ internal object VisualizerProjectStore {
                     .takeIf { it.isEmpty() || it.startsWith("content://") } ?: "",
                 logoPeriodSeconds = number("logoPeriodSeconds", d.logoPeriodSeconds).coerceIn(2f, 20f),
                 showTimecode = json.optBoolean("showTimecode", d.showTimecode),
+                crimson = json.optJSONObject("crimson")?.let { o ->
+                    val defaults = CrimsonControls()
+                    fun param(name: String, base: Float) =
+                        o.optDouble(name, base.toDouble()).toFloat()
+                    CrimsonControls(
+                        ringLevel = param("ringLevel", defaults.ringLevel),
+                        outerBarsLevel = param("outerBarsLevel", defaults.outerBarsLevel),
+                        outerBarsWidth = param("outerBarsWidth", defaults.outerBarsWidth),
+                        ribbonLevel = param("ribbonLevel", defaults.ribbonLevel),
+                        particleLevel = param("particleLevel", defaults.particleLevel),
+                        atmosphereLevel = param("atmosphereLevel", defaults.atmosphereLevel),
+                        logoScale = param("logoScale", defaults.logoScale),
+                        kickRippleLevel = param("kickRippleLevel", defaults.kickRippleLevel)
+                    ).sanitized()
+                } ?: CrimsonControls(),
                 exportSize = runCatching { enumValueOf<ExportSize>(json.optString("exportSize")) }
                     .getOrDefault(d.exportSize),
                 exportFps = json.optInt("exportFps", d.exportFps).let { if (it in listOf(24,30,60)) it else 30 },

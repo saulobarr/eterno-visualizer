@@ -29,6 +29,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val Ink = Color(0xFF080B12)
 private val Panel = Color(0xFF111722)
@@ -68,6 +71,30 @@ internal fun VisualizerEditor(
             onSettingsChange(settings.copy(centerLogoUri = uri.toString()))
         }
     }
+    val editorScope = rememberCoroutineScope()
+    var importMessage by remember { mutableStateOf("") }
+    val vizPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) editorScope.launch {
+            importMessage = "Lendo as camadas e artes do .viz..."
+            val result = runCatching {
+                withContext(Dispatchers.IO) { AveeVizAssetImporter.import(context.applicationContext,uri) }
+            }
+            result.onSuccess { imported ->
+                val base = if (settings.scene == StudioScene.REFERENCE) settings
+                    else StudioPreset.AVEE_REFERENCE.curatedFor(settings)
+                onSettingsChange(base.copy(
+                    centerLogoUri = imported.profileLogo,
+                    profileNameImageUri = imported.profileNameArt,
+                    centerTextEnabled = true,
+                    showTimecode = true
+                ))
+                importMessage = "Importado: ${imported.compositionCount} composições, " +
+                    "${imported.barsCount} espectros e duas artes originais."
+            }.onFailure {
+                importMessage = "Importação não concluída: ${it.message}"
+            }
+        }
+    }
     // A UI preference, not project data: creators retain their editing layout across sessions.
     val editorPreferences = remember(context) {
         context.getSharedPreferences("eterno_creative_editor_ui_v1", Context.MODE_PRIVATE)
@@ -92,8 +119,12 @@ internal fun VisualizerEditor(
     }
     var selectedLayerKey by rememberSaveable { mutableStateOf("SPECTRUM") }
     var showExport by remember { mutableStateOf(false) }
+    var showDisplayMenu by remember { mutableStateOf(false) }
     val inspectorScroll = rememberScrollState()
     LaunchedEffect(selectedTab) { inspectorScroll.scrollTo(0) }
+    LaunchedEffect(Unit) {
+        if (selectedTab == 2 || selectedTab == 3) selectedTab = 6
+    }
     // A successful save should not remain displayed after a further edit.
     LaunchedEffect(settings) { savedMessage = "" }
 
@@ -145,17 +176,43 @@ internal fun VisualizerEditor(
                         else "Não foi possível salvar."
                 }
                 StudioHeaderAction("↥ MP4", highlighted = true) { showExport = true }
-            }
-            // Fast navigation lives above the canvas; no controls cover tiny previews.
-            Row(
-                modifier = Modifier.fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()).padding(bottom = 5.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                StudioTab("◈ Visual", selectedTab == 0) { selectedTab = 0 }
-                StudioTab("▤ Camadas", selectedTab == 4) { selectedTab = 4 }
-                StudioTab("▣ Logo / texto", selectedTab == 5) { selectedTab = 5 }
-                StudioTab("⛶ Prévia", false) { fullscreen = true }
+                Box {
+                    TextButton(onClick = { showDisplayMenu = true }) {
+                        Text("⋯", color = TextColor, fontSize = 24.sp)
+                    }
+                    DropdownMenu(expanded = showDisplayMenu,
+                        onDismissRequest = { showDisplayMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(if (advancedMode) "Modo essencial" else "Modo avançado") },
+                            onClick = {
+                                advancedMode = !advancedMode
+                                editorPreferences.edit().putBoolean("advanced",advancedMode).apply()
+                                showDisplayMenu = false
+                            })
+                        DropdownMenuItem(
+                            text = { Text(if (editingFocus) "Dar espaço à prévia"
+                                          else "Dar espaço às ferramentas") },
+                            onClick = {
+                                editingFocus = !editingFocus
+                                editorPreferences.edit().putBoolean("focusOnTools",editingFocus).apply()
+                                showDisplayMenu = false
+                            })
+                        DropdownMenuItem(text = { Text("Prévia em tela cheia") },
+                            onClick = { fullscreen = true; showDisplayMenu = false })
+                        HorizontalDivider()
+                        listOf("Vertical · 9:16" to ExportLayout.PORTRAIT,
+                            "Quadrado · 1:1" to ExportLayout.SQUARE,
+                            "Horizontal · 16:9" to ExportLayout.LANDSCAPE).forEach { (name,layout) ->
+                            DropdownMenuItem(
+                                text = { Text(if (previewLayout == layout) "✓ $name" else name) },
+                                onClick = {
+                                    previewLayout = layout
+                                    editorPreferences.edit().putString("previewLayout",layout.name).apply()
+                                    showDisplayMenu = false
+                                })
+                        }
+                    }
+                }
             }
             if (savedMessage == "Não foi possível salvar.") {
                 Text(savedMessage, color = Color(0xFFFF9696), fontSize = 11.sp)
@@ -237,67 +294,8 @@ internal fun VisualizerEditor(
                 isPlaying = isPlaying, onPickAudio = onPickAudio,
                 onPlayPause = onPlayPause, onSeekTo = onSeekTo
             )
-            Spacer(Modifier.height(8.dp))
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-                    .padding(bottom = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                StudioTab("◧ Prévia", !editingFocus) {
-                    editingFocus = false
-                    editorPreferences.edit().putBoolean("focusOnTools", false).apply()
-                }
-                StudioTab("▤ Ferramentas", editingFocus) {
-                    editingFocus = true
-                    editorPreferences.edit().putBoolean("focusOnTools", true).apply()
-                }
-                listOf(
-                    "9:16" to ExportLayout.PORTRAIT,
-                    "1:1" to ExportLayout.SQUARE,
-                    "16:9" to ExportLayout.LANDSCAPE
-                ).forEach { (label, candidate) ->
-                    StudioTab(label, previewLayout == candidate) {
-                        previewLayout = candidate
-                        editorPreferences.edit().putString("previewLayout", candidate.name).apply()
-                    }
-                }
-                StudioTab("⛶ Tela cheia", false) { fullscreen = true }
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                StudioTab("Essencial", !advancedMode) {
-                    advancedMode = false
-                    editorPreferences.edit().putBoolean("advanced", false).apply()
-                }
-                StudioTab("Avançado", advancedMode) {
-                    advancedMode = true
-                    editorPreferences.edit().putBoolean("advanced", true).apply()
-                }
-                Spacer(Modifier.weight(1f))
-                Text(if (advancedMode) "EDIÇÃO PRO" else "EDIÇÃO SIMPLES",
-                    color = if (advancedMode) Accent else Secondary, fontSize = 9.sp)
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-                    .padding(bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                listOf(
-                    "◈" to "Visual", "♫" to "Beat", "✧" to "FX",
-                    "◒" to "Estética", "▤" to "Camadas", "▣" to "Projeto"
-                ).forEachIndexed { index, item ->
-                    StudioToolTab(
-                        symbol = item.first, title = item.second,
-                        selected = selectedTab == index
-                    ) { selectedTab = index }
-                }
-            }
-
-            Column(
+            Spacer(Modifier.height(6.dp))
+                        Column(
                 modifier = Modifier.fillMaxWidth().weight(if (editingFocus) 1.43f else .93f)
                     .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
                     .background(Panel)
@@ -308,7 +306,10 @@ internal fun VisualizerEditor(
                     0 -> {
                         StudioTitle("Geometria", "Escolha como a música toma forma")
                         StudioLabel("CENAS PROCEDURAIS · GPU")
-                        StudioScene.values().toList().chunked(2).forEach { pair ->
+                        StudioScene.values().filter {
+                            it == StudioScene.CLASSIC || it == StudioScene.AURA ||
+                                it == StudioScene.REFERENCE || it == settings.scene
+                        }.chunked(2).forEach { pair ->
                             Row(Modifier.fillMaxWidth().padding(bottom = 8.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 pair.forEach { scene ->
@@ -322,7 +323,8 @@ internal fun VisualizerEditor(
                                             StudioScene.AURORA_DREAM -> "Aurora Dream"
                                             StudioScene.PRISM_ORB -> "Prism Orb"
                                             StudioScene.AURA -> "Aura ♾"
-                                            StudioScene.CRIMSON -> "Crimson Flow"
+                                            StudioScene.CRIMSON -> "Crimson legado"
+                                            StudioScene.REFERENCE -> "Avee · Reference"
                                         },
                                         subtitle = when(scene) {
                                             StudioScene.CLASSIC -> "Espectro clássico"
@@ -332,7 +334,8 @@ internal fun VisualizerEditor(
                                             StudioScene.AURORA_DREAM -> "Luzes boreais"
                                             StudioScene.PRISM_ORB -> "Esfera prismática"
                                             StudioScene.AURA -> "Signature · núcleo orgânico"
-                                            StudioScene.CRIMSON -> "Avee · dois espectros e anel"
+                                            StudioScene.CRIMSON -> "Projeto legado 5.4.8"
+                                            StudioScene.REFERENCE -> "Seis anéis e curvas do .viz"
                                         },
                                         selected = settings.scene == scene,
                                         onClick = {
@@ -359,9 +362,10 @@ internal fun VisualizerEditor(
                             }
                             Hint("O espectro orgânico usa as 64 bandas do Aura. " +
                                 "Os ajustes de tamanho, camadas e cor atuam sobre a cena GPU.")
-                            if (settings.scene == StudioScene.CRIMSON) {
-                                CrimsonStudioControls(settings.crimson, advancedMode) { updated ->
-                                    onSettingsChange(settings.copy(crimson = updated.sanitized()))
+                            if (settings.scene == StudioScene.CRIMSON ||
+                                settings.scene == StudioScene.REFERENCE) {
+                                TextButton(onClick = { selectedTab = 6 }) {
+                                    Text("Editar componentes na aba Personalizar")
                                 }
                             }
                         } else {
@@ -731,10 +735,29 @@ internal fun VisualizerEditor(
                                 "adicionar efeitos e animar por keyframes.")
                         }
                     }
-                    else -> {
+                    6 -> {
+                        EternoPersonalizationPanel(
+                            settings = settings,
+                            advanced = advancedMode,
+                            onSettingsChange = onSettingsChange,
+                            onPickLogo = {
+                                crimsonLogoPicker.launch(arrayOf(
+                                    "image/png", "image/jpeg", "image/webp"
+                                ))
+                            },
+                            onImportViz = { vizPicker.launch(arrayOf("*/*")) }
+                        )
+                        if (importMessage.isNotEmpty()) {
+                            Text(importMessage, fontSize = 12.sp,
+                                color = if (importMessage.startsWith("Importação não"))
+                                    Color(0xFFFFA8A8) else Accent)
+                        }
+                    }
+                    5 -> {
                         StudioTitle("Seu projeto", "Comece com uma base. Depois faça do seu jeito.")
                         StudioLabel("SUA IDENTIDADE")
-                        if (settings.scene == StudioScene.CRIMSON) {
+                        if (settings.scene == StudioScene.CRIMSON ||
+                            settings.scene == StudioScene.REFERENCE) {
                             Hint("Crimson alterna entre o logo importado e o nome do perfil. " +
                                 "Sem imagem, o texto fica visível o tempo todo.")
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -787,7 +810,12 @@ internal fun VisualizerEditor(
                             Spacer(Modifier.height(13.dp))
                         }
                         StudioLabel("PRESETS")
-                        StudioPreset.values().forEach { preset ->
+                        StudioPreset.values().filter { preset ->
+                            preset in listOf(StudioPreset.AVEE_REFERENCE, StudioPreset.AURA,
+                                StudioPreset.MINIMAL, StudioPreset.NIGHTDRIVE,
+                                StudioPreset.PRISM_ORB) ||
+                                preset.apply().scene == settings.scene
+                        }.forEach { preset ->
                             Surface(
                                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
                                     .clickable {
@@ -878,6 +906,35 @@ internal fun VisualizerEditor(
                     }
                 }
                 Spacer(Modifier.height(18.dp))
+            }
+            NavigationBar(
+                modifier = Modifier.fillMaxWidth().height(70.dp),
+                containerColor = Color(0xFF0F1520),
+                tonalElevation = 0.dp,
+                windowInsets = WindowInsets(0,0,0,0)
+            ) {
+                listOf(
+                    Triple(0,"Criar","◈"),
+                    Triple(6,"Personalizar","✎"),
+                    Triple(1,"Áudio","♫"),
+                    Triple(4,"Camadas","▤"),
+                    Triple(5,"Projeto","▣")
+                ).forEach { (tab,name,symbol) ->
+                    NavigationBarItem(
+                        selected = selectedTab == tab,
+                        onClick = { selectedTab = tab },
+                        icon = { Text(symbol,fontSize=18.sp) },
+                        label = { Text(name,fontSize=9.sp,maxLines=1) },
+                        alwaysShowLabel = true,
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = Ink,
+                            selectedTextColor = Accent, 
+                            indicatorColor = Accent,
+                            unselectedIconColor = Secondary,
+                            unselectedTextColor = Secondary
+                        )
+                    )
+                }
             }
         }
     }

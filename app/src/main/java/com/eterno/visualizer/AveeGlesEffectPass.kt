@@ -13,8 +13,15 @@ import android.util.Log
  */
 internal class AveeGlesEffectPass {
     private var program=0
-    fun resetContext(){program=0}
-    fun release(){if(program>0)GLES30.glDeleteProgram(program);program=0}
+    private data class History(val texture:Int,val w:Int,val h:Int,var time:Float)
+    private val history=mutableMapOf<String,History>()
+    fun resetContext(){program=0;history.clear()}
+    fun release(){
+        if(program>0)GLES30.glDeleteProgram(program)
+        for(h in history.values)GLES30.glDeleteTextures(1,intArrayOf(h.texture),0)
+        history.clear()
+        program=0
+    }
     fun draw(
         node:AveeGraphNode,
         textureForComposition:(Int)->Int,
@@ -43,6 +50,14 @@ internal class AveeGlesEffectPass {
         if(input<=0)return false
         if(program==0)program=compileProgram()
         if(program<=0)return false
+        val temporalKey="${node.compositionIndex}:${node.elementIndex}"
+        // Temporal accumulation is only enabled at a bounded preview/output
+        // resolution. Above 1080p we favor determinism and GPU stability.
+        val temporal=kind==4 && !bypass && width*height<=1920*1080
+        val previous=if(temporal) history[temporalKey] else null
+        val hasHistory=previous!=null && previous.w==width &&
+            previous.h==height && timeSeconds>previous.time &&
+            timeSeconds-previous.time<=.15f
 
         // Preserve the original source parameters instead of a hardcoded effect
         // intensity. For 'Beat x y' fields use the amplitude x for an envelope.
@@ -81,6 +96,8 @@ internal class AveeGlesEffectPass {
         fun uf(key:String,value:Float)=GLES30.glUniform1f(
             GLES30.glGetUniformLocation(program,key),value)
         ui("uSource",0);ui("uMode",if(bypass) 0 else kind)
+        ui("uHistory",1)
+        uf("uHistoryMix",if(hasHistory) .32f else 0f)
         // The original v10 BlurEffect is a stack of tinted passes, not a
         // generic grayscale convolution. Non-blur effects use neutral values.
         val blur=if(kind==2 && !bypass) AveeVizBlurStyle.from(node) else null
@@ -112,9 +129,66 @@ internal class AveeGlesEffectPass {
             1f/width.coerceAtLeast(1),1f/height.coerceAtLeast(1))
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D,input)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D,
+            if(hasHistory) previous?.texture ?: 0 else 0)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP,0,4)
+        if(temporal) {
+            // Capture the finished effect FBO only AFTER sampling previous
+            // history. Sampling and writing the same GPU texture is forbidden.
+            val h=obtainHistory(temporalKey,width,height,timeSeconds)
+            if(h!=null) {
+                GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
+                GLES30.glBindTexture(GLES30.GL_TEXTURE_2D,h.texture)
+                GLES30.glCopyTexSubImage2D(GLES30.GL_TEXTURE_2D,0,
+                    0,0,0,0,width,height)
+                h.time=timeSeconds
+            }
+        }
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D,0)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glDisable(GLES30.GL_BLEND)
         return true
+
+    }
+
+    private fun obtainHistory(key:String,width:Int,height:Int,time:Float):History? {
+        history[key]?.let { existing ->
+            if(existing.w==width && existing.h==height)return existing
+            GLES30.glDeleteTextures(1,intArrayOf(existing.texture),0)
+            history.remove(key)
+        }
+        // Maximum 4 effects, capped at ~32 MiB for 1080p temporal buffers.
+        if(history.size>=4) {
+            val oldest=history.keys.first()
+            history.remove(oldest)?.let {
+                GLES30.glDeleteTextures(1,intArrayOf(it.texture),0)
+            }
+        }
+        val ids=IntArray(1)
+        GLES30.glGenTextures(1,ids,0)
+        if(ids[0]<=0)return null
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D,ids[0])
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D,
+            GLES30.GL_TEXTURE_MIN_FILTER,GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D,
+            GLES30.GL_TEXTURE_MAG_FILTER,GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D,
+            GLES30.GL_TEXTURE_WRAP_S,GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D,
+            GLES30.GL_TEXTURE_WRAP_T,GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D,0,GLES30.GL_RGBA8,
+            width,height,0,GLES30.GL_RGBA,GLES30.GL_UNSIGNED_BYTE,null)
+        if(GLES30.glGetError()!=GLES30.GL_NO_ERROR) {
+            GLES30.glDeleteTextures(1,ids,0)
+            return null
+        }
+        return History(ids[0],width,height,time).also {
+            history[key]=it
+        }
     }
     private fun compileProgram():Int {
         fun shader(type:Int,source:String):Int {
@@ -150,8 +224,10 @@ precision highp float;
 in vec2 vUv;
 out vec4 frag;
 uniform sampler2D uSource;
+uniform sampler2D uHistory;
 uniform vec2 uPixel;
 uniform float uStrength,uOpacity,uTime,uKick,uMirrorFlip,uMirrorVertical;
+uniform float uHistoryMix;
 uniform float uBlurMultiplier,uBlurShowUnder,uBlurShowOver;
 uniform vec3 uBlurSizes;
 uniform vec4 uBlurColor0,uBlurColor1,uBlurColor2;
@@ -209,6 +285,10 @@ else if(uMode==4){
   c=source(uv)*.4;
   c+=source(uv+stepPx)*.2+source(uv-stepPx)*.2;
   c+=source(uv+2.*stepPx)*.1+source(uv-2.*stepPx)*.1;
+  // A real frame history when timestamp continuity is available.
+  // The caller uses a dedicated, bounded texture and no feedback reads.
+  if(uHistoryMix>.001)
+    c=mix(c,texture(uHistory,clamp(uv,vec2(0.),vec2(1.))),uHistoryMix);
 }
 else if(uMode==5){
   vec2 dx=vec2(max(1.,uStrength*30.)*uPixel.x,0.);

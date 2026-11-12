@@ -20,4 +20,11 @@
     <string name="studio_composition_summary">%1$d composições · %2$d elementos · %3$d famílias de efeitos</string>
     <string name="studio_geometry_drops">Vértices omitidos por limite de memória: %1$d</string>
     <string name="studio_effect_failures">Falhas de efeitos GPU: %1$d</string>
+    <string name="studio_add_native_elements">Adicionar elemento</string>
+    <string name="studio_add_gpu_effects">Adicionar efeito GPU</string>
+    <string name="studio_element_text">Texto do elemento</string>
+    <string name="studio_element_pick_image">Escolher imagem da camada</string>
+    <string name="studio_element_clear_image">Remover imagem da camada</string>
+    <string name="studio_element_fov_note">Perspectiva: o modelo é editável, mas o passe GPU ainda está sendo implementado.</string>
+    <string name="studio_element_structure_note">Elemento estrutural: participa da composição sem desenhar pixels diretamente.</string>
 </resources>

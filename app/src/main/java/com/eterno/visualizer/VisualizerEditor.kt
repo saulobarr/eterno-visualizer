@@ -6,6 +6,7 @@ import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -156,6 +157,21 @@ internal fun VisualizerEditor(
         mutableStateOf(restored)
     }
     var selectedLayerKey by rememberSaveable { mutableStateOf("SPECTRUM") }
+    val elementImagePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            settings.composition.elements.firstOrNull { it.key == selectedLayerKey }
+                ?.let { element ->
+                    onSettingsChange(settings.copy(composition =
+                        settings.composition.withElement(element.copy(imageUri = uri.toString()))))
+                }
+        }
+    }
     var showExport by remember { mutableStateOf(false) }
     var showDisplayMenu by remember { mutableStateOf(false) }
     val inspectorScroll = rememberScrollState()
@@ -707,18 +723,25 @@ internal fun VisualizerEditor(
                         val keys = listOf("BACKGROUND") + project.orderedVisualKeys() + "CAMERA"
                         keys.forEachIndexed { orderIndex, key ->
                             val effect = project.effects.firstOrNull { it.key == key }
-                            val core = if (effect == null) runCatching { LayerId.valueOf(key) }.getOrNull() else null
-                            if (core != null || effect != null) {
-                                val layer = effect?.config ?: project.layer(core!!)
+                            val element = project.elements.firstOrNull { it.key == key }
+                            val core = if (effect == null && element == null)
+                                runCatching { LayerId.valueOf(key) }.getOrNull() else null
+                            if (core != null || effect != null || element != null) {
+                                val layer = element?.config ?: effect?.config ?: project.layer(core!!)
                                 CompactLayerRow(
                                     order = orderIndex + 1,
-                                    title = effect?.name ?: core!!.label,
+                                    title = element?.name ?: effect?.name ?: core!!.label,
                                     layer = layer,
                                     selected = selectedLayerKey == key,
                                     onSelect = { selectedLayerKey = key },
                                     onToggle = { visible ->
-                                        val changed = if (effect != null) project.withEffect(effect.copy(config = layer.copy(visible = visible)))
-                                            else project.withLayer(layer.copy(visible = visible))
+                                        val changed = when {
+                                            element != null -> project.withElement(
+                                                element.copy(config = layer.copy(visible = visible)))
+                                            effect != null -> project.withEffect(
+                                                effect.copy(config = layer.copy(visible = visible)))
+                                            else -> project.withLayer(layer.copy(visible = visible))
+                                        }
                                         onSettingsChange(settings.copy(composition = changed))
                                     }
                                 )
@@ -728,37 +751,89 @@ internal fun VisualizerEditor(
                             StudioLabel("INSPETOR · CAMADA SELECIONADA")
                             val key = if (keys.contains(selectedLayerKey)) selectedLayerKey else "SPECTRUM"
                             val effect = project.effects.firstOrNull { it.key == key }
-                            val core = if (effect == null) runCatching { LayerId.valueOf(key) }.getOrNull() else null
-                            if (core != null || effect != null) {
-                                val layer = effect?.config ?: project.layer(core!!)
+                            val element = project.elements.firstOrNull { it.key == key }
+                            val core = if (effect == null && element == null)
+                                runCatching { LayerId.valueOf(key) }.getOrNull() else null
+                            if (core != null || effect != null || element != null) {
+                                val layer = element?.config ?: effect?.config ?: project.layer(core!!)
                                 val order = project.orderedVisualKeys()
                                 val movable = key != "BACKGROUND" && key != "CAMERA"
                                 StudioLayerCard(
-                                    title = effect?.name ?: core!!.label,
-                                    subtitle = effect?.kind?.description ?: core!!.description,
+                                    title = element?.name ?: effect?.name ?: core!!.label,
+                                    subtitle = element?.kind?.description ?:
+                                        effect?.kind?.description ?: core!!.description,
                                     layer = layer, selected = true, advanced = true,
                                     movable = movable,
                                     canMoveDown = movable && order.indexOf(key) > 0,
                                     canMoveUp = movable && order.indexOf(key) in 0 until order.lastIndex,
-                                    removable = effect != null,
+                                    removable = effect != null || element != null,
                                     positionMs = positionMs,
                                     onSelect = {},
                                     onChange = { updated ->
-                                        val changed = if (effect != null) project.withEffect(effect.copy(config = updated))
-                                            else project.withLayer(updated)
+                                        val changed = when {
+                                            element != null -> project.withElement(
+                                                element.copy(config = updated))
+                                            effect != null -> project.withEffect(
+                                                effect.copy(config = updated))
+                                            else -> project.withLayer(updated)
+                                        }
                                         onSettingsChange(settings.copy(composition = changed))
                                     },
-                                    onMove = { delta -> onSettingsChange(settings.copy(composition = project.shift(key, delta))) },
+                                    onMove = { delta -> onSettingsChange(
+                                        settings.copy(composition = project.shift(key, delta))) },
                                     onRemove = {
-                                        onSettingsChange(settings.copy(composition = project.removeEffect(key)))
+                                        val updated = if (element != null) project.removeElement(key)
+                                            else project.removeEffect(key)
+                                        onSettingsChange(settings.copy(composition = updated))
                                         selectedLayerKey = "SPECTRUM"
                                     },
                                     onJump = onSeekTo
                                 )
+                                if (element?.kind == NativeElementKind.TEXT) {
+                                    OutlinedTextField(
+                                        value = element.content,
+                                        onValueChange = { value ->
+                                            onSettingsChange(settings.copy(composition =
+                                                project.withElement(element.copy(content = value.take(100)))))
+                                        },
+                                        label = { Text(stringResource(R.string.studio_element_text)) },
+                                        singleLine = true, modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                                if (element?.kind == NativeElementKind.IMAGE) {
+                                    OutlinedButton(
+                                        onClick = { elementImagePicker.launch(arrayOf("image/*")) }
+                                    ) {
+                                        Text(stringResource(R.string.studio_element_pick_image))
+                                    }
+                                    if (element.imageUri.isNotBlank())
+                                        TextButton(onClick = {
+                                            onSettingsChange(settings.copy(composition =
+                                                project.withElement(element.copy(imageUri = ""))))
+                                        }) { Text(stringResource(R.string.studio_element_clear_image)) }
+                                }
+                                if (element?.kind == NativeElementKind.FOV)
+                                    Hint(stringResource(R.string.studio_element_fov_note))
+                                if (element?.kind == NativeElementKind.AUDIOPROVIDER ||
+                                    element?.kind == NativeElementKind.COMPOSITION ||
+                                    element?.kind == NativeElementKind.DUMMYELEMENT)
+                                    Hint(stringResource(R.string.studio_element_structure_note))
                             }
                         }
                         if (advancedMode) {
-                            StudioLabel("ADICIONAR CAMADA")
+                            StudioLabel(stringResource(R.string.studio_add_native_elements))
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                NativeElementKind.values().forEach { kind ->
+                                    StudioTab("+ ${kind.displayName}", false) {
+                                        val updated = project.addElement(kind)
+                                        onSettingsChange(settings.copy(composition = updated))
+                                        selectedLayerKey = updated.elements.lastOrNull()?.key ?: selectedLayerKey
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            StudioLabel(stringResource(R.string.studio_add_gpu_effects))
                             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 EffectKind.values().forEach { kind ->

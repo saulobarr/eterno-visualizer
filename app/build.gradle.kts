@@ -13,16 +13,33 @@ android {
         applicationId = "com.eterno.visualizer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 14
-        versionName = "0.5.4.1-workspace-alpha"
+        versionCode = 15
+        versionName = "0.5.4.2-workspace-backup-beta"
+    }
+
+    // A stable signature must be injected by GitHub Actions Secrets.
+    // Never publish an APK signed with a runner's random debug keystore.
+    val betaKeystorePath = System.getenv("ETERNO_BETA_KEYSTORE_PATH")
+    signingConfigs {
+        if (!betaKeystorePath.isNullOrBlank()) {
+            create("betaPersistent") {
+                storeFile = file(betaKeystorePath)
+                storePassword = System.getenv("ETERNO_BETA_STORE_PASSWORD")
+                keyAlias = "eterno-beta"
+                keyPassword = System.getenv("ETERNO_BETA_STORE_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
-        // Test builds live beside the stable Eterno app, so uninstalling is never required.
+        // Separate package: preserves both the stable 5.3 and the existing 5.4.1 Alpha.
         debug {
-            applicationIdSuffix = ".alpha"
+            applicationIdSuffix = ".beta"
             versionNameSuffix = "-preview"
-            manifestPlaceholders["eternoAppLabel"] = "Eterno Studio Alpha"
+            manifestPlaceholders["eternoAppLabel"] = "Eterno Studio Beta"
+            if (signingConfigs.findByName("betaPersistent") != null) {
+                signingConfig = signingConfigs.getByName("betaPersistent")
+            }
         }
         release {
             isMinifyEnabled = false

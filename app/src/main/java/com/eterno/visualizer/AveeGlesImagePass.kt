@@ -91,9 +91,13 @@ internal class AveeGlesImagePass(private val context: Context) {
         val hsva=if(AveeVizDebugRules.neutralTint(debugMode))
             floatArrayOf(0f,0f,1f,1f)
         else AveeVizColorAnimation.blend(
-            node,kick,spectrum,AveeVizDebugRules.forceBeatColorTo(debugMode))
+            node,kick,spectrum,AveeVizDebugRules.forceBeatColorTo(debugMode),
+            timeSeconds)
         val viewAspect=width.toFloat()/max(height,1)
         val assetAspect=(texture?.width ?: width).toFloat()/max(texture?.height ?: height,1)
+        // An author-supplied zero scale suppresses the element. Clamping
+        // zero to .001 previously made hidden center images/lines appear.
+        if(s[0]<=0f || s[1]<=0f)return false
         var sx=s[0].coerceIn(.001f,15f); var sy=s[1].coerceIn(.001f,15f)
         if(kind==1 && node.propertyValue("keepAspectRatio")=="1") {
             val ratio=assetAspect/viewAspect

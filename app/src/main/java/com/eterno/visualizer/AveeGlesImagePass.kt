@@ -1,0 +1,232 @@
+package com.eterno.visualizer
+
+import android.content.Context
+import android.graphics.BitmapFactory
+import android.opengl.GLES30
+import android.opengl.GLUtils
+import android.util.Log
+import kotlin.math.max
+
+/**
+ * Real embedded image pass: original VIZ asset, v10 transform, HSVA tint,
+ * alpha/screen/add blending and a referenced composition mask.
+ * Never substitutes a generic curve for a missing asset.
+ * All functions run on the same EGL thread as the offline MP4 renderer.
+ */
+internal class AveeGlesImagePass(private val context: Context) {
+    private data class Tex(val id: Int, val width: Int, val height: Int)
+    private val images = mutableMapOf<String,Tex>()
+    private val missing = mutableSetOf<String>()
+    private var program = 0
+
+    fun resetContext() { program=0; images.clear(); missing.clear() }
+    fun release() {
+        val ids=images.values.map { it.id }.toIntArray()
+        if(ids.isNotEmpty()) GLES30.glDeleteTextures(ids.size,ids,0)
+        images.clear(); missing.clear()
+        if(program>0) GLES30.glDeleteProgram(program)
+        program=0
+    }
+
+    fun draw(
+        node: AveeGraphNode, scenePath: String, referenced: (Int)->Int,
+        width: Int, height: Int
+    ): Boolean {
+        if(!node.visible || node.type!="Image") return false
+        val src=node.propertyValue("customImage").orEmpty()
+        var texture: Tex?=null
+        val kind=when {
+            src.startsWith("local:") -> {
+                texture=load(scenePath,src.removePrefix("local:")) ?: return false
+                1
+            }
+            src.startsWith("composition:") -> {
+                val i=src.removePrefix("composition:").toIntOrNull() ?: return false
+                val id=referenced(i)
+                if(id<=0) return false
+                texture=Tex(id,width,height)
+                1
+            }
+            src=="internalres:white" -> 2
+            src=="internalres:black" -> 3
+            src=="internalres:transparent" -> 4
+            src=="internalres:vignette80" -> 5
+            src=="internalres:particle_circle_blur4" -> 6
+            else -> return false
+        }
+        val maskSrc=node.propertyValue("MaskImage").orEmpty()
+        val mask=when {
+            maskSrc.startsWith("composition:") -> maskSrc.removePrefix("composition:")
+                .toIntOrNull()?.let(referenced) ?: 0
+            maskSrc.startsWith("local:") -> load(scenePath,
+                maskSrc.removePrefix("local:"))?.id ?: 0
+            else -> 0
+        }
+        if(program==0) program=buildProgram()
+        if(program<=0) return false
+        val p=pair(node.propertyValue("position"),.5f,.5f)
+        val s=pair(node.propertyValue("scale"),1f,1f)
+        val hsva=vec4(node.propertyValue("Color"),floatArrayOf(0f,0f,1f,1f))
+        val viewAspect=width.toFloat()/max(height,1)
+        val assetAspect=(texture?.width ?: width).toFloat()/max(texture?.height ?: height,1)
+        var sx=s[0].coerceIn(.001f,15f); var sy=s[1].coerceIn(.001f,15f)
+        if(kind==1 && node.propertyValue("keepAspectRatio")=="1") {
+            val ratio=assetAspect/viewAspect
+            val cover=node.propertyValue("keepAspectRatioAndCropToFit")=="1"
+            if(cover) { if(ratio>1f) sx*=ratio else sy/=max(.001f,ratio) }
+            else { if(ratio>1f) sy/=ratio else sx*=ratio }
+        }
+        GLES30.glEnable(GLES30.GL_BLEND)
+        when(node.blendMode) {
+            "Add","AddAlpha" -> GLES30.glBlendFuncSeparate(GLES30.GL_ONE,
+                GLES30.GL_ONE,GLES30.GL_ONE,GLES30.GL_ONE)
+            "Screen" -> GLES30.glBlendFuncSeparate(GLES30.GL_ONE,
+                GLES30.GL_ONE_MINUS_SRC_COLOR,GLES30.GL_ONE,GLES30.GL_ONE_MINUS_SRC_ALPHA)
+            else -> GLES30.glBlendFuncSeparate(GLES30.GL_ONE,
+                GLES30.GL_ONE_MINUS_SRC_ALPHA,GLES30.GL_ONE,GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        }
+        GLES30.glUseProgram(program)
+        u1("uImage",0);u1("uMask",1)
+        u1("uKind",kind);u1("uHasMask",if(mask>0)1 else 0)
+        u1("uFlip",if(src.startsWith("local:"))1 else 0)
+        u2("uPosition",p[0],p[1]);u2("uScale",sx,sy)
+        u2("uDimensions",width.toFloat(),height.toFloat())
+        uf("uRotation",(node.propertyValue("rotation")?.toFloatOrNull() ?: 0f) *
+            .01745329251994f)
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(program,"uHSVA"),
+            hsva[0],hsva[1],hsva[2],hsva[3])
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D,texture?.id ?: 0)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D,mask)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP,0,4)
+        GLES30.glDisable(GLES30.GL_BLEND)
+        return true
+    }
+
+    private fun load(scenePath: String,asset: String):Tex? {
+        val key="$scenePath:$asset"
+        images[key]?.let { return it }
+        if(key in missing) return null
+        val file=AveeFullVizArchive.resolveAsset(context,scenePath,asset)
+        if(file==null) {
+            if(missing.add(key)) Log.w("EternoViz","Missing source image: $asset")
+            return null
+        }
+        val bounds=BitmapFactory.Options().apply { inJustDecodeBounds=true }
+        BitmapFactory.decodeFile(file.absolutePath,bounds)
+        if(bounds.outWidth !in 1..8192 || bounds.outHeight !in 1..8192) {
+            missing.add(key);return null
+        }
+        val opts=BitmapFactory.Options().apply {
+            inSampleSize=(max(bounds.outWidth,bounds.outHeight)/2048).coerceAtLeast(1)
+        }
+        val bitmap=BitmapFactory.decodeFile(file.absolutePath,opts) ?: run {
+            missing.add(key);return null
+        }
+        try {
+            val ids=IntArray(1); GLES30.glGenTextures(1,ids,0)
+            if(ids[0]<=0) return null
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D,ids[0])
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D,GLES30.GL_TEXTURE_MIN_FILTER,GLES30.GL_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D,GLES30.GL_TEXTURE_MAG_FILTER,GLES30.GL_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D,GLES30.GL_TEXTURE_WRAP_S,GLES30.GL_CLAMP_TO_EDGE)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D,GLES30.GL_TEXTURE_WRAP_T,GLES30.GL_CLAMP_TO_EDGE)
+            GLUtils.texImage2D(GLES30.GL_TEXTURE_2D,0,bitmap,0)
+            return Tex(ids[0],bitmap.width,bitmap.height).also { images[key]=it }
+        } finally { bitmap.recycle() }
+    }
+
+    private fun pair(raw:String?,a:Float,b:Float):FloatArray {
+        val tokens=raw.orEmpty().trim().split(Regex("\\s+"))
+        return floatArrayOf(a,b).mapIndexed { i,d ->
+            tokens.getOrNull(i)?.toFloatOrNull()?.takeIf { it.isFinite() } ?: d
+        }.toFloatArray()
+    }
+    private fun vec4(raw:String?,defaults:FloatArray):FloatArray {
+        val tokens=raw.orEmpty().trim().split(Regex("\\s+"))
+        return defaults.mapIndexed { i,d ->
+            tokens.getOrNull(i)?.toFloatOrNull()?.takeIf { it.isFinite() }
+                ?.coerceIn(0f,1f) ?: d
+        }.toFloatArray()
+    }
+    private fun u1(n:String,v:Int)=GLES30.glUniform1i(GLES30.glGetUniformLocation(program,n),v)
+    private fun uf(n:String,v:Float)=GLES30.glUniform1f(GLES30.glGetUniformLocation(program,n),v)
+    private fun u2(n:String,x:Float,y:Float)=
+        GLES30.glUniform2f(GLES30.glGetUniformLocation(program,n),x,y)
+
+    private fun buildProgram():Int {
+        fun compile(type:Int,src:String):Int {
+            val s=GLES30.glCreateShader(type)
+            GLES30.glShaderSource(s,src); GLES30.glCompileShader(s)
+            val ok=IntArray(1);GLES30.glGetShaderiv(s,GLES30.GL_COMPILE_STATUS,ok,0)
+            if(ok[0]!=0)return s
+            Log.e("EternoViz","Image shader: "+GLES30.glGetShaderInfoLog(s))
+            GLES30.glDeleteShader(s);return 0
+        }
+        val vs=compile(GLES30.GL_VERTEX_SHADER,VERT)
+        if(vs==0)return -1
+        val fs=compile(GLES30.GL_FRAGMENT_SHADER,FRAG)
+        if(fs==0){ GLES30.glDeleteShader(vs);return -1 }
+        val p=GLES30.glCreateProgram()
+        GLES30.glAttachShader(p,vs);GLES30.glAttachShader(p,fs)
+        GLES30.glLinkProgram(p); GLES30.glDeleteShader(vs);GLES30.glDeleteShader(fs)
+        val ok=IntArray(1);GLES30.glGetProgramiv(p,GLES30.GL_LINK_STATUS,ok,0)
+        if(ok[0]!=0)return p
+        Log.e("EternoViz","Image link: "+GLES30.glGetProgramInfoLog(p))
+        GLES30.glDeleteProgram(p);return -1
+    }
+    private companion object {
+        const val VERT="""#version 300 es
+precision highp float;
+out vec2 vUv;
+void main(){
+vec2 p=vec2((gl_VertexID&1)==0?-1.:1.,gl_VertexID<2?-1.:1.);
+vUv=p*.5+.5;gl_Position=vec4(p,0.,1.);
+}"""
+        const val FRAG="""#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 frag;
+uniform sampler2D uImage;
+uniform sampler2D uMask;
+uniform int uKind,uHasMask,uFlip;
+uniform vec2 uPosition,uScale,uDimensions;
+uniform float uRotation;
+uniform vec4 uHSVA;
+vec3 hsv(vec3 c){
+vec3 v=abs(fract(c.xxx+vec3(0.,2./3.,1./3.))*6.-3.);
+return c.z*mix(vec3(1.),clamp(v-1.,0.,1.),c.y);
+}
+void main(){
+vec2 p=vUv-vec2(uPosition.x,1.-uPosition.y);
+p.x*=uDimensions.x/max(uDimensions.y,1.);
+float cs=cos(uRotation),sn=sin(uRotation);
+p=mat2(cs,-sn,sn,cs)*p;
+p/=max(vec2(.001),vec2(uScale.x*uDimensions.x/max(uDimensions.y,1.),uScale.y));
+vec2 uv=p+.5;
+if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.)))){
+frag=vec4(0.);return;
+}
+vec4 src;
+if(uKind==1){
+src=texture(uImage,vec2(uv.x,uFlip==1?1.-uv.y:uv.y));
+src.rgb=min(vec3(1.),src.rgb/max(src.a,.0001));
+}else if(uKind==2)src=vec4(1.);
+else if(uKind==3)src=vec4(0.,0.,0.,1.);
+else if(uKind==4)src=vec4(0.);
+else if(uKind==5){
+float r=length((uv-.5)*2.);
+src=vec4(0.,0.,0.,smoothstep(.30,1.,r)*.8);
+}else if(uKind==6){
+float r=length((uv-.5)*2.);
+src=vec4(1.,1.,1.,exp(-r*r*6.));
+}else src=vec4(0.);
+src.rgb*=hsv(uHSVA.rgb);
+src.a*=uHSVA.a;
+if(uHasMask==1)src.a*=texture(uMask,vUv).a;
+frag=vec4(src.rgb*src.a,src.a);
+}
+"""
+    }
+}

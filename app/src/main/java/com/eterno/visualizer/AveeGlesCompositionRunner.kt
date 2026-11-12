@@ -20,6 +20,7 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
     private var lastKey=""
     private var plan: AveeRenderPlan?=null
     private var audioRouter: AveeVizAudioRouter?=null
+    private var neutralMasks:Set<Int> = emptySet()
     private val assets=AveeGlesImagePass(context)
     private val bars=AveeGlesBarsPass()
     private val effects=AveeGlesEffectPass()
@@ -38,7 +39,8 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
     val diagnostic: String get()=lastError
 
     fun resetContext() {
-        lastKey="";plan=null;audioRouter=null;live.clear();free.clear()
+        lastKey="";plan=null;audioRouter=null;neutralMasks=emptySet()
+        live.clear();free.clear()
         w=0;h=0;screenProgram=0;lastError=""
         assets.resetContext();bars.resetContext();effects.resetContext()
         particles.resetContext()
@@ -55,7 +57,7 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
         assets.release();bars.release();effects.release();particles.release()
         textPass.release()
         inspector.release()
-        lastKey="";plan=null;audioRouter=null
+        lastKey="";plan=null;audioRouter=null;neutralMasks=emptySet()
     }
 
     fun render(
@@ -73,6 +75,10 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
             }.onFailure { Log.e("EternoViz","Falha ao ler árvore importada",it) }.getOrNull()
             plan=graph?.let {
                 audioRouter=AveeVizAudioRouter(it)
+                neutralMasks=AveeVizMaskFallbacks.neutralMasks(it)
+                if(neutralMasks.isNotEmpty())
+                    Log.w("EternoViz","Album-art masks sem imagem; " +
+                        "fallback neutro limitado: $neutralMasks")
                 val root=rootCompositionIndex.coerceIn(0,it.compositions.lastIndex)
                 AveeRenderPlanner.compile(it,root)
             }
@@ -130,7 +136,8 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
                     }
                     val drawn=when(node.type) {
                         "Image" -> assets.draw(node,sourcePath,allowedSource,w,h,
-                            timeSeconds,durationSeconds,kick,spectrum,debugMode)
+                            timeSeconds,durationSeconds,kick,spectrum,debugMode,
+                            neutralMasks)
                         "Bars" -> {
                             val providerIndex=node.propertyValue("audioProviderIndex")
                                 ?.toIntOrNull() ?: 0
@@ -206,6 +213,10 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
                 val problems=buildList {
                     if(!completed)add("Desenho não finalizado: $lastError")
                     if(inspector.lastFailure.isNotBlank())add(inspector.lastFailure)
+                    if(neutralMasks.isNotEmpty())
+                        add("Máscaras de capa sem imagem original: C" +
+                            neutralMasks.joinToString(", C") { (it+1).toString() } +
+                            " (substituídas por branco neutro)")
                     if(pipeline.unresolvedReferences.isNotEmpty())
                         add("Referências inválidas: " +
                             pipeline.unresolvedReferences.take(3).joinToString())

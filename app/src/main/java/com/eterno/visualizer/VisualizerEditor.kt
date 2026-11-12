@@ -284,6 +284,7 @@ internal fun VisualizerEditor(
                                             StudioScene.TIDAL_FLOW -> "Tidal Flow"
                                             StudioScene.AURORA_DREAM -> "Aurora Dream"
                                             StudioScene.PRISM_ORB -> "Prism Orb"
+                                            StudioScene.AURA -> "Aura ♾"
                                         },
                                         subtitle = when(scene) {
                                             StudioScene.CLASSIC -> "Espectro clássico"
@@ -292,6 +293,7 @@ internal fun VisualizerEditor(
                                             StudioScene.TIDAL_FLOW -> "Água luminosa"
                                             StudioScene.AURORA_DREAM -> "Luzes boreais"
                                             StudioScene.PRISM_ORB -> "Esfera prismática"
+                                            StudioScene.AURA -> "Signature · núcleo orgânico"
                                         },
                                         selected = settings.scene == scene,
                                         onClick = {

@@ -12,7 +12,7 @@ class CrimsonFlowTest {
         assertTrue(preset.centerTextEnabled)
         assertTrue(CrimsonAveeShader.FRAGMENT.contains("uniform sampler2D uBands"))
         assertTrue(CrimsonAveeShader.FRAGMENT.contains("uKickAge"))
-        assertTrue(CrimsonAveeShader.FRAGMENT.contains("outerBar"))
+        assertTrue(CrimsonAveeShader.FRAGMENT.contains("sideBars"))
     }
 
     @Test fun originalAuraPresetRemainsUnchanged() {

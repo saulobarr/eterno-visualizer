@@ -420,7 +420,7 @@ internal class EternoGpuRenderer(
                     s.referenceScenePath, s.referenceSceneEditsPath,
                     if (scene != null) scene!!.w else width,
                     if (scene != null) scene!!.h else height,
-                    spectrumFrame, engine.beat) ?: false
+                    spectrumFrame, engine.beat, engine.time) ?: false
                 if (!drawn) {
                     // Do not silently replace unavailable .viz components with Aura.
                     GLES30.glClearColor(.008f,.003f,.007f,1f)

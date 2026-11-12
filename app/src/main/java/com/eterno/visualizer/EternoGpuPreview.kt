@@ -490,6 +490,10 @@ internal class EternoGpuRenderer(
         uniform1f(auraProgram, "uFluid", s.fluidStrength)
         uniform1f(auraProgram, "uGlow", s.glowStrength)
         uniform1f(auraProgram, "uRingOpacity", if (spectrum.visible) spectrum.opacity else 0f)
+        // Defaults 0.39 and 0.34 produce exactly the original Aura geometry.
+        uniform1f(auraProgram, "uRadiusScale", (s.radius / .39f * spectrum.scale).coerceIn(.3f, 2.5f))
+        uniform2f(auraProgram, "uPosition", spectrum.x, spectrum.y)
+        uniform1f(auraProgram, "uThickness", (s.thickness / .34f).coerceIn(.4f, 3f))
         uniform1f(auraProgram, "uLayerOpacity", background.opacity)
         uniform3f(auraProgram, "uColor0", palette.top.red, palette.top.green, palette.top.blue)
         uniform3f(auraProgram, "uColor1", palette.middle.red, palette.middle.green, palette.middle.blue)

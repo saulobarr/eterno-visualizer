@@ -95,7 +95,7 @@ internal object EternoExportEngine {
             var videoDone = false
             var framesEmitted = 0L
             val emptyFlow = MutableStateFlow(List(64) { 0f })
-            val renderer = EternoGpuRenderer(emptyFlow, beatSync)
+            val renderer = EternoGpuRenderer(emptyFlow, beatSync, context.applicationContext)
             renderer.settings = settings.copy(
                 gpuPreviewEnabled = true, beatSyncEnabled = true,
                 showPerformanceHud = false, quality = RenderQuality.HIGH

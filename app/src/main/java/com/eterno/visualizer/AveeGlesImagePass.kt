@@ -114,6 +114,7 @@ internal class AveeGlesImagePass(private val context: Context) {
         u1("uImage",0);u1("uMask",1)
         u1("uKind",kind);u1("uMaskKind",maskKind)
         u1("uMaskMode",maskMode)
+        u1("uShapeCircle",if(node.propertyValue("Shape")=="Circle")1 else 0)
         u1("uFlip",if(src.startsWith("local:"))1 else 0)
         u2("uPosition",p[0],p[1]);u2("uScale",sx,sy)
         u2("uDimensions",width.toFloat(),height.toFloat())
@@ -216,7 +217,7 @@ in vec2 vUv;
 out vec4 frag;
 uniform sampler2D uImage;
 uniform sampler2D uMask;
-uniform int uKind,uMaskKind,uMaskMode,uFlip;
+uniform int uKind,uMaskKind,uMaskMode,uFlip,uShapeCircle;
 uniform vec2 uPosition,uScale,uDimensions;
 uniform float uRotation;
 uniform vec4 uHSVA;
@@ -233,6 +234,11 @@ float cs=cos(uRotation),sn=sin(uRotation);
 p=mat2(cs,-sn,sn,cs)*p;
 p/=max(vec2(.001),vec2(uScale.x*uDimensions.x/max(uDimensions.y,1.),uScale.y));
 vec2 uv=p+.5;
+// Circle is a real Image Shape in the imported Avee scene, not an icon.
+// Without shape clipping the black center layer obscures a square area.
+if(uShapeCircle==1 && dot(uv-.5,uv-.5)>.25){
+  frag=vec4(0.);return;
+}
 if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.)))){
 frag=vec4(0.);return;
 }

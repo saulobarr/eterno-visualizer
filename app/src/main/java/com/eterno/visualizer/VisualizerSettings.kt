@@ -45,6 +45,10 @@ data class VisualizerSettings(
     val beatSyncStrictness: Float = .70f,
     val centerText: String = "ETERNO",
     val centerTextEnabled: Boolean = true,
+    // Optional image stays as a persisted document URI: no hidden asset copies.
+    val centerLogoUri: String = "",
+    val logoPeriodSeconds: Float = 6f,
+    val showTimecode: Boolean = true,
     val composition: CompositionProject = CompositionProject(),
     val exportSize: ExportSize = ExportSize.PORTRAIT_1080,
     val exportFps: Int = 30
@@ -57,7 +61,7 @@ enum class ShakeMode(val label: String, val subtitle: String) {
 }
 
 enum class StudioScene {
-    CLASSIC, CHROME_PULSE, FLAME_REACTOR, TIDAL_FLOW, AURORA_DREAM, PRISM_ORB, AURA
+    CLASSIC, CHROME_PULSE, FLAME_REACTOR, TIDAL_FLOW, AURORA_DREAM, PRISM_ORB, AURA, CRIMSON
 }
 
 enum class SpectrumStyle(val label: String, val subtitle: String) {
@@ -102,7 +106,8 @@ enum class StudioPreset(val label: String, val subtitle: String) {
     TIDAL_FLOW("Tidal Flow", "Água luminosa e ondas orgânicas"),
     AURORA_DREAM("Aurora Dream", "Faixas boreais, estrelas e movimento suave"),
     PRISM_ORB("Prism Orb", "Núcleo iridescente e reflexos cromáticos"),
-    AURA("Aura · Signature", "Núcleo vivo, anel orgânico e ecos do kick");
+    AURA("Aura · Signature", "Núcleo vivo, anel orgânico e ecos do kick"),
+    CRIMSON("Crimson · Avee Flow", "Dois espectros externos, anel e identidade alternada");
 
     /**
      * A template is a whole coherent composition, not a background swapped behind
@@ -127,6 +132,7 @@ enum class StudioPreset(val label: String, val subtitle: String) {
                 .withLayer(clean.layer(LayerId.PARTICLES).copy(opacity = .42f))
             PRISM_ORB -> subduedSpectrum(noTitle(clean), .18f)
             AURA -> noTitle(clean).withLayer(clean.layer(LayerId.PARTICLES).copy(visible = false))
+            CRIMSON -> clean.withLayer(clean.layer(LayerId.PARTICLES).copy(visible = false))
         }
         return fresh.copy(
             quality = current.quality,
@@ -136,8 +142,8 @@ enum class StudioPreset(val label: String, val subtitle: String) {
             beatSyncOffsetMs = current.beatSyncOffsetMs,
             beatSyncImpact = current.beatSyncImpact,
             spectrumPunch = current.spectrumPunch,
-            centerText = current.centerText,
-            centerTextEnabled = this == NIGHTDRIVE || this == IMPACT || this == SILK,
+            centerText = if (this == CRIMSON) fresh.centerText else current.centerText,
+            centerTextEnabled = this == NIGHTDRIVE || this == IMPACT || this == SILK || this == CRIMSON,
             composition = composition,
             exportSize = current.exportSize,
             exportFps = current.exportFps
@@ -225,6 +231,20 @@ enum class StudioPreset(val label: String, val subtitle: String) {
             zoomStrength = .23f, flashStrength = 0f,
             particlesEnabled = false, showPerformanceHud = false,
             centerTextEnabled = false
+        )
+        CRIMSON -> VisualizerSettings(
+            scene = StudioScene.CRIMSON, gpuPreviewEnabled = true,
+            colorMode = StudioColorMode.GRADIENT,
+            customColorTop = "#FFE6E6", customColorMiddle = "#FF384B",
+            customColorBottom = "#680C19",
+            style = SpectrumStyle.WAVE, radius = .39f, thickness = .38f,
+            barCount = 64, fluidStrength = .74f, sceneSpeed = .95f,
+            glowStrength = .73f, bassStrength = .72f,
+            beatSyncImpact = 1.15f, spectrumPunch = 1.0f,
+            shakeStrength = .15f, shakeMode = ShakeMode.IMPACT,
+            particlesEnabled = false, showPerformanceHud = false,
+            centerText = "SAULO SONGS", centerTextEnabled = true,
+            logoPeriodSeconds = 6f, showTimecode = true
         )
         MINIMAL -> VisualizerSettings(
             barCount = 64, style = SpectrumStyle.RING,

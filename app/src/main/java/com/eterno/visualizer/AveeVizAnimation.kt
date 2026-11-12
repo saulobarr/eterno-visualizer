@@ -33,6 +33,32 @@ internal object AveeVizAnimation {
         )
     }
 
+    /**
+     * In Avee projects the base scale is sometimes deliberately zero:
+     * e.g. the user's C6 visualizer layer has scale=(0,1) but
+     * measureScale=TrackPosition with A=7. Ignoring measureScale collapses
+     * the main audio geometry into a ~1px strip for the whole track.
+     *
+     * This normalized TrackPosition mapping is provisional until matched
+     * frame-by-frame against Avee; it must never rewrite the source JSON.
+     */
+    fun scale(
+        node: AveeGraphNode, timeSeconds: Float, durationSeconds: Float
+    ): FloatArray {
+        val base = pair(node.propertyValue("scale"), 1f, 1f)
+        val measure = node.rawProperty("measureScale") ?: return base
+        if (measure.optJSONObject("measureWhat")?.optString("v") != "TrackPosition")
+            return base
+        val progress = playbackProgress(timeSeconds, durationSeconds)
+        val x = measure.optJSONObject("A")?.optDouble("v", 0.0)?.toFloat() ?: 0f
+        val y = measure.optJSONObject("B")?.optDouble("v", 0.0)?.toFloat() ?: 0f
+        if (!x.isFinite() || !y.isFinite()) return base
+        return floatArrayOf(
+            (base[0] + x.coerceIn(-100f, 100f) * progress).coerceIn(-50f, 50f),
+            (base[1] + y.coerceIn(-100f, 100f) * progress).coerceIn(-50f, 50f)
+        )
+    }
+
     fun pair(raw: String?, a: Float, b: Float): FloatArray {
         val tokens = raw.orEmpty().trim().split(Regex("\\s+"))
         return floatArrayOf(

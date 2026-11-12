@@ -93,7 +93,7 @@ internal object VisualizerProjectStore {
         })
     }
 
-    fun save(context: Context, s: VisualizerSettings): Boolean = runCatching {
+    fun serialize(s: VisualizerSettings): String {
         val json = JSONObject().apply {
             put("version", 3)
             put("barCount", s.barCount)
@@ -153,14 +153,19 @@ internal object VisualizerProjectStore {
                 s.composition.orderedVisualKeys().forEach { key -> put(key) }
             })
         }
+        return json.toString()
+    }
+
+    // Keep the legacy active visual key for upgrades from 5.3.
+    fun save(context: Context, s: VisualizerSettings): Boolean = runCatching {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString(KEY, json.toString()).commit()
+            .edit().putString(KEY, serialize(s)).commit()
     }.getOrDefault(false)
 
-    fun load(context: Context): VisualizerSettings {
-        val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY, null) ?: return VisualizerSettings()
-        return runCatching {
+    fun hasLegacyVisual(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).contains(KEY)
+
+    fun deserialize(saved: String): VisualizerSettings = runCatching {
             val json = JSONObject(saved)
             val d = VisualizerSettings()
             fun number(name: String, fallback: Float): Float = json.optDouble(name, fallback.toDouble()).toFloat()
@@ -206,7 +211,9 @@ internal object VisualizerProjectStore {
                     .getOrDefault(d.exportSize),
                 exportFps = json.optInt("exportFps", d.exportFps).let { if (it in listOf(24,30,60)) it else 30 },
                 composition = readComposition(json)
-            )
-        }.getOrElse { VisualizerSettings() }
-    }
+            )    }.getOrElse { VisualizerSettings() }
+
+    fun load(context: Context): VisualizerSettings =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY, null)?.let(::deserialize) ?: VisualizerSettings()
 }

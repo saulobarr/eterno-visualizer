@@ -97,6 +97,44 @@ enum class StudioPreset(val label: String, val subtitle: String) {
     AURORA_DREAM("Aurora Dream", "Faixas boreais, estrelas e movimento suave"),
     PRISM_ORB("Prism Orb", "Núcleo iridescente e reflexos cromáticos");
 
+    /**
+     * A template is a whole coherent composition, not a background swapped behind
+     * the previous template's bars, title and custom effects. Saved projects are
+     * untouched until the user explicitly applies a template.
+     */
+    fun curatedFor(current: VisualizerSettings): VisualizerSettings {
+        val fresh = apply()
+        val clean = CompositionProject()
+        fun noTitle(project: CompositionProject) = project.withLayer(
+            project.layer(LayerId.TITLE).copy(visible = false))
+        fun subduedSpectrum(project: CompositionProject, opacity: Float) = project.withLayer(
+            project.layer(LayerId.SPECTRUM).copy(opacity = opacity,
+                audioRoute = AudioRoute.KICK, reactivity = .55f))
+        val composition = when (this) {
+            NIGHTDRIVE, IMPACT, SILK -> clean // preserve the familiar original looks
+            MINIMAL -> noTitle(clean).withLayer(clean.layer(LayerId.PARTICLES).copy(visible = false))
+            CHROME_PULSE -> noTitle(clean).withLayer(clean.layer(LayerId.PARTICLES).copy(opacity = .45f))
+            FLAME_REACTOR -> noTitle(clean).withLayer(clean.layer(LayerId.SPECTRUM).copy(visible = false))
+            TIDAL_FLOW -> subduedSpectrum(noTitle(clean), .28f)
+            AURORA_DREAM -> subduedSpectrum(noTitle(clean), .22f)
+                .withLayer(clean.layer(LayerId.PARTICLES).copy(opacity = .42f))
+            PRISM_ORB -> subduedSpectrum(noTitle(clean), .18f)
+        }
+        return fresh.copy(
+            quality = current.quality,
+            beatSyncEnabled = current.beatSyncEnabled,
+            beatSyncSensitivity = current.beatSyncSensitivity,
+            beatSyncStrictness = current.beatSyncStrictness,
+            beatSyncOffsetMs = current.beatSyncOffsetMs,
+            beatSyncImpact = current.beatSyncImpact,
+            centerText = current.centerText,
+            centerTextEnabled = this == NIGHTDRIVE || this == IMPACT || this == SILK,
+            composition = composition,
+            exportSize = current.exportSize,
+            exportFps = current.exportFps
+        )
+    }
+
     fun apply(): VisualizerSettings = when (this) {
         NIGHTDRIVE -> VisualizerSettings()
         IMPACT -> VisualizerSettings(

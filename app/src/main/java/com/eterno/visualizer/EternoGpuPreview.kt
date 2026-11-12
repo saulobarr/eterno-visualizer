@@ -112,8 +112,13 @@ internal class EternoGpuRenderer(
 ) : GLSurfaceView.Renderer {
     private val beatFrame = BeatSyncFrame()
     private val spectrumFrame = FloatArray(64)
+    private val spectrumHistory20 = FloatArray(64)
+    private val spectrumHistory45 = FloatArray(64)
     private val spectrumList: List<Float> = spectrumFrame.asList()
     @Volatile var settings: VisualizerSettings = VisualizerSettings()
+    /** EGL/export host may request an exact media timestamp; null resumes live preview. */
+    @Volatile var fixedMediaTimeUs: Long? = null
+
     val stats = MutableStateFlow(EternoRenderStats())
     private val engine = SpectrumEngine()
     private val geometry = GpuGeometry()
@@ -190,13 +195,25 @@ internal class EternoGpuRenderer(
         val dt = if (lastFrameNs == 0L) 1f / 30f
             else ((started - lastFrameNs) / 1_000_000_000f).coerceIn(0.001f, 0.05f)
         lastFrameNs = started
-        val offlineReady = s.beatSyncEnabled && beatSync.sample(
-            s.beatSyncSensitivity, s.beatSyncOffsetMs, beatFrame, s.beatSyncStrictness)
+        // Both live preview and the future EGL encoder use media-time FFT and effects.
+        // fixedMediaTimeUs is the hook for an offscreen host to render any frame order.
+        val requestedUs = fixedMediaTimeUs
+        val offlineReady = s.beatSyncEnabled && if (requestedUs != null) {
+            beatSync.sampleAt(requestedUs, s.beatSyncSensitivity, s.beatSyncOffsetMs,
+                beatFrame, s.beatSyncStrictness)
+        } else {
+            beatSync.sample(s.beatSyncSensitivity, s.beatSyncOffsetMs,
+                beatFrame, s.beatSyncStrictness)
+        }
         if (offlineReady) {
             beatSync.sampleSpectrum(beatFrame.mediaTimeUs, spectrumFrame)
-            engine.update(spectrumList, s, dt)
+            beatSync.sampleSpectrum((beatFrame.mediaTimeUs - 20_000L).coerceAtLeast(0L), spectrumHistory20)
+            beatSync.sampleSpectrum((beatFrame.mediaTimeUs - 45_000L).coerceAtLeast(0L), spectrumHistory45)
+            SpectrumTimeEnvelope.blend(spectrumFrame, spectrumHistory20, spectrumHistory45)
+            engine.updateFromTimeline(spectrumList, s, beatFrame.mediaTimeUs)
             engine.applyBeatSync(beatFrame, s.beatSyncImpact)
         } else {
+            // Legacy Visualizer is a nondeterministic compatibility fallback only.
             engine.update(levelsFlow.value, s, dt)
         }
         mediaTimeMs = if (offlineReady) beatFrame.mediaTimeUs / 1000L else (engine.time * 1000f).toLong()

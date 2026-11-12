@@ -39,8 +39,17 @@ internal class ExportAudioSampler(
     private val strictness: Float = .70f,
     private val offsetMs: Int = 0
 ) {
+    /** Export host gets the exact same spectrum as the preview at a requested media time. */
+    private val deterministic = DeterministicRenderSampler(timeline)
+
+    fun sampleFrame(plan: ExportPlan, frameIndex: Long,
+                    out: BeatSyncFrame, spectrum: FloatArray) {
+        deterministic.sampleExport(plan, frameIndex,
+            sensitivity, strictness, offsetMs, out, spectrum)
+    }
+
     fun sampleFrame(plan: ExportPlan, frameIndex: Long, out: BeatSyncFrame) {
-        val songTimeUs = (plan.timeUs(frameIndex) - offsetMs * 1000L).coerceAtLeast(0L)
+        val songTimeUs = MusicTimebase.adjustedUs(plan.timeUs(frameIndex), offsetMs)
         out.mediaTimeUs = songTimeUs
         timeline.sample(songTimeUs, sensitivity, out, strictness)
     }

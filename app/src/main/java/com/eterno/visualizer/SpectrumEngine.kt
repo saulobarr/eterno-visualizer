@@ -42,6 +42,35 @@ internal class SpectrumEngine {
         kickConfidence = frame.confidence
     }
 
+    /**
+     * Offline deterministic path. No previous-frame interpolation or accumulated dt:
+     * (media time, FFT, settings) always produces the same spectrum and shader time.
+     * The legacy update() below remains the fallback for live session FFT.
+     */
+    fun updateFromTimeline(levels: List<Float>, settings: VisualizerSettings, mediaTimeUs: Long) {
+        time = mediaTimeUs.coerceAtLeast(0L) / 1_000_000f
+        val n = renderBarCount(settings)
+        val gain = settings.sensitivity.coerceIn(.25f, 2.5f)
+        val floor = settings.floorLevel.coerceIn(0f, 1f) * .12f
+        for (i in 0 until n) {
+            var value = 0f
+            if (levels.size > 1) {
+                val fraction = i.toFloat() * (levels.size - 1) / max(1, n - 1)
+                val index = fraction.toInt().coerceIn(0, levels.size - 1)
+                val next = min(index + 1, levels.size - 1)
+                val blend = fraction - index
+                value = levels[index] * (1f - blend) + levels[next] * blend
+            } else if (levels.isNotEmpty()) {
+                value = levels[0]
+            }
+            amplitudes[i] = (value * gain + floor).coerceIn(0f, 1f)
+        }
+        kickAgeMs = -1f
+        kickConfidence = 0f
+        bass = 0f
+        beat = 0f
+    }
+
     fun update(levels: List<Float>, settings: VisualizerSettings, seconds: Float) {
         val dt = seconds.coerceIn(0.001f, 0.05f)
         time += dt

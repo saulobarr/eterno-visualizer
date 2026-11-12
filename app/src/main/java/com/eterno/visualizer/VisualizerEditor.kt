@@ -52,6 +52,9 @@ internal fun VisualizerEditor(
     var fullscreen by remember { mutableStateOf(false) }
     var savedMessage by remember { mutableStateOf("") }
     var advancedMode by remember { mutableStateOf(false) }
+    // Focus is adjustable without removing any tools or forcing fullscreen mode.
+    var editingFocus by remember { mutableStateOf(false) }
+    var portraitPreview by remember { mutableStateOf(true) }
     var selectedLayerKey by remember { mutableStateOf("SPECTRUM") }
 
     if (fullscreen) {
@@ -78,7 +81,7 @@ internal fun VisualizerEditor(
             modifier = Modifier.fillMaxSize().background(Ink).padding(horizontal = 16.dp)
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().height(62.dp),
+                modifier = Modifier.fillMaxWidth().height(48.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -91,17 +94,20 @@ internal fun VisualizerEditor(
                     Text("S T U D I O", fontSize = 9.sp, letterSpacing = 2.2.sp,
                         color = Accent)
                 }
-                Text("05.3 / EDITOR II", fontSize = 10.sp, color = Secondary,
+                Text("05.3 / STUDIO III", fontSize = 10.sp, color = Secondary,
                     fontWeight = FontWeight.SemiBold)
             }
 
             BoxWithConstraints(
-                modifier = Modifier.fillMaxWidth().weight(0.92f),
+                modifier = Modifier.fillMaxWidth().weight(if (editingFocus) .55f else 1.22f),
                 contentAlignment = Alignment.Center
             ) {
-                val previewSide = maxWidth.coerceAtMost(maxHeight)
+                // Match the actual vertical export canvas rather than squeezing it into 1:1.
+                val ratio = if (portraitPreview) 9f / 16f else 1f
+                val previewWidth = maxWidth.coerceAtMost(maxHeight * ratio)
+                val previewHeight = previewWidth / ratio
                 Box(
-                    modifier = Modifier.size(previewSide)
+                    modifier = Modifier.width(previewWidth).height(previewHeight)
                         .clip(RoundedCornerShape(20.dp))
                         .background(Panel)
                 ) {
@@ -137,7 +143,7 @@ internal fun VisualizerEditor(
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(Modifier.size(7.dp).background(Color(0xFF80DEAA), RoundedCornerShape(5.dp)))
@@ -149,9 +155,21 @@ internal fun VisualizerEditor(
                 Text("EDITANDO", fontSize = 9.sp, color = Accent, letterSpacing = 1.sp)
             }
 
+            Row(Modifier.fillMaxWidth().padding(bottom = 5.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                StudioTab(if (editingFocus) "◧ Prévia ampla" else "▤ Foco na edição", editingFocus) {
+                    editingFocus = !editingFocus
+                }
+                StudioTab(if (portraitPreview) "9:16" else "1:1", portraitPreview) {
+                    portraitPreview = !portraitPreview
+                }
+                Spacer(Modifier.weight(1f))
+                Text("VISUAL FIRST", color = Secondary, fontSize = 9.sp)
+            }
             Row(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 StudioTab("Essencial", !advancedMode) { advancedMode = false }
@@ -162,7 +180,7 @@ internal fun VisualizerEditor(
             }
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-                    .padding(bottom = 10.dp),
+                    .padding(bottom = 7.dp),
                 horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 listOf("Forma", "Dinâmica", "FX", "Cores", "Camadas", "Projeto")
@@ -172,11 +190,11 @@ internal fun VisualizerEditor(
             }
 
             Column(
-                modifier = Modifier.fillMaxWidth().weight(1.05f)
+                modifier = Modifier.fillMaxWidth().weight(if (editingFocus) 1.50f else .93f)
                     .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
                     .background(Panel)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 16.dp)
+                    .padding(horizontal = 14.dp, vertical = 14.dp)
             ) {
                 when (selectedTab) {
                     0 -> {
@@ -205,8 +223,16 @@ internal fun VisualizerEditor(
                                             StudioScene.PRISM_ORB -> "Esfera prismática"
                                         },
                                         selected = settings.scene == scene,
-                                        onClick = { onSettingsChange(settings.copy(scene = scene,
-                                            gpuPreviewEnabled = if(scene != StudioScene.CLASSIC) true else settings.gpuPreviewEnabled)) }
+                                        onClick = {
+                                            if (scene == StudioScene.CLASSIC) {
+                                                onSettingsChange(StudioPreset.NIGHTDRIVE.curatedFor(settings))
+                                            } else {
+                                                val preset = StudioPreset.values().firstOrNull {
+                                                    it.apply().scene == scene
+                                                }
+                                                if (preset != null) onSettingsChange(preset.curatedFor(settings))
+                                            }
+                                        }
                                     )
                                 }
                                 if (pair.size == 1) Spacer(Modifier.weight(1f))
@@ -275,7 +301,7 @@ internal fun VisualizerEditor(
                         StudioLabel("BEATSYNC 5.1 ALPHA")
                         StudioSwitch(
                             "Kick independente (PCM)",
-                            "Se a análise estiver pronta, o kick controla os impactos e o bass alimenta os movimentos contínuos. Se indisponível, volta ao motor 5.0.",
+                            "Impactos vêm dos eventos PCM; se indisponível, usa o analisador antigo.",
                             settings.beatSyncEnabled
                         ) { onSettingsChange(settings.copy(beatSyncEnabled = it)) }
                         Text(
@@ -419,7 +445,7 @@ internal fun VisualizerEditor(
                         }
                     }
                     4 -> {
-                        StudioTitle("Composition Engine 5.3", "Ordem, transformações e keyframes por tempo musical")
+                        StudioTitle("Camadas", "Selecione acima; edite somente a camada escolhida")
                         if (!settings.gpuPreviewEnabled) {
                             Hint("Ative o motor GPU em Projeto para visualizar camadas e efeitos adicionais.")
                         }
@@ -440,31 +466,54 @@ internal fun VisualizerEditor(
                         StudioLabel("COMPOSIÇÃO · DE BAIXO PARA CIMA")
                         val project = settings.composition
                         val keys = listOf("BACKGROUND") + project.orderedVisualKeys() + "CAMERA"
-                        keys.forEach { key ->
+                        keys.forEachIndexed { orderIndex, key ->
                             val effect = project.effects.firstOrNull { it.key == key }
                             val core = if (effect == null) runCatching { LayerId.valueOf(key) }.getOrNull() else null
                             if (core != null || effect != null) {
                                 val layer = effect?.config ?: project.layer(core!!)
-                                val title = effect?.name ?: core!!.label
-                                val subtitle = effect?.kind?.description ?: core!!.description
-                                val isMovable = key != "BACKGROUND" && key != "CAMERA"
+                                CompactLayerRow(
+                                    order = orderIndex + 1,
+                                    title = effect?.name ?: core!!.label,
+                                    layer = layer,
+                                    selected = selectedLayerKey == key,
+                                    onSelect = { selectedLayerKey = key },
+                                    onToggle = { visible ->
+                                        val changed = if (effect != null) project.withEffect(effect.copy(config = layer.copy(visible = visible)))
+                                            else project.withLayer(layer.copy(visible = visible))
+                                        onSettingsChange(settings.copy(composition = changed))
+                                    }
+                                )
+                            }
+                        }
+                        if (advancedMode) {
+                            StudioLabel("INSPETOR · CAMADA SELECIONADA")
+                            val key = if (keys.contains(selectedLayerKey)) selectedLayerKey else "SPECTRUM"
+                            val effect = project.effects.firstOrNull { it.key == key }
+                            val core = if (effect == null) runCatching { LayerId.valueOf(key) }.getOrNull() else null
+                            if (core != null || effect != null) {
+                                val layer = effect?.config ?: project.layer(core!!)
                                 val order = project.orderedVisualKeys()
+                                val movable = key != "BACKGROUND" && key != "CAMERA"
                                 StudioLayerCard(
-                                    title = title, subtitle = subtitle, layer = layer,
-                                    selected = key == selectedLayerKey, advanced = advancedMode,
-                                    movable = isMovable,
-                                    canMoveDown = isMovable && order.indexOf(key) > 0,
-                                    canMoveUp = isMovable && order.indexOf(key) < order.lastIndex,
+                                    title = effect?.name ?: core!!.label,
+                                    subtitle = effect?.kind?.description ?: core!!.description,
+                                    layer = layer, selected = true, advanced = true,
+                                    movable = movable,
+                                    canMoveDown = movable && order.indexOf(key) > 0,
+                                    canMoveUp = movable && order.indexOf(key) in 0 until order.lastIndex,
                                     removable = effect != null,
                                     positionMs = positionMs,
-                                    onSelect = { selectedLayerKey = key },
+                                    onSelect = {},
                                     onChange = { updated ->
                                         val changed = if (effect != null) project.withEffect(effect.copy(config = updated))
                                             else project.withLayer(updated)
                                         onSettingsChange(settings.copy(composition = changed))
                                     },
-                                    onMove = { delta -> onSettingsChange(settings.copy(composition = project.shift(key,delta))) },
-                                    onRemove = { onSettingsChange(settings.copy(composition = project.removeEffect(key))) },
+                                    onMove = { delta -> onSettingsChange(settings.copy(composition = project.shift(key, delta))) },
+                                    onRemove = {
+                                        onSettingsChange(settings.copy(composition = project.removeEffect(key)))
+                                        selectedLayerKey = "SPECTRUM"
+                                    },
                                     onJump = onSeekTo
                                 )
                             }
@@ -492,8 +541,11 @@ internal fun VisualizerEditor(
                         StudioTitle("Seu projeto", "Comece com uma base. Depois faça do seu jeito.")
                         StudioLabel("SUA IDENTIDADE")
                         StudioSwitch("Texto no centro", "Personalize o título dos templates GPU.",
-                            settings.centerTextEnabled) {
-                            onSettingsChange(settings.copy(centerTextEnabled = it))
+                            settings.centerTextEnabled) { enabled ->
+                            // A newly enabled title must actually appear even when the template hid it.
+                            val comp = settings.composition
+                            onSettingsChange(settings.copy(centerTextEnabled = enabled,
+                                composition = comp.withLayer(comp.layer(LayerId.TITLE).copy(visible = enabled))))
                         }
                         if (settings.centerTextEnabled) {
                             OutlinedTextField(
@@ -515,19 +567,10 @@ internal fun VisualizerEditor(
                         StudioPreset.values().forEach { preset ->
                             Surface(
                                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
-                                    .clickable { onSettingsChange(preset.apply().copy(
-                                        gpuPreviewEnabled = if (preset.apply().scene != StudioScene.CLASSIC) true else settings.gpuPreviewEnabled,
-                                        showPerformanceHud = if (preset.apply().scene != StudioScene.CLASSIC) false else settings.showPerformanceHud,
-                                        quality = settings.quality,
-                                        beatSyncEnabled = settings.beatSyncEnabled,
-                                        beatSyncImpact = if (preset == StudioPreset.CHROME_PULSE) 1.35f else settings.beatSyncImpact,
-                                        beatSyncOffsetMs = settings.beatSyncOffsetMs,
-                                        beatSyncSensitivity = settings.beatSyncSensitivity,
-                                        beatSyncStrictness = settings.beatSyncStrictness,
-                                        centerText = settings.centerText,
-                                        centerTextEnabled = settings.centerTextEnabled,
-                                        composition = settings.composition
-                                    )) },
+                                    .clickable {
+                                        onSettingsChange(preset.curatedFor(settings))
+                                        selectedLayerKey = "SPECTRUM"
+                                    },
                                 shape = RoundedCornerShape(12.dp),
                                 color = Color(0xFF1B2330), border = BorderStroke(1.dp, Line)
                             ) {
@@ -608,7 +651,7 @@ internal fun VisualizerEditor(
                                 color = Accent, fontSize = 11.sp)
                         }
                         StudioLabel("EXPORT FOUNDATION · 5.3")
-                        Hint("Configuração do próximo motor de exportação. Ainda não gera MP4 — estamos preparando o relógio de quadros e o pipeline de renderização determinística.")
+                        Hint("Prévia e plano de exportação utilizam os mesmos timestamps de mídia e dados BeatSync offline. Ainda não gera MP4.")
                         if (advancedMode) {
                             ExportSize.values().forEach { size ->
                                 StudioSwitch(size.label, "${size.width} × ${size.height}",
@@ -628,11 +671,38 @@ internal fun VisualizerEditor(
                         Text("${plan.size.width} × ${plan.size.height} • ${plan.fps} FPS • ${plan.frameCount} quadros previstos",
                             color = Accent, fontSize = 11.sp,
                             modifier = Modifier.padding(top = 8.dp))
-                        Hint("5.3 etapa 1: sistema de camadas e áudio individual. MP4, keyframes, assets externos e importação .viz ainda não estão disponíveis.")
+                        Hint("Etapa 3: prévia e futura exportação compartilham o relógio musical quando a análise PCM está pronta. MP4 ainda não está disponível.")
                     }
                 }
                 Spacer(Modifier.height(18.dp))
             }
+        }
+    }
+}
+
+@Composable
+private fun CompactLayerRow(
+    order: Int, title: String, layer: LayerConfig, selected: Boolean,
+    onSelect: () -> Unit, onToggle: (Boolean) -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 5.dp),
+        shape = RoundedCornerShape(10.dp),
+        color = if (selected) Color(0xFF272341) else Color(0xFF19212E),
+        border = BorderStroke(1.dp, if (selected) Accent else Line)
+    ) {
+        Row(Modifier.fillMaxWidth().height(48.dp).padding(start = 12.dp, end = 7.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text("${order.toString().padStart(2, '0')}", color = Secondary, fontSize = 10.sp)
+            Spacer(Modifier.width(12.dp))
+            Text(title, modifier = Modifier.weight(1f).clickable(onClick = onSelect),
+                color = if (selected) Accent else TextColor, fontSize = 13.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+            Text(if (selected) "EDITANDO" else "Selecionar",
+                color = Secondary, fontSize = 9.sp,
+                modifier = Modifier.clickable(onClick = onSelect).padding(horizontal = 5.dp))
+            Switch(checked = layer.visible, onCheckedChange = onToggle,
+                colors = SwitchDefaults.colors(checkedTrackColor = Accent, checkedThumbColor = Ink))
         }
     }
 }
@@ -749,7 +819,7 @@ private fun StudioTab(label: String, selected: Boolean, onClick: () -> Unit) {
         color = if (selected) Accent else Panel,
         border = BorderStroke(1.dp, if (selected) Accent else Line)
     ) {
-        Text(label, modifier = Modifier.padding(horizontal = 15.dp, vertical = 11.dp),
+        Text(label, modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
             color = if (selected) Ink else Secondary,
             fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
     }

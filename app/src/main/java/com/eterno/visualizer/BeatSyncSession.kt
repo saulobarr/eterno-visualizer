@@ -38,12 +38,29 @@ internal class BeatSyncBridge {
     fun publishPlayback(positionMs: Long, playing: Boolean, speed: Float) {
         anchor.set(PlaybackAnchor(positionMs.coerceAtLeast(0L) * 1000L, System.nanoTime(), speed.coerceIn(.1f, 4f), playing))
     }
+    /** Exact-time renderer/export entry point: no wall-clock and no player reads. */
+    fun sampleAt(positionUs: Long, sensitivity: Float, offsetMs: Int,
+                 out: BeatSyncFrame, strictness: Float = .70f): Boolean {
+        val current = timeline.get() ?: return false
+        val mediaUs = MusicTimebase.adjustedUs(positionUs, offsetMs)
+        out.mediaTimeUs = mediaUs
+        current.sample(mediaUs, sensitivity, out, strictness)
+        return true
+    }
+
     fun sample(sensitivity: Float, offsetMs: Int, out: BeatSyncFrame, strictness: Float = .70f): Boolean {
         val current = timeline.get() ?: return false
         val p = anchor.get()
+        val deltaNs = if (p.playing)
+            (System.nanoTime() - p.sampledAtNs).coerceIn(0L, 70_000_000L) else 0L
+        val positionUs = p.posUs + (deltaNs / 1000.0 * p.speed).toLong()
+        out.mediaTimeUs = MusicTimebase.adjustedUs(positionUs, offsetMs)
+        current.sample(out.mediaTimeUs, sensitivity, out, strictness)
         if (!p.playing) {
-            out.bass = 0f; out.kick = 0f; out.kickAgeMs = -1f
-            return true
+            // Keep the paused picture at the correct media time, without replaying a kick.
+            out.kick = 0f; out.kickAgeMs = -1f; out.confidence = 0f
+        }
+        return true
         }
         val deltaNs = (System.nanoTime() - p.sampledAtNs).coerceIn(0L, 70_000_000L)
         val timeUs = p.posUs + (deltaNs / 1000.0 * p.speed).toLong() - offsetMs * 1000L

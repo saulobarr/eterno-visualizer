@@ -121,6 +121,10 @@ internal class EternoGpuRenderer(
     private val spectrumHistory20 = FloatArray(64)
     private val spectrumHistory45 = FloatArray(64)
     private val spectrumList: List<Float> = spectrumFrame.asList()
+    private val auraAudio = AuraAudioFeatures()
+    private val auraSpectrumBytes = ByteBuffer.allocateDirect(64)
+    private var auraSpectrumTexture = 0
+    private var auraProgram = 0
     @Volatile var settings: VisualizerSettings = VisualizerSettings()
     /** EGL/export host may request an exact media timestamp; null resumes live preview. */
     @Volatile var fixedMediaTimeUs: Long? = null
@@ -152,6 +156,7 @@ internal class EternoGpuRenderer(
     private val drawTimes = FloatArray(180)
     private var drawCount = 0
     private var lastScale = -1f
+    private var lastTargetProfile = ""
     private var mediaTimeMs = 0L
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
@@ -160,6 +165,8 @@ internal class EternoGpuRenderer(
         sceneProgram = link(FULLSCREEN_VS, BACKGROUND_FS)
         chromeProgram = link(FULLSCREEN_VS, CHROME_FS)
         elementsProgram = link(FULLSCREEN_VS, ELEMENTAL_FS)
+        auraProgram = link(FULLSCREEN_VS, AuraSignatureShader.FRAGMENT)
+        auraSpectrumTexture = createAuraSpectrumTexture()
         logoTexture = createChromeLogo(settings.centerText)
         cachedLogoTitle = settings.centerText
         barsProgram = link(BARS_VS, BARS_FS)
@@ -181,6 +188,7 @@ internal class EternoGpuRenderer(
         GLES30.glBindVertexArray(0)
         // O contexto EGL pode ter sido recriado; não reutilizar IDs de texturas antigos.
         scene = null; bloomA = null; bloomB = null; lastScale = -1f
+        lastTargetProfile = ""
         lastFrameNs = 0L
     }
 
@@ -188,6 +196,7 @@ internal class EternoGpuRenderer(
         width = w.coerceAtLeast(1)
         height = h.coerceAtLeast(1)
         lastScale = -1f
+        lastTargetProfile = ""
     }
 
     override fun onDrawFrame(gl: GL10?) {
@@ -222,15 +231,26 @@ internal class EternoGpuRenderer(
             // Legacy Visualizer is a nondeterministic compatibility fallback only.
             engine.update(levelsFlow.value, s, dt)
         }
+        if (s.scene == StudioScene.AURA) {
+            // The PCM timeline is canonical; only use live FFT when it is unavailable.
+            if (!offlineReady) {
+                val live = levelsFlow.value
+                for (i in 0 until 64) spectrumFrame[i] = live.getOrElse(i) { 0f }
+            }
+            AuraFeatureSampler.sample(spectrumFrame, auraAudio)
+        }
         mediaTimeMs = if (offlineReady) beatFrame.mediaTimeUs / 1000L else (engine.time * 1000f).toLong()
         val scale = when (s.quality) {
             RenderQuality.ECO -> 0.65f
             RenderQuality.BALANCED -> 0.80f
             RenderQuality.HIGH -> 1.0f
         }
-        if (scale != lastScale) {
-            rebuildTargets(scale)
+        val auraTargets = s.scene == StudioScene.AURA
+        val targetProfile = if (auraTargets) "aura:${s.quality}:${requestedUs != null}" else "legacy"
+        if (scale != lastScale || targetProfile != lastTargetProfile) {
+            rebuildTargets(scale, auraTargets, requestedUs != null, s.quality)
             lastScale = scale
+            lastTargetProfile = targetProfile
         }
         val target = scene
         if (target != null) {
@@ -313,6 +333,10 @@ internal class EternoGpuRenderer(
     }
 
     private fun drawBackground(s: VisualizerSettings) {
+        if (s.scene == StudioScene.AURA) {
+            drawAura(s)
+            return
+        }
         val chrome = s.scene == StudioScene.CHROME_PULSE
         val elements = s.scene != StudioScene.CLASSIC && !chrome
         val backgroundLayer = s.composition.layer(LayerId.BACKGROUND).at(mediaTimeMs)
@@ -383,6 +407,10 @@ internal class EternoGpuRenderer(
         val particlesLayer = s.composition.layer(LayerId.PARTICLES).at(mediaTimeMs)
         if ((!renderSpectrum || !spectrumLayer.visible) &&
             (!renderParticles || !particlesLayer.visible || !s.particlesEnabled)) return
+        if (s.scene == StudioScene.AURA && renderSpectrum) {
+            // Aura's 64-band organic ring is drawn in its original shader instead of bars.
+            return
+        }
         if (s.scene == StudioScene.CHROME_PULSE) {
             // Chrome's spectral material is part of the background shader, but dust is a pass.
             if (renderParticles) drawChromeParticles(s)
@@ -660,10 +688,26 @@ internal class EternoGpuRenderer(
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
     }
 
-    private fun rebuildTargets(scale: Float) {
+    private fun rebuildTargets(
+        scale: Float, aura: Boolean, export: Boolean, quality: RenderQuality
+    ) {
         scene?.destroy(); bloomA?.destroy(); bloomB?.destroy()
-        val w = min(900, max(16, (width * scale).toInt()))
-        val h = min(900, max(16, (height * scale).toInt()))
+        val target = if (aura) {
+            // Keep the aspect ratio on Signature scenes. The legacy path is untouched.
+            // Export is offline: use full requested resolution when the GPU allows it.
+            val maxSide = if (export) max(width, height) else when (quality) {
+                RenderQuality.ECO -> 960
+                RenderQuality.BALANCED -> 1280
+                RenderQuality.HIGH -> 1600
+            }
+            val maxTexture = IntArray(1)
+            GLES30.glGetIntegerv(GLES30.GL_MAX_TEXTURE_SIZE, maxTexture, 0)
+            AuraTargetSizing.calculate(width, height, scale, min(maxSide,
+                maxTexture[0].coerceAtLeast(16)))
+        } else null
+        val w = target?.width ?: min(900, max(16, (width * scale).toInt()))
+        val h = target?.height ?: min(900, max(16, (height * scale).toInt()))
+        if (aura) Log.i("EternoGPU", "Aura FBO ${w}x${h}, viewport ${width}x${height}, export=$export")
         scene = GpuTarget.create(w, h)
         bloomA = GpuTarget.create(max(8, w / 2), max(8, h / 2))
         bloomB = GpuTarget.create(max(8, w / 2), max(8, h / 2))

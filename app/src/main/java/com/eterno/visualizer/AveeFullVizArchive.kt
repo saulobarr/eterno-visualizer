@@ -65,7 +65,7 @@ internal object AveeFullVizArchive {
                         val originalName = entry.name
                         require(originalName.isNotBlank() &&
                             originalName.length <= 512 &&
-                            !originalName.contains('\\u0000')) {
+                            !originalName.contains(0.toChar())) {
                             "Nome de recurso inválido no arquivo .viz."
                         }
                         require(originalName !in files) {
@@ -128,7 +128,7 @@ internal object AveeFullVizArchive {
                         !value.startsWith("composition:") &&
                         value !in files) {
                         // Only indicate likely external image paths.
-                        if (value.contains('/') || value.contains('\\\\') ||
+                        if (value.contains('/') || value.contains(92.toChar()) ||
                             value.startsWith("content:")) missing.add(value.take(256))
                     }
                 }

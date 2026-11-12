@@ -13,8 +13,8 @@ android {
         applicationId = "com.eterno.visualizer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 16
-        versionName = "0.5.4.3-aesthetics-beta"
+        versionCode = 17
+        versionName = "0.5.4.4-creative-editor-beta"
     }
 
     // A stable signature must be injected by GitHub Actions Secrets.

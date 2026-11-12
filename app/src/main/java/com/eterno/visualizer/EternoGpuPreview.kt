@@ -2069,7 +2069,7 @@ void main() {
         vec2 g=floor(vUv*uAspect/8.);
         float star=step(.997,h21(g));
         col+=vec3(.7,.85,1.)*star*(.4+.5*pow(no(g),3.));
-    } else {
+    } else if(uMode==3) {
         // Prism orb: soft glossy sphere, fresnel lighting, flowing refraction.
         float distort=fbm(p*5.+vec2(t*.14,-t*.19));
         float radius=.285 + .012*sin(a*7.+t*.63) + (distort-.5)*.05*flow + kick*.034;
@@ -2087,6 +2087,63 @@ void main() {
         col+=vec3(.38,.13,.65)*glow(r-.36,8.)*.11;
         float spark=step(.995,h21(floor(p*45.)));
         col+=spark*vec3(.52,.78,1.)*.17;
+    } else if(uMode==4) {
+        // NEBULA PULSE: volumetric-looking clouds, distant stars, twin wavefronts.
+        float gas=fbm(p*3.6+vec2(t*.08,-t*.10));
+        float dust=fbm(p*13.0+vec2(-t*.12,t*.06));
+        float rings=glow(r-.23-.038*kick,32.0)+
+            .58*glow(r-.43-.027*sin(t*.34),22.0);
+        vec3 neb=mix(vec3(.12,.14,.34),vec3(.45,.22,.62),gas);
+        col=vec3(.002,.004,.013)+neb*pow(gas,2.0)*.46+
+            uAccent*(rings*.32+.055*dust);
+        vec2 cell=floor((p+vec2(.7))*vec2(135.0));
+        float star=step(.993,h21(cell));
+        col+=vec3(.7,.83,1.0)*star*(.24+.52*dust);
+    } else if(uMode==5) {
+        // NEON GRID: vanishing-point grid and magenta/cyan atmospheric horizon.
+        float horizon=.05+.032*sin(p.x*4.0+t*.15);
+        vec2 vanishing=vec2(p.x/max(.06,abs(p.y-horizon)),
+            1.0/max(.05,abs(p.y-horizon)));
+        float lineX=exp(-38.0*abs(sin(vanishing.x*1.6)));
+        float lineY=exp(-34.0*abs(sin(vanishing.y*.2-t*.14)));
+        float floorMask=smoothstep(horizon+.015,horizon+.18,p.y);
+        float grid=(lineX*.63+lineY*.52)*floorMask;
+        vec3 cyan=vec3(.04,.7,.92),magenta=vec3(.85,.1,.48);
+        float cloud=fbm(p*5.0+vec2(t*.07,-t*.08));
+        col=vec3(.007,.003,.024)+magenta*pow(cloud,3.0)*.18;
+        col+=mix(cyan,magenta,clamp(p.x+.5,0.0,1.0))*grid*(.17+.16*kick);
+        col+=uAccent*glow(p.y-horizon,14.0)*.11;
+    } else if(uMode==6) {
+        // LIQUID AURA: undulating fluid folds and two translucent ribbons.
+        float tide=fbm(p*5.0+vec2(sin(t*.12),-t*.15));
+        float curl=sin(p.x*12.0+t*.65+tide*5.0);
+        float flowLine=glow(p.y-.12*sin(p.x*7.0+t*.32)-.15*(tide-.5),20.0);
+        float flowLine2=glow(p.y+.18*sin(p.x*5.0-t*.25)+.16*(tide-.5),25.0);
+        float halo=glow(r-(.27+.022*curl+.05*kick),31.0);
+        col=vec3(.002,.011,.022)+uAccent*(.13+.28*tide)*(.25+.3*flow);
+        col+=vec3(.14,.8,.73)*flowLine*.29+
+             vec3(.6,.35,.85)*flowLine2*.21+
+             vec3(.73,.9,1.0)*halo*.39;
+    } else if(uMode==7) {
+        // KALEIDO BLOOM: radial reflections, polygonal details, multiscale bloom.
+        float wedge=6.2831853/8.0;
+        float angle=abs(mod(a+t*.075,2.0*wedge)-wedge);
+        vec2 q=vec2(cos(angle),sin(angle))*r;
+        float tiles=fbm(q*12.0+vec2(t*.15,-t*.11));
+        float iris=pow(.5+.5*sin(angle*16.0+r*41.0-t*.44),13.0);
+        float bloom=glow(r-.23-.025*kick,27.0);
+        col=vec3(.007,.004,.021)+uAccent*(.04+.17*tiles);
+        col+=vec3(.82,.24,.76)*iris*.19+
+             vec3(.26,.62,1.0)*bloom*.52;
+    } else {
+        // CINEMATIC EQ: low chroma, soft radial light, restrained grain.
+        float fog=fbm(p*3.3+vec2(t*.025,-t*.039));
+        float beams=pow(max(0.0,cos(a*4.0+t*.04)),12.0);
+        float grading=smoothstep(-.5,.5,p.y);
+        col=mix(vec3(.002,.006,.011),vec3(.014,.022,.034),grading);
+        col+=vec3(.07,.13,.17)*fog*.16+
+             vec3(.18,.24,.27)*beams*(.015+.045*bass);
+        col+=uAccent*glow(r-.32,7.0)*(.015+.014*kick);
     }
     col+=uAccent*glow(r-.48,5.)*(.014+.028*bass);
     col*=1.-.35*smoothstep(.35,.9,length(p));

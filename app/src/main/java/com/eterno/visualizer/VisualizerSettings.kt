@@ -51,6 +51,7 @@ data class VisualizerSettings(
     // Complete imported v10 scene, retained for future per-element rendering.
     // App-private path; never load from arbitrary external file paths.
     val referenceScenePath: String = "",
+    val referenceSceneEditsPath: String = "",
     val logoPeriodSeconds: Float = 6f,
     val showTimecode: Boolean = true,
     // Individual controls for the source-inspired scene, not hardcoded values.

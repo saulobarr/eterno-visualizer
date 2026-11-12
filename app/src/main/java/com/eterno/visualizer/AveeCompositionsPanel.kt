@@ -1,0 +1,255 @@
+package com.eterno.visualizer
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private val VizSurface = Color(0xFF121824)
+private val VizBorder = Color(0xFF293346)
+private val VizText = Color(0xFFF2F4F8)
+private val VizDim = Color(0xFF9AA7B8)
+private val VizAccent = Color(0xFFB4A3F3)
+
+/**
+ * Original v10 scene tree, not the 5-layer legacy editor.
+ *
+ * Every composition, every element kind (including unrecognized kinds) and
+ * every nested property with an Avee 'v' value is discoverable and editable.
+ * All edits create immutable scene snapshots; no source file is overwritten.
+ */
+@Composable
+internal fun AveeCompositionsPanel(
+    graph: AveeCompositionGraph?,
+    isLoading: Boolean,
+    error: String,
+    isSaving: Boolean,
+    onImport: () -> Unit,
+    onEdit: (Int, Int, List<String>, String) -> Unit
+) {
+    var selectedComp by rememberSaveable { mutableIntStateOf(-1) }
+    var selectedElement by rememberSaveable { mutableIntStateOf(-1) }
+    var propertySearch by rememberSaveable { mutableStateOf("") }
+    var expandedProperties by rememberSaveable { mutableStateOf(false) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text("Composições", color=VizText, fontSize=23.sp,
+                    fontWeight=FontWeight.SemiBold)
+                Text("Camadas e parâmetros originais do arquivo Avee.",
+                    fontSize=12.sp,color=VizDim)
+            }
+            OutlinedButton(onClick=onImport,enabled=!isSaving) {
+                Text(if(graph == null) "Importar .viz" else "Outro .viz",
+                    fontSize=12.sp)
+            }
+        }
+        when {
+            isLoading -> {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+                Text("Lendo o arquivo sem descartar camadas...",color=VizDim,fontSize=12.sp)
+            }
+            graph == null -> {
+                Text(if (error.isNotEmpty()) error
+                    else "Importe um projeto .viz para visualizar e editar sua estrutura.",
+                    color=if(error.isNotEmpty()) Color(0xFFFFAFAF) else VizDim,
+                    fontSize=12.sp)
+            }
+            else -> {
+                Text("${graph.compositions.size} composições · ${graph.elements.size} elementos · " +
+                    "${graph.countByType().size} famílias de efeitos",
+                    color=VizAccent,fontSize=12.sp,fontWeight=FontWeight.Medium)
+                Text("Importado por completo. A reprodução visual dos efeitos " +
+                    "ainda está sendo implementada; um item preservado não " +
+                    "significa um efeito já renderizado.",
+                    color=VizDim,fontSize=11.sp)
+                if (isSaving) LinearProgressIndicator(Modifier.fillMaxWidth())
+                graph.compositions.forEach { comp ->
+                    val expanded = selectedComp == comp.index
+                    Surface(color=VizSurface,shape=RoundedCornerShape(14.dp),
+                        border=BorderStroke(1.dp,
+                            if(expanded) VizAccent else VizBorder)) {
+                        Column {
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .clickable {
+                                        if (expanded) {
+                                            selectedComp = -1
+                                            selectedElement = -1
+                                        } else {
+                                            selectedComp = comp.index
+                                            selectedElement = -1
+                                            propertySearch = ""
+                                        }
+                                    }.padding(horizontal=13.dp, vertical=13.dp),
+                                verticalAlignment=Alignment.CenterVertically,
+                                horizontalArrangement=Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text((comp.index+1).toString().padStart(2,'0'),
+                                    color=VizAccent,fontSize=13.sp,
+                                    fontWeight=FontWeight.Bold)
+                                Column(Modifier.weight(1f)) {
+                                    Text("Composição ${comp.index+1}",fontSize=14.sp,
+                                        color=VizText,fontWeight=FontWeight.Medium)
+                                    Text("${comp.elements.size} elementos · " +
+                                        if(comp.elements.isEmpty()) "Vazia" else
+                                            comp.elements.groupingBy { it.type }.eachCount()
+                                                .entries.take(3).joinToString(" · ") {
+                                                    "${it.key} ${it.value}"
+                                                },
+                                        fontSize=10.sp,color=VizDim,
+                                        maxLines=1,overflow=TextOverflow.Ellipsis)
+                                }
+                                Text(if (expanded) "−" else "+",color=VizDim,fontSize=20.sp)
+                            }
+                            if(expanded){
+                                HorizontalDivider(color=VizBorder)
+                                if(comp.elements.isEmpty()){
+                                    Text("Composição vazia no projeto original.",
+                                        color=VizDim,fontSize=11.sp,
+                                        modifier=Modifier.padding(14.dp))
+                                }
+                                comp.elements.forEach { node ->
+                                    val open = selectedElement == node.elementIndex
+                                    Row(
+                                        Modifier.fillMaxWidth()
+                                            .clickable {
+                                                selectedElement =
+                                                    if(open) -1 else node.elementIndex
+                                                propertySearch = ""
+                                                expandedProperties = false
+                                            }.padding(start=14.dp,end=10.dp,top=8.dp,bottom=8.dp),
+                                        verticalAlignment=Alignment.CenterVertically,
+                                        horizontalArrangement=Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text("${node.elementIndex+1}.",color=VizDim,fontSize=11.sp)
+                                        Column(Modifier.weight(1f)) {
+                                            Text(node.type,color=if(open) VizAccent else VizText,
+                                                fontSize=12.sp,fontWeight=FontWeight.Medium)
+                                            val tag = node.propertyValue("tag")
+                                                ?.takeIf { it.isNotBlank() }
+                                            if (tag != null)
+                                                Text(tag,color=VizDim,fontSize=10.sp,maxLines=1)
+                                        }
+                                        Switch(
+                                            checked=node.visible,
+                                            enabled=!isSaving && node.rawProperty("visible") != null,
+                                            onCheckedChange={
+                                                onEdit(node.compositionIndex,node.elementIndex,
+                                                    listOf("visible"),if(it) "1" else "0")
+                                            },
+                                            modifier=Modifier.height(28.dp)
+                                        )
+                                    }
+                                    if(open) {
+                                        val props=remember(node.properties) {
+                                            AveePropertyInspector.properties(node)
+                                        }
+                                        Column(Modifier.fillMaxWidth()
+                                                .padding(start=18.dp,end=12.dp,bottom=16.dp),
+                                            verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                                            Text("PARÂMETROS · ${props.size}",
+                                                color=VizAccent,fontSize=11.sp,
+                                                fontWeight=FontWeight.SemiBold)
+                                            OutlinedTextField(value=propertySearch,
+                                                onValueChange={propertySearch=it.take(70)},
+                                                label={Text("Buscar parâmetro")},
+                                                singleLine=true,
+                                                modifier=Modifier.fillMaxWidth())
+                                            val matching=props.filter {
+                                                propertySearch.isBlank() ||
+                                                it.label.contains(propertySearch,true)
+                                            }
+                                            val visibleProps=if(expandedProperties || propertySearch.isNotBlank())
+                                                matching else matching.take(16)
+                                            visibleProps.forEach { property ->
+                                                VizPropertyEditor(
+                                                    property=property,enabled=!isSaving,
+                                                    onApply={ value ->
+                                                        onEdit(node.compositionIndex,
+                                                            node.elementIndex,
+                                                            property.path,value)
+                                                    })
+                                            }
+                                            if(matching.size>visibleProps.size){
+                                                TextButton(onClick={expandedProperties=true}){
+                                                    Text("Mostrar os outros ${matching.size-visibleProps.size} parâmetros")
+                                                }
+                                            }
+                                            if(matching.isEmpty()) {
+                                                Text("Nenhum parâmetro com esse nome.",
+                                                    color=VizDim,fontSize=12.sp)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if(error.isNotBlank() && graph != null){
+            Text(error,color=Color(0xFFFFAFAF),fontSize=12.sp)
+        }
+    }
+}
+
+@Composable
+private fun VizPropertyEditor(
+    property: AveeEditableProperty,
+    enabled: Boolean,
+    onApply: (String) -> Unit
+) {
+    var draft by remember(property.path, property.value) {
+        mutableStateOf(property.value)
+    }
+    val boolean = property.dataType.trim() == "b"
+    Surface(color=Color(0xFF171E2B),shape=RoundedCornerShape(9.dp)) {
+        Column(Modifier.fillMaxWidth().padding(10.dp),
+            verticalArrangement=Arrangement.spacedBy(5.dp)) {
+            Text(property.label,fontSize=11.sp,color=VizDim,
+                maxLines=2,overflow=TextOverflow.Ellipsis)
+            if (boolean) {
+                val value = draft == "1" || draft.equals("true",true)
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                    Text(if(value) "Ativado" else "Desativado",
+                        fontSize=12.sp,color=VizText,modifier=Modifier.weight(1f))
+                    Switch(checked=value,enabled=enabled,onCheckedChange={
+                        draft=if(it)"1" else "0"
+                        onApply(draft)
+                    })
+                }
+            } else {
+                Row(horizontalArrangement=Arrangement.spacedBy(7.dp),
+                    verticalAlignment=Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value=draft,
+                        onValueChange={draft=it.take(1024)},
+                        singleLine=true,
+                        modifier=Modifier.weight(1f),
+                        enabled=enabled
+                    )
+                    TextButton(onClick={onApply(draft)},
+                        enabled=enabled && draft != property.value) {
+                        Text("Aplicar",fontSize=12.sp)
+                    }
+                }
+            }
+        }
+    }
+}

@@ -82,8 +82,13 @@ internal fun VisualizerEditor(
     var editingFocus by rememberSaveable {
         mutableStateOf(editorPreferences.getBoolean("focusOnTools", false))
     }
-    var portraitPreview by rememberSaveable {
-        mutableStateOf(editorPreferences.getBoolean("portraitPreview", true))
+    var previewLayout by rememberSaveable {
+        val legacyLayout = if (editorPreferences.getBoolean("portraitPreview", true))
+            ExportLayout.PORTRAIT else ExportLayout.SQUARE
+        val restored = runCatching {
+            ExportLayout.valueOf(editorPreferences.getString("previewLayout", "") ?: "")
+        }.getOrDefault(legacyLayout)
+        mutableStateOf(restored)
     }
     var selectedLayerKey by rememberSaveable { mutableStateOf("SPECTRUM") }
     var showExport by remember { mutableStateOf(false) }
@@ -161,7 +166,11 @@ internal fun VisualizerEditor(
                 contentAlignment = Alignment.Center
             ) {
                 // Match the actual vertical export canvas rather than squeezing it into 1:1.
-                val ratio = if (portraitPreview) 9f / 16f else 1f
+                val ratio = when (previewLayout) {
+                    ExportLayout.PORTRAIT -> 9f / 16f
+                    ExportLayout.SQUARE -> 1f
+                    ExportLayout.LANDSCAPE -> 16f / 9f
+                }
                 val previewWidth = maxWidth.coerceAtMost(maxHeight * ratio)
                 val previewHeight = previewWidth / ratio
                 val showStatus = StudioPreviewPresentation.showStatus(
@@ -243,9 +252,15 @@ internal fun VisualizerEditor(
                     editingFocus = true
                     editorPreferences.edit().putBoolean("focusOnTools", true).apply()
                 }
-                StudioTab(if (portraitPreview) "9:16" else "1:1", portraitPreview) {
-                    portraitPreview = !portraitPreview
-                    editorPreferences.edit().putBoolean("portraitPreview", portraitPreview).apply()
+                listOf(
+                    "9:16" to ExportLayout.PORTRAIT,
+                    "1:1" to ExportLayout.SQUARE,
+                    "16:9" to ExportLayout.LANDSCAPE
+                ).forEach { (label, candidate) ->
+                    StudioTab(label, previewLayout == candidate) {
+                        previewLayout = candidate
+                        editorPreferences.edit().putString("previewLayout", candidate.name).apply()
+                    }
                 }
                 StudioTab("⛶ Tela cheia", false) { fullscreen = true }
             }

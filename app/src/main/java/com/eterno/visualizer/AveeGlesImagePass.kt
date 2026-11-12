@@ -125,6 +125,7 @@ internal class AveeGlesImagePass(private val context: Context) {
         u1("uImage",0);u1("uMask",1)
         u1("uKind",kind);u1("uMaskKind",maskKind)
         u1("uMaskMode",maskMode)
+        u1("uMaskLocal",if(maskSrc.startsWith("local:"))1 else 0)
         u1("uShapeCircle",if(node.propertyValue("Shape")=="Circle")1 else 0)
         u1("uFlip",if(src.startsWith("local:"))1 else 0)
         u2("uPosition",p[0],p[1]);u2("uScale",sx,sy)
@@ -228,7 +229,7 @@ in vec2 vUv;
 out vec4 frag;
 uniform sampler2D uImage;
 uniform sampler2D uMask;
-uniform int uKind,uMaskKind,uMaskMode,uFlip,uShapeCircle;
+uniform int uKind,uMaskKind,uMaskMode,uMaskLocal,uFlip,uShapeCircle;
 uniform vec2 uPosition,uScale,uDimensions;
 uniform float uRotation;
 uniform vec4 uHSVA;
@@ -270,15 +271,21 @@ src=vec4(1.,1.,1.,exp(-r*r*6.));
 src.rgb*=hsl(uHSVA.rgb);
 src.a*=uHSVA.a;
 if(uMaskKind!=0){
-  float factor=1.;
+  float factor=1.,brightness=1.;
   if(uMaskKind==1){
-    vec4 m=texture(uMask,vUv);
+    // A local image mask travels with its source shape; a composition
+    // mask is sampled in absolute final-canvas coordinates.
+    vec2 maskUv=uMaskLocal==1?vec2(uv.x,1.-uv.y):vUv;
+    vec4 m=texture(uMask,maskUv);
     factor=m.a;
-    float brightness=dot(m.rgb,vec3(.299,.587,.114));
-    if(uMaskMode==2)factor*=brightness;
-    else if(uMaskMode==3)factor*=(1.-brightness);
+    // FBO/local PNG texture channels are premultiplied. Do not multiply
+    // mask luminance by alpha a SECOND time for Blacks/Whites modes.
+    brightness=dot(clamp(m.rgb/max(m.a,.0001),0.,1.),
+                   vec3(.299,.587,.114));
   }else if(uMaskKind==3)factor=0.;
-  // White and black internalres both have opaque alpha.
+  else if(uMaskKind==4)brightness=0.;
+  if(uMaskMode==2)factor*=brightness;
+  else if(uMaskMode==3)factor*=(1.-brightness);
   if(uMaskMode==1)factor=1.-factor;
   src.a*=clamp(factor,0.,1.);
 }

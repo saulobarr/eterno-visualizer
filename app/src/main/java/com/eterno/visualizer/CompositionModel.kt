@@ -18,7 +18,22 @@ enum class AudioRoute(val label: String) {
 enum class EffectKind(val label: String, val description: String) {
     HALO("Halo", "Anéis luminosos com reação ao kick"),
     SHAPE("Forma", "Geometria fluida que dança com a música"),
-    RANDOMDISPLACEMENT("Deslocamento aleatório", "Movimento suave independente por barra e partícula, sincronizado ao áudio")
+    RANDOMDISPLACEMENT("Deslocamento aleatório", "Movimento suave independente por barra e partícula, sincronizado ao áudio"),
+    BLUREFFECT("Desfoque", "Desfoque gaussiano com intensidade editável"),
+    RGBSPLITEFFECT("Separação RGB", "Deslocamento cromático nos graves"),
+    MOTIONBLUREFFECT("Rastro", "Desfoque direcional determinístico"),
+    MIRROREFFECT("Espelho", "Reflexo horizontal ou vertical"),
+    COLORCORRECTION("Cor", "Brilho, contraste e saturação"),
+    TWIRLEFFECT("Torção", "Distorção espiral"),
+    LIQUIFYEFFECT("Liquify", "Deslocamento fluido da imagem"),
+    KALEIDOSCOPE("Caleidoscópio", "Reflexos radiais repetidos"),
+    ZOOMBLUREFFECT("Zoom blur", "Desfoque radial a partir de um centro"),
+    PIXELEFFECT("Pixel", "Mosaico e pixelização"),
+    EDGEEFFECT("Contornos", "Detecção de bordas iluminadas"),
+    GODRAYSEFFECT("Raios de luz", "Luz radial de regiões brilhantes"),
+    SPHERIFY("Esfera", "Distorção esférica"),
+    CURVEEFFECT("Curvatura", "Ondulação geométrica"),
+    BULGEPINCHEFFECT("Bulge / Pinch", "Ampliação ou compressão radial")
 }
 
 /** Values are normalized to the viewport: offsets -1..1, scale and rotation in degrees. */

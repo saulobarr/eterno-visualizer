@@ -134,6 +134,10 @@ internal fun EternoGpuPreview(
                     Text(stringResource(R.string.studio_geometry_drops, stats.geometryDrops),
                         color = Color(0xFFFFC8A7), fontSize = 9.sp)
                 }
+                if (stats.postEffectFailures > 0L) {
+                    Text(stringResource(R.string.studio_effect_failures, stats.postEffectFailures),
+                        color = Color(0xFFFFC8A7), fontSize = 9.sp)
+                }
             }
         }
     }
@@ -145,7 +149,8 @@ internal data class EternoRenderStats(
     val cpuP95Ms: String = "–",
     val cpuP99Ms: String = "–",
     val bloom: Boolean = false,
-    val geometryDrops: Long = 0L
+    val geometryDrops: Long = 0L,
+    val postEffectFailures: Long = 0L
 )
 
 internal class EternoGpuRenderer(
@@ -201,6 +206,9 @@ internal class EternoGpuRenderer(
     private var scene: GpuTarget? = null
     private var bloomA: GpuTarget? = null
     private var bloomB: GpuTarget? = null
+    private var postScratch: GpuTarget? = null
+    private val postProcessor = StudioPostEffects()
+    private var postEffectFailures = 0L
     private var buffer: FloatBuffer = ByteBuffer.allocateDirect(100_000 * 4)
         .order(ByteOrder.nativeOrder()).asFloatBuffer()
     private var lastFrameNs = 0L
@@ -256,7 +264,9 @@ internal class EternoGpuRenderer(
         GLES30.glVertexAttribPointer(1, 4, GLES30.GL_FLOAT, false, 6 * 4, 2 * 4)
         GLES30.glBindVertexArray(0)
         // O contexto EGL pode ter sido recriado; não reutilizar IDs de texturas antigos.
-        scene = null; bloomA = null; bloomB = null; lastScale = -1f
+        scene = null; bloomA = null; bloomB = null; postScratch = null; lastScale = -1f
+        postProcessor.resetContext()
+        postEffectFailures = 0L
         geometryDrops = 0L
         lastTargetProfile = ""
         lastFrameNs = 0L
@@ -345,7 +355,7 @@ internal class EternoGpuRenderer(
         }
         val nativeViz = s.scene == StudioScene.REFERENCE &&
             s.nativeVizPreviewEnabled && s.referenceScenePath.isNotBlank()
-        val target = scene
+        var target = scene
         if (target != null) {
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, target.fbo)
             GLES30.glViewport(0, 0, target.w, target.h)
@@ -374,7 +384,32 @@ internal class EternoGpuRenderer(
                         s.scene == StudioScene.REFERENCE) && s.showTimecode)
                         drawCrimsonTimecode(s)
                 }
-                else -> s.composition.effects.firstOrNull { it.key == key }?.let { drawEffectLayer(s, it) }
+                else -> s.composition.effects.firstOrNull { it.key == key }?.let { effect ->
+                    if (StudioPostEffects.supports(effect.kind)) {
+                        val input = target
+                        val params = effect.config.at(mediaTimeMs)
+                        if (input != null && params.visible && params.opacity > .001f) {
+                            val output = if (input === scene) {
+                                postScratch ?: GpuTarget.create(input.w, input.h)?.also {
+                                    postScratch = it
+                                }
+                            } else scene
+                            if (output != null && postProcessor.draw(
+                                    input.texture, output.fbo, output.w, output.h,
+                                    effect.kind, params, mediaTimeMs, engine.bass, engine.beat
+                                )) {
+                                target = output
+                            } else {
+                                postEffectFailures++
+                                if (postEffectFailures <= 2L)
+                                    Log.w("EternoGPU", "Pós-processamento indisponível: " +
+                                        effect.kind.name + " (" + input.w + "x" + input.h + ")")
+                                GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, input.fbo)
+                                GLES30.glViewport(0, 0, input.w, input.h)
+                            }
+                        }
+                    } else drawEffectLayer(s, effect)
+                }
             }
         }
         }
@@ -1175,11 +1210,8 @@ internal class EternoGpuRenderer(
         val time = engine.time
         val force = response.total.coerceIn(0f, 2f)
         if (item.kind == EffectKind.RANDOMDISPLACEMENT) return
-        val tint = when (item.kind) {
-            EffectKind.HALO -> s.artPalette().top
-            EffectKind.SHAPE -> s.artPalette().middle
-            EffectKind.RANDOMDISPLACEMENT -> s.artPalette().top
-        }
+        if (item.kind != EffectKind.HALO && item.kind != EffectKind.SHAPE) return
+        val tint = if (item.kind == EffectKind.HALO) s.artPalette().top else s.artPalette().middle
         if (item.kind == EffectKind.HALO) {
             // Concentric rings pulse discretely on confirmed kicks.
             val segmentCount = if (s.quality == RenderQuality.ECO) 48 else 96
@@ -1292,7 +1324,8 @@ internal class EternoGpuRenderer(
     private fun rebuildTargets(
         scale: Float, aura: Boolean, export: Boolean, quality: RenderQuality
     ) {
-        scene?.destroy(); bloomA?.destroy(); bloomB?.destroy()
+        scene?.destroy(); bloomA?.destroy(); bloomB?.destroy(); postScratch?.destroy()
+        postScratch = null
         val target = if (aura || export) {
             // Export ALL templates at their native raster size, never stretch an
             // old 900x900 legacy framebuffer into a high-resolution 9:16 MP4.
@@ -1350,7 +1383,8 @@ internal class EternoGpuRenderer(
                 cpuP95Ms = "%.1f".format(java.util.Locale.US, p95),
                 cpuP99Ms = "%.1f".format(java.util.Locale.US, p99),
                 bloom = bloom,
-                geometryDrops = geometryDrops
+                geometryDrops = geometryDrops,
+                postEffectFailures = postEffectFailures
             )
             statsStartNs = end
             frameCounter = 0

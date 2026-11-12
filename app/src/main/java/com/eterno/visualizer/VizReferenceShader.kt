@@ -34,6 +34,8 @@ uniform float uThickness;
 uniform float uRingOpacity;
 uniform float uLayerOpacity;
 uniform float uRingLevel;
+uniform float uSourceRingCount;
+uniform float uSourceRingScale;
 uniform float uBarsLevel;
 uniform float uBarsWidth;
 uniform float uRibbonsLevel;
@@ -73,15 +75,17 @@ void main(){
     // The supplied project has SIX superimposed circle/line Bars in Composition 7.
     // Its normalized scale is .37, but pixels are matched visually to the reference:
     // smaller disc than Crimson/Aura, no central glowing spherical mass.
-    float base=.238;
+    float base=.238*clamp(uSourceRingScale,.25,4.);
     float deform=(.011+.022*uFluid)*band + .016*uBass + .024*uKick;
     deform+=.0048*sin(ang*9.+time*.64)*uFluid
            +.0036*cos(ang*15.-time*.38)*uFluid;
     float contourR=base+deform;
     float strokeW=(.0020+.0033*uThickness);
     float rings=0.,shine=0.;
-    for(int i=0;i<6;i++){
-        float f=float(i)-2.5;
+    // Ring count and scale come from the imported composition graph.
+    for(int i=0;i<16;i++){
+        if(float(i)>=uSourceRingCount) continue;
+        float f=float(i)-(uSourceRingCount-1.)*.5;
         float edge=contourR+f*(.0032+.002*band);
         float d=abs(r-edge);
         float ringOne=gaussian(d,strokeW*(i==2||i==3 ? 1.4 : .80));

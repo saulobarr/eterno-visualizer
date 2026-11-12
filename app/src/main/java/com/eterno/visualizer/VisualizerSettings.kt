@@ -52,6 +52,8 @@ data class VisualizerSettings(
     // App-private path; never load from arbitrary external file paths.
     val referenceScenePath: String = "",
     val referenceSceneEditsPath: String = "",
+    // Off by default while individual Avee effects are still being implemented.
+    val nativeVizPreviewEnabled: Boolean = false,
     val logoPeriodSeconds: Float = 6f,
     val showTimecode: Boolean = true,
     // Individual controls for the source-inspired scene, not hardcoded values.

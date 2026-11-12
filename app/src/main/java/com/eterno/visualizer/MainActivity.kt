@@ -3,6 +3,10 @@ package com.eterno.visualizer
 import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.content.Intent
+import android.database.Cursor
+import android.provider.OpenableColumns
+import android.widget.Toast
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -90,6 +94,12 @@ fun EternoApp() {
 
     var currentScreen by remember { mutableStateOf("home") }
     var settings by remember { mutableStateOf(VisualizerProjectStore.load(context)) }
+    var workspaceProjects by remember { mutableStateOf(StudioProjectLibrary.list(context)) }
+    var activeProjectId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        StudioProjectLibrary.migrateLegacyOnce(context)
+        workspaceProjects = StudioProjectLibrary.list(context)
+    }
     var musicName by remember { mutableStateOf("Nenhuma música selecionada") }
     var audioSessionId by remember { mutableIntStateOf(0) }
     var isPlaying by remember { mutableStateOf(false) }
@@ -113,13 +123,30 @@ fun EternoApp() {
 
     val pickMusic = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
+            // SAF persisted URI lets a project reopen its track after app restart.
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            val displayName = runCatching {
+                context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME),
+                    null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                }
+            }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast('/') ?: "Faixa selecionada"
+            player.pause()
+            player.clearMediaItems()
             selectedMusicUri = uri
-            musicName = uri.lastPathSegment?.substringAfterLast('/') ?: "Faixa selecionada"
+            musicName = displayName
             beatSyncSession.open(uri)
             player.setMediaItem(MediaItem.fromUri(uri))
             player.prepare()
             player.play()
-            currentScreen = "player"
+            activeProjectId?.let { id ->
+                StudioProjectLibrary.save(context, id, settings, uri, displayName)
+                workspaceProjects = StudioProjectLibrary.list(context)
+            }
+            currentScreen = "editor"
         }
     }
 
@@ -155,6 +182,77 @@ fun EternoApp() {
                     exportJob = null
                 }
             }
+        }
+    }
+
+    fun saveActiveProject(): Boolean {
+        val id = activeProjectId
+        val saved = if (id != null) {
+            StudioProjectLibrary.save(context, id, settings, selectedMusicUri,
+                musicName.takeIf { selectedMusicUri != null })
+        } else {
+            VisualizerProjectStore.save(context, settings)
+        }
+        if (saved) workspaceProjects = StudioProjectLibrary.list(context)
+        return saved
+    }
+
+    fun openProject(id: String) {
+        val document = StudioProjectLibrary.open(context, id)
+        if (document == null) {
+            Toast.makeText(context, "Projeto indisponível. Nenhum dado foi alterado.",
+                Toast.LENGTH_LONG).show()
+            return
+        }
+        // Persist the outgoing composition before switching to another saved project.
+        if (activeProjectId != null && activeProjectId != id) saveActiveProject()
+        player.pause()
+        player.clearMediaItems()
+        beatSyncSession.clear()
+        position = 0L
+        duration = 0L
+        isPlaying = false
+        selectedMusicUri = null
+        musicName = "Nenhuma faixa selecionada"
+        settings = document.settings
+        activeProjectId = id
+        document.project.audioUri?.let { savedUri ->
+            runCatching {
+                val uri = Uri.parse(savedUri)
+                player.setMediaItem(MediaItem.fromUri(uri))
+                player.prepare()
+                beatSyncSession.open(uri)
+                selectedMusicUri = uri
+                musicName = document.project.audioName ?: "Faixa vinculada"
+            }.onFailure {
+                player.clearMediaItems()
+                beatSyncSession.clear()
+                Toast.makeText(context,
+                    "Áudio indisponível. Importe a faixa novamente no editor.",
+                    Toast.LENGTH_LONG).show()
+            }
+        }
+        currentScreen = "editor"
+    }
+
+    fun createProject(name: String, initial: VisualizerSettings = VisualizerSettings()) {
+        val project = StudioProjectLibrary.create(context, name, initial)
+        if (project == null) {
+            Toast.makeText(context, "Não foi possível criar o projeto (limite de 60).",
+                Toast.LENGTH_LONG).show()
+            return
+        }
+        workspaceProjects = StudioProjectLibrary.list(context)
+        openProject(project.id)
+    }
+
+    // Debounced snapshots: no per-frame writes, and no changes to the audio/GPU engines.
+    LaunchedEffect(activeProjectId, settings, selectedMusicUri, musicName) {
+        val id = activeProjectId ?: return@LaunchedEffect
+        delay(900L)
+        if (StudioProjectLibrary.save(context, id, settings, selectedMusicUri,
+                musicName.takeIf { selectedMusicUri != null })) {
+            workspaceProjects = StudioProjectLibrary.list(context)
         }
     }
 
@@ -231,12 +329,18 @@ fun EternoApp() {
         when (currentScreen) {
             "editor" -> VisualizerEditor(
                 levelsFlow = audioLevels, settings = settings, musicName = musicName,
+                projectName = workspaceProjects.firstOrNull { it.id == activeProjectId }?.name ?: "Projeto",
+                onPickAudio = { pickMusic.launch(arrayOf("audio/*")) },
                 beatSync = beatSyncSession.bridge, beatSyncStatus = beatSyncStatus, durationMs = duration,
                 positionMs = position, isPlaying = isPlaying,
                 onSeekTo = { player.seekTo(it) },
                 onPlayPause = { if (player.isPlaying) player.pause() else player.play() },
                 onSettingsChange = { settings = it },
-                onBack = { currentScreen = "player" },
+                onBack = {
+                    saveActiveProject()
+                    player.pause()
+                    currentScreen = "home"
+                },
                 exportStatus = exportStatus,
                 onExport = { options ->
                     if (selectedMusicUri == null) {
@@ -251,7 +355,7 @@ fun EternoApp() {
                 },
                 onCancelExport = { exportJob?.cancel() },
                 onDismissExport = { if (!exportStatus.running) exportStatus = EternoExportStatus() },
-                onSave = { VisualizerProjectStore.save(context, settings) }
+                onSave = { saveActiveProject() }
             )
             "player" -> EternoPlayer(
                 levelsFlow = audioLevels, settings = settings,
@@ -265,10 +369,46 @@ fun EternoApp() {
                     if (duration > 0L) player.seekTo((duration * fraction).toLong())
                 }
             )
-            else -> EternoHome(
-                hasMusic = player.currentMediaItem != null,
-                onNew = { pickMusic.launch(arrayOf("audio/*")) },
-                onContinue = { currentScreen = "player" }
+            else -> StudioWorkspace(
+                projects = workspaceProjects,
+                hasSession = player.currentMediaItem != null,
+                onNew = {
+                    createProject("Projeto " + (workspaceProjects.size + 1))
+                },
+                onImport = {
+                    // A cancelled file picker leaves an editable empty project.
+                    val created = StudioProjectLibrary.create(context,
+                        "Projeto " + (workspaceProjects.size + 1))
+                    if (created != null) {
+                        workspaceProjects = StudioProjectLibrary.list(context)
+                        openProject(created.id)
+                        pickMusic.launch(arrayOf("audio/*"))
+                    } else {
+                        Toast.makeText(context, "Biblioteca cheia ou armazenamento indisponível.",
+                            Toast.LENGTH_LONG).show()
+                    }
+                },
+                onContinue = { currentScreen = "player" },
+                onOpen = { openProject(it) },
+                onTemplate = { preset ->
+                    createProject(preset.label, preset.curatedFor(VisualizerSettings()))
+                },
+                onRename = { id, name ->
+                    if (StudioProjectLibrary.rename(context, id, name))
+                        workspaceProjects = StudioProjectLibrary.list(context)
+                },
+                onDuplicate = { id ->
+                    val duplicate = StudioProjectLibrary.duplicate(context, id)
+                    if (duplicate != null) workspaceProjects = StudioProjectLibrary.list(context)
+                    else Toast.makeText(context, "Não foi possível duplicar.",
+                        Toast.LENGTH_SHORT).show()
+                },
+                onDelete = { id ->
+                    if (StudioProjectLibrary.delete(context, id)) {
+                        workspaceProjects = StudioProjectLibrary.list(context)
+                        if (activeProjectId == id) activeProjectId = null
+                    }
+                }
             )
         }
     }

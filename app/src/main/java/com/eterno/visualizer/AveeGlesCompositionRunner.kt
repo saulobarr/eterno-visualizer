@@ -52,7 +52,7 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
     fun render(
         sourcePath:String,editPath:String,frameWidth:Int,frameHeight:Int,
         spectrum:FloatArray,kick:Float,timeSeconds:Float,
-        rootCompositionIndex:Int = 0
+        durationSeconds:Float, rootCompositionIndex:Int = 0
     ):Boolean {
         if(sourcePath.isBlank()) return false
         val key="$sourcePath|$editPath|$rootCompositionIndex"
@@ -114,7 +114,8 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
                         else 0 // cyclic/self feedback or malformed reference
                     }
                     val drawn=when(node.type) {
-                        "Image" -> assets.draw(node,sourcePath,allowedSource,w,h)
+                        "Image" -> assets.draw(node,sourcePath,allowedSource,w,h,
+                            timeSeconds,durationSeconds)
                         "Bars" -> bars.draw(node,w,h,kick)
                         "Particles" -> particles.draw(node,w,h,timeSeconds,kick)
                         "MirrorEffect","BlurEffect","RgbSplitEffect",

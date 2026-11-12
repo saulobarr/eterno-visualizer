@@ -143,6 +143,9 @@ vColor=vec4(hsl(c.rgb),c.a*fade*uOpacity);
 precision highp float;
 in vec4 vColor;
 out vec4 frag;
+// This uniform is read by the FRAGMENT stage. Declaring it only in VERT
+// makes the fragment shader fail to compile on GLES 3.0 (C14/C15/C21 blank).
+uniform float uSpriteKind;
 void main(){
 vec2 p=gl_PointCoord*2.-1.;
 float r=dot(p,p);

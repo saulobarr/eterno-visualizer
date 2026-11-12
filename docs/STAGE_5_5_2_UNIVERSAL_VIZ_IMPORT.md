@@ -41,8 +41,11 @@ do ZIP é executado nem pode escolher livremente onde gravar dados no Android.
   visibilidade, blend, transformações, parâmetros aninhados e tipos novos.
 - `AveePropertyInspector` consegue listar propriedades escalares dos elementos
   independentemente do nome de cada efeito. Suporta árvores aninhadas.
-- Importa qualquer projeto **v10 com estrutura conhecida**; outras versões
-  precisam de suporte de schema adicional, não prometido sem teste.
+- Em projetos **v10 com estrutura conhecida**, a árvore completa fica
+  imediatamente disponível no inspetor. Se a versão da estrutura for diferente,
+  o ZIP e seus anexos ainda são guardados integralmente, com status
+  `graphEditable=false`; leitura, renderização e edição dessas versões
+  só são liberadas após implementarmos seu schema com segurança.
 
 ### 2. Aba Composições
 

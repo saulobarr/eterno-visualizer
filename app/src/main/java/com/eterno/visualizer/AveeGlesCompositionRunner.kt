@@ -22,6 +22,8 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
     private var plan: AveeRenderPlan?=null
     private var audioRouter: AveeVizAudioRouter?=null
     private var neutralMasks:Set<Int> = emptySet()
+    private var reconstructed:AveeVizReconstructionPlan?=null
+    private val sourceReconstruction=AveeGlesSourceReconstruction()
     private val assets=AveeGlesImagePass(context)
     private val bars=AveeGlesBarsPass()
     private val effects=AveeGlesEffectPass()
@@ -41,6 +43,7 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
 
     fun resetContext() {
         lastKey="";plan=null;audioRouter=null;neutralMasks=emptySet()
+        reconstructed=null
         live.clear();free.clear()
         w=0;h=0;screenProgram=0;lastError=""
         lastDebugMode=AveeVizDebugMode.NORMAL
@@ -82,6 +85,7 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
             val graph=runCatching {
                 AveeSceneEditStore.load(context,sourcePath,editPath)
             }.onFailure { Log.e("EternoViz","Falha ao ler árvore importada",it) }.getOrNull()
+            reconstructed=graph?.let(AveeVizReconstructionPlanner::create)
             plan=graph?.let {
                 audioRouter=AveeVizAudioRouter(it)
                 neutralMasks=AveeVizMaskFallbacks.neutralMasks(it)
@@ -188,6 +192,29 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
             val outputIndex=pipeline.ordered.lastOrNull()?.index
                 ?: return fail("Plano de composição vazio")
             val root=live[outputIndex] ?: return fail("Composição selecionada ausente")
+            if(debugMode==AveeVizDebugMode.SOURCE_RECONSTRUCTION){
+                val sourcePlan=reconstructed
+                if(sourcePlan!=null){
+                    GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER,root.fbo)
+                    GLES30.glViewport(0,0,w,h)
+                    GLES30.glDisable(GLES30.GL_BLEND)
+                    GLES30.glClearColor(0f,0f,0f,0f)
+                    GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+                    rendered+=sourceReconstruction.render(
+                        sourcePlan,sourcePath,assets,bars,particles,textPass,
+                        audioRouter,w,h,timeSeconds,durationSeconds,
+                        spectrum,kick
+                    )
+                    // Replace only root probe; dependencies still represent
+                    // the native graph, root now represents the opt-in rebuild.
+                    if(capture){
+                        probeStats?.removeAll { it.composition==outputIndex }
+                        inspector.scan(outputIndex,root.texture,w,h)?.let{
+                            probeStats?.add(it)
+                        }
+                    }
+                }
+            }
             if(rendered==0) {
                 return fail("Composição ${outputIndex+1}: nenhuma camada visual " +
                     "renderizada. Verifique recursos e shaders no diagnóstico.")

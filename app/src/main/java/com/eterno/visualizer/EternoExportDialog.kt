@@ -77,7 +77,7 @@ internal fun EternoExportDialog(
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text("Exportar vídeo", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                        Text("ETERNO  /  VIDEO ENGINE 5.3", color = ExportDim, fontSize = 10.sp,
+                        Text("ETERNO  /  MOTOR DE EXPORTAÇÃO", color = ExportDim, fontSize = 10.sp,
                             letterSpacing = 1.sp)
                     }
                     TextButton(onClick = onDismiss, enabled = !status.running) {
@@ -143,7 +143,7 @@ internal fun EternoExportDialog(
                             modifier = Modifier.weight(1f), enabled = !status.running,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                     }
-                    Text("Duração disponível: ${durationMs / 1000L} segundos. Limite Alpha: 10 minutos por exportação.",
+                    Text("Duração da música: ${StudioTransportLogic.clock(durationMs)}  •  Máximo por vídeo: 10 min.",
                         color = ExportDim, fontSize = 11.sp)
                     if (!validRange) Text("Selecione um intervalo válido.", color = Color(0xFFFFA7AE), fontSize = 11.sp)
                     Surface(color = ExportCard, shape = RoundedCornerShape(13.dp)) {
@@ -176,7 +176,7 @@ internal fun EternoExportDialog(
                             onValueChange = { fileName = it.take(65).replace("/", "_") },
                             label = { Text("Nome sugerido do arquivo") }, singleLine = true,
                             modifier = Modifier.fillMaxWidth(), enabled = !status.running)
-                        Text("O áudio AAC original pode ser preservado; qualidade em kbps é aplicada ao áudio convertido. O vídeo é renderizado quadro a quadro; 60 FPS e 1080p dependem da capacidade do dispositivo.",
+                        Text("O áudio AAC original pode ser preservado; qualidade em kbps é aplicada ao áudio convertido. O vídeo é renderizado quadro a quadro. Resoluções altas e 60 FPS dependem do aparelho; use a prévia rápida para testar.",
                             color = ExportDim, fontSize = 11.sp)
                     }
                     if (!beatSyncReady) {

@@ -51,22 +51,27 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
 
     fun render(
         sourcePath:String,editPath:String,frameWidth:Int,frameHeight:Int,
-        spectrum:FloatArray,kick:Float,timeSeconds:Float
+        spectrum:FloatArray,kick:Float,timeSeconds:Float,
+        rootCompositionIndex:Int = 0
     ):Boolean {
         if(sourcePath.isBlank()) return false
-        val key="$sourcePath|$editPath"
+        val key="$sourcePath|$editPath|$rootCompositionIndex"
         if(key!=lastKey) {
             lastKey=key
             val graph=runCatching {
                 AveeSceneEditStore.load(context,sourcePath,editPath)
             }.onFailure { Log.e("EternoViz","Falha ao ler árvore importada",it) }.getOrNull()
-            plan=graph?.let { AveeRenderPlanner.compile(it) }
+            plan=graph?.let {
+                val root=rootCompositionIndex.coerceIn(0,it.compositions.lastIndex)
+                AveeRenderPlanner.compile(it,root)
+            }
             coverageReport=plan?.let(AveeRenderCoverage::unimplementedByType) ?: emptyMap()
             Log.i("EternoViz","Novo plano importado, faltam passes reais: $coverageReport")
         }
         val pipeline=plan ?: return fail("Projeto .viz sem grafo interpretável")
-        if(pipeline.unresolvedReferences.isNotEmpty())
-            return fail("Referências inválidas no .viz: "+pipeline.unresolvedReferences.first())
+        // Invalid external references and circular feedback edges are isolated
+        // per node; the remaining DAG must still render. Never black out the
+        // whole project because a single optional mask/effect is missing.
         if(frameWidth<64 || frameHeight<64) return fail("Tamanho de renderização inválido")
         if(w!=frameWidth || h!=frameHeight) {
             releaseTargets();w=frameWidth;h=frameHeight
@@ -85,10 +90,14 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
                 uses[ref]=(uses[ref] ?: 0)+1
         }
         var completed=false
+        var rendered=0
+        var unavailable=0
+        val types=mutableMapOf<String,Int>()
         try {
             for(pass in pipeline.ordered) {
                 val target=borrow() ?: return fail(
-                    "Memória de composição insuficiente para ${w}×${h}")
+                    if(lastError.isNotBlank()) lastError else
+                        "Memória de composição insuficiente para ${w}×${h}")
                 live[pass.index]=target
                 GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER,target.fbo)
                 GLES30.glViewport(0,0,w,h)
@@ -97,7 +106,7 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
                 GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
                 for(node in pass.elements) {
                     if(!node.visible) continue
-                    when(node.type) {
+                    val drawn=when(node.type) {
                         "Image" -> assets.draw(node,sourcePath,
                             { index -> live[index]?.texture ?: 0 },w,h)
                         "Bars" -> bars.draw(node,w,h,kick)
@@ -108,8 +117,14 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
                             effects.draw(node,
                                 { index -> live[index]?.texture ?: 0 },
                                 w,h,timeSeconds,kick)
-                        else -> Unit // AudioProvider/Text/AppLogo or unknown: retained.
+                        // Providers are analysis nodes, not expected to draw.
+                        "AudioProvider" -> null
+                        else -> false // Source node is preserved, not silently dropped.
                     }
+                    if(drawn==true) {
+                        rendered++
+                        types[node.type]=(types[node.type] ?: 0)+1
+                    } else if(drawn==false) unavailable++
                 }
                 for(ref in pass.dependencies.map { it.targetComposition }.distinct()) {
                     val left=(uses[ref] ?: 0)-1
@@ -117,7 +132,13 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
                     if(left==0 && ref != 0)live.remove(ref)?.let { free.add(it) }
                 }
             }
-            val root=live[0] ?: return fail("Composição principal ausente")
+            val outputIndex=pipeline.ordered.lastOrNull()?.index
+                ?: return fail("Plano de composição vazio")
+            val root=live[outputIndex] ?: return fail("Composição selecionada ausente")
+            if(rendered==0) {
+                return fail("Composição ${outputIndex+1}: nenhuma camada visual " +
+                    "renderizada. Verifique recursos e shaders no diagnóstico.")
+            }
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER,savedFb[0])
             GLES30.glViewport(savedVp[0],savedVp[1],savedVp[2],savedVp[3])
             GLES30.glDisable(GLES30.GL_BLEND)
@@ -127,8 +148,17 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
             GLES30.glUniform1i(
                 GLES30.glGetUniformLocation(screenProgram,"uTexture"),0)
             GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP,0,4)
+            val gpuError=GLES30.glGetError()
+            if(gpuError!=GLES30.GL_NO_ERROR) {
+                return fail("Erro OpenGL 0x${gpuError.toString(16)} na " +
+                    "composição ${outputIndex+1}")
+            }
             completed=true
-            lastError=""
+            lastError="Composição ${outputIndex+1}: $rendered camadas visuais, " +
+                "$unavailable ainda não desenhadas. " +
+                if(pipeline.feedbackReferences.isNotEmpty() ||
+                    pipeline.unresolvedReferences.isNotEmpty())
+                    "Atenção: referências parciais na cena." else ""
             return true
         } finally {
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER,savedFb[0])
@@ -143,7 +173,11 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
         if(free.isNotEmpty())return free.removeAt(free.lastIndex)
         val maxTexture=IntArray(1)
         GLES30.glGetIntegerv(GLES30.GL_MAX_TEXTURE_SIZE,maxTexture,0)
-        if(w>maxTexture[0] || h>maxTexture[0]) return null
+        if(w>maxTexture[0] || h>maxTexture[0]) {
+            lastError="Composição ${w}×${h} supera a textura GPU " +
+                "máxima (${maxTexture[0]})."
+            return null
+        }
         // Individual allocations are checked against glCheckFramebufferStatus.
         val ids=IntArray(1)
         GLES30.glGenTextures(1,ids,0)
@@ -155,7 +189,10 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D,GLES30.GL_TEXTURE_WRAP_T,GLES30.GL_CLAMP_TO_EDGE)
         GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D,0,GLES30.GL_RGBA8,w,h,0,
             GLES30.GL_RGBA,GLES30.GL_UNSIGNED_BYTE,null)
-        if(GLES30.glGetError()!=GLES30.GL_NO_ERROR) {
+        val texError=GLES30.glGetError()
+        if(texError!=GLES30.GL_NO_ERROR) {
+            lastError="GPU recusou textura ${w}×${h}: " +
+                "GL 0x${texError.toString(16)}"
             GLES30.glDeleteTextures(1,intArrayOf(texture),0)
             return null
         }
@@ -164,8 +201,10 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER,fbo)
         GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER,GLES30.GL_COLOR_ATTACHMENT0,
             GLES30.GL_TEXTURE_2D,texture,0)
-        if(GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER)!=
-            GLES30.GL_FRAMEBUFFER_COMPLETE) {
+        val framebufferStatus=GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER)
+        if(framebufferStatus!=GLES30.GL_FRAMEBUFFER_COMPLETE) {
+            lastError="Framebuffer incompleto: GL 0x" +
+                framebufferStatus.toString(16)
             GLES30.glDeleteFramebuffers(1,intArrayOf(fbo),0)
             GLES30.glDeleteTextures(1,intArrayOf(texture),0)
             return null

@@ -47,7 +47,7 @@ class StudioBackupFormatTest {
     }
 
     @Test fun absentVisualLayersAreRejected() {
-        val bad = JSONObject(snapshot()).remove("layers")
+        val bad = JSONObject(snapshot()).apply { remove("layers") }
         assertThrowsIllegalArgument {
             StudioBackupFormat.encode(listOf(StudioBackupEntry("Quebrado", bad.toString(), null)))
         }

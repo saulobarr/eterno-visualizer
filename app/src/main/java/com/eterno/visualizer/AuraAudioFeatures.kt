@@ -25,27 +25,32 @@ internal object AuraFeatureSampler {
         require(bands.size >= 64)
         var all = 0f
         var weighted = 0f
-        val sums = FloatArray(6)
+        var sub = 0f
+        var bass = 0f
+        var lowMid = 0f
+        var mid = 0f
+        var high = 0f
+        var air = 0f
         for (i in 0 until 64) {
-            val level = bands[i].takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
+            val raw = bands[i]
+            val level = if (raw.isFinite()) raw.coerceIn(0f, 1f) else 0f
             all += level
             weighted += level * i
-            val group = when {
-                i < boundaries[1] -> 0
-                i < boundaries[2] -> 1
-                i < boundaries[3] -> 2
-                i < boundaries[4] -> 3
-                i < boundaries[5] -> 4
-                else -> 5
+            when {
+                i < boundaries[1] -> sub += level
+                i < boundaries[2] -> bass += level
+                i < boundaries[3] -> lowMid += level
+                i < boundaries[4] -> mid += level
+                i < boundaries[5] -> high += level
+                else -> air += level
             }
-            sums[group] += level
         }
-        out.sub = sums[0] / (boundaries[1] - boundaries[0])
-        out.bass = sums[1] / (boundaries[2] - boundaries[1])
-        out.lowMid = sums[2] / (boundaries[3] - boundaries[2])
-        out.mid = sums[3] / (boundaries[4] - boundaries[3])
-        out.high = sums[4] / (boundaries[5] - boundaries[4])
-        out.air = sums[5] / (boundaries[6] - boundaries[5])
+        out.sub = sub / (boundaries[1] - boundaries[0])
+        out.bass = bass / (boundaries[2] - boundaries[1])
+        out.lowMid = lowMid / (boundaries[3] - boundaries[2])
+        out.mid = mid / (boundaries[4] - boundaries[3])
+        out.high = high / (boundaries[5] - boundaries[4])
+        out.air = air / (boundaries[6] - boundaries[5])
         out.loud = (all / 64f).coerceIn(0f, 1f)
         out.centroid = if (all <= 0f) 0f else (weighted / (all * 63f)).coerceIn(0f, 1f)
     }

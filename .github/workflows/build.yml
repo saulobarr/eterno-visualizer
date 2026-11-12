@@ -27,7 +27,27 @@ jobs:
             exit 1
           fi
 
+      - name: Prepare persistent Beta signing (GitHub Secrets)
+        env:
+          BETA_KEYSTORE_B64: ${{ secrets.ETERNO_BETA_KEYSTORE_B64 }}
+          BETA_PASSWORD: ${{ secrets.ETERNO_BETA_STORE_PASSWORD }}
+        run: |
+          if [ -n "$BETA_KEYSTORE_B64" ] && [ -n "$BETA_PASSWORD" ]; then
+            install -d -m 700 "$RUNNER_TEMP/eterno-signing"
+            printf '%s' "$BETA_KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/eterno-signing/beta.jks"
+            chmod 600 "$RUNNER_TEMP/eterno-signing/beta.jks"
+            keytool -list -keystore "$RUNNER_TEMP/eterno-signing/beta.jks" -storepass "$BETA_PASSWORD" -alias eterno-beta >/dev/null
+            echo "ETERNO_BETA_KEYSTORE_PATH=$RUNNER_TEMP/eterno-signing/beta.jks" >> "$GITHUB_ENV"
+            echo "ETERNO_SIGNED_APK=true" >> "$GITHUB_ENV"
+            echo "Persistent Beta signing configured."
+          else
+            echo "ETERNO_SIGNED_APK=false" >> "$GITHUB_ENV"
+            echo "::notice::Beta signing Secrets not configured; build for CI only. No installable artifact will be published."
+          fi
+
       - name: Run tests and build APK
+        env:
+          ETERNO_BETA_STORE_PASSWORD: ${{ secrets.ETERNO_BETA_STORE_PASSWORD }}
         run: gradle :app:testDebugUnitTest :app:assembleDebug --stacktrace
 
       - name: Verify JUnit test reports exist
@@ -54,9 +74,10 @@ jobs:
               sys.exit(1)
           PYTEST
 
-      - name: Upload Eterno Visualizer APK
+      - name: Upload Eterno Studio Beta (persistently signed)
+        if: env.ETERNO_SIGNED_APK == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: Eterno-Visualizer-Debug
+          name: Eterno-Studio-Beta-Persistent-Signature
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error

@@ -354,7 +354,8 @@ internal fun VisualizerEditor(
                             }
                         }
                         Spacer(Modifier.height(10.dp))
-                        if (settings.scene == StudioScene.CRIMSON || settings.scene == StudioScene.AURA) {
+                        if (settings.scene == StudioScene.CRIMSON || settings.scene == StudioScene.AURA ||
+                            settings.scene == StudioScene.REFERENCE) {
                             StudioLabel("TAMANHO DO NÚCLEO")
                             StudioSlider("Tamanho do visual", settings.radius, .22f..0.70f,
                                 "${(settings.radius / .39f * 100).roundToInt()}%") {

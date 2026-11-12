@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -134,47 +135,69 @@ internal fun VisualizerEditor(
             }
 
             BoxWithConstraints(
-                modifier = Modifier.fillMaxWidth().weight(if (editingFocus) .55f else 1.22f),
+                modifier = Modifier.fillMaxWidth().weight(if (editingFocus) .76f else 1.22f),
                 contentAlignment = Alignment.Center
             ) {
                 // Match the actual vertical export canvas rather than squeezing it into 1:1.
                 val ratio = if (portraitPreview) 9f / 16f else 1f
                 val previewWidth = maxWidth.coerceAtMost(maxHeight * ratio)
                 val previewHeight = previewWidth / ratio
+                val showStatus = StudioPreviewPresentation.showStatus(
+                    editingFocus, previewWidth.value, previewHeight.value
+                )
+                val showFullscreen = StudioPreviewPresentation.showFullscreenShortcut(
+                    editingFocus, previewWidth.value, previewHeight.value
+                )
                 Box(
                     modifier = Modifier.width(previewWidth).height(previewHeight)
                         .clip(RoundedCornerShape(20.dp))
                         .background(Panel)
+                        .border(
+                            BorderStroke(1.dp, Line.copy(alpha = .65f)),
+                            RoundedCornerShape(20.dp)
+                        )
                 ) {
                     StudioPreview(
-                        modifier = Modifier.fillMaxSize(), levelsFlow = levelsFlow, settings = settings, beatSync = beatSync,
+                        modifier = Modifier.fillMaxSize(), levelsFlow = levelsFlow,
+                        settings = settings, beatSync = beatSync,
                         suspendPreview = exportStatus.running
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        Column {
-                            Text("LIVE PREVIEW", color = TextColor.copy(alpha = .72f),
-                                fontSize = 9.sp, letterSpacing = 1.5.sp,
-                                fontWeight = FontWeight.Bold)
-                            Text(if (settings.gpuPreviewEnabled) "GPU / OpenGL ES 3.0" else "1:1  •  áudio reativo", color = Secondary.copy(alpha = .75f), fontSize = 9.sp)
-                        }
-                        Surface(
-                            modifier = Modifier.clickable { fullscreen = true },
-                            color = Color(0xB9141A29), shape = RoundedCornerShape(9.dp),
-                            border = BorderStroke(1.dp, Line)
+                    // In Tools focus, no metadata or buttons cover the tiny 9:16 preview.
+                    // Fullscreen stays available in the editor's permanent toolbar.
+                    if (showStatus || showFullscreen) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(9.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Top
                         ) {
-                            Text("⛶", modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
-                                color = TextColor, fontSize = 19.sp)
+                            if (showStatus) {
+                                Surface(
+                                    color = Color(0xC3121724),
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+                                        Text("●  LIVE", color = Color(0xFF7DE2DB),
+                                            fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                                            letterSpacing = 1.sp)
+                                        Text(if (settings.gpuPreviewEnabled) "GPU 3.0" else "CANVAS",
+                                            color = Secondary, fontSize = 8.sp)
+                                    }
+                                }
+                            } else Spacer(Modifier.width(1.dp))
+                            if (showFullscreen) {
+                                Surface(
+                                    modifier = Modifier.clickable { fullscreen = true },
+                                    color = Color(0xC3121724),
+                                    shape = RoundedCornerShape(9.dp),
+                                    border = BorderStroke(1.dp, Line)
+                                ) {
+                                    Text("⛶", modifier = Modifier.padding(
+                                        horizontal = 10.dp, vertical = 6.dp
+                                    ), color = TextColor, fontSize = 16.sp)
+                                }
+                            }
                         }
                     }
-                    Text(
-                        "ETERNO  /  VISUAL ENGINE",
-                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 13.dp),
-                        color = TextColor.copy(alpha = 0.40f), fontSize = 9.sp, letterSpacing = 1.6.sp
-                    )
                 }
             }
 
@@ -238,7 +261,7 @@ internal fun VisualizerEditor(
             }
 
             Column(
-                modifier = Modifier.fillMaxWidth().weight(if (editingFocus) 1.50f else .93f)
+                modifier = Modifier.fillMaxWidth().weight(if (editingFocus) 1.43f else .93f)
                     .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
                     .background(Panel)
                     .verticalScroll(inspectorScroll)

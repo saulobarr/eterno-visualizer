@@ -1,5 +1,7 @@
 package com.eterno.visualizer
 
+import org.json.JSONObject
+
 /**
  * Explicitly user-opted source-only reconstruction of a VIZ project.
  *
@@ -15,7 +17,8 @@ internal data class AveeVizReconstructionPlan(
     val particles:List<AveeGraphNode>,
     val foreground:AveeGraphNode?,
     val text:List<AveeGraphNode>,
-    val glowColors:List<Int>
+    val glowColors:List<Int>,
+    val glowBars:List<AveeGraphNode>
 ) {
     val totalElements:Int
         get()=(if(background!=null)1 else 0) +bars.size+
@@ -59,8 +62,25 @@ internal object AveeVizReconstructionPlanner {
                 ((it.green*255f).toInt().coerceIn(0,255) shl 8) or
                 (it.blue*255f).toInt().coerceIn(0,255)
             }
+        // Recreate the original BlurEffect tint as additional soft-looking
+        // Bars. These are source-derived **approximations**, clearly labelled
+        // in the optional mode. Clone JSON; do not mutate imported nodes.
+        val glowBars=glows.flatMapIndexed { colorIndex, argb ->
+            bars.filter { it.propertyValue("audioProviderIndex")!=null }
+                .filter { it.rawProperty("Segment1")
+                    ?.optJSONObject("colorFrom")?.optInt("v",-1)==-1 }
+                .take(3).map { source ->
+                    val props=JSONObject(source.properties.toString())
+                    val segment=props.optJSONObject("Segment1")
+                    segment?.optJSONObject("colorFrom")?.put("v",argb)
+                    segment?.optJSONObject("colorTo")?.put("v",argb)
+                    props.optJSONObject("minHeightScale")?.put("v",
+                        if(colorIndex==0).028 else .018)
+                    source.copy(properties=props)
+                }
+        }
         return AveeVizReconstructionPlan(
-            background,bars,particles,foreground,text,glows
+            background,bars,particles,foreground,text,glows,glowBars
         )
     }
 }

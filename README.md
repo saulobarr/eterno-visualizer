@@ -37,7 +37,7 @@ O workflow `.github/workflows/build.yml` executa testes unitários, exige relat�
 - `StudioWorkspace`, `VisualizerEditor`, `AveeCompositionsPanel`: interface e edição.
 - `VisualizerProjectStore`, `StudioProjectLibrary`, `AveeSceneEditStore`: projetos e compatibilidade.
 
-Os arquivos ainda compartilham o pacote Kotlin `com.eterno.visualizer`. A migração gradual aos pacotes `audio/`, `render/`, `effects/`, `templates/`, `export/`, `project/` e `ui/` é controlada por testes — não será feita como mudança massiva de comportamento.
+A migração já iniciou com `render/AveeVizCircleGeometry.kt`; a maior parte dos arquivos ainda está em `com.eterno.visualizer`. A migração gradual aos pacotes `audio/`, `render/`, `effects/`, `templates/`, `export/`, `project/` e `ui/` é controlada por testes — não será feita como mudança massiva de comportamento.
 
 ## Como desenvolver
 

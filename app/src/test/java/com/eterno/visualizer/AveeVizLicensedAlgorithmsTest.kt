@@ -1,5 +1,7 @@
 package com.eterno.visualizer
 
+import com.eterno.visualizer.render.AveeVizCircleGeometry
+
 import android.opengl.GLES30
 import org.junit.Assert.*
 import org.junit.Test

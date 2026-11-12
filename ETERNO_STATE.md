@@ -26,15 +26,16 @@
 - Reavaliar proteção de JUnit; piso conservador só após contagem comprovada no CI.
 
 ## Pendências / testes de aceite
-- [ ] Wrapper oficial versionado (incluindo JAR binário, scripts e properties).
+- [x] Wrapper oficial versionado (JAR + scripts + properties), gerado por Gradle 8.9 e SHA-256 validado no GitHub Actions.
 - [ ] CI executa o Wrapper, produz APK e relatórios JUnit sem falhas.
-- [ ] README/CHANGELOG/STATE publicados.
-- [ ] Recursos Android e ícone compilam sem regressão.
+- [x] README/CHANGELOG/STATE publicados.
+- [ ] Recursos Android e ícone compilam sem regressão (CI em validação).
 - [ ] Conferir abertura do projeto 5.3 / 5.6 e assinatura Beta no Redmi.
-- [ ] Migração gradual de código em pacotes (sem refatoração massiva).
+- [x] Primeira migração de geometria para `render/` (compilação ainda precisa ser validada).
+- [ ] Prosseguir migração dos demais pacotes apenas com CI verde.
 
 ## Próximo passo
-Validar o bootstrap seguro do Wrapper e a compilação do pacote com recursos Android. Depois, modificar o workflow para usar `./gradlew`; remover o bootstrap transitório ao confirmar o JAR versionado. Só declarar a Fase 0 concluída após CI verde e itens de aceite avaliados.
+Wrapper gerado e verificado. Workflow alterado para `./gradlew` e bootstrap transitório removido. Validar agora a CI e conferir abertura/compatibilidade no Redmi antes de encerrar a Fase 0.
 
 ## Riscos conhecidos fora do escopo
 - O compositor `.viz` ainda não foi confirmado visualmente após a correção de `uSpriteKind`.

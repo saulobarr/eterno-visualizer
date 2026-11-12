@@ -8,7 +8,7 @@
  *
  * Ported to Kotlin, using Eterno's normalized OpenGL coordinate system.
  */
-package com.eterno.visualizer
+package com.eterno.visualizer.render
 
 import kotlin.math.PI
 import kotlin.math.min

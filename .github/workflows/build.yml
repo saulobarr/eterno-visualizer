@@ -20,9 +20,83 @@ jobs:
       - run: java -version
 
       - uses: gradle/actions/setup-gradle@v4
+      - name: Verify official Gradle 8.9 Wrapper integrity
+        run: |
+          test -x ./gradlew
+          printf '498495120a03b9a6ab5d155f5de3c8f0d986a449153702fb80fc80e134484f17  gradle/wrapper/gradle-wrapper.jar\n' | sha256sum -c -
+          grep -q '^distributionSha256Sum=d725d707bfabd4dfdc958c624003b3c80accc03f7037b5122c4b1d0ef15cecab
+      - name: Verify unit test sources exist
+        run: |
+          test_count=$(find app/src/test -type f -name '*Test.kt' | wc -l)
+          echo "Unit test source files: $test_count"
+          if [ "$test_count" -lt 5 ]; then
+            echo "ERROR: Expected at least 5 unit test files. Refusing a build without test sources."
+            exit 1
+          fi
+
+      - name: Prepare persistent Beta signing (GitHub Secrets)
+        env:
+          BETA_KEYSTORE_B64: ${{ secrets.ETERNO_BETA_KEYSTORE_B64 }}
+          BETA_PASSWORD: ${{ secrets.ETERNO_BETA_STORE_PASSWORD }}
+        run: |
+          if [ -n "$BETA_KEYSTORE_B64" ] && [ -n "$BETA_PASSWORD" ]; then
+            install -d -m 700 "$RUNNER_TEMP/eterno-signing"
+            # Strip accidental whitespace/CRLF when pasting Base64 into GitHub.
+            if ! printf '%s' "$BETA_KEYSTORE_B64" | tr -d '[:space:]' | base64 --decode > "$RUNNER_TEMP/eterno-signing/beta.jks" 2>/dev/null; then
+              echo "::error::ETERNO_BETA_KEYSTORE_B64 is not valid Base64. Copy the complete contents of GITHUB_SECRET_1_KEYSTORE_BASE64.txt, not the filename."
+              exit 1
+            fi
+            chmod 600 "$RUNNER_TEMP/eterno-signing/beta.jks"
+            if ! keytool -list -keystore "$RUNNER_TEMP/eterno-signing/beta.jks" -storepass "$BETA_PASSWORD" -alias eterno-beta >/dev/null 2>&1; then
+              echo "::error::Keystore verification failed. Check that the Base64 matches the provided kit and ETERNO_BETA_STORE_PASSWORD contains the exact text from GITHUB_SECRET_2_PASSWORD.txt."
+              exit 1
+            fi
+            echo "ETERNO_BETA_KEYSTORE_PATH=$RUNNER_TEMP/eterno-signing/beta.jks" >> "$GITHUB_ENV"
+            echo "ETERNO_SIGNED_APK=true" >> "$GITHUB_ENV"
+            echo "Persistent Beta signing configured."
+          else
+            echo "ETERNO_SIGNED_APK=false" >> "$GITHUB_ENV"
+            echo "::notice::Beta signing Secrets not configured; build for CI only. No installable artifact will be published."
+          fi
+
+      - name: Run tests and build APK
+        env:
+          ETERNO_BETA_STORE_PASSWORD: ${{ secrets.ETERNO_BETA_STORE_PASSWORD }}
+        run: ./gradlew :app:testDebugUnitTest :app:assembleDebug --stacktrace
+
+      - name: Verify JUnit test reports exist
+        run: |
+          report_dir=app/build/test-results/testDebugUnitTest
+          if ! find "$report_dir" -type f -name 'TEST-*.xml' -print -quit | grep -q .; then
+            echo "ERROR: No JUnit XML reports produced. Tests likely did not execute."
+            exit 1
+          fi
+          python3 - <<'PYTEST'
+          import glob
+          import sys
+          import xml.etree.ElementTree as ET
+          paths = glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml')
+          count = failures = errors = 0
+          for path in paths:
+              root = ET.parse(path).getroot()
+              count += int(root.attrib.get('tests', '0'))
+              failures += int(root.attrib.get('failures', '0'))
+              errors += int(root.attrib.get('errors', '0'))
+          print(f'Executed tests: {count}, failures: {failures}, errors: {errors}')
+          if count < 10 or failures or errors:
+              print('ERROR: At least 10 executed tests are required; test families may be refactored.')
+              sys.exit(1)
+          PYTEST
+
+      - name: Upload Eterno Studio Beta (persistently signed)
+        if: env.ETERNO_SIGNED_APK == 'true'
+        uses: actions/upload-artifact@v4
         with:
-          gradle-version: '8.9'
-      - run: gradle --version
+          name: Eterno-Studio-Beta-Persistent-Signature
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+ gradle/wrapper/gradle-wrapper.properties
+          ./gradlew --version
 
       - name: Verify unit test sources exist
         run: |

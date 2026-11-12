@@ -14,7 +14,8 @@ internal enum class AveeVizDebugMode(val label: String) {
     NO_MASKS("Ocultar imagens com máscara"),
     BYPASS_FX("Ignorar Blur / RGB / Motion FX"),
     NO_VIGNETTES("Ignorar vinhetas"),
-    NEUTRAL_TINT("Remover tonalização de imagens");
+    NEUTRAL_TINT("Remover tonalização de imagens"),
+    FORCE_BEAT_COLOR_TO("Forçar ColorTo nas imagens com Beat");
 
     companion object {
         fun of(index: Int): AveeVizDebugMode =
@@ -50,6 +51,8 @@ internal object AveeVizDebugRules {
         mode==AveeVizDebugMode.BYPASS_FX
     fun neutralTint(mode: AveeVizDebugMode): Boolean =
         mode==AveeVizDebugMode.NEUTRAL_TINT
+    fun forceBeatColorTo(mode: AveeVizDebugMode): Boolean =
+        mode==AveeVizDebugMode.FORCE_BEAT_COLOR_TO
 }
 
 internal data class AveeVizPassStats(

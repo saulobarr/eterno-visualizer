@@ -15,7 +15,7 @@ internal object StudioHex {
 
     fun color(raw: String, fallback: Color): Color {
         val code = normalize(raw) ?: return fallback
-        return Color(0xFF000000L or code.substring(1).toLong(16))
+        return Color((0xFF000000L or code.substring(1).toLong(16)).toInt())
     }
 
     fun encode(color: Color): String {
@@ -25,7 +25,7 @@ internal object StudioHex {
     }
 }
 
-internal enum class StudioColorMode { PRESET, SOLID, GRADIENT }
+enum class StudioColorMode { PRESET, SOLID, GRADIENT }
 
 internal data class StudioArtPalette(val top: Color, val middle: Color, val bottom: Color)
 

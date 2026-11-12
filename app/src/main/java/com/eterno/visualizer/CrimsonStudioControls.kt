@@ -31,14 +31,14 @@ internal fun CrimsonStudioControls(
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Text("COMPONENTES · CRIMSON FLOW",
+        Text("COMPONENTES DA CENA",
             color = Color(0xFFFF8499), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-        Text("Configure cada componente separadamente, sem perder o BeatSync do Aura.",
+        Text("Elementos independentes alimentados pelo mesmo áudio PCM.",
             color = CrimsonDim, fontSize = 11.sp)
         CrimsonLevel("Anel central", values.ringLevel, 0f..1.6f) {
             onChange(values.copy(ringLevel = it))
         }
-        CrimsonLevel("Barras externas", values.outerBarsLevel, 0f..2f) {
+        CrimsonLevel("Espectros externos", values.outerBarsLevel, 0f..2f) {
             onChange(values.copy(outerBarsLevel = it))
         }
         CrimsonLevel("Ondas fluidas", values.ribbonLevel, 0f..2f) {

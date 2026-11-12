@@ -99,6 +99,10 @@ internal object VisualizerProjectStore {
             put("barCount", s.barCount)
             put("sensitivity", s.sensitivity.toDouble())
             put("palette", s.palette.name)
+            put("colorMode", s.colorMode.name)
+            put("customColorTop", s.customColorTop)
+            put("customColorMiddle", s.customColorMiddle)
+            put("customColorBottom", s.customColorBottom)
             put("style", s.style.name)
             put("radius", s.radius.toDouble())
             put("thickness", s.thickness.toDouble())
@@ -173,6 +177,12 @@ internal object VisualizerProjectStore {
                 barCount = json.optInt("barCount", d.barCount).coerceIn(16, 192),
                 sensitivity = number("sensitivity", d.sensitivity).coerceIn(.25f, 2.5f),
                 palette = enumValueOf<SpectrumPalette>(json.optString("palette", d.palette.name)),
+                colorMode = runCatching {
+                    enumValueOf<StudioColorMode>(json.optString("colorMode", d.colorMode.name))
+                }.getOrDefault(d.colorMode),
+                customColorTop = StudioHex.safe(json.optString("customColorTop"), d.customColorTop),
+                customColorMiddle = StudioHex.safe(json.optString("customColorMiddle"), d.customColorMiddle),
+                customColorBottom = StudioHex.safe(json.optString("customColorBottom"), d.customColorBottom),
                 style = enumValueOf<SpectrumStyle>(json.optString("style", d.style.name)),
                 radius = number("radius", d.radius).coerceIn(.22f, .70f),
                 thickness = number("thickness", d.thickness).coerceIn(.15f, 1f),

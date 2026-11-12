@@ -327,7 +327,7 @@ internal class EternoGpuRenderer(
         uniform1f(program, "uBass", response.bass * s.bassStrength)
         uniform1f(program, "uLayerOpacity", backgroundLayer.opacity)
         uniform2f(program, "uAspect", width.toFloat(), height.toFloat())
-        val color = s.palette.middle
+        val color = s.artPalette().middle
         uniform3f(program, "uAccent", color.red, color.green, color.blue)
         if (chrome) {
             val spectrumLayer = s.composition.layer(LayerId.SPECTRUM).at(mediaTimeMs)
@@ -412,9 +412,9 @@ internal class EternoGpuRenderer(
         }).coerceAtLeast(16)
         val sceneOpacity = (if (s.scene == StudioScene.CLASSIC) 1f else .55f) * spectrumLayer.opacity
         val spectrumBoost = (1f + spectrumAudio.total * .8f).coerceIn(1f, 2.6f)
-        val colorA = s.palette.top
-        val colorB = s.palette.middle
-        val colorC = s.palette.bottom
+        val colorA = s.artPalette().top
+        val colorB = s.artPalette().middle
+        val colorC = s.artPalette().bottom
         val baseRadius = unit * 0.5f * s.radius.coerceIn(.22f, .70f) * zoom
         val reachMax = (unit * .49f - baseRadius).coerceAtLeast(3f)
         val thickness = max(1.3f, (2f * PI.toFloat() * baseRadius / count) * s.thickness)
@@ -564,8 +564,8 @@ internal class EternoGpuRenderer(
         val time = engine.time
         val force = response.total.coerceIn(0f, 2f)
         val tint = when (item.kind) {
-            EffectKind.HALO -> s.palette.top
-            EffectKind.SHAPE -> s.palette.middle
+            EffectKind.HALO -> s.artPalette().top
+            EffectKind.SHAPE -> s.artPalette().middle
         }
         if (item.kind == EffectKind.HALO) {
             // Concentric rings pulse discretely on confirmed kicks.

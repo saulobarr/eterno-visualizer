@@ -23,7 +23,12 @@ internal object EternoBitratePlanner {
      */
     fun recommend(size: ExportSize, fps: Int, quality: ExportQuality,
                   codec: ExportCodec): Int {
-        val pixels = size.width.toDouble() * size.height
+        return recommend(size.width, size.height, fps, quality, codec)
+    }
+
+    fun recommend(width: Int, height: Int, fps: Int, quality: ExportQuality,
+                  codec: ExportCodec): Int {
+        val pixels = width.toDouble() * height
         val resolutionFactor = pixels / (1080.0 * 1920.0)
         val frameFactor = fps.toDouble() / 30.0
         val codecFactor = if (codec == ExportCodec.HEVC) .75 else 1.0

@@ -54,14 +54,28 @@ class AveeCompositionGraphTest {
             .rawProperty("ShapePath")?.optJSONObject("radius")?.opt("v").toString())
     }
 
-    @Test fun allTenKnownElementKindsAreRepresentedWithoutFiltering() {
+    @Test fun allFourteenKnownElementKindsAreRepresentedWithoutFiltering() {
         val types = AveeElementKind.values().map { it.type }.toSet()
-        assertEquals(10, types.size)
+        assertEquals(14, types.size)
         assertTrue(types.containsAll(listOf(
             "Image", "AudioProvider", "Bars", "Particles", "Text",
             "BlurEffect", "MotionBlurEffect", "RgbSplitEffect",
-            "EdgeEffect", "MirrorEffect"
+            "EdgeEffect", "MirrorEffect", "AppLogo", "ColorCorrection",
+            "FOV", "LiquifyEffect"
         )))
+    }
+
+    @Test fun exposesUnknownNestedParametersWithoutFlatteningSource() {
+        val g = AveeCompositionGraph.parse(scene)
+        val properties = AveePropertyInspector.properties(g.elements[2])
+        assertTrue(properties.any {
+            it.path == listOf("ShapePath", "radius") && it.value == "0.42"
+        })
+        assertTrue(properties.any {
+            it.path == listOf("customKeyframe") &&
+                it.value == "preserve-everything"
+        })
+        assertTrue(properties.any { it.path == listOf("visible") })
     }
 
     @Test(expected = IllegalArgumentException::class)

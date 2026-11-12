@@ -34,9 +34,16 @@ jobs:
         run: |
           if [ -n "$BETA_KEYSTORE_B64" ] && [ -n "$BETA_PASSWORD" ]; then
             install -d -m 700 "$RUNNER_TEMP/eterno-signing"
-            printf '%s' "$BETA_KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/eterno-signing/beta.jks"
+            # Strip accidental whitespace/CRLF when pasting Base64 into GitHub.
+            if ! printf '%s' "$BETA_KEYSTORE_B64" | tr -d '[:space:]' | base64 --decode > "$RUNNER_TEMP/eterno-signing/beta.jks" 2>/dev/null; then
+              echo "::error::ETERNO_BETA_KEYSTORE_B64 is not valid Base64. Copy the complete contents of GITHUB_SECRET_1_KEYSTORE_BASE64.txt, not the filename."
+              exit 1
+            fi
             chmod 600 "$RUNNER_TEMP/eterno-signing/beta.jks"
-            keytool -list -keystore "$RUNNER_TEMP/eterno-signing/beta.jks" -storepass "$BETA_PASSWORD" -alias eterno-beta >/dev/null
+            if ! keytool -list -keystore "$RUNNER_TEMP/eterno-signing/beta.jks" -storepass "$BETA_PASSWORD" -alias eterno-beta >/dev/null 2>&1; then
+              echo "::error::Keystore verification failed. Check that the Base64 matches the provided kit and ETERNO_BETA_STORE_PASSWORD contains the exact text from GITHUB_SECRET_2_PASSWORD.txt."
+              exit 1
+            fi
             echo "ETERNO_BETA_KEYSTORE_PATH=$RUNNER_TEMP/eterno-signing/beta.jks" >> "$GITHUB_ENV"
             echo "ETERNO_SIGNED_APK=true" >> "$GITHUB_ENV"
             echo "Persistent Beta signing configured."

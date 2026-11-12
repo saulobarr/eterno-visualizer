@@ -106,6 +106,14 @@ internal class BeatSyncSession(private val context: Context) {
         }
     }
 
+    /** Stops the previous song when switching workspace projects. */
+    fun clear() {
+        job?.cancel()
+        job = null
+        bridge.replaceTimeline(null)
+        status.value = BeatSyncStatus()
+    }
+
     fun close() {
         job?.cancel()
         scope.cancel()

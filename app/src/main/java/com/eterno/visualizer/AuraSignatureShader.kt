@@ -64,7 +64,7 @@ void main() {
     vec3 tint = mix(uColor0, uColor1, smoothstep(-0.8, 0.8, sin(angle * 0.85 + uTime * 0.10)));
     tint = mix(tint, uColor2, 0.28 + 0.26 * sin(angle * 1.15 - uTime * 0.08));
     vec3 ring = tint * (fineLine * (0.85 + uKick * 0.75 + band * 0.38)
-                      + outerRim * 0.35 + halo) * uRingOpacity;
+                      + outerRim * 0.35 + halo);
 
     // Breathing energy core, not a textured disc or stock logo.
     float core = exp(-radius * radius * (33.0 - 5.0 * uBass));
@@ -90,7 +90,7 @@ void main() {
     float dust = star * twinkle * (0.09 + 0.09 * uHigh);
 
     vec3 color = background
-               + (ring + nucleus + uColor0 * shock * uRingOpacity) * uRingOpacity
+               + (ring + nucleus + uColor0 * shock) * uRingOpacity
                + uColor2 * dust;
     color *= uLayerOpacity;
     color = 1.0 - exp(-max(color, 0.0));

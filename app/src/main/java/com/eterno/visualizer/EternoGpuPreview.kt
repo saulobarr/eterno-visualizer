@@ -35,6 +35,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.eterno.visualizer.render.GeometryBufferPlanner
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -127,6 +129,10 @@ internal fun EternoGpuPreview(
                 Text("CPU draw p50/p95/p99: ${stats.cpuP50Ms}/${stats.cpuP95Ms}/${stats.cpuP99Ms} ms",
                     color = Color.White, fontSize = 9.sp)
                 Text("Bloom: ${if (stats.bloom) "ON" else "OFF"}", color = Color.White, fontSize = 9.sp)
+                if (stats.geometryDrops > 0L) {
+                    Text(stringResource(R.string.studio_geometry_drops, stats.geometryDrops),
+                        color = Color(0xFFFFC8A7), fontSize = 9.sp)
+                }
             }
         }
     }
@@ -137,7 +143,8 @@ internal data class EternoRenderStats(
     val cpuP50Ms: String = "–",
     val cpuP95Ms: String = "–",
     val cpuP99Ms: String = "–",
-    val bloom: Boolean = false
+    val bloom: Boolean = false,
+    val geometryDrops: Long = 0L
 )
 
 internal class EternoGpuRenderer(
@@ -176,6 +183,7 @@ internal class EternoGpuRenderer(
     val vizDiagnostics = MutableStateFlow("")
     private val engine = SpectrumEngine()
     private val geometry = GpuGeometry()
+    private var geometryDrops: Long = 0L
     private var width = 1
     private var height = 1
     private var sceneProgram = 0
@@ -248,6 +256,7 @@ internal class EternoGpuRenderer(
         GLES30.glBindVertexArray(0)
         // O contexto EGL pode ter sido recriado; não reutilizar IDs de texturas antigos.
         scene = null; bloomA = null; bloomB = null; lastScale = -1f
+        geometryDrops = 0L
         lastTargetProfile = ""
         lastFrameNs = 0L
     }
@@ -1064,7 +1073,8 @@ internal class EternoGpuRenderer(
                 geometry.dot(x, y, 1.0f + i % 3, colorB, alpha.coerceIn(0f,1f), glow * .25f)
             }
         }
-        geometry.upload(buffer)
+        buffer = geometry.upload(buffer)
+        geometryDrops += geometry.droppedVertices.toLong()
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE)
         GLES30.glUseProgram(barsProgram)
@@ -1117,7 +1127,8 @@ internal class EternoGpuRenderer(
                     top + height * .19f, 1.4f, white, .08f * particleLayer.opacity, .2f)
             }
         }
-        geometry.upload(buffer)
+        buffer = geometry.upload(buffer)
+        geometryDrops += geometry.droppedVertices.toLong()
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE)
         GLES30.glUseProgram(barsProgram)
@@ -1178,7 +1189,8 @@ internal class EternoGpuRenderer(
                     1.6f + response.kick*2.3f, tint, layer.opacity*.76f, s.glowStrength)
             }
         }
-        geometry.upload(buffer)
+        buffer = geometry.upload(buffer)
+        geometryDrops += geometry.droppedVertices.toLong()
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE)
         GLES30.glUseProgram(barsProgram)
@@ -1313,7 +1325,8 @@ internal class EternoGpuRenderer(
                 cpuP50Ms = "%.1f".format(java.util.Locale.US, p50),
                 cpuP95Ms = "%.1f".format(java.util.Locale.US, p95),
                 cpuP99Ms = "%.1f".format(java.util.Locale.US, p99),
-                bloom = bloom
+                bloom = bloom,
+                geometryDrops = geometryDrops
             )
             statsStartNs = end
             frameCounter = 0
@@ -1363,8 +1376,10 @@ internal class EternoGpuRenderer(
 }
 
 private class GpuGeometry {
-    private val values = FloatArray(100_000)
+    private var values = FloatArray(GeometryBufferPlanner.INITIAL_FLOATS)
     private var cursor = 0
+    private var omittedVertices = 0
+    val droppedVertices: Int get() = omittedVertices
     private var w = 1f
     private var h = 1f
     private var tx = 0f
@@ -1384,11 +1399,19 @@ private class GpuGeometry {
     val vertexCount: Int get() = cursor / 6
     val floatCount: Int get() = cursor
     fun clear(width: Int, height: Int) {
-        cursor = 0; w = width.toFloat(); h = height.toFloat()
+        cursor = 0; omittedVertices = 0; w = width.toFloat(); h = height.toFloat()
         tx = 0f; ty = 0f; sc = 1f; cs = 1f; sn = 0f; soft = 0f
     }
     private fun vertex(x: Float, y: Float, color: Color, alpha: Float) {
-        if (cursor + 6 > values.size) return
+        if (cursor + 6 > values.size) {
+            val capacity = GeometryBufferPlanner.grow(values.size, cursor + 6)
+            if (capacity < cursor + 6) {
+                // Expose the explicit memory guard in the performance HUD.
+                omittedVertices++
+                return
+            }
+            values = values.copyOf(capacity) // only when growing, never per frame
+        }
         val dx = (x - w * .5f) * sc
         val dy = (y - h * .5f) * sc
         val xx = w * .5f + dx * cs - dy * sn + tx
@@ -1434,10 +1457,15 @@ private class GpuGeometry {
     fun dot(x: Float, y: Float, radius: Float, color: Color, alpha: Float, glow: Float) {
         beam(x - radius, y, x + radius, y, radius * 1.8f, color, alpha, glow)
     }
-    fun upload(buffer: FloatBuffer) {
-        buffer.clear()
-        buffer.put(values, 0, cursor)
-        buffer.flip()
+    fun upload(buffer: FloatBuffer): FloatBuffer {
+        // Resize the off-heap staging area only when geometry has grown.
+        val target = if (buffer.capacity() < cursor)
+            ByteBuffer.allocateDirect(cursor * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+            else buffer
+        target.clear()
+        target.put(values, 0, cursor)
+        target.flip()
+        return target
     }
 }
 

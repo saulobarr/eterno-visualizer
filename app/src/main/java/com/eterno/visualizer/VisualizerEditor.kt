@@ -119,6 +119,7 @@ internal fun VisualizerEditor(
                     referenceSceneEditsPath = "",
                     nativeVizPreviewEnabled = false,
                     nativeVizPreviewComposition = 0,
+                    nativeVizDebugMode = 0,
                     centerLogoUri = identity?.profileLogo ?: "",
                     profileNameImageUri = identity?.profileNameArt ?: "",
                     centerTextEnabled = true,
@@ -783,6 +784,11 @@ internal fun VisualizerEditor(
                             isSaving = sceneGraphSaving,
                             nativePreviewEnabled = settings.nativeVizPreviewEnabled,
                             selectedPreviewComposition = settings.nativeVizPreviewComposition,
+                            debugMode = settings.nativeVizDebugMode,
+                            scenePath = settings.referenceScenePath,
+                            onDebugModeChange = { mode ->
+                                onSettingsChange(settings.copy(nativeVizDebugMode = mode))
+                            },
                             onPreviewCompositionChange = { index ->
                                 onSettingsChange(settings.copy(nativeVizPreviewComposition = index))
                             },

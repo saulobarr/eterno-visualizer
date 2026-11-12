@@ -1,0 +1,48 @@
+name: Bootstrap Official Gradle Wrapper 8.9
+
+# Temporary Phase 0 bootstrap. Runs only for the isolated V2 infrastructure
+# branch. A self-commit using GITHUB_TOKEN does NOT recursively start CI.
+on:
+  push:
+    branches: [phase-0-v2-infra-foundation]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bootstrap-eterno-gradle-v2
+  cancel-in-progress: false
+
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Generate verified official Gradle 8.9 Wrapper
+        shell: bash
+        run: |
+          if [ -f gradle/wrapper/gradle-wrapper.jar ]; then
+            echo "Wrapper already present. No bootstrap needed."
+            exit 0
+          fi
+          gradle wrapper --gradle-version 8.9 --distribution-type bin --no-daemon
+          # Verify Gradle's published 8.9 wrapper checksum, NOT a local guess.
+          printf '498495120a03b9a6ab5d155f5de3c8f0d986a449153702fb80fc80e134484f17  gradle/wrapper/gradle-wrapper.jar\n' | sha256sum -c -
+          test -f gradlew && test -f gradlew.bat
+          grep -q 'gradle-8.9-bin.zip' gradle/wrapper/gradle-wrapper.properties
+          grep -q '^distributionSha256Sum=d725d707bfabd4dfdc958c624003b3c80accc03f7037b5122c4b1d0ef15cecab$' gradle/wrapper/gradle-wrapper.properties
+          chmod +x gradlew
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add gradlew gradlew.bat gradle/wrapper/gradle-wrapper.jar gradle/wrapper/gradle-wrapper.properties
+          git diff --cached --quiet || git commit -m 'build: check in official verified Gradle 8.9 wrapper'
+          git push origin HEAD:phase-0-v2-infra-foundation

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Eterno Studio</string>
+    <string name="studio_editor">Editor</string>
+    <string name="studio_save">Salvar</string>
+    <string name="studio_export">Exportar vídeo</string>
+    <string name="studio_create">Criar</string>
+    <string name="studio_personalize">Personalizar</string>
+    <string name="studio_audio">Áudio</string>
+    <string name="studio_compositions">Composições</string>
+    <string name="studio_project">Projeto</string>
+    <string name="studio_import_viz">Importar .viz</string>
+    <string name="studio_render_experimental">Renderizador .viz experimental</string>
+    <string name="studio_visual_approximation">Reconstrução aproximada — não equivale à renderização do Avee.</string>
+    <string name="studio_frame_inspector">Analisar quadro</string>
+</resources>

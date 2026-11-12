@@ -137,6 +137,9 @@ internal object VisualizerProjectStore {
             put("beatSyncStrictness", s.beatSyncStrictness.toDouble())
             put("centerText", s.centerText)
             put("centerTextEnabled", s.centerTextEnabled)
+            put("centerLogoUri", s.centerLogoUri)
+            put("logoPeriodSeconds", s.logoPeriodSeconds.toDouble())
+            put("showTimecode", s.showTimecode)
             put("exportSize", s.exportSize.name)
             put("exportFps", s.exportFps)
             put("layers", JSONArray().apply {
@@ -233,6 +236,10 @@ internal object VisualizerProjectStore {
                 beatSyncStrictness = number("beatSyncStrictness", d.beatSyncStrictness).coerceIn(0f, 1f),
                 centerText = json.optString("centerText", d.centerText).take(24),
                 centerTextEnabled = json.optBoolean("centerTextEnabled", d.centerTextEnabled),
+                centerLogoUri = json.optString("centerLogoUri", "").take(1024)
+                    .takeIf { it.isEmpty() || it.startsWith("content://") } ?: "",
+                logoPeriodSeconds = number("logoPeriodSeconds", d.logoPeriodSeconds).coerceIn(2f, 20f),
+                showTimecode = json.optBoolean("showTimecode", d.showTimecode),
                 exportSize = runCatching { enumValueOf<ExportSize>(json.optString("exportSize")) }
                     .getOrDefault(d.exportSize),
                 exportFps = json.optInt("exportFps", d.exportFps).let { if (it in listOf(24,30,60)) it else 30 },

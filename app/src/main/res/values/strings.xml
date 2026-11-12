@@ -18,4 +18,5 @@
     <string name="studio_import_progress">Lendo o arquivo sem descartar camadas…</string>
     <string name="studio_import_hint">Importe um projeto .viz para visualizar e editar sua estrutura.</string>
     <string name="studio_composition_summary">%1$d composições · %2$d elementos · %3$d famílias de efeitos</string>
+    <string name="studio_geometry_drops">Vértices omitidos por limite de memória: %1$d</string>
 </resources>

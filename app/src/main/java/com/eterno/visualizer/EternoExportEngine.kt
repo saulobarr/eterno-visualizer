@@ -26,16 +26,24 @@ internal data class EternoExportOptions(
     val startMs: Long = 0L,
     val endMs: Long,
     val fileName: String = "Eterno_Studio.mp4",
-    val codec: ExportCodec = ExportCodec.AVC
+    val codec: ExportCodec = ExportCodec.AVC,
+    val customWidth: Int? = null,
+    val customHeight: Int? = null
 ) {
     init {
         require(fps in listOf(24, 30, 60))
         require(bitrateMbps in 2..90)
+        require((customWidth == null) == (customHeight == null))
+        if (customWidth != null) require(
+            EternoCustomDimensions.problem(customWidth,customHeight) == null) {
+            EternoCustomDimensions.problem(customWidth,customHeight) ?: ""
+        }
         require(audioBitrateKbps in 96..384)
         require(startMs >= 0 && endMs > startMs)
         require(endMs - startMs <= 10 * 60_000L) { "Limite experimental: 10 minutos por vídeo" }
     }
-    fun plan() = ExportPlan(size, fps, (endMs - startMs) * 1000L, startMs * 1000L)
+    fun plan() = ExportPlan(size, fps, (endMs - startMs) * 1000L,
+        startMs * 1000L, customWidth ?: size.width, customHeight ?: size.height)
 }
 
 /** Reuses the exact GLES renderer from the preview, but uses an independent EGL context
@@ -67,13 +75,14 @@ internal object EternoExportEngine {
         // Do not silently downscale, change FPS, or replace codec: the creator
         // must know when a requested profile is not supported by this device.
         val chosenEncoder = EternoEncoderSupport.find(
-            options.codec, options.size, options.fps, options.bitrateMbps)
+            options.codec, plan.outputWidth, plan.outputHeight,
+            options.fps, options.bitrateMbps)
             ?: throw IllegalArgumentException(
                 "Este aparelho não suporta ${options.codec.label} em " +
-                "${options.size.width}×${options.size.height} / ${options.fps} FPS " +
+                "${plan.outputWidth}×${plan.outputHeight} / ${options.fps} FPS " +
                 "com ${options.bitrateMbps} Mbps. Escolha outra opção de exportação.")
         val format = MediaFormat.createVideoFormat(options.codec.mime,
-            options.size.width, options.size.height).apply {
+            plan.outputWidth, plan.outputHeight).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
             setInteger(MediaFormat.KEY_BIT_RATE, options.bitrateMbps * 1_000_000)
             setInteger(MediaFormat.KEY_FRAME_RATE, options.fps)
@@ -118,7 +127,7 @@ internal object EternoExportEngine {
                 showPerformanceHud = false
             )
             renderer.onSurfaceCreated(null, null)
-            renderer.onSurfaceChanged(null, plan.size.width, plan.size.height)
+            renderer.onSurfaceChanged(null, plan.outputWidth, plan.outputHeight)
 
             // The video encoder output format is only known when it reports FORMAT_CHANGED.
             // Muxer tracks must be registered BEFORE muxer.start().
@@ -175,7 +184,7 @@ internal object EternoExportEngine {
                 if (frame == 0L) {
                     check(renderer.hasNativeOffscreenTarget()) {
                         "A GPU não conseguiu criar o framebuffer nativo " +
-                        "${plan.size.width}×${plan.size.height}. " +
+                        "${plan.outputWidth}×${plan.outputHeight}. " +
                         "A exportação foi interrompida para não gerar vídeo " +
                         "com resolução artificial. Selecione um tamanho menor."
                     }

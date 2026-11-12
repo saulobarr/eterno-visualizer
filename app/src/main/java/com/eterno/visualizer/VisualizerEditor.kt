@@ -73,6 +73,27 @@ internal fun VisualizerEditor(
     }
     val editorScope = rememberCoroutineScope()
     var importMessage by remember { mutableStateOf("") }
+    var sceneGraph by remember { mutableStateOf<AveeCompositionGraph?>(null) }
+    var sceneGraphLoading by remember { mutableStateOf(false) }
+    var sceneGraphError by remember { mutableStateOf("") }
+    var sceneGraphSaving by remember { mutableStateOf(false) }
+    LaunchedEffect(settings.referenceScenePath, settings.referenceSceneEditsPath) {
+        if (settings.referenceScenePath.isBlank()) {
+            sceneGraph = null
+            sceneGraphError = ""
+        } else {
+            sceneGraphLoading = true
+            val graphResult = runCatching {
+                withContext(Dispatchers.IO) {
+                    AveeSceneEditStore.load(context.applicationContext,
+                        settings.referenceScenePath, settings.referenceSceneEditsPath)
+                }
+            }
+            sceneGraph = graphResult.getOrNull()
+            sceneGraphError = graphResult.exceptionOrNull()?.message ?: ""
+            sceneGraphLoading = false
+        }
+    }
     val vizPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) editorScope.launch {
             importMessage = "Lendo as camadas e artes do .viz..."
@@ -81,7 +102,11 @@ internal fun VisualizerEditor(
                     // The full archive is retained, not flattened into the old
                     // two-logo/six-bars recreation.
                     val full = AveeFullVizArchive.import(context.applicationContext, uri)
-                    val identity = AveeVizAssetImporter.import(context.applicationContext, uri)
+                    // The two SAULO SONGS images belong to one specific .viz.
+                    // Other VIZ projects must import even if neither exists.
+                    val identity = runCatching {
+                        AveeVizAssetImporter.import(context.applicationContext, uri)
+                    }.getOrNull()
                     full to identity
                 }
             }
@@ -90,14 +115,16 @@ internal fun VisualizerEditor(
                     else StudioPreset.AVEE_REFERENCE.curatedFor(settings)
                 onSettingsChange(base.copy(
                     referenceScenePath = full.sceneFile.absolutePath,
-                    centerLogoUri = identity.profileLogo,
-                    profileNameImageUri = identity.profileNameArt,
+                    referenceSceneEditsPath = "",
+                    centerLogoUri = identity?.profileLogo ?: "",
+                    profileNameImageUri = identity?.profileNameArt ?: "",
                     centerTextEnabled = true,
                     showTimecode = true
                 ))
-                importMessage = "Arquivo completo guardado: ${full.compositionCount} composições, " +
-                    "${full.elementCount} elementos e todos os recursos incorporados. " +
-                    "Reprodução fiel de cada efeito ainda depende do renderizador."
+                importMessage = "Importação integral: ${full.compositionCount} composições, " +
+                    "${full.elementCount} elementos, ${full.archiveEntries} entradas. " +
+                    "Abra Composições para editar a estrutura original."
+                selectedTab = 7
             }.onFailure {
                 importMessage = "Importação não concluída: ${it.message}"
             }
@@ -207,6 +234,8 @@ internal fun VisualizerEditor(
                             })
                         DropdownMenuItem(text = { Text("Prévia em tela cheia") },
                             onClick = { fullscreen = true; showDisplayMenu = false })
+                        DropdownMenuItem(text = { Text("Camadas clássicas") },
+                            onClick = { selectedTab = 4; showDisplayMenu = false })
                         HorizontalDivider()
                         listOf("Vertical · 9:16" to ExportLayout.PORTRAIT,
                             "Quadrado · 1:1" to ExportLayout.SQUARE,
@@ -744,6 +773,43 @@ internal fun VisualizerEditor(
                                 "adicionar efeitos e animar por keyframes.")
                         }
                     }
+                    7 -> {
+                        AveeCompositionsPanel(
+                            graph = sceneGraph,
+                            isLoading = sceneGraphLoading,
+                            error = sceneGraphError,
+                            isSaving = sceneGraphSaving,
+                            onImport = { vizPicker.launch(arrayOf("*/*")) },
+                            onEdit = { compIndex, elementIndex, propertyPath, replacement ->
+                                if (!sceneGraphSaving) {
+                                    sceneGraphSaving = true
+                                    editorScope.launch {
+                                        val result = runCatching {
+                                            withContext(Dispatchers.IO) {
+                                                AveeSceneEditStore.edit(context.applicationContext,
+                                                    settings.referenceScenePath,
+                                                    settings.referenceSceneEditsPath,
+                                                    compIndex, elementIndex,
+                                                    propertyPath, replacement)
+                                            }
+                                        }
+                                        result.onSuccess { newPath ->
+                                            sceneGraphError = ""
+                                            onSettingsChange(settings.copy(
+                                                referenceSceneEditsPath = newPath))
+                                        }.onFailure { error ->
+                                            sceneGraphError = error.message
+                                                ?: "Não foi possível editar a propriedade."
+                                        }
+                                        sceneGraphSaving = false
+                                    }
+                                }
+                            }
+                        )
+                        if (importMessage.isNotBlank()) {
+                            Text(importMessage,color=Accent,fontSize=11.sp)
+                        }
+                    }
                     6 -> {
                         EternoPersonalizationPanel(
                             settings = settings,
@@ -849,7 +915,7 @@ internal fun VisualizerEditor(
                     Triple(0,"Criar",EternoTabIcon.CREATE),
                     Triple(6,"Personalizar",EternoTabIcon.CUSTOMIZE),
                     Triple(1,"Áudio",EternoTabIcon.AUDIO),
-                    Triple(4,"Camadas",EternoTabIcon.LAYERS),
+                    Triple(7,"Composições",EternoTabIcon.LAYERS),
                     Triple(5,"Projeto",EternoTabIcon.PROJECT)
                 ).forEach { (tab,name,symbol) ->
                     NavigationBarItem(

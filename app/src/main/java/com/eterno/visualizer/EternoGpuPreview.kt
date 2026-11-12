@@ -103,14 +103,21 @@ internal fun EternoGpuPreview(
                     .background(Color(0xCC0C1420), RoundedCornerShape(8.dp)).padding(9.dp)
             ) {
                 Text("GPU LAB · ${stats.fps} FPS", color = Color(0xFFB8F7D0), fontSize = 10.sp)
-                Text("CPU draw p95: ${stats.cpuP95Ms} ms", color = Color.White, fontSize = 9.sp)
+                Text("CPU draw p50/p95/p99: ${stats.cpuP50Ms}/${stats.cpuP95Ms}/${stats.cpuP99Ms} ms",
+                    color = Color.White, fontSize = 9.sp)
                 Text("Bloom: ${if (stats.bloom) "ON" else "OFF"}", color = Color.White, fontSize = 9.sp)
             }
         }
     }
 }
 
-internal data class EternoRenderStats(val fps: Int = 0, val cpuP95Ms: String = "–", val bloom: Boolean = false)
+internal data class EternoRenderStats(
+    val fps: Int = 0,
+    val cpuP50Ms: String = "–",
+    val cpuP95Ms: String = "–",
+    val cpuP99Ms: String = "–",
+    val bloom: Boolean = false
+)
 
 internal class EternoGpuRenderer(
     private val levelsFlow: StateFlow<List<Float>>,
@@ -798,10 +805,14 @@ internal class EternoGpuRenderer(
             val n = min(drawCount, drawTimes.size)
             val values = FloatArray(n) { drawTimes[it] }
             values.sort()
+            val p50 = values[(n * .50f).toInt().coerceIn(0, n - 1)]
             val p95 = values[(n * .95f).toInt().coerceIn(0, n - 1)]
+            val p99 = values[(n * .99f).toInt().coerceIn(0, n - 1)]
             stats.value = EternoRenderStats(
                 fps = (frameCounter * 1_000_000_000L / elapsed).toInt(),
+                cpuP50Ms = "%.1f".format(java.util.Locale.US, p50),
                 cpuP95Ms = "%.1f".format(java.util.Locale.US, p95),
+                cpuP99Ms = "%.1f".format(java.util.Locale.US, p99),
                 bloom = bloom
             )
             statsStartNs = end

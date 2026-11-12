@@ -1,11 +1,26 @@
 package com.eterno.visualizer
 
 /** First export milestone: immutable plan and exact frame timestamps, no MP4 encoding yet. */
-enum class ExportSize(val label: String, val width: Int, val height: Int) {
-    PORTRAIT_720("720p vertical", 720, 1280),
-    PORTRAIT_1080("1080p vertical", 1080, 1920),
-    PORTRAIT_1440("2K vertical", 1440, 2560),
-    SQUARE_1080("1080p quadrado", 1080, 1080)
+enum class ExportLayout(val label: String) {
+    PORTRAIT("Vertical 9:16"), SQUARE("Quadrado 1:1"), LANDSCAPE("Horizontal 16:9")
+}
+
+enum class ExportSize(
+    val label: String, val width: Int, val height: Int,
+    val layout: ExportLayout = ExportLayout.PORTRAIT
+) {
+    PORTRAIT_480("480p", 480, 854),
+    PORTRAIT_720("720p", 720, 1280),
+    PORTRAIT_1080("1080p", 1080, 1920),
+    PORTRAIT_1440("2K", 1440, 2560),
+    PORTRAIT_2160("4K UHD", 2160, 3840),
+    SQUARE_720("720p", 720, 720, ExportLayout.SQUARE),
+    SQUARE_1080("1080p", 1080, 1080, ExportLayout.SQUARE),
+    SQUARE_1440("1440p", 1440, 1440, ExportLayout.SQUARE),
+    LANDSCAPE_720("720p", 1280, 720, ExportLayout.LANDSCAPE),
+    LANDSCAPE_1080("1080p", 1920, 1080, ExportLayout.LANDSCAPE),
+    LANDSCAPE_1440("2K", 2560, 1440, ExportLayout.LANDSCAPE),
+    LANDSCAPE_2160("4K UHD", 3840, 2160, ExportLayout.LANDSCAPE)
 }
 
 internal data class ExportPlan(

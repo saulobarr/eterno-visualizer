@@ -39,3 +39,7 @@ O keystore Beta não serve para assinar a versão pública definitiva. O process
 ## Verificação de assinatura — 12/11/2026
 
 O proprietário confirmou que cadastrou os dois secrets do GitHub Actions. Este commit dispara uma nova execução do CI para verificar se o APK Beta assinado é publicado. Não registrar os valores dos secrets em logs, commits ou comentários.
+
+## Reteste após correção da senha
+
+O proprietário confirmou atualização do secret de senha. Novo commit apenas para disparar CI e verificar assinatura persistente, sem expor credenciais.

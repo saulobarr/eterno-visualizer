@@ -31,6 +31,10 @@ internal class BeatSyncBridge {
     private val timeline = AtomicReference<BeatSyncTimeline?>(null)
     fun replaceTimeline(value: BeatSyncTimeline?) { timeline.set(value) }
     fun hasTimeline(): Boolean = timeline.get() != null
+    /** Same analyzed audio duration in preview and fixed-time MP4 rendering. */
+    fun trackDurationSeconds(): Float =
+        (timeline.get()?.durationUs ?: 0L)
+            .coerceAtLeast(0L).toDouble().div(1_000_000.0).toFloat()
     fun sampleSpectrum(timeUs: Long, out: FloatArray) {
         val current = timeline.get()
         if (current != null) current.sampleSpectrum(timeUs, out)

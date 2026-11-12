@@ -1,0 +1,215 @@
+package com.eterno.visualizer
+
+import android.content.Context
+import android.opengl.GLES30
+import android.util.Log
+import kotlin.math.max
+
+/**
+ * Experimental native Avee scene executor.
+ *
+ * Unlike the old 'Avee Reference' approximation, each reachable composition
+ * is rendered to its own texture in dependency order. Every original Image
+ * and supported Circle Bars node is visited in the author's element order.
+ *
+ * The executor does NOT silently claim to support other effect classes.
+ * Unimplemented effects remain intact in the graph and are reported.
+ */
+internal class AveeGlesCompositionRunner(private val context: Context) {
+    private data class Target(val fbo:Int,val texture:Int,val w:Int,val h:Int)
+    private var lastKey=""
+    private var plan: AveeRenderPlan?=null
+    private val assets=AveeGlesImagePass(context)
+    private val bars=AveeGlesBarsPass()
+    private val live=mutableMapOf<Int,Target>()
+    private val free=mutableListOf<Target>()
+    private var w=0
+    private var h=0
+    private var screenProgram=0
+    private var lastError=""
+    var coverageReport: Map<String,Int> = emptyMap()
+        private set
+    val diagnostic: String get()=lastError
+
+    fun resetContext() {
+        lastKey="";plan=null;live.clear();free.clear()
+        w=0;h=0;screenProgram=0;lastError=""
+        assets.resetContext();bars.resetContext()
+    }
+
+    fun release() {
+        for(t in live.values+free)destroy(t)
+        live.clear();free.clear()
+        if(screenProgram>0)GLES30.glDeleteProgram(screenProgram)
+        screenProgram=0
+        assets.release();bars.release()
+        lastKey="";plan=null
+    }
+
+    fun render(
+        sourcePath:String,editPath:String,frameWidth:Int,frameHeight:Int,
+        spectrum:FloatArray,kick:Float
+    ):Boolean {
+        if(sourcePath.isBlank()) return false
+        val key="$sourcePath|$editPath"
+        if(key!=lastKey) {
+            lastKey=key
+            val graph=runCatching {
+                AveeSceneEditStore.load(context,sourcePath,editPath)
+            }.onFailure { Log.e("EternoViz","Falha ao ler árvore importada",it) }.getOrNull()
+            plan=graph?.let { AveeRenderPlanner.compile(it) }
+            coverageReport=plan?.let(AveeRenderCoverage::unimplementedByType) ?: emptyMap()
+            Log.i("EternoViz","Novo plano importado, faltam passes reais: $coverageReport")
+        }
+        val pipeline=plan ?: return fail("Projeto .viz sem grafo interpretável")
+        if(pipeline.unresolvedReferences.isNotEmpty())
+            return fail("Referências inválidas no .viz: "+pipeline.unresolvedReferences.first())
+        if(frameWidth<64 || frameHeight<64) return fail("Tamanho de renderização inválido")
+        if(w!=frameWidth || h!=frameHeight) {
+            releaseTargets();w=frameWidth;h=frameHeight
+        }
+        if(screenProgram==0)screenProgram=compileScreen()
+        if(screenProgram<=0) return fail("Shader final não compilou no dispositivo")
+        val savedFb=IntArray(1)
+        val savedVp=IntArray(4)
+        GLES30.glGetIntegerv(GLES30.GL_FRAMEBUFFER_BINDING,savedFb,0)
+        GLES30.glGetIntegerv(GLES30.GL_VIEWPORT,savedVp,0)
+        live.clear()
+        bars.setBands(spectrum)
+        val uses=mutableMapOf<Int,Int>()
+        for(pass in pipeline.ordered) {
+            for(ref in pass.dependencies.map { it.targetComposition }.distinct())
+                uses[ref]=(uses[ref] ?: 0)+1
+        }
+        var completed=false
+        try {
+            for(pass in pipeline.ordered) {
+                val target=borrow() ?: return fail(
+                    "Memória de composição insuficiente para ${w}×${h}")
+                live[pass.index]=target
+                GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER,target.fbo)
+                GLES30.glViewport(0,0,w,h)
+                GLES30.glDisable(GLES30.GL_BLEND)
+                GLES30.glClearColor(0f,0f,0f,0f)
+                GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+                for(node in pass.elements) {
+                    if(!node.visible) continue
+                    when(node.type) {
+                        "Image" -> assets.draw(node,sourcePath,
+                            { index -> live[index]?.texture ?: 0 },w,h)
+                        "Bars" -> bars.draw(node,w,h,kick)
+                        else -> Unit // Effect not yet implemented: preserved and reported.
+                    }
+                }
+                for(ref in pass.dependencies.map { it.targetComposition }.distinct()) {
+                    val left=(uses[ref] ?: 0)-1
+                    uses[ref]=left
+                    if(left==0 && ref != 0)live.remove(ref)?.let { free.add(it) }
+                }
+            }
+            val root=live[0] ?: return fail("Composição principal ausente")
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER,savedFb[0])
+            GLES30.glViewport(savedVp[0],savedVp[1],savedVp[2],savedVp[3])
+            GLES30.glDisable(GLES30.GL_BLEND)
+            GLES30.glUseProgram(screenProgram)
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D,root.texture)
+            GLES30.glUniform1i(
+                GLES30.glGetUniformLocation(screenProgram,"uTexture"),0)
+            GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP,0,4)
+            completed=true
+            lastError=""
+            return true
+        } finally {
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER,savedFb[0])
+            GLES30.glViewport(savedVp[0],savedVp[1],savedVp[2],savedVp[3])
+            live.values.forEach { if(it !in free)free.add(it) }
+            live.clear()
+            if(!completed)Log.w("EternoViz","Composição não finalizada: $lastError")
+        }
+    }
+
+    private fun borrow():Target? {
+        if(free.isNotEmpty())return free.removeAt(free.lastIndex)
+        val maxTexture=IntArray(1)
+        GLES30.glGetIntegerv(GLES30.GL_MAX_TEXTURE_SIZE,maxTexture,0)
+        if(w>maxTexture[0] || h>maxTexture[0]) return null
+        // Individual allocations are checked against glCheckFramebufferStatus.
+        val ids=IntArray(1)
+        GLES30.glGenTextures(1,ids,0)
+        val texture=ids[0];if(texture<=0)return null
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D,texture)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D,GLES30.GL_TEXTURE_MIN_FILTER,GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D,GLES30.GL_TEXTURE_MAG_FILTER,GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D,GLES30.GL_TEXTURE_WRAP_S,GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D,GLES30.GL_TEXTURE_WRAP_T,GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D,0,GLES30.GL_RGBA8,w,h,0,
+            GLES30.GL_RGBA,GLES30.GL_UNSIGNED_BYTE,null)
+        if(GLES30.glGetError()!=GLES30.GL_NO_ERROR) {
+            GLES30.glDeleteTextures(1,intArrayOf(texture),0)
+            return null
+        }
+        GLES30.glGenFramebuffers(1,ids,0)
+        val fbo=ids[0]
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER,fbo)
+        GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER,GLES30.GL_COLOR_ATTACHMENT0,
+            GLES30.GL_TEXTURE_2D,texture,0)
+        if(GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER)!=
+            GLES30.GL_FRAMEBUFFER_COMPLETE) {
+            GLES30.glDeleteFramebuffers(1,intArrayOf(fbo),0)
+            GLES30.glDeleteTextures(1,intArrayOf(texture),0)
+            return null
+        }
+        return Target(fbo,texture,w,h)
+    }
+
+    private fun releaseTargets() {
+        (live.values+free).forEach(::destroy)
+        live.clear();free.clear()
+    }
+    private fun destroy(t:Target) {
+        GLES30.glDeleteFramebuffers(1,intArrayOf(t.fbo),0)
+        GLES30.glDeleteTextures(1,intArrayOf(t.texture),0)
+    }
+    private fun fail(message:String):Boolean {
+        lastError=message
+        Log.w("EternoViz",message)
+        return false
+    }
+    private fun compileScreen():Int {
+        fun shader(type:Int,text:String):Int {
+            val id=GLES30.glCreateShader(type)
+            GLES30.glShaderSource(id,text);GLES30.glCompileShader(id)
+            val ok=IntArray(1);GLES30.glGetShaderiv(id,GLES30.GL_COMPILE_STATUS,ok,0)
+            if(ok[0]!=0)return id
+            Log.e("EternoViz","Composite shader: "+GLES30.glGetShaderInfoLog(id))
+            GLES30.glDeleteShader(id);return 0
+        }
+        val v=shader(GLES30.GL_VERTEX_SHADER,VERT);if(v==0)return -1
+        val f=shader(GLES30.GL_FRAGMENT_SHADER,FRAG)
+        if(f==0){GLES30.glDeleteShader(v);return -1}
+        val p=GLES30.glCreateProgram()
+        GLES30.glAttachShader(p,v);GLES30.glAttachShader(p,f)
+        GLES30.glLinkProgram(p);GLES30.glDeleteShader(v);GLES30.glDeleteShader(f)
+        val ok=IntArray(1);GLES30.glGetProgramiv(p,GLES30.GL_LINK_STATUS,ok,0)
+        if(ok[0]!=0)return p
+        Log.e("EternoViz","Composite link: "+GLES30.glGetProgramInfoLog(p))
+        GLES30.glDeleteProgram(p);return -1
+    }
+    private companion object {
+        const val VERT="""#version 300 es
+precision highp float;
+out vec2 vUv;
+void main() {
+vec2 p=vec2((gl_VertexID&1)==0?-1.:1.,gl_VertexID<2?-1.:1.);
+vUv=p*.5+.5;gl_Position=vec4(p,0.,1.);
+}"""
+        const val FRAG="""#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 frag;
+uniform sampler2D uTexture;
+void main(){ frag=texture(uTexture,vUv); }
+"""
+    }
+}

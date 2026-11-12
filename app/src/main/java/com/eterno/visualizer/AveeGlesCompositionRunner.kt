@@ -18,6 +18,7 @@ import kotlin.math.max
 internal class AveeGlesCompositionRunner(private val context: Context) {
     private data class Target(val fbo:Int,val texture:Int,val w:Int,val h:Int)
     private var lastKey=""
+    private var lastDebugMode=AveeVizDebugMode.NORMAL
     private var plan: AveeRenderPlan?=null
     private var audioRouter: AveeVizAudioRouter?=null
     private var neutralMasks:Set<Int> = emptySet()
@@ -42,6 +43,7 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
         lastKey="";plan=null;audioRouter=null;neutralMasks=emptySet()
         live.clear();free.clear()
         w=0;h=0;screenProgram=0;lastError=""
+        lastDebugMode=AveeVizDebugMode.NORMAL
         assets.resetContext();bars.resetContext();effects.resetContext()
         particles.resetContext()
         textPass.resetContext()
@@ -58,6 +60,7 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
         textPass.release()
         inspector.release()
         lastKey="";plan=null;audioRouter=null;neutralMasks=emptySet()
+        lastDebugMode=AveeVizDebugMode.NORMAL
     }
 
     fun render(
@@ -68,6 +71,12 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
     ):Boolean {
         if(sourcePath.isBlank()) return false
         val key="$sourcePath|$editPath|$rootCompositionIndex"
+        if(key!=lastKey || lastDebugMode!=debugMode) {
+            // Never blend previous-frame motion blur from another imported
+            // template, selected composition, or diagnostic mode.
+            effects.clearHistory()
+            lastDebugMode=debugMode
+        }
         if(key!=lastKey) {
             lastKey=key
             val graph=runCatching {

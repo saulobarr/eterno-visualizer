@@ -148,6 +148,7 @@ internal class EternoGpuRenderer(
     private var cachedReferenceNameUri = ""
     private var cachedReferenceSceneKey = ""
     private var cachedReferenceDescriptor = AveeVizRuntimeDescriptor()
+    private var vizNativeExecutor: AveeGlesCompositionRunner? = null
     private var crimsonTitleTexture = 0
     private var crimsonLogoTexture = 0
     private var crimsonTimeTexture = 0
@@ -204,6 +205,7 @@ internal class EternoGpuRenderer(
         cachedReferenceNameUri = ""
         cachedReferenceSceneKey = ""
         cachedReferenceDescriptor = AveeVizRuntimeDescriptor()
+        vizNativeExecutor?.resetContext()
         auraSpectrumTexture = 0
         crimsonTitleTexture = 0
         crimsonLogoTexture = 0
@@ -317,6 +319,8 @@ internal class EternoGpuRenderer(
             lastScale = scale
             lastTargetProfile = targetProfile
         }
+        val nativeViz = s.scene == StudioScene.REFERENCE &&
+            s.nativeVizPreviewEnabled && s.referenceScenePath.isNotBlank()
         val target = scene
         if (target != null) {
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, target.fbo)
@@ -332,6 +336,9 @@ internal class EternoGpuRenderer(
             GLES30.glClearColor(0.004f, 0.005f, 0.011f, 1f)
             GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
         }
+        // The native VIZ pipeline already draws the imported scene in graph order.
+        // Never paint the old synthetic Aura/Crimson layers on top of it.
+        if (!nativeViz) {
         // Background and camera are special passes; the others can be reordered.
         for (key in s.composition.orderedVisualKeys()) {
             when (key) {
@@ -345,6 +352,7 @@ internal class EternoGpuRenderer(
                 }
                 else -> s.composition.effects.firstOrNull { it.key == key }?.let { drawEffectLayer(s, it) }
             }
+        }
         }
         if (target != null) {
             val a = bloomA
@@ -404,7 +412,23 @@ internal class EternoGpuRenderer(
 
     private fun drawBackground(s: VisualizerSettings) {
         if (s.scene == StudioScene.REFERENCE) {
-            drawReference(s)
+            if (s.nativeVizPreviewEnabled && s.referenceScenePath.isNotBlank()) {
+                val app = appContext
+                if (app != null && vizNativeExecutor == null)
+                    vizNativeExecutor = AveeGlesCompositionRunner(app)
+                val drawn = vizNativeExecutor?.render(
+                    s.referenceScenePath, s.referenceSceneEditsPath,
+                    if (scene != null) scene!!.w else width,
+                    if (scene != null) scene!!.h else height,
+                    spectrumFrame, engine.beat) ?: false
+                if (!drawn) {
+                    // Do not silently replace unavailable .viz components with Aura.
+                    GLES30.glClearColor(.008f,.003f,.007f,1f)
+                    GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+                }
+            } else {
+                drawReference(s)
+            }
             return
         }
         if (s.scene == StudioScene.CRIMSON) {

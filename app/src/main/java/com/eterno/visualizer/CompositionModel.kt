@@ -17,7 +17,8 @@ enum class AudioRoute(val label: String) {
 
 enum class EffectKind(val label: String, val description: String) {
     HALO("Halo", "Anéis luminosos com reação ao kick"),
-    SHAPE("Forma", "Geometria fluida que dança com a música")
+    SHAPE("Forma", "Geometria fluida que dança com a música"),
+    RANDOMDISPLACEMENT("Deslocamento aleatório", "Movimento suave independente por barra e partícula, sincronizado ao áudio")
 }
 
 /** Values are normalized to the viewport: offsets -1..1, scale and rotation in degrees. */

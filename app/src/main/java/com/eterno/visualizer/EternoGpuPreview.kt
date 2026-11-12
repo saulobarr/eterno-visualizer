@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.eterno.visualizer.render.GeometryBufferPlanner
+import com.eterno.visualizer.render.DeterministicElementNoise
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -955,6 +956,24 @@ internal class EternoGpuRenderer(
         GLES30.glDisable(GLES30.GL_BLEND)
     }
 
+    /**
+     * One stateless modifier influences every geometric element consistently.
+     * Seek and encoder passes at the same media timestamp receive the same offsets.
+     * Legacy projects have no modifier and therefore keep their old appearance.
+     */
+    private fun configureGeometryDisplacement(s: VisualizerSettings) {
+        val modifier = s.composition.effects.firstOrNull {
+            it.kind == EffectKind.RANDOMDISPLACEMENT && it.config.visible
+        } ?: return
+        val config = modifier.config.at(mediaTimeMs)
+        val energy = CompositionAudio.sample(config, engine.bass, engine.beat).total
+        val amplitude = min(width, height) * 0.018f * config.opacity *
+            (0.30f + energy).coerceIn(0f, 2f) * config.reactivity
+        val seed = modifier.key.drop(2).toIntOrNull() ?: 17
+        geometry.setDisplacement(amplitude, config.scale.coerceIn(0.2f, 3f),
+            mediaTimeMs, seed)
+    }
+
     private fun drawGeometry(s: VisualizerSettings, renderSpectrum: Boolean, renderParticles: Boolean) {
         val spectrumLayer = s.composition.layer(LayerId.SPECTRUM).at(mediaTimeMs)
         val particlesLayer = s.composition.layer(LayerId.PARTICLES).at(mediaTimeMs)
@@ -976,6 +995,7 @@ internal class EternoGpuRenderer(
             return
         }
         geometry.clear(width, height)
+        configureGeometryDisplacement(s)
         val selected = if (renderSpectrum) spectrumLayer else particlesLayer
         geometry.setTransform(selected.basePose(), selected.softMask)
         val centerX = width * 0.5f
@@ -1089,6 +1109,7 @@ internal class EternoGpuRenderer(
     /** Sparse white crosses, outlines and dust. The chrome shape itself is drawn in GLSL. */
     private fun drawChromeParticles(s: VisualizerSettings) {
         geometry.clear(width, height)
+        configureGeometryDisplacement(s)
         val particleLayer = s.composition.layer(LayerId.PARTICLES).at(mediaTimeMs)
         geometry.setTransform(particleLayer.basePose(), particleLayer.softMask)
         val response = CompositionAudio.sample(particleLayer, engine.bass, engine.beat)
@@ -1146,15 +1167,18 @@ internal class EternoGpuRenderer(
         if (!layer.visible || layer.opacity <= .001f) return
         val response = CompositionAudio.sample(layer, engine.bass, engine.beat)
         geometry.clear(width, height)
+        configureGeometryDisplacement(s)
         geometry.setTransform(layer.basePose(), layer.softMask)
         val unit = min(width, height).toFloat()
         val cx = width * .5f
         val cy = height * .5f
         val time = engine.time
         val force = response.total.coerceIn(0f, 2f)
+        if (item.kind == EffectKind.RANDOMDISPLACEMENT) return
         val tint = when (item.kind) {
             EffectKind.HALO -> s.artPalette().top
             EffectKind.SHAPE -> s.artPalette().middle
+            EffectKind.RANDOMDISPLACEMENT -> s.artPalette().top
         }
         if (item.kind == EffectKind.HALO) {
             // Concentric rings pulse discretely on confirmed kicks.
@@ -1379,6 +1403,11 @@ private class GpuGeometry {
     private var values = FloatArray(GeometryBufferPlanner.INITIAL_FLOATS)
     private var cursor = 0
     private var omittedVertices = 0
+    private var amplitudePx = 0f
+    private var frequencyHz = 1f
+    private var noiseTimeMs = 0L
+    private var noiseSeed = 0
+    private var beamIndex = 0
     val droppedVertices: Int get() = omittedVertices
     private var w = 1f
     private var h = 1f
@@ -1399,8 +1428,16 @@ private class GpuGeometry {
     val vertexCount: Int get() = cursor / 6
     val floatCount: Int get() = cursor
     fun clear(width: Int, height: Int) {
-        cursor = 0; omittedVertices = 0; w = width.toFloat(); h = height.toFloat()
+        cursor = 0; omittedVertices = 0; beamIndex = 0
+        amplitudePx = 0f
+        w = width.toFloat(); h = height.toFloat()
         tx = 0f; ty = 0f; sc = 1f; cs = 1f; sn = 0f; soft = 0f
+    }
+    fun setDisplacement(intensityPixels: Float, speedHz: Float, timeMs: Long, seed: Int) {
+        amplitudePx = intensityPixels.coerceIn(0f, min(w, h) * .08f)
+        frequencyHz = speedHz.coerceIn(.1f, 4f)
+        noiseTimeMs = timeMs
+        noiseSeed = seed
     }
     private fun vertex(x: Float, y: Float, color: Color, alpha: Float) {
         if (cursor + 6 > values.size) {
@@ -1448,11 +1485,23 @@ private class GpuGeometry {
     }
     fun beam(x1: Float, y1: Float, x2: Float, y2: Float, thickness: Float,
              color: Color, alpha: Float, glow: Float) {
+        // Move each whole beam coherently (not each vertex independently).
+        val index = beamIndex++
+        val shiftX = if (amplitudePx > 0f)
+            amplitudePx * DeterministicElementNoise.sample(noiseSeed, index * 2,
+                noiseTimeMs, frequencyHz) else 0f
+        val shiftY = if (amplitudePx > 0f)
+            amplitudePx * DeterministicElementNoise.sample(noiseSeed, index * 2 + 1,
+                noiseTimeMs, frequencyHz) else 0f
+        val ax = x1 + shiftX
+        val ay = y1 + shiftY
+        val bx = x2 + shiftX
+        val by = y2 + shiftY
         if (glow > .01f) {
-            segment(x1, y1, x2, y2, thickness * 4.0f, color, glow * .055f)
-            segment(x1, y1, x2, y2, thickness * 2.2f, color, glow * .13f)
+            segment(ax, ay, bx, by, thickness * 4.0f, color, glow * .055f)
+            segment(ax, ay, bx, by, thickness * 2.2f, color, glow * .13f)
         }
-        segment(x1, y1, x2, y2, thickness, color, alpha)
+        segment(ax, ay, bx, by, thickness, color, alpha)
     }
     fun dot(x: Float, y: Float, radius: Float, color: Color, alpha: Float, glow: Float) {
         beam(x - radius, y, x + radius, y, radius * 1.8f, color, alpha, glow)

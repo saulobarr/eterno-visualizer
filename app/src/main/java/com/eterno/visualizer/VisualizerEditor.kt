@@ -55,13 +55,24 @@ internal fun VisualizerEditor(
     onDismissExport: () -> Unit,
     onSave: () -> Boolean = { false }
 ) {
+    val context = LocalContext.current
+    // A UI preference, not project data: creators retain their editing layout across sessions.
+    val editorPreferences = remember(context) {
+        context.getSharedPreferences("eterno_creative_editor_ui_v1", Context.MODE_PRIVATE)
+    }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
-    var fullscreen by rememberSaveable { mutableStateOf(false) }
+    var fullscreen by remember { mutableStateOf(false) }
     var savedMessage by remember { mutableStateOf("") }
-    var advancedMode by rememberSaveable { mutableStateOf(false) }
+    var advancedMode by rememberSaveable {
+        mutableStateOf(editorPreferences.getBoolean("advanced", false))
+    }
     // Keep preview and editing tools available simultaneously on narrow devices.
-    var editingFocus by rememberSaveable { mutableStateOf(false) }
-    var portraitPreview by rememberSaveable { mutableStateOf(true) }
+    var editingFocus by rememberSaveable {
+        mutableStateOf(editorPreferences.getBoolean("focusOnTools", false))
+    }
+    var portraitPreview by rememberSaveable {
+        mutableStateOf(editorPreferences.getBoolean("portraitPreview", true))
+    }
     var selectedLayerKey by rememberSaveable { mutableStateOf("SPECTRUM") }
     var showExport by remember { mutableStateOf(false) }
     val inspectorScroll = rememberScrollState()
@@ -179,10 +190,17 @@ internal fun VisualizerEditor(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                StudioTab("◧ Prévia", !editingFocus) { editingFocus = false }
-                StudioTab("▤ Ferramentas", editingFocus) { editingFocus = true }
+                StudioTab("◧ Prévia", !editingFocus) {
+                    editingFocus = false
+                    editorPreferences.edit().putBoolean("focusOnTools", false).apply()
+                }
+                StudioTab("▤ Ferramentas", editingFocus) {
+                    editingFocus = true
+                    editorPreferences.edit().putBoolean("focusOnTools", true).apply()
+                }
                 StudioTab(if (portraitPreview) "9:16" else "1:1", portraitPreview) {
                     portraitPreview = !portraitPreview
+                    editorPreferences.edit().putBoolean("portraitPreview", portraitPreview).apply()
                 }
                 StudioTab("⛶ Tela cheia", false) { fullscreen = true }
             }
@@ -191,8 +209,14 @@ internal fun VisualizerEditor(
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                StudioTab("Essencial", !advancedMode) { advancedMode = false }
-                StudioTab("Avançado", advancedMode) { advancedMode = true }
+                StudioTab("Essencial", !advancedMode) {
+                    advancedMode = false
+                    editorPreferences.edit().putBoolean("advanced", false).apply()
+                }
+                StudioTab("Avançado", advancedMode) {
+                    advancedMode = true
+                    editorPreferences.edit().putBoolean("advanced", true).apply()
+                }
                 Spacer(Modifier.weight(1f))
                 Text(if (advancedMode) "EDIÇÃO PRO" else "EDIÇÃO SIMPLES",
                     color = if (advancedMode) Accent else Secondary, fontSize = 9.sp)

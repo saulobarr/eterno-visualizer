@@ -204,7 +204,7 @@ internal fun VisualizerEditor(
                     .padding(bottom = 7.dp),
                 horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                listOf("Forma", "Dinâmica", "FX", "Cores", "Camadas", "Projeto")
+                listOf("Forma", "Dinâmica", "FX", "Estética", "Camadas", "Projeto")
                     .forEachIndexed { index, name ->
                         StudioTab(name, selectedTab == index) { selectedTab = index }
                     }
@@ -437,36 +437,99 @@ internal fun VisualizerEditor(
                         Hint("Glow e rastro são aproximações leves, sem desfoque gaussiano. O flash vem desligado por padrão.")
                     }
                     3 -> {
-                        StudioTitle("Direção de arte", "Paletas pensadas para diferentes atmosferas")
-                        SpectrumPalette.values().toList().chunked(2).forEach { pair ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                pair.forEach { palette ->
-                                    Surface(
-                                        modifier = Modifier.weight(1f).clickable {
-                                            onSettingsChange(settings.copy(palette = palette))
-                                        },
-                                        shape = RoundedCornerShape(13.dp),
-                                        color = if (settings.palette == palette) Color(0xFF25203F) else Color(0xFF1B2330),
-                                        border = BorderStroke(1.dp, if (settings.palette == palette) Accent else Line)
-                                    ) {
-                                        Column(Modifier.padding(12.dp)) {
-                                            Box(
-                                                Modifier.fillMaxWidth().height(27.dp)
-                                                    .clip(RoundedCornerShape(7.dp))
-                                                    .background(Brush.horizontalGradient(
-                                                        listOf(palette.top, palette.middle, palette.bottom)))
-                                            )
-                                            Spacer(Modifier.height(8.dp))
-                                            Text(palette.label, color = TextColor, fontSize = 12.sp,
-                                                fontWeight = FontWeight.SemiBold)
+                        StudioTitle("Estética", "Sua identidade visual, sem comprometer a fluidez")
+                        StudioLabel("TIPO DE COLORIZAÇÃO")
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            StudioTab("Paletas", settings.colorMode == StudioColorMode.PRESET) {
+                                onSettingsChange(settings.copy(colorMode = StudioColorMode.PRESET))
+                            }
+                            StudioTab("Cor sólida", settings.colorMode == StudioColorMode.SOLID) {
+                                onSettingsChange(settings.copy(
+                                    colorMode = StudioColorMode.SOLID,
+                                    customColorMiddle = StudioHex.encode(settings.artPalette().middle)
+                                ))
+                            }
+                            StudioTab("Gradiente", settings.colorMode == StudioColorMode.GRADIENT) {
+                                val current = settings.artPalette()
+                                onSettingsChange(settings.copy(
+                                    colorMode = StudioColorMode.GRADIENT,
+                                    customColorTop = StudioHex.encode(current.top),
+                                    customColorMiddle = StudioHex.encode(current.middle),
+                                    customColorBottom = StudioHex.encode(current.bottom)
+                                ))
+                            }
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        val art = settings.artPalette()
+                        Box(
+                            Modifier.fillMaxWidth().height(48.dp)
+                                .clip(RoundedCornerShape(13.dp))
+                                .background(Brush.horizontalGradient(
+                                    listOf(art.top, art.middle, art.bottom)))
+                        )
+                        Text("PRÉVIA DA PALETA ATIVA",
+                            color = Secondary, fontSize = 10.sp,
+                            modifier = Modifier.padding(top = 6.dp, bottom = 18.dp))
+                        if (settings.colorMode == StudioColorMode.PRESET) {
+                            StudioLabel("PALETAS CURADAS")
+                            SpectrumPalette.values().toList().chunked(2).forEach { pair ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    pair.forEach { palette ->
+                                        Surface(
+                                            modifier = Modifier.weight(1f).clickable {
+                                                onSettingsChange(settings.copy(
+                                                    palette = palette,
+                                                    colorMode = StudioColorMode.PRESET
+                                                ))
+                                            },
+                                            shape = RoundedCornerShape(13.dp),
+                                            color = if (settings.palette == palette)
+                                                Color(0xFF25203F) else Color(0xFF1B2330),
+                                            border = BorderStroke(1.dp,
+                                                if (settings.palette == palette) Accent else Line)
+                                        ) {
+                                            Column(Modifier.padding(12.dp)) {
+                                                Box(
+                                                    Modifier.fillMaxWidth().height(27.dp)
+                                                        .clip(RoundedCornerShape(7.dp))
+                                                        .background(Brush.horizontalGradient(
+                                                            listOf(palette.top, palette.middle, palette.bottom)))
+                                                )
+                                                Spacer(Modifier.height(8.dp))
+                                                Text(palette.label, color = TextColor, fontSize = 12.sp,
+                                                    fontWeight = FontWeight.SemiBold)
+                                            }
                                         }
                                     }
+                                    if (pair.size == 1) Spacer(Modifier.weight(1f))
                                 }
-                                if (pair.size == 1) Spacer(Modifier.weight(1f))
                             }
+                        } else {
+                            StudioLabel(if (settings.colorMode == StudioColorMode.SOLID)
+                                "COR ÚNICA · HEX" else "TRÊS PONTOS DE COR · HEX")
+                            if (settings.colorMode == StudioColorMode.GRADIENT) {
+                                StudioHexField("Início", settings.customColorTop) {
+                                    onSettingsChange(settings.copy(customColorTop = it))
+                                }
+                            }
+                            StudioHexField(if (settings.colorMode == StudioColorMode.SOLID)
+                                "Cor" else "Centro", settings.customColorMiddle) {
+                                onSettingsChange(settings.copy(customColorMiddle = it))
+                            }
+                            if (settings.colorMode == StudioColorMode.GRADIENT) {
+                                StudioHexField("Final", settings.customColorBottom) {
+                                    onSettingsChange(settings.copy(customColorBottom = it))
+                                }
+                            }
+                            Hint("Use códigos #RRGGBB (exemplo: #B5A1FF). " +
+                                "A cor muda na prévia e na exportação. " +
+                                "As alterações válidas são salvas com o projeto.")
                         }
                     }
                     4 -> {
@@ -837,6 +900,42 @@ private fun StudioTab(label: String, selected: Boolean, onClick: () -> Unit) {
         Text(label, modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
             color = if (selected) Ink else Secondary,
             fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun StudioHexField(label: String, colorHex: String, onApply: (String) -> Unit) {
+    var draft by remember(colorHex) { mutableStateOf(colorHex) }
+    val normalized = StudioHex.normalize(draft)
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            Modifier.size(46.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(StudioHex.color(colorHex, Accent))
+        )
+        OutlinedTextField(
+            value = draft,
+            onValueChange = { typed ->
+                if (typed.length <= 8) {
+                    draft = typed
+                    StudioHex.normalize(typed)?.let(onApply)
+                }
+            },
+            label = { Text(label) },
+            prefix = { Text("#") },
+            singleLine = true,
+            isError = draft.isNotEmpty() && normalized == null,
+            modifier = Modifier.weight(1f),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = TextColor, unfocusedTextColor = TextColor,
+                focusedBorderColor = Accent, unfocusedBorderColor = Line,
+                focusedLabelColor = Accent, unfocusedLabelColor = Secondary
+            )
+        )
     }
 }
 

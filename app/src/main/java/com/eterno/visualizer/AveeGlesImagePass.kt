@@ -33,7 +33,8 @@ internal class AveeGlesImagePass(private val context: Context) {
         width: Int, height: Int,
         timeSeconds: Float, durationSeconds: Float,
         kick: Float, spectrum: FloatArray,
-        debugMode: AveeVizDebugMode = AveeVizDebugMode.NORMAL
+        debugMode: AveeVizDebugMode = AveeVizDebugMode.NORMAL,
+        neutralMaskCompositions: Set<Int> = emptySet()
     ): Boolean {
         if(!node.visible || node.type!="Image") return false
         if(AveeVizDebugRules.skipImage(node,debugMode)) return false
@@ -60,7 +61,11 @@ internal class AveeGlesImagePass(private val context: Context) {
         }
         val maskSrc=if(AveeVizDebugRules.ignoreMask(debugMode)) ""
             else node.propertyValue("MaskImage").orEmpty()
+        val maskIndex=maskSrc.removePrefix("composition:").toIntOrNull()
+        val neutralMissingMask=maskSrc.startsWith("composition:") &&
+            maskIndex in neutralMaskCompositions
         val mask=when {
+            neutralMissingMask -> 0
             maskSrc.startsWith("composition:") -> maskSrc.removePrefix("composition:")
                 .toIntOrNull()?.let(referenced) ?: 0
             maskSrc.startsWith("local:") -> load(scenePath,
@@ -69,9 +74,11 @@ internal class AveeGlesImagePass(private val context: Context) {
         }
         // An unresolved mask is NOT an unmasked image: dropping the mask
         // would allow full-screen black/white overlays to erase the scene.
-        if ((maskSrc.startsWith("composition:") || maskSrc.startsWith("local:")) &&
+        if (!neutralMissingMask &&
+            (maskSrc.startsWith("composition:") || maskSrc.startsWith("local:")) &&
             mask <= 0) return false
         val maskKind=when {
+            neutralMissingMask -> 2 // explicitly tagged unknown album-art mask
             mask > 0 -> 1
             maskSrc == "internalres:white" -> 2
             maskSrc == "internalres:transparent" -> 3

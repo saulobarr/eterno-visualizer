@@ -21,8 +21,8 @@ internal object AveeVizColorAnimation {
 
     fun pair(node:AveeGraphNode):Pair<FloatArray,FloatArray> {
         val from=hsla(node.propertyValue("Color"),floatArrayOf(0f,0f,1f,1f))
-        val to=hsla(node.propertyValue("ColorTo"),from)
-        return from to to
+        val finalColor=hsla(node.propertyValue("ColorTo"),from)
+        return Pair(from,finalColor)
     }
 
     /** Deterministic at the same media timestamp, even if playback is paused. */

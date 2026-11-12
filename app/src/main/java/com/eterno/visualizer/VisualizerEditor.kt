@@ -2,6 +2,9 @@ package com.eterno.visualizer
 
 import android.app.ActivityManager
 import android.content.Context
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -57,6 +60,14 @@ internal fun VisualizerEditor(
     onSave: () -> Boolean = { false }
 ) {
     val context = LocalContext.current
+    val crimsonLogoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            onSettingsChange(settings.copy(centerLogoUri = uri.toString()))
+        }
+    }
     // A UI preference, not project data: creators retain their editing layout across sessions.
     val editorPreferences = remember(context) {
         context.getSharedPreferences("eterno_creative_editor_ui_v1", Context.MODE_PRIVATE)
@@ -285,6 +296,7 @@ internal fun VisualizerEditor(
                                             StudioScene.AURORA_DREAM -> "Aurora Dream"
                                             StudioScene.PRISM_ORB -> "Prism Orb"
                                             StudioScene.AURA -> "Aura ♾"
+                                            StudioScene.CRIMSON -> "Crimson Flow"
                                         },
                                         subtitle = when(scene) {
                                             StudioScene.CLASSIC -> "Espectro clássico"
@@ -294,6 +306,7 @@ internal fun VisualizerEditor(
                                             StudioScene.AURORA_DREAM -> "Luzes boreais"
                                             StudioScene.PRISM_ORB -> "Esfera prismática"
                                             StudioScene.AURA -> "Signature · núcleo orgânico"
+                                            StudioScene.CRIMSON -> "Avee · dois espectros e anel"
                                         },
                                         selected = settings.scene == scene,
                                         onClick = {
@@ -312,6 +325,15 @@ internal fun VisualizerEditor(
                             }
                         }
                         Spacer(Modifier.height(10.dp))
+                        if (settings.scene == StudioScene.CRIMSON || settings.scene == StudioScene.AURA) {
+                            StudioLabel("TAMANHO DO NÚCLEO")
+                            StudioSlider("Tamanho do visual", settings.radius, .22f..0.70f,
+                                "${(settings.radius / .39f * 100).roundToInt()}%") {
+                                onSettingsChange(settings.copy(radius = it))
+                            }
+                            Hint("O espectro orgânico usa as 64 bandas do Aura. " +
+                                "Os ajustes de tamanho, camadas e cor atuam sobre a cena GPU.")
+                        } else {
                         StudioLabel("ESPECTRO")
                         SpectrumStyle.values().toList().chunked(2).forEach { pair ->
                             Row(
@@ -345,6 +367,7 @@ internal fun VisualizerEditor(
                                 percent(settings.radius)) {
                                 onSettingsChange(settings.copy(radius = it))
                             }
+                        }
                         }
                     }
                     1 -> {
@@ -680,6 +703,35 @@ internal fun VisualizerEditor(
                     else -> {
                         StudioTitle("Seu projeto", "Comece com uma base. Depois faça do seu jeito.")
                         StudioLabel("SUA IDENTIDADE")
+                        if (settings.scene == StudioScene.CRIMSON) {
+                            Hint("Crimson alterna entre o logo importado e o nome do perfil. " +
+                                "Sem imagem, o texto fica visível o tempo todo.")
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = {
+                                    crimsonLogoPicker.launch(arrayOf("image/png", "image/jpeg", "image/webp"))
+                                }) {
+                                    Text(if (settings.centerLogoUri.isBlank()) "Importar logo"
+                                         else "Trocar logo", fontSize = 12.sp)
+                                }
+                                if (settings.centerLogoUri.isNotBlank()) {
+                                    TextButton(onClick = {
+                                        onSettingsChange(settings.copy(centerLogoUri = ""))
+                                    }) { Text("Remover", fontSize = 12.sp) }
+                                }
+                            }
+                            if (settings.centerLogoUri.isNotBlank()) {
+                                StudioSlider("Alternância logo/nome", settings.logoPeriodSeconds,
+                                    2f..20f, "${settings.logoPeriodSeconds.roundToInt()} s") {
+                                    onSettingsChange(settings.copy(logoPeriodSeconds = it))
+                                }
+                            }
+                            StudioSwitch("Cronômetro", "Tempo real da faixa sob o círculo",
+                                settings.showTimecode) {
+                                onSettingsChange(settings.copy(showTimecode = it))
+                            }
+                            Hint("O arquivo original do logo deve continuar acessível. " +
+                                "Ao restaurar um backup em outro celular, selecione a imagem novamente.")
+                        }
                         StudioSwitch("Texto no centro", "Personalize o título dos templates GPU.",
                             settings.centerTextEnabled) { enabled ->
                             // A newly enabled title must actually appear even when the template hid it.

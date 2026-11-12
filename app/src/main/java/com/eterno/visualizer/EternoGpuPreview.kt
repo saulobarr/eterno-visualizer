@@ -547,6 +547,20 @@ internal class EternoGpuRenderer(
         uniform1f(crimsonProgram, "uGlow", s.glowStrength)
         uniform1f(crimsonProgram, "uRingOpacity",
             if (spectrum.visible) spectrum.opacity else 0f)
+        val controls = s.crimson.sanitized()
+        val particles = s.composition.layer(LayerId.PARTICLES).at(mediaTimeMs)
+        uniform1f(crimsonProgram, "uRingLevel", controls.ringLevel)
+        uniform1f(crimsonProgram, "uBarsLevel", controls.outerBarsLevel)
+        uniform1f(crimsonProgram, "uBarsWidth", controls.outerBarsWidth)
+        uniform1f(crimsonProgram, "uRibbonsLevel", controls.ribbonLevel)
+        uniform1f(crimsonProgram, "uParticlesLevel",
+            if (s.particlesEnabled && particles.visible) controls.particleLevel *
+                particles.opacity else 0f)
+        uniform1f(crimsonProgram, "uAtmosphereLevel", controls.atmosphereLevel)
+        uniform1f(crimsonProgram, "uRippleLevel", controls.kickRippleLevel)
+        // Same visual features on preview and export. Quality controls FBO size,
+        // not a different number of effects or frequencies.
+        uniform1f(crimsonProgram, "uDetail", 1f)
         uniform1f(crimsonProgram, "uLayerOpacity", background.opacity)
         uniform3f(crimsonProgram, "uColor0", palette.top.red, palette.top.green, palette.top.blue)
         uniform3f(crimsonProgram, "uColor1", palette.middle.red, palette.middle.green, palette.middle.blue)
@@ -564,9 +578,13 @@ internal class EternoGpuRenderer(
         uniform2f(titleProgram, "uAspect", width.toFloat(), height.toFloat())
         uniform1f(titleProgram, "uReactive", response)
         uniform2f(titleProgram, "uOffset", layer.x, layer.y)
-        uniform1f(titleProgram, "uScale", layer.scale * .82f * (s.radius/.39f))
+        uniform1f(titleProgram, "uScale",
+            layer.scale * .82f * (s.radius/.39f) * s.crimson.logoScale)
         uniform1f(titleProgram, "uRotation", layer.rotation * .0174532925f)
         uniform1f(titleProgram, "uSoftMask", layer.softMask)
+        val identity = s.artPalette().middle
+        uniform3f(titleProgram, "uTint", identity.red, identity.green, identity.blue)
+        uniform1f(titleProgram, "uRecolor", 1f)
         if (crimsonTitleTexture != 0 && 1f-logoWeight > .001f) {
             texture(2, crimsonTitleTexture)
             uniform1f(titleProgram, "uOpacity", layer.opacity * (1f-logoWeight))
@@ -601,6 +619,9 @@ internal class EternoGpuRenderer(
         uniform1f(titleProgram, "uScale", .57f)
         uniform1f(titleProgram, "uRotation", 0f)
         uniform1f(titleProgram, "uSoftMask", 0f)
+        val identity = s.artPalette().middle
+        uniform3f(titleProgram, "uTint", identity.red, identity.green, identity.blue)
+        uniform1f(titleProgram, "uRecolor", 1f)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         GLES30.glDisable(GLES30.GL_BLEND)
     }
@@ -627,7 +648,8 @@ internal class EternoGpuRenderer(
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textAlign = Paint.Align.CENTER
             typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD_ITALIC)
-            color = android.graphics.Color.rgb(255, 65, 81)
+            // White alpha mask; the GPU uses the user's palette for every frame.
+            color = android.graphics.Color.WHITE
             textSize = if (parts.size == 1) 112f else 94f
         }
         for ((i, part) in parts.withIndex()) {
@@ -646,7 +668,7 @@ internal class EternoGpuRenderer(
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textAlign = Paint.Align.CENTER
             typeface = Typeface.create("sans-serif", Typeface.NORMAL)
-            color = android.graphics.Color.rgb(232, 64, 79)
+            color = android.graphics.Color.WHITE
             textSize = 100f
         }
         BitmapCanvas(image).drawText(label, 256f, 161f, paint)
@@ -693,6 +715,7 @@ internal class EternoGpuRenderer(
         GLES30.glUseProgram(titleProgram)
         texture(2, logoTexture)
         uniform1i(titleProgram, "uLogo", 2)
+        uniform1f(titleProgram, "uRecolor", 0f)
         uniform2f(titleProgram, "uAspect", width.toFloat(), height.toFloat())
         uniform1f(titleProgram, "uOpacity", layer.opacity)
         uniform1f(titleProgram, "uReactive", response.total)
@@ -709,7 +732,12 @@ internal class EternoGpuRenderer(
         val particlesLayer = s.composition.layer(LayerId.PARTICLES).at(mediaTimeMs)
         if ((!renderSpectrum || !spectrumLayer.visible) &&
             (!renderParticles || !particlesLayer.visible || !s.particlesEnabled)) return
-        if ((s.scene == StudioScene.AURA || s.scene == StudioScene.CRIMSON) && renderSpectrum) {
+        if (s.scene == StudioScene.CRIMSON && (renderSpectrum || renderParticles)) {
+            // Crimson's shader owns its ring, side bands and particles.
+            // Do not overpaint them with the legacy geometry batch.
+            return
+        }
+        if (s.scene == StudioScene.AURA && renderSpectrum) {
             // Aura's 64-band organic ring is drawn in its original shader instead of bars.
             return
         }
@@ -1226,6 +1254,8 @@ uniform vec2 uOffset;
 uniform float uScale;
 uniform float uRotation;
 uniform float uSoftMask;
+uniform vec3 uTint;
+uniform float uRecolor;
 out vec4 frag;
 void main() {
     vec2 p = (vUv - .5) * uAspect / max(1., min(uAspect.x, uAspect.y));
@@ -1237,7 +1267,11 @@ void main() {
     vec4 logo = texture(uLogo, uv);
     float edge = min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y));
     float softness = 1. - uSoftMask + uSoftMask*smoothstep(0.,.28,edge);
-    frag = vec4(logo.rgb * (.85 + .25*clamp(uReactive,0.,2.)), logo.a*uOpacity*softness);
+    float brightness = dot(logo.rgb, vec3(.2126,.7152,.0722));
+    vec3 brand = uTint * (.70 + .30*brightness);
+    vec3 inkColor = mix(logo.rgb,brand,clamp(uRecolor,0.,1.));
+    frag = vec4(inkColor * (.85 + .25*clamp(uReactive,0.,2.)),
+                logo.a*uOpacity*softness);
 }
 """
 private const val BARS_FS = """#version 300 es

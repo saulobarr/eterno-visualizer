@@ -72,6 +72,7 @@ internal fun VisualizerEditor(
         }
     }
     val editorScope = rememberCoroutineScope()
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var importMessage by remember { mutableStateOf("") }
     var sceneGraph by remember { mutableStateOf<AveeCompositionGraph?>(null) }
     var sceneGraphLoading by remember { mutableStateOf(false) }
@@ -134,7 +135,6 @@ internal fun VisualizerEditor(
     val editorPreferences = remember(context) {
         context.getSharedPreferences("eterno_creative_editor_ui_v1", Context.MODE_PRIVATE)
     }
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var fullscreen by remember { mutableStateOf(false) }
     var savedMessage by remember { mutableStateOf("") }
     var advancedMode by rememberSaveable {

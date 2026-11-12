@@ -222,10 +222,10 @@ internal fun StudioWorkspace(
             }
         } else {
             item {
-                Text("Signature · Aura (prévia experimental). Outros estilos em breve.",
+                Text("Templates GPU editáveis; Aura e Crimson possuem motor PCM.",
                     color = Secondary, fontSize = 12.sp)
             }
-            items(listOf(StudioPreset.AURA, StudioPreset.CHROME_PULSE, StudioPreset.TIDAL_FLOW,
+            items(listOf(StudioPreset.AURA, StudioPreset.CRIMSON, StudioPreset.CHROME_PULSE, StudioPreset.TIDAL_FLOW,
                 StudioPreset.FLAME_REACTOR, StudioPreset.PRISM_ORB)) { preset ->
                 Surface(Modifier.fillMaxWidth().clickable { onTemplate(preset) },
                     shape = RoundedCornerShape(17.dp), color = Panel,

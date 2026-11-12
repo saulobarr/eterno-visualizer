@@ -147,11 +147,12 @@ internal fun AveeCompositionsPanel(
                             "espectros e efeitos separadamente; a opção Final monta " +
                             "a cadeia completa.",color=VizDim,fontSize=11.sp)
                         HorizontalDivider(color=VizBorder)
-                        Text("Diagnóstico GPU — onde a imagem desaparece",
+                        Text("Renderização e diagnóstico GPU",
                             color=VizText,fontSize=12.sp,
                             fontWeight=FontWeight.SemiBold)
-                        Text("Troque um teste de cada vez. São mudanças apenas " +
-                            "na prévia/render experimental; o arquivo .viz fica intacto.",
+                        Text("Original usa o compositor .viz. A opção Recriar " +
+                            "usa as camadas originais para uma prévia alternativa. " +
+                            "Nenhuma opção altera seu arquivo .viz.",
                             color=VizDim,fontSize=11.sp)
                         Box {
                             OutlinedButton(onClick={showDebugModes=true},
@@ -170,6 +171,13 @@ internal fun AveeCompositionsPanel(
                                     })
                                 }
                             }
+                        }
+                        if(debugMode==AveeVizDebugMode.SOURCE_RECONSTRUCTION.ordinal) {
+                            Text("Reconstrução aproximada: usa imagens do seu .viz, " +
+                                "Bars, partículas, texto e cores de glow; ignora " +
+                                "máscaras e pós-efeitos que ainda não têm suporte " +
+                                "completo. Não é fidelidade idêntica ao Avee.",
+                                color=Color(0xFFFFC59C),fontSize=11.sp)
                         }
                         Row(verticalAlignment=Alignment.CenterVertically,
                             horizontalArrangement=Arrangement.spacedBy(10.dp)) {

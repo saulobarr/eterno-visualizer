@@ -35,3 +35,7 @@ O keystore Beta não serve para assinar a versão pública definitiva. O process
 - Revincular as músicas e exportar vídeo.
 - Instalar uma segunda compilação **com a mesma chave**, por cima da Beta, sem perder projetos.
 - Não remover nem alterar a 5.3 estável ou a Alpha 5.4.1 durante esses testes.
+
+## Verificação de assinatura — 12/11/2026
+
+O proprietário confirmou que cadastrou os dois secrets do GitHub Actions. Este commit dispara uma nova execução do CI para verificar se o APK Beta assinado é publicado. Não registrar os valores dos secrets em logs, commits ou comentários.

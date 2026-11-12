@@ -25,9 +25,11 @@ class ReferenceStudioTest {
         assertEquals(50, bytes[95].toInt() and 0xff)
     }
 
-    @Test fun referenceShaderIncludesSixCircularBarsAndActualWaveArt() {
+    @Test fun referenceShaderUsesSourceDrivenBarsAndOriginalWaveArt() {
         val source = VizReferenceShader.FRAGMENT
-        assertTrue(source.contains("for(int i=0;i<6;i++)"))
+        assertTrue(source.contains("for(int i=0;i<16;i++)"))
+        assertTrue(source.contains("uSourceRingCount"))
+        assertTrue(source.contains("uSourceRingScale"))
         assertTrue(source.contains("uWaveArt"))
         assertTrue(source.contains("uBands"))
         assertTrue(source.contains("uKickAge"))

@@ -134,7 +134,7 @@ enum class StudioPreset(val label: String, val subtitle: String) {
                 .withLayer(clean.layer(LayerId.PARTICLES).copy(opacity = .42f))
             PRISM_ORB -> subduedSpectrum(noTitle(clean), .18f)
             AURA -> noTitle(clean).withLayer(clean.layer(LayerId.PARTICLES).copy(visible = false))
-            CRIMSON -> clean.withLayer(clean.layer(LayerId.PARTICLES).copy(visible = false))
+            CRIMSON -> clean // Native Crimson shader owns its procedural particles.
         }
         return fresh.copy(
             quality = current.quality,

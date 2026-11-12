@@ -1,0 +1,74 @@
+package com.eterno.visualizer
+
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.flow.MutableStateFlow
+
+/**
+ * Native .viz diagnostics; intentionally *never* modifies imported scene JSON.
+ * Request IDs let the GL thread sample one real frame without a permanent
+ * glReadPixels stall. Preview/MP4 normally do not collect frame stats.
+ */
+internal enum class AveeVizDebugMode(val label: String) {
+    NORMAL("Original (sem alterações)"),
+    NO_DARK_OVERLAYS("Ignorar discos pretos grandes"),
+    NO_MASKS("Ignorar máscaras (teste)"),
+    BYPASS_FX("Ignorar Blur / RGB / Motion FX"),
+    NO_VIGNETTES("Ignorar vinhetas"),
+    NEUTRAL_TINT("Remover tonalização de imagens");
+
+    companion object {
+        fun of(index: Int): AveeVizDebugMode =
+            entries.getOrElse(index) { NORMAL }
+    }
+}
+
+internal data class AveeVizPassStats(
+    val composition: Int,
+    val meanLuminance: Float,
+    val peakLuminance: Float,
+    val meanAlpha: Float,
+    val peakAlpha: Float,
+    val brightCoverage: Float,
+    val visibleAlphaCoverage: Float
+) {
+    val likelyBlack: Boolean get() =
+        peakLuminance < .015f || brightCoverage < .005f
+    fun description(): String {
+        fun pct(x: Float): String = "${(x * 100f).toInt()}%"
+        return "C${composition + 1}: brilho médio " +
+            pct(meanLuminance) + " · pico " + pct(peakLuminance) +
+            " · alfa " + pct(meanAlpha) +
+            " · visível " + pct(brightCoverage) +
+            if (likelyBlack) " · ESCURA" else ""
+    }
+}
+
+internal data class AveeVizFrameSnapshot(
+    val scenePath: String,
+    val selectedComposition: Int,
+    val mode: AveeVizDebugMode,
+    val timeSeconds: Float,
+    val stats: List<AveeVizPassStats>,
+    val problems: List<String>
+) {
+    val emptyCount: Int get() = stats.count { it.likelyBlack }
+    val biggestDrop: Pair<Int,Int>? get() {
+        if(stats.size < 2) return null
+        val first=stats.firstOrNull { it.peakLuminance >= .025f } ?: return null
+        val last=stats.lastOrNull() ?: return null
+        if(last.peakLuminance < .015f && first.composition != last.composition)
+            return first.composition to last.composition
+        return null
+    }
+}
+
+internal object AveeVizDebugStore {
+    private val nextId=AtomicInteger(0)
+    val snapshot=MutableStateFlow<AveeVizFrameSnapshot?>(null)
+    fun request(): Int {
+        snapshot.value=null
+        return nextId.incrementAndGet()
+    }
+    fun currentRequest(): Int = nextId.get()
+    fun publish(value: AveeVizFrameSnapshot) { snapshot.value=value }
+}

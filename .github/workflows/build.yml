@@ -12,16 +12,51 @@ jobs:
           distribution: temurin
           java-version: '17'
       - run: java -version
-      
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
       - run: gradle --version
-      - run: gradle :app:testDebugUnitTest :app:assembleDebug --stacktrace
-      
+
+      - name: Verify unit test sources exist
+        run: |
+          test_count=$(find app/src/test -type f -name '*Test.kt' | wc -l)
+          echo "Unit test source files: $test_count"
+          if [ "$test_count" -lt 5 ]; then
+            echo "ERROR: Expected at least 5 unit test files. Refusing a build without test sources."
+            exit 1
+          fi
+
+      - name: Run tests and build APK
+        run: gradle :app:testDebugUnitTest :app:assembleDebug --stacktrace
+
+      - name: Verify JUnit test reports exist
+        run: |
+          report_dir=app/build/test-results/testDebugUnitTest
+          if ! find "$report_dir" -type f -name 'TEST-*.xml' -print -quit | grep -q .; then
+            echo "ERROR: No JUnit XML reports produced. Tests likely did not execute."
+            exit 1
+          fi
+          python3 - <<'PYTEST'
+          import glob
+          import sys
+          import xml.etree.ElementTree as ET
+          paths = glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml')
+          count = failures = errors = 0
+          for path in paths:
+              root = ET.parse(path).getroot()
+              count += int(root.attrib.get('tests', '0'))
+              failures += int(root.attrib.get('failures', '0'))
+              errors += int(root.attrib.get('errors', '0'))
+          print(f'Executed tests: {count}, failures: {failures}, errors: {errors}')
+          if count < 32 or failures or errors:
+              print('ERROR: At least 32 passing unit tests are required.')
+              sys.exit(1)
+          PYTEST
+
       - name: Upload Eterno Visualizer APK
         uses: actions/upload-artifact@v4
         with:
-             name: Eterno-Visualizer-Debug
-             path: app/build/outputs/apk/debug/app-debug.apk
-             if-no-files-found: error
+          name: Eterno-Visualizer-Debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

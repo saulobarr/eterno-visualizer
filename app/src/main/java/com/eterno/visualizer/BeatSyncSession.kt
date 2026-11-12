@@ -61,12 +61,6 @@ internal class BeatSyncBridge {
             out.kick = 0f; out.kickAgeMs = -1f; out.confidence = 0f
         }
         return true
-        }
-        val deltaNs = (System.nanoTime() - p.sampledAtNs).coerceIn(0L, 70_000_000L)
-        val timeUs = p.posUs + (deltaNs / 1000.0 * p.speed).toLong() - offsetMs * 1000L
-        out.mediaTimeUs = timeUs.coerceAtLeast(0L)
-        current.sample(out.mediaTimeUs, sensitivity, out, strictness)
-        return true
     }
 }
 

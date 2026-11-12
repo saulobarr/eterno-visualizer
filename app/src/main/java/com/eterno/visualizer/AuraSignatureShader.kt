@@ -23,6 +23,9 @@ uniform float uKickAge;
 uniform float uFluid;
 uniform float uGlow;
 uniform float uRingOpacity;
+uniform float uRadiusScale;
+uniform vec2 uPosition;
+uniform float uThickness;
 uniform float uLayerOpacity;
 uniform vec3 uColor0;
 uniform vec3 uColor1;
@@ -37,6 +40,8 @@ float hash21(vec2 p) {
 void main() {
     vec2 p = (vUv - 0.5) * 2.0;
     p.x *= uAspect.x / max(1.0, uAspect.y);
+    p -= vec2(uPosition.x * uAspect.x / max(1.0,uAspect.y), uPosition.y);
+    p /= max(.30, uRadiusScale);
     float radius = length(p);
     float angle = atan(p.y, p.x);
     float phase = (angle + 3.14159265359) / 6.28318530718;
@@ -53,7 +58,7 @@ void main() {
     float signedD = radius - ringR;
     float d = abs(signedD);
     float aa = max(0.0012, fwidth(signedD) * 1.45);
-    float fineLine = 1.0 - smoothstep(0.008, 0.008 + aa, d);
+    float fineLine = 1.0 - smoothstep(0.008*uThickness, 0.008*uThickness + aa, d);
     float outerRim = 1.0 - smoothstep(0.014, 0.018 + aa, abs(signedD - 0.019));
     float halo = exp(-d * 18.0) * (0.20 + 0.18 * uGlow + 0.15 * uBass);
 

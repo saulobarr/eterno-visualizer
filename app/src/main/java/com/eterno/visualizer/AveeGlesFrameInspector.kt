@@ -35,7 +35,6 @@ internal class AveeGlesFrameInspector {
 
     fun scan(index:Int,sourceTexture:Int,sourceWidth:Int,sourceHeight:Int):AveeVizPassStats? {
         if(sourceTexture<=0 || sourceWidth<16 || sourceHeight<16) return null
-        if(!initialize()) return null
         val oldFb=IntArray(1)
         val oldVp=IntArray(4)
         val oldProg=IntArray(1)
@@ -49,6 +48,8 @@ internal class AveeGlesFrameInspector {
         GLES30.glGetIntegerv(GLES30.GL_TEXTURE_BINDING_2D,oldTexture,0)
         val wasBlend=GLES30.glIsEnabled(GLES30.GL_BLEND)
         try {
+            // Capture caller's GL state BEFORE the first-time shader/FBO setup.
+            if(!initialize()) return null
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER,fbo)
             GLES30.glViewport(0,0,grid,grid)
             GLES30.glDisable(GLES30.GL_BLEND)
@@ -130,6 +131,10 @@ internal class AveeGlesFrameInspector {
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER,currentFb[0])
         if(status!=GLES30.GL_FRAMEBUFFER_COMPLETE){
             lastFailure="FBO do inspetor inválido: GL 0x${status.toString(16)}"
+            if(fbo>0) GLES30.glDeleteFramebuffers(1,intArrayOf(fbo),0)
+            if(resultTexture>0) GLES30.glDeleteTextures(1,intArrayOf(resultTexture),0)
+            fbo=0
+            resultTexture=0
             return false
         }
         return true

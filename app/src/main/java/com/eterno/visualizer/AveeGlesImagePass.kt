@@ -32,6 +32,7 @@ internal class AveeGlesImagePass(private val context: Context) {
         node: AveeGraphNode, scenePath: String, referenced: (Int)->Int,
         width: Int, height: Int,
         timeSeconds: Float, durationSeconds: Float,
+        kick: Float, spectrum: FloatArray,
         debugMode: AveeVizDebugMode = AveeVizDebugMode.NORMAL
     ): Boolean {
         if(!node.visible || node.type!="Image") return false
@@ -89,7 +90,8 @@ internal class AveeGlesImagePass(private val context: Context) {
         val s=pair(node.propertyValue("scale"),1f,1f)
         val hsva=if(AveeVizDebugRules.neutralTint(debugMode))
             floatArrayOf(0f,0f,1f,1f)
-        else vec4(node.propertyValue("Color"),floatArrayOf(0f,0f,1f,1f))
+        else AveeVizColorAnimation.blend(
+            node,kick,spectrum,AveeVizDebugRules.forceBeatColorTo(debugMode))
         val viewAspect=width.toFloat()/max(height,1)
         val assetAspect=(texture?.width ?: width).toFloat()/max(texture?.height ?: height,1)
         var sx=s[0].coerceIn(.001f,15f); var sy=s[1].coerceIn(.001f,15f)

@@ -77,19 +77,27 @@ internal fun VisualizerEditor(
         if (uri != null) editorScope.launch {
             importMessage = "Lendo as camadas e artes do .viz..."
             val result = runCatching {
-                withContext(Dispatchers.IO) { AveeVizAssetImporter.import(context.applicationContext,uri) }
+                withContext(Dispatchers.IO) {
+                    // The full archive is retained, not flattened into the old
+                    // two-logo/six-bars recreation.
+                    val full = AveeFullVizArchive.import(context.applicationContext, uri)
+                    val identity = AveeVizAssetImporter.import(context.applicationContext, uri)
+                    full to identity
+                }
             }
-            result.onSuccess { imported ->
+            result.onSuccess { (full, identity) ->
                 val base = if (settings.scene == StudioScene.REFERENCE) settings
                     else StudioPreset.AVEE_REFERENCE.curatedFor(settings)
                 onSettingsChange(base.copy(
-                    centerLogoUri = imported.profileLogo,
-                    profileNameImageUri = imported.profileNameArt,
+                    referenceScenePath = full.sceneFile.absolutePath,
+                    centerLogoUri = identity.profileLogo,
+                    profileNameImageUri = identity.profileNameArt,
                     centerTextEnabled = true,
                     showTimecode = true
                 ))
-                importMessage = "Importado: ${imported.compositionCount} composições, " +
-                    "${imported.barsCount} espectros e duas artes originais."
+                importMessage = "Arquivo completo guardado: ${full.compositionCount} composições, " +
+                    "${full.elementCount} elementos e todos os recursos incorporados. " +
+                    "Reprodução fiel de cada efeito ainda depende do renderizador."
             }.onFailure {
                 importMessage = "Importação não concluída: ${it.message}"
             }

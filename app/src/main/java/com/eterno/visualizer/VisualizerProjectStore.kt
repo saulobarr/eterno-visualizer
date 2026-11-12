@@ -189,7 +189,7 @@ internal object VisualizerProjectStore {
             val sceneName = json.optString("scene", d.scene.name)
             val restoredScene = StudioScene.values().firstOrNull { it.name == sceneName }
                 ?: throw IllegalArgumentException("Cena desconhecida: $sceneName. Projeto preservado.")
-            VisualizerSettings(
+            return VisualizerSettings(
                 barCount = json.optInt("barCount", d.barCount).coerceIn(16, 192),
                 sensitivity = number("sensitivity", d.sensitivity).coerceIn(.25f, 2.5f),
                 palette = enumOr(json.optString("palette", d.palette.name), SpectrumPalette.values(), d.palette),

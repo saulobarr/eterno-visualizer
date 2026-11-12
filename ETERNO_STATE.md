@@ -70,3 +70,13 @@ Wrapper gerado e verificado. Workflow alterado para `./gradlew` e bootstrap tran
 - NÃO É O ACEITE COMPLETO DA FASE 2. Faltam itens de elemento 3D, parametrização específica, testes visuais e prova de fidelidade dos projetos .viz.
 - Riscos: GPU de entrada pode ficar sem memória no scratch FBO nativo em 2K; medir imagem e desempenho no Redmi antes do merge.
 - Próximo: mapear os 11 elementos oficiais, testar efeitos em aparelho e avançar para transições/templates apenas após os critérios relevantes.
+
+## Fase 2 — avanço do catálogo de elementos (CI #385)
+- Todas as 11 famílias de elemento foram declaradas com IDs estáveis, `StudioElement` e serialização v3, incluindo BOX3D (rótulo 3DBOX).
+- Elementos visuais TEXT, IMAGE, APPLOGO, STATTEXT, BARS, PARTICLES, BOX3D e FOV têm renderização nativa inicial integrada no compositor; structural COMPOSITION/AUDIOPROVIDER/DUMMYELEMENT não devem desenhar pixels.
+- FOV faz deformação de perspectiva bidimensional (não promete depth buffer completo). BOX3D faz projeção geométrica 3D de wireframe; não é instancing.
+- Editor expõe inclusão, ordenação, edição, seleção e exclusão de elementos, texto personalizado, imagens via SAF com persistência de leitura.
+- Efeitos/elementos adicionais podem ser sobrepostos a .viz importado sem reintroduzir as antigas camadas sintéticas.
+- GitHub Actions #385: testes e APK aprovados no commit 5c5f37a.
+- Pendente de aceite: agrupamento COMPOSITION hierárquico, AUDIOPROVIDER por elemento, blend modes avançados, materiais 3D, testes GPU no Redmi, imagens EXIF e paridade .viz.
+- Não considerar o arquivo .viz fiel até comparação quadro a quadro em dispositivo.

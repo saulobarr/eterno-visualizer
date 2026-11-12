@@ -2,6 +2,14 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [Fase 2 · catálogo nativo ampliado] — 2026-11-12
+
+- 11 famílias de elemento com serialização e UI, incluindo BOX3D (wireframe) e FOV (deformação de perspectiva).
+- Importação de imagem via SAF, barras duplas e partículas externas independentes.
+- Composição .viz admite efeitos extras sem desenhar camadas originais substitutas.
+- Testes de catálogo, persistência e projeção; CI #385 verde.
+- Pendências: hierarchy/provedores, visual fidelity em GPU e mecanismos avançados de materiais.
+
 ## [Fase 2 · marco intermediário] — Efeitos GPU — 2026-11-12
 
 - RANDOMDISPLACEMENT stateless por tempo de mídia e 15 passes GLSL ES 3.0.

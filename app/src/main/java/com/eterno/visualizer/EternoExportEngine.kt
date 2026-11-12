@@ -25,11 +25,12 @@ internal data class EternoExportOptions(
     val audioBitrateKbps: Int = 192,
     val startMs: Long = 0L,
     val endMs: Long,
-    val fileName: String = "Eterno_Studio.mp4"
+    val fileName: String = "Eterno_Studio.mp4",
+    val codec: ExportCodec = ExportCodec.AVC
 ) {
     init {
         require(fps in listOf(24, 30, 60))
-        require(bitrateMbps in 2..60)
+        require(bitrateMbps in 2..90)
         require(audioBitrateKbps in 96..384)
         require(startMs >= 0 && endMs > startMs)
         require(endMs - startMs <= 10 * 60_000L) { "Limite experimental: 10 minutos por vídeo" }
@@ -63,14 +64,28 @@ internal object EternoExportEngine {
         currentCoroutineContext().ensureActive()
         onProgress(8)
 
-        val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC,
+        // Do not silently downscale, change FPS, or replace codec: the creator
+        // must know when a requested profile is not supported by this device.
+        val chosenEncoder = EternoEncoderSupport.find(
+            options.codec, options.size, options.fps, options.bitrateMbps)
+            ?: throw IllegalArgumentException(
+                "Este aparelho não suporta ${options.codec.label} em " +
+                "${options.size.width}×${options.size.height} / ${options.fps} FPS " +
+                "com ${options.bitrateMbps} Mbps. Escolha outra opção de exportação.")
+        val format = MediaFormat.createVideoFormat(options.codec.mime,
             options.size.width, options.size.height).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
             setInteger(MediaFormat.KEY_BIT_RATE, options.bitrateMbps * 1_000_000)
             setInteger(MediaFormat.KEY_FRAME_RATE, options.fps)
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+            val caps = chosenEncoder.getCapabilitiesForType(options.codec.mime)
+            if (caps.encoderCapabilities.isBitrateModeSupported(
+                    MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR)) {
+                setInteger(MediaFormat.KEY_BITRATE_MODE,
+                    MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR)
+            }
         }
-        val encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+        val encoder = MediaCodec.createByCodecName(chosenEncoder.name)
         var codecStarted = false
         var surface: Surface? = null
         var egl: EternoEncoderEgl? = null
@@ -134,7 +149,7 @@ internal object EternoExportEngine {
                                 check(startedMuxer && videoTrack >= 0) { "Muxer não iniciado" }
                                 writeAudioUntil(info.presentationTimeUs)
                                 val encoded = encoder.getOutputBuffer(index)
-                                    ?: error("Buffer H.264 ausente")
+                                    ?: error("Buffer de vídeo ausente")
                                 encoded.position(info.offset)
                                 encoded.limit(info.offset + info.size)
                                 writer.writeSampleData(videoTrack, encoded, info)
@@ -168,7 +183,7 @@ internal object EternoExportEngine {
             while (!videoDone) {
                 currentCoroutineContext().ensureActive()
                 if (drainVideo(10_000L)) emptyLoops = 0 else emptyLoops++
-                check(emptyLoops < 800) { "O codificador H.264 não finalizou" }
+                check(emptyLoops < 800) { "O codificador de vídeo não finalizou" }
             }
             check(startedMuxer) { "MP4 não foi iniciado" }
             writeAudioUntil(Long.MAX_VALUE)

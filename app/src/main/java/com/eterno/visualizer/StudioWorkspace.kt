@@ -222,10 +222,10 @@ internal fun StudioWorkspace(
             }
         } else {
             item {
-                Text("Presets existentes · a coleção Signature chegará nas próximas etapas.",
+                Text("Signature · Aura (prévia experimental). Outros estilos em breve.",
                     color = Secondary, fontSize = 12.sp)
             }
-            items(listOf(StudioPreset.CHROME_PULSE, StudioPreset.TIDAL_FLOW,
+            items(listOf(StudioPreset.AURA, StudioPreset.CHROME_PULSE, StudioPreset.TIDAL_FLOW,
                 StudioPreset.FLAME_REACTOR, StudioPreset.PRISM_ORB)) { preset ->
                 Surface(Modifier.fillMaxWidth().clickable { onTemplate(preset) },
                     shape = RoundedCornerShape(17.dp), color = Panel,
@@ -304,6 +304,7 @@ private fun WorkspaceProjectCard(
         StudioScene.TIDAL_FLOW -> Color(0xFF78DCF4)
         StudioScene.AURORA_DREAM -> Color(0xFF81EACB)
         StudioScene.PRISM_ORB -> Color(0xFFC4A2FF)
+        StudioScene.AURA -> Color(0xFFB5A1FF)
         else -> Glow
     }
     Surface(Modifier.fillMaxWidth().clickable(onClick = onOpen),

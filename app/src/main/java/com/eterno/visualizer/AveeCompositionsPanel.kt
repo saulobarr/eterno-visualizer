@@ -185,7 +185,7 @@ internal fun AveeCompositionsPanel(
                             horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                             Button(onClick={ AveeVizDebugStore.request() },
                                 enabled=nativePreviewEnabled && !isSaving) {
-                                Text(stringResource(R.string.studio_frame_inspector),fontSize=11.sp
+                                Text(stringResource(R.string.studio_frame_inspector),fontSize=11.sp)
                             }
                             Text("Captura brilho e transparência das composições " +
                                 "num único frame, sem gravar vídeo.",

@@ -914,16 +914,17 @@ internal fun VisualizerEditor(
                 windowInsets = WindowInsets(0,0,0,0)
             ) {
                 listOf(
-                    Triple(0,"Criar","◈"),
-                    Triple(6,"Personalizar","✎"),
-                    Triple(1,"Áudio","♫"),
-                    Triple(4,"Camadas","▤"),
-                    Triple(5,"Projeto","▣")
+                    Triple(0,"Criar",EternoTabIcon.CREATE),
+                    Triple(6,"Personalizar",EternoTabIcon.CUSTOMIZE),
+                    Triple(1,"Áudio",EternoTabIcon.AUDIO),
+                    Triple(4,"Camadas",EternoTabIcon.LAYERS),
+                    Triple(5,"Projeto",EternoTabIcon.PROJECT)
                 ).forEach { (tab,name,symbol) ->
                     NavigationBarItem(
                         selected = selectedTab == tab,
                         onClick = { selectedTab = tab },
-                        icon = { Text(symbol,fontSize=18.sp) },
+                        icon = { EternoStudioIcon(symbol,
+                            if (selectedTab==tab) Accent else Secondary) },
                         label = { Text(name,fontSize=9.sp,maxLines=1) },
                         alwaysShowLabel = true,
                         colors = NavigationBarItemDefaults.colors(

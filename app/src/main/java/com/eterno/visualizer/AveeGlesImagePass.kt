@@ -63,7 +63,7 @@ internal class AveeGlesImagePass(private val context: Context) {
             else node.propertyValue("MaskImage").orEmpty()
         val maskIndex=maskSrc.removePrefix("composition:").toIntOrNull()
         val neutralMissingMask=maskSrc.startsWith("composition:") &&
-            maskIndex in neutralMaskCompositions
+            maskIndex!=null && maskIndex in neutralMaskCompositions
         val mask=when {
             neutralMissingMask -> 0
             maskSrc.startsWith("composition:") -> maskSrc.removePrefix("composition:")

@@ -31,9 +31,11 @@ internal class AveeGlesImagePass(private val context: Context) {
     fun draw(
         node: AveeGraphNode, scenePath: String, referenced: (Int)->Int,
         width: Int, height: Int,
-        timeSeconds: Float, durationSeconds: Float
+        timeSeconds: Float, durationSeconds: Float,
+        debugMode: AveeVizDebugMode = AveeVizDebugMode.NORMAL
     ): Boolean {
         if(!node.visible || node.type!="Image") return false
+        if(AveeVizDebugRules.skipImage(node,debugMode)) return false
         val src=node.propertyValue("customImage").orEmpty()
         var texture: Tex?=null
         val kind=when {
@@ -55,7 +57,8 @@ internal class AveeGlesImagePass(private val context: Context) {
             src=="internalres:particle_circle_blur4" -> 6
             else -> return false
         }
-        val maskSrc=node.propertyValue("MaskImage").orEmpty()
+        val maskSrc=if(AveeVizDebugRules.ignoreMask(debugMode)) ""
+            else node.propertyValue("MaskImage").orEmpty()
         val mask=when {
             maskSrc.startsWith("composition:") -> maskSrc.removePrefix("composition:")
                 .toIntOrNull()?.let(referenced) ?: 0
@@ -84,7 +87,9 @@ internal class AveeGlesImagePass(private val context: Context) {
         if(program<=0) return false
         val p=AveeVizAnimation.position(node,timeSeconds,durationSeconds)
         val s=pair(node.propertyValue("scale"),1f,1f)
-        val hsva=vec4(node.propertyValue("Color"),floatArrayOf(0f,0f,1f,1f))
+        val hsva=if(AveeVizDebugRules.neutralTint(debugMode))
+            floatArrayOf(0f,0f,1f,1f)
+        else vec4(node.propertyValue("Color"),floatArrayOf(0f,0f,1f,1f))
         val viewAspect=width.toFloat()/max(height,1)
         val assetAspect=(texture?.width ?: width).toFloat()/max(texture?.height ?: height,1)
         var sx=s[0].coerceIn(.001f,15f); var sy=s[1].coerceIn(.001f,15f)

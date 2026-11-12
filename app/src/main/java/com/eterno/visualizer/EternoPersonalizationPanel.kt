@@ -1,0 +1,306 @@
+package com.eterno.visualizer
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
+
+private val PanelBg = Color(0xFF101520)
+private val PanelEdge = Color(0xFF293344)
+private val PanelText = Color(0xFFF3F4F7)
+private val PanelSecondary = Color(0xFF9BA9B9)
+private val PanelAccent = Color(0xFFB7A4FE)
+
+/**
+ * One discoverable home for project-wide art customization.
+ *
+ * No controls are repeated in header or bottom bar. Simple mode = essentials;
+ * advanced mode = an additional section in each relevant group.
+ *
+ * This component only edits VisualizerSettings. OpenGL and offline MP4 consume
+ * the exact same persisted settings, so no decorative / disconnected sliders.
+ */
+@Composable
+internal fun EternoPersonalizationPanel(
+    settings: VisualizerSettings,
+    advanced: Boolean,
+    onSettingsChange: (VisualizerSettings) -> Unit,
+    onPickLogo: () -> Unit,
+    onImportViz: () -> Unit
+) {
+    val isSource = settings.scene == StudioScene.REFERENCE
+    val isCrimson = settings.scene == StudioScene.CRIMSON
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Personalizar", color = PanelText, fontSize = 23.sp,
+            fontWeight = FontWeight.SemiBold)
+        Text("Tudo o que muda a aparência está aqui. Abra apenas a seção que quiser editar.",
+            color = PanelSecondary, fontSize = 12.sp)
+        PersonalizationGroup("01", "Identidade", "Logo, tipografia, alternância e contador",
+            initiallyExpanded = true) {
+            if (isSource) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = onImportViz,
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2B253F))
+                    ) { Text("Importar artes .viz", color = PanelText, fontSize = 12.sp) }
+                }
+                Text("Use o .viz original para carregar as duas artes e alterná-las. " +
+                    "A importação é local; não modifica o arquivo original.",
+                    color = PanelSecondary, fontSize = 11.sp)
+            }
+            if (isSource || isCrimson) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = onPickLogo) {
+                        Text(if (settings.centerLogoUri.isEmpty()) "Escolher imagem" else "Trocar imagem",
+                            fontSize = 12.sp)
+                    }
+                    if (settings.centerLogoUri.isNotEmpty()) {
+                        TextButton(onClick = {
+                            onSettingsChange(settings.copy(centerLogoUri = ""))
+                        }) { Text("Remover",fontSize=12.sp) }
+                    }
+                }
+                if (settings.profileNameImageUri.isNotBlank() && isSource) {
+                    Text("Arte original do nome carregada do .viz", fontSize = 11.sp,
+                        color = Color(0xFF7ED2B5))
+                    TextButton(onClick = {
+                        onSettingsChange(settings.copy(profileNameImageUri = ""))
+                    }) { Text("Voltar ao texto editável",fontSize=12.sp) }
+                }
+            }
+            CompactToggle("Mostrar nome ou logo", settings.centerTextEnabled) {
+                val project = settings.composition
+                onSettingsChange(settings.copy(centerTextEnabled = it,
+                    composition = project.withLayer(project.layer(LayerId.TITLE).copy(visible = it))))
+            }
+            if (settings.centerTextEnabled) {
+                OutlinedTextField(
+                    value = settings.centerText,
+                    onValueChange = {
+                        onSettingsChange(settings.copy(centerText = it.take(24),
+                            profileNameImageUri = if (it != settings.centerText) "" else
+                                settings.profileNameImageUri))
+                    },
+                    label = { Text("Nome artístico / texto") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth()
+                )
+            }
+            if (isSource || isCrimson) {
+                CompactLevel("Troca entre logo e nome",settings.logoPeriodSeconds,2f..20f,
+                    "${settings.logoPeriodSeconds.roundToInt()} s") {
+                    onSettingsChange(settings.copy(logoPeriodSeconds = it))
+                }
+                CompactToggle("Contador de tempo",settings.showTimecode) {
+                    onSettingsChange(settings.copy(showTimecode = it))
+                }
+            }
+        }
+        PersonalizationGroup("02","Cores","Uma identidade aplicada a toda a composição",true) {
+            val active=settings.artPalette()
+            Box(Modifier.fillMaxWidth().height(12.dp).background(
+                Brush.horizontalGradient(listOf(active.top,active.middle,active.bottom)),
+                RoundedCornerShape(6.dp)))
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    "Paleta" to StudioColorMode.PRESET,
+                    "Uma cor" to StudioColorMode.SOLID,
+                    "Gradiente" to StudioColorMode.GRADIENT
+                ).forEach { (label,mode) ->
+                    FilterChip(
+                        selected=settings.colorMode==mode,
+                        onClick={
+                            when(mode){
+                                StudioColorMode.PRESET ->
+                                    onSettingsChange(settings.copy(colorMode=mode))
+                                StudioColorMode.SOLID ->
+                                    onSettingsChange(settings.copy(colorMode=mode,
+                                        customColorMiddle=StudioHex.encode(active.middle)))
+                                StudioColorMode.GRADIENT ->
+                                    onSettingsChange(settings.copy(colorMode=mode,
+                                        customColorTop=StudioHex.encode(active.top),
+                                        customColorMiddle=StudioHex.encode(active.middle),
+                                        customColorBottom=StudioHex.encode(active.bottom)))
+                            }
+                        },
+                        label={Text(label)}
+                    )
+                }
+            }
+            if(settings.colorMode==StudioColorMode.PRESET){
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                    SpectrumPalette.values().forEach { candidate ->
+                        val selected = settings.palette==candidate
+                        Surface(
+                            Modifier.clickable {
+                                onSettingsChange(settings.copy(palette=candidate))
+                            },
+                            color=if(selected) Color(0xFF2B2541) else PanelBg,
+                            shape=RoundedCornerShape(10.dp),
+                            border=BorderStroke(1.dp,if(selected) PanelAccent else PanelEdge)
+                        ){
+                            Column(Modifier.padding(9.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                                Box(Modifier.width(50.dp).height(13.dp).background(
+                                    Brush.horizontalGradient(listOf(candidate.top,candidate.middle,candidate.bottom)),
+                                    RoundedCornerShape(5.dp)))
+                                Text(candidate.label,color=PanelText,fontSize=10.sp)
+                            }
+                        }
+                    }
+                }
+            }else{
+                if(settings.colorMode==StudioColorMode.GRADIENT){
+                    HexSetting("Primeira cor",settings.customColorTop) {
+                        onSettingsChange(settings.copy(customColorTop=it))
+                    }
+                }
+                HexSetting(if(settings.colorMode==StudioColorMode.SOLID) "Cor principal"
+                           else "Cor central",settings.customColorMiddle) {
+                    onSettingsChange(settings.copy(customColorMiddle=it))
+                }
+                if(settings.colorMode==StudioColorMode.GRADIENT){
+                    HexSetting("Última cor",settings.customColorBottom) {
+                        onSettingsChange(settings.copy(customColorBottom=it))
+                    }
+                }
+                Text("As imagens, o espectro, os rastros e o contador usam esta paleta.",
+                    fontSize=11.sp,color=PanelSecondary)
+            }
+        }
+        PersonalizationGroup("03","Forma e movimento",
+            "Tamanho, intensidade e fluxo",false) {
+            if(settings.scene != StudioScene.CLASSIC){
+                CompactLevel("Tamanho da composição",settings.radius,.22f..70f/100f,
+                    "${(settings.radius/.39f*100f).roundToInt()}%") {
+                    onSettingsChange(settings.copy(radius=it))
+                }
+            }
+            CompactLevel("Luminosidade",settings.glowStrength,0f..1f) {
+                onSettingsChange(settings.copy(glowStrength=it))
+            }
+            CompactLevel("Movimento das ondas",settings.fluidStrength,0f..1.5f) {
+                onSettingsChange(settings.copy(fluidStrength=it))
+            }
+            if(advanced){
+                CompactLevel("Espessura",settings.thickness,.15f..1f) {
+                    onSettingsChange(settings.copy(thickness=it))
+                }
+                CompactLevel("Velocidade",settings.sceneSpeed,.2f..2.5f) {
+                    onSettingsChange(settings.copy(sceneSpeed=it))
+                }
+                CompactLevel("Zoom nos impactos",settings.zoomStrength,0f..1f) {
+                    onSettingsChange(settings.copy(zoomStrength=it))
+                }
+            }
+        }
+        if(isSource || isCrimson){
+            PersonalizationGroup("04","Elementos do visual",
+                "Controle os seis anéis, os fluxos e o ambiente separadamente",true){
+                CrimsonStudioControls(settings.crimson,advanced) {
+                    onSettingsChange(settings.copy(crimson=it.sanitized()))
+                }
+                Text("Os anéis usam seis camadas circulares; os fluxos externos " +
+                    "são formados pelas curvas importadas do arquivo de referência.",
+                    color=PanelSecondary,fontSize=11.sp)
+            }
+        }
+        PersonalizationGroup("05","Efeitos e atmosfera",
+            "Partículas, câmera e resposta ao áudio",false){
+            CompactToggle("Partículas",settings.particlesEnabled) {
+                onSettingsChange(settings.copy(particlesEnabled=it))
+            }
+            CompactLevel("Resposta aos graves",settings.bassStrength,0f..1f) {
+                onSettingsChange(settings.copy(bassStrength=it))
+            }
+            if(advanced){
+                CompactLevel("Impacto do kick",settings.beatSyncImpact,0f..1.6f) {
+                    onSettingsChange(settings.copy(beatSyncImpact=it))
+                }
+                CompactLevel("Movimento da câmera",settings.shakeStrength,0f..3f) {
+                    onSettingsChange(settings.copy(shakeStrength=it))
+                }
+                CompactLevel("Vinheta",settings.vignetteStrength,0f..1f) {
+                    onSettingsChange(settings.copy(vignetteStrength=it))
+                }
+                CompactLevel("Flash",settings.flashStrength,0f..1f) {
+                    onSettingsChange(settings.copy(flashStrength=it))
+                }
+            }
+        }
+        Text("Parâmetros avançados de cada camada e keyframes ficam em Camadas.",
+            fontSize=11.sp,color=PanelSecondary,modifier=Modifier.padding(bottom=12.dp))
+    }
+}
+
+@Composable
+private fun PersonalizationGroup(
+    number:String,
+    title:String,
+    description:String,
+    initiallyExpanded:Boolean=false,
+    content:@Composable ColumnScope.()->Unit
+){
+    var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
+    Surface(shape=RoundedCornerShape(16.dp),color=PanelBg,
+        border=BorderStroke(1.dp,PanelEdge)){
+        Column(Modifier.fillMaxWidth()){
+            Row(Modifier.fillMaxWidth().clickable{expanded=!expanded}.padding(14.dp),
+                verticalAlignment=Alignment.CenterVertically,
+                horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                Text(number,color=PanelAccent,fontSize=12.sp,fontWeight=FontWeight.Bold)
+                Column(Modifier.weight(1f)){
+                    Text(title,color=PanelText,fontWeight=FontWeight.SemiBold,fontSize=15.sp)
+                    Text(description,color=PanelSecondary,fontSize=11.sp)
+                }
+                Text(if(expanded) "−" else "+",color=PanelSecondary,fontSize=22.sp)
+            }
+            if(expanded){
+                Column(Modifier.fillMaxWidth().padding(start=14.dp,end=14.dp,bottom=15.dp),
+                    verticalArrangement=Arrangement.spacedBy(8.dp),content=content)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactLevel(
+    label:String,value:Float,range:ClosedFloatingPointRange<Float>,
+    display:String="${(value*100f).roundToInt()}%",
+    change:(Float)->Unit
+){
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,
+        verticalAlignment=Alignment.CenterVertically){
+        Text(label,color=PanelText,fontSize=12.sp)
+        Text(display,color=PanelSecondary,fontSize=11.sp)
+    }
+    Slider(value=value.coerceIn(range.start,range.endInclusive),
+        onValueChange=change,valueRange=range,modifier=Modifier.fillMaxWidth())
+}
+
+@Composable
+private fun CompactToggle(label:String,checked:Boolean,change:(Boolean)->Unit){
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+        Text(label,color=PanelText,fontSize=12.sp,modifier=Modifier.weight(1f))
+        Switch(checked=checked,onCheckedChange=change)
+    }
+}
+
+@Composable
+private fun HexSetting(label:String,value:String,onChange:(String)->Unit){
+    OutlinedTextField(value=value,onValueChange={ onChange(it.take(9)) },
+        label={Text(label)},singleLine=true,modifier=Modifier.fillMaxWidth())
+}

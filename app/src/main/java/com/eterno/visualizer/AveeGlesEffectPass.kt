@@ -1,0 +1,191 @@
+package com.eterno.visualizer
+
+import android.opengl.GLES30
+import android.util.Log
+
+/**
+ * First-pass GLSL support for effect nodes that consume another composition.
+ * All effects read the actual imported source texture and its original params.
+ *
+ * These are functional preview implementations, NOT an exact port of Avee's
+ * proprietary algorithms; missing motion-history and masking features remain
+ * visible in the coverage report.
+ */
+internal class AveeGlesEffectPass {
+    private var program=0
+    fun resetContext(){program=0}
+    fun release(){if(program>0)GLES30.glDeleteProgram(program);program=0}
+    fun draw(
+        node:AveeGraphNode,
+        textureForComposition:(Int)->Int,
+        width:Int,height:Int,
+        timeSeconds:Float,kick:Float
+    ):Boolean {
+        if(!node.visible)return false
+        val kind=when(node.type) {
+            "MirrorEffect"->1
+            "BlurEffect"->2
+            "RgbSplitEffect"->3
+            "MotionBlurEffect"->4
+            "EdgeEffect"->5
+            "FOV"->6
+            "ColorCorrection"->7
+            "LiquifyEffect"->8
+            else->return false
+        }
+        val src=node.propertyValue("TargetImage")
+            ?:node.propertyValue("targetImage")
+            ?:node.propertyValue("sourceCompositionIndex")?.let { "composition:$it" }
+            ?:return false
+        if(!src.startsWith("composition:"))return false
+        val ref=src.removePrefix("composition:").toIntOrNull()?:return false
+        val input=textureForComposition(ref)
+        if(input<=0)return false
+        if(program==0)program=compileProgram()
+        if(program<=0)return false
+
+        // Preserve the original source parameters instead of a hardcoded effect
+        // intensity. For 'Beat x y' fields use the amplitude x for an envelope.
+        fun amount(key:String,default:Float):Float {
+            val raw=node.propertyValue(key)?:return default
+            val tokens=raw.trim().split(Regex("\\s+"))
+            return tokens.firstNotNullOfOrNull { it.toFloatOrNull() }
+                ?.takeIf { it.isFinite() }?.coerceIn(-10f,100f) ?: default
+        }
+        val strength=when(kind) {
+            2->amount("blurRadius",1f)
+            3->amount("splitAmount",.015f)
+            4->amount("blurAmountMultiplier",.025f)
+            5->amount("amount",.05f)
+            6->amount("perspective",.2f)
+            7->amount("saturation",1f)
+            8->amount("intensity",.2f)
+            else->1f
+        }
+        val mirrorFlip=if(node.propertyValue("flipMirror")=="1")1f else 0f
+        val vertical=if(node.propertyValue("mirrorMode")?.contains("Vertical",true)==true)1f else 0f
+        val sourceAlpha=node.propertyValue("color")?.toLongOrNull()
+            ?.let { (((it.toInt() ushr 24) and 255)/255f) } ?:1f
+        GLES30.glEnable(GLES30.GL_BLEND)
+        when(node.blendMode) {
+            "Add","AddAlpha"-> GLES30.glBlendFuncSeparate(GLES30.GL_ONE,
+                GLES30.GL_ONE,GLES30.GL_ONE,GLES30.GL_ONE)
+            "Screen"->GLES30.glBlendFuncSeparate(GLES30.GL_ONE,
+                GLES30.GL_ONE_MINUS_SRC_COLOR,GLES30.GL_ONE,GLES30.GL_ONE_MINUS_SRC_ALPHA)
+            else->GLES30.glBlendFuncSeparate(GLES30.GL_ONE,
+                GLES30.GL_ONE_MINUS_SRC_ALPHA,GLES30.GL_ONE,GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        }
+        GLES30.glUseProgram(program)
+        fun ui(key:String,value:Int)=GLES30.glUniform1i(
+            GLES30.glGetUniformLocation(program,key),value)
+        fun uf(key:String,value:Float)=GLES30.glUniform1f(
+            GLES30.glGetUniformLocation(program,key),value)
+        ui("uSource",0);ui("uMode",kind)
+        uf("uStrength",strength)
+        uf("uOpacity",sourceAlpha)
+        uf("uTime",timeSeconds)
+        uf("uKick",kick.coerceIn(0f,1f))
+        uf("uMirrorFlip",mirrorFlip)
+        uf("uMirrorVertical",vertical)
+        GLES30.glUniform2f(GLES30.glGetUniformLocation(program,"uPixel"),
+            1f/width.coerceAtLeast(1),1f/height.coerceAtLeast(1))
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D,input)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP,0,4)
+        GLES30.glDisable(GLES30.GL_BLEND)
+        return true
+    }
+    private fun compileProgram():Int {
+        fun shader(type:Int,source:String):Int {
+            val id=GLES30.glCreateShader(type)
+            GLES30.glShaderSource(id,source);GLES30.glCompileShader(id)
+            val ok=IntArray(1);GLES30.glGetShaderiv(id,GLES30.GL_COMPILE_STATUS,ok,0)
+            if(ok[0]!=0)return id
+            Log.e("EternoViz","FX shader: "+GLES30.glGetShaderInfoLog(id))
+            GLES30.glDeleteShader(id);return 0
+        }
+        val vs=shader(GLES30.GL_VERTEX_SHADER,VERT);if(vs==0)return -1
+        val fs=shader(GLES30.GL_FRAGMENT_SHADER,FRAG)
+        if(fs==0){GLES30.glDeleteShader(vs);return -1}
+        val program=GLES30.glCreateProgram()
+        GLES30.glAttachShader(program,vs);GLES30.glAttachShader(program,fs)
+        GLES30.glLinkProgram(program)
+        GLES30.glDeleteShader(vs);GLES30.glDeleteShader(fs)
+        val ok=IntArray(1);GLES30.glGetProgramiv(program,GLES30.GL_LINK_STATUS,ok,0)
+        if(ok[0]!=0)return program
+        Log.e("EternoViz","FX link: "+GLES30.glGetProgramInfoLog(program))
+        GLES30.glDeleteProgram(program);return -1
+    }
+    private companion object {
+        const val VERT="""#version 300 es
+precision highp float;
+out vec2 vUv;
+void main(){
+vec2 p=vec2((gl_VertexID&1)==0?-1.:1.,gl_VertexID<2?-1.:1.);
+vUv=p*.5+.5;gl_Position=vec4(p,0.,1.);
+}"""
+        const val FRAG="""#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 frag;
+uniform sampler2D uSource;
+uniform vec2 uPixel;
+uniform float uStrength,uOpacity,uTime,uKick,uMirrorFlip,uMirrorVertical;
+uniform int uMode;
+vec4 source(vec2 uv){return texture(uSource,clamp(uv,vec2(0.),vec2(1.)));}
+void main(){
+vec2 uv=vUv;
+vec4 c=source(uv);
+if(uMode==1){
+  vec2 q=uv;
+  if(uMirrorVertical>.5)q.y=uMirrorFlip>.5?1.-abs(2.*uv.y-1.):abs(2.*uv.y-1.);
+  else q.x=uMirrorFlip>.5?1.-abs(2.*uv.x-1.):abs(2.*uv.x-1.);
+  c=source(q);
+}
+else if(uMode==2){
+  vec2 stepPx=uPixel*max(.5,uStrength*2.5);
+  c=source(uv)*.25;
+  c+=source(uv+vec2(stepPx.x,0.))*.125;
+  c+=source(uv-vec2(stepPx.x,0.))*.125;
+  c+=source(uv+vec2(0.,stepPx.y))*.125;
+  c+=source(uv-vec2(0.,stepPx.y))*.125;
+  c+=source(uv+stepPx)*.125;
+  c+=source(uv-stepPx)*.125;
+}
+else if(uMode==3){
+  vec2 split=vec2(uStrength*(1.+uKick),.003)*.55;
+  c.r=source(uv+split).r;
+  c.b=source(uv-split).b;
+}
+else if(uMode==4){
+  vec2 stepPx=vec2(uStrength*(.1+.2*uKick),.002);
+  c=source(uv)*.4;
+  c+=source(uv+stepPx)*.2+source(uv-stepPx)*.2;
+  c+=source(uv+2.*stepPx)*.1+source(uv-2.*stepPx)*.1;
+}
+else if(uMode==5){
+  vec2 dx=vec2(max(1.,uStrength*30.)*uPixel.x,0.);
+  vec2 dy=vec2(0.,max(1.,uStrength*30.)*uPixel.y);
+  vec3 gx=source(uv+dx).rgb-source(uv-dx).rgb;
+  vec3 gy=source(uv+dy).rgb-source(uv-dy).rgb;
+  c=vec4(clamp(length(gx)+length(gy),0.,1.)*vec3(1.),source(uv).a);
+}
+else if(uMode==6){
+  vec2 q=(uv-.5)/(1.+uStrength*.1*(.5+uKick))+.5;
+  c=source(q);
+}
+else if(uMode==7){
+  float grey=dot(c.rgb,vec3(.2126,.7152,.0722));
+  c.rgb=mix(vec3(grey),c.rgb,clamp(uStrength,0.,3.));
+}
+else if(uMode==8){
+  vec2 p=uv-.5;
+  float theta=uStrength*.14*exp(-dot(p,p)*12.)*sin(uTime*.6);
+  float a=cos(theta),b=sin(theta);
+  c=source(mat2(a,-b,b,a)*p+.5);
+}
+c*=uOpacity;
+frag=vec4(clamp(c.rgb,0.,1.),clamp(c.a,0.,1.));
+}"""
+    }
+}

@@ -6,6 +6,11 @@ data class VisualizerSettings(
     val barCount: Int = 96,
     val sensitivity: Float = 1.10f,
     val palette: SpectrumPalette = SpectrumPalette.ETERNAL,
+    // Custom art colors are separate from curated preset palettes.
+    val colorMode: StudioColorMode = StudioColorMode.PRESET,
+    val customColorTop: String = "#EBDBFF",
+    val customColorMiddle: String = "#AB82FF",
+    val customColorBottom: String = "#59D8FF",
     val style: SpectrumStyle = SpectrumStyle.CIRCULAR,
     val radius: Float = 0.44f,
     val thickness: Float = 0.65f,

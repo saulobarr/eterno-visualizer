@@ -56,6 +56,8 @@ data class VisualizerSettings(
     val nativeVizPreviewEnabled: Boolean = false,
     // Choose a composition to isolate. 0 is the final Avee canvas.
     val nativeVizPreviewComposition: Int = 0,
+    // Temporary, reversible renderer-only diagnostic; original scene is untouched.
+    val nativeVizDebugMode: Int = 0,
     val logoPeriodSeconds: Float = 6f,
     val showTimecode: Boolean = true,
     // Individual controls for the source-inspired scene, not hardcoded values.

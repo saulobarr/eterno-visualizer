@@ -165,8 +165,10 @@ internal class EternoGpuRenderer(
         sceneProgram = link(FULLSCREEN_VS, BACKGROUND_FS)
         chromeProgram = link(FULLSCREEN_VS, CHROME_FS)
         elementsProgram = link(FULLSCREEN_VS, ELEMENTAL_FS)
-        auraProgram = link(FULLSCREEN_VS, AuraSignatureShader.FRAGMENT)
-        auraSpectrumTexture = createAuraSpectrumTexture()
+        // New Signature shader is compiled on first use: legacy scenes are immune
+        // to unsupported driver syntax and remain safe on older devices.
+        auraProgram = 0
+        auraSpectrumTexture = 0
         logoTexture = createChromeLogo(settings.centerText)
         cachedLogoTitle = settings.centerText
         barsProgram = link(BARS_VS, BARS_FS)
@@ -399,6 +401,18 @@ internal class EternoGpuRenderer(
     }
 
     private fun drawAura(s: VisualizerSettings) {
+        if (auraProgram == 0) {
+            auraProgram = runCatching { link(FULLSCREEN_VS, AuraSignatureShader.FRAGMENT) }
+                .onFailure { Log.e("EternoAura", "Shader Signature indisponível", it) }
+                .getOrDefault(-1)
+        }
+        if (auraProgram < 0) {
+            // Driver fallback is black, not a crash that could affect other projects.
+            GLES30.glClearColor(.006f, .009f, .020f, 1f)
+            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+            return
+        }
+        if (auraSpectrumTexture == 0) auraSpectrumTexture = createAuraSpectrumTexture()
         auraSpectrumBytes.clear()
         for (i in 0 until 64) {
             val value = spectrumFrame[i].takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f

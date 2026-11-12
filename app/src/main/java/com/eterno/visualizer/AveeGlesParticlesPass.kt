@@ -107,9 +107,11 @@ uniform vec2 uCenter,uArea,uGravity;
 uniform vec4 uFrom,uTo;
 out vec4 vColor;
 float hash(float n){return fract(sin(n*78.233+uSeed*63.7)*43758.5453);}
-vec3 hsv(vec3 c){
-vec3 v=abs(fract(c.xxx+vec3(0.,2./3.,1./3.))*6.-3.);
-return c.z*mix(vec3(1.),clamp(v-1.,0.,1.),c.y);
+// Avee encodes Color/ColorFrom as chsla4f, not HSV.
+vec3 hsl(vec3 c){
+vec3 sectors=clamp(abs(fract(c.xxx+vec3(0.,2./3.,1./3.))*6.-3.)-1.,0.,1.);
+float chroma=(1.-abs(2.*c.z-1.))*c.y;
+return clamp(vec3(c.z)+(sectors-.5)*chroma,0.,1.);
 }
 void main(){
 float id=float(gl_VertexID),t=max(0.,uTime);
@@ -129,7 +131,7 @@ float fade=min(smoothstep(0.,max(.01,uFade),agePart),
 gl_PointSize=clamp(max(0.,mix(uStartSize,uEndSize,agePart))*
  uParticleScale*(uHeight/1080.),1.,256.);
 gl_Position=vec4(p.x*2.-1.,1.-p.y*2.,0.,1.);
-vColor=vec4(hsv(c.rgb),c.a*fade*uOpacity);
+vColor=vec4(hsl(c.rgb),c.a*fade*uOpacity);
 }"""
         const val FRAG="""#version 300 es
 precision highp float;

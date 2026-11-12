@@ -23,6 +23,8 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
     private val bars=AveeGlesBarsPass()
     private val effects=AveeGlesEffectPass()
     private val particles=AveeGlesParticlesPass()
+    private val inspector=AveeGlesFrameInspector()
+    private var lastProbeId=0
     private val live=mutableMapOf<Int,Target>()
     private val free=mutableListOf<Target>()
     private var w=0
@@ -38,6 +40,8 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
         w=0;h=0;screenProgram=0;lastError=""
         assets.resetContext();bars.resetContext();effects.resetContext()
         particles.resetContext()
+        inspector.resetContext()
+        lastProbeId=0
     }
 
     fun release() {
@@ -46,13 +50,15 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
         if(screenProgram>0)GLES30.glDeleteProgram(screenProgram)
         screenProgram=0
         assets.release();bars.release();effects.release();particles.release()
+        inspector.release()
         lastKey="";plan=null
     }
 
     fun render(
         sourcePath:String,editPath:String,frameWidth:Int,frameHeight:Int,
         spectrum:FloatArray,kick:Float,timeSeconds:Float,
-        durationSeconds:Float, rootCompositionIndex:Int = 0
+        durationSeconds:Float, rootCompositionIndex:Int = 0,
+        debugMode:AveeVizDebugMode=AveeVizDebugMode.NORMAL
     ):Boolean {
         if(sourcePath.isBlank()) return false
         val key="$sourcePath|$editPath|$rootCompositionIndex"
@@ -89,6 +95,10 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
             for(ref in pass.dependencies.map { it.targetComposition }.distinct())
                 uses[ref]=(uses[ref] ?: 0)+1
         }
+        val probeId=AveeVizDebugStore.currentRequest()
+        val capture=probeId>lastProbeId
+        if(capture)lastProbeId=probeId
+        val probeStats=if(capture)mutableListOf<AveeVizPassStats>() else null
         var completed=false
         var rendered=0
         var unavailable=0
@@ -115,14 +125,15 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
                     }
                     val drawn=when(node.type) {
                         "Image" -> assets.draw(node,sourcePath,allowedSource,w,h,
-                            timeSeconds,durationSeconds)
+                            timeSeconds,durationSeconds,debugMode)
                         "Bars" -> bars.draw(node,w,h,kick)
                         "Particles" -> particles.draw(node,w,h,timeSeconds,kick)
                         "MirrorEffect","BlurEffect","RgbSplitEffect",
                         "MotionBlurEffect","EdgeEffect","FOV",
                         "ColorCorrection","LiquifyEffect" ->
                             effects.draw(node,allowedSource,
-                                w,h,timeSeconds,kick)
+                                w,h,timeSeconds,kick,
+                                AveeVizDebugRules.bypassFx(debugMode))
                         // Providers are analysis nodes, not expected to draw.
                         "AudioProvider" -> null
                         else -> false // Source node is preserved, not silently dropped.
@@ -131,6 +142,9 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
                         rendered++
                         types[node.type]=(types[node.type] ?: 0)+1
                     } else if(drawn==false) unavailable++
+                }
+                if(capture) inspector.scan(pass.index,target.texture,w,h)?.let {
+                    probeStats?.add(it)
                 }
                 for(ref in pass.dependencies.map { it.targetComposition }.distinct()) {
                     val left=(uses[ref] ?: 0)-1
@@ -171,6 +185,30 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
             GLES30.glViewport(savedVp[0],savedVp[1],savedVp[2],savedVp[3])
             live.values.forEach { if(it !in free)free.add(it) }
             live.clear()
+            if(capture) {
+                val problems=buildList {
+                    if(!completed)add("Desenho não finalizado: $lastError")
+                    if(inspector.lastFailure.isNotBlank())add(inspector.lastFailure)
+                    if(pipeline.unresolvedReferences.isNotEmpty())
+                        add("Referências inválidas: " +
+                            pipeline.unresolvedReferences.take(3).joinToString())
+                    if(pipeline.feedbackReferences.isNotEmpty())
+                        add("Feedback circular isolado: " +
+                            pipeline.feedbackReferences.take(2).joinToString())
+                }
+                AveeVizDebugStore.publish(AveeVizFrameSnapshot(
+                    scenePath=sourcePath,
+                    selectedComposition=rootCompositionIndex,
+                    mode=debugMode,
+                    timeSeconds=timeSeconds,
+                    stats=probeStats.orEmpty(),
+                    problems=problems
+                ))
+                Log.i("EternoVizProbe",
+                    "Captura da composição ${rootCompositionIndex+1} " +
+                    "aos ${timeSeconds}s: ${probeStats?.size ?: 0} passes, " +
+                    "${problems.size} avisos")
+            }
             if(!completed)Log.w("EternoViz","Composição não finalizada: $lastError")
         }
     }

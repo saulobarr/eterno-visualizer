@@ -90,5 +90,60 @@ internal enum class AveeElementKind(val type: String) {
     MOTION_BLUR("MotionBlurEffect"),
     RGB_SPLIT("RgbSplitEffect"),
     EDGE("EdgeEffect"),
-    MIRROR("MirrorEffect")
+    MIRROR("MirrorEffect"),
+    APP_LOGO("AppLogo"),
+    COLOR_CORRECTION("ColorCorrection"),
+    LIQUIFY("LiquifyEffect"),
+    FOV("FOV")
+}
+
+/** A user-visible property, without ever flattening/rewriting the source JSON. */
+internal data class AveeEditableProperty(
+    val path: List<String>,
+    val value: String,
+    val dataType: String,
+    val label: String
+)
+
+/**
+ * A type-agnostic inspector means unsupported/future effects still get an
+ * editor for their original scalar parameters. The raw nested JSON remains
+ * available unchanged; this only produces editable paths and labels.
+ */
+internal object AveePropertyInspector {
+    fun properties(node: AveeGraphNode): List<AveeEditableProperty> {
+        val found = mutableListOf<AveeEditableProperty>()
+        fun walk(obj: Any, path: List<String>, depth: Int) {
+            if (depth > 12 || found.size >= 500) return
+            when (obj) {
+                is JSONObject -> {
+                    if (path.isNotEmpty() && obj.has("v")) {
+                        val v = obj.opt("v")
+                        if (v != null && v !is JSONObject && v !is JSONArray) {
+                            found.add(AveeEditableProperty(
+                                path, v.toString(),
+                                obj.optString("t", ""),
+                                path.joinToString(" › ")
+                            ))
+                        }
+                    }
+                    for (key in obj.keys()) {
+                        if (key in setOf("v", "t", "o", "tag", "objType", "ver", "_id")) continue
+                        val value = obj.opt(key)
+                        if (value is JSONObject || value is JSONArray)
+                            walk(value, path + key, depth + 1)
+                    }
+                }
+                is JSONArray -> {
+                    for (i in 0 until minOf(obj.length(), 100)) {
+                        val next = obj.opt(i)
+                        if (next is JSONObject || next is JSONArray)
+                            walk(next, path + i.toString(), depth + 1)
+                    }
+                }
+            }
+        }
+        walk(node.properties, emptyList(), 0)
+        return found
+    }
 }

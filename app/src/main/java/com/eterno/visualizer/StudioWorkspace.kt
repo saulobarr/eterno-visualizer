@@ -190,7 +190,7 @@ internal fun StudioWorkspace(
                     Text(if (section == 0) "Projetos recentes" else "Comece com um estilo",
                         color = TextWhite, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                     Spacer(Modifier.weight(1f))
-                    if (section == 0) Text(projects.size.toString() + " salvos",
+                    if (section == 0) Text(StudioPreviewPresentation.savedProjectCount(projects.size),
                         color = Secondary, fontSize = 11.sp)
                 }
             }

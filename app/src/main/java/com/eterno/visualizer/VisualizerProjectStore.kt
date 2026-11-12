@@ -169,21 +169,37 @@ internal object VisualizerProjectStore {
     fun hasLegacyVisual(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).contains(KEY)
 
-    fun deserialize(saved: String): VisualizerSettings = runCatching {
-            val json = JSONObject(saved)
+    /**
+     * Fail closed on unreadable/future projects. Returning a brand-new preset here would
+     * allow the editor's autosave to overwrite an existing project within 900 ms.
+     * Known fields remain backward-compatible with the v3 JSON format.
+     */
+    fun deserialize(saved: String): VisualizerSettings {
+            val json = try { JSONObject(saved) }
+                catch (error: Exception) { throw IllegalArgumentException("Projeto JSON inválido", error) }
+            require(json.optInt("version", -1) == 3) {
+                "Versão do projeto não suportada: gravação cancelada para proteger os dados"
+            }
             val d = VisualizerSettings()
-            fun number(name: String, fallback: Float): Float = json.optDouble(name, fallback.toDouble()).toFloat()
+            fun <T: Enum<T>> enumOr(raw: String, values: Array<T>, fallback: T): T =
+                values.firstOrNull { it.name == raw } ?: fallback
+            fun number(name: String, fallback: Float): Float =
+                json.optDouble(name, fallback.toDouble()).toFloat().takeIf { it.isFinite() } ?: fallback
+            // An unknown scene is not a safe default: future versions must not lose its identity.
+            val sceneName = json.optString("scene", d.scene.name)
+            val restoredScene = StudioScene.values().firstOrNull { it.name == sceneName }
+                ?: throw IllegalArgumentException("Cena desconhecida: $sceneName. Projeto preservado.")
             VisualizerSettings(
                 barCount = json.optInt("barCount", d.barCount).coerceIn(16, 192),
                 sensitivity = number("sensitivity", d.sensitivity).coerceIn(.25f, 2.5f),
-                palette = enumValueOf<SpectrumPalette>(json.optString("palette", d.palette.name)),
+                palette = enumOr(json.optString("palette", d.palette.name), SpectrumPalette.values(), d.palette),
                 colorMode = runCatching {
                     enumValueOf<StudioColorMode>(json.optString("colorMode", d.colorMode.name))
                 }.getOrDefault(d.colorMode),
                 customColorTop = StudioHex.safe(json.optString("customColorTop"), d.customColorTop),
                 customColorMiddle = StudioHex.safe(json.optString("customColorMiddle"), d.customColorMiddle),
                 customColorBottom = StudioHex.safe(json.optString("customColorBottom"), d.customColorBottom),
-                style = enumValueOf<SpectrumStyle>(json.optString("style", d.style.name)),
+                style = enumOr(json.optString("style", d.style.name), SpectrumStyle.values(), d.style),
                 radius = number("radius", d.radius).coerceIn(.22f, .70f),
                 thickness = number("thickness", d.thickness).coerceIn(.15f, 1f),
                 bassStrength = number("bassStrength", d.bassStrength).coerceIn(0f, 1f),
@@ -192,8 +208,8 @@ internal object VisualizerProjectStore {
                 release = number("release", d.release).coerceIn(0f, 1f),
                 floorLevel = number("floorLevel", d.floorLevel).coerceIn(0f, 1f),
                 shakeStrength = number("shakeStrength", d.shakeStrength).coerceIn(0f, 5f),
-                shakeMode = enumValueOf<ShakeMode>(json.optString("shakeMode", d.shakeMode.name)),
-                scene = enumValueOf<StudioScene>(json.optString("scene", d.scene.name)),
+                shakeMode = enumOr(json.optString("shakeMode", d.shakeMode.name), ShakeMode.values(), d.shakeMode),
+                scene = restoredScene,
                 zoomStrength = number("zoomStrength", d.zoomStrength).coerceIn(0f, 1f),
                 chromaticStrength = number("chromaticStrength", d.chromaticStrength).coerceIn(0f, 1f),
                 trailStrength = number("trailStrength", d.trailStrength).coerceIn(0f, 1f),
@@ -201,7 +217,7 @@ internal object VisualizerProjectStore {
                 vignetteStrength = number("vignetteStrength", d.vignetteStrength).coerceIn(0f, 1f),
                 particlesEnabled = json.optBoolean("particlesEnabled", d.particlesEnabled),
                 particleCount = json.optInt("particleCount", d.particleCount).coerceIn(0, 96),
-                quality = enumValueOf<RenderQuality>(json.optString("quality", d.quality.name)),
+                quality = enumOr(json.optString("quality", d.quality.name), RenderQuality.values(), d.quality),
                 gpuPreviewEnabled = json.optBoolean("gpuPreviewEnabled", d.gpuPreviewEnabled),
                 showPerformanceHud = json.optBoolean("showPerformanceHud", d.showPerformanceHud),
                 beatSyncEnabled = json.optBoolean("beatSyncEnabled", d.beatSyncEnabled),
@@ -221,9 +237,11 @@ internal object VisualizerProjectStore {
                     .getOrDefault(d.exportSize),
                 exportFps = json.optInt("exportFps", d.exportFps).let { if (it in listOf(24,30,60)) it else 30 },
                 composition = readComposition(json)
-            )    }.getOrElse { VisualizerSettings() }
+            )
+    }
 
     fun load(context: Context): VisualizerSettings =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY, null)?.let(::deserialize) ?: VisualizerSettings()
+            .getString(KEY, null)?.let { runCatching { deserialize(it) }.getOrNull() }
+            ?: VisualizerSettings()
 }

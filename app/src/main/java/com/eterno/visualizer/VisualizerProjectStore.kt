@@ -270,7 +270,7 @@ internal object VisualizerProjectStore {
                 nativeVizPreviewComposition =
                     json.optInt("nativeVizPreviewComposition", 0).coerceIn(0, 127),
                 nativeVizDebugMode =
-                    json.optInt("nativeVizDebugMode", 0).coerceIn(0, 5),
+                    json.optInt("nativeVizDebugMode", 0).coerceIn(0, 6),
                 logoPeriodSeconds = number("logoPeriodSeconds", d.logoPeriodSeconds).coerceIn(2f, 20f),
                 showTimecode = json.optBoolean("showTimecode", d.showTimecode),
                 crimson = json.optJSONObject("crimson")?.let { o ->

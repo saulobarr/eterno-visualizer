@@ -9,7 +9,12 @@ import android.media.MediaCodecList
  */
 internal object EternoEncoderSupport {
     fun find(codec: ExportCodec, size: ExportSize, fps: Int,
+             bitrateMbps: Int? = null): MediaCodecInfo? =
+        find(codec, size.width, size.height, fps, bitrateMbps)
+
+    fun find(codec: ExportCodec, width: Int, height: Int, fps: Int,
              bitrateMbps: Int? = null): MediaCodecInfo? {
+        if (EternoCustomDimensions.problem(width, height) != null) return null
         val infos = runCatching {
             MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.toList()
         }.getOrDefault(emptyList())
@@ -29,7 +34,7 @@ internal object EternoEncoderSupport {
                     val video = caps.videoCapabilities
                     val supportedDimensions = video != null &&
                         video.areSizeAndRateSupported(
-                            size.width, size.height, fps.toDouble())
+                            width, height, fps.toDouble())
                     val surface = caps.colorFormats.any {
                         it == MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface
                     }

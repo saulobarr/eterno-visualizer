@@ -21,6 +21,7 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
     private var plan: AveeRenderPlan?=null
     private val assets=AveeGlesImagePass(context)
     private val bars=AveeGlesBarsPass()
+    private val effects=AveeGlesEffectPass()
     private val live=mutableMapOf<Int,Target>()
     private val free=mutableListOf<Target>()
     private var w=0
@@ -34,7 +35,7 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
     fun resetContext() {
         lastKey="";plan=null;live.clear();free.clear()
         w=0;h=0;screenProgram=0;lastError=""
-        assets.resetContext();bars.resetContext()
+        assets.resetContext();bars.resetContext();effects.resetContext()
     }
 
     fun release() {
@@ -42,13 +43,13 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
         live.clear();free.clear()
         if(screenProgram>0)GLES30.glDeleteProgram(screenProgram)
         screenProgram=0
-        assets.release();bars.release()
+        assets.release();bars.release();effects.release()
         lastKey="";plan=null
     }
 
     fun render(
         sourcePath:String,editPath:String,frameWidth:Int,frameHeight:Int,
-        spectrum:FloatArray,kick:Float
+        spectrum:FloatArray,kick:Float,timeSeconds:Float
     ):Boolean {
         if(sourcePath.isBlank()) return false
         val key="$sourcePath|$editPath"
@@ -98,7 +99,13 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
                         "Image" -> assets.draw(node,sourcePath,
                             { index -> live[index]?.texture ?: 0 },w,h)
                         "Bars" -> bars.draw(node,w,h,kick)
-                        else -> Unit // Effect not yet implemented: preserved and reported.
+                        "MirrorEffect","BlurEffect","RgbSplitEffect",
+                        "MotionBlurEffect","EdgeEffect","FOV",
+                        "ColorCorrection","LiquifyEffect" ->
+                            effects.draw(node,
+                                { index -> live[index]?.texture ?: 0 },
+                                w,h,timeSeconds,kick)
+                        else -> Unit // AudioProvider/Particles/Text or unknown: retained.
                     }
                 }
                 for(ref in pass.dependencies.map { it.targetComposition }.distinct()) {

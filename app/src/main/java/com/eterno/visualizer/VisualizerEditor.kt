@@ -37,6 +37,8 @@ internal fun VisualizerEditor(
     levelsFlow: StateFlow<List<Float>>,
     settings: VisualizerSettings,
     musicName: String,
+    projectName: String,
+    onPickAudio: () -> Unit,
     beatSync: BeatSyncBridge,
     beatSyncStatus: BeatSyncStatus,
     durationMs: Long,
@@ -96,8 +98,8 @@ internal fun VisualizerEditor(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("ETERNO", fontSize = 17.sp, fontWeight = FontWeight.Black,
                         letterSpacing = 3.sp, color = TextColor)
-                    Text("S T U D I O", fontSize = 9.sp, letterSpacing = 2.2.sp,
-                        color = Accent)
+                    Text(projectName.take(24), fontSize = 9.sp,
+                        color = Accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Surface(
                     modifier = Modifier.clickable { showExport = true },
@@ -169,7 +171,9 @@ internal fun VisualizerEditor(
                     overflow = TextOverflow.Ellipsis, maxLines = 1,
                     modifier = Modifier.weight(1f))
                 Spacer(Modifier.width(8.dp))
-                Text("EDITANDO", fontSize = 9.sp, color = Accent, letterSpacing = 1.sp)
+                TextButton(onClick = onPickAudio, contentPadding = PaddingValues(0.dp)) {
+                    Text("↥ ÁUDIO", fontSize = 10.sp, color = Accent, letterSpacing = 1.sp)
+                }
             }
 
             Row(Modifier.fillMaxWidth().padding(bottom = 5.dp),
@@ -672,7 +676,7 @@ internal fun VisualizerEditor(
                                 color = Accent, fontSize = 11.sp)
                         }
                         Spacer(Modifier.height(6.dp))
-                        Hint("Exportar é uma ferramenta independente. Toque em ↥ MP4 no canto superior direito para escolher resolução, FPS, áudio e intervalo. Seus projetos continuam nesta aba.")
+                        Hint("Os projetos são organizados no Creative Workspace. Salvar também atualiza a biblioteca. Para exportar em MP4, toque em ↥ no canto superior direito.")
                     }
                 }
                 Spacer(Modifier.height(18.dp))

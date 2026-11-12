@@ -47,11 +47,7 @@ internal class AveeGlesParticlesPass {
         val alpha=(((node.propertyValue("color")?.toLongOrNull() ?: -1).toInt()
             ushr 24) and 255)/255f
         val seed=(node.compositionIndex*31+node.elementIndex*37).toFloat()
-        GLES30.glEnable(GLES30.GL_BLEND)
-        if(node.blendMode in setOf("Add","AddAlpha"))
-            GLES30.glBlendFuncSeparate(GLES30.GL_ONE,GLES30.GL_ONE,GLES30.GL_ONE,GLES30.GL_ONE)
-        else GLES30.glBlendFuncSeparate(GLES30.GL_ONE,GLES30.GL_ONE_MINUS_SRC_ALPHA,
-            GLES30.GL_ONE,GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        AveeVizBlendModes.apply(node.blendMode)
         GLES30.glUseProgram(program)
         fun u1(n:String,v:Float)=GLES30.glUniform1f(GLES30.glGetUniformLocation(program,n),v)
         fun u2(n:String,x:Float,y:Float)=GLES30.glUniform2f(GLES30.glGetUniformLocation(program,n),x,y)

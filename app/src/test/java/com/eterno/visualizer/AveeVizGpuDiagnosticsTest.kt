@@ -21,7 +21,12 @@ class AveeVizGpuDiagnosticsTest {
         {"objType":"Image","visible":{"v":1},
          "customImage":{"v":"internalres:particle_circle_blur4"},
          "Color":{"v":"0.000000 0.000000 1.000000 1.000000"},
-         "scale":{"v":"3.000000 3.000000"}}
+         "scale":{"v":"3.000000 3.000000"}},
+        {"objType":"Image","visible":{"v":1},
+         "customImage":{"v":"internalres:white"},
+         "MaskImage":{"v":"composition:14"},
+         "Color":{"v":"0.000000 0.000000 0.000000 1.000000"},
+         "scale":{"v":"1.000000 1.000000"}}
       ]}]}
     """.trimIndent()
 
@@ -43,6 +48,11 @@ class AveeVizGpuDiagnosticsTest {
         assertTrue(AveeVizDebugRules.skipImage(g.elements[1],
             AveeVizDebugMode.NO_VIGNETTES))
         assertTrue(AveeVizDebugRules.ignoreMask(AveeVizDebugMode.NO_MASKS))
+        // Never draw a black fullscreen masked image *without* its mask.
+        assertTrue(AveeVizDebugRules.skipImage(g.elements[4],
+            AveeVizDebugMode.NO_MASKS))
+        assertFalse(AveeVizDebugRules.skipImage(g.elements[2],
+            AveeVizDebugMode.NO_MASKS))
         assertTrue(AveeVizDebugRules.bypassFx(AveeVizDebugMode.BYPASS_FX))
         assertTrue(AveeVizDebugRules.neutralTint(AveeVizDebugMode.NEUTRAL_TINT))
         assertFalse(AveeVizDebugRules.ignoreMask(AveeVizDebugMode.NORMAL))

@@ -103,7 +103,7 @@ internal class AveeGlesParticlesPass {
         Log.e("EternoViz","Particle link: "+GLES30.glGetProgramInfoLog(p))
         GLES30.glDeleteProgram(p);return -1
     }
-    private companion object {
+    internal companion object {
         const val VERT="""#version 300 es
 precision highp float;
 uniform float uTime,uLife,uSpawn,uSeed,uSpeed,uKick,uStartSize,uEndSize;

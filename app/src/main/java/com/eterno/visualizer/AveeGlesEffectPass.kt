@@ -19,7 +19,7 @@ internal class AveeGlesEffectPass {
         node:AveeGraphNode,
         textureForComposition:(Int)->Int,
         width:Int,height:Int,
-        timeSeconds:Float,kick:Float
+        timeSeconds:Float,kick:Float,bypass:Boolean=false
     ):Boolean {
         if(!node.visible)return false
         val kind=when(node.type) {
@@ -67,7 +67,7 @@ internal class AveeGlesEffectPass {
         val sourceAlpha=node.propertyValue("color")?.toLongOrNull()
             ?.let { (((it.toInt() ushr 24) and 255)/255f) } ?:1f
         GLES30.glEnable(GLES30.GL_BLEND)
-        when(node.blendMode) {
+        when(if(bypass) "PreMulAlpha" else node.blendMode) {
             "Add","AddAlpha"-> GLES30.glBlendFuncSeparate(GLES30.GL_ONE,
                 GLES30.GL_ONE,GLES30.GL_ONE,GLES30.GL_ONE)
             "Screen"->GLES30.glBlendFuncSeparate(GLES30.GL_ONE,
@@ -80,9 +80,9 @@ internal class AveeGlesEffectPass {
             GLES30.glGetUniformLocation(program,key),value)
         fun uf(key:String,value:Float)=GLES30.glUniform1f(
             GLES30.glGetUniformLocation(program,key),value)
-        ui("uSource",0);ui("uMode",kind)
+        ui("uSource",0);ui("uMode",if(bypass) 0 else kind)
         uf("uStrength",strength)
-        uf("uOpacity",sourceAlpha)
+        uf("uOpacity",if(bypass) 1f else sourceAlpha)
         uf("uTime",timeSeconds)
         uf("uKick",kick.coerceIn(0f,1f))
         uf("uMirrorFlip",mirrorFlip)

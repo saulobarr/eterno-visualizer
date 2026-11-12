@@ -1,18 +1,19 @@
 package com.eterno.visualizer
 
 /**
- * Original GLES 3.0 reconstruction of the supplied Avee-style scene.
- * Shares Aura's PCM FFT, kick timing and target pipeline; it does not load an
- * Avee executable, shader or pre-rendered animation.
+ * Crimson Flow v2: independent GLES3 reconstruction from the supplied reference.
  *
- * Rendered in a single stateless pass for identical media-time preview/export.
- * Text, imported logo and timecode are independent GLES overlay passes.
+ * The target is layered fluid ribbons and reactive FFT edges, not rectangles or
+ * pre-rendered textures. The original proprietary Avee scenes/assets are NOT used.
+ * All animation derives from PCM media-time + explicit settings: preview, seek
+ * and offline MP4 take the exact same shader path.
  */
 internal object CrimsonAveeShader {
     const val FRAGMENT = """#version 300 es
 precision highp float;
 in vec2 vUv;
 out vec4 frag;
+
 uniform sampler2D uBands;
 uniform vec2 uAspect;
 uniform vec2 uOffset;
@@ -29,93 +30,165 @@ uniform float uGlow;
 uniform float uThickness;
 uniform float uRingOpacity;
 uniform float uLayerOpacity;
+uniform float uRingLevel;
+uniform float uBarsLevel;
+uniform float uBarsWidth;
+uniform float uRibbonsLevel;
+uniform float uParticlesLevel;
+uniform float uAtmosphereLevel;
+uniform float uRippleLevel;
+uniform float uDetail;
 uniform vec3 uColor0;
 uniform vec3 uColor1;
 uniform vec3 uColor2;
 
-float h21(vec2 p) {
-    p = fract(p * vec2(123.34, 456.21));
-    p += dot(p, p + 34.45);
-    return fract(p.x * p.y);
+float hash21(vec2 p) {
+    p = fract(p*vec2(123.34,456.21));
+    p += dot(p,p+34.45);
+    return fract(p.x*p.y);
 }
-float line(float d, float w) {
-    return exp(-pow(d / max(w, 0.001), 2.0));
+float ink(float d, float width) {
+    float z = d/max(width,.0005);
+    return exp(-z*z);
 }
+float bands(float at) {
+    return texture(uBands,vec2(clamp(at,0.0,1.0),.5)).r;
+}
+float softNoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f=f*f*(3.0-2.0*f);
+    return mix(mix(hash21(i),hash21(i+vec2(1,0)),f.x),
+               mix(hash21(i+vec2(0,1)),hash21(i+vec2(1,1)),f.x),f.y);
+}
+
 void main() {
-    // Unit scene centered on a 9:16 canvas. Independent scale/position controls.
-    float aspect = uAspect.x / max(uAspect.y, 1.0);
-    vec2 p = (vUv - 0.5) * 2.0;
-    p.x *= aspect;
-    p -= vec2(uOffset.x * aspect, uOffset.y);
-    p /= max(uScale, 0.25);
-    float r = length(p);
-    float a = atan(p.y, p.x);
-    float phase = (a + 3.14159265359) / 6.28318530718;
-    float b = texture(uBands, vec2(clamp(1.0 - abs(2.0 * phase - 1.0), 0.0, 1.0), .5)).r;
-    float th = mix(.65, 1.7, clamp(uThickness, 0.0, 1.0));
+    // Aspect-preserving center. Art coordinate x is about -0.5625..0.5625 at 9:16.
+    float aspect = uAspect.x/max(uAspect.y,1.0);
+    vec2 screen = (vUv-.5)*2.0;
+    screen.x *= aspect;
+    vec2 p = screen-vec2(uOffset.x*aspect,uOffset.y);
+    p /= max(uScale,.25);
+    float r=length(p);
+    float a=atan(p.y,p.x);
+    float t=uTime;
+    float phase=(a+3.14159265359)/6.28318530718;
+    float band=bands(1.0-abs(2.0*phase-1.0));
+    float widthFactor=mix(.65,1.65,clamp(uThickness,0.0,1.0));
 
-    // Central circular waveform remains dark inside for user branding.
-    float wobble = sin(a*7.0 + uTime*.72) * .006 * uFluid
-       + sin(a*13.0-uTime*.27) * .004 * uFluid;
-    float ringR = .328 + .028*b + .032*uBass + .029*uKick + wobble;
-    float dRing = abs(r-ringR);
-    float edge = line(dRing, .0037*th) * (.75 + b*.8 + uKick*.65);
-    float rim = line(dRing-.014, .008*th)*.35;
-    float ringGlow = exp(-dRing * (15.0 - 4.0*uGlow)) * (.16 + .26*uGlow);
+    // Main black disc and MULTIPLE organic spectral boundaries.
+    float contour = band*(.025+.024*uFluid) + .022*uBass + .033*uKick;
+    contour += .007*uFluid*sin(a*7.0+t*.65)
+             + .005*uFluid*sin(a*13.0-t*.34);
+    float ringR=.326+contour;
+    float ringD=abs(r-ringR);
+    float contourMain=ink(ringD,.0045*widthFactor)
+                     *(.85+.9*band+.53*uKick);
+    float contourInner=ink(r-(ringR-.014),.003*widthFactor)*.47;
+    float contourEcho=ink(r-(ringR+.019),.009*widthFactor)*.22;
+    float contourGlow=exp(-ringD*(12.0-4.0*uGlow))
+                     *(.11+.20*uGlow+.10*uKick);
+    float disc=1.0-smoothstep(ringR-.02,ringR+.035,r);
+    float outside=1.0-disc;
 
-    // Two sweeping high-frequency bars outside the ring: FFT driven, not
-    // a pair of decorative rectangles. The bands deform on confirmed kicks.
-    float y = p.y;
-    float freq = clamp(.16 + abs(y)*1.13, 0.0, 1.0);
-    float sideFft = texture(uBands, vec2(freq, .5)).r;
-    float sway = sin(y * 9.0 + uTime*1.35) * .035
-               + sin(y * 16.0 - uTime*.83)*.012;
-    float barX = .445 + sway + sideFft*(.018 + uFluid*.044) + uKick*.028;
-    float barD = abs(abs(p.x)-barX);
-    float barEnvelope = 1.0-smoothstep(.55,.78,abs(y));
-    float outerBar = (line(barD,.010*th)*(.75 + sideFft + .7*uKick)
-                    + line(barD,.044 + sideFft*.04)*(.17 + .23*uGlow))
-                     * barEnvelope;
-    // Wide liquid trail winds around the bars but never covers the logo.
-    float ribbonX = barX + .035*sin(12.0*y+uTime*.52);
-    float outerRibbon = line(abs(p.x)-ribbonX, .031+uFluid*.016)
-                      * .19 * barEnvelope;
+    // Two OUTER spectrum streams, winding into the canvas like wide silk ribbons.
+    // Both are 64-band-driven but differ in direction and shape.
+    float x=abs(p.x), y=p.y;
+    float side = p.x<0.0?-1.0:1.0;
+    float freq=clamp(.06+abs(y)*.82+.15*sin(y*2.4),0.0,1.0);
+    float sideFFT=bands(freq);
+    float swell=(.52*sideFFT+.47*uBass+.65*uKick);
+    float bend = .11*sin(y*5.4+side*t*.96)
+               + .064*sin(y*12.0-side*t*.61)
+               + .033*sin(y*21.0+side*t*.31);
+    float streamX=.405+bend+(.035+.060*uFluid)*swell
+                 *sin(y*4.2+t*.8+side);
+    float flutter=sin(y*18.0+side*t*1.15) *(.012+.019*sideFFT);
+    streamX+=flutter;
 
-    // Twin filaments above the circle evoke the curved Avee reference.
-    float archY = .38 + .20 * exp(-pow((abs(p.x)-.255)/.17,2.0));
-    float arches = line(p.y-archY, .009*th) *
-                  (1.0-smoothstep(.46,.54,abs(p.x))) *
-                  smoothstep(.30,.40,p.y);
-    arches *= .42 + .43*uKick + .30*b;
-    float archGlow = line(p.y-archY,.035)*.15 *
-                  (1.0-smoothstep(.46,.54,abs(p.x)));
+    // The near-white luminous edge is the actual bar, the wide shape behind
+    // it is a blurred ribbon. They grow and shrink independently with PCM/kicks.
+    float strokeWidth=(.006+.014*sideFFT+.010*uKick)*uBarsWidth;
+    float strand=ink(x-streamX,strokeWidth)*(.62+1.6*sideFFT+.75*uKick);
+    float coreBar=ink(x-streamX+.013*sin(y*31.0-t*.4),
+                      strokeWidth*.53)*(.5+sideFFT);
+    float ghost=ink(x-(streamX+.022*side),strokeWidth*1.8)*.26;
+    float broadWidth=(.045+.038*sideFFT+.035*uKick)*uBarsWidth;
+    float ribbon=ink(x-(streamX-.032*side),broadWidth)
+                  *(.20+.48*swell);
+    float layeredRibbons=ink(x-(streamX-.079*side+
+                        .029*sin(y*8.1+side*t*.7)),broadWidth*.85)*.21;
+    float halo=ink(x-streamX,broadWidth*2.3)*(.10+.17*uGlow);
+    float sideEnvelope=(1.0-smoothstep(.64,.93,abs(y)))
+                      *smoothstep(.06,.16,abs(p.x));
+    float sideBars=(strand+coreBar+ghost)*sideEnvelope*outside*uBarsLevel;
+    float sideSilk=(ribbon+layeredRibbons+halo)*sideEnvelope*
+                    outside*uRibbonsLevel;
 
-    // Fine particles and streaks, deterministically keyed by media time.
-    vec2 flow = vec2(vUv.x*1.8+vUv.y*.45,
-                     vUv.y*1.4 - uTime*.065);
-    vec2 grid = floor(flow*vec2(55.0,72.0));
-    float seed = h21(grid);
-    float slash = line(fract(flow.y*72.0+flow.x*40.0)-.5, .055);
-    float sparks = step(.987,seed) * slash *
-                   (.10+.16*uHigh) * smoothstep(.10,.38,r);
+    // Distinctive two mirrored upper curls wrapping around the circular ring.
+    float roof=.40+.18*exp(-pow((x-.27)/.16,2.0))
+                -.06*exp(-pow(x/.12,2.0));
+    float roofD=p.y-roof;
+    float topWindow=smoothstep(.29,.41,p.y)*
+                    (1.0-smoothstep(.44,.54,x));
+    float upperCurls=(ink(roofD,.009*widthFactor)
+                    + ink(roofD-.023,.012*widthFactor)*.36)
+                    *topWindow*(.58+.44*uKick+.20*band);
+    float upperGlow=ink(roofD,.041)*.16*topWindow*uGlow;
 
-    float shock = 0.0;
-    if (uKickAge >= 0.0 && uKickAge < .8) {
-        float shockR = ringR + uKickAge*.37;
-        shock = line(r-shockR,.012) * exp(-uKickAge*5.1)*.30;
+    // Kicks illuminate expanding outlines without a stateful frame feedback.
+    float shock=0.0;
+    if (uKickAge>=0.0 && uKickAge<.85) {
+        float shockR=ringR+uKickAge*.39;
+        shock=ink(r-shockR,.013)*exp(-uKickAge*5.5)*uRippleLevel*.38;
     }
 
-    vec3 black = vec3(.0025,.001,.003);
-    vec3 smoke = uColor2 * exp(-r*r*2.8) * (.020+.04*uBass);
-    vec3 col = black + smoke * uLayerOpacity;
-    // Interior is kept essentially black to make uploaded logos legible.
-    col += uColor1 * (edge+rim+ringGlow+outerBar+outerRibbon+
-                     arches+archGlow+shock) * uRingOpacity * uLayerOpacity;
-    col += uColor0 * (edge*.28+arches*.33) * uRingOpacity * uLayerOpacity;
-    col += uColor1 * sparks * uLayerOpacity;
-    col = 1.0-exp(-max(col,vec3(0.0)));
-    float grain = (h21(floor(vUv * uAspect))- .5) / 255.0;
-    frag = vec4(clamp(col + grain, 0.0, 1.0),1.0);
+    // Dense but cheap ambient motion: two interpolated noise scales, broken
+    // diagonal light shards, and a radial void to keep center logos clear.
+    float smoke1=softNoise(p*vec2(12.0,8.0)+vec2(t*.13,-t*.12));
+    float smoke2=softNoise(p*vec2(23.0,16.0)+vec2(-t*.21,t*.19));
+    float rayAngle=a+.08*sin(t*.15);
+    float deepRays=pow(max(0.0,sin(rayAngle*23.0+t*.27)),12.0);
+    float haze=(.022+.063*smoke1+.031*smoke2)
+             *(.45+.55*smoothstep(.1,.65,r)) *uAtmosphereLevel;
+    float radialFog=exp(-pow((r-.49)*2.1,2.0))*.12*uAtmosphereLevel;
+
+    // Stable hash seeds and time-scrolled grid keep the 9:16 frame lively,
+    // while remaining precisely reproducible during offline exports and seeks.
+    vec2 flow=(screen+vec2(t*.028,-t*.12))*vec2(46.0,62.0);
+    vec2 cell=floor(flow);
+    vec2 local=fract(flow)-.5;
+    float chance=hash21(cell);
+    float shards=step(.975,chance)*
+                 ink(local.x-local.y*.57,.045)*
+                 (1.0-smoothstep(.08,.46,abs(local.y)))*
+                 (.22+.5*uHigh);
+    vec2 glints=floor((screen+vec2(t*.015,t*.024))*vec2(80.0,115.0));
+    float points=step(.992,hash21(glints))*
+                 (.14+.27*uHigh);
+    float textureEnergy=(shards+points+deepRays*.12)*outside*uParticlesLevel*uDetail;
+
+    // Nearly black branding well, same tint family throughout the whole
+    // visual: backdrop, ring, curls, bars, trails, particles and reflections.
+    vec3 base=vec3(.0014,.0014,.0030);
+    vec3 col=base+uColor2*(haze+radialFog)*uLayerOpacity;
+    col+=uColor2*smoke1*.010*uAtmosphereLevel;
+    col+=uColor1*(sideSilk+.27*upperGlow+textureEnergy*.65)*
+         uLayerOpacity*uRingOpacity;
+    col+=uColor0*(sideBars*.55+upperCurls*.68+
+                  contourInner*uRingLevel*.22)*
+         uLayerOpacity*uRingOpacity;
+    col+=uColor1*((contourMain+contourEcho+contourGlow)*uRingLevel+
+                  shock)*uLayerOpacity*uRingOpacity;
+    col+=uColor0*sideBars*.14*uLayerOpacity*uRingOpacity;
+
+    // Black aperture keeps images legible instead of coloring the whole disc.
+    col *= 1.0-.90*disc;
+    col += (uColor1*contourMain+uColor0*contourInner*.2)
+           *uRingLevel*uRingOpacity*uLayerOpacity;
+    col=1.0-exp(-max(col,vec3(0.0)));
+    float grain=(hash21(floor(vUv*uAspect))-.5)/255.0;
+    frag=vec4(clamp(col+grain,0.0,1.0),1.0);
 }
 """
 }

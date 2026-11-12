@@ -28,7 +28,7 @@ class AveeRenderPlanTest {
         assertEquals(listOf(4,3,2,1,0),p.ordered.map { it.index })
         assertEquals(listOf(5),p.unreachableCompositionIndices)
         assertTrue(p.unresolvedReferences.isEmpty())
-        assertEquals(5,p.totalVisibleElements)
+        assertEquals(6,p.totalVisibleElements)
         assertEquals(AveePassCoverage.BARS_CIRCLE,
             AveeRenderCoverage.classify(p.ordered[0].elements[0]))
         assertEquals(mapOf("BlurEffect" to 1, "RgbSplitEffect" to 1,

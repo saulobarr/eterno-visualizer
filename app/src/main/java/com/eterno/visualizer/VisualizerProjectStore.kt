@@ -138,6 +138,7 @@ internal object VisualizerProjectStore {
             put("centerText", s.centerText)
             put("centerTextEnabled", s.centerTextEnabled)
             put("centerLogoUri", s.centerLogoUri)
+            put("profileNameImageUri", s.profileNameImageUri)
             put("logoPeriodSeconds", s.logoPeriodSeconds.toDouble())
             put("showTimecode", s.showTimecode)
             put("crimson", JSONObject().apply {
@@ -247,7 +248,11 @@ internal object VisualizerProjectStore {
                 centerText = json.optString("centerText", d.centerText).take(24),
                 centerTextEnabled = json.optBoolean("centerTextEnabled", d.centerTextEnabled),
                 centerLogoUri = json.optString("centerLogoUri", "").take(1024)
-                    .takeIf { it.isEmpty() || it.startsWith("content://") } ?: "",
+                    .takeIf { it.isEmpty() || it.startsWith("content://") ||
+                        it.startsWith("file://") } ?: "",
+                profileNameImageUri = json.optString("profileNameImageUri", "").take(1024)
+                    .takeIf { it.isEmpty() || it.startsWith("content://") ||
+                        it.startsWith("file://") } ?: "",
                 logoPeriodSeconds = number("logoPeriodSeconds", d.logoPeriodSeconds).coerceIn(2f, 20f),
                 showTimecode = json.optBoolean("showTimecode", d.showTimecode),
                 crimson = json.optJSONObject("crimson")?.let { o ->

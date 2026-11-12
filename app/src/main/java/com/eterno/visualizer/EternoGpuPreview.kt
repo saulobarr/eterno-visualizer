@@ -189,6 +189,9 @@ internal class EternoGpuRenderer(
     val vizDiagnostics = MutableStateFlow("")
     private val engine = SpectrumEngine()
     private val geometry = GpuGeometry()
+    private val studioBoxPoints = FloatArray(16)
+    private val studioTextTextures = mutableMapOf<String, Int>()
+    private val studioImageTextures = mutableMapOf<String, Int>()
     private var geometryDrops: Long = 0L
     private var width = 1
     private var height = 1
@@ -245,6 +248,8 @@ internal class EternoGpuRenderer(
         cachedCrimsonLogoUri = ""
         cachedCrimsonTime = ""
         logoTexture = createChromeLogo(settings.centerText)
+        studioTextTextures.clear()
+        studioImageTextures.clear()
         cachedLogoTitle = settings.centerText
         barsProgram = link(BARS_VS, BARS_FS)
         titleProgram = link(FULLSCREEN_VS, TITLE_FS)
@@ -268,6 +273,8 @@ internal class EternoGpuRenderer(
         postProcessor.resetContext()
         postEffectFailures = 0L
         geometryDrops = 0L
+        studioTextTextures.clear()
+        studioImageTextures.clear()
         lastTargetProfile = ""
         lastFrameNs = 0L
     }
@@ -384,7 +391,10 @@ internal class EternoGpuRenderer(
                         s.scene == StudioScene.REFERENCE) && s.showTimecode)
                         drawCrimsonTimecode(s)
                 }
-                else -> s.composition.effects.firstOrNull { it.key == key }?.let { effect ->
+                else -> if (key.startsWith("el")) {
+                    s.composition.elements.firstOrNull { it.key == key }
+                        ?.let { drawStudioElement(s, it) }
+                } else s.composition.effects.firstOrNull { it.key == key }?.let { effect ->
                     if (StudioPostEffects.supports(effect.kind)) {
                         val input = target
                         val params = effect.config.at(mediaTimeMs)
@@ -988,6 +998,138 @@ internal class EternoGpuRenderer(
         uniform1f(titleProgram, "uRotation", layer.rotation * .0174532925f)
         uniform1f(titleProgram, "uSoftMask", layer.softMask)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        GLES30.glDisable(GLES30.GL_BLEND)
+    }
+
+    /** Native, independently ordered composition elements. Invisible data-provider
+     * and grouping elements intentionally perform no draw call. */
+    private fun drawStudioElement(s: VisualizerSettings, item: StudioElement) {
+        val layer = item.config.at(mediaTimeMs)
+        if (!layer.visible || layer.opacity <= .001f) return
+        when (item.kind) {
+            NativeElementKind.COMPOSITION, NativeElementKind.AUDIOPROVIDER,
+            NativeElementKind.DUMMYELEMENT, NativeElementKind.FOV -> return
+            NativeElementKind.TEXT, NativeElementKind.IMAGE,
+            NativeElementKind.APPLOGO, NativeElementKind.STATTEXT -> {
+                val cached = when (item.kind) {
+                    NativeElementKind.TEXT -> {
+                        val name = item.content.ifBlank { s.centerText }.take(100)
+                        studioTextTextures[name] ?: if (studioTextTextures.size < 12) {
+                            createChromeLogo(name).also { studioTextTextures[name] = it }
+                        } else 0
+                    }
+                    NativeElementKind.IMAGE -> {
+                        val uri = item.imageUri.ifBlank { s.centerLogoUri }
+                        studioImageTextures[uri] ?: if (uri.isNotBlank() &&
+                            studioImageTextures.size < 12) {
+                            createImportedCrimsonLogo(uri).also {
+                                if (it != 0) studioImageTextures[uri] = it
+                            }
+                        } else 0
+                    }
+                    NativeElementKind.APPLOGO -> if (crimsonLogoTexture != 0)
+                        crimsonLogoTexture else logoTexture
+                    NativeElementKind.STATTEXT -> {
+                        val label = CrimsonFrameLogic.timeLabel(mediaTimeMs)
+                        if (label != cachedCrimsonTime || crimsonTimeTexture == 0) {
+                            if (crimsonTimeTexture != 0) GLES30.glDeleteTextures(
+                                1, intArrayOf(crimsonTimeTexture), 0)
+                            crimsonTimeTexture = createCrimsonTime(label)
+                            cachedCrimsonTime = label
+                        }
+                        crimsonTimeTexture
+                    }
+                    else -> 0
+                }
+                if (cached == 0) return
+                val response = CompositionAudio.sample(layer, engine.bass, engine.beat)
+                val accent = s.artPalette().middle
+                GLES30.glEnable(GLES30.GL_BLEND)
+                GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+                GLES30.glUseProgram(titleProgram)
+                texture(2, cached)
+                uniform1i(titleProgram, "uLogo", 2)
+                uniform2f(titleProgram, "uAspect", width.toFloat(), height.toFloat())
+                uniform1f(titleProgram, "uOpacity", layer.opacity)
+                uniform1f(titleProgram, "uReactive", response.total)
+                uniform2f(titleProgram, "uOffset", layer.x, layer.y)
+                uniform1f(titleProgram, "uScale", layer.scale)
+                uniform1f(titleProgram, "uRotation", layer.rotation * .0174532925f)
+                uniform1f(titleProgram, "uSoftMask", layer.softMask)
+                uniform3f(titleProgram, "uTint", accent.red, accent.green, accent.blue)
+                uniform1f(titleProgram, "uRecolor", if (item.kind ==
+                    NativeElementKind.STATTEXT) 1f else 0f)
+                uniform1f(titleProgram, "uIdentityGlow", 0f)
+                GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+                GLES30.glDisable(GLES30.GL_BLEND)
+                return
+            }
+            NativeElementKind.BARS, NativeElementKind.PARTICLES, NativeElementKind.BOX3D -> Unit
+        }
+
+        val response = CompositionAudio.sample(layer, engine.bass, engine.beat)
+        geometry.clear(width, height)
+        configureGeometryDisplacement(s)
+        geometry.setTransform(layer.basePose(), layer.softMask)
+        val unit = min(width, height).toFloat()
+        val palette = s.artPalette()
+        val cx = width * .5f
+        val cy = height * .5f
+        when (item.kind) {
+            NativeElementKind.BARS -> {
+                // Independent double vertical bands; sampled from canonical PCM timeline.
+                val count = 64
+                for (i in 0 until count) {
+                    val amp = engine.level(i).coerceIn(0f, 1f) *
+                        (.45f + response.total).coerceIn(0f, 2f)
+                    val x = (i + .5f) * width / count
+                    val h = (5f + amp * height * .24f) * layer.scale
+                    val thickness = max(1.0f, width.toFloat() / count * .23f)
+                    geometry.beam(x, cy - h, x, cy - h * .15f,
+                        thickness, palette.top, layer.opacity * .82f, s.glowStrength)
+                    geometry.beam(x, cy + h * .15f, x, cy + h,
+                        thickness, palette.bottom, layer.opacity * .82f, s.glowStrength)
+                }
+            }
+            NativeElementKind.PARTICLES -> {
+                for (i in 0 until 64) {
+                    val angle = (i * 6.2831853f / 64f +
+                        (mediaTimeMs / 1000f * (0.15f + i % 4 * .08f)))
+                    val radius = unit * (.25f + .13f * response.kick +
+                        .04f * sin(i * 1.7f + mediaTimeMs / 2000f))
+                    geometry.dot(cx + cos(angle) * radius, cy + sin(angle) * radius,
+                        1.25f + (i % 4) + response.kick * 2f,
+                        palette.middle, layer.opacity * .55f, s.glowStrength)
+                }
+            }
+            NativeElementKind.BOX3D -> {
+                StudioBoxProjection.compute(studioBoxPoints,
+                    mediaTimeMs, layer.rotation, response.total)
+                val size = unit * .28f * layer.scale
+                for (i in StudioBoxProjection.edgeStart.indices) {
+                    val a = StudioBoxProjection.edgeStart[i] * 2
+                    val b = StudioBoxProjection.edgeEnd[i] * 2
+                    geometry.beam(cx + studioBoxPoints[a] * size,
+                        cy + studioBoxPoints[a + 1] * size,
+                        cx + studioBoxPoints[b] * size,
+                        cy + studioBoxPoints[b + 1] * size,
+                        max(1.0f, unit * .003f), palette.middle,
+                        layer.opacity * .9f, s.glowStrength)
+                }
+            }
+            else -> Unit
+        }
+        buffer = geometry.upload(buffer)
+        geometryDrops += geometry.droppedVertices.toLong()
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE)
+        GLES30.glUseProgram(barsProgram)
+        GLES30.glBindVertexArray(vao)
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vbo)
+        GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER,
+            geometry.floatCount * 4, buffer, GLES30.GL_STREAM_DRAW)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, geometry.vertexCount)
+        GLES30.glBindVertexArray(0)
         GLES30.glDisable(GLES30.GL_BLEND)
     }
 

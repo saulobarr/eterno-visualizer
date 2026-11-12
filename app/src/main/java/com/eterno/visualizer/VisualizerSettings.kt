@@ -48,6 +48,9 @@ data class VisualizerSettings(
     // Optional image stays as a persisted document URI: no hidden asset copies.
     val centerLogoUri: String = "",
     val profileNameImageUri: String = "",
+    // Complete imported v10 scene, retained for future per-element rendering.
+    // App-private path; never load from arbitrary external file paths.
+    val referenceScenePath: String = "",
     val logoPeriodSeconds: Float = 6f,
     val showTimecode: Boolean = true,
     // Individual controls for the source-inspired scene, not hardcoded values.

@@ -76,9 +76,7 @@ internal class AveeGlesBarsPass {
             ?.toFloat()?.coerceIn(-10f,10f) ?: 0f
         val mirror=segment?.optJSONObject("mirror")?.optInt("v",0)==1
         val alternate=segment?.optJSONObject("flipEveryOther")?.optInt("v",0)==1
-        GLES30.glEnable(GLES30.GL_BLEND)
-        GLES30.glBlendFuncSeparate(GLES30.GL_ONE,GLES30.GL_ONE_MINUS_SRC_ALPHA,
-            GLES30.GL_ONE,GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        AveeVizBlendModes.apply(node.blendMode)
         GLES30.glUseProgram(program)
         fun u1(name:String,v:Float)=GLES30.glUniform1f(
             GLES30.glGetUniformLocation(program,name),v)

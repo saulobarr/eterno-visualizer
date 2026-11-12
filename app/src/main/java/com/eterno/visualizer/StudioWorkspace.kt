@@ -72,7 +72,7 @@ internal fun StudioWorkspace(
                 Spacer(Modifier.weight(1f))
                 Surface(shape = RoundedCornerShape(10.dp), color = Color(0xFF29243E),
                     border = BorderStroke(1.dp, Glow.copy(alpha = .25f))) {
-                    Text("STUDIO 5.4", color = Glow, fontSize = 10.sp,
+                    Text("STUDIO 5.5", color = Glow, fontSize = 10.sp,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp))
                 }
             }
@@ -222,18 +222,18 @@ internal fun StudioWorkspace(
             }
         } else {
             item {
-                Text("Templates GPU editáveis; Aura e Crimson possuem motor PCM.",
+                Text("Bases para começar ou recriar o visual do seu .viz.",
                     color = Secondary, fontSize = 12.sp)
             }
-            items(listOf(StudioPreset.AURA, StudioPreset.CRIMSON, StudioPreset.CHROME_PULSE, StudioPreset.TIDAL_FLOW,
-                StudioPreset.FLAME_REACTOR, StudioPreset.PRISM_ORB)) { preset ->
+            items(listOf(StudioPreset.AVEE_REFERENCE, StudioPreset.AURA,
+                StudioPreset.MINIMAL, StudioPreset.NIGHTDRIVE, StudioPreset.PRISM_ORB)) { preset ->
                 Surface(Modifier.fillMaxWidth().clickable { onTemplate(preset) },
                     shape = RoundedCornerShape(17.dp), color = Panel,
                     border = BorderStroke(1.dp, Edge)) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(49.dp).clip(RoundedCornerShape(13.dp))
                             .background(Brush.linearGradient(listOf(
-                                preset.apply().palette.middle, Color(0xFF10121C)
+                                preset.apply().artPalette().middle, Color(0xFF10121C)
                             ))), contentAlignment = Alignment.Center) {
                             Text("✦", color = TextWhite, fontSize = 21.sp)
                         }

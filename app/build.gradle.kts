@@ -18,8 +18,15 @@ android {
     }
 
     buildTypes {
+        // Test builds live beside the stable Eterno app, so uninstalling is never required.
+        debug {
+            applicationIdSuffix = ".alpha"
+            versionNameSuffix = "-preview"
+            manifestPlaceholders["eternoAppLabel"] = "Eterno Studio Alpha"
+        }
         release {
             isMinifyEnabled = false
+            manifestPlaceholders["eternoAppLabel"] = "Eterno Studio"
         }
     }
 

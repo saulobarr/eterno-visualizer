@@ -111,7 +111,10 @@ internal object StudioProjectLibrary {
     fun open(context: Context, id: String): StudioProjectDocument? {
         val item = list(context).firstOrNull { it.id == id } ?: return null
         val json = preferences(context).getString(SNAPSHOT_PREFIX + id, null) ?: return null
-        return StudioProjectDocument(item, VisualizerProjectStore.deserialize(json))
+        // Never open an unreadable snapshot as default settings: autosave would erase it.
+        val restored = runCatching { VisualizerProjectStore.deserialize(json) }.getOrNull()
+            ?: return null
+        return StudioProjectDocument(item, restored)
     }
 
     /** Updates snapshot and metadata as a single preferences transaction. */

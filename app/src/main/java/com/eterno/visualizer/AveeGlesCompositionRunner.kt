@@ -106,16 +106,21 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
                 GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
                 for(node in pass.elements) {
                     if(!node.visible) continue
+                    val allowedSource = { index: Int ->
+                        if(pass.dependencies.any {
+                            it.consumerElement == node.elementIndex &&
+                                it.targetComposition == index
+                        }) live[index]?.texture ?: 0
+                        else 0 // cyclic/self feedback or malformed reference
+                    }
                     val drawn=when(node.type) {
-                        "Image" -> assets.draw(node,sourcePath,
-                            { index -> live[index]?.texture ?: 0 },w,h)
+                        "Image" -> assets.draw(node,sourcePath,allowedSource,w,h)
                         "Bars" -> bars.draw(node,w,h,kick)
                         "Particles" -> particles.draw(node,w,h,timeSeconds,kick)
                         "MirrorEffect","BlurEffect","RgbSplitEffect",
                         "MotionBlurEffect","EdgeEffect","FOV",
                         "ColorCorrection","LiquifyEffect" ->
-                            effects.draw(node,
-                                { index -> live[index]?.texture ?: 0 },
+                            effects.draw(node,allowedSource,
                                 w,h,timeSeconds,kick)
                         // Providers are analysis nodes, not expected to draw.
                         "AudioProvider" -> null

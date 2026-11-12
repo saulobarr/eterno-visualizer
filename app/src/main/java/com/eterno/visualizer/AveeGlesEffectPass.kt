@@ -81,6 +81,27 @@ internal class AveeGlesEffectPass {
         fun uf(key:String,value:Float)=GLES30.glUniform1f(
             GLES30.glGetUniformLocation(program,key),value)
         ui("uSource",0);ui("uMode",if(bypass) 0 else kind)
+        // The original v10 BlurEffect is a stack of tinted passes, not a
+        // generic grayscale convolution. Non-blur effects use neutral values.
+        val blur=if(kind==2 && !bypass) AveeVizBlurStyle.from(node) else null
+        val layers=blur?.layers ?: emptyList()
+        fun tint(index:Int):FloatArray {
+            val layer=layers.getOrNull(index)
+            return if(layer==null) floatArrayOf(1f,1f,1f,0f)
+            else floatArrayOf(layer.red,layer.green,layer.blue,
+                if(layer.enabled)layer.alpha else 0f)
+        }
+        val tint0=tint(0);val tint1=tint(1);val tint2=tint(2)
+        fun u4(n:String,v:FloatArray)=GLES30.glUniform4f(
+            GLES30.glGetUniformLocation(program,n),v[0],v[1],v[2],v[3])
+        u4("uBlurColor0",tint0);u4("uBlurColor1",tint1);u4("uBlurColor2",tint2)
+        GLES30.glUniform3f(GLES30.glGetUniformLocation(program,"uBlurSizes"),
+            layers.getOrNull(0)?.scale ?: 0f,
+            layers.getOrNull(1)?.scale ?: 0f,
+            layers.getOrNull(2)?.scale ?: 0f)
+        uf("uBlurMultiplier",blur?.multiplier ?: 1f)
+        uf("uBlurShowUnder",if(blur?.showOriginalUnder==true)1f else 0f)
+        uf("uBlurShowOver",if(blur?.showOriginalOver==true)1f else 0f)
         uf("uStrength",strength)
         uf("uOpacity",if(bypass) 1f else sourceAlpha)
         uf("uTime",timeSeconds)
@@ -131,8 +152,26 @@ out vec4 frag;
 uniform sampler2D uSource;
 uniform vec2 uPixel;
 uniform float uStrength,uOpacity,uTime,uKick,uMirrorFlip,uMirrorVertical;
+uniform float uBlurMultiplier,uBlurShowUnder,uBlurShowOver;
+uniform vec3 uBlurSizes;
+uniform vec4 uBlurColor0,uBlurColor1,uBlurColor2;
 uniform int uMode;
 vec4 source(vec2 uv){return texture(uSource,clamp(uv,vec2(0.),vec2(1.)));}
+// Blur input is premultiplied and must remain premultiplied through tinting.
+vec4 tinted(vec4 sampleColor,vec4 tintColor){
+  return vec4(sampleColor.rgb*tintColor.rgb*tintColor.a,
+              sampleColor.a*tintColor.a);
+}
+vec4 sampledBlur(vec2 uv,vec2 stepPx){
+  vec4 outColor=source(uv)*.25;
+  outColor+=source(uv+vec2(stepPx.x,0.))*.125;
+  outColor+=source(uv-vec2(stepPx.x,0.))*.125;
+  outColor+=source(uv+vec2(0.,stepPx.y))*.125;
+  outColor+=source(uv-vec2(0.,stepPx.y))*.125;
+  outColor+=source(uv+stepPx)*.125;
+  outColor+=source(uv-stepPx)*.125;
+  return outColor;
+}
 void main(){
 vec2 uv=vUv;
 vec4 c=source(uv);
@@ -143,14 +182,22 @@ if(uMode==1){
   c=source(q);
 }
 else if(uMode==2){
-  vec2 stepPx=uPixel*max(.5,uStrength*2.5);
-  c=source(uv)*.25;
-  c+=source(uv+vec2(stepPx.x,0.))*.125;
-  c+=source(uv-vec2(stepPx.x,0.))*.125;
-  c+=source(uv+vec2(0.,stepPx.y))*.125;
-  c+=source(uv-vec2(0.,stepPx.y))*.125;
-  c+=source(uv+stepPx)*.125;
-  c+=source(uv-stepPx)*.125;
+  // Three Avee BlurEffect layers, each with its own native ARGB tint and
+  // scale. Under content is preserved when requested by the source JSON.
+  float radius=clamp((.5+uStrength*2.)*uBlurMultiplier,.25,40.);
+  vec4 halo=vec4(0.);
+  if(uBlurSizes.x>.0001 && uBlurColor0.a>.0001)
+    halo+=tinted(sampledBlur(uv,uPixel*radius*max(.3,uBlurSizes.x)),
+                 uBlurColor0);
+  if(uBlurSizes.y>.0001 && uBlurColor1.a>.0001)
+    halo+=tinted(sampledBlur(uv,uPixel*radius*max(.3,uBlurSizes.y)),
+                 uBlurColor1);
+  if(uBlurSizes.z>.0001 && uBlurColor2.a>.0001)
+    halo+=tinted(sampledBlur(uv,uPixel*radius*max(.3,uBlurSizes.z)),
+                 uBlurColor2);
+  c=halo;
+  if(uBlurShowUnder>.5 || uBlurShowOver>.5)
+    c+=source(uv);
 }
 else if(uMode==3){
   vec2 split=vec2(uStrength*(1.+uKick),.003)*.55;

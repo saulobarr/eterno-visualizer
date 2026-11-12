@@ -329,7 +329,9 @@ private fun WorkspaceProjectCard(
                     fontWeight = FontWeight.Bold, maxLines = 1,
                     overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(4.dp))
-                Text(project.audioName ?: "Sem faixa vinculada",
+                Text(if (project.audioUri == null && project.audioName != null)
+                    project.audioName + " · revincular" else
+                    project.audioName ?: "Sem faixa vinculada",
                     color = Secondary, fontSize = 11.sp, maxLines = 1,
                     overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(6.dp))

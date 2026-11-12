@@ -36,6 +36,8 @@ internal fun AveeCompositionsPanel(
     isLoading: Boolean,
     error: String,
     isSaving: Boolean,
+    nativePreviewEnabled: Boolean,
+    onNativePreviewChange: (Boolean) -> Unit,
     onImport: () -> Unit,
     onEdit: (Int, Int, List<String>, String) -> Unit
 ) {
@@ -73,10 +75,41 @@ internal fun AveeCompositionsPanel(
                 Text("${graph.compositions.size} composições · ${graph.elements.size} elementos · " +
                     "${graph.countByType().size} famílias de efeitos",
                     color=VizAccent,fontSize=12.sp,fontWeight=FontWeight.Medium)
-                Text("Importado por completo. A reprodução visual dos efeitos " +
-                    "ainda está sendo implementada; um item preservado não " +
-                    "significa um efeito já renderizado.",
-                    color=VizDim,fontSize=11.sp)
+                val nativePlan = remember(graph) { AveeRenderPlanner.compile(graph) }
+                val uncovered = remember(nativePlan) {
+                    AveeRenderCoverage.unimplementedByType(nativePlan)
+                }
+                Surface(color=Color(0xFF1E2634),shape=RoundedCornerShape(13.dp),
+                    border=BorderStroke(1.dp,VizBorder)) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp),
+                        verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                        Row(verticalAlignment=Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Renderizador .viz experimental",color=VizText,
+                                    fontSize=13.sp,fontWeight=FontWeight.SemiBold)
+                                Text("Desenha imagens originais e Bars circulares " +
+                                    "pela estrutura importada, não pelo shader genérico.",
+                                    color=VizDim,fontSize=11.sp)
+                            }
+                            Switch(checked=nativePreviewEnabled,
+                                enabled=!isSaving,
+                                onCheckedChange=onNativePreviewChange)
+                        }
+                        Text("Ainda faltam renderizações fiéis: " +
+                            if(uncovered.isEmpty()) "nenhum tipo nesta cena"
+                            else uncovered.entries.joinToString(" · ") {
+                                "${it.key} (${it.value})"
+                            },color=Color(0xFFFFC59C),fontSize=11.sp)
+                        Text("O projeto permanece 100% preservado. " +
+                            "Este modo visual não reproduz máscaras e " +
+                            "efeitos avançados integralmente; use-o apenas para testes.",
+                            color=VizDim,fontSize=11.sp)
+                        if(nativePlan.unresolvedReferences.isNotEmpty())
+                            Text("Referências inválidas: " +
+                                nativePlan.unresolvedReferences.take(2).joinToString(),
+                                color=Color(0xFFFFA6A6),fontSize=11.sp)
+                    }
+                }
                 if (isSaving) LinearProgressIndicator(Modifier.fillMaxWidth())
                 graph.compositions.forEach { comp ->
                     val expanded = selectedComp == comp.index

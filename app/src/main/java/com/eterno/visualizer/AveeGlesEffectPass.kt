@@ -12,6 +12,7 @@ import android.util.Log
  * visible in the coverage report.
  */
 internal class AveeGlesEffectPass {
+    private val gaussian=AveeGlesGaussianPass()
     private var program=0
     private data class History(val texture:Int,val w:Int,val h:Int,var time:Float)
     private val history=mutableMapOf<String,History>()
@@ -19,11 +20,14 @@ internal class AveeGlesEffectPass {
         for(h in history.values)GLES30.glDeleteTextures(1,intArrayOf(h.texture),0)
         history.clear()
     }
-    fun resetContext(){program=0;history.clear()}
+    fun resetContext(){
+        program=0;history.clear();gaussian.resetContext()
+    }
     fun release(){
         if(program>0)GLES30.glDeleteProgram(program)
         for(h in history.values)GLES30.glDeleteTextures(1,intArrayOf(h.texture),0)
         history.clear()
+        gaussian.release()
         program=0
     }
     fun draw(
@@ -54,6 +58,15 @@ internal class AveeGlesEffectPass {
         if(input<=0)return false
         if(program==0)program=compileProgram()
         if(program<=0)return false
+        // The source v10 BlurEffect is now processed through a real,
+        // separable 9-tap Gaussian pass adapted from Apache-2.0 GPUImage.
+        // Keep the old inline blur only as a safe fallback on weak GPUs.
+        val rawBlur=if(kind==2 && !bypass)AveeVizBlurStyle.from(node)
+            else null
+        val gaussianTex=if(rawBlur!=null) {
+            val radius=(rawBlur.radius+1.2f)*rawBlur.multiplier
+            gaussian.blur(input,width,height,radius)
+        }else 0
         val temporalKey="${node.compositionIndex}:${node.elementIndex}"
         // Temporal accumulation is only enabled at a bounded preview/output
         // resolution. Above 1080p we favor determinism and GPU stability.
@@ -100,11 +113,13 @@ internal class AveeGlesEffectPass {
         fun uf(key:String,value:Float)=GLES30.glUniform1f(
             GLES30.glGetUniformLocation(program,key),value)
         ui("uSource",0);ui("uMode",if(bypass) 0 else kind)
+        ui("uGaussian",2)
+        uf("uHasGaussian",if(gaussianTex>0)1f else 0f)
         ui("uHistory",1)
         uf("uHistoryMix",if(hasHistory) .32f else 0f)
         // The original v10 BlurEffect is a stack of tinted passes, not a
         // generic grayscale convolution. Non-blur effects use neutral values.
-        val blur=if(kind==2 && !bypass) AveeVizBlurStyle.from(node) else null
+        val blur=rawBlur
         val layers=blur?.layers ?: emptyList()
         fun tint(index:Int):FloatArray {
             val layer=layers.getOrNull(index)
@@ -136,6 +151,8 @@ internal class AveeGlesEffectPass {
         GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D,
             if(hasHistory) previous?.texture ?: 0 else 0)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE2)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D,gaussianTex)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP,0,4)
         if(temporal) {
@@ -150,6 +167,8 @@ internal class AveeGlesEffectPass {
                 h.time=timeSeconds
             }
         }
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE2)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D,0)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D,0)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
@@ -229,6 +248,8 @@ in vec2 vUv;
 out vec4 frag;
 uniform sampler2D uSource;
 uniform sampler2D uHistory;
+uniform sampler2D uGaussian;
+uniform float uHasGaussian;
 uniform vec2 uPixel;
 uniform float uStrength,uOpacity,uTime,uKick,uMirrorFlip,uMirrorVertical;
 uniform float uHistoryMix;
@@ -243,6 +264,7 @@ vec4 tinted(vec4 sampleColor,vec4 tintColor){
               sampleColor.a*tintColor.a);
 }
 vec4 sampledBlur(vec2 uv,vec2 stepPx){
+  if(uHasGaussian>.5) return texture(uGaussian,clamp(uv,vec2(0.),vec2(1.)));
   vec4 outColor=source(uv)*.25;
   outColor+=source(uv+vec2(stepPx.x,0.))*.125;
   outColor+=source(uv-vec2(stepPx.x,0.))*.125;

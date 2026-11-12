@@ -143,6 +143,7 @@ internal object VisualizerProjectStore {
             put("referenceSceneEditsPath", s.referenceSceneEditsPath)
             put("nativeVizPreviewEnabled", s.nativeVizPreviewEnabled)
             put("nativeVizPreviewComposition", s.nativeVizPreviewComposition)
+            put("nativeVizDebugMode", s.nativeVizDebugMode)
             put("logoPeriodSeconds", s.logoPeriodSeconds.toDouble())
             put("showTimecode", s.showTimecode)
             put("crimson", JSONObject().apply {
@@ -268,6 +269,8 @@ internal object VisualizerProjectStore {
                 nativeVizPreviewEnabled = json.optBoolean("nativeVizPreviewEnabled", false),
                 nativeVizPreviewComposition =
                     json.optInt("nativeVizPreviewComposition", 0).coerceIn(0, 127),
+                nativeVizDebugMode =
+                    json.optInt("nativeVizDebugMode", 0).coerceIn(0, 5),
                 logoPeriodSeconds = number("logoPeriodSeconds", d.logoPeriodSeconds).coerceIn(2f, 20f),
                 showTimecode = json.optBoolean("showTimecode", d.showTimecode),
                 crimson = json.optJSONObject("crimson")?.let { o ->

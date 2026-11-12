@@ -198,7 +198,7 @@ void main() {
             sum+=sampleTex(uv+(uCenter-uv)*float(i)*.02*uScale*strength);
         result=sum/9.0;
     } else if(uMode==10) { // PIXEL
-        vec2 cell=max(vec2(1.0),uPixel*floor(2.0+24.0*strength*uScale));
+        vec2 cell=uPixel*max(1.0,floor(2.0+24.0*strength*uScale));
         result=sampleTex((floor(uv/cell)+.5)*cell);
     } else if(uMode==11) { // EDGE (Sobel 3x3)
         vec2 px=uPixel*(1.0+strength*3.0);

@@ -45,8 +45,15 @@ internal fun EternoExportDialog(
     onExport: (EternoExportOptions) -> Unit
 ) {
     var size by remember { mutableStateOf(settings.exportSize) }
+    var layout by remember { mutableStateOf(settings.exportSize.layout) }
     var fps by remember { mutableIntStateOf(settings.exportFps) }
-    var bitrate by remember { mutableIntStateOf(12) }
+    var codec by remember { mutableStateOf(ExportCodec.AVC) }
+    var quality by remember { mutableStateOf(ExportQuality.HIGH) }
+    var manualBitrate by remember { mutableStateOf<Int?>(null) }
+    val bitrate = manualBitrate ?: EternoBitratePlanner.recommend(size, fps, quality, codec)
+    val encoderSupported = remember(size, fps, codec, bitrate) {
+        EternoEncoderSupport.find(codec, size, fps, bitrate) != null
+    }
     var audio by remember { mutableStateOf(true) }
     var audioKbps by remember { mutableIntStateOf(192) }
     var fileName by remember { mutableStateOf("Eterno_Studio.mp4") }
@@ -104,20 +111,65 @@ internal fun EternoExportDialog(
                     }
                     Text("FORMATO DO VÍDEO", fontSize = 11.sp, color = ExportAccent,
                         fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text("PROPORÇÃO", fontSize = 11.sp, color = ExportDim)
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        ExportSize.values().forEach { candidate ->
-                            EternoOptionChip(candidate.label, size == candidate, !status.running) { size = candidate }
+                        ExportLayout.values().forEach { candidate ->
+                            EternoOptionChip(candidate.label, layout == candidate, !status.running) {
+                                layout = candidate
+                                size = ExportSize.values().firstOrNull {
+                                    it.layout == candidate && it.label == size.label
+                                } ?: ExportSize.values().first { it.layout == candidate }
+                            }
                         }
                     }
-                    Text("${size.width} × ${size.height}  •  H.264 / MP4", fontSize = 12.sp,
+                    Text("RESOLUÇÃO", fontSize = 11.sp, color = ExportDim)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        ExportSize.values().filter { it.layout == layout }.forEach { candidate ->
+                            EternoOptionChip(candidate.label, size == candidate, !status.running) {
+                                size = candidate
+                            }
+                        }
+                    }
+                    Text("FORMATO DE COMPRESSÃO", fontSize = 11.sp, color = ExportAccent)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        ExportCodec.values().forEach { candidate ->
+                            EternoOptionChip(candidate.label, codec == candidate, !status.running &&
+                                EternoEncoderSupport.find(candidate, size, fps) != null) {
+                                codec = candidate
+                            }
+                        }
+                    }
+                    Text("${size.width} × ${size.height} · ${codec.label} · MP4", fontSize = 12.sp,
                         color = ExportDim)
                     Text("FLUIDEZ", fontSize = 11.sp, color = ExportAccent,
                         fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         listOf(24, 30, 60).forEach { value ->
-                            EternoOptionChip("$value FPS", fps == value, !status.running) { fps = value }
+                            EternoOptionChip("$value FPS", fps == value, !status.running &&
+                                EternoEncoderSupport.find(codec, size, value) != null) { fps = value }
                         }
+                    }
+                    Text("QUALIDADE DO VÍDEO", fontSize = 11.sp, color = ExportAccent)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        ExportQuality.values().forEach { candidate ->
+                            EternoOptionChip(candidate.label, quality == candidate && manualBitrate == null,
+                                !status.running) {
+                                quality = candidate
+                                manualBitrate = null
+                            }
+                        }
+                    }
+                    Text("Bitrate previsto: ${bitrate} Mbps · aproximadamente " +
+                        "${EternoBitratePlanner.estimatedMiBPerMinute(bitrate)} MiB/min (vídeo)",
+                        fontSize = 11.sp, color = ExportDim)
+                    if (!encoderSupported) {
+                        Text("Este perfil não é suportado pelo codificador do aparelho. " +
+                            "Reduza resolução, FPS ou bitrate, ou escolha outro codec.",
+                            color = Color(0xFFFFB6A5), fontSize = 12.sp)
                     }
                     Text("ÁUDIO", fontSize = 11.sp, color = ExportAccent,
                         fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -158,8 +210,13 @@ internal fun EternoExportDialog(
                         Text("BITRATE DO VÍDEO", fontSize = 11.sp, color = ExportAccent)
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf(6, 12, 20, 36, 60).forEach { value ->
-                                EternoOptionChip("$value Mbps", bitrate == value, !status.running) { bitrate = value }
+                            EternoOptionChip("Auto", manualBitrate == null, !status.running) {
+                                manualBitrate = null
+                            }
+                            listOf(6, 12, 20, 36, 60, 90).forEach { value ->
+                                EternoOptionChip("$value Mbps", manualBitrate == value, !status.running) {
+                                    manualBitrate = value
+                                }
                             }
                         }
                         if (audio) {
@@ -176,7 +233,7 @@ internal fun EternoExportDialog(
                             onValueChange = { fileName = it.take(65).replace("/", "_") },
                             label = { Text("Nome sugerido do arquivo") }, singleLine = true,
                             modifier = Modifier.fillMaxWidth(), enabled = !status.running)
-                        Text("O áudio AAC original pode ser preservado; qualidade em kbps é aplicada ao áudio convertido. O vídeo é renderizado quadro a quadro. Resoluções altas e 60 FPS dependem do aparelho; use a prévia rápida para testar.",
+                        Text("O áudio AAC original pode ser preservado; qualidade em kbps é aplicada ao áudio convertido. Resoluções altas, HEVC e 60 FPS dependem do aparelho; use a prévia rápida para validar qualidade e aquecimento.",
                             color = ExportDim, fontSize = 11.sp)
                     }
                     if (!beatSyncReady) {
@@ -185,12 +242,13 @@ internal fun EternoExportDialog(
                     }
                 }
                 HorizontalDivider(color = Color(0xFF2C3448))
-                if (validRange && beatSyncReady && !status.running && !status.completed) {
+                if (validRange && beatSyncReady && encoderSupported &&
+                    !status.running && !status.completed) {
                     TextButton(onClick = {
                         val startMs = requireNotNull(startSec) * 1000L
                         val clipEndMs = minOf(requireNotNull(endSec) * 1000L, startMs + 5_000L)
                         onExport(EternoExportOptions(size, fps, bitrate, audio, audioKbps,
-                            startMs, clipEndMs, "Eterno_Preview_5s.mp4"))
+                            startMs, clipEndMs, "Eterno_Preview_5s.mp4", codec))
                     }, modifier = Modifier.fillMaxWidth()) {
                         Text("↗  Exportar prévia rápida (até 5s)", color = ExportAccent, fontSize = 12.sp)
                     }
@@ -205,9 +263,11 @@ internal fun EternoExportDialog(
                             val filename = fileName.trim().ifBlank { "Eterno_Studio.mp4" }
                             onExport(EternoExportOptions(size, fps, bitrate, audio, audioKbps,
                                 requireNotNull(startSec) * 1000L, requireNotNull(endSec) * 1000L,
-                                if (filename.endsWith(".mp4", true)) filename else "$filename.mp4"))
+                                if (filename.endsWith(".mp4", true)) filename else "$filename.mp4",
+                                codec))
                         },
-                        enabled = validRange && beatSyncReady && !status.running && !status.completed,
+                        enabled = validRange && beatSyncReady && encoderSupported &&
+                            !status.running && !status.completed,
                         modifier = Modifier.weight(1.35f),
                         colors = ButtonDefaults.buttonColors(containerColor = ExportAccent)
                     ) {

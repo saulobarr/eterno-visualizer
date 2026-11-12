@@ -113,7 +113,9 @@ internal object EternoExportEngine {
             val renderer = EternoGpuRenderer(emptyFlow, beatSync, context.applicationContext)
             renderer.settings = settings.copy(
                 gpuPreviewEnabled = true, beatSyncEnabled = true,
-                showPerformanceHud = false, quality = RenderQuality.HIGH
+                // Keep preview geometry, particle counts and smoothing choices.
+                // Export still rasterizes at native requested resolution.
+                showPerformanceHud = false
             )
             renderer.onSurfaceCreated(null, null)
             renderer.onSurfaceChanged(null, plan.size.width, plan.size.height)

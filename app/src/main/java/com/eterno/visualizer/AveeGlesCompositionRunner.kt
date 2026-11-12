@@ -22,6 +22,7 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
     private val assets=AveeGlesImagePass(context)
     private val bars=AveeGlesBarsPass()
     private val effects=AveeGlesEffectPass()
+    private val particles=AveeGlesParticlesPass()
     private val live=mutableMapOf<Int,Target>()
     private val free=mutableListOf<Target>()
     private var w=0
@@ -36,6 +37,7 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
         lastKey="";plan=null;live.clear();free.clear()
         w=0;h=0;screenProgram=0;lastError=""
         assets.resetContext();bars.resetContext();effects.resetContext()
+        particles.resetContext()
     }
 
     fun release() {
@@ -43,7 +45,7 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
         live.clear();free.clear()
         if(screenProgram>0)GLES30.glDeleteProgram(screenProgram)
         screenProgram=0
-        assets.release();bars.release();effects.release()
+        assets.release();bars.release();effects.release();particles.release()
         lastKey="";plan=null
     }
 
@@ -99,13 +101,14 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
                         "Image" -> assets.draw(node,sourcePath,
                             { index -> live[index]?.texture ?: 0 },w,h)
                         "Bars" -> bars.draw(node,w,h,kick)
+                        "Particles" -> particles.draw(node,w,h,timeSeconds,kick)
                         "MirrorEffect","BlurEffect","RgbSplitEffect",
                         "MotionBlurEffect","EdgeEffect","FOV",
                         "ColorCorrection","LiquifyEffect" ->
                             effects.draw(node,
                                 { index -> live[index]?.texture ?: 0 },
                                 w,h,timeSeconds,kick)
-                        else -> Unit // AudioProvider/Particles/Text or unknown: retained.
+                        else -> Unit // AudioProvider/Text/AppLogo or unknown: retained.
                     }
                 }
                 for(ref in pass.dependencies.map { it.targetComposition }.distinct()) {

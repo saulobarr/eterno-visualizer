@@ -141,6 +141,7 @@ internal object VisualizerProjectStore {
             put("profileNameImageUri", s.profileNameImageUri)
             put("referenceScenePath", s.referenceScenePath)
             put("referenceSceneEditsPath", s.referenceSceneEditsPath)
+            put("nativeVizPreviewEnabled", s.nativeVizPreviewEnabled)
             put("logoPeriodSeconds", s.logoPeriodSeconds.toDouble())
             put("showTimecode", s.showTimecode)
             put("crimson", JSONObject().apply {
@@ -263,6 +264,7 @@ internal object VisualizerProjectStore {
                     .takeIf { it.isEmpty() ||
                         it.contains("/avee_scene_edits/") && it.endsWith("/scene.json") }
                     ?: "",
+                nativeVizPreviewEnabled = json.optBoolean("nativeVizPreviewEnabled", false),
                 logoPeriodSeconds = number("logoPeriodSeconds", d.logoPeriodSeconds).coerceIn(2f, 20f),
                 showTimecode = json.optBoolean("showTimecode", d.showTimecode),
                 crimson = json.optJSONObject("crimson")?.let { o ->

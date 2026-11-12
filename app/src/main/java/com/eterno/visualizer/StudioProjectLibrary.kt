@@ -41,7 +41,7 @@ internal object StudioProjectLibrary {
         if (raw.isNullOrBlank()) return emptyList()
         return runCatching {
             val array = JSONArray(raw)
-            buildList {
+            buildList<StudioProject> {
                 for (i in 0 until minOf(array.length(), MAX_PROJECTS)) {
                     val obj = array.optJSONObject(i) ?: continue
                     val id = obj.optString("id")

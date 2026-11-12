@@ -23,7 +23,7 @@ class AveeVizGlesShaderContractTest {
             .findAll(source).map { it.value }.toSet()
         val declared = Regex("\\buniform\\s+\\w+\\s+([^;]+);")
             .findAll(source)
-            .flatMap { it.groupValues[1].split(',').asSequence().map(String::trim) }
+            .flatMap { it.groupValues[1].split(',').asSequence().map { it.trim() } }
             .toSet()
         return reads - declared
     }

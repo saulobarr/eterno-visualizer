@@ -23,7 +23,10 @@ internal data class AveeRenderPlan(
     val ordered: List<AveeCompositionPass>,
     val unreachableCompositionIndices: List<Int>,
     val elementTypes: Map<String, Int>,
-    val unresolvedReferences: List<String>
+    val unresolvedReferences: List<String>,
+    // Feedback cycles are not malformed files: render the available DAG and
+    // defer the offending edge rather than blanking the entire scene.
+    val feedbackReferences: List<String> = emptyList()
 ) {
     val totalVisibleElements: Int get() = ordered.sumOf { pass ->
         pass.elements.count { it.visible }
@@ -39,6 +42,8 @@ internal object AveeRenderPlanner {
         require(root in graph.compositions.indices) { "Composição principal inválida." }
         val count = graph.compositions.size
         val unresolved = linkedSetOf<String>()
+        val feedback = linkedSetOf<String>()
+        val ignoredEdges = linkedSetOf<String>()
         val deps = graph.compositions.map { comp ->
             val refs = mutableListOf<AveeRenderDependency>()
             for (node in comp.elements) {
@@ -68,24 +73,35 @@ internal object AveeRenderPlanner {
         val visiting = BooleanArray(count)
         val order = mutableListOf<AveeCompositionPass>()
         fun dfs(index: Int) {
-            if (visiting[index]) {
-                unresolved.add("Ciclo entre composições envolvendo $index")
-                return
-            }
             if (visited[index]) return
             visiting[index] = true
-            for (dep in deps[index]) dfs(dep.targetComposition)
+            for (dep in deps[index]) {
+                val target = dep.targetComposition
+                if (visiting[target]) {
+                    // Keep the source JSON unchanged. Skip only this rendering
+                    // dependency; the target will be transparent for this frame.
+                    // No GPU feedback-loop sampling from the active FBO.
+                    ignoredEdges.add("$index:${dep.consumerElement}:${dep.property}:$target")
+                    feedback.add("Composição $index → $target (efeito ${dep.consumerElement})")
+                } else dfs(target)
+            }
             visiting[index] = false
             visited[index] = true
             val comp = graph.compositions[index]
-            order.add(AveeCompositionPass(index, comp.elements, deps[index]))
+            order.add(AveeCompositionPass(
+                index, comp.elements,
+                deps[index].filterNot { dep ->
+                    "$index:${dep.consumerElement}:${dep.property}:${dep.targetComposition}" in ignoredEdges
+                }
+            ))
         }
         dfs(root)
         return AveeRenderPlan(
             ordered = order,
             unreachableCompositionIndices = (0 until count).filter { !visited[it] },
             elementTypes = graph.countByType(),
-            unresolvedReferences = unresolved.toList()
+            unresolvedReferences = unresolved.toList(),
+            feedbackReferences = feedback.toList()
         )
     }
 }

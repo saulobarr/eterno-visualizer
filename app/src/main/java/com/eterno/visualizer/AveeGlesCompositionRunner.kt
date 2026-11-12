@@ -125,7 +125,7 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
                     }
                     val drawn=when(node.type) {
                         "Image" -> assets.draw(node,sourcePath,allowedSource,w,h,
-                            timeSeconds,durationSeconds,debugMode)
+                            timeSeconds,durationSeconds,kick,spectrum,debugMode)
                         "Bars" -> bars.draw(node,w,h,kick)
                         "Particles" -> particles.draw(node,w,h,timeSeconds,kick)
                         "MirrorEffect","BlurEffect","RgbSplitEffect",

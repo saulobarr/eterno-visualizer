@@ -43,6 +43,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import com.eterno.visualizer.ui.theme.EternoTheme
+import com.eterno.visualizer.ui.theme.EternoColors
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -57,25 +59,17 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-private val Night = Color(0xFF080B12)
-private val SurfaceColor = Color(0xFF121824)
-private val Purple = Color(0xFFB5A1FF)
-private val White = Color(0xFFF3F4FF)
-private val Grey = Color(0xFF99A6BA)
+private val Night = EternoColors.Background
+private val SurfaceColor = EternoColors.Surface
+private val Purple = EternoColors.Accent
+private val White = EternoColors.Text
+private val Grey = EternoColors.Muted
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme(
-                colorScheme = darkColorScheme(
-                    primary = Purple,
-                    onPrimary = Night,
-                    background = Night,
-                    surface = SurfaceColor,
-                    onSurface = White
-                )
-            ) { EternoApp() }
+            EternoTheme { EternoApp() }
         }
     }
 }

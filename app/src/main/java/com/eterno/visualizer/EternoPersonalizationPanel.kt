@@ -257,7 +257,7 @@ internal fun EternoPersonalizationPanel(
         }
         if(isFeline){
             PersonalizationGroup("04","Elementos do visual",
-                "Orelhas, chuva, fumaça e tamanho do logo",true){
+                "Orelhas, chuva, fumaça, logos, impacto e movimento",true){
                 val c=settings.crimson
                 CompactLevel("Orelhas (reação aos graves)",c.ringLevel,0f..1.6f) {
                     onSettingsChange(settings.copy(crimson=c.copy(ringLevel=it).sanitized()))
@@ -268,8 +268,17 @@ internal fun EternoPersonalizationPanel(
                 CompactLevel("Fumaça",c.atmosphereLevel,0f..2f) {
                     onSettingsChange(settings.copy(crimson=c.copy(atmosphereLevel=it).sanitized()))
                 }
-                CompactLevel("Tamanho do logo",c.logoScale,.4f..1.7f) {
+                CompactLevel("Tamanho do Logo 1",c.logoScale,.4f..1.7f) {
                     onSettingsChange(settings.copy(crimson=c.copy(logoScale=it).sanitized()))
+                }
+                CompactLevel("Tamanho do Logo 2 / nome",c.secondLogoScale,.4f..1.7f) {
+                    onSettingsChange(settings.copy(crimson=c.copy(secondLogoScale=it).sanitized()))
+                }
+                CompactLevel("Impacto no kick (shake, zoom, RGB)",c.kickRippleLevel,0f..2f) {
+                    onSettingsChange(settings.copy(crimson=c.copy(kickRippleLevel=it).sanitized()))
+                }
+                CompactLevel("Movimento aleatório",c.motionLevel,0f..2f) {
+                    onSettingsChange(settings.copy(crimson=c.copy(motionLevel=it).sanitized()))
                 }
                 Text("A cor vem do grupo Cores: escuro, médio e claro do degradê.",
                     color=PanelSecondary,fontSize=11.sp)

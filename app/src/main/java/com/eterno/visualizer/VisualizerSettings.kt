@@ -187,8 +187,9 @@ enum class StudioPreset(val label: String, val subtitle: String) {
             customColorTop = "#FFE6E6", customColorMiddle = "#FF384B",
             customColorBottom = "#680C19",
             radius = .39f, glowStrength = .55f, bassStrength = .80f,
-            beatSyncImpact = 1.15f, spectrumPunch = 1.0f,
-            shakeStrength = .12f, shakeMode = ShakeMode.IMPACT,
+            beatSyncImpact = 1.30f, spectrumPunch = 1.0f,
+            // Phonk edit: the shader punches on each kick; the camera adds weight.
+            shakeStrength = .45f, shakeMode = ShakeMode.IMPACT,
             zoomStrength = .10f, chromaticStrength = .05f,
             vignetteStrength = .20f, particlesEnabled = true,
             showPerformanceHud = false, centerText = "SAULO SONGS",

@@ -3,20 +3,21 @@ package com.eterno.visualizer
 /**
  * Feline · Avee Style — native GLES3 reconstruction of a creator's Avee
  * composition (cat-ear spectrum around a black disc, alternating logos,
- * diagonal rain, drifting smoke, monochrome colour grade).
+ * diagonal rain, drifting smoke, monochrome colour grade), tuned for
+ * aggressive phonk edits: every kick punches, shakes and flashes.
  *
- * The Avee original builds this from six circular bar layers mirrored
- * horizontally and outlined by an edge filter, then recolours the whole
- * scene with a gradient. Here the same look is computed in one pass:
- *  - a grayscale scene is composed first (background, smoke, rain, ears, logo)
- *  - the luminance is mapped through the user's three-colour gradient last,
- *    so any palette works, not only red.
+ * A grayscale scene is composed first; its luminance is then mapped through
+ * the user's three-colour gradient, so any palette works, not only red.
  * Everything derives from media time + the PCM spectrum texture, so preview,
  * seek and MP4 export draw identical frames.
+ *
+ * Noise uses an integer hash: float hashes such as fract(p * 123.34) turn
+ * into visible blocks on mobile GPUs with lower fragment precision.
  */
 internal object FelineAveeShader {
     const val FRAGMENT = """#version 300 es
 precision highp float;
+precision highp int;
 in vec2 vUv;
 out vec4 frag;
 
@@ -40,6 +41,9 @@ uniform float uEarLevel;
 uniform float uRainLevel;
 uniform float uSmokeLevel;
 uniform float uLogoScale;
+uniform float uLogoScaleB;
+uniform float uImpact;
+uniform float uMotion;
 uniform float uLayerOpacity;
 uniform float uSpectrumOpacity;
 uniform vec3 uColor0;
@@ -47,15 +51,25 @@ uniform vec3 uColor1;
 uniform vec3 uColor2;
 
 const float PI = 3.14159265359;
+float gEnergy;   // low-frequency energy of this frame (set once in main)
+float gKick;     // decaying kick envelope
 
+uint hashU(uvec2 v) {
+    v = v * 1664525u + 1013904223u;
+    v.x += v.y * 1664525u;
+    v.y += v.x * 1664525u;
+    v ^= v >> 16u;
+    v.x += v.y * 1664525u;
+    v.y += v.x * 1664525u;
+    v ^= v >> 16u;
+    return v.x ^ v.y;
+}
 float hash21(vec2 p) {
-    p = fract(p * vec2(123.34, 456.21));
-    p += dot(p, p + 34.45);
-    return fract(p.x * p.y);
+    return float(hashU(uvec2(ivec2(floor(p)) + 32768))) * (1.0 / 4294967295.0);
 }
 float noise(vec2 p) {
     vec2 i = floor(p);
-    vec2 f = fract(p);
+    vec2 f = p - i;
     f = f * f * (3.0 - 2.0 * f);
     return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
                mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
@@ -74,33 +88,33 @@ float band(float at) {
     return texture(uBands, vec2(clamp(at, 0.0, 1.0), 0.5)).r;
 }
 float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+mat2 rot2(float a) { float c = cos(a); float s = sin(a); return mat2(c, s, -s, c); }
 
 // Ear profile around the disc. phi: 0 at the top, PI at the bottom (mirrored).
-// Bass-heavy bands are spread over the upper arc so the kick raises two ears;
-// a small chin lobe answers at the bottom like the Avee bars do.
+// The 50-500 Hz bands drive it as directly as spectrum bars would: the shape
+// stays firm (two clean lobes + chin) and the spectrum sets its height.
 float earProfile(float phi, float layer) {
     float u = phi / PI;
-    // Bands 0.06..0.44 cover ~50-500 Hz, the range the Avee scene listens to.
     float spec = band(0.06 + u * 0.38 + layer * 0.015);
-    float detail = band(0.08 + fract(u * 3.0 + layer * 0.21) * 0.30);
-    float ear = exp(-pow((phi - 0.72 - layer * 0.05) / (0.26 - layer * 0.03), 2.0));
-    float tip = exp(-pow((phi - 0.62 - layer * 0.04) / 0.10, 2.0));
+    float near = band(0.06 + clamp(u + 0.03, 0.0, 1.0) * 0.38);
+    spec = max(spec, near * 0.9);
+    float ear = exp(-pow((phi - 0.72 - layer * 0.05) / (0.27 - layer * 0.03), 2.0));
+    float tip = exp(-pow((phi - 0.62 - layer * 0.04) / 0.11, 2.0));
     float chin = exp(-pow((phi - 2.62) / 0.34, 2.0));
     float top = exp(-pow(phi / 0.22, 2.0));
-    float drive = 0.40 + 0.75 * uBass + 0.45 * uKick;
-    float shape = ear * (0.20 + 1.70 * spec * spec) * drive
-                + tip * 0.55 * spec * drive
-                + chin * 0.28 * (0.4 + spec)
-                + 0.05 * detail
+    float drive = 0.25 + 0.75 * gEnergy * gEnergy + 0.60 * gKick * uImpact;
+    float shape = ear * (0.25 + 1.90 * spec * spec) * drive
+                + tip * 0.70 * spec * drive
+                + chin * 0.22 * (0.3 + spec) * (0.6 + 0.6 * gEnergy)
                 - top * 0.06;
     shape = max(shape, 0.0);
-    return shape / (1.0 + 0.28 * shape); // soft limit keeps pointed tips
+    return shape / (1.0 + 0.24 * shape); // soft limit keeps pointed tips
 }
 float earRadius(float phi, float R, float layer) {
     float gain = mix(1.0, 0.70, layer) * uEarLevel;
-    return R * (1.0 + 0.62 * gain * earProfile(phi, layer));
+    return R * (1.0 + 0.66 * gain * earProfile(phi, layer));
 }
-// Distance (constant width) from p to the polar curve r = f(phi).
+// Signed distance (constant width) from p to the polar curve r = f(phi).
 float earDistance(vec2 p, float R, float layer) {
     float r = length(p);
     float phi = abs(atan(p.x, p.y));
@@ -109,21 +123,15 @@ float earDistance(vec2 p, float R, float layer) {
     float slope = (earRadius(min(phi + e, PI), R, layer) - earRadius(max(phi - e, 0.0), R, layer)) / (2.0 * e);
     return (r - rc) / sqrt(1.0 + pow(slope / max(r, 1e-3), 2.0));
 }
-// Avee bars outlined by EdgeEffect: a filled ribbon with two bright edges.
+// Avee bars outlined by EdgeEffect: a filled ribbon with two crisp edges.
 float earRibbon(vec2 p, float R, float layer, float halfWidth, float edge) {
-    float d = earDistance(p, R, layer) + halfWidth; // ribbon grows outwards
+    float d = earDistance(p, R, layer) + halfWidth;
     float inside = 1.0 - smoothstep(halfWidth - edge, halfWidth + edge, abs(d));
     float rim = exp(-pow((abs(d) - halfWidth) / edge, 2.0));
-    return inside * 0.38 + rim;
+    return inside * 0.40 + rim;
 }
 float earStroke(vec2 p, float R, float layer, float width) {
-    float r = length(p);
-    float phi = abs(atan(p.x, p.y));
-    float e = 0.012;
-    float rc = earRadius(phi, R, layer);
-    float slope = (earRadius(min(phi + e, PI), R, layer) - earRadius(max(phi - e, 0.0), R, layer)) / (2.0 * e);
-    float d = abs(r - rc) / sqrt(1.0 + pow(slope / max(r, 1e-3), 2.0));
-    float z = d / width;
+    float z = earDistance(p, R, layer) / width;
     return exp(-z * z);
 }
 // 2:1 logo canvas centred in the disc.
@@ -138,73 +146,99 @@ void main() {
     vec2 screen = (vUv - 0.5) * 2.0;
     screen.x *= aspect;
     float t = uTime;
-    // Kick punch: the whole picture breathes inwards then settles.
-    float kickEnv = uKickAge >= 0.0 ? exp(-uKickAge * 7.0) * uKick : 0.0;
-    vec2 world = screen / (1.0 + 0.035 * kickEnv);
+
+    // ---------- Audio features ----------
+    gEnergy = clamp((band(0.07) + band(0.12) + band(0.17) + band(0.22) + band(0.28)) * 0.23
+                    + 0.35 * uBass, 0.0, 1.0);
+    float age = uKickAge;
+    gKick = age >= 0.0 ? exp(-age * 6.5) * uKick : 0.0;
+    float impact = uImpact;
+    // Every kick has its own direction: seeded by the kick's media time.
+    float kickSeed = age >= 0.0 ? floor((uMediaSec - age) * 50.0) : 0.0;
+    vec2 kickDir = normalize(vec2(hash21(vec2(kickSeed, 3.0)) - 0.5,
+                                  hash21(vec2(kickSeed, 7.0)) - 0.5) + 1e-4);
+
+    // ---------- Camera: random drift + phonk punch ----------
+    vec2 drift = vec2(fbm(vec2(t * 0.17, 1.3)) - 0.5, fbm(vec2(4.1, t * 0.15)) - 0.5) * 0.10 * uMotion;
+    float sway = (fbm(vec2(t * 0.11, 8.0)) - 0.5) * 0.10 * uMotion;
+    float shakeOsc = age >= 0.0 ? cos(age * 55.0) * exp(-age * 9.0) : 0.0;
+    vec2 shake = kickDir * shakeOsc * 0.055 * impact * uKick;
+    float punch = 1.0 + 0.11 * gKick * impact;
+    vec2 world = rot2(sway + shakeOsc * 0.035 * impact * uKick) * (screen - drift - shake) / punch;
+    // Strong kicks tear a few horizontal slices for a frame or two.
+    float sliceRow = floor(world.y * 9.0);
+    float tear = step(0.55, gKick * impact) * step(0.82, hash21(vec2(sliceRow, kickSeed)));
+    world.x += tear * (hash21(vec2(sliceRow + 5.0, kickSeed)) - 0.5) * 0.16;
 
     // ---------- Background (grayscale) ----------
     float bg;
     if (uHasBg > 0.5) {
-        vec2 uv = vUv;
         vec2 size = vec2(textureSize(uBg, 0));
         float imgAspect = size.x / max(size.y, 1.0);
         vec2 cover = aspect > imgAspect ? vec2(1.0, imgAspect / aspect) : vec2(aspect / imgAspect, 1.0);
-        uv = (uv - 0.5) * cover / (1.0 + 0.02 * kickEnv) + 0.5;
+        // Parallax: the photo moves less than the foreground.
+        vec2 uv = (world / vec2(aspect, 1.0) * 0.46) * cover + 0.5;
         uv.y = 1.0 - uv.y;
         bg = luma(textureLod(uBg, uv, 2.5).rgb);
     } else {
         bg = fbm(world * 1.6 + vec2(0.0, t * 0.03)) * 0.55;
     }
-    float g = bg * 0.70;
+    float g = bg * 0.70 * (0.85 + 0.30 * gEnergy);
 
-    // ---------- Smoke: masks revealing a brighter copy of the background ----------
-    // Stretched along a drifting axis so the masks read as liquid streaks.
-    vec2 sp = world * vec2(1.4, 2.6) + vec2(t * 0.16, -t * 0.07);
-    vec2 warp = vec2(fbm(sp * 0.7 + vec2(3.1, t * 0.08)), fbm(sp * 0.7 + vec2(8.7, -t * 0.06)));
-    float cloud = fbm(sp * 1.3 + warp * 2.2);
-    float blob = smoothstep(0.60, 0.74, cloud) * (0.80 + 0.45 * uBass);
-    float rim = smoothstep(0.56, 0.64, cloud) - smoothstep(0.64, 0.74, cloud);
-    g += uSmokeLevel * (blob * (0.58 + bg * 0.35) + rim * 0.12);
+    // ---------- Smoke: firm liquid masks that breathe with the music ----------
+    vec2 sp = world * vec2(1.3, 2.2) + vec2(t * 0.14, -t * 0.06);
+    vec2 warp = vec2(fbm(sp * 0.6 + vec2(3.1, t * 0.05)), fbm(sp * 0.6 + vec2(8.7, -t * 0.04)));
+    float cloud = fbm(sp * 1.1 + warp * 1.1);
+    float lift = 0.025 * gEnergy + 0.03 * gKick * impact;
+    float blob = smoothstep(0.655 - lift, 0.69 - lift, cloud);
+    float rim = smoothstep(0.62 - lift, 0.655 - lift, cloud) - blob;
+    g += uSmokeLevel * (blob * (0.42 + bg * 0.30 + 0.40 * gEnergy) + max(rim, 0.0) * 0.14);
 
-    // ---------- Diagonal rain ----------
+    // ---------- Diagonal rain (faster on kicks) ----------
     float rain = 0.0;
     vec2 dir = normalize(vec2(-0.45, -1.0));
-    mat2 rot = mat2(dir.y, -dir.x, dir.x, dir.y);
+    mat2 rrot = mat2(dir.y, -dir.x, dir.x, dir.y);
     for (int i = 0; i < 3; i++) {
         float fi = float(i);
         float density = 9.0 + fi * 7.0;
-        vec2 q = rot * world * density;
-        q.y += t * (6.0 + fi * 3.0);
+        vec2 q = rrot * world * density;
+        q.y += t * (6.0 + fi * 3.0) + gKick * 2.0;
         vec2 cell = floor(vec2(q.x, q.y / 6.0));
-        float rnd = hash21(cell + fi * 13.7);
+        float rnd = hash21(cell + fi * 13.0);
         vec2 f = vec2(fract(q.x), fract(q.y / 6.0));
         float lane = 1.0 - smoothstep(0.0, 0.06 + 0.03 * fi, abs(f.x - (0.2 + 0.6 * rnd)));
-        float len = 0.18 + 0.25 * hash21(cell + 4.1);
+        float len = 0.18 + 0.25 * hash21(cell + 4.0);
         float streak = smoothstep(0.0, 0.05, f.y) * (1.0 - smoothstep(len - 0.05, len, f.y));
         rain += lane * streak * step(0.70, rnd) * (0.60 - fi * 0.15);
     }
-    g += uRainLevel * rain * (0.55 + 0.35 * uBass);
+    g += uRainLevel * rain * (0.50 + 0.50 * gEnergy);
 
     // ---------- Ears around the disc ----------
     vec2 p = world - vec2(uOffset.x * aspect, uOffset.y);
-    float R = 0.27 * uScale;
+    float R = 0.27 * uScale * (1.0 + 0.04 * gKick * impact);
     float r = length(p);
-    float w = 0.0045 * uScale + 0.0015 * kickEnv;
-    float hwRib = 0.018 * uScale * (1.0 + 0.25 * kickEnv);
+    float w = 0.0045 * uScale + 0.002 * gKick;
+    float hwRib = 0.018 * uScale * (1.0 + 0.35 * gKick * impact);
     float ears = earRibbon(p, R, 0.0, hwRib, w) * 1.0
                + earRibbon(p, R, 0.50, hwRib * 0.75, w * 0.85) * 0.70
                + earStroke(p, R, 0.90, w * 0.75) * 0.45;
-    float glow = earStroke(p, R, 0.0, w * 5.0) * 0.12;
+    float glow = earStroke(p, R, 0.0, w * 5.0) * (0.12 + 0.18 * gKick);
     float earLight = (ears * 0.62 + glow) * uSpectrumOpacity;
-    // Inside the outer ear the background darkens, like the masked bars.
     float outer = earRadius(abs(atan(p.x, p.y)), R, 0.0);
     g *= mix(1.0, 0.55, smoothstep(outer + 0.01, outer - 0.01, r) * uSpectrumOpacity);
-    g += earLight * (1.0 + 0.45 * kickEnv);
+    g += earLight * (1.0 + 0.6 * gKick);
+
+    // Shockwave ring leaving the disc on each kick.
+    if (age >= 0.0 && age < 0.6) {
+        float wave = R * (1.05 + age * 2.6);
+        float ring = exp(-pow((r - wave) / (0.006 + age * 0.02), 2.0));
+        g += ring * (1.0 - age / 0.6) * 0.55 * uKick * impact;
+    }
 
     // ---------- Black disc + logo ----------
     float disc = smoothstep(R + 0.004, R - 0.004, r);
     g = mix(g, 0.0, disc);
-    g += exp(-pow((r - R) / (0.004 * uScale), 2.0)) * 0.45 * uSpectrumOpacity;
+    g += exp(-pow((r - R) / (0.004 * uScale), 2.0)) * (0.45 + 0.4 * gKick) * uSpectrumOpacity;
 
     float period = max(uLogoPeriod, 1.0);
     float cycle = mod(uMediaSec, period * 2.0);
@@ -217,23 +251,24 @@ void main() {
     float reveal = smoothstep(front - 0.04, front + 0.04, diag);
     float slice = step(0.5, fract(p.y / (R * 0.18))) * 2.0 - 1.0;
     vec2 jitter = vec2(slice * 0.035 * R * (1.0 - trans) * step(trans, 0.999), 0.0);
-    float hw = R * 1.75 * uLogoScale * (1.0 + 0.05 * kickEnv);
-    vec4 aTex = logoSample(uLogoA, p + jitter, hw) * uHasLogoA;
-    vec4 bTex = logoSample(uLogoB, p + jitter, hw) * uHasLogoB;
+    float logoPunch = 1.0 + 0.07 * gKick * impact;
+    vec4 aTex = logoSample(uLogoA, p + jitter, R * 1.75 * uLogoScale * logoPunch) * uHasLogoA;
+    vec4 bTex = logoSample(uLogoB, p + jitter, R * 1.75 * uLogoScaleB * logoPunch) * uHasLogoB;
     vec4 cur = mix(aTex, bTex, useB);
     vec4 prev = mix(bTex, aTex, useB);
     if (uHasLogoA < 0.5) { cur = bTex; prev = bTex; }
     if (uHasLogoB < 0.5) { cur = aTex; prev = aTex; }
     vec4 logo = mix(cur, prev, reveal * (1.0 - step(0.999, trans)));
     float logoLum = max(luma(logo.rgb), 0.35) * logo.a;
-    g = mix(g, 0.62 + 0.38 * logoLum, logo.a * disc);
+    g = mix(g, 0.62 + 0.38 * logoLum + 0.25 * gKick, logo.a * disc);
 
-    // ---------- Vignette ----------
+    // ---------- Kick flash + vignette ----------
+    g += gKick * impact * 0.10;
     float v = length(screen / vec2(aspect, 1.0) * vec2(0.9, 0.75));
-    g *= 1.0 - smoothstep(0.60, 1.30, v) * 0.75;
+    g *= 1.0 - smoothstep(0.60, 1.30, v) * (0.75 - 0.25 * gKick);
 
     // ---------- Gradient grade: dark -> uColor2, mid -> uColor1, light -> uColor0 ----------
-    g = clamp(g, 0.0, 1.4);
+    g = clamp(g, 0.0, 1.5);
     vec3 col = mix(vec3(0.0), uColor2, clamp(g * 2.2, 0.0, 1.0));
     col = mix(col, uColor1, smoothstep(0.30, 0.70, g));
     col = mix(col, uColor0, smoothstep(0.95, 1.35, g));

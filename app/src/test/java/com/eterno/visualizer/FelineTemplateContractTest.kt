@@ -29,6 +29,18 @@ class FelineTemplateContractTest {
         assertEquals(StudioScene.FELINE, restored.scene)
     }
 
+    @Test fun logoSizesImpactAndMotionArePersisted() {
+        val source = StudioPreset.FELINE.curatedFor(VisualizerSettings()).copy(
+            crimson = CrimsonControls(logoScale = .7f, secondLogoScale = 1.4f,
+                kickRippleLevel = 1.8f, motionLevel = .3f))
+        val restored = VisualizerProjectStore.deserialize(VisualizerProjectStore.serialize(source))
+        assertEquals(.7f, restored.crimson.logoScale, 1e-4f)
+        assertEquals(1.4f, restored.crimson.secondLogoScale, 1e-4f)
+        assertEquals(1.8f, restored.crimson.kickRippleLevel, 1e-4f)
+        assertEquals(.3f, restored.crimson.motionLevel, 1e-4f)
+        assertEquals(1.7f, CrimsonControls(secondLogoScale = 9f).sanitized().secondLogoScale, 0f)
+    }
+
     @Test fun projectsSavedWithRemovedTemplatesOpenInFeline() {
         val json = org.json.JSONObject(VisualizerProjectStore.serialize(
             VisualizerSettings(centerText = "Antigo", scene = StudioScene.AURORA_DREAM)))
@@ -43,7 +55,7 @@ class FelineTemplateContractTest {
         val names = listOf("uBands", "uBg", "uLogoA", "uLogoB", "uHasBg", "uHasLogoA",
             "uHasLogoB", "uAspect", "uOffset", "uScale", "uTime", "uMediaSec", "uLogoPeriod",
             "uBass", "uKick", "uKickAge", "uEarLevel", "uRainLevel", "uSmokeLevel",
-            "uLogoScale", "uLayerOpacity", "uSpectrumOpacity", "uColor0", "uColor1", "uColor2")
+            "uLogoScale", "uLogoScaleB", "uImpact", "uMotion", "uLayerOpacity", "uSpectrumOpacity", "uColor0", "uColor1", "uColor2")
         for (name in names) assertTrue(name, Regex("uniform \\w+ $name;")
             .containsMatchIn(FelineAveeShader.FRAGMENT))
         assertTrue(FelineAveeShader.FRAGMENT.startsWith("#version 300 es"))

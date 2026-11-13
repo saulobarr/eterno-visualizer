@@ -178,6 +178,8 @@ internal object VisualizerProjectStore {
                 put("atmosphereLevel", s.crimson.atmosphereLevel.toDouble())
                 put("logoScale", s.crimson.logoScale.toDouble())
                 put("kickRippleLevel", s.crimson.kickRippleLevel.toDouble())
+                put("secondLogoScale", s.crimson.secondLogoScale.toDouble())
+                put("motionLevel", s.crimson.motionLevel.toDouble())
             })
             put("exportSize", s.exportSize.name)
             put("exportFps", s.exportFps)
@@ -324,7 +326,9 @@ internal object VisualizerProjectStore {
                         particleLevel = param("particleLevel", defaults.particleLevel),
                         atmosphereLevel = param("atmosphereLevel", defaults.atmosphereLevel),
                         logoScale = param("logoScale", defaults.logoScale),
-                        kickRippleLevel = param("kickRippleLevel", defaults.kickRippleLevel)
+                        kickRippleLevel = param("kickRippleLevel", defaults.kickRippleLevel),
+                        secondLogoScale = param("secondLogoScale", defaults.secondLogoScale),
+                        motionLevel = param("motionLevel", defaults.motionLevel)
                     ).sanitized()
                 } ?: CrimsonControls(),
                 exportSize = runCatching { enumValueOf<ExportSize>(json.optString("exportSize")) }

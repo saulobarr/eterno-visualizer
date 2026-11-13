@@ -404,6 +404,8 @@ internal class EternoGpuRenderer(
         for (key in s.composition.orderedVisualKeys()) {
             if (nativeViz && (key == "SPECTRUM" ||
                     key == "PARTICLES" || key == "TITLE")) continue
+            // Feline's ears/rain replace the generic spectrum bars and particles.
+            if (feline && (key == "SPECTRUM" || key == "PARTICLES")) continue
             when (key) {
                 "SPECTRUM" -> drawGeometry(s, renderSpectrum = true, renderParticles = false)
                 "PARTICLES" -> drawGeometry(s, renderSpectrum = false, renderParticles = true)
@@ -483,7 +485,11 @@ internal class EternoGpuRenderer(
             uniform1i(compositeProgram, "uScene", 0)
             uniform1i(compositeProgram, "uBloom", 1)
             uniform1f(compositeProgram, "uBloomStrength", if (b != null) s.glowStrength * 0.9f else 0f)
-            uniform1f(compositeProgram, "uChromatic", s.chromaticStrength)
+            // Feline: RGB split bursts on each kick (phonk edit look).
+            val felineSplit = if (feline && engine.kickAgeMs >= 0f)
+                kotlin.math.exp(-engine.kickAgeMs * .006f) * engine.kickConfidence *
+                    s.crimson.sanitized().kickRippleLevel * .45f else 0f
+            uniform1f(compositeProgram, "uChromatic", s.chromaticStrength + felineSplit)
             uniform1f(compositeProgram, "uVignette", s.vignetteStrength)
             val cameraLayer = s.composition.layer(LayerId.CAMERA).at(mediaTimeMs)
             val cameraRoute = CompositionAudio.sample(cameraLayer, engine.bass, engine.beat,
@@ -751,6 +757,9 @@ internal class EternoGpuRenderer(
                 particles.opacity else 0f)
         uniform1f(p, "uSmokeLevel", controls.atmosphereLevel)
         uniform1f(p, "uLogoScale", controls.logoScale * title.scale)
+        uniform1f(p, "uLogoScaleB", controls.secondLogoScale * title.scale)
+        uniform1f(p, "uImpact", controls.kickRippleLevel * s.beatSyncImpact)
+        uniform1f(p, "uMotion", controls.motionLevel)
         uniform1f(p, "uLayerOpacity", background.opacity)
         uniform1f(p, "uSpectrumOpacity", if (spectrum.visible) spectrum.opacity else 0f)
         uniform3f(p, "uColor0", palette.top.red, palette.top.green, palette.top.blue)

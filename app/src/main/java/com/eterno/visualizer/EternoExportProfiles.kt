@@ -18,7 +18,11 @@ enum class ExportCodec(
     HEVC("H.265 · HEVC", "video/hevc"),
     AV1("AV1 · aparelhos compatíveis", "video/av01", minMuxerApi = 34),
     VP9("VP9 · WebM sem áudio", "video/x-vnd.on2.vp9",
-        container = "webm", supportsAac = false);
+        container = "webm", supportsAac = false),
+    /** Legacy MP4 video. Device encoders are usually limited to small frames
+     *  (often 176×144 or 352×288); the dialog shows the real limit. */
+    MPEG4("MPEG-4 Part 2 · legado", "video/mp4v-es"),
+    H263("H.263 · legado", "video/3gpp");
 
     val extension: String get() = ".$container"
     fun allowedOnAndroid(sdk: Int, audio: Boolean): Boolean =

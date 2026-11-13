@@ -24,4 +24,13 @@ class ExtendedExportCodecSupportTest {
             assertEquals(fps,options.fps)
         }
     }
+    @Test fun legacyH263AndMpeg4UseMp4WithAac() {
+        assertEquals("video/3gpp",ExportCodec.H263.mime)
+        assertEquals("video/mp4v-es",ExportCodec.MPEG4.mime)
+        for(codec in listOf(ExportCodec.H263,ExportCodec.MPEG4)) {
+            assertEquals(".mp4",codec.extension)
+            assertTrue(codec.supportsAac)
+            assertTrue(codec.allowedOnAndroid(26,true))
+        }
+    }
 }

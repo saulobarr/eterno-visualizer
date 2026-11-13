@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.net.Uri
 import android.os.Build
 import android.os.IBinder
@@ -42,6 +43,7 @@ internal object EternoExportRequestCodec {
         value.customHeight?.let { put("height",it) }
         value.rateMode?.let { put("rateMode",it.name) }
         put("gop",value.gopSeconds)
+        value.encoderName?.let { put("encoder",it) }
     }.toString()
 
     fun decode(text:String):EternoExportOptions {
@@ -62,7 +64,8 @@ internal object EternoExportRequestCodec {
             customHeight=if(json.has("height"))json.getInt("height") else null,
             rateMode=json.optString("rateMode","").takeIf { it.isNotBlank() }
                 ?.let { ExportRateMode.valueOf(it) },
-            gopSeconds=json.optInt("gop",1)
+            gopSeconds=json.optInt("gop",1),
+            encoderName=json.optString("encoder","").takeIf { it.isNotBlank() }?.take(80)
         )
     }
 }
@@ -98,8 +101,27 @@ class EternoExportForegroundService:Service() {
             if(job?.isActive!=true)stopSelf(startId)
             return START_NOT_STICKY
         }
-        // Android 15 requires mediaProcessing type; the manifest declares it.
-        startForeground(NOTIFICATION_ID,notification(0,"Preparando exportação…"))
+        // mediaProcessing only exists on Android 15 (API 35). On Android 14 an
+        // unknown type makes startForeground() throw and the export never starts,
+        // so API 29-34 uses dataSync, which every Android 10+ device understands.
+        val started=runCatching {
+            val note=notification(0,"Preparando exportação…")
+            when {
+                Build.VERSION.SDK_INT>=35 -> startForeground(NOTIFICATION_ID,note,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING)
+                Build.VERSION.SDK_INT>=29 -> startForeground(NOTIFICATION_ID,note,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+                else -> startForeground(NOTIFICATION_ID,note)
+            }
+        }
+        started.exceptionOrNull()?.let { error ->
+            Log.e("EternoExportService","startForeground falhou",error)
+            EternoExportMonitor.status.value=EternoExportStatus(message=
+                "Exportação não iniciou: o Android recusou o serviço em primeiro plano (" +
+                (error.message ?: error.javaClass.simpleName)+")")
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         job=scope.launch {
             val monitor=EternoExportMonitor.status
             try {

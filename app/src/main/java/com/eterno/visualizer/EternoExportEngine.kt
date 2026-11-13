@@ -30,7 +30,9 @@ internal data class EternoExportOptions(
     val customWidth: Int? = null,
     val customHeight: Int? = null,
     val rateMode: ExportRateMode? = null,
-    val gopSeconds: Int = 1
+    val gopSeconds: Int = 1,
+    /** Exact MediaCodec name chosen by the creator, or null for automatic. */
+    val encoderName: String? = null
 ) {
     init {
         require(fps in listOf(24,25,30,48,50,60))
@@ -81,49 +83,82 @@ internal object EternoExportEngine {
         currentCoroutineContext().ensureActive()
         onProgress(8)
 
-        // Do not silently downscale, change FPS, or replace codec: the creator
-        // must know when a requested profile is not supported by this device.
-        val chosenEncoder = EternoEncoderSupport.find(
+        // Never silently downscale or change FPS/codec. Bitrate is limited to
+        // what the encoder declares, and if one encoder refuses the profile the
+        // next encoder of the SAME codec is tried (e.g. c2.mtk → OMX.MTK →
+        // c2.android → OMX.google).
+        val candidates = EternoEncoderSupport.candidates(
             options.codec, plan.outputWidth, plan.outputHeight,
-            options.fps, options.bitrateMbps)
-            ?: throw IllegalArgumentException(
-                "Este aparelho não suporta ${options.codec.label} em " +
-                "${plan.outputWidth}×${plan.outputHeight} / ${options.fps} FPS " +
-                "com ${options.bitrateMbps} Mbps. Escolha outra opção de exportação.")
-        val format = MediaFormat.createVideoFormat(options.codec.mime,
-            plan.outputWidth, plan.outputHeight).apply {
+            options.fps, options.encoderName)
+        fun discardDestination() =
+            runCatching { context.contentResolver.delete(destination, null, null) }
+        if (candidates.isEmpty()) throw IllegalArgumentException(
+            "Nenhum codificador ${options.codec.label} deste aparelho aceita " +
+            "${plan.outputWidth}×${plan.outputHeight} / ${options.fps} FPS. " +
+            "Escolha outro tamanho ou codec.").also { discardDestination() }
+        fun formatFor(info: MediaCodecInfo): MediaFormat =
+            MediaFormat.createVideoFormat(options.codec.mime,
+                plan.outputWidth, plan.outputHeight).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
-            setInteger(MediaFormat.KEY_BIT_RATE, options.bitrateMbps * 1_000_000)
+            setInteger(MediaFormat.KEY_BIT_RATE, EternoEncoderSupport.clampBitrate(
+                info, options.codec, options.bitrateMbps * 1_000_000))
             setInteger(MediaFormat.KEY_FRAME_RATE, options.fps)
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, options.gopSeconds)
-            val caps = chosenEncoder.getCapabilitiesForType(options.codec.mime)
-            val mode=options.rateMode
-            if(mode!=null) {
-                require(caps.encoderCapabilities.isBitrateModeSupported(mode.androidCode)) {
-                    "Modo de bitrate não suportado pelo codificador"
-                }
-                setInteger(MediaFormat.KEY_BITRATE_MODE,mode.androidCode)
-            } else if(caps.encoderCapabilities.isBitrateModeSupported(
-                    MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR)) {
+            val encoderCaps = runCatching {
+                info.getCapabilitiesForType(options.codec.mime).encoderCapabilities
+            }.getOrNull()
+            val mode = options.rateMode
+            if (mode != null && encoderCaps?.isBitrateModeSupported(mode.androidCode) == true) {
+                setInteger(MediaFormat.KEY_BITRATE_MODE, mode.androidCode)
+            } else if (encoderCaps?.isBitrateModeSupported(
+                    MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR) == true) {
                 setInteger(MediaFormat.KEY_BITRATE_MODE,
                     MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR)
             }
         }
-        val encoder = MediaCodec.createByCodecName(chosenEncoder.name)
-        var codecStarted = false
-        var surface: Surface? = null
+        val refusals = mutableListOf<String>()
+        var opened: Triple<MediaCodec, Surface, MediaCodecInfo>? = null
+        for (info in candidates) {
+            currentCoroutineContext().ensureActive()
+            var trial: MediaCodec? = null
+            var trialSurface: Surface? = null
+            try {
+                trial = MediaCodec.createByCodecName(info.name)
+                trial.configure(formatFor(info), null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                trialSurface = trial.createInputSurface()
+                trial.start()
+                opened = Triple(trial, trialSurface, info)
+                break
+            } catch (error: Exception) {
+                android.util.Log.w("EternoExport", "Encoder ${info.name} recusou", error)
+                refusals += info.name
+                runCatching { trialSurface?.release() }
+                runCatching { trial?.release() }
+            }
+        }
+        if (opened == null) discardDestination()
+        val (encoder, encoderSurface, usedEncoder) = opened ?: throw IllegalArgumentException(
+            "Os codificadores ${refusals.joinToString()} recusaram " +
+            "${options.codec.label} em ${plan.outputWidth}×${plan.outputHeight} / " +
+            "${options.fps} FPS. Escolha outro tamanho, FPS ou codec.")
+        android.util.Log.i("EternoExport", "Exportando com ${usedEncoder.name}")
+        val codecStarted = true
+        var surface: Surface? = encoderSurface
         var egl: EternoEncoderEgl? = null
         var muxer: MediaMuxer? = null
         var startedMuxer = false
         var success = false
         var validationFailure: Exception? = null
-        val parcel = context.contentResolver.openFileDescriptor(destination, "rw")
-            ?: error("Não foi possível abrir o arquivo de destino")
+        val parcel = runCatching {
+            context.contentResolver.openFileDescriptor(destination, "rw")
+                ?: error("Não foi possível abrir o arquivo de destino")
+        }.getOrElse { error ->
+            runCatching { encoder.stop() }
+            runCatching { encoderSurface.release() }
+            runCatching { encoder.release() }
+            throw error
+        }
         try {
-            encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-            surface = encoder.createInputSurface()
-            encoder.start()
-            codecStarted = true
             egl = EternoEncoderEgl(requireNotNull(surface))
             egl.makeCurrent()
             muxer = MediaMuxer(parcel.fileDescriptor,

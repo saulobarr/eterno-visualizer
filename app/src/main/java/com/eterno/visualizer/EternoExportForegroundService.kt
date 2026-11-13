@@ -40,6 +40,8 @@ internal object EternoExportRequestCodec {
         put("codec",value.codec.name)
         value.customWidth?.let { put("width",it) }
         value.customHeight?.let { put("height",it) }
+        value.rateMode?.let { put("rateMode",it.name) }
+        put("gop",value.gopSeconds)
     }.toString()
 
     fun decode(text:String):EternoExportOptions {
@@ -57,7 +59,10 @@ internal object EternoExportRequestCodec {
             fileName=json.optString("filename","Eterno_Studio.mp4").take(120),
             codec=codec,
             customWidth=if(json.has("width"))json.getInt("width") else null,
-            customHeight=if(json.has("height"))json.getInt("height") else null
+            customHeight=if(json.has("height"))json.getInt("height") else null,
+            rateMode=json.optString("rateMode","").takeIf { it.isNotBlank() }
+                ?.let { ExportRateMode.valueOf(it) },
+            gopSeconds=json.optInt("gop",1)
         )
     }
 }

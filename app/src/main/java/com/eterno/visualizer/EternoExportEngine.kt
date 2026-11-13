@@ -28,11 +28,14 @@ internal data class EternoExportOptions(
     val fileName: String = "Eterno_Studio.mp4",
     val codec: ExportCodec = ExportCodec.AVC,
     val customWidth: Int? = null,
-    val customHeight: Int? = null
+    val customHeight: Int? = null,
+    val rateMode: ExportRateMode? = null,
+    val gopSeconds: Int = 1
 ) {
     init {
         require(fps in listOf(24,25,30,48,50,60))
         require(bitrateMbps in 2..90)
+        require(gopSeconds in 1..10)
         require(!exportAudio || codec.supportsAac) {
             "Este contêiner não aceita a faixa AAC"
         }
@@ -91,9 +94,15 @@ internal object EternoExportEngine {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
             setInteger(MediaFormat.KEY_BIT_RATE, options.bitrateMbps * 1_000_000)
             setInteger(MediaFormat.KEY_FRAME_RATE, options.fps)
-            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, options.gopSeconds)
             val caps = chosenEncoder.getCapabilitiesForType(options.codec.mime)
-            if (caps.encoderCapabilities.isBitrateModeSupported(
+            val mode=options.rateMode
+            if(mode!=null) {
+                require(caps.encoderCapabilities.isBitrateModeSupported(mode.androidCode)) {
+                    "Modo de bitrate não suportado pelo codificador"
+                }
+                setInteger(MediaFormat.KEY_BITRATE_MODE,mode.androidCode)
+            } else if(caps.encoderCapabilities.isBitrateModeSupported(
                     MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR)) {
                 setInteger(MediaFormat.KEY_BITRATE_MODE,
                     MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR)

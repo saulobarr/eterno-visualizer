@@ -51,6 +51,8 @@ internal fun EternoExportDialog(
     var quality by remember { mutableStateOf(ExportQuality.HIGH) }
     var manualBitrate by remember { mutableStateOf<Int?>(null) }
     var audio by remember { mutableStateOf(true) }
+    var rateMode by remember { mutableStateOf<ExportRateMode?>(null) }
+    var gopSeconds by remember { mutableIntStateOf(1) }
     var customResolution by remember { mutableStateOf(false) }
     var customWidthText by remember { mutableStateOf(settings.exportSize.width.toString()) }
     var customHeightText by remember { mutableStateOf(settings.exportSize.height.toString()) }
@@ -63,7 +65,9 @@ internal fun EternoExportDialog(
     val bitrate = manualBitrate ?: EternoBitratePlanner.recommend(
         outputWidth,outputHeight,fps,quality,codec)
     val encoderSupported = remember(outputWidth,outputHeight,fps,codec,bitrate,dimensionProblem,audio) {
-        dimensionProblem == null && EternoEncoderSupport.find(
+        dimensionProblem == null && (rateMode==null || rateMode in
+            EternoEncoderSupport.supportedRateModes(codec,outputWidth,outputHeight,fps)) &&
+            EternoEncoderSupport.find(
             codec, outputWidth, outputHeight, fps, bitrate) != null &&
             codec.allowedOnAndroid(android.os.Build.VERSION.SDK_INT,audio)
     }
@@ -260,6 +264,26 @@ internal fun EternoExportDialog(
                         }
                     }
                     if (advanced) {
+                        Text("MODO DE BITRATE",fontSize=11.sp,color=ExportAccent)
+                        val modes=remember(codec,outputWidth,outputHeight,fps) {
+                            EternoEncoderSupport.supportedRateModes(codec,outputWidth,outputHeight,fps)
+                        }
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                            EternoOptionChip("Auto",rateMode==null,!status.running) { rateMode=null }
+                            ExportRateMode.values().forEach { mode ->
+                                EternoOptionChip(mode.label,rateMode==mode,
+                                    !status.running && mode in modes) { rateMode=mode }
+                            }
+                        }
+                        Text("QUADRO-CHAVE A CADA",fontSize=11.sp,color=ExportAccent)
+                        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                            listOf(1,2,5).forEach { gop ->
+                                EternoOptionChip("$gop s",gopSeconds==gop,!status.running) {
+                                    gopSeconds=gop
+                                }
+                            }
+                        }
                         Text("BITRATE DO VÍDEO", fontSize = 11.sp, color = ExportAccent)
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -302,7 +326,7 @@ internal fun EternoExportDialog(
                         val clipEndMs = minOf(requireNotNull(endSec) * 1000L, startMs + 5_000L)
                         onExport(EternoExportOptions(size, fps, bitrate, audio, audioKbps,
                             startMs, clipEndMs, "Eterno_Preview_5s" + codec.extension, codec,
-                            customWidth, customHeight))
+                            customWidth, customHeight,rateMode,gopSeconds))
                     }, modifier = Modifier.fillMaxWidth()) {
                         Text("↗  Exportar prévia rápida (até 5s)", color = ExportAccent, fontSize = 12.sp)
                     }
@@ -316,7 +340,7 @@ internal fun EternoExportDialog(
                         onClick = {
                             onExport(EternoExportOptions(size, fps, bitrate, audio, audioKbps,
                                 requireNotNull(startSec) * 1000L, requireNotNull(endSec) * 1000L,
-                                outputName, codec, customWidth, customHeight))
+                                outputName, codec, customWidth, customHeight,rateMode,gopSeconds))
                         },
                         enabled = validRange && beatSyncReady && encoderSupported &&
                             !status.running && !status.completed,

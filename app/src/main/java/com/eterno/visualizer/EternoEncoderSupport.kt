@@ -9,6 +9,14 @@ import android.os.Build
  * Android devices vary widely: UI presets do not imply codec support.
  */
 internal object EternoEncoderSupport {
+    fun supportedRateModes(codec:ExportCodec,width:Int,height:Int,fps:Int):List<ExportRateMode> {
+        val info=find(codec,width,height,fps) ?: return emptyList()
+        val caps=runCatching {
+            info.getCapabilitiesForType(codec.mime).encoderCapabilities
+        }.getOrNull() ?: return emptyList()
+        return ExportRateMode.values().filter { caps.isBitrateModeSupported(it.androidCode) }
+    }
+
     fun find(codec: ExportCodec, size: ExportSize, fps: Int,
              bitrateMbps: Int? = null): MediaCodecInfo? =
         find(codec, size.width, size.height, fps, bitrateMbps)

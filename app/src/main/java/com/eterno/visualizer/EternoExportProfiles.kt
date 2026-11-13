@@ -25,6 +25,10 @@ enum class ExportCodec(
         sdk >= minMuxerApi && (!audio || supportsAac)
 }
 
+enum class ExportRateMode(val label:String,val androidCode:Int) {
+    CQ("Qualidade constante",0), VBR("Bitrate variável",1), CBR("Bitrate constante",2)
+}
+
 internal object EternoBitratePlanner {
     /**
      * AVC reference rates: 1080p/30 ~12 Mbps; 2K/30 ~21 Mbps; UHD/30 ~48.

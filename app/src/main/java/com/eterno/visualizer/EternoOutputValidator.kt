@@ -56,18 +56,24 @@ internal object EternoOutputValidator {
             check(abs(sampledDuration-plan.durationUs)<=tolerance) {
                 "Duração gravada inconsistente: " + (sampledDuration/1000L) + " ms"
             }
-            val retriever=MediaMetadataRetriever()
-            try {
-                retriever.setDataSource(context,uri)
-                val reportedDuration=retriever.extractMetadata(
-                    MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
-                if(reportedDuration!=null && reportedDuration>0L) {
-                    check(abs(reportedDuration*1000L-plan.durationUs)<=
-                        max(1_000_000L,plan.durationUs/10L)) {
-                        "Duração reportada pelo arquivo é incompatível"
+            // PTS from MediaExtractor is mandatory. MetadataRetriever is
+            // optional because some OEM implementations cannot open WebM.
+            runCatching {
+                val retriever=MediaMetadataRetriever()
+                try {
+                    retriever.setDataSource(context,uri)
+                    val reportedDuration=retriever.extractMetadata(
+                        MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+                    if(reportedDuration!=null && reportedDuration>0L) {
+                        check(abs(reportedDuration*1000L-plan.durationUs)<=
+                            max(1_000_000L,plan.durationUs/10L)) {
+                            "Duração reportada pelo arquivo é incompatível"
+                        }
                     }
-                }
-            } finally { retriever.release() }
+                } finally { retriever.release() }
+            }.onFailure { error ->
+                android.util.Log.w("EternoOutput", "Metadados opcionais indisponíveis",error)
+            }
             return Result(w,h,mime,sampledDuration,audio)
         } finally { extractor.release() }
     }

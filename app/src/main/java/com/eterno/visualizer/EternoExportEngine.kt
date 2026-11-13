@@ -77,6 +77,7 @@ internal object EternoExportEngine {
                 options.startMs * 1000L, options.endMs * 1000L,
                 options.audioBitrateKbps * 1000)
         } else null
+        try {
         currentCoroutineContext().ensureActive()
         onProgress(8)
 
@@ -153,10 +154,11 @@ internal object EternoExportEngine {
                 if (!startedMuxer || audio == null) return
                 while (audioCursor < audio.samples.size && audio.samples[audioCursor].ptsUs <= timeUs) {
                     val item = audio.samples[audioCursor++]
+                    val payload=audio.data(item)
                     val meta = MediaCodec.BufferInfo().apply {
-                        set(0, item.data.size, item.ptsUs, item.flags)
+                        set(0,item.size,item.ptsUs,item.flags)
                     }
-                    writer.writeSampleData(audioTrack, ByteBuffer.wrap(item.data), meta)
+                    writer.writeSampleData(audioTrack,payload,meta)
                 }
             }
             fun drainVideo(waitUs: Long): Boolean {
@@ -247,6 +249,9 @@ internal object EternoExportEngine {
         }
         validationFailure?.let { throw it }
         onProgress(100)
+        } finally {
+            audio?.close()
+        }
     }
 }
 

@@ -11,11 +11,25 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.io.File
+import java.io.Closeable
 import kotlin.math.min
 
-/** Encoded AAC samples kept only during export. No player reads and no GL access. */
-internal data class ExportAudioSample(val data: ByteArray, val ptsUs: Long, val flags: Int = 0)
-internal data class ExportAudioTrack(val format: MediaFormat, val samples: List<ExportAudioSample>)
+/** Only sample metadata lives in RAM; the encoded payload is spooled to disk. */
+internal class ExportAudioTrack(
+    val format:MediaFormat, val samples:List<ExportAudioSample>,
+    private val spoolFile:File
+):Closeable {
+    private var reader:ExportAudioSpoolReader?=null
+    fun data(sample:ExportAudioSample):ByteBuffer {
+        val current=reader ?: ExportAudioSpoolReader(spoolFile).also { reader=it }
+        return current.data(sample)
+    }
+    override fun close() {
+        runCatching { reader?.close() }
+        spoolFile.delete()
+    }
+}
 
 /**
  * Export audio to MP4. AAC source audio is copied without re-encoding; other supported
@@ -26,6 +40,8 @@ internal object ExportAudioTrackBuilder {
     suspend fun prepare(context: Context, uri: Uri, startUs: Long, endUs: Long,
                         bitrate: Int): ExportAudioTrack {
         val extractor = MediaExtractor()
+        val spool=ExportAudioSpool(
+            File.createTempFile("eterno-aac-",".spool",context.cacheDir))
         try {
             extractor.setDataSource(context, uri, null)
             val trackIndex = (0 until extractor.trackCount).firstOrNull { i ->
@@ -35,16 +51,19 @@ internal object ExportAudioTrackBuilder {
             val mime = format.getString(MediaFormat.KEY_MIME) ?: error("Formato de áudio desconhecido")
             extractor.selectTrack(trackIndex)
             if (mime == MediaFormat.MIMETYPE_AUDIO_AAC && startUs == 0L) {
-                return copyAac(extractor, format, endUs)
+                return copyAac(extractor, format, endUs,spool)
             }
-            return transcodeToAac(extractor, format, mime, startUs, endUs, bitrate)
+            return transcodeToAac(extractor, format, mime, startUs, endUs, bitrate,spool)
+        } catch(error:Throwable) {
+            spool.discard()
+            throw error
         } finally {
             extractor.release()
         }
     }
 
     private suspend fun copyAac(extractor: MediaExtractor, format: MediaFormat,
-                                endUs: Long): ExportAudioTrack {
+                                endUs: Long,spool:ExportAudioSpool): ExportAudioTrack {
         val samples = ArrayList<ExportAudioSample>()
         val scratch = ByteBuffer.allocateDirect(512 * 1024)
         while (true) {
@@ -57,17 +76,18 @@ internal object ExportAudioTrackBuilder {
             val bytes = ByteArray(size)
             scratch.position(0)
             scratch.get(bytes)
-            samples += ExportAudioSample(bytes, pts, extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC)
+            samples += spool.append(bytes, pts,
+                extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC)
             if (samples.size > 150_000) error("Áudio muito longo para exportar")
             extractor.advance()
         }
         require(samples.isNotEmpty()) { "Nenhuma amostra de áudio para exportar" }
-        return ExportAudioTrack(format, samples)
+        return ExportAudioTrack(format, samples,spool.finish())
     }
 
     private suspend fun transcodeToAac(extractor: MediaExtractor, inputFormat: MediaFormat,
                                        mime: String, startUs: Long, endUs: Long,
-                                       bitrate: Int): ExportAudioTrack {
+                                       bitrate: Int,spool:ExportAudioSpool): ExportAudioTrack {
         val decoder = MediaCodec.createDecoderByType(mime)
         var encoder: MediaCodec? = null
         var encoderFormat: MediaFormat? = null
@@ -123,7 +143,7 @@ internal object ExportAudioTrackBuilder {
                                 data.limit(encodedInfo.offset + encodedInfo.size)
                                 val bytes = ByteArray(encodedInfo.size)
                                 data.get(bytes)
-                                outputSamples += ExportAudioSample(bytes, encodedInfo.presentationTimeUs,
+                                outputSamples += spool.append(bytes, encodedInfo.presentationTimeUs,
                                     encodedInfo.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME)
                             }
                             encoderDone = encodedInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
@@ -233,7 +253,9 @@ internal object ExportAudioTrackBuilder {
                 drainAac(10_000)
             }
             check(encoderDone) { "Codificador AAC não finalizou" }
-            return ExportAudioTrack(requireNotNull(encoderFormat) { "Formato AAC indisponível" }, outputSamples)
+            return ExportAudioTrack(
+                requireNotNull(encoderFormat) { "Formato AAC indisponível" },
+                outputSamples,spool.finish())
         } finally {
             runCatching { decoder.stop() }
             runCatching { decoder.release() }

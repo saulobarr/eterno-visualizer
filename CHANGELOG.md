@@ -2,6 +2,13 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [Fase 3 · cinco templates premium e 15 transições] — 2026-11-13
+
+- Cinco templates com composições reais, fundos GLSL próprios e miniaturas desenhadas via Compose.
+- Importação de imagem de usuário com EXIF, crop proporcional e parallax no BeatSync.
+- Transições GPU entre logo e nome com 15 máscaras/distorções, duração e easing editáveis; intro/outro por tempo de mídia.
+- CI #399 verde. Aceite visual e exportação de teste por template continuam pendentes de aparelho.
+
 ## [Fase 2 · catálogo nativo ampliado] — 2026-11-12
 
 - 11 famílias de elemento com serialização e UI, incluindo BOX3D (wireframe) e FOV (deformação de perspectiva).

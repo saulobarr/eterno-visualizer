@@ -1,6 +1,6 @@
 # ETERNO_STATE — registro contínuo do projeto
 
-**Atualizado:** 2026-11-12. **Fase ativa:** Fase 2 — biblioteca GPU em evolução; Fases 0 e 1 aprovadas na CI.
+**Atualizado:** 2026-11-12. **Fase ativa:** Fase 3 — templates e transições; código aprovado em CI, validação no Redmi pendente.
 
 ## Base da fase
 - Repositório: `saulobarr/eterno-visualizer`; `main` é antiga (5.3).
@@ -80,3 +80,16 @@ Wrapper gerado e verificado. Workflow alterado para `./gradlew` e bootstrap tran
 - GitHub Actions #385: testes e APK aprovados no commit 5c5f37a.
 - Pendente de aceite: agrupamento COMPOSITION hierárquico, AUDIOPROVIDER por elemento, blend modes avançados, materiais 3D, testes GPU no Redmi, imagens EXIF e paridade .viz.
 - Não considerar o arquivo .viz fiel até comparação quadro a quadro em dispositivo.
+
+
+## Fase 3 — marco de código concluído (GitHub Actions #399 verde)
+- Branch: `phase-3-v2-premium-templates-transitions`, base na Fase 2. Run CI `43334553187`, SHA `cdf0e5a2`.
+- Cinco presets premium em primeiro lugar na galeria: NEBULA PULSE, NEON GRID, LIQUID AURA, KALEIDO BLOOM e CINEMATIC EQ, cada um com fundo procedural original e composição editável de barras, partículas, texto, imagem, logo e 3 efeitos GPU.
+- Miniaturas desenhadas separadamente por template via Compose Canvas; antigos presets continuam acessíveis.
+- `StudioImageLayer` importa foto por SAF, reduz decode a 2048 px, corrige EXIF (rotações 90/180/270), crop proporcional, parallax/zoom ligados ao tempo/kick e recarrega no novo contexto EGL.
+- `StudioIdentityTransition`: 15 shaders em um catálogo de 15 modos (não fade uniforme), alternância de logo/nome por tempo de mídia; seleção do efeito, duração (200 a 2500 ms) e 5 easings persistidos no projeto.
+- Intro/outro com envelope por tempo de mídia nas camadas nativas; STATTEXT com atraso próprio. Compatibilidade de serialização v3 preservada.
+- Testes de contrato de transitions, presets, serialização e clock aprovados na CI; nenhum APK testado em dispositivo.
+- **Aceite físico pendente:** exportar 10–15s de cada template no Redmi, medir p50/p95, verificar 15 shaders reais, conferir fotos e logo importados, nitidez 2K e identidade visual.
+- **Lacunas conhecidas:** modo 3D é wireframe aproximado; shader GLSL não é executado nos testes JVM; fonte do texto ainda limitada; possível alocação extra em cenas grandes; não há fallback de cópia local para URI revogada.
+- Próximo: Fase 4, testes sintéticos de DSP e análise de latência, mantendo codec e projeto antigos.

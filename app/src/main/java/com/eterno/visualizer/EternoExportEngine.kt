@@ -33,8 +33,8 @@ internal data class EternoExportOptions(
     init {
         require(fps in listOf(24,25,30,48,50,60))
         require(bitrateMbps in 2..90)
-        require(codec.allowedOnAndroid(android.os.Build.VERSION.SDK_INT, exportAudio)) {
-            "Codificador, contêiner e áudio incompatíveis com este Android"
+        require(!exportAudio || codec.supportsAac) {
+            "Este contêiner não aceita a faixa AAC"
         }
         require((customWidth == null) == (customHeight == null))
         if (customWidth != null) require(
@@ -63,6 +63,8 @@ internal object EternoExportEngine {
         options: EternoExportOptions,
         onProgress: (Int) -> Unit
     ) = withContext(Dispatchers.IO) {
+        require(options.codec.allowedOnAndroid(android.os.Build.VERSION.SDK_INT,
+            options.exportAudio)) { "Codec ou contêiner não disponível neste Android" }
         require(beatSync.hasTimeline()) { "Aguarde o BeatSync concluir a análise PCM antes de exportar" }
         val plan = options.plan()
         require(plan.frameCount in 1..36_000) { "Intervalo de exportação inválido" }

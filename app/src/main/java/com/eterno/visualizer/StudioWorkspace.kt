@@ -12,6 +12,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.eterno.visualizer.ui.theme.EternoColors
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -26,13 +27,13 @@ import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.sin
 
-private val Deep = Color(0xFF080A12)
-private val Panel = Color(0xFF141824)
-private val Edge = Color(0xFF292F40)
-private val Glow = Color(0xFFB5A1FF)
-private val TextWhite = Color(0xFFF3F3FA)
-private val Secondary = Color(0xFF99A6BA)
-private val Mint = Color(0xFF7DE2DB)
+private val Deep = EternoColors.Background
+private val Panel = EternoColors.Surface
+private val Edge = EternoColors.Divider
+private val Glow = EternoColors.Accent
+private val TextWhite = EternoColors.Text
+private val Secondary = EternoColors.Muted
+private val Mint = EternoColors.Success
 
 @Composable
 internal fun StudioWorkspace(
@@ -248,7 +249,7 @@ internal fun StudioWorkspace(
             }
         }
         item {
-            Text("ETERNO STUDIO  /  CREATIVE FOUNDATION",
+            Text("ETERNO STUDIO",
                 color = Secondary.copy(alpha = .6f), letterSpacing = 1.2.sp, fontSize = 10.sp)
         }
     }

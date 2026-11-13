@@ -13,6 +13,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import com.eterno.visualizer.ui.theme.EternoColors
+import com.eterno.visualizer.ui.theme.EternoSpacing
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -29,10 +32,10 @@ internal data class EternoExportStatus(
     val completed: Boolean = false
 )
 
-private val ExportBg = Color(0xFF10141F)
-private val ExportCard = Color(0xFF1A2030)
-private val ExportAccent = Color(0xFFB5A1FF)
-private val ExportDim = Color(0xFF9EA8BC)
+private val ExportBg = EternoColors.Background
+private val ExportCard = EternoColors.Surface
+private val ExportAccent = EternoColors.Accent
+private val ExportDim = EternoColors.Muted
 
 @Composable
 internal fun EternoExportDialog(
@@ -86,23 +89,24 @@ internal fun EternoExportDialog(
     Dialog(onDismissRequest = { if (!status.running) onDismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
         Surface(
-            modifier = Modifier.fillMaxWidth(.96f).fillMaxHeight(.90f),
-            shape = RoundedCornerShape(25.dp), color = ExportBg,
+            modifier = Modifier.fillMaxSize(),
+            shape = RoundedCornerShape(0.dp), color = ExportBg,
             border = BorderStroke(1.dp, Color(0xFF38405A)),
             tonalElevation = 8.dp
         ) {
             Column(Modifier.fillMaxSize()) {
-                Box(Modifier.fillMaxWidth().height(7.dp).background(Brush.horizontalGradient(
-                    listOf(Color(0xFF4BD7FD), ExportAccent, Color(0xFFDC64F7)))))
+                Spacer(Modifier.height(3.dp))
                 Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(42.dp).background(ExportCard, RoundedCornerShape(13.dp)),
                         contentAlignment = Alignment.Center) {
-                        Text("↥", fontSize = 28.sp, fontWeight = FontWeight.Black, color = ExportAccent)
+                        Icon(painter = painterResource(R.drawable.ic_eterno_export),
+                            contentDescription = "Exportar", tint = ExportAccent,
+                            modifier = Modifier.size(25.dp))
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text("Exportar vídeo", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                        Text("ETERNO  /  MOTOR DE EXPORTAÇÃO", color = ExportDim, fontSize = 10.sp,
+                        Text("Qualidade e formato do arquivo", color = ExportDim, fontSize = 10.sp,
                             letterSpacing = 1.sp)
                     }
                     TextButton(onClick = onDismiss, enabled = !status.running) {

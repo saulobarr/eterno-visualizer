@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.eterno.visualizer.ui.theme.EternoColors
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -20,11 +21,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
-private val PanelBg = Color(0xFF101520)
-private val PanelEdge = Color(0xFF293344)
-private val PanelText = Color(0xFFF3F4F7)
-private val PanelSecondary = Color(0xFF9BA9B9)
-private val PanelAccent = Color(0xFFB7A4FE)
+private val PanelBg = EternoColors.Surface
+private val PanelEdge = EternoColors.Divider
+private val PanelText = EternoColors.Text
+private val PanelSecondary = EternoColors.Muted
+private val PanelAccent = EternoColors.Accent
 
 /**
  * One discoverable home for project-wide art customization.

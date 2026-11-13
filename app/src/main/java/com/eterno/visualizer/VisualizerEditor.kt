@@ -6,6 +6,9 @@ import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
+import com.eterno.visualizer.ui.theme.EternoColors
+import com.eterno.visualizer.ui.theme.EternoSpacing
+import androidx.activity.compose.BackHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -34,12 +37,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val Ink = Color(0xFF080B12)
-private val Panel = Color(0xFF111722)
-private val Line = Color(0xFF263042)
-private val Accent = Color(0xFFB5A1FF)
-private val TextColor = Color(0xFFEFF1FA)
-private val Secondary = Color(0xFF9DA9BE)
+private val Ink = EternoColors.Background
+private val Panel = EternoColors.Surface
+private val Line = EternoColors.Divider
+private val Accent = EternoColors.Accent
+private val TextColor = EternoColors.Text
+private val Secondary = EternoColors.Muted
 
 @Composable
 internal fun VisualizerEditor(
@@ -220,7 +223,7 @@ internal fun VisualizerEditor(
                     Text("‹", color = Secondary, fontSize = 28.sp)
                 }
                 Column(Modifier.weight(1f)) {
-                    Text("ETERNO  /  EDITOR", fontSize = 13.sp,
+                    Text("ETERNO STUDIO", fontSize = 13.sp,
                         fontWeight = FontWeight.Black, letterSpacing = 1.5.sp, color = TextColor)
                     Text(projectName, fontSize = 10.sp, color = Accent,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -232,7 +235,7 @@ internal fun VisualizerEditor(
                     savedMessage = if (onSave()) "Visual salvo neste aparelho."
                         else "Não foi possível salvar."
                 }
-                StudioHeaderAction("↥ MP4", highlighted = true) { showExport = true }
+                StudioHeaderAction("Exportar", highlighted = true) { showExport = true }
                 Box {
                     TextButton(onClick = { showDisplayMenu = true }) {
                         Text("⋯", color = TextColor, fontSize = 24.sp)
@@ -489,7 +492,7 @@ internal fun VisualizerEditor(
                             }
                         }
                         Spacer(Modifier.height(13.dp))
-                        StudioLabel("BEATSYNC 5.1 ALPHA")
+                        StudioLabel("RITMO E SINCRONIZAÇÃO")
                         StudioSwitch(
                             "Kick independente (PCM)",
                             "Impactos vêm dos eventos PCM; se indisponível, usa o analisador antigo.",
@@ -1016,7 +1019,7 @@ internal fun VisualizerEditor(
             }
             NavigationBar(
                 modifier = Modifier.fillMaxWidth().height(70.dp),
-                containerColor = Color(0xFF0F1520),
+                containerColor = EternoColors.Surface,
                 tonalElevation = 0.dp,
                 windowInsets = WindowInsets(0,0,0,0)
             ) {
@@ -1309,7 +1312,8 @@ private fun StudioTab(label: String, selected: Boolean, onClick: () -> Unit) {
         color = if (selected) Accent else Panel,
         border = BorderStroke(1.dp, if (selected) Accent else Line)
     ) {
-        Text(label, modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
+        Text(label, modifier = Modifier.defaultMinSize(minHeight = EternoSpacing.TouchTarget)
+            .padding(horizontal = 11.dp, vertical = 8.dp),
             color = if (selected) Ink else Secondary,
             fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
     }

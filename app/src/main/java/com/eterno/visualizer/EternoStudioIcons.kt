@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import com.eterno.visualizer.ui.theme.EternoColors
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -37,9 +38,9 @@ internal fun EternoStudioIcon(kind: EternoTabIcon, tint: Color) {
             EternoTabIcon.CUSTOMIZE -> {
                 for (x in listOf(5f,12f,19f))
                     stroke(p(x,4f),p(x,20f))
-                drawCircle(Color(0xFF121722),radius=2.6f*sx,center=p(5f,9f))
-                drawCircle(Color(0xFF121722),radius=2.6f*sx,center=p(12f,15f))
-                drawCircle(Color(0xFF121722),radius=2.6f*sx,center=p(19f,9f))
+                drawCircle(EternoColors.Surface,radius=2.6f*sx,center=p(5f,9f))
+                drawCircle(EternoColors.Surface,radius=2.6f*sx,center=p(12f,15f))
+                drawCircle(EternoColors.Surface,radius=2.6f*sx,center=p(19f,9f))
                 drawCircle(tint,radius=2.6f*sx,center=p(5f,9f),style=Stroke(width=line))
                 drawCircle(tint,radius=2.6f*sx,center=p(12f,15f),style=Stroke(width=line))
                 drawCircle(tint,radius=2.6f*sx,center=p(19f,9f),style=Stroke(width=line))

@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import com.eterno.visualizer.ui.theme.EternoColors
 import androidx.compose.ui.res.stringResource
 import com.eterno.visualizer.render.GeometryBufferPlanner
 import com.eterno.visualizer.render.DeterministicElementNoise
@@ -126,7 +127,7 @@ internal fun EternoGpuPreview(
                 modifier = Modifier.align(Alignment.BottomStart).padding(10.dp)
                     .background(Color(0xCC0C1420), RoundedCornerShape(8.dp)).padding(9.dp)
             ) {
-                Text("GPU LAB · ${stats.fps} FPS", color = Color(0xFFB8F7D0), fontSize = 10.sp)
+                Text("Prévia · ${stats.fps} FPS", color = EternoColors.Success, fontSize = 10.sp)
                 Text("CPU draw p50/p95/p99: ${stats.cpuP50Ms}/${stats.cpuP95Ms}/${stats.cpuP99Ms} ms",
                     color = Color.White, fontSize = 9.sp)
                 Text("Bloom: ${if (stats.bloom) "ON" else "OFF"}", color = Color.White, fontSize = 9.sp)

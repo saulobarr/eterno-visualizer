@@ -67,12 +67,22 @@ internal fun EternoExportScreen(
     val outputHeight = if (customResolution) customHeight ?: size.height else size.height
     val bitrate = manualBitrate ?: EternoBitratePlanner.recommend(
         outputWidth,outputHeight,fps,quality,codec)
-    val encoderSupported = remember(outputWidth,outputHeight,fps,codec,bitrate,dimensionProblem,audio) {
-        dimensionProblem == null && (rateMode==null || rateMode in
-            EternoEncoderSupport.supportedRateModes(codec,outputWidth,outputHeight,fps)) &&
-            EternoEncoderSupport.find(
-            codec, outputWidth, outputHeight, fps, bitrate) != null &&
-            codec.allowedOnAndroid(android.os.Build.VERSION.SDK_INT,audio)
+    var encoderName by remember { mutableStateOf<String?>(null) }
+    val encoderEntries = remember(codec,outputWidth,outputHeight,fps) {
+        EternoEncoderSupport.entries(codec,outputWidth,outputHeight,fps)
+    }
+    val firstEncoder = remember(codec,outputWidth,outputHeight,fps,encoderName,dimensionProblem) {
+        if (dimensionProblem != null) null else
+            EternoEncoderSupport.find(codec,outputWidth,outputHeight,fps,null,encoderName)
+    }
+    val encoderSupported = dimensionProblem == null && firstEncoder != null &&
+        codec.allowedOnAndroid(android.os.Build.VERSION.SDK_INT,audio)
+    val effectiveMbps = firstEncoder?.let {
+        EternoEncoderSupport.clampBitrate(it,codec,bitrate * 1_000_000) / 1_000_000.0
+    }
+    val sizeSuggestion = remember(codec,outputWidth,outputHeight,fps,encoderSupported) {
+        if (encoderSupported) null
+        else EternoEncoderSupport.suggestSize(codec,outputWidth,outputHeight,fps)
     }
     var audioKbps by remember { mutableIntStateOf(192) }
     var fileName by remember { mutableStateOf("Eterno_Studio.mp4") }
@@ -193,14 +203,38 @@ internal fun EternoExportScreen(
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         ExportCodec.values().forEach { candidate ->
+                            // Enabled whenever the device HAS an encoder for it;
+                            // size problems are explained below with a fix.
                             EternoOptionChip(candidate.label, codec == candidate, !status.running &&
-                                EternoEncoderSupport.find(
-                                    candidate,outputWidth,outputHeight,fps) != null &&
-                                    candidate.allowedOnAndroid(android.os.Build.VERSION.SDK_INT,audio)) {
+                                EternoEncoderSupport.encodersFor(candidate).isNotEmpty() &&
+                                    candidate.allowedOnAndroid(android.os.Build.VERSION.SDK_INT,false)) {
                                 codec = candidate
+                                encoderName = null
                                 if (!candidate.supportsAac) audio = false
                             }
                         }
+                    }
+                    Text("CODIFICADOR", fontSize = 11.sp, color = ExportDim)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        EternoOptionChip("Automático", encoderName == null, !status.running) {
+                            encoderName = null
+                        }
+                        encoderEntries.forEach { entry ->
+                            val note = when (entry.fit) {
+                                EncoderFit.EXACT -> ""
+                                EncoderFit.LIKELY -> " · tentar"
+                                EncoderFit.NONE -> " · não declara"
+                            }
+                            EternoOptionChip(entry.label + note, encoderName == entry.name,
+                                !status.running) { encoderName = entry.name }
+                        }
+                    }
+                    firstEncoder?.let { used ->
+                        Text("Será usado: ${used.name}" +
+                            (if (encoderName == null) " (automático)" else "") +
+                            ". Se ele recusar, o próximo compatível é tentado.",
+                            fontSize = 11.sp, color = ExportDim)
                     }
                     Text("${outputWidth} × ${outputHeight} · ${codec.label} · ${codec.container.uppercase()}",
                         fontSize = 12.sp,
@@ -209,9 +243,7 @@ internal fun EternoExportScreen(
                         fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         listOf(24,25,30,48,50,60).forEach { value ->
-                            EternoOptionChip("$value FPS", fps == value, !status.running &&
-                                EternoEncoderSupport.find(
-                                    codec,outputWidth,outputHeight,value) != null) { fps = value }
+                            EternoOptionChip("$value FPS", fps == value, !status.running) { fps = value }
                         }
                     }
                     Text("QUALIDADE DO VÍDEO", fontSize = 11.sp, color = ExportAccent)
@@ -228,10 +260,23 @@ internal fun EternoExportScreen(
                     Text("Bitrate previsto: ${bitrate} Mbps · aproximadamente " +
                         "${EternoBitratePlanner.estimatedMiBPerMinute(bitrate)} MiB/min (vídeo)",
                         fontSize = 11.sp, color = ExportDim)
-                    if (!encoderSupported) {
-                        Text("Este perfil não é suportado pelo codificador do aparelho. " +
-                            "Reduza resolução, FPS ou bitrate, ou escolha outro codec.",
+                    if (effectiveMbps != null && effectiveMbps < bitrate - 0.05) {
+                        Text("O codificador aceita no máximo " +
+                            String.format(java.util.Locale.US, "%.1f", effectiveMbps) +
+                            " Mbps; o vídeo será gravado nesse limite.",
+                            fontSize = 11.sp, color = ExportDim)
+                    }
+                    if (!encoderSupported && dimensionProblem == null) {
+                        Text("Nenhum codificador ${codec.label} deste aparelho aceita " +
+                            "${outputWidth} × ${outputHeight}.",
                             color = Color(0xFFFFB6A5), fontSize = 12.sp)
+                        sizeSuggestion?.let { (w, h) ->
+                            EternoOptionChip("Ajustar para $w × $h", false, !status.running) {
+                                customResolution = true
+                                customWidthText = w.toString()
+                                customHeightText = h.toString()
+                            }
+                        }
                     }
                     Text("ÁUDIO", fontSize = 11.sp, color = ExportAccent,
                         fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -271,8 +316,9 @@ internal fun EternoExportScreen(
                     }
                     if (advanced) {
                         Text("MODO DE BITRATE",fontSize=11.sp,color=ExportAccent)
-                        val modes=remember(codec,outputWidth,outputHeight,fps) {
-                            EternoEncoderSupport.supportedRateModes(codec,outputWidth,outputHeight,fps)
+                        val modes=remember(codec,outputWidth,outputHeight,fps,encoderName) {
+                            EternoEncoderSupport.supportedRateModes(codec,outputWidth,outputHeight,fps,
+                                encoderName)
                         }
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                             horizontalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -332,7 +378,7 @@ internal fun EternoExportScreen(
                         val clipEndMs = minOf(requireNotNull(endSec) * 1000L, startMs + 5_000L)
                         onExport(EternoExportOptions(size, fps, bitrate, audio, audioKbps,
                             startMs, clipEndMs, "Eterno_Preview_5s" + codec.extension, codec,
-                            customWidth, customHeight,rateMode,gopSeconds))
+                            customWidth, customHeight,rateMode,gopSeconds,encoderName))
                     }, modifier = Modifier.fillMaxWidth()) {
                         Text("↗  Exportar prévia rápida (até 5s)", color = ExportAccent, fontSize = 12.sp)
                     }
@@ -346,7 +392,7 @@ internal fun EternoExportScreen(
                         onClick = {
                             onExport(EternoExportOptions(size, fps, bitrate, audio, audioKbps,
                                 requireNotNull(startSec) * 1000L, requireNotNull(endSec) * 1000L,
-                                outputName, codec, customWidth, customHeight,rateMode,gopSeconds))
+                                outputName, codec, customWidth, customHeight,rateMode,gopSeconds,encoderName))
                         },
                         enabled = validRange && beatSyncReady && encoderSupported &&
                             !status.running && !status.completed,

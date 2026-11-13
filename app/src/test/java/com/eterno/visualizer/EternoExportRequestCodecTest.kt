@@ -14,6 +14,16 @@ class EternoExportRequestCodecTest {
             EternoExportRequestCodec.encode(original))
         assertEquals(original,restored)
     }
+    @Test fun chosenEncoderNameSurvivesServiceRequest() {
+        val original=EternoExportOptions(endMs=5_000L,codec=ExportCodec.H263,
+            customWidth=176,customHeight=144,encoderName="c2.android.h263.encoder")
+        val restored=EternoExportRequestCodec.decode(
+            EternoExportRequestCodec.encode(original))
+        assertEquals(original,restored)
+        val automatic=EternoExportRequestCodec.decode(EternoExportRequestCodec.encode(
+            EternoExportOptions(endMs=5_000L)))
+        assertNull(automatic.encoderName)
+    }
     @Test fun rejectedUntrustedRequestCannotBecomeExport() {
         try {
             EternoExportRequestCodec.decode("{\"v\":99}")

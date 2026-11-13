@@ -50,6 +50,7 @@ internal fun EternoExportDialog(
     var codec by remember { mutableStateOf(ExportCodec.AVC) }
     var quality by remember { mutableStateOf(ExportQuality.HIGH) }
     var manualBitrate by remember { mutableStateOf<Int?>(null) }
+    var audio by remember { mutableStateOf(true) }
     var customResolution by remember { mutableStateOf(false) }
     var customWidthText by remember { mutableStateOf(settings.exportSize.width.toString()) }
     var customHeightText by remember { mutableStateOf(settings.exportSize.height.toString()) }
@@ -61,13 +62,15 @@ internal fun EternoExportDialog(
     val outputHeight = if (customResolution) customHeight ?: size.height else size.height
     val bitrate = manualBitrate ?: EternoBitratePlanner.recommend(
         outputWidth,outputHeight,fps,quality,codec)
-    val encoderSupported = remember(outputWidth,outputHeight,fps,codec,bitrate,dimensionProblem) {
+    val encoderSupported = remember(outputWidth,outputHeight,fps,codec,bitrate,dimensionProblem,audio) {
         dimensionProblem == null && EternoEncoderSupport.find(
-            codec, outputWidth, outputHeight, fps, bitrate) != null
+            codec, outputWidth, outputHeight, fps, bitrate) != null &&
+            codec.allowedOnAndroid(android.os.Build.VERSION.SDK_INT,audio)
     }
-    var audio by remember { mutableStateOf(true) }
     var audioKbps by remember { mutableIntStateOf(192) }
     var fileName by remember { mutableStateOf("Eterno_Studio.mp4") }
+    val outputName = fileName.trim().substringBeforeLast('.')
+        .ifBlank { "Eterno_Studio" } + codec.extension
     var start by remember { mutableStateOf("0") }
     var end by remember(durationMs) { mutableStateOf((durationMs / 1000L).toString()) }
     var advanced by remember { mutableStateOf(false) }
@@ -182,18 +185,20 @@ internal fun EternoExportDialog(
                         ExportCodec.values().forEach { candidate ->
                             EternoOptionChip(candidate.label, codec == candidate, !status.running &&
                                 EternoEncoderSupport.find(
-                                    candidate,outputWidth,outputHeight,fps) != null) {
+                                    candidate,outputWidth,outputHeight,fps) != null &&
+                                    candidate.allowedOnAndroid(android.os.Build.VERSION.SDK_INT,audio)) {
                                 codec = candidate
+                                if (!candidate.supportsAac) audio = false
                             }
                         }
                     }
-                    Text("${outputWidth} × ${outputHeight} · ${codec.label} · MP4",
+                    Text("${outputWidth} × ${outputHeight} · ${codec.label} · ${codec.container.uppercase()}",
                         fontSize = 12.sp,
                         color = ExportDim)
                     Text("FLUIDEZ", fontSize = 11.sp, color = ExportAccent,
                         fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        listOf(24, 30, 60).forEach { value ->
+                        listOf(24,25,30,48,50,60).forEach { value ->
                             EternoOptionChip("$value FPS", fps == value, !status.running &&
                                 EternoEncoderSupport.find(
                                     codec,outputWidth,outputHeight,value) != null) { fps = value }
@@ -221,11 +226,12 @@ internal fun EternoExportDialog(
                     Text("ÁUDIO", fontSize = 11.sp, color = ExportAccent,
                         fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     Row(Modifier.fillMaxWidth().background(ExportCard, RoundedCornerShape(14.dp))
-                        .clickable(enabled = !status.running) { audio = !audio }.padding(12.dp),
+                        .clickable(enabled = !status.running && codec.supportsAac) { audio = !audio }.padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = audio, onCheckedChange = { audio = it }, enabled = !status.running)
+                        Checkbox(checked = audio, onCheckedChange = { audio = it },
+                            enabled = !status.running && codec.supportsAac)
                         Column(Modifier.weight(1f)) {
-                            Text("Incluir música no MP4", color = Color.White, fontSize = 13.sp)
+                            Text("Incluir música no vídeo", color = Color.White, fontSize = 13.sp)
                             Text("AAC estéreo quando compatível; mono para fontes mono",
                                 color = ExportDim, fontSize = 10.sp)
                         }
@@ -295,7 +301,7 @@ internal fun EternoExportDialog(
                         val startMs = requireNotNull(startSec) * 1000L
                         val clipEndMs = minOf(requireNotNull(endSec) * 1000L, startMs + 5_000L)
                         onExport(EternoExportOptions(size, fps, bitrate, audio, audioKbps,
-                            startMs, clipEndMs, "Eterno_Preview_5s.mp4", codec,
+                            startMs, clipEndMs, "Eterno_Preview_5s" + codec.extension, codec,
                             customWidth, customHeight))
                     }, modifier = Modifier.fillMaxWidth()) {
                         Text("↗  Exportar prévia rápida (até 5s)", color = ExportAccent, fontSize = 12.sp)
@@ -308,18 +314,16 @@ internal fun EternoExportDialog(
                     }
                     Button(
                         onClick = {
-                            val filename = fileName.trim().ifBlank { "Eterno_Studio.mp4" }
                             onExport(EternoExportOptions(size, fps, bitrate, audio, audioKbps,
                                 requireNotNull(startSec) * 1000L, requireNotNull(endSec) * 1000L,
-                                if (filename.endsWith(".mp4", true)) filename else "$filename.mp4",
-                                codec, customWidth, customHeight))
+                                outputName, codec, customWidth, customHeight))
                         },
                         enabled = validRange && beatSyncReady && encoderSupported &&
                             !status.running && !status.completed,
                         modifier = Modifier.weight(1.35f),
                         colors = ButtonDefaults.buttonColors(containerColor = ExportAccent)
                     ) {
-                        Text(if (status.completed) "Concluído" else "Exportar MP4", color = ExportBg,
+                        Text(if (status.completed) "Concluído" else "Exportar ${codec.container.uppercase()}", color = ExportBg,
                             fontWeight = FontWeight.Bold)
                     }
                 }

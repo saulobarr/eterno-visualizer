@@ -2,6 +2,7 @@ package com.eterno.visualizer
 
 import android.media.MediaCodecInfo
 import android.media.MediaCodecList
+import android.os.Build
 
 /**
  * Query the DEVICE before offering a resolution/fps/codec.
@@ -14,7 +15,8 @@ internal object EternoEncoderSupport {
 
     fun find(codec: ExportCodec, width: Int, height: Int, fps: Int,
              bitrateMbps: Int? = null): MediaCodecInfo? {
-        if (EternoCustomDimensions.problem(width, height) != null) return null
+        if (!codec.allowedOnAndroid(Build.VERSION.SDK_INT, false) ||
+            EternoCustomDimensions.problem(width, height) != null) return null
         val infos = runCatching {
             MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.toList()
         }.getOrDefault(emptyList())

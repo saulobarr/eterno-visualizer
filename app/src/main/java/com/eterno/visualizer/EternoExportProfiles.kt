@@ -10,9 +10,19 @@ enum class ExportQuality(val label: String, val factor: Float) {
     MAX("Máxima", 2.15f)
 }
 
-enum class ExportCodec(val label: String, val mime: String) {
+enum class ExportCodec(
+    val label: String, val mime: String, val container: String = "mp4",
+    val minMuxerApi: Int = 26, val supportsAac: Boolean = true
+) {
     AVC("H.264 · compatível", "video/avc"),
-    HEVC("H.265 · HEVC", "video/hevc")
+    HEVC("H.265 · HEVC", "video/hevc"),
+    AV1("AV1 · aparelhos compatíveis", "video/av01", minMuxerApi = 34),
+    VP9("VP9 · WebM sem áudio", "video/x-vnd.on2.vp9",
+        container = "webm", supportsAac = false);
+
+    val extension: String get() = ".$container"
+    fun allowedOnAndroid(sdk: Int, audio: Boolean): Boolean =
+        sdk >= minMuxerApi && (!audio || supportsAac)
 }
 
 internal object EternoBitratePlanner {

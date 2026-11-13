@@ -31,8 +31,11 @@ internal data class EternoExportOptions(
     val customHeight: Int? = null
 ) {
     init {
-        require(fps in listOf(24, 30, 60))
+        require(fps in listOf(24,25,30,48,50,60))
         require(bitrateMbps in 2..90)
+        require(codec.allowedOnAndroid(android.os.Build.VERSION.SDK_INT, exportAudio)) {
+            "Codificador, contêiner e áudio incompatíveis com este Android"
+        }
         require((customWidth == null) == (customHeight == null))
         if (customWidth != null) require(
             EternoCustomDimensions.problem(customWidth,customHeight) == null) {
@@ -110,7 +113,10 @@ internal object EternoExportEngine {
             codecStarted = true
             egl = EternoEncoderEgl(requireNotNull(surface))
             egl.makeCurrent()
-            muxer = MediaMuxer(parcel.fileDescriptor, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            muxer = MediaMuxer(parcel.fileDescriptor,
+                if (options.codec.container == "webm")
+                    MediaMuxer.OutputFormat.MUXER_OUTPUT_WEBM
+                else MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
             val writer = requireNotNull(muxer)
             val audioTrack = audio?.let { writer.addTrack(it.format) } ?: -1
             var audioCursor = 0

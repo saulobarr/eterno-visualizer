@@ -205,9 +205,7 @@ fun EternoApp() {
         }
     }
 
-    val saveMp4 = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("video/mp4")
-    ) { destination: Uri? ->
+    fun exportPickedFile(destination: Uri?) {
         val options = pendingExport
         val source = selectedMusicUri
         pendingExport = null
@@ -222,11 +220,11 @@ fun EternoApp() {
                         settings, beatSyncSession.bridge, options) { percent ->
                         progressHandler.post {
                             if (exportStatus.running) exportStatus = EternoExportStatus(true,
-                                percent, if (percent < 9) "Preparando áudio AAC..." else "Renderizando vídeo H.264...")
+                                percent, if (percent < 9) "Preparando áudio..." else "Renderizando vídeo...")
                         }
                     }
                     exportStatus = EternoExportStatus(false, 100,
-                        "MP4 exportado! O arquivo foi salvo no local escolhido.", true)
+                        "Vídeo exportado! O arquivo foi salvo no local escolhido.", true)
                 } catch (cancel: CancellationException) {
                     exportStatus = EternoExportStatus(false, 0, "Exportação cancelada")
                 } catch (error: Exception) {
@@ -239,6 +237,13 @@ fun EternoApp() {
             }
         }
     }
+
+    val saveMp4 = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("video/mp4")
+    ) { uri: Uri? -> exportPickedFile(uri) }
+    val saveWebm = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("video/webm")
+    ) { uri: Uri? -> exportPickedFile(uri) }
 
     fun saveActiveProject(): Boolean {
         val id = activeProjectId
@@ -405,7 +410,8 @@ fun EternoApp() {
                     } else {
                         exportStatus = EternoExportStatus()
                         pendingExport = options
-                        saveMp4.launch(options.fileName)
+                        if(options.codec.container == "webm") saveWebm.launch(options.fileName)
+                        else saveMp4.launch(options.fileName)
                     }
                 },
                 onCancelExport = { exportJob?.cancel() },

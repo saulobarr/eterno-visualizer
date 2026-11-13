@@ -14,7 +14,8 @@ internal object StudioTransitionClock {
     }
 
     fun sampleInto(mediaTimeMs: Long, periodMs: Int, transitionMs: Int,
-                   trackDurationMs: Long, output: Frame) {
+                   trackDurationMs: Long, output: Frame,
+                   easing: StudioTransitionEasing = StudioTransitionEasing.SMOOTH) {
         val safeTime=mediaTimeMs.coerceAtLeast(0L)
         val half=(periodMs.coerceIn(2000,20000)/2).toLong()
         val transition=transitionMs.coerceIn(200,2500).toLong().coerceAtMost(half-100L)
@@ -22,7 +23,7 @@ internal object StudioTransitionClock {
         val within=safeTime%half
         output.fromLogo=cycle%2L==0L
         val raw=((within-(half-transition)).toFloat()/transition).coerceIn(0f,1f)
-        output.progress=raw*raw*(3f-2f*raw)
+        output.progress=easing.sample(raw)
         val intro=smooth((safeTime.toFloat()/900f).coerceIn(0f,1f))
         val outro=if(trackDurationMs>4000L)
             smooth(((trackDurationMs-safeTime).toFloat()/1150f).coerceIn(0f,1f))

@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -44,6 +45,7 @@ internal fun EternoPersonalizationPanel(
 ) {
     val isSource = settings.scene == StudioScene.REFERENCE
     val isCrimson = settings.scene == StudioScene.CRIMSON
+    val isPremium = settings.templateId.isNotBlank()
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Personalizar", color = PanelText, fontSize = 23.sp,
             fontWeight = FontWeight.SemiBold)
@@ -62,7 +64,7 @@ internal fun EternoPersonalizationPanel(
                     "A importação é local; não modifica o arquivo original.",
                     color = PanelSecondary, fontSize = 11.sp)
             }
-            if (isSource || isCrimson) {
+            if (isSource || isCrimson || isPremium) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = onPickLogo) {
                         Text(if (settings.centerLogoUri.isEmpty()) "Escolher imagem" else "Trocar imagem",
@@ -99,10 +101,37 @@ internal fun EternoPersonalizationPanel(
                     singleLine = true, modifier = Modifier.fillMaxWidth()
                 )
             }
-            if (isSource || isCrimson) {
+            if (isSource || isCrimson || isPremium) {
                 CompactLevel("Troca entre logo e nome",settings.logoPeriodSeconds,2f..20f,
                     "${settings.logoPeriodSeconds.roundToInt()} s") {
                     onSettingsChange(settings.copy(logoPeriodSeconds = it))
+                }
+                if (isPremium) {
+                    Text(stringResource(R.string.studio_transition_mode),
+                        color=PanelText,fontSize=12.sp)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                        StudioTransitionKind.values().forEach { mode ->
+                            FilterChip(selected=settings.templateTransition==mode,
+                                onClick={onSettingsChange(settings.copy(templateTransition=mode))},
+                                label={Text(mode.label,fontSize=10.sp)})
+                        }
+                    }
+                    CompactLevel(stringResource(R.string.studio_transition_duration),
+                        settings.templateTransitionDurationMs.toFloat(),200f..2500f,
+                        "${settings.templateTransitionDurationMs} ms") {
+                        onSettingsChange(settings.copy(templateTransitionDurationMs=it.toInt()))
+                    }
+                    Text(stringResource(R.string.studio_transition_easing),
+                        color=PanelText,fontSize=12.sp)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                        StudioTransitionEasing.values().forEach { easing ->
+                            FilterChip(selected=settings.templateTransitionEasing==easing,
+                                onClick={onSettingsChange(settings.copy(templateTransitionEasing=easing))},
+                                label={Text(easing.label,fontSize=10.sp)})
+                        }
+                    }
                 }
                 CompactToggle("Contador de tempo",settings.showTimecode) {
                     onSettingsChange(settings.copy(showTimecode = it))

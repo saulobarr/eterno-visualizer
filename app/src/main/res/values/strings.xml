@@ -27,4 +27,7 @@
     <string name="studio_element_clear_image">Remover imagem da camada</string>
     <string name="studio_element_fov_note">Perspectiva: ajuste escala, rotação e reatividade para deformar o campo de visão em tempo de mídia.</string>
     <string name="studio_element_structure_note">Elemento estrutural: participa da composição sem desenhar pixels diretamente.</string>
+    <string name="studio_transition_mode">Transição entre logo e nome</string>
+    <string name="studio_transition_duration">Duração da transição</string>
+    <string name="studio_transition_easing">Curva de movimento</string>
 </resources>

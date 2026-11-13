@@ -66,7 +66,9 @@ data class VisualizerSettings(
     val exportSize: ExportSize = ExportSize.PORTRAIT_1080,
     val exportFps: Int = 30,
     val templateId: String = "",
-    val templateTransition: StudioTransitionKind = StudioTransitionKind.GLITCH
+    val templateTransition: StudioTransitionKind = StudioTransitionKind.GLITCH,
+    val templateTransitionDurationMs: Int = 850,
+    val templateTransitionEasing: StudioTransitionEasing = StudioTransitionEasing.SMOOTH
 )
 
 enum class ShakeMode(val label: String, val subtitle: String) {

@@ -192,6 +192,8 @@ internal class EternoGpuRenderer(
     private val studioBoxPoints = FloatArray(16)
     private val studioTextTextures = mutableMapOf<String, Int>()
     private val studioImageLayer = StudioImageLayer(appContext)
+    private val identityTransition = StudioIdentityTransition()
+    private val identityFrame = StudioTransitionClock.Frame()
     private val studioTint = FloatArray(3)
     private var geometryDrops: Long = 0L
     private var width = 1
@@ -251,6 +253,7 @@ internal class EternoGpuRenderer(
         logoTexture = createChromeLogo(settings.centerText)
         studioTextTextures.clear()
         studioImageLayer.resetContext()
+        identityTransition.resetContext()
         cachedLogoTitle = settings.centerText
         barsProgram = link(BARS_VS, BARS_FS)
         titleProgram = link(FULLSCREEN_VS, TITLE_FS)
@@ -276,6 +279,7 @@ internal class EternoGpuRenderer(
         geometryDrops = 0L
         studioTextTextures.clear()
         studioImageLayer.resetContext()
+        identityTransition.resetContext()
         lastTargetProfile = ""
         lastFrameNs = 0L
     }
@@ -1049,6 +1053,7 @@ internal class EternoGpuRenderer(
                     engine.beat, layer.opacity, studioTint)) postEffectFailures++
             return
         }
+        if (s.templateId.isNotBlank() && item.kind == NativeElementKind.APPLOGO) return
         when (item.kind) {
             NativeElementKind.COMPOSITION, NativeElementKind.AUDIOPROVIDER,
             NativeElementKind.DUMMYELEMENT, NativeElementKind.FOV, NativeElementKind.IMAGE -> return
@@ -1076,6 +1081,17 @@ internal class EternoGpuRenderer(
                     else -> 0
                 }
                 if (cached == 0) return
+                if (s.templateId.isNotBlank() && item.kind == NativeElementKind.TEXT &&
+                    crimsonLogoTexture > 0) {
+                    StudioTransitionClock.sampleInto(mediaTimeMs,
+                        (s.logoPeriodSeconds * 1000f).toInt(),
+                        s.templateTransitionDurationMs,
+                        (beatSync.trackDurationSeconds() * 1000f).toLong(), identityFrame,
+                        s.templateTransitionEasing)
+                    if (identityTransition.draw(crimsonLogoTexture,cached,width,height,layer,
+                            identityFrame,s.templateTransition,mediaTimeMs)) return
+                    postEffectFailures++
+                }
                 val response = CompositionAudio.sample(layer, engine.bass, engine.beat)
                 val accent = s.artPalette().middle
                 GLES30.glEnable(GLES30.GL_BLEND)

@@ -1051,7 +1051,7 @@ internal class EternoGpuRenderer(
         }
         when (item.kind) {
             NativeElementKind.COMPOSITION, NativeElementKind.AUDIOPROVIDER,
-            NativeElementKind.DUMMYELEMENT, NativeElementKind.FOV -> return
+            NativeElementKind.DUMMYELEMENT, NativeElementKind.FOV, NativeElementKind.IMAGE -> return
             NativeElementKind.TEXT,
             NativeElementKind.APPLOGO, NativeElementKind.STATTEXT -> {
                 val cached = when (item.kind) {

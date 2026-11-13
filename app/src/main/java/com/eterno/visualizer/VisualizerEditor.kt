@@ -157,6 +157,9 @@ internal fun VisualizerEditor(
         mutableStateOf(restored)
     }
     var selectedLayerKey by rememberSaveable { mutableStateOf("SPECTRUM") }
+    var selectedBeatRoute by rememberSaveable {
+        mutableStateOf(BeatSyncOutputRoute.SPEAKER)
+    }
     val elementImagePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -515,9 +518,24 @@ internal fun VisualizerEditor(
                             "${(settings.spectrumPunch * 100).roundToInt()}%") {
                             onSettingsChange(settings.copy(spectrumPunch = it))
                         }
+                        StudioLabel(stringResource(R.string.studio_output_route))
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            BeatSyncOutputRoute.values().forEach { route ->
+                                StudioTab(stringResource(route.labelRes),
+                                    selectedBeatRoute == route) {
+                                    selectedBeatRoute = route
+                                    val stored = BeatSyncCalibrationStore.offset(context,route)
+                                    onSettingsChange(settings.copy(beatSyncOffsetMs=stored))
+                                }
+                            }
+                        }
+                        Hint(stringResource(R.string.studio_output_route_hint))
                         StudioSlider("Ajuste de sincronia", settings.beatSyncOffsetMs.toFloat(), -250f..350f,
                             "${if (settings.beatSyncOffsetMs > 0) "+" else ""}${settings.beatSyncOffsetMs} ms") {
-                            onSettingsChange(settings.copy(beatSyncOffsetMs = ((it / 5f).roundToInt() * 5).coerceIn(-250, 350)))
+                            val adjusted=BeatSyncCalibrationStore.normalized(it.roundToInt())
+                            BeatSyncCalibrationStore.save(context,selectedBeatRoute,adjusted)
+                            onSettingsChange(settings.copy(beatSyncOffsetMs=adjusted))
                         }
                         if (advancedMode) {
                             StudioSlider("Filtro de falsos kicks", settings.beatSyncStrictness, 0f..1f,

@@ -30,4 +30,9 @@
     <string name="studio_transition_mode">Transição entre logo e nome</string>
     <string name="studio_transition_duration">Duração da transição</string>
     <string name="studio_transition_easing">Curva de movimento</string>
+    <string name="studio_output_route">Calibração por saída</string>
+    <string name="studio_output_speaker">Alto-falante</string>
+    <string name="studio_output_wired">Fone com fio</string>
+    <string name="studio_output_bluetooth">Bluetooth</string>
+    <string name="studio_output_route_hint">Selecione a saída que está ouvindo. Cada perfil guarda um ajuste independente em milissegundos; teste com áudio e flash no aparelho para calibrar.</string>
 </resources>

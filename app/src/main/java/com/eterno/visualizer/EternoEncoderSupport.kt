@@ -170,4 +170,58 @@ internal object EternoEncoderSupport {
         }
         return null
     }
+
+    /** Best declaration among all encoders of this codec. */
+    fun bestFit(codec: ExportCodec, width: Int, height: Int, fps: Int): EncoderFit {
+        if (EternoCustomDimensions.problem(width, height) != null) return EncoderFit.NONE
+        var best = EncoderFit.NONE
+        for (info in encodersFor(codec)) {
+            when (fit(info, codec, width, height, fps)) {
+                EncoderFit.EXACT -> return EncoderFit.EXACT
+                EncoderFit.LIKELY -> best = EncoderFit.LIKELY
+                EncoderFit.NONE -> Unit
+            }
+        }
+        return best
+    }
+
+    /**
+     * Combinations close to the requested one that this device declares
+     * exactly: same size at 30 FPS, the same size rotated, then smaller
+     * standard sizes. Odd scaled sizes (1424×2528) are only a last resort for
+     * fixed-size legacy codecs.
+     */
+    fun alternatives(codec: ExportCodec, width: Int, height: Int, fps: Int): List<ExportAlternative> {
+        val out = mutableListOf<ExportAlternative>()
+        fun add(alt: ExportAlternative) {
+            if (out.none { it.width == alt.width && it.height == alt.height && it.fps == alt.fps } &&
+                !(alt.width == width && alt.height == height && alt.fps == fps) &&
+                bestFit(codec, alt.width, alt.height, alt.fps) == EncoderFit.EXACT) out += alt
+        }
+        val standard = ExportSize.values().firstOrNull { it.width == width && it.height == height }
+        if (fps > 30) add(ExportAlternative("Mesmo tamanho a 30 FPS", standard, width, height, 30))
+        val rotated = ExportSize.values().firstOrNull { it.width == height && it.height == width }
+        if (width != height) {
+            val name = if (width > height) "Vertical" else "Horizontal"
+            add(ExportAlternative("$name $height × $width", rotated, height, width, fps))
+        }
+        val layout = standard?.layout ?: when {
+            width == height -> ExportLayout.SQUARE
+            width > height -> ExportLayout.LANDSCAPE
+            else -> ExportLayout.PORTRAIT
+        }
+        ExportSize.values().filter { it.layout == layout && it.width * it.height < width * height }
+            .sortedByDescending { it.width * it.height }
+            .forEach { add(ExportAlternative("${it.label} ${it.width} × ${it.height}", it,
+                it.width, it.height, fps)) }
+        if (out.isEmpty()) suggestSize(codec, width, height, fps)?.let { (w, h) ->
+            add(ExportAlternative("Ajustar para $w × $h", null, w, h, fps))
+        }
+        return out.take(3)
+    }
 }
+
+/** A concrete combination offered when the current one is not supported. */
+internal data class ExportAlternative(
+    val label: String, val size: ExportSize?, val width: Int, val height: Int, val fps: Int
+)

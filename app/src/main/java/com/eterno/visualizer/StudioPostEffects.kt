@@ -26,17 +26,22 @@ internal class StudioPostEffects {
 
     fun draw(source: Int, outputFbo: Int, width: Int, height: Int,
              kind: EffectKind, config: LayerConfig, mediaTimeMs: Long,
-             bass: Float, kick: Float): Boolean = drawMode(
-        source, outputFbo, width, height, modeFor(kind), config, mediaTimeMs, bass, kick)
+             bass: Float, kick: Float, snare: Float = 0f,
+             hat: Float = 0f, drop: Float = 0f): Boolean = drawMode(
+        source, outputFbo, width, height, modeFor(kind), config, mediaTimeMs,
+        bass, kick, snare, hat, drop)
 
     fun drawFov(source: Int, outputFbo: Int, width: Int, height: Int,
                 config: LayerConfig, mediaTimeMs: Long,
-                bass: Float, kick: Float): Boolean = drawMode(
-        source, outputFbo, width, height, 16, config, mediaTimeMs, bass, kick)
+                bass: Float, kick: Float, snare: Float = 0f,
+                hat: Float = 0f, drop: Float = 0f): Boolean = drawMode(
+        source, outputFbo, width, height, 16, config, mediaTimeMs,
+        bass, kick, snare, hat, drop)
 
     private fun drawMode(source: Int, outputFbo: Int, width: Int, height: Int,
                          mode: Int, config: LayerConfig, mediaTimeMs: Long,
-                         bass: Float, kick: Float): Boolean {
+                         bass: Float, kick: Float,
+                         snare: Float, hat: Float, drop: Float): Boolean {
         if (mode <= 0 || source <= 0 || outputFbo <= 0) return false
         if (program <= 0) {
             program = compile() ?: return false
@@ -51,8 +56,13 @@ internal class StudioPostEffects {
         }
         val b = if (config.audioRoute == AudioRoute.BASS || config.audioRoute == AudioRoute.BOTH)
             bass.coerceIn(0f, 1f) else 0f
-        val k = if (config.audioRoute == AudioRoute.KICK || config.audioRoute == AudioRoute.BOTH)
-            kick.coerceIn(0f, 1f) else 0f
+        val k = when (config.audioRoute) {
+            AudioRoute.KICK, AudioRoute.BOTH -> kick
+            AudioRoute.SNARE -> snare
+            AudioRoute.HI_HAT -> hat
+            AudioRoute.DROP -> drop
+            else -> 0f
+        }.coerceIn(0f,1f)
         val strength = (config.opacity * (0.22f + .35f * b + .9f * k) *
             config.reactivity).coerceIn(0f, 1f)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, outputFbo)

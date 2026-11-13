@@ -412,7 +412,8 @@ internal class EternoGpuRenderer(
                                 } else scene
                                 if (output != null && postProcessor.drawFov(
                                         input.texture, output.fbo, output.w, output.h,
-                                        params, mediaTimeMs, engine.bass, engine.beat
+                                        params, mediaTimeMs, engine.bass, engine.beat,
+                                        beatFrame.snare, beatFrame.hat, beatFrame.drop
                                     )) {
                                     target = output
                                 } else {
@@ -435,7 +436,8 @@ internal class EternoGpuRenderer(
                             } else scene
                             if (output != null && postProcessor.draw(
                                     input.texture, output.fbo, output.w, output.h,
-                                    effect.kind, params, mediaTimeMs, engine.bass, engine.beat
+                                    effect.kind, params, mediaTimeMs, engine.bass, engine.beat,
+                                        beatFrame.snare, beatFrame.hat, beatFrame.drop
                                 )) {
                                 target = output
                             } else {
@@ -470,7 +472,8 @@ internal class EternoGpuRenderer(
             uniform1f(compositeProgram, "uChromatic", s.chromaticStrength)
             uniform1f(compositeProgram, "uVignette", s.vignetteStrength)
             val cameraLayer = s.composition.layer(LayerId.CAMERA).at(mediaTimeMs)
-            val cameraRoute = CompositionAudio.sample(cameraLayer, engine.bass, engine.beat)
+            val cameraRoute = CompositionAudio.sample(cameraLayer, engine.bass, engine.beat,
+            beatFrame.snare, beatFrame.hat, beatFrame.drop)
             uniform1f(compositeProgram, "uFlash", cameraRoute.total * s.flashStrength * 0.09f)
             uniform2f(compositeProgram, "uPixel", 1f / width, 1f / height)
             // Screen-space impact: affects the background, chrome emblem and particles together.
@@ -548,7 +551,8 @@ internal class EternoGpuRenderer(
         val elements = s.templateId.isNotBlank() ||
             (s.scene != StudioScene.CLASSIC && !chrome)
         val backgroundLayer = s.composition.layer(LayerId.BACKGROUND).at(mediaTimeMs)
-        val response = CompositionAudio.sample(backgroundLayer, engine.bass, engine.beat)
+        val response = CompositionAudio.sample(backgroundLayer, engine.bass, engine.beat,
+            beatFrame.snare, beatFrame.hat, beatFrame.drop)
         val program = when {
             chrome -> chromeProgram
             elements -> elementsProgram
@@ -563,7 +567,8 @@ internal class EternoGpuRenderer(
         uniform3f(program, "uAccent", color.red, color.green, color.blue)
         if (chrome) {
             val spectrumLayer = s.composition.layer(LayerId.SPECTRUM).at(mediaTimeMs)
-            val spectrumResponse = CompositionAudio.sample(spectrumLayer, engine.bass, engine.beat)
+            val spectrumResponse = CompositionAudio.sample(spectrumLayer, engine.bass, engine.beat,
+            beatFrame.snare, beatFrame.hat, beatFrame.drop)
             uniform1f(program, "uSpectrumBass", spectrumResponse.bass)
             uniform1f(program, "uSpectrumKick", spectrumResponse.kick)
             uniform1f(program, "uSpectrumOpacity", if (spectrumLayer.visible) spectrumLayer.opacity else 0f)
@@ -640,8 +645,10 @@ internal class EternoGpuRenderer(
 
         val background = s.composition.layer(LayerId.BACKGROUND).at(mediaTimeMs)
         val spectrum = s.composition.layer(LayerId.SPECTRUM).at(mediaTimeMs)
-        val response = CompositionAudio.sample(background, engine.bass, engine.beat)
-        val spectrumResponse = CompositionAudio.sample(spectrum, engine.bass, engine.beat)
+        val response = CompositionAudio.sample(background, engine.bass, engine.beat,
+            beatFrame.snare, beatFrame.hat, beatFrame.drop)
+        val spectrumResponse = CompositionAudio.sample(spectrum, engine.bass, engine.beat,
+            beatFrame.snare, beatFrame.hat, beatFrame.drop)
         val palette = s.artPalette()
         GLES30.glUseProgram(auraProgram)
         uniform1i(auraProgram, "uBands", 3)
@@ -694,7 +701,8 @@ internal class EternoGpuRenderer(
             GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, auraSpectrumBytes)
         val background = s.composition.layer(LayerId.BACKGROUND).at(mediaTimeMs)
         val spectrum = s.composition.layer(LayerId.SPECTRUM).at(mediaTimeMs)
-        val audio = CompositionAudio.sample(spectrum, engine.bass, engine.beat)
+        val audio = CompositionAudio.sample(spectrum, engine.bass, engine.beat,
+            beatFrame.snare, beatFrame.hat, beatFrame.drop)
         val palette = s.artPalette()
         GLES30.glUseProgram(crimsonProgram)
         uniform1i(crimsonProgram, "uBands", 3)
@@ -769,7 +777,8 @@ internal class EternoGpuRenderer(
         val background = s.composition.layer(LayerId.BACKGROUND).at(mediaTimeMs)
         val spectrum = s.composition.layer(LayerId.SPECTRUM).at(mediaTimeMs)
         val particles = s.composition.layer(LayerId.PARTICLES).at(mediaTimeMs)
-        val audio = CompositionAudio.sample(spectrum, engine.bass, engine.beat)
+        val audio = CompositionAudio.sample(spectrum, engine.bass, engine.beat,
+            beatFrame.snare, beatFrame.hat, beatFrame.drop)
         val palette = s.artPalette()
         val ctrl = s.crimson.sanitized()
         val sourceKey = "${s.referenceScenePath}|${s.referenceSceneEditsPath}"
@@ -1011,7 +1020,8 @@ internal class EternoGpuRenderer(
     private fun drawTitle(s: VisualizerSettings) {
         val layer = s.composition.layer(LayerId.TITLE).at(mediaTimeMs)
         if (!layer.visible || !s.centerTextEnabled || s.scene == StudioScene.CLASSIC) return
-        val response = CompositionAudio.sample(layer, engine.bass, engine.beat)
+        val response = CompositionAudio.sample(layer, engine.bass, engine.beat,
+            beatFrame.snare, beatFrame.hat, beatFrame.drop)
         if (s.scene == StudioScene.CRIMSON) {
             drawCrimsonIdentity(s, layer, response.total)
             return
@@ -1101,7 +1111,8 @@ internal class EternoGpuRenderer(
                             identityFrame,s.templateTransition,mediaTimeMs)) return
                     postEffectFailures++
                 }
-                val response = CompositionAudio.sample(layer, engine.bass, engine.beat)
+                val response = CompositionAudio.sample(layer, engine.bass, engine.beat,
+            beatFrame.snare, beatFrame.hat, beatFrame.drop)
                 val accent = s.artPalette().middle
                 GLES30.glEnable(GLES30.GL_BLEND)
                 GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
@@ -1126,7 +1137,8 @@ internal class EternoGpuRenderer(
             NativeElementKind.BARS, NativeElementKind.PARTICLES, NativeElementKind.BOX3D -> Unit
         }
 
-        val response = CompositionAudio.sample(layer, engine.bass, engine.beat)
+        val response = CompositionAudio.sample(layer, engine.bass, engine.beat,
+            beatFrame.snare, beatFrame.hat, beatFrame.drop)
         geometry.clear(width, height)
         configureGeometryDisplacement(s)
         geometry.setTransform(layer.basePose(), layer.softMask)
@@ -1202,7 +1214,8 @@ internal class EternoGpuRenderer(
             it.kind == EffectKind.RANDOMDISPLACEMENT && it.config.visible
         } ?: return
         val config = modifier.config.at(mediaTimeMs)
-        val energy = CompositionAudio.sample(config, engine.bass, engine.beat).total
+        val energy = CompositionAudio.sample(config, engine.bass, engine.beat,
+            beatFrame.snare, beatFrame.hat, beatFrame.drop).total
         val amplitude = min(width, height) * 0.018f * config.opacity *
             (0.30f + energy).coerceIn(0f, 2f) * config.reactivity
         val seed = modifier.key.drop(2).toIntOrNull() ?: 17
@@ -1237,13 +1250,16 @@ internal class EternoGpuRenderer(
         val centerX = width * 0.5f
         val centerY = height * 0.5f
         val unit = min(width, height).toFloat()
-        val spectrumAudio = CompositionAudio.sample(spectrumLayer, engine.bass, engine.beat)
-        val particleAudio = CompositionAudio.sample(particlesLayer, engine.bass, engine.beat)
+        val spectrumAudio = CompositionAudio.sample(spectrumLayer, engine.bass, engine.beat,
+            beatFrame.snare, beatFrame.hat, beatFrame.drop)
+        val particleAudio = CompositionAudio.sample(particlesLayer, engine.bass, engine.beat,
+            beatFrame.snare, beatFrame.hat, beatFrame.drop)
         val pulse = spectrumAudio.total.coerceIn(0f, 1f)
         val impact = spectrumAudio.kick.coerceIn(0f, 1f)
         val shake = if (s.shakeMode == ShakeMode.CLASSIC &&
             s.composition.layer(LayerId.CAMERA).visible) unit * 0.014f * s.shakeStrength *
-            CompositionAudio.sample(s.composition.layer(LayerId.CAMERA), engine.bass, engine.beat).total else 0f
+            CompositionAudio.sample(s.composition.layer(LayerId.CAMERA), engine.bass, engine.beat,
+            beatFrame.snare, beatFrame.hat, beatFrame.drop).total else 0f
         val phase = if (engine.kickAgeMs >= 0f) engine.kickAgeMs * .001f else engine.time
         val cx = centerX + sin(phase * s.shakeFrequency * 6.28318f) * shake
         val cy = centerY + cos(phase * s.shakeFrequency * 6.28318f) * shake * 0.7f
@@ -1348,7 +1364,8 @@ internal class EternoGpuRenderer(
         configureGeometryDisplacement(s)
         val particleLayer = s.composition.layer(LayerId.PARTICLES).at(mediaTimeMs)
         geometry.setTransform(particleLayer.basePose(), particleLayer.softMask)
-        val response = CompositionAudio.sample(particleLayer, engine.bass, engine.beat)
+        val response = CompositionAudio.sample(particleLayer, engine.bass, engine.beat,
+            beatFrame.snare, beatFrame.hat, beatFrame.drop)
         if (s.particlesEnabled && particleLayer.visible) {
             val n = min(s.particleCount, if (s.quality == RenderQuality.ECO) 24 else 80)
             val white = Color.White
@@ -1401,7 +1418,8 @@ internal class EternoGpuRenderer(
     private fun drawEffectLayer(s: VisualizerSettings, item: EffectLayer) {
         val layer = item.config.at(mediaTimeMs)
         if (!layer.visible || layer.opacity <= .001f) return
-        val response = CompositionAudio.sample(layer, engine.bass, engine.beat)
+        val response = CompositionAudio.sample(layer, engine.bass, engine.beat,
+            beatFrame.snare, beatFrame.hat, beatFrame.drop)
         geometry.clear(width, height)
         configureGeometryDisplacement(s)
         geometry.setTransform(layer.basePose(), layer.softMask)

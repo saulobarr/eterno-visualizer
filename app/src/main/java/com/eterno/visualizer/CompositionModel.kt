@@ -12,7 +12,8 @@ enum class LayerId(val label: String, val description: String) {
 }
 
 enum class AudioRoute(val label: String) {
-    NONE("Sem reação"), BASS("Grave"), KICK("Kick"), BOTH("Grave + kick")
+    NONE("Sem reação"), BASS("Grave"), KICK("Kick"), BOTH("Grave + kick"),
+    SNARE("Caixa"), HI_HAT("Chimbal"), DROP("Drop")
 }
 
 enum class EffectKind(val label: String, val description: String) {
@@ -243,7 +244,8 @@ internal data class LayerAudio(val bass: Float, val kick: Float) {
 }
 
 internal object CompositionAudio {
-    fun sample(layer: LayerConfig, bass: Float, kick: Float): LayerAudio {
+    fun sample(layer: LayerConfig, bass: Float, kick: Float,
+               snare: Float = 0f, hat: Float = 0f, drop: Float = 0f): LayerAudio {
         if (!layer.visible) return LayerAudio(0f, 0f)
         val gain = layer.reactivity.coerceIn(0f, 2f)
         val b = bass.coerceIn(0f, 1f) * gain
@@ -253,6 +255,9 @@ internal object CompositionAudio {
             AudioRoute.BASS -> LayerAudio(b, 0f)
             AudioRoute.KICK -> LayerAudio(0f, k)
             AudioRoute.BOTH -> LayerAudio(b, k)
+            AudioRoute.SNARE -> LayerAudio(0f, snare.coerceIn(0f,1f)*gain)
+            AudioRoute.HI_HAT -> LayerAudio(0f, hat.coerceIn(0f,1f)*gain)
+            AudioRoute.DROP -> LayerAudio(0f, drop.coerceIn(0f,1f)*gain)
         }
     }
 }

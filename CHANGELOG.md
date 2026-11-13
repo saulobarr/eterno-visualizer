@@ -2,6 +2,14 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [Fase 5 · exportação via serviço e codecs por aparelho] — 2026-11-13
+
+- MediaCodecList decide AV1 (MP4 Android 14+), VP9 (WebM sem AAC) e 24/25/30/48/50/60 FPS por capacidades reais.
+- Modos CQ/VBR/CBR, GOP editável, payload de exportação versionado.
+- Serviço foreground mediaProcessing: progresso e cancelamento; recomputa/reutiliza análise PCM sem depender da Activity.
+- Validação real do arquivo via MediaExtractor/MediaMetadataRetriever antes de informar sucesso.
+- CI #415 verde. Pendentes: teste Redmi de foreground/codec, conversão de AAC para fluxo limitado em RAM e fila de exportação.
+
 ## [Fase 4 · análise de ritmo e calibração] — 2026-11-13
 
 - Eventos multibanda de caixa, hi-hat e drops, BPM e grade temporal com clock determinístico.

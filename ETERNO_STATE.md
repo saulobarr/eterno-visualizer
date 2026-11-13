@@ -1,6 +1,6 @@
 # ETERNO_STATE — registro contínuo do projeto
 
-**Atualizado:** 2026-11-12. **Fase ativa:** Fase 4 — análise multibanda e calibração; CI aprovada, medição física pendente.
+**Atualizado:** 2026-11-12. **Fase ativa:** Fase 5 — exportação profissional; CI verde e validação de aparelho pendente.
 
 ## Base da fase
 - Repositório: `saulobarr/eterno-visualizer`; `main` é antiga (5.3).
@@ -104,3 +104,15 @@ Wrapper gerado e verificado. Workflow alterado para `./gradlew` e bootstrap tran
 - Fallback para áudio antigo e exportação por tempo de mídia preservados. Compatibilidade com schema de projeto v3 verificada nos testes.
 - Riscos/pendências: calibração por clique + flash no dispositivo, leituras de timestamps reais da saída de áudio, comparativo de precisão de kick antes/depois, streaming de microfone, maior resolução espectral e implementação de cache LRU. Não declarar sincronização física corrigida.
 - Próximo: Fase 5, exportação MP4/MediaCodec, codecs realmente suportados e validação do arquivo.
+
+
+## Fase 5 — infraestrutura de exportação (CI #415 verde)
+- Branch: `phase-5-v2-professional-export`, base na Fase 4; CI #415 (`43337673014`) verde no SHA `bfc1f66e` (testes e APK).
+- Mantido MediaCodec + MediaMuxer + EGL e o mesmo renderizador por tempo de mídia; não introduzido FFmpegKit.
+- Codificadores H.264/AVC e HEVC preservados; AV1 em MP4 somente Android API 34+ e se MediaCodec expuser encoder; VP9 em WebM somente vídeo SEM AAC, com seletor SAF MIME apropriado. FPS 24/25/30/48/50/60 quando `areSizeAndRateSupported` permitir.
+- Modos de taxa CQ/VBR/CBR e GOP editável por opções suportadas do dispositivo; opções salvas em payload versionado para o serviço.
+- Exportação roda em `EternoExportForegroundService` com `foregroundServiceType=mediaProcessing`, notificação/progresso/cancelamento, reidratação da timeline PCM por cache ou análise da música. Cancelamento e erro tentam limpar arquivos incompletos.
+- `EternoOutputValidator` lê MediaExtractor e MediaMetadataRetriever após MediaMuxer encerrar; confere faixa de vídeo, codec, dimensão, duração e presença de áudio solicitado antes de informar sucesso.
+- **PENDÊNCIAS**: Android 15 FGS ainda precisa ser comprovado no Redmi; AAC transcodificado ainda acumula bytes de amostras na memória, exigindo migração para streaming/disco para faixas longas; falta fila de exportações, estimativa de ETA calibrada, persistência da retomada e suporte experimental a HDR.
+- Conteiner VP9 WebM só sem áudio: jamais alegar suporte a AAC no WebM. Codec desconhecido/indisponível é desabilitado.
+- Próximo: Fase 6, identidade visual única, acessibilidade, layout de exportação e organização da interface.

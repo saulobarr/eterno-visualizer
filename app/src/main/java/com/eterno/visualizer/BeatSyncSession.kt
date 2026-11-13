@@ -90,11 +90,16 @@ internal class BeatSyncSession(private val context: Context) {
         job = scope.launch {
             try {
                 val timeline = withContext(analysisDispatcher) {
-                    BeatSyncDecoder.analyze(context, uri) { value ->
+                    val key=BeatSyncCache.fingerprint(context,uri)
+                    val cached=key?.let { BeatSyncCache.load(context,it) }
+                    cached ?: BeatSyncDecoder.analyze(context, uri) { value ->
                         val progress = (value * 100f).toInt().coerceIn(0, 100)
                         if (progress % 5 == 0) {
-                            status.value = BeatSyncStatus(BeatSyncPhase.ANALYZING, progress, 0, "Analisando áudio PCM...")
+                            status.value = BeatSyncStatus(BeatSyncPhase.ANALYZING, progress, 0,
+                                "Analisando áudio PCM...")
                         }
+                    }.also { ready ->
+                        if(key!=null)BeatSyncCache.save(context,key,ready)
                     }
                 }
                 bridge.replaceTimeline(timeline)

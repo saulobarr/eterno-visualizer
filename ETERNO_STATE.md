@@ -1,6 +1,6 @@
 # ETERNO_STATE — registro contínuo do projeto
 
-**Atualizado:** 2026-11-12. **Fase ativa:** Fase 3 — templates e transições; código aprovado em CI, validação no Redmi pendente.
+**Atualizado:** 2026-11-12. **Fase ativa:** Fase 4 — análise multibanda e calibração; CI aprovada, medição física pendente.
 
 ## Base da fase
 - Repositório: `saulobarr/eterno-visualizer`; `main` é antiga (5.3).
@@ -93,3 +93,14 @@ Wrapper gerado e verificado. Workflow alterado para `./gradlew` e bootstrap tran
 - **Aceite físico pendente:** exportar 10–15s de cada template no Redmi, medir p50/p95, verificar 15 shaders reais, conferir fotos e logo importados, nitidez 2K e identidade visual.
 - **Lacunas conhecidas:** modo 3D é wireframe aproximado; shader GLSL não é executado nos testes JVM; fonte do texto ainda limitada; possível alocação extra em cenas grandes; não há fallback de cópia local para URI revogada.
 - Próximo: Fase 4, testes sintéticos de DSP e análise de latência, mantendo codec e projeto antigos.
+
+
+## Fase 4 — análise e calibração (GitHub Actions #406 verde)
+- Branch: `phase-4-v2-rhythm-calibration`, base na Fase 3. Run `43336045610`, SHA `35e5bb1aa`, testes + APK aprovados.
+- Detector offline adicional e determinístico de caixa (snare) e hi-hat, estimativa de BPM, grade de batidas e drops, sem remover timeline legada de 64 bandas e kicks.
+- Métricas puras de precisão/recall/erro máximo em ms, testes de eventos sintéticos e seek fora de ordem; **não há ainda comparativo de latência real antes/depois no Redmi**.
+- Cache binário v2 com limites de tamanho, chave SHA-256 baseada em URI, tamanho e primeiro bloco de conteúdo; invalidação por mudança de chave. Cache não substitui o original nem arquivos de projeto.
+- Perfis manuais e persistentes por saída (alto-falante, fio, Bluetooth) para compensação `beatSyncOffsetMs`; seleção explícita, sem fingir detecção de rota. Controles de áudio agora incluem SNARE, HI_HAT, DROP nas camadas/efeitos.
+- Fallback para áudio antigo e exportação por tempo de mídia preservados. Compatibilidade com schema de projeto v3 verificada nos testes.
+- Riscos/pendências: calibração por clique + flash no dispositivo, leituras de timestamps reais da saída de áudio, comparativo de precisão de kick antes/depois, streaming de microfone, maior resolução espectral e implementação de cache LRU. Não declarar sincronização física corrigida.
+- Próximo: Fase 5, exportação MP4/MediaCodec, codecs realmente suportados e validação do arquivo.

@@ -2,6 +2,14 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [Fase 4 · análise de ritmo e calibração] — 2026-11-13
+
+- Eventos multibanda de caixa, hi-hat e drops, BPM e grade temporal com clock determinístico.
+- Métrica de precisão/recall e erro de evento em ms com sinais sintéticos; calibração por saída com armazenamento persistente.
+- Cache de PCM v2 versionado e protegido por tamanho/cabeçalho, sem alterar schema de projetos existentes.
+- Rotas de áudio SNARE, HI_HAT, DROP para camadas e GLSL.
+- CI #406 verde; ainda faltam medições reais de latência no Redmi e análise antes/depois de áudio real.
+
 ## [Fase 3 · cinco templates premium e 15 transições] — 2026-11-13
 
 - Cinco templates com composições reais, fundos GLSL próprios e miniaturas desenhadas via Compose.

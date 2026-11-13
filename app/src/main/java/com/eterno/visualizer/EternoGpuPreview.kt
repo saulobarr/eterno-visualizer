@@ -1042,7 +1042,16 @@ internal class EternoGpuRenderer(
      * and grouping elements intentionally perform no draw call. */
     private fun drawStudioElement(s: VisualizerSettings, item: StudioElement) {
         val layer = item.config.at(mediaTimeMs)
-        if (!layer.visible || layer.opacity <= .001f) return
+        val alpha = if (s.templateId.isNotBlank()) {
+            StudioTransitionClock.sampleInto(mediaTimeMs,
+                (s.logoPeriodSeconds * 1000f).toInt(), s.templateTransitionDurationMs,
+                (beatSync.trackDurationSeconds() * 1000f).toLong(), identityFrame,
+                s.templateTransitionEasing)
+            val stagger = if (item.kind == NativeElementKind.STATTEXT)
+                ((mediaTimeMs - 350L) / 750f).coerceIn(0f,1f) else 1f
+            layer.opacity * identityFrame.envelope * stagger
+        } else layer.opacity
+        if (!layer.visible || alpha <= .001f) return
         if (item.kind == NativeElementKind.IMAGE) {
             if (item.imageUri.isBlank()) return
             val tint = s.artPalette().middle
@@ -1050,7 +1059,7 @@ internal class EternoGpuRenderer(
             studioTint[1] = tint.green
             studioTint[2] = tint.blue
             if (!studioImageLayer.draw(item.imageUri, width, height, mediaTimeMs,
-                    engine.beat, layer.opacity, studioTint)) postEffectFailures++
+                    engine.beat, alpha, studioTint)) postEffectFailures++
             return
         }
         if (s.templateId.isNotBlank() && item.kind == NativeElementKind.APPLOGO) return
@@ -1100,7 +1109,7 @@ internal class EternoGpuRenderer(
                 texture(2, cached)
                 uniform1i(titleProgram, "uLogo", 2)
                 uniform2f(titleProgram, "uAspect", width.toFloat(), height.toFloat())
-                uniform1f(titleProgram, "uOpacity", layer.opacity)
+                uniform1f(titleProgram, "uOpacity", alpha)
                 uniform1f(titleProgram, "uReactive", response.total)
                 uniform2f(titleProgram, "uOffset", layer.x, layer.y)
                 uniform1f(titleProgram, "uScale", layer.scale)
@@ -1136,9 +1145,9 @@ internal class EternoGpuRenderer(
                     val h = (5f + amp * height * .24f) * layer.scale
                     val thickness = max(1.0f, width.toFloat() / count * .23f)
                     geometry.beam(x, cy - h, x, cy - h * .15f,
-                        thickness, palette.top, layer.opacity * .82f, s.glowStrength)
+                        thickness, palette.top, alpha * .82f, s.glowStrength)
                     geometry.beam(x, cy + h * .15f, x, cy + h,
-                        thickness, palette.bottom, layer.opacity * .82f, s.glowStrength)
+                        thickness, palette.bottom, alpha * .82f, s.glowStrength)
                 }
             }
             NativeElementKind.PARTICLES -> {
@@ -1149,7 +1158,7 @@ internal class EternoGpuRenderer(
                         .04f * sin(i * 1.7f + mediaTimeMs / 2000f))
                     geometry.dot(cx + cos(angle) * radius, cy + sin(angle) * radius,
                         1.25f + (i % 4) + response.kick * 2f,
-                        palette.middle, layer.opacity * .55f, s.glowStrength)
+                        palette.middle, alpha * .55f, s.glowStrength)
                 }
             }
             NativeElementKind.BOX3D -> {
@@ -1164,7 +1173,7 @@ internal class EternoGpuRenderer(
                         cx + studioBoxPoints[b] * size,
                         cy + studioBoxPoints[b + 1] * size,
                         max(1.0f, unit * .003f), palette.middle,
-                        layer.opacity * .9f, s.glowStrength)
+                        alpha * .9f, s.glowStrength)
                 }
             }
             else -> Unit

@@ -106,6 +106,7 @@ internal object EternoExportEngine {
         var muxer: MediaMuxer? = null
         var startedMuxer = false
         var success = false
+        var validationFailure: Exception? = null
         val parcel = context.contentResolver.openFileDescriptor(destination, "rw")
             ?: error("Não foi possível abrir o arquivo de destino")
         try {
@@ -218,7 +219,6 @@ internal object EternoExportEngine {
             writer.stop()
             startedMuxer = false
             success = true
-            onProgress(100)
         } finally {
             runCatching { egl?.release() }
             runCatching { surface?.release() }
@@ -227,8 +227,17 @@ internal object EternoExportEngine {
             if (startedMuxer) runCatching { muxer?.stop() }
             runCatching { muxer?.release() }
             runCatching { parcel.close() }
+            if(success) {
+                validationFailure=runCatching {
+                    EternoOutputValidator.verify(context,destination,plan,options.codec,
+                        options.exportAudio)
+                }.exceptionOrNull() as? Exception
+                if(validationFailure != null) success=false
+            }
             if (!success) runCatching { context.contentResolver.delete(destination, null, null) }
         }
+        validationFailure?.let { throw it }
+        onProgress(100)
     }
 }
 

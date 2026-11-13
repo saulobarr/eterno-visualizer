@@ -32,7 +32,7 @@ internal data class ExportPlan(
     val outputHeight: Int = size.height
 ) {
     init {
-        require(fps == 24 || fps == 30 || fps == 60)
+        require(fps in listOf(24,25,30,48,50,60))
         require(startUs >= 0L)
         require(EternoCustomDimensions.problem(outputWidth,outputHeight) == null)
         require(durationUs >= 0L)

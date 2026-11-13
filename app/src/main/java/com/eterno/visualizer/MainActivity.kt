@@ -111,6 +111,12 @@ fun EternoApp() {
     var duration by remember { mutableLongStateOf(0L) }
     var selectedMusicUri by remember { mutableStateOf<Uri?>(null) }
     var exportStatus by remember { mutableStateOf(EternoExportStatus()) }
+    val serviceExportStatus by EternoExportMonitor.status.collectAsState()
+    LaunchedEffect(serviceExportStatus) {
+        if(serviceExportStatus.running || serviceExportStatus.completed ||
+            serviceExportStatus.message.isNotBlank())
+            exportStatus=serviceExportStatus
+    }
     var exportJob by remember { mutableStateOf<Job?>(null) }
     var pendingExport by remember { mutableStateOf<EternoExportOptions?>(null) }
     var permissionGranted by remember {
@@ -211,29 +217,22 @@ fun EternoApp() {
         pendingExport = null
         if (destination != null && options != null && source != null) {
             player.pause()
-            exportStatus = EternoExportStatus(true, 0, "Preparando codificadores de áudio e vídeo...")
-            exportJob = exportScope.launch {
-                try {
-                    // Give GLSurfaceView a chance to pause before the encoder takes the GPU.
-                    delay(120L)
-                    EternoExportEngine.export(context.applicationContext, source, destination,
-                        settings, beatSyncSession.bridge, options) { percent ->
-                        progressHandler.post {
-                            if (exportStatus.running) exportStatus = EternoExportStatus(true,
-                                percent, if (percent < 9) "Preparando áudio..." else "Renderizando vídeo...")
-                        }
-                    }
-                    exportStatus = EternoExportStatus(false, 100,
-                        "Vídeo exportado! O arquivo foi salvo no local escolhido.", true)
-                } catch (cancel: CancellationException) {
-                    exportStatus = EternoExportStatus(false, 0, "Exportação cancelada")
-                } catch (error: Exception) {
-                    android.util.Log.e("EternoExport", "Falha de exportação", error)
-                    exportStatus = EternoExportStatus(false, 0,
-                        "Não foi possível exportar: ${error.message ?: "erro desconhecido"}")
-                } finally {
-                    exportJob = null
+            exportStatus = EternoExportStatus(true,0,"Preparando exportação…")
+            EternoExportMonitor.status.value=exportStatus
+            // The service owns the encoder; it survives navigating away from this screen.
+            runCatching {
+                runCatching {
+                    context.contentResolver.takePersistableUriPermission(
+                        destination,Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
                 }
+                ContextCompat.startForegroundService(context,
+                    EternoExportForegroundService.startIntent(
+                        context.applicationContext,source,destination,settings,options))
+            }.onFailure { error ->
+                val failed=EternoExportStatus(message=
+                    "Não foi possível iniciar exportação: "+(error.message ?: "erro"))
+                EternoExportMonitor.status.value=failed
+                exportStatus=failed
             }
         }
     }
@@ -414,7 +413,11 @@ fun EternoApp() {
                         else saveMp4.launch(options.fileName)
                     }
                 },
-                onCancelExport = { exportJob?.cancel() },
+                onCancelExport = {
+                    runCatching { context.startService(
+                        EternoExportForegroundService.cancelIntent(context)) }
+                    exportStatus=EternoExportStatus(message="Cancelando exportação…")
+                },
                 onDismissExport = { if (!exportStatus.running) exportStatus = EternoExportStatus() },
                 onSave = { saveActiveProject() }
             )

@@ -189,7 +189,7 @@ class EternoExportForegroundService:Service() {
         private const val ACTION_START="com.eterno.visualizer.action.EXPORT"
         private const val ACTION_CANCEL="com.eterno.visualizer.action.CANCEL_EXPORT"
 
-        fun startIntent(context:Context,source:Uri,destination:Uri,
+        internal fun startIntent(context:Context,source:Uri,destination:Uri,
                         settings:VisualizerSettings,options:EternoExportOptions):Intent =
             Intent(context,EternoExportForegroundService::class.java).apply {
                 action=ACTION_START
@@ -199,7 +199,7 @@ class EternoExportForegroundService:Service() {
                 putExtra("options",EternoExportRequestCodec.encode(options))
             }
 
-        fun cancelIntent(context:Context):Intent =
+        internal fun cancelIntent(context:Context):Intent =
             Intent(context,EternoExportForegroundService::class.java)
                 .setAction(ACTION_CANCEL)
     }

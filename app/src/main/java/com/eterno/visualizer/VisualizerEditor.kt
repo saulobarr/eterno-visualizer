@@ -188,6 +188,20 @@ internal fun VisualizerEditor(
     // A successful save should not remain displayed after a further edit.
     LaunchedEffect(settings) { savedMessage = "" }
 
+    // Export uses a dedicated screen, not a small modal over the editing controls.
+    BackHandler(enabled=showExport && !exportStatus.running) {
+        showExport=false
+        onDismissExport()
+    }
+    if(showExport) {
+        EternoExportScreen(durationMs=durationMs,settings=settings,
+            beatSyncReady=beatSyncStatus.phase==BeatSyncPhase.READY,
+            status=exportStatus,
+            onDismiss={showExport=false;onDismissExport()},
+            onCancel=onCancelExport,onExport=onExport)
+        return
+    }
+
     if (fullscreen) {
         Box(Modifier.fillMaxSize().background(Ink)) {
             StudioPreview(modifier = Modifier.fillMaxSize(), levelsFlow = levelsFlow, settings = settings, beatSync = beatSync, suspendPreview = exportStatus.running)
@@ -1048,16 +1062,6 @@ internal fun VisualizerEditor(
                 }
             }
         }
-    }
-    if (showExport) {
-        EternoExportDialog(
-            durationMs = durationMs, settings = settings,
-            beatSyncReady = beatSyncStatus.phase == BeatSyncPhase.READY,
-            status = exportStatus,
-            onDismiss = { showExport = false; onDismissExport() },
-            onCancel = onCancelExport,
-            onExport = onExport
-        )
     }
 }
 

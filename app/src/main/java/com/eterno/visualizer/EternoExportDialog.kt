@@ -38,7 +38,7 @@ private val ExportAccent = EternoColors.Accent
 private val ExportDim = EternoColors.Muted
 
 @Composable
-internal fun EternoExportDialog(
+internal fun EternoExportScreen(
     durationMs: Long,
     settings: VisualizerSettings,
     beatSyncReady: Boolean,
@@ -86,8 +86,7 @@ internal fun EternoExportDialog(
     val validRange = startSec != null && endSec != null && startSec >= 0 && endSec > startSec &&
         endSec * 1000L <= durationMs && endSec - startSec <= 600L
 
-    Dialog(onDismissRequest = { if (!status.running) onDismiss() },
-        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
+    Box(Modifier.fillMaxSize().background(ExportBg)) {
         Surface(
             modifier = Modifier.fillMaxSize(),
             shape = RoundedCornerShape(0.dp), color = ExportBg,
@@ -108,6 +107,9 @@ internal fun EternoExportDialog(
                         Text("Exportar vídeo", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                         Text("Qualidade e formato do arquivo", color = ExportDim, fontSize = 10.sp,
                             letterSpacing = 1.sp)
+                    }
+                    if(status.running) TextButton(onClick=onDismiss) {
+                        Text("Continuar em segundo plano",fontSize=11.sp,color=ExportAccent)
                     }
                     TextButton(onClick = onDismiss, enabled = !status.running) {
                         Text("✕", fontSize = 19.sp, color = ExportDim)
@@ -365,7 +367,8 @@ private fun EternoOptionChip(label: String, selected: Boolean, enabled: Boolean,
     Surface(shape = RoundedCornerShape(11.dp),
         color = if (selected) ExportAccent else ExportCard,
         border = BorderStroke(1.dp, if (selected) ExportAccent else Color(0xFF3D455A)),
-        modifier = Modifier.clickable(enabled = enabled, onClick = onClick)) {
+        modifier = Modifier.defaultMinSize(minHeight = EternoSpacing.TouchTarget)
+            .clickable(enabled = enabled, onClick = onClick)) {
         Text(label, modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
             color = if (selected) ExportBg else Color.White,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, fontSize = 12.sp)

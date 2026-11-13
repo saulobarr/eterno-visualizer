@@ -92,48 +92,46 @@ float band(float at) {
 float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 mat2 rot2(float a) { float c = cos(a); float s = sin(a); return mat2(c, s, -s, c); }
 
-// Ear profile around the disc. phi: 0 at the top, PI at the bottom (mirrored).
-// Two wide lobes from ~15 to ~110 degrees, peaking around 45 degrees, as in
-// the creator's sketch. Section intensity sets how far they reach (up to
-// ~2.2x the disc radius in a drop); the 50-500 Hz bands and kicks add the
-// bar-like detail and punch on top.
-float earProfile(float phi, float layer) {
-    float u = phi / PI;
-    float spec = band(0.06 + u * 0.38 + layer * 0.015);
-    float near = band(0.06 + clamp(u + 0.03, 0.0, 1.0) * 0.38);
-    spec = max(spec, near * 0.9);
-    float x = (phi - 0.84 - layer * 0.04) / (0.46 - layer * 0.05);
-    float lobe = exp(-x * x * x * x);                 // flat top, steep sides
-    float tip = exp(-pow((phi - 0.70 - layer * 0.04) / 0.12, 2.0));
-    float chin = exp(-pow((phi - 2.62) / 0.34, 2.0));
-    float drive = clamp(gDrive * (0.62 + 0.38 * spec) + 0.28 * gKick * uImpact, 0.0, 1.2);
-    float shape = lobe * (0.10 + 0.95 * drive)
-                + tip * 0.18 * spec * drive
-                + chin * 0.16 * (0.3 + spec) * (0.4 + gDrive);
-    return max(shape, 0.0);
+// Cat-head silhouette around the disc. phi: 0 at the top, PI at the bottom
+// (mirrored, so both sides always match). Three clean lobe pairs, as in the
+// Avee export: ears on top, cheeks on the sides, small ears under the chin.
+// Each pair listens to its own band group; section intensity and kicks set
+// how far they reach. No per-angle jitter: the outline stays clean.
+float bandGroup(float a, float b) {
+    return (band(a) + band(mix(a, b, 0.33)) + band(mix(a, b, 0.66)) + band(b)) * 0.25;
 }
-float earRadius(float phi, float R, float layer) {
-    float gain = mix(1.0, 0.70, layer) * uEarLevel;
-    return R * (1.0 + 1.45 * gain * earProfile(phi, layer));
+float lobe(float phi, float centre, float width) {
+    float x = (phi - centre) / width;
+    return exp(-x * x * x * x); // flat top, steep sides = crisp shape
 }
-// Signed distance (constant width) from p to the polar curve r = f(phi).
-float earDistance(vec2 p, float R, float layer) {
+float gTop = 0.0;
+float gSide = 0.0;
+float gBottom = 0.0;
+// Pointed lobe for the cat ears: rises steeply and meets at a tip.
+float pointed(float phi, float centre, float width) {
+    float x = abs(phi - centre) / width;
+    float v = max(1.0 - x, 0.0);
+    return v * v * (2.2 - 1.2 * v); // soft shoulders, sharp-ish tip
+}
+float earProfile(float phi) {
+    return pointed(phi, 0.52, 0.42) * gTop
+         + lobe(phi, 1.78, 0.36) * gSide
+         + lobe(phi, 2.66, 0.28) * gBottom;
+}
+float earRadius(float phi, float R) {
+    return R * (1.0 + uEarLevel * earProfile(phi));
+}
+// Signed distance (constant width) from p to the silhouette outline.
+float earDistance(vec2 p, float R) {
     float r = length(p);
     float phi = abs(atan(p.x, p.y));
     float e = 0.012;
-    float rc = earRadius(phi, R, layer);
-    float slope = (earRadius(min(phi + e, PI), R, layer) - earRadius(max(phi - e, 0.0), R, layer)) / (2.0 * e);
+    float rc = earRadius(phi, R);
+    float slope = (earRadius(min(phi + e, PI), R) - earRadius(max(phi - e, 0.0), R)) / (2.0 * e);
     return (r - rc) / sqrt(1.0 + pow(slope / max(r, 1e-3), 2.0));
 }
-// Avee bars outlined by EdgeEffect: a filled ribbon with two crisp edges.
-float earRibbon(vec2 p, float R, float layer, float halfWidth, float edge) {
-    float d = earDistance(p, R, layer) + halfWidth;
-    float inside = 1.0 - smoothstep(halfWidth - edge, halfWidth + edge, abs(d));
-    float rim = exp(-pow((abs(d) - halfWidth) / edge, 2.0));
-    return inside * 0.40 + rim;
-}
-float earStroke(vec2 p, float R, float layer, float width) {
-    float z = earDistance(p, R, layer) / width;
+float line(float d, float width) {
+    float z = d / width;
     return exp(-z * z);
 }
 // 2:1 logo canvas centred in the disc.
@@ -159,6 +157,10 @@ void main() {
     // Shake and tears only exist where the music is really driving; in calm
     // passages the same kicks only breathe the picture.
     float beatGate = smoothstep(0.35, 0.80, gDrive);
+    float kickLift = 0.32 * gKick * uImpact;
+    gTop = clamp(gDrive * (0.30 + 1.00 * bandGroup(0.05, 0.15)) + kickLift, 0.0, 1.25) * 0.95;
+    gSide = clamp(gDrive * (0.15 + 0.80 * bandGroup(0.16, 0.30)) + kickLift * 0.6, 0.0, 1.0) * 0.30;
+    gBottom = clamp((0.25 + 0.75 * gDrive) * (0.20 + 0.90 * bandGroup(0.30, 0.46)) + kickLift * 0.5, 0.0, 1.0) * 0.30;
     float impact = uImpact;
     // Every kick has its own direction: seeded by the kick's media time.
     float kickSeed = age >= 0.0 ? floor((uMediaSec - age) * 50.0) : 0.0;
@@ -172,8 +174,8 @@ void main() {
     float shakeAmt = shakeOsc * uKick * impact * beatGate;
     vec2 shake = kickDir * shakeAmt * 0.060;
     // Zoom follows every kick, sized by the section: big in drops, soft when calm.
-    float breathe = 0.012 * gDrive * (0.5 + 0.5 * sin(t * 1.7));
-    float punch = 1.0 + gKick * impact * (0.03 + 0.10 * gDrive) + breathe;
+    float breathe = (0.010 + 0.016 * gDrive) * (0.5 + 0.5 * sin(t * 1.3)) * uMotion;
+    float punch = 1.0 + gKick * impact * (0.04 + 0.15 * gDrive) + breathe;
     vec2 world = rot2(sway + shakeAmt * 0.035) * (screen - drift - shake) / punch;
     // Strong kicks in a drop tear a few horizontal slices for a frame or two.
     float sliceRow = floor(world.y * 9.0);
@@ -195,16 +197,18 @@ void main() {
     } else {
         bg = fbm(world * 1.6 + vec2(t * 0.04, t * 0.03) * (0.5 + uMotion)) * 0.55;
     }
-    float g = bg * 0.70 * (0.85 + 0.30 * gDrive);
+    float g = bg * 0.52 * (0.85 + 0.30 * gDrive);
 
-    // ---------- Smoke: firm liquid masks that breathe with the music ----------
-    vec2 sp = world * vec2(1.3, 2.2) + vec2(t * 0.14, -t * 0.06) * (0.6 + 0.6 * uMotion);
-    vec2 warp = vec2(fbm(sp * 0.6 + vec2(3.1, t * 0.05)), fbm(sp * 0.6 + vec2(8.7, -t * 0.04)));
-    float cloud = fbm(sp * 1.1 + warp * 1.1);
-    float lift = 0.025 * gDrive + 0.03 * gKick * impact;
-    float blob = smoothstep(0.655 - lift, 0.69 - lift, cloud);
-    float rim = smoothstep(0.62 - lift, 0.655 - lift, cloud) - blob;
-    g += uSmokeLevel * (blob * (0.42 + bg * 0.30 + 0.40 * gDrive) + max(rim, 0.0) * 0.14);
+    // ---------- Smoke: liquid ribbons sweeping across, faster in drops ----------
+    float flow = t * (0.22 + 0.18 * gDrive) * (0.6 + 0.5 * uMotion);
+    vec2 sp = rot2(0.45) * world * vec2(0.7, 1.8) + vec2(flow, -flow * 0.35);
+    vec2 warp = vec2(fbm(sp * 0.55 + vec2(3.1, flow * 0.4)), fbm(sp * 0.55 + vec2(8.7, -flow * 0.3)));
+    float cloud = fbm(sp * 0.9 + warp * 1.4);
+    float lift = 0.02 * gDrive + 0.03 * gKick * impact;
+    // Sparse: only the highest crests of the field become ribbons.
+    float ribbon = exp(-pow((cloud - (0.695 - lift)) / 0.016, 2.0));
+    float core = smoothstep(0.69 - lift, 0.77 - lift, cloud);
+    g += uSmokeLevel * (ribbon * 0.10 + core * (0.50 + bg * 0.25 + 0.25 * gDrive));
 
     // ---------- Diagonal rain (faster on kicks) ----------
     float rain = 0.0;
@@ -214,7 +218,7 @@ void main() {
         float fi = float(i);
         float density = 9.0 + fi * 7.0;
         vec2 q = rrot * world * density;
-        q.y += t * (6.0 + fi * 3.0) + gKick * 2.0;
+        q.y += t * (8.0 + fi * 3.5) * (0.8 + 0.4 * gDrive) + gKick * 2.5;
         vec2 cell = floor(vec2(q.x, q.y / 6.0));
         float rnd = hash21(cell + fi * 13.0);
         vec2 f = vec2(fract(q.x), fract(q.y / 6.0));
@@ -225,20 +229,20 @@ void main() {
     }
     g += uRainLevel * rain * (0.50 + 0.50 * gDrive);
 
-    // ---------- Ears around the disc ----------
+    // ---------- Cat-head silhouette: black fill + parallel clean outlines ----------
     vec2 p = world - vec2(uOffset.x * aspect, uOffset.y);
     float R = 0.27 * uScale * (1.0 + 0.04 * gKick * impact);
     float r = length(p);
-    float w = 0.0045 * uScale + 0.002 * gKick;
-    float hwRib = 0.018 * uScale * (1.0 + 0.35 * gKick * impact);
-    float ears = earRibbon(p, R, 0.0, hwRib, w) * 1.0
-               + earRibbon(p, R, 0.50, hwRib * 0.75, w * 0.85) * 0.70
-               + earStroke(p, R, 0.90, w * 0.75) * 0.45;
-    float glow = earStroke(p, R, 0.0, w * 5.0) * (0.12 + 0.18 * gKick);
-    float earLight = (ears * 0.62 + glow) * uSpectrumOpacity;
-    float outer = earRadius(abs(atan(p.x, p.y)), R, 0.0);
-    g *= mix(1.0, 0.55, smoothstep(outer + 0.01, outer - 0.01, r) * uSpectrumOpacity);
-    g += earLight * (1.0 + 0.6 * gKick);
+    float d = earDistance(p, R);
+    float w = 0.0032 * uScale + 0.0012 * gKick;
+    float gap = (0.011 + 0.006 * gKick * impact) * uScale;
+    float outline = line(d, w) + 0.70 * line(d + gap, w * 0.9) + 0.45 * line(d + 2.0 * gap, w * 0.8);
+    float halo = line(d, w * 6.0) * (0.10 + 0.16 * gKick);
+    float inside = smoothstep(0.004, -0.004, d) * uSpectrumOpacity;
+    g = mix(g, 0.0, inside);
+    g += (outline * 0.80 + halo) * uSpectrumOpacity * (1.0 + 0.5 * gKick);
+    // Faint disc ring, visible when the silhouette is small (calm parts).
+    g += line(r - R, 0.003 * uScale) * 0.35 * uSpectrumOpacity;
 
     // Shockwave ring leaving the disc on each kick.
     if (age >= 0.0 && age < 0.6) {
@@ -248,9 +252,8 @@ void main() {
     }
 
     // ---------- Black disc + logo ----------
-    float disc = smoothstep(R + 0.004, R - 0.004, r);
-    g = mix(g, 0.0, disc);
-    g += exp(-pow((r - R) / (0.004 * uScale), 2.0)) * (0.45 + 0.4 * gKick) * uSpectrumOpacity;
+    float disc = max(smoothstep(R + 0.004, R - 0.004, r), inside);
+    g = mix(g, 0.0, smoothstep(R + 0.004, R - 0.004, r));
 
     float period = max(uLogoPeriod, 1.0);
     float cycle = mod(uMediaSec, period * 2.0);
@@ -264,8 +267,8 @@ void main() {
     float slice = step(0.5, fract(p.y / (R * 0.18))) * 2.0 - 1.0;
     vec2 jitter = vec2(slice * 0.035 * R * (1.0 - trans) * step(trans, 0.999), 0.0);
     float logoPunch = 1.0 + 0.07 * gKick * impact;
-    vec4 aTex = logoSample(uLogoA, p + jitter, R * 1.75 * uLogoScale * logoPunch) * uHasLogoA;
-    vec4 bTex = logoSample(uLogoB, p + jitter, R * 1.75 * uLogoScaleB * logoPunch) * uHasLogoB;
+    vec4 aTex = logoSample(uLogoA, p + jitter, R * 2.40 * uLogoScale * logoPunch) * uHasLogoA;
+    vec4 bTex = logoSample(uLogoB, p + jitter, R * 2.40 * uLogoScaleB * logoPunch) * uHasLogoB;
     vec4 cur = mix(aTex, bTex, useB);
     vec4 prev = mix(bTex, aTex, useB);
     if (uHasLogoA < 0.5) { cur = bTex; prev = bTex; }

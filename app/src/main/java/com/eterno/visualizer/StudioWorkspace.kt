@@ -235,12 +235,7 @@ internal fun StudioWorkspace(
                     shape = RoundedCornerShape(17.dp), color = Panel,
                     border = BorderStroke(1.dp, Edge)) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(49.dp).clip(RoundedCornerShape(13.dp))
-                            .background(Brush.linearGradient(listOf(
-                                preset.apply().artPalette().middle, Color(0xFF10121C)
-                            ))), contentAlignment = Alignment.Center) {
-                            Text("✦", color = TextWhite, fontSize = 21.sp)
-                        }
+                        StudioTemplateThumbnail(preset)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(preset.label, color = TextWhite,

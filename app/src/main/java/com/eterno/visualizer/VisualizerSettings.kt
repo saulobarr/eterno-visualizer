@@ -48,6 +48,8 @@ data class VisualizerSettings(
     // Optional image stays as a persisted document URI: no hidden asset copies.
     val centerLogoUri: String = "",
     val profileNameImageUri: String = "",
+    // Full-screen photo behind the Feline scene (persisted document URI).
+    val backgroundImageUri: String = "",
     // Complete imported v10 scene, retained for future per-element rendering.
     // App-private path; never load from arbitrary external file paths.
     val referenceScenePath: String = "",
@@ -78,7 +80,8 @@ enum class ShakeMode(val label: String, val subtitle: String) {
 }
 
 enum class StudioScene {
-    CLASSIC, CHROME_PULSE, FLAME_REACTOR, TIDAL_FLOW, AURORA_DREAM, PRISM_ORB, AURA, CRIMSON, REFERENCE
+    CLASSIC, CHROME_PULSE, FLAME_REACTOR, TIDAL_FLOW, AURORA_DREAM, PRISM_ORB, AURA, CRIMSON, REFERENCE,
+    FELINE
 }
 
 enum class SpectrumStyle(val label: String, val subtitle: String) {
@@ -114,11 +117,7 @@ enum class RenderQuality(val label: String) {
 }
 
 enum class StudioPreset(val label: String, val subtitle: String) {
-    NEBULA_PULSE("Nebula Pulse", "Poeira espacial, anéis múltiplos e kicks luminosos"),
-    NEON_GRID("Neon Grid", "Grade em perspectiva, glitch e barras independentes"),
-    LIQUID_AURA("Liquid Aura", "Movimento líquido, ondas e distorção orgânica"),
-    KALEIDO_BLOOM("Kaleido Bloom", "Geometria caleidoscópica e reflexos prismáticos"),
-    CINEMATIC_EQ("Cinematic EQ", "Tipografia elegante, luz suave e equalização cinematográfica"),
+    FELINE("Feline · Avee Style", "Orelhas reativas, chuva, fumaça e dois logos alternando"),
     NIGHTDRIVE("Nightdrive", "Neon limpo e espacial"),
     IMPACT("Impact", "Graves fortes e movimento"),
     SILK("Silk", "Ondas suaves e elegantes"),
@@ -140,16 +139,14 @@ enum class StudioPreset(val label: String, val subtitle: String) {
     fun curatedFor(current: VisualizerSettings): VisualizerSettings {
         val fresh = apply()
         val clean = CompositionProject()
-        val premium = this in listOf(NEBULA_PULSE, NEON_GRID, LIQUID_AURA,
-            KALEIDO_BLOOM, CINEMATIC_EQ)
+        val keepsIdentity = this == FELINE
         fun noTitle(project: CompositionProject) = project.withLayer(
             project.layer(LayerId.TITLE).copy(visible = false))
         fun subduedSpectrum(project: CompositionProject, opacity: Float) = project.withLayer(
             project.layer(LayerId.SPECTRUM).copy(opacity = opacity,
                 audioRoute = AudioRoute.KICK, reactivity = .55f))
         val composition = when (this) {
-            NEBULA_PULSE, NEON_GRID, LIQUID_AURA, KALEIDO_BLOOM, CINEMATIC_EQ ->
-                premiumComposition(current)
+            FELINE -> clean // The shader owns ears, rain, smoke and identity.
             NIGHTDRIVE, IMPACT, SILK -> clean // preserve the familiar original looks
             MINIMAL -> noTitle(clean).withLayer(clean.layer(LayerId.PARTICLES).copy(visible = false))
             CHROME_PULSE -> noTitle(clean).withLayer(clean.layer(LayerId.PARTICLES).copy(opacity = .45f))
@@ -170,113 +167,32 @@ enum class StudioPreset(val label: String, val subtitle: String) {
             beatSyncImpact = current.beatSyncImpact,
             spectrumPunch = current.spectrumPunch,
             centerText = if (this == CRIMSON || this == AVEE_REFERENCE) fresh.centerText else current.centerText,
-            centerLogoUri = if (premium) current.centerLogoUri else fresh.centerLogoUri,
-            centerTextEnabled = premium || this == NIGHTDRIVE || this == IMPACT || this == SILK ||
+            // The creator's logos and background follow them into Feline.
+            centerLogoUri = if (keepsIdentity) current.centerLogoUri else fresh.centerLogoUri,
+            profileNameImageUri = if (keepsIdentity) current.profileNameImageUri else fresh.profileNameImageUri,
+            backgroundImageUri = if (keepsIdentity) current.backgroundImageUri else fresh.backgroundImageUri,
+            centerTextEnabled = keepsIdentity || this == NIGHTDRIVE || this == IMPACT || this == SILK ||
                 this == CRIMSON || this == AVEE_REFERENCE,
-            templateTransition = when(this) {
-                NEBULA_PULSE -> StudioTransitionKind.PARTICLE_REFORM
-                NEON_GRID -> StudioTransitionKind.GLITCH
-                LIQUID_AURA -> StudioTransitionKind.LIQUIFY
-                KALEIDO_BLOOM -> StudioTransitionKind.TWIRL
-                CINEMATIC_EQ -> StudioTransitionKind.MASK_WIPE
-                else -> fresh.templateTransition
-            },
+            templateTransition = fresh.templateTransition,
             composition = composition,
             exportSize = current.exportSize,
             exportFps = current.exportFps
         )
     }
 
-    /** A real ordered composition rather than five re-skinned central circles. */
-    private fun premiumComposition(current: VisualizerSettings): CompositionProject {
-        val theme = this
-        val post = when(theme) {
-            NEBULA_PULSE -> listOf(EffectKind.GODRAYSEFFECT,
-                EffectKind.RGBSPLITEFFECT,EffectKind.ZOOMBLUREFFECT)
-            NEON_GRID -> listOf(EffectKind.EDGEEFFECT,
-                EffectKind.PIXELEFFECT,EffectKind.RGBSPLITEFFECT)
-            LIQUID_AURA -> listOf(EffectKind.LIQUIFYEFFECT,
-                EffectKind.BULGEPINCHEFFECT,EffectKind.MOTIONBLUREFFECT)
-            KALEIDO_BLOOM -> listOf(EffectKind.KALEIDOSCOPE,
-                EffectKind.TWIRLEFFECT,EffectKind.SPHERIFY)
-            else -> listOf(EffectKind.COLORCORRECTION,
-                EffectKind.GODRAYSEFFECT,EffectKind.BLUREFFECT)
-        }
-        var project = CompositionProject()
-        val intro = listOf(
-            LayerKeyframe(0L,LayerPose(scale=.83f,opacity=0f)),
-            LayerKeyframe(850L,LayerPose(scale=1f,opacity=1f)))
-        project = project.withLayer(project.layer(LayerId.TITLE).copy(visible=false))
-        // Two native waveform shapes plus independent double bars and orbiting spheres.
-        for(kind in listOf(NativeElementKind.IMAGE,NativeElementKind.BARS,
-                NativeElementKind.PARTICLES,NativeElementKind.APPLOGO,
-                NativeElementKind.TEXT,NativeElementKind.STATTEXT))
-            project=project.addElement(kind)
-        val image=project.elements.first { it.kind==NativeElementKind.IMAGE }
-        project=project.withElement(image.copy(config=image.config.copy(opacity=.55f,
-            audioRoute=AudioRoute.BOTH),imageUri=""))
-        for(kind in listOf(NativeElementKind.BARS,NativeElementKind.PARTICLES,
-                NativeElementKind.APPLOGO,NativeElementKind.TEXT,NativeElementKind.STATTEXT)) {
-            val item=project.elements.first { it.kind==kind }
-            val visible = kind != NativeElementKind.APPLOGO || current.centerLogoUri.isNotBlank()
-            val opacity = if(kind == NativeElementKind.STATTEXT) .4f else .85f
-            project=project.withElement(item.copy(
-                config=item.config.copy(visible=visible,opacity=opacity,
-                    keyframes=if(kind == NativeElementKind.BARS ||
-                        kind == NativeElementKind.PARTICLES) intro else emptyList()),
-                content=if(kind == NativeElementKind.TEXT) current.centerText else item.content))
-        }
-        project=project.addEffect(EffectKind.RANDOMDISPLACEMENT)
-        for(effect in post)project=project.addEffect(effect)
-        val elements=project.elements
-        val background=elements.first { it.kind==NativeElementKind.IMAGE }.key
-        val bars=elements.first { it.kind==NativeElementKind.BARS }.key
-        val orbs=elements.first { it.kind==NativeElementKind.PARTICLES }.key
-        val logo=elements.first { it.kind==NativeElementKind.APPLOGO }.key
-        val text=elements.first { it.kind==NativeElementKind.TEXT }.key
-        val stat=elements.first { it.kind==NativeElementKind.STATTEXT }.key
-        return project.copy(drawOrder=listOf(background,"SPECTRUM",bars,orbs,
-            "PARTICLES",logo,text,stat,"TITLE") + project.effects.map { it.key })
-    }
-
     fun apply(): VisualizerSettings = when (this) {
-        NEBULA_PULSE -> VisualizerSettings(
-            templateId = "NEBULA_PULSE", scene = StudioScene.AURORA_DREAM,
-            gpuPreviewEnabled = true, showPerformanceHud = false,
-            palette = SpectrumPalette.COSMIC, style = SpectrumStyle.RING,
-            barCount = 112, glowStrength = .76f, radius = .36f,
-            particlesEnabled = true, particleCount = 64,
-            beatSyncImpact = 1.25f, shakeStrength = .24f
-        )
-        NEON_GRID -> VisualizerSettings(
-            templateId = "NEON_GRID", scene = StudioScene.AURORA_DREAM,
-            gpuPreviewEnabled = true, showPerformanceHud = false,
-            palette = SpectrumPalette.OCEAN, style = SpectrumStyle.MIRROR,
-            barCount = 96, glowStrength = .52f, radius = .34f,
-            particlesEnabled = true, particleCount = 45,
-            beatSyncImpact = 1.16f, chromaticStrength = .08f
-        )
-        LIQUID_AURA -> VisualizerSettings(
-            templateId = "LIQUID_AURA", scene = StudioScene.AURORA_DREAM,
-            gpuPreviewEnabled = true, showPerformanceHud = false,
-            palette = SpectrumPalette.PEARL, style = SpectrumStyle.WAVE,
-            barCount = 128, glowStrength = .63f, radius = .40f,
-            fluidStrength = .91f, sceneSpeed = .83f, particleCount = 50
-        )
-        KALEIDO_BLOOM -> VisualizerSettings(
-            templateId = "KALEIDO_BLOOM", scene = StudioScene.AURORA_DREAM,
-            gpuPreviewEnabled = true, showPerformanceHud = false,
-            palette = SpectrumPalette.COSMIC, style = SpectrumStyle.CIRCULAR,
-            barCount = 128, glowStrength = .71f, radius = .38f,
-            chromaticStrength = .12f, particleCount = 70
-        )
-        CINEMATIC_EQ -> VisualizerSettings(
-            templateId = "CINEMATIC_EQ", scene = StudioScene.AURORA_DREAM,
-            gpuPreviewEnabled = true, showPerformanceHud = false,
-            palette = SpectrumPalette.MONO, style = SpectrumStyle.LINEAR,
-            barCount = 88, glowStrength = .25f, radius = .43f,
-            chromaticStrength = .02f, particlesEnabled = true, particleCount = 25,
-            vignetteStrength = .55f
+        FELINE -> VisualizerSettings(
+            scene = StudioScene.FELINE, gpuPreviewEnabled = true,
+            colorMode = StudioColorMode.GRADIENT,
+            customColorTop = "#FFE6E6", customColorMiddle = "#FF384B",
+            customColorBottom = "#680C19",
+            radius = .39f, glowStrength = .55f, bassStrength = .80f,
+            beatSyncImpact = 1.15f, spectrumPunch = 1.0f,
+            shakeStrength = .12f, shakeMode = ShakeMode.IMPACT,
+            zoomStrength = .10f, chromaticStrength = .05f,
+            vignetteStrength = .20f, particlesEnabled = true,
+            showPerformanceHud = false, centerText = "SAULO SONGS",
+            centerTextEnabled = true, logoPeriodSeconds = 4f, showTimecode = true
         )
         NIGHTDRIVE -> VisualizerSettings()
         IMPACT -> VisualizerSettings(

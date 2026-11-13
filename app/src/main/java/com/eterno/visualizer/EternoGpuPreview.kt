@@ -169,6 +169,9 @@ internal class EternoGpuRenderer(
     private var auraSpectrumTexture = 0
     private var auraProgram = 0
     private var crimsonProgram = 0
+    private var felineProgram = 0
+    private var felineBackgroundTexture = 0
+    private var cachedFelineBackgroundUri = ""
     private var referenceProgram = 0
     private var referenceWaveTexture = 0
     private var referenceNameTexture = 0
@@ -237,6 +240,9 @@ internal class EternoGpuRenderer(
         // to unsupported driver syntax and remain safe on older devices.
         auraProgram = 0
         crimsonProgram = 0
+        felineProgram = 0
+        felineBackgroundTexture = 0
+        cachedFelineBackgroundUri = ""
         referenceProgram = 0
         referenceWaveTexture = 0
         referenceNameTexture = 0
@@ -300,8 +306,9 @@ internal class EternoGpuRenderer(
             logoTexture = createChromeLogo(s.centerText)
             cachedLogoTitle = s.centerText
         }
+        val feline = s.scene == StudioScene.FELINE
         if (s.scene == StudioScene.CRIMSON || s.scene == StudioScene.REFERENCE ||
-            s.templateId.isNotBlank()) {
+            feline || s.templateId.isNotBlank()) {
             if (crimsonTitleTexture == 0 || s.centerText != cachedCrimsonTitle) {
                 if (crimsonTitleTexture != 0) GLES30.glDeleteTextures(1, intArrayOf(crimsonTitleTexture), 0)
                 crimsonTitleTexture = createCrimsonTitle(s.centerText)
@@ -312,12 +319,18 @@ internal class EternoGpuRenderer(
                 crimsonLogoTexture = createImportedCrimsonLogo(s.centerLogoUri)
                 cachedCrimsonLogoUri = s.centerLogoUri
             }
-            if (s.scene == StudioScene.REFERENCE &&
+            if ((s.scene == StudioScene.REFERENCE || feline) &&
                 s.profileNameImageUri != cachedReferenceNameUri) {
                 if (referenceNameTexture != 0) GLES30.glDeleteTextures(1,
                     intArrayOf(referenceNameTexture), 0)
                 referenceNameTexture = createImportedCrimsonLogo(s.profileNameImageUri)
                 cachedReferenceNameUri = s.profileNameImageUri
+            }
+            if (feline && s.backgroundImageUri != cachedFelineBackgroundUri) {
+                if (felineBackgroundTexture != 0) GLES30.glDeleteTextures(1,
+                    intArrayOf(felineBackgroundTexture), 0)
+                felineBackgroundTexture = createFelineBackground(s.backgroundImageUri)
+                cachedFelineBackgroundUri = s.backgroundImageUri
             }
         }
         val dt = if (lastFrameNs == 0L) 1f / 30f
@@ -345,7 +358,7 @@ internal class EternoGpuRenderer(
             engine.update(levelsFlow.value, s, dt)
         }
         if (s.scene == StudioScene.AURA || s.scene == StudioScene.CRIMSON ||
-            s.scene == StudioScene.REFERENCE) {
+            s.scene == StudioScene.REFERENCE || feline) {
             // The PCM timeline is canonical; only use live FFT when it is unavailable.
             if (!offlineReady) {
                 val live = levelsFlow.value
@@ -360,7 +373,7 @@ internal class EternoGpuRenderer(
             RenderQuality.HIGH -> 1.0f
         }
         val auraTargets = s.scene == StudioScene.AURA ||
-            s.scene == StudioScene.CRIMSON || s.scene == StudioScene.REFERENCE
+            s.scene == StudioScene.CRIMSON || s.scene == StudioScene.REFERENCE || feline
         val targetProfile = if (auraTargets) "aura:${s.quality}:${requestedUs != null}" else "legacy"
         if (scale != lastScale || targetProfile != lastTargetProfile) {
             rebuildTargets(scale, auraTargets, requestedUs != null, s.quality)
@@ -396,7 +409,7 @@ internal class EternoGpuRenderer(
                 "PARTICLES" -> drawGeometry(s, renderSpectrum = false, renderParticles = true)
                 "TITLE" -> {
                     drawTitle(s)
-                    if ((s.scene == StudioScene.CRIMSON ||
+                    if ((s.scene == StudioScene.CRIMSON || feline ||
                         s.scene == StudioScene.REFERENCE) && s.showTimecode)
                         drawCrimsonTimecode(s)
                 }
@@ -544,6 +557,10 @@ internal class EternoGpuRenderer(
             drawCrimson(s)
             return
         }
+        if (s.scene == StudioScene.FELINE) {
+            drawFeline(s)
+            return
+        }
         if (s.scene == StudioScene.AURA) {
             drawAura(s)
             return
@@ -584,19 +601,12 @@ internal class EternoGpuRenderer(
             uniform1i(program, "uLogo", 2)
             uniform1f(program, "uShowLogo", 0f) // Title is a separate composition pass now.
             uniform1f(program, "uDetail", if (s.quality == RenderQuality.ECO) .60f else 1f)
-            val mode = when (s.templateId) {
-                "NEBULA_PULSE" -> 4
-                "NEON_GRID" -> 5
-                "LIQUID_AURA" -> 6
-                "KALEIDO_BLOOM" -> 7
-                "CINEMATIC_EQ" -> 8
-                else -> when (s.scene) {
-                    StudioScene.FLAME_REACTOR -> 0
-                    StudioScene.TIDAL_FLOW -> 1
-                    StudioScene.AURORA_DREAM -> 2
-                    StudioScene.PRISM_ORB -> 3
-                    else -> 0
-                }
+            val mode = when (s.scene) {
+                StudioScene.FLAME_REACTOR -> 0
+                StudioScene.TIDAL_FLOW -> 1
+                StudioScene.AURORA_DREAM -> 2
+                StudioScene.PRISM_ORB -> 3
+                else -> 0
             }
             uniform1i(program, "uMode", mode)
         }
@@ -676,6 +686,109 @@ internal class EternoGpuRenderer(
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
     }
 
+
+    /** Feline · Avee Style: one pass for ears, rain, smoke, identity and grade. */
+    private fun drawFeline(s: VisualizerSettings) {
+        if (felineProgram == 0) {
+            felineProgram = runCatching { link(FULLSCREEN_VS, FelineAveeShader.FRAGMENT) }
+                .onFailure { Log.e("EternoFeline", "Feline shader indisponível", it) }
+                .getOrDefault(-1)
+        }
+        if (felineProgram < 0) {
+            GLES30.glClearColor(.004f, .001f, .003f, 1f)
+            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+            return
+        }
+        if (auraSpectrumTexture == 0) auraSpectrumTexture = createAuraSpectrumTexture()
+        auraSpectrumBytes.clear()
+        for (i in 0 until 64) {
+            val v = spectrumFrame[i].takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
+            auraSpectrumBytes.put((v * 255f).toInt().toByte())
+        }
+        auraSpectrumBytes.flip()
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE3)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, auraSpectrumTexture)
+        GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, 64, 1,
+            GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, auraSpectrumBytes)
+        val background = s.composition.layer(LayerId.BACKGROUND).at(mediaTimeMs)
+        val spectrum = s.composition.layer(LayerId.SPECTRUM).at(mediaTimeMs)
+        val title = s.composition.layer(LayerId.TITLE).at(mediaTimeMs)
+        val audio = CompositionAudio.sample(spectrum, engine.bass, engine.beat,
+            beatFrame.snare, beatFrame.hat, beatFrame.drop)
+        val controls = s.crimson.sanitized()
+        val particles = s.composition.layer(LayerId.PARTICLES).at(mediaTimeMs)
+        val identityOn = s.centerTextEnabled && title.visible
+        // Logo 1 = chosen image; Logo 2 = name art image, or the editable name.
+        val logoA = if (identityOn) crimsonLogoTexture else 0
+        val logoB = if (!identityOn) 0 else
+            if (referenceNameTexture != 0) referenceNameTexture else crimsonTitleTexture
+        texture(4, if (felineBackgroundTexture != 0) felineBackgroundTexture else auraSpectrumTexture)
+        texture(5, if (logoA != 0) logoA else auraSpectrumTexture)
+        texture(6, if (logoB != 0) logoB else auraSpectrumTexture)
+        val palette = s.artPalette()
+        val p = felineProgram
+        GLES30.glUseProgram(p)
+        uniform1i(p, "uBands", 3)
+        uniform1i(p, "uBg", 4)
+        uniform1i(p, "uLogoA", 5)
+        uniform1i(p, "uLogoB", 6)
+        uniform1f(p, "uHasBg", if (felineBackgroundTexture != 0) 1f else 0f)
+        uniform1f(p, "uHasLogoA", if (logoA != 0) 1f else 0f)
+        uniform1f(p, "uHasLogoB", if (logoB != 0) 1f else 0f)
+        uniform2f(p, "uAspect", width.toFloat(), height.toFloat())
+        uniform2f(p, "uOffset", spectrum.x, spectrum.y)
+        uniform1f(p, "uScale", (s.radius / .39f * spectrum.scale).coerceIn(.3f, 2.5f))
+        uniform1f(p, "uTime", engine.time * s.sceneSpeed)
+        uniform1f(p, "uMediaSec", mediaTimeMs / 1000f)
+        uniform1f(p, "uLogoPeriod", s.logoPeriodSeconds)
+        uniform1f(p, "uBass", (audio.bass * s.bassStrength).coerceIn(0f, 1f))
+        uniform1f(p, "uKick", audio.kick.coerceIn(0f, 1f))
+        uniform1f(p, "uKickAge",
+            if (engine.kickAgeMs >= 0f) engine.kickAgeMs * .001f else -1f)
+        uniform1f(p, "uEarLevel", controls.ringLevel)
+        uniform1f(p, "uRainLevel",
+            if (s.particlesEnabled && particles.visible) controls.particleLevel *
+                particles.opacity else 0f)
+        uniform1f(p, "uSmokeLevel", controls.atmosphereLevel)
+        uniform1f(p, "uLogoScale", controls.logoScale * title.scale)
+        uniform1f(p, "uLayerOpacity", background.opacity)
+        uniform1f(p, "uSpectrumOpacity", if (spectrum.visible) spectrum.opacity else 0f)
+        uniform3f(p, "uColor0", palette.top.red, palette.top.green, palette.top.blue)
+        uniform3f(p, "uColor1", palette.middle.red, palette.middle.green, palette.middle.blue)
+        uniform3f(p, "uColor2", palette.bottom.red, palette.bottom.green, palette.bottom.blue)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+    }
+
+    /** Background photo: bounded size, mipmapped so the shader can blur cheaply. */
+    private fun createFelineBackground(uriString: String): Int {
+        val context = appContext ?: return 0
+        if (!uriString.startsWith("content://")) return 0
+        return runCatching {
+            val uri = Uri.parse(uriString)
+            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            context.contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, options)
+            }
+            options.inJustDecodeBounds = false
+            options.inSampleSize = max(1, max(options.outWidth, options.outHeight) / 1280)
+            val bitmap = context.contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, options)
+            } ?: return@runCatching 0
+            val ids = IntArray(1)
+            GLES30.glGenTextures(1, ids, 0)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, ids[0])
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER,
+                GLES30.GL_LINEAR_MIPMAP_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+            GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, bitmap, 0)
+            GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
+            bitmap.recycle()
+            ids[0]
+        }.onFailure { Log.w("EternoFeline", "Imagem de fundo inacessível", it) }
+            .getOrDefault(0)
+    }
 
     /** Avee-inspired form, but Aura's deterministic PCM texture and kick clock. */
     private fun drawCrimson(s: VisualizerSettings) {
@@ -1031,6 +1144,8 @@ internal class EternoGpuRenderer(
             drawReferenceIdentity(s, layer, response.total)
             return
         }
+        // Feline draws both logos and their slash transition inside its shader.
+        if (s.scene == StudioScene.FELINE) return
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
         GLES30.glUseProgram(titleProgram)

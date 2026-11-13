@@ -161,6 +161,7 @@ internal object VisualizerProjectStore {
             put("centerTextEnabled", s.centerTextEnabled)
             put("centerLogoUri", s.centerLogoUri)
             put("profileNameImageUri", s.profileNameImageUri)
+            put("backgroundImageUri", s.backgroundImageUri)
             put("referenceScenePath", s.referenceScenePath)
             put("referenceSceneEditsPath", s.referenceSceneEditsPath)
             put("nativeVizPreviewEnabled", s.nativeVizPreviewEnabled)
@@ -244,7 +245,7 @@ internal object VisualizerProjectStore {
             val sceneName = json.optString("scene", d.scene.name)
             val restoredScene = StudioScene.values().firstOrNull { it.name == sceneName }
                 ?: throw IllegalArgumentException("Cena desconhecida: $sceneName. Projeto preservado.")
-            return VisualizerSettings(
+            val restored = VisualizerSettings(
                 barCount = json.optInt("barCount", d.barCount).coerceIn(16, 192),
                 sensitivity = number("sensitivity", d.sensitivity).coerceIn(.25f, 2.5f),
                 palette = enumOr(json.optString("palette", d.palette.name), SpectrumPalette.values(), d.palette),
@@ -294,6 +295,8 @@ internal object VisualizerProjectStore {
                 profileNameImageUri = json.optString("profileNameImageUri", "").take(1024)
                     .takeIf { it.isEmpty() || it.startsWith("content://") ||
                         it.startsWith("file://") } ?: "",
+                backgroundImageUri = json.optString("backgroundImageUri", "").take(1024)
+                    .takeIf { it.isEmpty() || it.startsWith("content://") } ?: "",
                 referenceScenePath = json.optString("referenceScenePath", "").take(1024)
                     .takeIf { it.isEmpty() ||
                         it.contains("/avee_scene_archives/") && it.endsWith("/scene.json") }
@@ -341,7 +344,15 @@ internal object VisualizerProjectStore {
                 }.getOrDefault(d.templateTransitionEasing),
                 composition = readComposition(json)
             )
+            // The five 5.6 "premium" templates were removed (stacked distortion
+            // effects made them unreadable). Their projects open in Feline with
+            // the creator's text, logos and audio settings kept.
+            return if (json.optString("templateId", "") in REMOVED_TEMPLATES)
+                StudioPreset.FELINE.curatedFor(restored) else restored
     }
+
+    internal val REMOVED_TEMPLATES = setOf("NEBULA_PULSE", "NEON_GRID",
+        "LIQUID_AURA", "KALEIDO_BLOOM", "CINEMATIC_EQ")
 
     fun load(context: Context): VisualizerSettings =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

@@ -75,6 +75,22 @@ internal fun VisualizerEditor(
             onSettingsChange(settings.copy(centerLogoUri = uri.toString()))
         }
     }
+    val nameArtPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            onSettingsChange(settings.copy(profileNameImageUri = uri.toString()))
+        }
+    }
+    val backgroundPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            onSettingsChange(settings.copy(backgroundImageUri = uri.toString()))
+        }
+    }
     val editorScope = rememberCoroutineScope()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var importMessage by remember { mutableStateOf("") }
@@ -384,6 +400,7 @@ internal fun VisualizerEditor(
                         StudioLabel("CENAS PROCEDURAIS · GPU")
                         StudioScene.values().filter {
                             it == StudioScene.CLASSIC || it == StudioScene.AURA ||
+                                it == StudioScene.FELINE ||
                                 it == StudioScene.REFERENCE || it == settings.scene
                         }.chunked(2).forEach { pair ->
                             Row(Modifier.fillMaxWidth().padding(bottom = 8.dp),
@@ -401,6 +418,7 @@ internal fun VisualizerEditor(
                                             StudioScene.AURA -> "Aura ♾"
                                             StudioScene.CRIMSON -> "Crimson legado"
                                             StudioScene.REFERENCE -> "Avee · Reference"
+                                            StudioScene.FELINE -> "Feline"
                                         },
                                         subtitle = when(scene) {
                                             StudioScene.CLASSIC -> "Espectro clássico"
@@ -412,6 +430,7 @@ internal fun VisualizerEditor(
                                             StudioScene.AURA -> "Signature · núcleo orgânico"
                                             StudioScene.CRIMSON -> "Projeto legado 5.4.8"
                                             StudioScene.REFERENCE -> "Seis anéis e curvas do .viz"
+                                            StudioScene.FELINE -> "Orelhas, chuva e fumaça"
                                         },
                                         selected = settings.scene == scene,
                                         onClick = {
@@ -431,7 +450,7 @@ internal fun VisualizerEditor(
                         }
                         Spacer(Modifier.height(10.dp))
                         if (settings.scene == StudioScene.CRIMSON || settings.scene == StudioScene.AURA ||
-                            settings.scene == StudioScene.REFERENCE) {
+                            settings.scene == StudioScene.REFERENCE || settings.scene == StudioScene.FELINE) {
                             StudioLabel("TAMANHO DO NÚCLEO")
                             StudioSlider("Tamanho do visual", settings.radius, .22f..0.70f,
                                 "${(settings.radius / .39f * 100).roundToInt()}%") {
@@ -439,7 +458,7 @@ internal fun VisualizerEditor(
                             }
                             Hint("O espectro orgânico usa as 64 bandas do Aura. " +
                                 "Os ajustes de tamanho, camadas e cor atuam sobre a cena GPU.")
-                            if (settings.scene == StudioScene.CRIMSON ||
+                            if (settings.scene == StudioScene.CRIMSON || settings.scene == StudioScene.FELINE ||
                                 settings.scene == StudioScene.REFERENCE) {
                                 TextButton(onClick = { selectedTab = 6 }) {
                                     Text("Editar componentes na aba Personalizar")
@@ -946,7 +965,13 @@ internal fun VisualizerEditor(
                                     "image/png", "image/jpeg", "image/webp"
                                 ))
                             },
-                            onImportViz = { vizPicker.launch(arrayOf("*/*")) }
+                            onImportViz = { vizPicker.launch(arrayOf("*/*")) },
+                            onPickNameArt = {
+                                nameArtPicker.launch(arrayOf("image/png", "image/jpeg", "image/webp"))
+                            },
+                            onPickBackground = {
+                                backgroundPicker.launch(arrayOf("image/png", "image/jpeg", "image/webp"))
+                            }
                         )
                         if (importMessage.isNotEmpty()) {
                             Text(importMessage, fontSize = 12.sp,

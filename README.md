@@ -68,3 +68,10 @@ O **Prompt Mestre V2** é a referência para as fases, com status mantido em `ET
 7. Verificação final.
 
 Cada fase usa branch própria, testes e CI; validação visual no Redmi não pode ser substituída por CI.
+
+
+## Eterno Studio V2 — versão candidata de teste
+
+Desenvolvimento incremental em PRs encadeados, sem mesclar à versão estável. A documentação de engenharia está em `ETERNO_STATE.md` e `CHANGELOG.md`. Para ver a evolução e limitações, consulte [Notas da V2](docs/V2_RELEASE_NOTES.md); para a última rodada no Redmi, consulte [Matriz de QA V2](docs/V2_FINAL_QA_REDMI.md).
+
+**Importante:** Build/JUnit aprovado não comprova fidelidade visual do Avee nem estabilidade de renderização 2K no aparelho. Faça o teste da Beta assinada antes de aprovar a release.

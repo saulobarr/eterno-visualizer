@@ -8,6 +8,7 @@ import android.database.Cursor
 import android.provider.OpenableColumns
 import android.widget.Toast
 import android.os.Bundle
+import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -121,6 +122,10 @@ fun EternoApp() {
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted -> permissionGranted = granted }
+    // Notification permission is requested only when the creator starts export.
+    val exportNotificationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { /* Export continues even if notification permission is declined. */ }
     LaunchedEffect(Unit) {
         if (!permissionGranted) permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
     }
@@ -222,6 +227,12 @@ fun EternoApp() {
                 ContextCompat.startForegroundService(context,
                     EternoExportForegroundService.startIntent(
                         context.applicationContext,source,destination,settings,options))
+                if (Build.VERSION.SDK_INT >= 33 &&
+                    ContextCompat.checkSelfPermission(context,
+                        Manifest.permission.POST_NOTIFICATIONS) !=
+                    PackageManager.PERMISSION_GRANTED) {
+                    exportNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
             }.onFailure { error ->
                 val failed=EternoExportStatus(message=
                     "Não foi possível iniciar exportação: "+(error.message ?: "erro"))

@@ -1,6 +1,6 @@
 # ETERNO_STATE — registro contínuo do projeto
 
-**Atualizado:** 2026-11-12. **Fase ativa:** Fase 6 — interface premium; CI verde, visual e acessibilidade no Redmi pendentes.
+**Atualizado:** 2026-11-12. **Fase ativa:** Fase 7 — versão candidata em validação, CI verde do código e testes de aparelho pendentes.
 
 ## Base da fase
 - Repositório: `saulobarr/eterno-visualizer`; `main` é antiga (5.3).
@@ -127,3 +127,13 @@ Wrapper gerado e verificado. Workflow alterado para `./gradlew` e bootstrap tran
 - Configurações simples/avançadas e recursos de edição preservados.
 - Testes JVM de contrato UI e manifest; ainda faltam testes de acessibilidade TalkBack, landscape real, contraste medido em todos os subcomponentes, limpeza completa de strings literais e split físico do VisualizerEditor grande.
 - Próximo: Fase 7: revisão de regressões, correção de streaming de AAC, documentação, matriz de aceitação no Redmi e release candidate de teste (sem merge).
+
+
+## Fase 7 — preparação de release candidate
+- Base: Phase 6 CI verde #420; correção de spool AAC da Fase 7 passou na CI #423, SHA `8dc29ded` (testes unitários, APK e publicação Beta persistente).
+- `ExportAudioSpool` grava pacotes AAC codificados em arquivo temporário limitado a 64 MiB; lista na memória contém apenas metadados e leitor reutiliza buffer por pacote. Arquivo removido após exportação, erro e cancelamento. Testes JVM incluem roundtrip e limite de tamanho.
+- Validação obrigatória de MediaExtractor continua; MediaMetadataRetriever é opcional caso implementação do OEM não leia WebM.
+- Permissão de notificação passa a ser solicitada no início da exportação em Android 13+, sem impedir exportar se recusada.
+- Documentação de aceite físico `docs/V2_FINAL_QA_REDMI.md` contém testes de projetos antigos, 22 composições .viz, todos os templates/efeitos, BeatSync, codecs, notificação, cancelamento, desempenho e acessibilidade.
+- **NÃO É APROVAÇÃO EM HARDWARE.** Falta executar a matriz no Redmi, revisar vídeo real, termal/GPU, áudio e projetos .viz pretos. Nenhuma medição física foi inventada.
+- Sem merges automáticos; preservar stable/5.3.4 e main antiga.

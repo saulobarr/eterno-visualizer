@@ -2,6 +2,13 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [Fase 7 · release candidate e regressão] — 2026-11-13
+
+- AAC recodificado agora é gravado em spool temporário até 64 MiB: o encoder não conserva o conteúdo das amostras na RAM. Metadata da amostra é mantida separadamente, com buffer de leitura reutilizável.
+- Fallback de metadados opcional para WebM, MediaExtractor obrigatório; testes de spool aprovados CI #423.
+- Permissão de notificação pedida quando o usuário exporta (Android 13+).
+- Roteiro de QA Redmi e notas da versão candidata publicados. QA físico permanece pendente.
+
 ## [Fase 6 · interface profissional] — 2026-11-13
 
 - Tokens Eterno de cor, tipografia, forma e espaçamento, tema Material3 em grafite+cobre.

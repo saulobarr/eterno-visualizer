@@ -53,3 +53,7 @@ as library examples or inside the signed Beta APK.
 
 The corresponding full Apache License 2.0 is reproduced in
 `licenses/APACHE-2.0.txt`. Retain notices if these ports are redistributed.
+
+
+## Eterno Studio V2 — código novo
+Os shaders de pós-processamento, efeitos de transição, geometria de 3DBOX, algoritmo de ritmo, sistema de temas, cache e spool de exportação desta iteração foram implementados no próprio repositório, sem copiar pacote externo. Licenças de código aberto da base anterior continuam documentadas no diretório `licenses/` e em avisos anteriores. Novas dependências externas de efeitos não foram adicionadas nesta iteração. Qualquer port futuro exige verificação de licença e atribuição antes do merge.

@@ -22,7 +22,8 @@ internal data class BeatSyncTimeline(
     val kickStrengths: FloatArray,
     val sampleRate: Int,
     val durationUs: Long,
-    val spectrum: ByteArray = ByteArray(0)
+    val spectrum: ByteArray = ByteArray(0),
+    val rhythm: BeatSyncRhythm = BeatSyncRhythm()
 ) {
     init {
         require(timesUs.size == bass.size)
@@ -35,6 +36,12 @@ internal data class BeatSyncTimeline(
         out.kick = 0f
         out.kickAgeMs = -1f
         out.confidence = 0f
+        out.snare = BeatSyncRhythmDetector.envelope(rhythm.snareTimesUs,mediaTimeUs,115f)
+        out.hat = BeatSyncRhythmDetector.envelope(rhythm.hatTimesUs,mediaTimeUs,75f)
+        out.drop = BeatSyncRhythmDetector.envelope(rhythm.dropTimesUs,mediaTimeUs,900f)
+        out.beatPhase = BeatSyncRhythmDetector.beatPhase(
+            rhythm.beatGridUs,mediaTimeUs,rhythm.bpm)
+        out.bpm = rhythm.bpm
         if (timesUs.isNotEmpty()) {
             val idx = floorIndex(timesUs, mediaTimeUs)
             if (idx >= 0) {
@@ -108,6 +115,11 @@ internal class BeatSyncFrame {
     var kickAgeMs: Float = -1f
     var confidence: Float = 0f
     var mediaTimeUs: Long = 0L
+    var snare: Float = 0f
+    var hat: Float = 0f
+    var drop: Float = 0f
+    var beatPhase: Float = 0f
+    var bpm: Float = 0f
 }
 
 internal class BeatSyncAnalyzer(private val sampleRate: Int, private val initialTimeUs: Long = 0L) {
@@ -122,6 +134,10 @@ internal class BeatSyncAnalyzer(private val sampleRate: Int, private val initial
     private val times = ArrayList<Long>()
     private val bassDb = ArrayList<Float>()
     private val scores = ArrayList<Float>()
+    private val snareNovelty = RhythmFloatBuffer()
+    private val hatNovelty = RhythmFloatBuffer()
+    private var previousSnare = -95f
+    private var previousHat = -95f
     private val spectrumFrames = ArrayList<ByteArray>()
     private var previousLow = -95f
     private var previousPunch = -95f
@@ -150,6 +166,8 @@ internal class BeatSyncAnalyzer(private val sampleRate: Int, private val initial
         val low = bandDb(30f, 120f)
         val punch = bandDb(120f, 300f)
         val click = bandDb(2500f, 6000f)
+        val snareBand = bandDb(600f, 2500f)
+        val hatBand = bandDb(4500f, 11500f)
         val nLow = ((low - previousLow).coerceAtLeast(0f) / 7f).coerceAtMost(1.8f)
         val nPunch = ((punch - previousPunch).coerceAtLeast(0f) / 7f).coerceAtMost(1.8f)
         val nClick = ((click - previousClick).coerceAtLeast(0f) / 7f).coerceAtMost(1.8f)
@@ -159,6 +177,10 @@ internal class BeatSyncAnalyzer(private val sampleRate: Int, private val initial
         times.add(initialTimeUs + centerSample * 1_000_000L / sampleRate)
         bassDb.add(low)
         scores.add(novelty)
+        snareNovelty.add(((snareBand-previousSnare).coerceAtLeast(0f)/7f).coerceAtMost(3f))
+        hatNovelty.add(((hatBand-previousHat).coerceAtLeast(0f)/7f).coerceAtMost(3f))
+        previousSnare=snareBand
+        previousHat=hatBand
         previousLow = low
         previousPunch = punch
         previousClick = click
@@ -267,7 +289,9 @@ internal class BeatSyncAnalyzer(private val sampleRate: Int, private val initial
             FloatArray(strengths.size) { strengths[it] },
             sampleRate,
             max(0L, totalSamples * 1_000_000L / sampleRate),
-            spectrogram
+            spectrogram,
+            BeatSyncRhythmDetector.analyze(timestamps,snareNovelty.toArray(),
+                hatNovelty.toArray(),LongArray(kickTimes.size) { kickTimes[it] },bassLevels)
         )
     }
 }

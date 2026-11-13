@@ -64,6 +64,7 @@ internal class BeatSyncBridge {
         if (!p.playing) {
             // Keep the paused picture at the correct media time, without replaying a kick.
             out.kick = 0f; out.kickAgeMs = -1f; out.confidence = 0f
+            out.snare = 0f; out.hat = 0f; out.drop = 0f
         }
         return true
     }
@@ -98,7 +99,8 @@ internal class BeatSyncSession(private val context: Context) {
                 }
                 bridge.replaceTimeline(timeline)
                 status.value = BeatSyncStatus(BeatSyncPhase.READY, 100, timeline.kickTimesUs.size,
-                    "Kick + Bass offline · ${timeline.kickTimesUs.size} impactos")
+                    "Kick + ritmo · ${timeline.kickTimesUs.size} impactos · " +
+                    "${timeline.rhythm.bpm.toInt()} BPM")
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (error: Exception) {

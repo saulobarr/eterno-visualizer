@@ -44,6 +44,7 @@ uniform float uLogoScale;
 uniform float uLogoScaleB;
 uniform float uImpact;
 uniform float uMotion;
+uniform float uIntensity;
 uniform float uLayerOpacity;
 uniform float uSpectrumOpacity;
 uniform vec3 uColor0;
@@ -51,8 +52,9 @@ uniform vec3 uColor1;
 uniform vec3 uColor2;
 
 const float PI = 3.14159265359;
-float gEnergy;   // low-frequency energy of this frame (set once in main)
-float gKick;     // decaying kick envelope
+float gEnergy = 0.0;   // low-frequency energy of this frame (set once in main)
+float gKick = 0.0;    // decaying kick envelope
+float gDrive = 0.0;   // section intensity: high in drops, eases out slowly
 
 uint hashU(uvec2 v) {
     v = v * 1664525u + 1013904223u;
@@ -91,28 +93,28 @@ float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 mat2 rot2(float a) { float c = cos(a); float s = sin(a); return mat2(c, s, -s, c); }
 
 // Ear profile around the disc. phi: 0 at the top, PI at the bottom (mirrored).
-// The 50-500 Hz bands drive it as directly as spectrum bars would: the shape
-// stays firm (two clean lobes + chin) and the spectrum sets its height.
+// Two wide lobes from ~15 to ~110 degrees, peaking around 45 degrees, as in
+// the creator's sketch. Section intensity sets how far they reach (up to
+// ~2.2x the disc radius in a drop); the 50-500 Hz bands and kicks add the
+// bar-like detail and punch on top.
 float earProfile(float phi, float layer) {
     float u = phi / PI;
     float spec = band(0.06 + u * 0.38 + layer * 0.015);
     float near = band(0.06 + clamp(u + 0.03, 0.0, 1.0) * 0.38);
     spec = max(spec, near * 0.9);
-    float ear = exp(-pow((phi - 0.72 - layer * 0.05) / (0.27 - layer * 0.03), 2.0));
-    float tip = exp(-pow((phi - 0.62 - layer * 0.04) / 0.11, 2.0));
+    float x = (phi - 0.84 - layer * 0.04) / (0.46 - layer * 0.05);
+    float lobe = exp(-x * x * x * x);                 // flat top, steep sides
+    float tip = exp(-pow((phi - 0.70 - layer * 0.04) / 0.12, 2.0));
     float chin = exp(-pow((phi - 2.62) / 0.34, 2.0));
-    float top = exp(-pow(phi / 0.22, 2.0));
-    float drive = 0.25 + 0.75 * gEnergy * gEnergy + 0.60 * gKick * uImpact;
-    float shape = ear * (0.25 + 1.90 * spec * spec) * drive
-                + tip * 0.70 * spec * drive
-                + chin * 0.22 * (0.3 + spec) * (0.6 + 0.6 * gEnergy)
-                - top * 0.06;
-    shape = max(shape, 0.0);
-    return shape / (1.0 + 0.24 * shape); // soft limit keeps pointed tips
+    float drive = clamp(gDrive * (0.62 + 0.38 * spec) + 0.28 * gKick * uImpact, 0.0, 1.2);
+    float shape = lobe * (0.10 + 0.95 * drive)
+                + tip * 0.18 * spec * drive
+                + chin * 0.16 * (0.3 + spec) * (0.4 + gDrive);
+    return max(shape, 0.0);
 }
 float earRadius(float phi, float R, float layer) {
     float gain = mix(1.0, 0.70, layer) * uEarLevel;
-    return R * (1.0 + 0.66 * gain * earProfile(phi, layer));
+    return R * (1.0 + 1.45 * gain * earProfile(phi, layer));
 }
 // Signed distance (constant width) from p to the polar curve r = f(phi).
 float earDistance(vec2 p, float R, float layer) {
@@ -152,22 +154,30 @@ void main() {
                     + 0.35 * uBass, 0.0, 1.0);
     float age = uKickAge;
     gKick = age >= 0.0 ? exp(-age * 6.5) * uKick : 0.0;
+    // Section intensity drives everything; a fresh kick can lift it a little.
+    gDrive = clamp(max(uIntensity, gEnergy * 0.55), 0.0, 1.0);
+    // Shake and tears only exist where the music is really driving; in calm
+    // passages the same kicks only breathe the picture.
+    float beatGate = smoothstep(0.35, 0.80, gDrive);
     float impact = uImpact;
     // Every kick has its own direction: seeded by the kick's media time.
     float kickSeed = age >= 0.0 ? floor((uMediaSec - age) * 50.0) : 0.0;
     vec2 kickDir = normalize(vec2(hash21(vec2(kickSeed, 3.0)) - 0.5,
                                   hash21(vec2(kickSeed, 7.0)) - 0.5) + 1e-4);
 
-    // ---------- Camera: random drift + phonk punch ----------
-    vec2 drift = vec2(fbm(vec2(t * 0.17, 1.3)) - 0.5, fbm(vec2(4.1, t * 0.15)) - 0.5) * 0.10 * uMotion;
-    float sway = (fbm(vec2(t * 0.11, 8.0)) - 0.5) * 0.10 * uMotion;
+    // ---------- Camera: gentle drift always, phonk punch only on real beats ----------
+    vec2 drift = vec2(fbm(vec2(t * 0.13, 1.3)) - 0.5, fbm(vec2(4.1, t * 0.11)) - 0.5) * 0.035 * uMotion;
+    float sway = (fbm(vec2(t * 0.09, 8.0)) - 0.5) * 0.05 * uMotion;
     float shakeOsc = age >= 0.0 ? cos(age * 55.0) * exp(-age * 9.0) : 0.0;
-    vec2 shake = kickDir * shakeOsc * 0.055 * impact * uKick;
-    float punch = 1.0 + 0.11 * gKick * impact;
-    vec2 world = rot2(sway + shakeOsc * 0.035 * impact * uKick) * (screen - drift - shake) / punch;
-    // Strong kicks tear a few horizontal slices for a frame or two.
+    float shakeAmt = shakeOsc * uKick * impact * beatGate;
+    vec2 shake = kickDir * shakeAmt * 0.060;
+    // Zoom follows every kick, sized by the section: big in drops, soft when calm.
+    float breathe = 0.012 * gDrive * (0.5 + 0.5 * sin(t * 1.7));
+    float punch = 1.0 + gKick * impact * (0.03 + 0.10 * gDrive) + breathe;
+    vec2 world = rot2(sway + shakeAmt * 0.035) * (screen - drift - shake) / punch;
+    // Strong kicks in a drop tear a few horizontal slices for a frame or two.
     float sliceRow = floor(world.y * 9.0);
-    float tear = step(0.55, gKick * impact) * step(0.82, hash21(vec2(sliceRow, kickSeed)));
+    float tear = step(0.55, gKick * impact * beatGate) * step(0.82, hash21(vec2(sliceRow, kickSeed)));
     world.x += tear * (hash21(vec2(sliceRow + 5.0, kickSeed)) - 0.5) * 0.16;
 
     // ---------- Background (grayscale) ----------
@@ -176,23 +186,25 @@ void main() {
         vec2 size = vec2(textureSize(uBg, 0));
         float imgAspect = size.x / max(size.y, 1.0);
         vec2 cover = aspect > imgAspect ? vec2(1.0, imgAspect / aspect) : vec2(aspect / imgAspect, 1.0);
-        // Parallax: the photo moves less than the foreground.
-        vec2 uv = (world / vec2(aspect, 1.0) * 0.46) * cover + 0.5;
+        // The photo has its own slow pan/zoom (not only the disc moves).
+        vec2 pan = vec2(fbm(vec2(t * 0.05, 2.7)) - 0.5, fbm(vec2(6.3, t * 0.045)) - 0.5) * 0.12 * uMotion;
+        float kb = 0.44 - 0.025 * uMotion * (0.5 + 0.5 * sin(t * 0.21));
+        vec2 uv = (rot2(sway * 0.6) * world / vec2(aspect, 1.0) * kb + pan) * cover + 0.5;
         uv.y = 1.0 - uv.y;
         bg = luma(textureLod(uBg, uv, 2.5).rgb);
     } else {
-        bg = fbm(world * 1.6 + vec2(0.0, t * 0.03)) * 0.55;
+        bg = fbm(world * 1.6 + vec2(t * 0.04, t * 0.03) * (0.5 + uMotion)) * 0.55;
     }
-    float g = bg * 0.70 * (0.85 + 0.30 * gEnergy);
+    float g = bg * 0.70 * (0.85 + 0.30 * gDrive);
 
     // ---------- Smoke: firm liquid masks that breathe with the music ----------
-    vec2 sp = world * vec2(1.3, 2.2) + vec2(t * 0.14, -t * 0.06);
+    vec2 sp = world * vec2(1.3, 2.2) + vec2(t * 0.14, -t * 0.06) * (0.6 + 0.6 * uMotion);
     vec2 warp = vec2(fbm(sp * 0.6 + vec2(3.1, t * 0.05)), fbm(sp * 0.6 + vec2(8.7, -t * 0.04)));
     float cloud = fbm(sp * 1.1 + warp * 1.1);
-    float lift = 0.025 * gEnergy + 0.03 * gKick * impact;
+    float lift = 0.025 * gDrive + 0.03 * gKick * impact;
     float blob = smoothstep(0.655 - lift, 0.69 - lift, cloud);
     float rim = smoothstep(0.62 - lift, 0.655 - lift, cloud) - blob;
-    g += uSmokeLevel * (blob * (0.42 + bg * 0.30 + 0.40 * gEnergy) + max(rim, 0.0) * 0.14);
+    g += uSmokeLevel * (blob * (0.42 + bg * 0.30 + 0.40 * gDrive) + max(rim, 0.0) * 0.14);
 
     // ---------- Diagonal rain (faster on kicks) ----------
     float rain = 0.0;
@@ -211,7 +223,7 @@ void main() {
         float streak = smoothstep(0.0, 0.05, f.y) * (1.0 - smoothstep(len - 0.05, len, f.y));
         rain += lane * streak * step(0.70, rnd) * (0.60 - fi * 0.15);
     }
-    g += uRainLevel * rain * (0.50 + 0.50 * gEnergy);
+    g += uRainLevel * rain * (0.50 + 0.50 * gDrive);
 
     // ---------- Ears around the disc ----------
     vec2 p = world - vec2(uOffset.x * aspect, uOffset.y);
@@ -232,7 +244,7 @@ void main() {
     if (age >= 0.0 && age < 0.6) {
         float wave = R * (1.05 + age * 2.6);
         float ring = exp(-pow((r - wave) / (0.006 + age * 0.02), 2.0));
-        g += ring * (1.0 - age / 0.6) * 0.55 * uKick * impact;
+        g += ring * (1.0 - age / 0.6) * 0.55 * uKick * impact * (0.25 + 0.75 * gDrive);
     }
 
     // ---------- Black disc + logo ----------
@@ -263,7 +275,7 @@ void main() {
     g = mix(g, 0.62 + 0.38 * logoLum + 0.25 * gKick, logo.a * disc);
 
     // ---------- Kick flash + vignette ----------
-    g += gKick * impact * 0.10;
+    g += gKick * impact * 0.10 * beatGate;
     float v = length(screen / vec2(aspect, 1.0) * vec2(0.9, 0.75));
     g *= 1.0 - smoothstep(0.60, 1.30, v) * (0.75 - 0.25 * gKick);
 

@@ -9,7 +9,7 @@ import java.io.DataOutputStream
  */
 internal object BeatSyncTimelineCodec {
     private const val MAGIC=0x45545232 // ETR2
-    private const val VERSION=2
+    private const val VERSION=3 // v3: loudness-weighted kicks + intensity
     private const val MAX_FRAMES=300_000
     private const val MAX_EVENTS=150_000
 
@@ -30,6 +30,7 @@ internal object BeatSyncTimelineCodec {
         writeLongs(out,t.rhythm.beatGridUs)
         writeLongs(out,t.rhythm.dropTimesUs)
         out.writeFloat(t.rhythm.bpm)
+        writeFloats(out,t.intensity)
     }
 
     fun read(input:DataInputStream):BeatSyncTimeline {
@@ -53,11 +54,13 @@ internal object BeatSyncTimelineCodec {
         val drops=readLongs(input,MAX_EVENTS)
         val bpm=input.readFloat()
         require(bpm.isFinite() && bpm>=0f && bpm<=250f)
+        val intensity=readFloats(input,MAX_FRAMES)
+        require(intensity.isEmpty() || intensity.size==times.size)
         require(bass.size==times.size)
         require(strengths.size==kick.size)
         require(input.read()==-1){"Cache contém dados adicionais"}
         return BeatSyncTimeline(times,bass,kick,strengths,rate,duration,spectrum,
-            BeatSyncRhythm(snares,hats,grid,drops,bpm))
+            BeatSyncRhythm(snares,hats,grid,drops,bpm),intensity)
     }
 
     private fun writeLongs(out:DataOutputStream,a:LongArray) {

@@ -55,7 +55,7 @@ class FelineTemplateContractTest {
         val names = listOf("uBands", "uBg", "uLogoA", "uLogoB", "uHasBg", "uHasLogoA",
             "uHasLogoB", "uAspect", "uOffset", "uScale", "uTime", "uMediaSec", "uLogoPeriod",
             "uBass", "uKick", "uKickAge", "uEarLevel", "uRainLevel", "uSmokeLevel",
-            "uLogoScale", "uLogoScaleB", "uImpact", "uMotion", "uLayerOpacity", "uSpectrumOpacity", "uColor0", "uColor1", "uColor2")
+            "uLogoScale", "uLogoScaleB", "uImpact", "uMotion", "uIntensity", "uLayerOpacity", "uSpectrumOpacity", "uColor0", "uColor1", "uColor2")
         for (name in names) assertTrue(name, Regex("uniform \\w+ $name;")
             .containsMatchIn(FelineAveeShader.FRAGMENT))
         assertTrue(FelineAveeShader.FRAGMENT.startsWith("#version 300 es"))

@@ -109,4 +109,48 @@ class BeatSyncCoreTest {
         result.sample(100_000L, 1f, frame)
         assertEquals(0f, frame.kick, 0.0001f)
     }
+
+    private fun synthSections(): BeatSyncTimeline {
+        // 0-3 s: loud kicks over bass (drop). 3-6 s: quiet kicks, no bass (calm).
+        val analyzer = BeatSyncAnalyzer(sampleRate)
+        val buffer = FloatArray(2048)
+        val total = 6 * sampleRate
+        val loud = listOf(.5, 1.0, 1.5, 2.0, 2.5)
+        val quiet = listOf(3.5, 4.0, 4.5, 5.0, 5.5)
+        var offset = 0
+        while (offset < total) {
+            val length = minOf(buffer.size, total - offset)
+            for (i in 0 until length) {
+                val t = (offset + i).toDouble() / sampleRate
+                var signal = if (t < 3.0) .30 * sin(2 * PI * 55 * t) else 0.0
+                for (k in loud) { val a = t - k; if (a >= 0 && a < .25) signal += .8 * sin(2 * PI * 65 * a) * exp(-20 * a) }
+                for (k in quiet) { val a = t - k; if (a >= 0 && a < .25) signal += .12 * sin(2 * PI * 65 * a) * exp(-20 * a) }
+                buffer[i] = signal.toFloat()
+            }
+            analyzer.accept(buffer, length)
+            offset += length
+        }
+        return analyzer.finish()
+    }
+
+    @Test fun quietKicksAreWeakerThanDropKicks() {
+        val r = synthSections()
+        val loud = r.kickStrengths.filterIndexed { i, _ -> r.kickTimesUs[i] < 3_000_000L }
+        val quiet = r.kickStrengths.filterIndexed { i, _ -> r.kickTimesUs[i] >= 3_200_000L }
+        assertTrue("drop kicks found", loud.size >= 4)
+        if (quiet.isNotEmpty()) assertTrue("quiet ${quiet.maxOrNull()} < loud ${loud.minOrNull()}",
+            quiet.maxOrNull()!! < loud.minOrNull()!!)
+    }
+
+    @Test fun intensityEasesOutAfterTheDropInsteadOfStopping() {
+        val r = synthSections()
+        assertEquals(r.timesUs.size, r.intensity.size)
+        val frame = BeatSyncFrame()
+        r.sample(2_600_000L, 1f, frame); val inDrop = frame.intensity
+        r.sample(3_250_000L, 1f, frame); val justAfter = frame.intensity
+        r.sample(5_800_000L, 1f, frame); val calm = frame.intensity
+        assertTrue("drop is intense: $inDrop", inDrop > .5f)
+        assertTrue("no abrupt stop: $justAfter", justAfter > inDrop * .55f)
+        assertTrue("settles: $calm < $justAfter", calm < justAfter - .1f)
+    }
 }

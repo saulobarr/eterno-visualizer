@@ -14,7 +14,8 @@ class BeatSyncTimelineCodecTest {
             sampleRate=44100,durationUs=300_000L,
             spectrum=ByteArray(3*64){it.toByte()},
             rhythm=BeatSyncRhythm(longArrayOf(110_000L),longArrayOf(130_000L),
-                longArrayOf(100_000L,200_000L),longArrayOf(200_000L),120f)
+                longArrayOf(100_000L,200_000L),longArrayOf(200_000L),120f),
+            intensity=floatArrayOf(.1f,.9f,.6f)
         )
         val bytes=ByteArrayOutputStream()
         DataOutputStream(bytes).use { BeatSyncTimelineCodec.write(it,a) }
@@ -27,6 +28,7 @@ class BeatSyncTimelineCodecTest {
         assertArrayEquals(a.rhythm.snareTimesUs,b.rhythm.snareTimesUs)
         assertArrayEquals(a.rhythm.beatGridUs,b.rhythm.beatGridUs)
         assertEquals(120f,b.rhythm.bpm,0f)
+        assertArrayEquals(a.intensity,b.intensity,0f)
     }
     @Test fun rejectUnknownCacheAndTruncatedFile() {
         try {

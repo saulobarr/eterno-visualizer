@@ -488,7 +488,8 @@ internal class EternoGpuRenderer(
             // Feline: RGB split bursts on each kick (phonk edit look).
             val felineSplit = if (feline && engine.kickAgeMs >= 0f)
                 kotlin.math.exp(-engine.kickAgeMs * .006f) * engine.kickConfidence *
-                    s.crimson.sanitized().kickRippleLevel * .45f else 0f
+                    s.crimson.sanitized().kickRippleLevel * .45f *
+                    beatFrame.intensity.coerceIn(0f, 1f) else 0f
             uniform1f(compositeProgram, "uChromatic", s.chromaticStrength + felineSplit)
             uniform1f(compositeProgram, "uVignette", s.vignetteStrength)
             val cameraLayer = s.composition.layer(LayerId.CAMERA).at(mediaTimeMs)
@@ -506,8 +507,13 @@ internal class EternoGpuRenderer(
             // Never turn a continuous bass signal into global-time pseudo-shake.
             val kickValid = offlineReady && engine.kickAgeMs >= 0f
             val rawKick = if (kickValid) (engine.kickConfidence * s.beatSyncImpact).coerceIn(0f, 1f) else 0f
+            // Feline: camera kicks only where the section is really driving.
+            val sectionGate = if (feline) {
+                val x = ((beatFrame.intensity - .35f) / .45f).coerceIn(0f, 1f)
+                x * x * (3f - 2f * x)
+            } else 1f
             val kickImpulse = if (cameraLayer.audioRoute == AudioRoute.NONE) 0f else
-                (rawKick * cameraLayer.reactivity).coerceIn(0f, 1f)
+                (rawKick * cameraLayer.reactivity * sectionGate).coerceIn(0f, 1f)
             val camera = if (wholeScene && kickValid) {
                 KickCamera.evaluate(
                     ageMs = engine.kickAgeMs,
@@ -760,6 +766,9 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uLogoScaleB", controls.secondLogoScale * title.scale)
         uniform1f(p, "uImpact", controls.kickRippleLevel * s.beatSyncImpact)
         uniform1f(p, "uMotion", controls.motionLevel)
+        // Section intensity from the analyzer (eases out after a drop).
+        // Without an analyzed timeline it is 0 and the shader falls back to live energy.
+        uniform1f(p, "uIntensity", beatFrame.intensity.coerceIn(0f, 1f))
         uniform1f(p, "uLayerOpacity", background.opacity)
         uniform1f(p, "uSpectrumOpacity", if (spectrum.visible) spectrum.opacity else 0f)
         uniform3f(p, "uColor0", palette.top.red, palette.top.green, palette.top.blue)

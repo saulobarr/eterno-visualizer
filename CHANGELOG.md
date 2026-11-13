@@ -2,6 +2,13 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [Fase 6 · interface profissional] — 2026-11-13
+
+- Tokens Eterno de cor, tipografia, forma e espaçamento, tema Material3 em grafite+cobre.
+- Exportação em tela inteira e separada do editor, com retorno seguro enquanto FGS continua.
+- Ícone vetorial de exportação, controles prioritários com tamanho mínimo de toque, linguagem mais limpa.
+- CI #420 verde. Testes de TalkBack, contraste visual real e extração completa do editor para módulos menores pendentes.
+
 ## [Fase 5 · exportação via serviço e codecs por aparelho] — 2026-11-13
 
 - MediaCodecList decide AV1 (MP4 Android 14+), VP9 (WebM sem AAC) e 24/25/30/48/50/60 FPS por capacidades reais.

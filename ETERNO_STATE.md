@@ -1,6 +1,6 @@
 # ETERNO_STATE — registro contínuo do projeto
 
-**Atualizado:** 2026-11-12. **Fase ativa:** Fase 5 — exportação profissional; CI verde e validação de aparelho pendente.
+**Atualizado:** 2026-11-12. **Fase ativa:** Fase 6 — interface premium; CI verde, visual e acessibilidade no Redmi pendentes.
 
 ## Base da fase
 - Repositório: `saulobarr/eterno-visualizer`; `main` é antiga (5.3).
@@ -116,3 +116,14 @@ Wrapper gerado e verificado. Workflow alterado para `./gradlew` e bootstrap tran
 - **PENDÊNCIAS**: Android 15 FGS ainda precisa ser comprovado no Redmi; AAC transcodificado ainda acumula bytes de amostras na memória, exigindo migração para streaming/disco para faixas longas; falta fila de exportações, estimativa de ETA calibrada, persistência da retomada e suporte experimental a HDR.
 - Conteiner VP9 WebM só sem áudio: jamais alegar suporte a AAC no WebM. Codec desconhecido/indisponível é desabilitado.
 - Próximo: Fase 6, identidade visual única, acessibilidade, layout de exportação e organização da interface.
+
+
+## Fase 6 — UI (GitHub Actions #420 verde)
+- Branch: `phase-6-v2-studio-interface`, CI #420 (`43338503772`) verde no SHA `19808467b` (testes e APK).
+- Novo pacote `ui/theme` com Color, Type, Shape, Spacing e Theme: grafite neutro + único destaque cobre, contraste de texto e Surface/Elevated, Material3 aplicado em MainActivity.
+- Navegação, biblioteca, personalização e tela de exportação compartilham tokens em vez de quatro paletas independentes; presets continuam com paletas artísticas próprias.
+- Tela de exportação agora ocupa o espaço inteiro do editor, sem Dialog modal; permite voltar ao editor e deixar foreground service continuar. Navegação Android Back respeita estado de exportação.
+- Comandos de efeitos e exportação com alvos mínimo 48dp, ícone vetorial `ic_eterno_export`, cinco ícones vetoriais próprios pré-existentes mantidos. Terminologias antigas de Alpha/GPU LAB removidas de UI principal.
+- Configurações simples/avançadas e recursos de edição preservados.
+- Testes JVM de contrato UI e manifest; ainda faltam testes de acessibilidade TalkBack, landscape real, contraste medido em todos os subcomponentes, limpeza completa de strings literais e split físico do VisualizerEditor grande.
+- Próximo: Fase 7: revisão de regressões, correção de streaming de AAC, documentação, matriz de aceitação no Redmi e release candidate de teste (sem merge).

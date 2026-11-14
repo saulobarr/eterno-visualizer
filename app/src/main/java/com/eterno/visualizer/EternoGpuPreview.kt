@@ -201,6 +201,17 @@ internal class EternoGpuRenderer(
     @Volatile var settings: VisualizerSettings = VisualizerSettings()
     /** EGL/export host may request an exact media timestamp; null resumes live preview. */
     @Volatile var fixedMediaTimeUs: Long? = null
+    /**
+     * Automatic light mode for the live preview only. When the phone cannot hold
+     * the target frame rate for a few seconds, the preview steps down one quality
+     * level (smaller FBO, cheaper Feline/Phonk passes). Export never uses it.
+     */
+    @Volatile var autoLiteLevel = 0
+        private set
+    private var lowFpsSeconds = 0
+    private var autoLiteKey = ""
+    private var previewTargetFps = 30
+    private var felineLite = false
 
     val stats = MutableStateFlow(EternoRenderStats())
     val vizDiagnostics = MutableStateFlow("")
@@ -386,16 +397,22 @@ internal class EternoGpuRenderer(
             AuraFeatureSampler.sample(spectrumFrame, auraAudio)
         }
         mediaTimeMs = if (offlineReady) beatFrame.mediaTimeUs / 1000L else (engine.time * 1000f).toLong()
-        val scale = when (s.quality) {
+        val liteKey = "${s.scene}:${s.quality}"
+        if (liteKey != autoLiteKey) { autoLiteKey = liteKey; autoLiteLevel = 0; lowFpsSeconds = 0 }
+        val quality = if (requestedUs != null) s.quality
+            else PreviewLiteMode.effectiveQuality(s.quality, autoLiteLevel)
+        previewTargetFps = if (s.quality == RenderQuality.HIGH) 60 else 30
+        felineLite = requestedUs == null && quality == RenderQuality.ECO
+        val scale = when (quality) {
             RenderQuality.ECO -> 0.65f
             RenderQuality.BALANCED -> 0.80f
             RenderQuality.HIGH -> 1.0f
         }
         val auraTargets = s.scene == StudioScene.AURA ||
             s.scene == StudioScene.CRIMSON || s.scene == StudioScene.REFERENCE || feline
-        val targetProfile = if (auraTargets) "aura:${s.quality}:${requestedUs != null}" else "legacy"
+        val targetProfile = if (auraTargets) "aura:$quality:${requestedUs != null}" else "legacy"
         if (scale != lastScale || targetProfile != lastTargetProfile) {
-            rebuildTargets(scale, auraTargets, requestedUs != null, s.quality)
+            rebuildTargets(scale, auraTargets, requestedUs != null, quality)
             lastScale = scale
             lastTargetProfile = targetProfile
         }
@@ -741,11 +758,14 @@ internal class EternoGpuRenderer(
         GLES30.glGetIntegerv(GLES30.GL_VIEWPORT, viewport, 0)
         val fullW = viewport[2].coerceAtLeast(2)
         val fullH = viewport[3].coerceAtLeast(2)
-        if (felineProgram > 0 && (felineCompose?.w != fullW || felineCompose?.h != fullH)) {
+        val maskDiv = if (felineLite) 3 else 2
+        val glowDiv = if (felineLite) 6 else 4
+        if (felineProgram > 0 && (felineCompose?.w != fullW || felineCompose?.h != fullH ||
+                felineMask?.w != max(2, fullW / maskDiv))) {
             listOf(felineMask, felineGlowA, felineGlowB, felineCompose).forEach { it?.destroy() }
-            felineMask = GpuTarget.create(max(2, fullW / 2), max(2, fullH / 2))
-            felineGlowA = GpuTarget.create(max(2, fullW / 4), max(2, fullH / 4))
-            felineGlowB = GpuTarget.create(max(2, fullW / 4), max(2, fullH / 4))
+            felineMask = GpuTarget.create(max(2, fullW / maskDiv), max(2, fullH / maskDiv))
+            felineGlowA = GpuTarget.create(max(2, fullW / glowDiv), max(2, fullH / glowDiv))
+            felineGlowB = GpuTarget.create(max(2, fullW / glowDiv), max(2, fullH / glowDiv))
             felineCompose = GpuTarget.create(fullW, fullH)
         }
         val mask = felineMask
@@ -839,10 +859,17 @@ internal class EternoGpuRenderer(
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
 
         // ---- 2. Halo: Gaussian blur twice at quarter resolution ----
-        blurPass(mask.texture, glowA, 2f / glowA.w, 0f, 0)
-        blurPass(glowA.texture, glowB, 0f, 2f / glowB.h, 0)
-        blurPass(glowB.texture, glowA, 4f / glowA.w, 0f, 0)
-        blurPass(glowA.texture, glowB, 0f, 4f / glowB.h, 0)
+        // Light preview: one wider pass pair on a smaller buffer gives the same
+        // halo radius in screen space at roughly a quarter of the cost.
+        if (felineLite) {
+            blurPass(mask.texture, glowA, 2f / glowA.w, 0f, 0)
+            blurPass(glowA.texture, glowB, 0f, 2f / glowB.h, 0)
+        } else {
+            blurPass(mask.texture, glowA, 2f / glowA.w, 0f, 0)
+            blurPass(glowA.texture, glowB, 0f, 2f / glowB.h, 0)
+            blurPass(glowB.texture, glowA, 4f / glowA.w, 0f, 0)
+            blurPass(glowA.texture, glowB, 0f, 4f / glowB.h, 0)
+        }
 
         // ---- 3. Compose ----
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, compose.fbo)
@@ -1860,6 +1887,17 @@ internal class EternoGpuRenderer(
             val p50 = values[(n * .50f).toInt().coerceIn(0, n - 1)]
             val p95 = values[(n * .95f).toInt().coerceIn(0, n - 1)]
             val p99 = values[(n * .99f).toInt().coerceIn(0, n - 1)]
+            val fps = (frameCounter * 1_000_000_000L / elapsed).toInt()
+            if (fixedMediaTimeUs == null) {
+                lowFpsSeconds = if (PreviewLiteMode.isSlow(fps, previewTargetFps))
+                    lowFpsSeconds + 1 else 0
+                if (lowFpsSeconds >= PreviewLiteMode.SLOW_SECONDS &&
+                    autoLiteLevel < PreviewLiteMode.MAX_LEVEL) {
+                    autoLiteLevel++
+                    lowFpsSeconds = 0
+                    Log.i("EternoGPU", "Prévia lenta ($fps FPS): modo leve nível $autoLiteLevel")
+                }
+            }
             stats.value = EternoRenderStats(
                 fps = (frameCounter * 1_000_000_000L / elapsed).toInt(),
                 cpuP50Ms = "%.1f".format(java.util.Locale.US, p50),

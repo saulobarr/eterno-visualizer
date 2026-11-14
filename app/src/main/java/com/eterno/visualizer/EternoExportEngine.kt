@@ -32,7 +32,9 @@ internal data class EternoExportOptions(
     val rateMode: ExportRateMode? = null,
     val gopSeconds: Int = 1,
     /** Exact MediaCodec name chosen by the creator, or null for automatic. */
-    val encoderName: String? = null
+    val encoderName: String? = null,
+    /** One-tap TikTok clips hide the clock: it would restart from the clip start. */
+    val hideTimecode: Boolean = false
 ) {
     init {
         require(fps in listOf(24,25,30,48,50,60))

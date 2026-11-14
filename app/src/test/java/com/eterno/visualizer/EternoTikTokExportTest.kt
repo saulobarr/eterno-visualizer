@@ -37,6 +37,43 @@ class EternoTikTokExportTest {
         assertEquals(30_000L, r.last - r.first)
     }
 
+    private fun shaped(durationS: Int, vararg spans: Triple<Int, Int, Float>): Pair<LongArray, FloatArray> {
+        val fps = 50
+        val times = LongArray(durationS * fps) { it * 1_000_000L / fps }
+        val energy = FloatArray(times.size) { i ->
+            val s = i / fps.toFloat()
+            spans.lastOrNull { s >= it.first && s < it.second }?.third ?: .3f
+        }
+        return times to energy
+    }
+
+    @Test fun shortDropAfterBusyVerseStillOpensOnTheDrop() {
+        // Busy verse (.65) for a minute, then a drop of only 8 s. The loudest
+        // 15 s window would start in the verse; the clip must open on the drop.
+        val (t, e) = shaped(105, Triple(0, 60, .65f), Triple(62, 70, .95f), Triple(70, 105, .5f))
+        val r = EternoTikTokExport.findDrop(t, e, 105_000L, 15_000L)!!
+        assertTrue("start ${r.first}", r.first in 60_300L..60_700L)
+    }
+
+    @Test fun biggestJumpWinsOverAnEarlierLoudPart() {
+        val (t, e) = shaped(120, Triple(20, 40, .8f), Triple(40, 62, .35f), Triple(62, 90, .95f))
+        val r = EternoTikTokExport.findDrop(t, e, 120_000L, 15_000L)!!
+        assertTrue("start ${r.first}", r.first in 60_300L..60_700L)
+    }
+
+    @Test fun dropSnapsToTheKick() {
+        val (t, e) = shaped(100, Triple(50, 80, .95f))
+        val kicks = longArrayOf(49_000_000L, 50_180_000L, 51_000_000L)
+        val r = EternoTikTokExport.findDrop(t, e, 100_000L, 15_000L, kicks)!!
+        assertEquals(50_180L - EternoTikTokExport.LEAD_IN_MS, r.first)
+    }
+
+    @Test fun flatTrackFallsBackToLoudestWindow() {
+        val (t, e) = shaped(100)
+        val r = EternoTikTokExport.findDrop(t, e, 100_000L, 15_000L)!!
+        assertEquals(15_000L, r.last - r.first)
+    }
+
     @Test fun unknownTrackGivesNull() {
         assertNull(EternoTikTokExport.findDrop(LongArray(0), FloatArray(0), 1000L))
     }
@@ -45,6 +82,8 @@ class EternoTikTokExportTest {
         val now = Calendar.getInstance().apply { set(2026, 10, 14, 21, 30) }.time
         assertEquals("Eterno_PhonkPulse_Coracao_de_Ouro_remix_20261114_2130",
             EternoTikTokExport.autoFileName("Phonk Pulse", "Coração de Ouro (remix).mp3", now))
+        assertEquals("Eterno_Feline_DudePlaya_crimson_echo_noise_slowed_20261114_2130",
+            EternoTikTokExport.autoFileName("Feline", "DudePlaya crimson_echo!noise (slowed) (1).m4a", now))
         assertEquals("Eterno_Feline_20261114_2130",
             EternoTikTokExport.autoFileName("Feline", "", now))
     }

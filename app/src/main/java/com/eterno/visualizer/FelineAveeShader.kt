@@ -74,6 +74,25 @@ float lowAt(float u, float row) {
     }
     return texture(uBands, vec2(0.06 + clamp(u, 0.0, 1.0) * 0.30, 0.5)).r;
 }
+// Soft ceiling: the shape grows freely up to ~55% of its room, then eases into
+// a stop inside a mostly round limit (never past the frame edge), so
+// big drops hit hard without the silhouette swallowing the whole screen.
+float capTop(float R, float top, vec2 dir, vec2 c, float aspect) {
+    vec2 room = vec2(dir.x >= 0.0 ? aspect - c.x : aspect + c.x,
+                     dir.y >= 0.0 ? 1.0 - c.y : 1.0 + c.y);
+    vec2 ad = max(abs(dir), vec2(1e-4));
+    float edge = min(room.x / ad.x, room.y / ad.y);
+    // Mostly round (screen width), a little room to stretch towards the frame:
+    // a box-shaped limit would make the silhouette hug all four edges.
+    float round_ = min(aspect, 1.0) * 0.92;
+    float limit = min(edge * 0.88, mix(round_, edge * 0.88, 0.35));
+    float cap = max(limit - R, 0.02);
+    float ext = top - R;
+    float knee = 0.55 * cap;
+    if (ext <= knee) return top;
+    float span = cap - knee;
+    return R + knee + span * (1.0 - exp(-(ext - knee) / span));
+}
 void main() {
     float aspect = uAspect.x / max(uAspect.y, 1.0);
     vec2 p = (vUv - 0.5) * 2.0;
@@ -94,6 +113,7 @@ void main() {
         float v = lowAt(uq, fi);
         float h = pow(max(v - 0.10, 0.0) / 0.90, 1.35) * (1.0 - 0.12 * fi);
         float top = R * (0.98 + 4.6 * uEarLevel * h + 0.04 * uBeat);
+        top = capTop(R, top, p / max(r, 1e-4), vec2(uOffset.x * aspect, uOffset.y), aspect);
         float inside = smoothstep(top + 0.004, top - 0.004, r) * step(R * 0.9, r);
         m = max(m, inside);
     }
@@ -346,6 +366,25 @@ float smoothSpec(float u, float row) {
     }
     return s / w;
 }
+// Soft ceiling: the shape grows freely up to ~55% of its room, then eases into
+// a stop inside a mostly round limit (never past the frame edge), so
+// big drops hit hard without the silhouette swallowing the whole screen.
+float capTop(float R, float top, vec2 dir, vec2 c, float aspect) {
+    vec2 room = vec2(dir.x >= 0.0 ? aspect - c.x : aspect + c.x,
+                     dir.y >= 0.0 ? 1.0 - c.y : 1.0 + c.y);
+    vec2 ad = max(abs(dir), vec2(1e-4));
+    float edge = min(room.x / ad.x, room.y / ad.y);
+    // Mostly round (screen width), a little room to stretch towards the frame:
+    // a box-shaped limit would make the silhouette hug all four edges.
+    float round_ = min(aspect, 1.0) * 0.92;
+    float limit = min(edge * 0.88, mix(round_, edge * 0.88, 0.35));
+    float cap = max(limit - R, 0.02);
+    float ext = top - R;
+    float knee = 0.55 * cap;
+    if (ext <= knee) return top;
+    float span = cap - knee;
+    return R + knee + span * (1.0 - exp(-(ext - knee) / span));
+}
 void main() {
     float aspect = uAspect.x / max(uAspect.y, 1.0);
     vec2 p = (vUv - 0.5) * 2.0;
@@ -367,6 +406,7 @@ void main() {
                    + 0.025 * sin(phi * 5.0 - fi * 1.3) * (0.4 + uBeat)
                    + 0.05 * jelly * cos(phi * 4.0);
         float top = R * (1.0 + 2.6 * uEarLevel * h + wave + 0.05 * uBeat);
+        top = capTop(R, top, p / max(r, 1e-4), vec2(uOffset.x * aspect, uOffset.y), aspect);
         m = max(m, smoothstep(top + 0.004, top - 0.004, r));
     }
     m = max(m, smoothstep(R + 0.003, R - 0.003, r));

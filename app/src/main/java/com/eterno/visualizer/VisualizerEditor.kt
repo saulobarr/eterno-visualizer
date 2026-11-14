@@ -64,7 +64,8 @@ internal fun VisualizerEditor(
     onExport: (EternoExportOptions) -> Unit,
     onCancelExport: () -> Unit,
     onDismissExport: () -> Unit,
-    onSave: () -> Boolean = { false }
+    onSave: () -> Boolean = { false },
+    exportedUri: android.net.Uri? = null
 ) {
     val context = LocalContext.current
     val crimsonLogoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -216,6 +217,7 @@ internal fun VisualizerEditor(
             onDismiss={showExport=false;onDismissExport()},
             onCancel=onCancelExport,onExport=onExport,
             musicName=musicName,
+            exportedUri=exportedUri,
             dropWindow={ clip -> beatSync.dropWindowMs(durationMs, clip) })
         return
     }
@@ -352,7 +354,8 @@ internal fun VisualizerEditor(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.Top
                         ) {
-                            if (showStatus) {
+                            // Engine badge is developer info: only in advanced mode.
+                            if (showStatus && advancedMode) {
                                 Surface(
                                     color = Color(0xC3121724),
                                     shape = RoundedCornerShape(8.dp)

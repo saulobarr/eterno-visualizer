@@ -32,6 +32,9 @@ internal class BeatSyncBridge {
     fun replaceTimeline(value: BeatSyncTimeline?) { timeline.set(value) }
     fun hasTimeline(): Boolean = timeline.get() != null
     /** Same analyzed audio duration in preview and fixed-time MP4 rendering. */
+    /** Loudest clip of [clipMs] that opens on the drop, for one-tap TikTok export. */
+    fun dropWindowMs(durationMs: Long, clipMs: Long): LongRange? =
+        EternoTikTokExport.findDrop(timeline.get(), durationMs, clipMs)
     fun trackDurationSeconds(): Float =
         (timeline.get()?.durationUs ?: 0L)
             .coerceAtLeast(0L).toDouble().div(1_000_000.0).toFloat()

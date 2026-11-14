@@ -195,12 +195,25 @@ internal class EternoGpuRenderer(
     private var crimsonTitleTexture = 0
     private var crimsonLogoTexture = 0
     private var crimsonTimeTexture = 0
+    private var songCardTexture = 0
+    private var cachedSongCard = ""
     private var cachedCrimsonTitle = ""
     private var cachedCrimsonLogoUri = ""
     private var cachedCrimsonTime = ""
     @Volatile var settings: VisualizerSettings = VisualizerSettings()
     /** EGL/export host may request an exact media timestamp; null resumes live preview. */
     @Volatile var fixedMediaTimeUs: Long? = null
+    /**
+     * Automatic light mode for the live preview only. When the phone cannot hold
+     * the target frame rate for a few seconds, the preview steps down one quality
+     * level (smaller FBO, cheaper Feline/Phonk passes). Export never uses it.
+     */
+    @Volatile var autoLiteLevel = 0
+        private set
+    private var lowFpsSeconds = 0
+    private var autoLiteKey = ""
+    private var previewTargetFps = 30
+    private var felineLite = false
 
     val stats = MutableStateFlow(EternoRenderStats())
     val vizDiagnostics = MutableStateFlow("")
@@ -273,6 +286,8 @@ internal class EternoGpuRenderer(
         crimsonTitleTexture = 0
         crimsonLogoTexture = 0
         crimsonTimeTexture = 0
+        songCardTexture = 0
+        cachedSongCard = ""
         cachedCrimsonTitle = ""
         cachedCrimsonLogoUri = ""
         cachedCrimsonTime = ""
@@ -386,16 +401,22 @@ internal class EternoGpuRenderer(
             AuraFeatureSampler.sample(spectrumFrame, auraAudio)
         }
         mediaTimeMs = if (offlineReady) beatFrame.mediaTimeUs / 1000L else (engine.time * 1000f).toLong()
-        val scale = when (s.quality) {
+        val liteKey = "${s.scene}:${s.quality}"
+        if (liteKey != autoLiteKey) { autoLiteKey = liteKey; autoLiteLevel = 0; lowFpsSeconds = 0 }
+        val quality = if (requestedUs != null) s.quality
+            else PreviewLiteMode.effectiveQuality(s.quality, autoLiteLevel)
+        previewTargetFps = if (s.quality == RenderQuality.HIGH) 60 else 30
+        felineLite = requestedUs == null && quality == RenderQuality.ECO
+        val scale = when (quality) {
             RenderQuality.ECO -> 0.65f
             RenderQuality.BALANCED -> 0.80f
             RenderQuality.HIGH -> 1.0f
         }
         val auraTargets = s.scene == StudioScene.AURA ||
             s.scene == StudioScene.CRIMSON || s.scene == StudioScene.REFERENCE || feline
-        val targetProfile = if (auraTargets) "aura:${s.quality}:${requestedUs != null}" else "legacy"
+        val targetProfile = if (auraTargets) "aura:$quality:${requestedUs != null}" else "legacy"
         if (scale != lastScale || targetProfile != lastTargetProfile) {
-            rebuildTargets(scale, auraTargets, requestedUs != null, s.quality)
+            rebuildTargets(scale, auraTargets, requestedUs != null, quality)
             lastScale = scale
             lastTargetProfile = targetProfile
         }
@@ -433,6 +454,7 @@ internal class EternoGpuRenderer(
                     if ((s.scene == StudioScene.CRIMSON || feline ||
                         s.scene == StudioScene.REFERENCE) && s.showTimecode)
                         drawCrimsonTimecode(s)
+                    if (s.songCardEnabled) drawSongCard(s)
                 }
                 else -> if (key.startsWith("el")) {
                     s.composition.elements.firstOrNull { it.key == key }?.let { element ->
@@ -741,11 +763,14 @@ internal class EternoGpuRenderer(
         GLES30.glGetIntegerv(GLES30.GL_VIEWPORT, viewport, 0)
         val fullW = viewport[2].coerceAtLeast(2)
         val fullH = viewport[3].coerceAtLeast(2)
-        if (felineProgram > 0 && (felineCompose?.w != fullW || felineCompose?.h != fullH)) {
+        val maskDiv = if (felineLite) 3 else 2
+        val glowDiv = if (felineLite) 6 else 4
+        if (felineProgram > 0 && (felineCompose?.w != fullW || felineCompose?.h != fullH ||
+                felineMask?.w != max(2, fullW / maskDiv))) {
             listOf(felineMask, felineGlowA, felineGlowB, felineCompose).forEach { it?.destroy() }
-            felineMask = GpuTarget.create(max(2, fullW / 2), max(2, fullH / 2))
-            felineGlowA = GpuTarget.create(max(2, fullW / 4), max(2, fullH / 4))
-            felineGlowB = GpuTarget.create(max(2, fullW / 4), max(2, fullH / 4))
+            felineMask = GpuTarget.create(max(2, fullW / maskDiv), max(2, fullH / maskDiv))
+            felineGlowA = GpuTarget.create(max(2, fullW / glowDiv), max(2, fullH / glowDiv))
+            felineGlowB = GpuTarget.create(max(2, fullW / glowDiv), max(2, fullH / glowDiv))
             felineCompose = GpuTarget.create(fullW, fullH)
         }
         val mask = felineMask
@@ -839,10 +864,17 @@ internal class EternoGpuRenderer(
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
 
         // ---- 2. Halo: Gaussian blur twice at quarter resolution ----
-        blurPass(mask.texture, glowA, 2f / glowA.w, 0f, 0)
-        blurPass(glowA.texture, glowB, 0f, 2f / glowB.h, 0)
-        blurPass(glowB.texture, glowA, 4f / glowA.w, 0f, 0)
-        blurPass(glowA.texture, glowB, 0f, 4f / glowB.h, 0)
+        // Light preview: one wider pass pair on a smaller buffer gives the same
+        // halo radius in screen space at roughly a quarter of the cost.
+        if (felineLite) {
+            blurPass(mask.texture, glowA, 2f / glowA.w, 0f, 0)
+            blurPass(glowA.texture, glowB, 0f, 2f / glowB.h, 0)
+        } else {
+            blurPass(mask.texture, glowA, 2f / glowA.w, 0f, 0)
+            blurPass(glowA.texture, glowB, 0f, 2f / glowB.h, 0)
+            blurPass(glowB.texture, glowA, 4f / glowA.w, 0f, 0)
+            blurPass(glowA.texture, glowB, 0f, 4f / glowB.h, 0)
+        }
 
         // ---- 3. Compose ----
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, compose.fbo)
@@ -1158,8 +1190,90 @@ internal class EternoGpuRenderer(
         GLES30.glDisable(GLES30.GL_BLEND)
     }
 
+    private fun trackDurationMs(): Long = (beatSync.trackDurationSeconds() * 1000f).toLong()
+
+    /** Song name + artist, animated in at the start (and optionally the end). */
+    private fun drawSongCard(s: VisualizerSettings) {
+        val title = s.songTitle.trim()
+        val artist = s.songArtist.trim()
+        if (title.isEmpty() && artist.isEmpty()) return
+        val (visible, slide) = StudioOnScreenText.cardState(s.songCardMode, mediaTimeMs,
+            trackDurationMs())
+        if (visible <= .003f) return
+        val key = "$title\u0000$artist"
+        if (key != cachedSongCard || songCardTexture == 0) {
+            if (songCardTexture != 0) GLES30.glDeleteTextures(1, intArrayOf(songCardTexture), 0)
+            songCardTexture = createSongCard(title, artist)
+            cachedSongCard = key
+        }
+        if (songCardTexture == 0) return
+        val w = width.toFloat().coerceAtLeast(1f)
+        val h = height.toFloat().coerceAtLeast(1f)
+        // Half of the long side in the title shader's units (short side = 1).
+        val halfY = if (h > w) .5f * h / w else .5f
+        val y = 2f * (halfY - .21f) + slide * .14f
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        GLES30.glUseProgram(titleProgram)
+        texture(2, songCardTexture)
+        uniform1i(titleProgram, "uLogo", 2)
+        uniform2f(titleProgram, "uAspect", w, h)
+        uniform1f(titleProgram, "uOpacity", visible)
+        uniform1f(titleProgram, "uReactive", .45f * beatFrame.beat.coerceIn(0f, 1f))
+        uniform2f(titleProgram, "uOffset", 0f, y)
+        uniform1f(titleProgram, "uScale", .92f + .04f * visible)
+        uniform1f(titleProgram, "uRotation", 0f)
+        uniform1f(titleProgram, "uSoftMask", 0f)
+        uniform3f(titleProgram, "uTint", 1f, 1f, 1f)
+        uniform1f(titleProgram, "uRecolor", 0f)
+        uniform1f(titleProgram, "uIdentityGlow", 0f)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        GLES30.glDisable(GLES30.GL_BLEND)
+    }
+
+    private fun createSongCard(title: String, artist: String): Int {
+        val image = Bitmap.createBitmap(1024, 512, Bitmap.Config.ARGB_8888)
+        val canvas = BitmapCanvas(image)
+        fun fit(paint: Paint, text: String, base: Float, maxWidth: Float) {
+            paint.textSize = base
+            val measured = paint.measureText(text).coerceAtLeast(1f)
+            if (measured > maxWidth) paint.textSize = base * maxWidth / measured
+        }
+        val shadow = android.graphics.Color.argb(170, 0, 0, 0)
+        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+            color = android.graphics.Color.WHITE
+            setShadowLayer(14f, 0f, 4f, shadow)
+        }
+        val artistPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+            color = android.graphics.Color.argb(205, 255, 255, 255)
+            letterSpacing = .22f
+            setShadowLayer(10f, 0f, 3f, shadow)
+        }
+        val upperArtist = artist.uppercase(java.util.Locale.ROOT)
+        fit(titlePaint, title, 150f, 940f)
+        fit(artistPaint, upperArtist, 62f, 900f)
+        when {
+            title.isNotEmpty() && artist.isNotEmpty() -> {
+                canvas.drawText(title, 512f, 262f, titlePaint)
+                // Thin accent line between the two lines of text.
+                val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = android.graphics.Color.argb(150, 255, 255, 255); strokeWidth = 3f
+                }
+                canvas.drawLine(452f, 308f, 572f, 308f, line)
+                canvas.drawText(upperArtist, 512f, 378f, artistPaint)
+            }
+            title.isNotEmpty() -> canvas.drawText(title, 512f, 306f, titlePaint)
+            else -> canvas.drawText(upperArtist, 512f, 284f, artistPaint)
+        }
+        return uploadCrimsonBitmap(image)
+    }
+
     private fun drawCrimsonTimecode(s: VisualizerSettings) {
-        val label = CrimsonFrameLogic.timeLabel(mediaTimeMs)
+        val label = StudioOnScreenText.timerLabel(s.timerStyle, mediaTimeMs, trackDurationMs())
         if (label != cachedCrimsonTime || crimsonTimeTexture == 0) {
             if (crimsonTimeTexture != 0) GLES30.glDeleteTextures(1, intArrayOf(crimsonTimeTexture), 0)
             crimsonTimeTexture = createCrimsonTime(label)
@@ -1234,6 +1348,8 @@ internal class EternoGpuRenderer(
             color = android.graphics.Color.WHITE
             textSize = 100f
         }
+        val measured = paint.measureText(label).coerceAtLeast(1f)
+        if (measured > 480f) paint.textSize = 100f * 480f / measured
         BitmapCanvas(image).drawText(label, 256f, 161f, paint)
         return uploadCrimsonBitmap(image)
     }
@@ -1860,6 +1976,17 @@ internal class EternoGpuRenderer(
             val p50 = values[(n * .50f).toInt().coerceIn(0, n - 1)]
             val p95 = values[(n * .95f).toInt().coerceIn(0, n - 1)]
             val p99 = values[(n * .99f).toInt().coerceIn(0, n - 1)]
+            val fps = (frameCounter * 1_000_000_000L / elapsed).toInt()
+            if (fixedMediaTimeUs == null) {
+                lowFpsSeconds = if (PreviewLiteMode.isSlow(fps, previewTargetFps))
+                    lowFpsSeconds + 1 else 0
+                if (lowFpsSeconds >= PreviewLiteMode.SLOW_SECONDS &&
+                    autoLiteLevel < PreviewLiteMode.MAX_LEVEL) {
+                    autoLiteLevel++
+                    lowFpsSeconds = 0
+                    Log.i("EternoGPU", "Prévia lenta ($fps FPS): modo leve nível $autoLiteLevel")
+                }
+            }
             stats.value = EternoRenderStats(
                 fps = (frameCounter * 1_000_000_000L / elapsed).toInt(),
                 cpuP50Ms = "%.1f".format(java.util.Locale.US, p50),

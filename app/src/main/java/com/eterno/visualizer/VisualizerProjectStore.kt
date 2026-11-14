@@ -169,6 +169,11 @@ internal object VisualizerProjectStore {
             put("nativeVizDebugMode", s.nativeVizDebugMode)
             put("logoPeriodSeconds", s.logoPeriodSeconds.toDouble())
             put("showTimecode", s.showTimecode)
+            put("timerStyle", s.timerStyle.name)
+            put("songCardEnabled", s.songCardEnabled)
+            put("songTitle", s.songTitle)
+            put("songArtist", s.songArtist)
+            put("songCardMode", s.songCardMode.name)
             put("crimson", JSONObject().apply {
                 put("ringLevel", s.crimson.ringLevel.toDouble())
                 put("outerBarsLevel", s.crimson.outerBarsLevel.toDouble())
@@ -314,6 +319,13 @@ internal object VisualizerProjectStore {
                     json.optInt("nativeVizDebugMode", 0).coerceIn(0, 7),
                 logoPeriodSeconds = number("logoPeriodSeconds", d.logoPeriodSeconds).coerceIn(2f, 20f),
                 showTimecode = json.optBoolean("showTimecode", d.showTimecode),
+                timerStyle = enumOr(json.optString("timerStyle", d.timerStyle.name),
+                    TimerStyle.values(), d.timerStyle),
+                songCardEnabled = json.optBoolean("songCardEnabled", d.songCardEnabled),
+                songTitle = json.optString("songTitle", "").take(40),
+                songArtist = json.optString("songArtist", "").take(40),
+                songCardMode = enumOr(json.optString("songCardMode", d.songCardMode.name),
+                    SongCardMode.values(), d.songCardMode),
                 crimson = json.optJSONObject("crimson")?.let { o ->
                     val defaults = CrimsonControls()
                     fun param(name: String, base: Float) =

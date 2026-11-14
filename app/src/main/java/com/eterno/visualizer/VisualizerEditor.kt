@@ -214,7 +214,9 @@ internal fun VisualizerEditor(
             beatSyncReady=beatSyncStatus.phase==BeatSyncPhase.READY,
             status=exportStatus,
             onDismiss={showExport=false;onDismissExport()},
-            onCancel=onCancelExport,onExport=onExport)
+            onCancel=onCancelExport,onExport=onExport,
+            musicName=musicName,
+            dropWindow={ clip -> beatSync.dropWindowMs(durationMs, clip) })
         return
     }
 
@@ -961,6 +963,7 @@ internal fun VisualizerEditor(
                     }
                     6 -> {
                         EternoPersonalizationPanel(
+                            musicName = musicName,
                             settings = settings,
                             advanced = advancedMode,
                             onSettingsChange = onSettingsChange,

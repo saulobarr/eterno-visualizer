@@ -410,6 +410,50 @@ float capTop(float R, float top, vec2 dir, vec2 c, float aspect) {
     float span = cap - knee;
     return R + knee + span * (1.0 - exp(-(ext - knee) / span));
 }
+// Signed distance to an ellipse with semi-axes ab (good approximation).
+float sdEllipse(vec2 q, vec2 ab) {
+    float k0 = length(q / ab);
+    float k1 = length(q / (ab * ab));
+    return k0 * (k0 - 1.0) / max(k1, 1e-5);
+}
+float smin(float a, float b, float k) {
+    float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+    return mix(b, a, h) - k * h * (1.0 - h);
+}
+mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
+// Average energy of a slice of the low spectrum for one lag row.
+float band(float u0, float u1, float row) {
+    float acc = 0.0;
+    for (int k = 0; k < 6; k++) acc += lowAt(mix(u0, u1, (float(k) + 0.5) / 6.0), row);
+    return acc / 6.0;
+}
+// The classic visualizer silhouette: a disc with two big ears up and two small
+// ones down (left/right mirrored). Each ear is a smooth ellipse whose size
+// follows the music; lag rows give the nested light contours.
+float earShape(vec2 p, float R, float row, float grow) {
+    vec2 q = vec2(abs(p.x), p.y);                       // mirror left/right
+    float up = band(0.0, 0.40, row);                     // bass drives the top ears
+    float low = band(0.40, 0.85, row);                   // low-mids drive the bottom ones
+    float eu = clamp(pow(max(up - 0.05, 0.0) / 0.95, 0.9) * 1.7 * uEarLevel, 0.0, 1.0);
+    float el = clamp(pow(max(low - 0.05, 0.0) / 0.95, 0.9) * 1.8 * uEarLevel, 0.0, 1.0);
+    float age = max(uKickAge, 0.0);
+    float jelly = uKickAge >= 0.0 ? sin(age * 20.0) * exp(-age * 7.0) * uKick : 0.0;
+    eu = clamp(eu + 0.06 * jelly + 0.04 * uBeat, 0.0, 1.05) + grow;
+    el = clamp(el + 0.05 * jelly + 0.03 * uBeat, 0.0, 1.05) + grow;
+    // Top ear: from the drawing, centre ~1.2R out at 46 degrees, ~0.95R x 0.6R.
+    float au = radians(44.0);
+    vec2 cu = vec2(cos(au), sin(au)) * R * (0.78 + 0.55 * eu);
+    vec2 abu = R * vec2(0.66 + 0.40 * eu, 0.44 + 0.22 * eu);
+    float dU = sdEllipse(rot(au) * (q - cu), abu);
+    // Bottom ear: centre ~0.93R out at -40 degrees, ~0.55R x 0.4R.
+    float al = radians(-40.0);
+    vec2 cl = vec2(cos(al), sin(al)) * R * (0.66 + 0.40 * el);
+    vec2 abl = R * vec2(0.42 + 0.20 * el, 0.31 + 0.12 * el);
+    float dL = sdEllipse(rot(al) * (q - cl), abl);
+    float dDisc = length(p) - R;
+    float k = 0.10 * R;                                  // soft join with the disc
+    return smin(smin(dDisc, dU, k), dL, k);
+}
 void main() {
     float aspect = uAspect.x / max(uAspect.y, 1.0);
     vec2 p = (vUv - 0.5) * 2.0;
@@ -417,45 +461,25 @@ void main() {
     p -= vec2(uOffset.x * aspect, uOffset.y);
     float R = 0.25 * uScale;
     float r = length(p);
-    float phi = abs(atan(p.x, p.y));        // symmetric left/right
-    float u = 1.0 - phi / 3.14159265;
-    float age = max(uKickAge, 0.0);
-    float jelly = uKickAge >= 0.0 ? sin(age * 22.0) * exp(-age * 6.0) * uKick : 0.0;
-    // Layered contours (reference look): the four lagged spectrum rows are drawn
-    // as nested copies, each pushed a fixed step outwards, so the ear reads as a
-    // black body with parallel light stripes instead of one flat black blob.
-    //   R = black body (union)   G = light stripes   B = sheen inside the edge
+    //   R = black body (union)   G = light contours   B = sheen inside the edge
     float m = 0.0;
     float stripes = 0.0;
-    float top0 = R;
-    float outer = R;
+    float d0 = 1.0;
     for (int i = 0; i < 4; i++) {
         float fi = float(i);
-        float s = smoothSpec(u, fi);
-        float h = pow(max(s - 0.06, 0.0) / 0.94, 1.15) * (1.0 - 0.12 * fi);
-        // Liquid wobble: slow travelling waves + a jelly ripple after each kick.
-        float wave = 0.035 * sin(phi * 3.0 + uBeat * 2.0 + fi * 0.7)
-                   + 0.025 * sin(phi * 5.0 - fi * 1.3) * (0.4 + uBeat)
-                   + 0.05 * jelly * cos(phi * 4.0);
-        float top = R * (1.0 + 3.0 * uEarLevel * h + wave + 0.05 * uBeat);
-        // Older layers sit a little further out: stripes stay parallel even when
-        // the music holds still, and open up when it moves.
-        top += R * fi * (0.085 + 0.05 * uBeat) * smoothstep(0.0, 0.08, top / R - 1.0);
-        top = capTop(R, top, p / max(r, 1e-4), vec2(uOffset.x * aspect, uOffset.y), aspect);
-        if (i == 0) top0 = top;
-        outer = max(outer, top);
-        m = max(m, smoothstep(top + 0.004, top - 0.004, r));
-        // Thin light line on each layer's edge; front layer brightest.
-        float w = 0.0042 + 0.0015 * fi;
-        float line = exp(-pow((r - top) / w, 2.0));
-        float lift = smoothstep(R * 1.02, R * 1.10, top);   // no stripes on the bare disc
-        stripes = max(stripes, line * lift * (1.0 - 0.2 * fi));
+        // Older rows a touch bigger: parallel contours, like the references.
+        float d = earShape(p, R, fi, fi * 0.07);
+        if (i == 0) d0 = d;
+        m = max(m, smoothstep(0.004, -0.004, d));
+        float w = 0.0042 + 0.0012 * fi;
+        float line = exp(-pow(d / w, 2.0));
+        float offDisc = smoothstep(R * 1.01, R * 1.06, r);   // no contour on the bare disc
+        stripes = max(stripes, line * offDisc * (1.0 - 0.2 * fi));
     }
     m = max(m, smoothstep(R + 0.003, R - 0.003, r));
-    // Soft metallic sheen just inside the front edge, only on the ears.
-    float inside = top0 - r;
-    float sheen = smoothstep(0.0, 0.012, inside) * exp(-max(inside, 0.0) / (0.05 * R / 0.25))
-                * smoothstep(R * 1.02, R * 1.12, top0) * step(R * 1.01, r);
+    float inside = -d0;
+    float sheen = smoothstep(0.0, 0.010, inside) * exp(-max(inside, 0.0) / (0.20 * R))
+                * smoothstep(R * 1.02, R * 1.10, r);
     frag = vec4(m, stripes, sheen, 1.0);
 }
 """

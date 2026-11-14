@@ -62,6 +62,12 @@ data class VisualizerSettings(
     val nativeVizDebugMode: Int = 0,
     val logoPeriodSeconds: Float = 6f,
     val showTimecode: Boolean = true,
+    val timerStyle: TimerStyle = TimerStyle.ELAPSED,
+    /** Song title card (name + artist) with an animated entrance. */
+    val songCardEnabled: Boolean = false,
+    val songTitle: String = "",
+    val songArtist: String = "",
+    val songCardMode: SongCardMode = SongCardMode.INTRO,
     // Individual controls for the source-inspired scene, not hardcoded values.
     val crimson: CrimsonControls = CrimsonControls(),
     val composition: CompositionProject = CompositionProject(),

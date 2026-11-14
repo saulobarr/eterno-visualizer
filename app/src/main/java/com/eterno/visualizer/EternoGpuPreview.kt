@@ -195,6 +195,8 @@ internal class EternoGpuRenderer(
     private var crimsonTitleTexture = 0
     private var crimsonLogoTexture = 0
     private var crimsonTimeTexture = 0
+    private var songCardTexture = 0
+    private var cachedSongCard = ""
     private var cachedCrimsonTitle = ""
     private var cachedCrimsonLogoUri = ""
     private var cachedCrimsonTime = ""
@@ -284,6 +286,8 @@ internal class EternoGpuRenderer(
         crimsonTitleTexture = 0
         crimsonLogoTexture = 0
         crimsonTimeTexture = 0
+        songCardTexture = 0
+        cachedSongCard = ""
         cachedCrimsonTitle = ""
         cachedCrimsonLogoUri = ""
         cachedCrimsonTime = ""
@@ -450,6 +454,7 @@ internal class EternoGpuRenderer(
                     if ((s.scene == StudioScene.CRIMSON || feline ||
                         s.scene == StudioScene.REFERENCE) && s.showTimecode)
                         drawCrimsonTimecode(s)
+                    if (s.songCardEnabled) drawSongCard(s)
                 }
                 else -> if (key.startsWith("el")) {
                     s.composition.elements.firstOrNull { it.key == key }?.let { element ->
@@ -1185,8 +1190,90 @@ internal class EternoGpuRenderer(
         GLES30.glDisable(GLES30.GL_BLEND)
     }
 
+    private fun trackDurationMs(): Long = (beatSync.trackDurationSeconds() * 1000f).toLong()
+
+    /** Song name + artist, animated in at the start (and optionally the end). */
+    private fun drawSongCard(s: VisualizerSettings) {
+        val title = s.songTitle.trim()
+        val artist = s.songArtist.trim()
+        if (title.isEmpty() && artist.isEmpty()) return
+        val (visible, slide) = StudioOnScreenText.cardState(s.songCardMode, mediaTimeMs,
+            trackDurationMs())
+        if (visible <= .003f) return
+        val key = "$title\u0000$artist"
+        if (key != cachedSongCard || songCardTexture == 0) {
+            if (songCardTexture != 0) GLES30.glDeleteTextures(1, intArrayOf(songCardTexture), 0)
+            songCardTexture = createSongCard(title, artist)
+            cachedSongCard = key
+        }
+        if (songCardTexture == 0) return
+        val w = width.toFloat().coerceAtLeast(1f)
+        val h = height.toFloat().coerceAtLeast(1f)
+        // Half of the long side in the title shader's units (short side = 1).
+        val halfY = if (h > w) .5f * h / w else .5f
+        val y = 2f * (halfY - .21f) + slide * .14f
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        GLES30.glUseProgram(titleProgram)
+        texture(2, songCardTexture)
+        uniform1i(titleProgram, "uLogo", 2)
+        uniform2f(titleProgram, "uAspect", w, h)
+        uniform1f(titleProgram, "uOpacity", visible)
+        uniform1f(titleProgram, "uReactive", .45f * beatFrame.beat.coerceIn(0f, 1f))
+        uniform2f(titleProgram, "uOffset", 0f, y)
+        uniform1f(titleProgram, "uScale", .92f + .04f * visible)
+        uniform1f(titleProgram, "uRotation", 0f)
+        uniform1f(titleProgram, "uSoftMask", 0f)
+        uniform3f(titleProgram, "uTint", 1f, 1f, 1f)
+        uniform1f(titleProgram, "uRecolor", 0f)
+        uniform1f(titleProgram, "uIdentityGlow", 0f)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        GLES30.glDisable(GLES30.GL_BLEND)
+    }
+
+    private fun createSongCard(title: String, artist: String): Int {
+        val image = Bitmap.createBitmap(1024, 512, Bitmap.Config.ARGB_8888)
+        val canvas = BitmapCanvas(image)
+        fun fit(paint: Paint, text: String, base: Float, maxWidth: Float) {
+            paint.textSize = base
+            val measured = paint.measureText(text).coerceAtLeast(1f)
+            if (measured > maxWidth) paint.textSize = base * maxWidth / measured
+        }
+        val shadow = android.graphics.Color.argb(170, 0, 0, 0)
+        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+            color = android.graphics.Color.WHITE
+            setShadowLayer(14f, 0f, 4f, shadow)
+        }
+        val artistPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+            color = android.graphics.Color.argb(205, 255, 255, 255)
+            letterSpacing = .22f
+            setShadowLayer(10f, 0f, 3f, shadow)
+        }
+        val upperArtist = artist.uppercase(java.util.Locale.ROOT)
+        fit(titlePaint, title, 150f, 940f)
+        fit(artistPaint, upperArtist, 62f, 900f)
+        when {
+            title.isNotEmpty() && artist.isNotEmpty() -> {
+                canvas.drawText(title, 512f, 262f, titlePaint)
+                // Thin accent line between the two lines of text.
+                val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = android.graphics.Color.argb(150, 255, 255, 255); strokeWidth = 3f
+                }
+                canvas.drawLine(452f, 308f, 572f, 308f, line)
+                canvas.drawText(upperArtist, 512f, 378f, artistPaint)
+            }
+            title.isNotEmpty() -> canvas.drawText(title, 512f, 306f, titlePaint)
+            else -> canvas.drawText(upperArtist, 512f, 284f, artistPaint)
+        }
+        return uploadCrimsonBitmap(image)
+    }
+
     private fun drawCrimsonTimecode(s: VisualizerSettings) {
-        val label = CrimsonFrameLogic.timeLabel(mediaTimeMs)
+        val label = StudioOnScreenText.timerLabel(s.timerStyle, mediaTimeMs, trackDurationMs())
         if (label != cachedCrimsonTime || crimsonTimeTexture == 0) {
             if (crimsonTimeTexture != 0) GLES30.glDeleteTextures(1, intArrayOf(crimsonTimeTexture), 0)
             crimsonTimeTexture = createCrimsonTime(label)
@@ -1261,6 +1348,8 @@ internal class EternoGpuRenderer(
             color = android.graphics.Color.WHITE
             textSize = 100f
         }
+        val measured = paint.measureText(label).coerceAtLeast(1f)
+        if (measured > 480f) paint.textSize = 100f * 480f / measured
         BitmapCanvas(image).drawText(label, 256f, 161f, paint)
         return uploadCrimsonBitmap(image)
     }

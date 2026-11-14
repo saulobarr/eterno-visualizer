@@ -44,7 +44,8 @@ internal fun EternoPersonalizationPanel(
     onPickLogo: () -> Unit,
     onImportViz: () -> Unit,
     onPickNameArt: () -> Unit = {},
-    onPickBackground: () -> Unit = {}
+    onPickBackground: () -> Unit = {},
+    musicName: String = ""
 ) {
     val isSource = settings.scene == StudioScene.REFERENCE
     val isCrimson = settings.scene == StudioScene.CRIMSON
@@ -154,6 +155,41 @@ internal fun EternoPersonalizationPanel(
                 CompactToggle("Contador de tempo",settings.showTimecode) {
                     onSettingsChange(settings.copy(showTimecode = it))
                 }
+                if (settings.showTimecode) {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        TimerStyle.values().forEach { style ->
+                            FilterChip(selected = settings.timerStyle == style,
+                                onClick = { onSettingsChange(settings.copy(timerStyle = style)) },
+                                label = { Text(style.label, fontSize = 11.sp) })
+                        }
+                    }
+                }
+            }
+            CompactToggle("Nome da música na tela", settings.songCardEnabled) { on ->
+                val fromFile = musicName.substringBeforeLast('.').trim()
+                onSettingsChange(if (on && settings.songTitle.isBlank() && settings.songArtist.isBlank())
+                    settings.copy(songCardEnabled = true, songTitle = fromFile.take(40))
+                else settings.copy(songCardEnabled = on))
+            }
+            if (settings.songCardEnabled) {
+                OutlinedTextField(value = settings.songTitle,
+                    onValueChange = { onSettingsChange(settings.copy(songTitle = it.take(40))) },
+                    label = { Text("Música") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = settings.songArtist,
+                    onValueChange = { onSettingsChange(settings.copy(songArtist = it.take(40))) },
+                    label = { Text("Artista") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SongCardMode.values().forEach { mode ->
+                        FilterChip(selected = settings.songCardMode == mode,
+                            onClick = { onSettingsChange(settings.copy(songCardMode = mode)) },
+                            label = { Text(mode.label, fontSize = 11.sp) })
+                    }
+                }
+                Text("Aparece no topo com uma entrada suave e some sozinho. " +
+                    "No final, volta para fechar o vídeo se você escolher \"Entrada e final\".",
+                    color = PanelSecondary, fontSize = 11.sp)
             }
         }
         PersonalizationGroup("02","Cores","Uma identidade aplicada a toda a composição",true) {

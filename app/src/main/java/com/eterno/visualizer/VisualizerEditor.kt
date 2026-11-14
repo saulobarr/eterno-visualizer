@@ -963,6 +963,7 @@ internal fun VisualizerEditor(
                     }
                     6 -> {
                         EternoPersonalizationPanel(
+                            musicName = musicName,
                             settings = settings,
                             advanced = advancedMode,
                             onSettingsChange = onSettingsChange,

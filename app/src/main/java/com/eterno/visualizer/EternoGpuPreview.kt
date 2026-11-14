@@ -170,6 +170,10 @@ internal class EternoGpuRenderer(
     private var auraProgram = 0
     private var crimsonProgram = 0
     private var felineProgram = 0
+    private var felineLowTexture = 0
+    private val felineLow = FloatArray(LOW_BINS)
+    private val felineLowBytes: java.nio.ByteBuffer =
+        java.nio.ByteBuffer.allocateDirect(LOW_BINS).order(java.nio.ByteOrder.nativeOrder())
     private var felineBackgroundTexture = 0
     private var cachedFelineBackgroundUri = ""
     private var referenceProgram = 0
@@ -241,6 +245,7 @@ internal class EternoGpuRenderer(
         auraProgram = 0
         crimsonProgram = 0
         felineProgram = 0
+        felineLowTexture = 0
         felineBackgroundTexture = 0
         cachedFelineBackgroundUri = ""
         referenceProgram = 0
@@ -734,6 +739,29 @@ internal class EternoGpuRenderer(
         val logoA = if (identityOn) crimsonLogoTexture else 0
         val logoB = if (!identityOn) 0 else
             if (referenceNameTexture != 0) referenceNameTexture else crimsonTitleTexture
+        // Avee ears: the 48-bin low spectrum of this exact media time.
+        val hasLow = beatSync.sampleLow(beatFrame.mediaTimeUs, felineLow)
+        if (felineLowTexture == 0) {
+            val ids = IntArray(1)
+            GLES30.glGenTextures(1, ids, 0)
+            felineLowTexture = ids[0]
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, felineLowTexture)
+            GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
+            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R8, LOW_BINS, 1, 0,
+                GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, null)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+        }
+        felineLowBytes.clear()
+        for (i in 0 until LOW_BINS) felineLowBytes.put((felineLow[i].coerceIn(0f, 1f) * 255f).toInt().toByte())
+        felineLowBytes.flip()
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE7)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, felineLowTexture)
+        GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
+        GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, LOW_BINS, 1,
+            GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, felineLowBytes)
         texture(4, if (felineBackgroundTexture != 0) felineBackgroundTexture else auraSpectrumTexture)
         texture(5, if (logoA != 0) logoA else auraSpectrumTexture)
         texture(6, if (logoB != 0) logoB else auraSpectrumTexture)
@@ -744,6 +772,10 @@ internal class EternoGpuRenderer(
         uniform1i(p, "uBg", 4)
         uniform1i(p, "uLogoA", 5)
         uniform1i(p, "uLogoB", 6)
+        uniform1i(p, "uLow", 7)
+        uniform1f(p, "uHasLow", if (hasLow) 1f else 0f)
+        uniform1f(p, "uBeat", beatFrame.beat.coerceIn(0f, 1f))
+        uniform1f(p, "uLogoBIsText", if (logoB != 0 && referenceNameTexture == 0) 1f else 0f)
         uniform1f(p, "uHasBg", if (felineBackgroundTexture != 0) 1f else 0f)
         uniform1f(p, "uHasLogoA", if (logoA != 0) 1f else 0f)
         uniform1f(p, "uHasLogoB", if (logoB != 0) 1f else 0f)

@@ -35,6 +35,9 @@ internal class BeatSyncBridge {
     fun trackDurationSeconds(): Float =
         (timeline.get()?.durationUs ?: 0L)
             .coerceAtLeast(0L).toDouble().div(1_000_000.0).toFloat()
+    /** Avee ears spectrum; false when the cached analysis predates it. */
+    fun sampleLow(timeUs: Long, out: FloatArray): Boolean =
+        timeline.get()?.sampleLow(timeUs, out) ?: run { java.util.Arrays.fill(out, 0f); false }
     fun sampleSpectrum(timeUs: Long, out: FloatArray) {
         val current = timeline.get()
         if (current != null) current.sampleSpectrum(timeUs, out)

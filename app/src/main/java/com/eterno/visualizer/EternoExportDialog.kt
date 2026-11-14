@@ -51,7 +51,10 @@ internal fun EternoExportScreen(
     status: EternoExportStatus,
     onDismiss: () -> Unit,
     onCancel: () -> Unit,
-    onExport: (EternoExportOptions) -> Unit
+    onExport: (EternoExportOptions) -> Unit,
+    musicName: String = "",
+    /** Drop window (ms) for a clip length; null when the analysis is not ready. */
+    dropWindow: (Long) -> LongRange? = { null }
 ) {
     val context = LocalContext.current
     val idle = !status.running
@@ -124,7 +127,10 @@ internal fun EternoExportScreen(
         else EternoEncoderSupport.alternatives(codec, outputWidth, outputHeight, fps)
     }
 
-    var fileName by remember { mutableStateOf("Eterno_Studio") }
+    val templateLabel = settings.scene.name.lowercase(Locale.ROOT).split('_')
+        .joinToString(" ") { it.replaceFirstChar { c -> c.titlecase(Locale.ROOT) } }
+    var fileName by remember { mutableStateOf(EternoTikTokExport.autoFileName(templateLabel, musicName)) }
+    var clipMode by remember { mutableIntStateOf(0) } // 0 = música toda, else seconds of drop
     val outputName = fileName.trim().substringBeforeLast('.')
         .ifBlank { "Eterno_Studio" } + codec.extension
     var start by remember { mutableStateOf("0") }
@@ -187,6 +193,28 @@ internal fun EternoExportScreen(
 
             when (tab) {
                 ExportTab.PRESETS -> {
+                    val tiktok = remember {
+                        EternoExportPresets.builtIn.first { it.id == "social_1080_60" }
+                            .takeIf { builtInFits[it.id] == EncoderFit.EXACT }
+                            ?: EternoExportPresets.builtIn.first { it.id == "social_1080_30" }
+                    }
+                    TikTokOneTapCard(tiktok,
+                        enabled = idle && beatSyncReady && !status.completed &&
+                            (builtInFits[tiktok.id] ?: EncoderFit.NONE) != EncoderFit.NONE) {
+                        val window = dropWindow(EternoTikTokExport.DEFAULT_CLIP_MS)
+                            ?: 0L..minOf(durationMs, EternoTikTokExport.DEFAULT_CLIP_MS)
+                        val name = EternoTikTokExport.autoFileName(templateLabel, musicName) + "_TikTok"
+                        applyPreset(tiktok)
+                        start = (window.first / 1000L).toString()
+                        end = ((window.last + 999L) / 1000L).coerceAtMost(durationMs / 1000L)
+                            .coerceAtLeast(window.first / 1000L + 1L).toString()
+                        clipMode = 15; fileName = name
+                        EternoExportPresets.rememberLast(context, tiktok.id)
+                        onExport(EternoExportOptions(tiktok.size, tiktok.fps, tiktok.bitrateMbps,
+                            tiktok.codec.supportsAac, tiktok.audioKbps, window.first, window.last,
+                            name + tiktok.codec.extension, tiktok.codec, null, null,
+                            tiktok.rateMode, tiktok.gopSeconds, tiktok.encoderName))
+                    }
                     SectionLabel("Recomendado para este aparelho")
                     PresetCard(recommended, builtInFits[recommended.id] ?: EncoderFit.EXACT,
                         selectedPresetId == recommended.id, recommendedBadge = true,
@@ -416,9 +444,29 @@ internal fun EternoExportScreen(
                         else "Este formato (WebM) não leva áudio",
                         color = Color.White, fontSize = 13.sp)
                 }
+                Text("Trecho", color = ExportDim, fontSize = 12.sp)
+                ChipRow {
+                    listOf(0 to "Música toda", 15 to "Só o drop · 15 s", 30 to "Só o drop · 30 s")
+                        .forEach { (mode, label) ->
+                            EternoOptionChip(label, clipMode == mode,
+                                idle && (mode == 0 || beatSyncReady),
+                                badge = if (mode == 15) "TikTok" else null) {
+                                clipMode = mode
+                                if (mode == 0) {
+                                    start = "0"; end = (durationMs / 1000L).toString()
+                                } else {
+                                    val w = dropWindow(mode * 1000L)
+                                    if (w != null) {
+                                        start = (w.first / 1000L).toString()
+                                        end = minOf(durationMs / 1000L, w.first / 1000L + mode).toString()
+                                    }
+                                }
+                            }
+                        }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    NumberField(start, "Início (s)", idle, Modifier.weight(1f)) { start = it.take(5) }
-                    NumberField(end, "Fim (s)", idle, Modifier.weight(1f)) { end = it.take(5) }
+                    NumberField(start, "Início (s)", idle, Modifier.weight(1f)) { start = it.take(5); clipMode = -1 }
+                    NumberField(end, "Fim (s)", idle, Modifier.weight(1f)) { end = it.take(5); clipMode = -1 }
                 }
                 Text("Música: ${StudioTransportLogic.clock(durationMs)} · máximo 10 min por vídeo",
                     color = ExportDim, fontSize = 11.sp)
@@ -675,6 +723,28 @@ private fun EternoOptionChip(
                     fit == EncoderFit.LIKELY -> ExportWarn
                     else -> ExportDim
                 })
+        }
+    }
+}
+
+@Composable
+private fun TikTokOneTapCard(preset: EternoExportPreset, enabled: Boolean, onClick: () -> Unit) {
+    Surface(shape = RoundedCornerShape(18.dp), color = ExportCard,
+        border = BorderStroke(1.5.dp, ExportAccent),
+        modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("TikTok em 1 toque", color = Color.White, fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                TagBadge("Rápido", ExportAccent)
+            }
+            Text("${preset.width} × ${preset.height} · ${preset.fps} FPS · só o drop (15 s) · " +
+                "nome automático", color = ExportDim, fontSize = 12.sp)
+            Button(onClick = onClick, enabled = enabled,
+                modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = ExportAccent)) {
+                Text("Exportar agora", color = ExportBg, fontWeight = FontWeight.Bold)
+            }
         }
     }
 }

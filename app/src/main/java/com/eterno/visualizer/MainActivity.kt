@@ -211,6 +211,47 @@ fun EternoApp() {
         }
     }
 
+    val batchUri by EternoExportMonitor.lastBatchUri.collectAsState()
+    LaunchedEffect(batchUri) { batchUri?.let { lastExportUri = it } }
+
+    /** Queue: one TikTok drop clip per song into one folder, rendered by the service. */
+    fun exportBatch(songs: List<Uri>, folder: Uri, options: EternoExportOptions) {
+        if (songs.isEmpty()) return
+        player.pause()
+        val resolver = context.contentResolver
+        runCatching { resolver.takePersistableUriPermission(folder,
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
+        val named = songs.map { uri ->
+            runCatching { resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            val name = runCatching {
+                resolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+                    null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+            }.getOrNull() ?: "Musica"
+            uri.toString() to name
+        }
+        val label = sceneLabel(settings.scene)
+        val items = EternoBatchExport.plan(label, named)
+        EternoExportMonitor.lastBatchUri.value = null
+        lastExportUri = null
+        exportStatus = EternoExportStatus(true, 0, "Preparando fila de ${items.size} músicas…")
+        EternoExportMonitor.status.value = exportStatus
+        runCatching {
+            ContextCompat.startForegroundService(context,
+                EternoExportForegroundService.batchIntent(context.applicationContext, items,
+                    folder, settings, options))
+            if (Build.VERSION.SDK_INT >= 33 &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED) {
+                exportNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }.onFailure { error ->
+            val failed = EternoExportStatus(message =
+                "Não foi possível iniciar a fila: " + (error.message ?: "erro"))
+            EternoExportMonitor.status.value = failed
+            exportStatus = failed
+        }
+    }
+
     fun exportPickedFile(destination: Uri?) {
         val options = pendingExport
         val source = selectedMusicUri
@@ -411,6 +452,7 @@ fun EternoApp() {
                 },
                 exportStatus = exportStatus,
                 exportedUri = lastExportUri,
+                onBatchExport = { songs, folder, options -> exportBatch(songs, folder, options) },
                 onExport = { options ->
                     if (selectedMusicUri == null) {
                         exportStatus = EternoExportStatus(message = "Selecione uma música antes de exportar")

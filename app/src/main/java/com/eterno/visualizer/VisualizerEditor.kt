@@ -65,7 +65,8 @@ internal fun VisualizerEditor(
     onCancelExport: () -> Unit,
     onDismissExport: () -> Unit,
     onSave: () -> Boolean = { false },
-    exportedUri: android.net.Uri? = null
+    exportedUri: android.net.Uri? = null,
+    onBatchExport: ((List<android.net.Uri>, android.net.Uri, EternoExportOptions) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val crimsonLogoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -222,6 +223,7 @@ internal fun VisualizerEditor(
             onCancel=onCancelExport,onExport=onExport,
             musicName=musicName,
             exportedUri=exportedUri,
+            onBatchExport=onBatchExport,
             dropWindow={ clip -> beatSync.dropWindowMs(durationMs, clip) })
         return
     }

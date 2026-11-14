@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.os.Build
 import android.os.IBinder
 import android.util.Log
@@ -28,6 +29,21 @@ import org.json.JSONObject
  */
 internal object EternoExportMonitor {
     val status=MutableStateFlow(EternoExportStatus())
+    /** Last video of a finished queue, for Abrir / Compartilhar. */
+    val lastBatchUri=MutableStateFlow<Uri?>(null)
+}
+
+internal object EternoBatchCodec {
+    fun encodeItems(items:List<BatchItem>):String = org.json.JSONArray().apply {
+        items.forEach { put(JSONObject().put("source",it.source).put("music",it.musicName)
+            .put("file",it.fileName)) }
+    }.toString()
+
+    fun decodeItems(text:String):List<BatchItem> = runCatching {
+        val array=org.json.JSONArray(text)
+        (0 until array.length()).map { i -> array.getJSONObject(i).let {
+            BatchItem(it.getString("source"),it.optString("music"),it.getString("file")) } }
+    }.getOrDefault(emptyList())
 }
 
 /** JSON request is small, versioned and carries only user-granted SAF URI strings. */
@@ -97,7 +113,8 @@ class EternoExportForegroundService:Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if(intent?.action!=ACTION_START || job?.isActive==true) {
+        val batch=intent?.action==ACTION_START_BATCH
+        if((intent?.action!=ACTION_START && !batch) || job?.isActive==true) {
             if(job?.isActive!=true)stopSelf(startId)
             return START_NOT_STICKY
         }
@@ -120,6 +137,15 @@ class EternoExportForegroundService:Service() {
                 "Exportação não iniciou: o Android recusou o serviço em primeiro plano (" +
                 (error.message ?: error.javaClass.simpleName)+")")
             stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        if(batch) {
+            job=scope.launch {
+                try { runBatch(intent!!) } finally {
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf(startId)
+                }
+            }
             return START_NOT_STICKY
         }
         job=scope.launch {
@@ -147,19 +173,8 @@ class EternoExportForegroundService:Service() {
                         notification(percent,detail))
                 }
                 update(0,"Preparando análise musical…")
-                // Service cannot borrow the Activity's BeatSyncSession or player.
-                // Rehydrate validated PCM analysis or decode again in the worker.
-                val key=BeatSyncCache.fingerprint(applicationContext,source)
-                val cached=key?.let { BeatSyncCache.load(applicationContext,it) }
-                val timeline=cached ?: BeatSyncDecoder.analyze(applicationContext,source) {
-                    progress -> update((progress*7f).toInt(),"Analisando música…")
-                }.also { result ->
-                    if(key!=null)BeatSyncCache.save(applicationContext,key,result)
-                }
-                val bridge=BeatSyncBridge()
-                bridge.replaceTimeline(timeline)
-                EternoExportEngine.export(applicationContext,source,destination,settings,
-                    bridge,options) { progress ->
+                val timeline=analyze(source) { p -> update((p*7f).toInt(),"Analisando música…") }
+                render(source,destination,settings,options,timeline) { progress ->
                     update(progress,"Renderizando vídeo — "+progress+"%")
                 }
                 update(100,"Vídeo salvo e validado")
@@ -176,6 +191,82 @@ class EternoExportForegroundService:Service() {
             }
         }
         return START_NOT_STICKY
+    }
+
+    /** Service cannot borrow the Activity's BeatSyncSession: use the cache or decode again. */
+    private suspend fun analyze(source:Uri,progress:(Float)->Unit):BeatSyncTimeline {
+        val key=BeatSyncCache.fingerprint(applicationContext,source)
+        val cached=key?.let { BeatSyncCache.load(applicationContext,it) }
+        return cached ?: BeatSyncDecoder.analyze(applicationContext,source) { p -> progress(p) }
+            .also { result -> if(key!=null)BeatSyncCache.save(applicationContext,key,result) }
+    }
+
+    private suspend fun render(source:Uri,destination:Uri,settings:VisualizerSettings,
+                               options:EternoExportOptions,timeline:BeatSyncTimeline,
+                               progress:(Int)->Unit) {
+        val bridge=BeatSyncBridge()
+        bridge.replaceTimeline(timeline)
+        EternoExportEngine.export(applicationContext,source,destination,settings,
+            bridge,options) { p -> progress(p) }
+    }
+
+    /** "Exportar várias músicas": one TikTok drop clip per song, same look, one folder. */
+    private suspend fun runBatch(intent:Intent) {
+        val monitor=EternoExportMonitor.status
+        val items=EternoBatchCodec.decodeItems(intent.getStringExtra("items").orEmpty())
+        val folder=Uri.parse(requireNotNull(intent.getStringExtra("folder")))
+        val base=VisualizerProjectStore.deserialize(requireNotNull(intent.getStringExtra("settings")))
+        val template=EternoExportRequestCodec.decode(requireNotNull(intent.getStringExtra("options")))
+        val clipMs=intent.getLongExtra("clipMs",EternoTikTokExport.DEFAULT_CLIP_MS)
+        var saved=0
+        var lastUri:Uri?=null
+        items.forEachIndexed { index,item ->
+            val label="Música ${index+1} de ${items.size}"
+            fun update(p:Int,detail:String) {
+                val overall=EternoBatchExport.overall(index,items.size,p)
+                monitor.value=EternoExportStatus(running=true,percent=overall.coerceAtMost(99),
+                    message="$label · $detail")
+                notificationManager?.notify(NOTIFICATION_ID,notification(overall,"$label · $detail"))
+            }
+            var destination:Uri?=null
+            try {
+                val source=Uri.parse(item.source)
+                update(0,"Analisando…")
+                val timeline=analyze(source) { p -> update((p*7f).toInt(),"Analisando…") }
+                val durationMs=timeline.durationUs/1000L
+                val window=EternoTikTokExport.findDrop(timeline,durationMs,clipMs)
+                    ?: 0L..minOf(durationMs,clipMs)
+                destination=createInFolder(folder,item.fileName+template.codec.extension,
+                    "video/"+template.codec.container)
+                val options=template.copy(startMs=window.first,endMs=window.last,
+                    fileName=item.fileName+template.codec.extension,hideTimecode=true)
+                render(source,destination,EternoBatchExport.settingsFor(base,item.musicName),
+                    options,timeline) { p -> update(p,"Renderizando $p%") }
+                saved++
+                lastUri=destination
+            } catch(cancelled:CancellationException) {
+                destination?.let { runCatching { DocumentsContract.deleteDocument(contentResolver,it) } }
+                monitor.value=EternoExportStatus(message="Exportação cancelada · "+
+                    EternoBatchExport.summary(saved,items.size))
+                throw cancelled
+            } catch(error:Exception) {
+                Log.e("EternoExportService","Falha na música ${index+1}",error)
+                destination?.let { runCatching { DocumentsContract.deleteDocument(contentResolver,it) } }
+            }
+        }
+        EternoExportMonitor.lastBatchUri.value=lastUri
+        val summary=EternoBatchExport.summary(saved,items.size)
+        monitor.value=EternoExportStatus(percent=if(saved>0)100 else 0,message=summary,
+            completed=saved>0)
+        notificationManager?.notify(NOTIFICATION_ID,notification(100,summary))
+    }
+
+    private fun createInFolder(tree:Uri,name:String,mime:String):Uri {
+        val parent=DocumentsContract.buildDocumentUriUsingTree(tree,
+            DocumentsContract.getTreeDocumentId(tree))
+        return requireNotNull(DocumentsContract.createDocument(contentResolver,parent,mime,name)) {
+            "Não foi possível criar $name na pasta escolhida"
+        }
     }
 
     private fun notification(percent:Int,title:String):Notification {
@@ -215,6 +306,7 @@ class EternoExportForegroundService:Service() {
         private const val NOTIFICATION_ID=611
         private const val ACTION_START="com.eterno.visualizer.action.EXPORT"
         private const val ACTION_CANCEL="com.eterno.visualizer.action.CANCEL_EXPORT"
+        private const val ACTION_START_BATCH="com.eterno.visualizer.action.EXPORT_BATCH"
 
         internal fun startIntent(context:Context,source:Uri,destination:Uri,
                         settings:VisualizerSettings,options:EternoExportOptions):Intent =
@@ -224,6 +316,18 @@ class EternoExportForegroundService:Service() {
                 putExtra("destination",destination.toString())
                 putExtra("settings",VisualizerProjectStore.serialize(settings))
                 putExtra("options",EternoExportRequestCodec.encode(options))
+            }
+
+        internal fun batchIntent(context:Context,items:List<BatchItem>,folder:Uri,
+                        settings:VisualizerSettings,options:EternoExportOptions,
+                        clipMs:Long=EternoTikTokExport.DEFAULT_CLIP_MS):Intent =
+            Intent(context,EternoExportForegroundService::class.java).apply {
+                action=ACTION_START_BATCH
+                putExtra("items",EternoBatchCodec.encodeItems(items))
+                putExtra("folder",folder.toString())
+                putExtra("settings",VisualizerProjectStore.serialize(settings))
+                putExtra("options",EternoExportRequestCodec.encode(options))
+                putExtra("clipMs",clipMs)
             }
 
         internal fun cancelIntent(context:Context):Intent =

@@ -1,5 +1,8 @@
 package com.eterno.visualizer
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -55,6 +58,7 @@ internal fun EternoExportScreen(
     musicName: String = "",
     /** Last saved video, for the Share / Open buttons once the export is done. */
     exportedUri: android.net.Uri? = null,
+    onBatchExport: ((List<android.net.Uri>, android.net.Uri, EternoExportOptions) -> Unit)? = null,
     /** Drop window (ms) for a clip length; null when the analysis is not ready. */
     dropWindow: (Long) -> LongRange? = { null }
 ) {
@@ -219,6 +223,29 @@ internal fun EternoExportScreen(
                             name + tiktok.codec.extension, tiktok.codec, null, null,
                             tiktok.rateMode, tiktok.gopSeconds, tiktok.encoderName,
                             hideTimecode = true))
+                    }
+                    if (onBatchExport != null) {
+                        var batchSongs by remember { mutableStateOf<List<android.net.Uri>>(emptyList()) }
+                        val folderPicker = rememberLauncherForActivityResult(
+                            ActivityResultContracts.OpenDocumentTree()) { folder ->
+                            if (folder != null && batchSongs.isNotEmpty()) {
+                                EternoExportPresets.rememberLast(context, tiktok.id)
+                                onBatchExport(batchSongs, folder, EternoExportOptions(tiktok.size,
+                                    tiktok.fps, tiktok.bitrateMbps, tiktok.codec.supportsAac,
+                                    tiktok.audioKbps, 0L, EternoTikTokExport.DEFAULT_CLIP_MS, "fila" + tiktok.codec.extension, tiktok.codec, null, null,
+                                    tiktok.rateMode, tiktok.gopSeconds, tiktok.encoderName,
+                                    hideTimecode = true))
+                            }
+                        }
+                        val songsPicker = rememberLauncherForActivityResult(
+                            ActivityResultContracts.OpenMultipleDocuments()) { picked ->
+                            batchSongs = picked.take(EternoBatchExport.MAX_SONGS)
+                            if (batchSongs.isNotEmpty()) folderPicker.launch(null)
+                        }
+                        BatchExportCard(enabled = idle &&
+                            (builtInFits[tiktok.id] ?: EncoderFit.NONE) != EncoderFit.NONE) {
+                            songsPicker.launch(arrayOf("audio/*"))
+                        }
                     }
                     SectionLabel("Recomendado para este aparelho")
                     PresetCard(recommended, builtInFits[recommended.id] ?: EncoderFit.EXACT,
@@ -793,5 +820,24 @@ private fun openVideo(context: android.content.Context, uri: android.net.Uri) {
     runCatching { context.startActivity(view) }.onFailure {
         android.widget.Toast.makeText(context, "Nenhum player de vídeo encontrado",
             android.widget.Toast.LENGTH_SHORT).show()
+    }
+}
+
+@Composable
+private fun BatchExportCard(enabled: Boolean, onClick: () -> Unit) {
+    Surface(shape = RoundedCornerShape(18.dp), color = ExportCard,
+        border = BorderStroke(1.dp, EternoColors.Divider), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Várias músicas → TikTok", color = Color.White, fontSize = 16.sp,
+                fontWeight = FontWeight.Bold)
+            Text("Escolha até ${EternoBatchExport.MAX_SONGS} músicas e uma pasta. Cada uma vira " +
+                "um corte do drop com este mesmo visual. Pode sair do app enquanto exporta.",
+                color = ExportDim, fontSize = 12.sp)
+            OutlinedButton(onClick = onClick, enabled = enabled,
+                modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 46.dp),
+                border = BorderStroke(1.dp, ExportAccent)) {
+                Text("Escolher músicas", color = ExportAccent, fontWeight = FontWeight.SemiBold)
+            }
+        }
     }
 }

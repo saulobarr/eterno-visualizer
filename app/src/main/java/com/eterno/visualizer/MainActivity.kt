@@ -114,6 +114,7 @@ fun EternoApp() {
     }
     var exportJob by remember { mutableStateOf<Job?>(null) }
     var pendingExport by remember { mutableStateOf<EternoExportOptions?>(null) }
+    var lastExportUri by remember { mutableStateOf<Uri?>(null) }
     var permissionGranted by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context,
             Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
@@ -216,6 +217,9 @@ fun EternoApp() {
         pendingExport = null
         if (destination != null && options != null && source != null) {
             player.pause()
+            lastExportUri = destination
+            val exportSettings = if (options.hideTimecode) settings.copy(showTimecode = false)
+                else settings
             exportStatus = EternoExportStatus(true,0,"Preparando exportação…")
             EternoExportMonitor.status.value=exportStatus
             // The service owns the encoder; it survives navigating away from this screen.
@@ -226,7 +230,7 @@ fun EternoApp() {
                 }
                 ContextCompat.startForegroundService(context,
                     EternoExportForegroundService.startIntent(
-                        context.applicationContext,source,destination,settings,options))
+                        context.applicationContext,source,destination,exportSettings,options))
                 if (Build.VERSION.SDK_INT >= 33 &&
                     ContextCompat.checkSelfPermission(context,
                         Manifest.permission.POST_NOTIFICATIONS) !=
@@ -406,6 +410,7 @@ fun EternoApp() {
                     currentScreen = "home"
                 },
                 exportStatus = exportStatus,
+                exportedUri = lastExportUri,
                 onExport = { options ->
                     if (selectedMusicUri == null) {
                         exportStatus = EternoExportStatus(message = "Selecione uma música antes de exportar")

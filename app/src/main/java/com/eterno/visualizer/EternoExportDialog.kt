@@ -53,6 +53,8 @@ internal fun EternoExportScreen(
     onCancel: () -> Unit,
     onExport: (EternoExportOptions) -> Unit,
     musicName: String = "",
+    /** Last saved video, for the Share / Open buttons once the export is done. */
+    exportedUri: android.net.Uri? = null,
     /** Drop window (ms) for a clip length; null when the analysis is not ready. */
     dropWindow: (Long) -> LongRange? = { null }
 ) {
@@ -199,6 +201,8 @@ internal fun EternoExportScreen(
                             ?: EternoExportPresets.builtIn.first { it.id == "social_1080_30" }
                     }
                     TikTokOneTapCard(tiktok,
+                        shareInstead = status.completed && exportedUri != null,
+                        onShare = { exportedUri?.let { shareVideo(context, it) } },
                         enabled = idle && beatSyncReady && !status.completed &&
                             (builtInFits[tiktok.id] ?: EncoderFit.NONE) != EncoderFit.NONE) {
                         val window = dropWindow(EternoTikTokExport.DEFAULT_CLIP_MS)
@@ -213,7 +217,8 @@ internal fun EternoExportScreen(
                         onExport(EternoExportOptions(tiktok.size, tiktok.fps, tiktok.bitrateMbps,
                             tiktok.codec.supportsAac, tiktok.audioKbps, window.first, window.last,
                             name + tiktok.codec.extension, tiktok.codec, null, null,
-                            tiktok.rateMode, tiktok.gopSeconds, tiktok.encoderName))
+                            tiktok.rateMode, tiktok.gopSeconds, tiktok.encoderName,
+                            hideTimecode = true))
                     }
                     SectionLabel("Recomendado para este aparelho")
                     PresetCard(recommended, builtInFits[recommended.id] ?: EncoderFit.EXACT,
@@ -501,11 +506,22 @@ internal fun EternoExportScreen(
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            OutlinedButton(onClick = { if (status.running) onCancel() else onDismiss() },
+            val done = status.completed && exportedUri != null
+            if (done) {
+                OutlinedButton(onClick = { exportedUri?.let { openVideo(context, it) } },
+                    modifier = Modifier.weight(1f).defaultMinSize(minHeight = 52.dp)) {
+                    Text("Abrir vídeo")
+                }
+                Button(onClick = { exportedUri?.let { shareVideo(context, it) } },
+                    modifier = Modifier.weight(1.4f).defaultMinSize(minHeight = 52.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = ExportAccent)) {
+                    Text("Compartilhar", color = ExportBg, fontWeight = FontWeight.Bold)
+                }
+            } else OutlinedButton(onClick = { if (status.running) onCancel() else onDismiss() },
                 modifier = Modifier.weight(1f).defaultMinSize(minHeight = 52.dp)) {
                 Text(if (status.running) "Cancelar" else "Fechar")
             }
-            Button(
+            if (!done) Button(
                 onClick = {
                     selectedPresetId?.let { EternoExportPresets.rememberLast(context, it) }
                     onExport(options(requireNotNull(startSec) * 1000L,
@@ -728,7 +744,8 @@ private fun EternoOptionChip(
 }
 
 @Composable
-private fun TikTokOneTapCard(preset: EternoExportPreset, enabled: Boolean, onClick: () -> Unit) {
+private fun TikTokOneTapCard(preset: EternoExportPreset, shareInstead: Boolean,
+                             onShare: () -> Unit, enabled: Boolean, onClick: () -> Unit) {
     Surface(shape = RoundedCornerShape(18.dp), color = ExportCard,
         border = BorderStroke(1.5.dp, ExportAccent),
         modifier = Modifier.fillMaxWidth()) {
@@ -740,11 +757,41 @@ private fun TikTokOneTapCard(preset: EternoExportPreset, enabled: Boolean, onCli
             }
             Text("${preset.width} × ${preset.height} · ${preset.fps} FPS · só o drop (15 s) · " +
                 "nome automático", color = ExportDim, fontSize = 12.sp)
-            Button(onClick = onClick, enabled = enabled,
+            Button(onClick = if (shareInstead) onShare else onClick,
+                enabled = shareInstead || enabled,
                 modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = ExportAccent)) {
-                Text("Exportar agora", color = ExportBg, fontWeight = FontWeight.Bold)
+                Text(if (shareInstead) "Compartilhar no TikTok" else "Exportar agora",
+                    color = ExportBg, fontWeight = FontWeight.Bold)
             }
         }
+    }
+}
+
+private fun shareVideo(context: android.content.Context, uri: android.net.Uri) {
+    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+        type = "video/*"
+        putExtra(android.content.Intent.EXTRA_STREAM, uri)
+        clipData = android.content.ClipData.newRawUri("", uri)
+        addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    runCatching {
+        context.startActivity(android.content.Intent.createChooser(send, "Compartilhar vídeo")
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    }.onFailure {
+        android.widget.Toast.makeText(context, "Nenhum app para compartilhar o vídeo",
+            android.widget.Toast.LENGTH_SHORT).show()
+    }
+}
+
+private fun openVideo(context: android.content.Context, uri: android.net.Uri) {
+    val view = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+        setDataAndType(uri, "video/*")
+        addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+            android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    runCatching { context.startActivity(view) }.onFailure {
+        android.widget.Toast.makeText(context, "Nenhum player de vídeo encontrado",
+            android.widget.Toast.LENGTH_SHORT).show()
     }
 }

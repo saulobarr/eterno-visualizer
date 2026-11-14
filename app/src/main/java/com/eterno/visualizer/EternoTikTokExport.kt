@@ -4,6 +4,7 @@ import java.text.Normalizer
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -13,18 +14,23 @@ internal object EternoTikTokExport {
     /** Start a little before the drop so the build-up lands on screen. */
     const val LEAD_IN_MS = 1_500L
 
+    /** A jump smaller than this (in 0..1 intensity) is not treated as a drop. */
+    const val MIN_DROP_JUMP = .08
+
     /**
-     * Picks the [clipMs] window with the most energy, preferring windows that open
-     * on a jump in intensity (the drop). Works on the analyzer's per-frame
-     * intensity (0..1); falls back to bass when the cache predates intensity.
-     * Returns start/end in ms, or null when the track is unknown.
+     * Finds the drop — the moment the music jumps up in intensity — and returns a
+     * [clipMs] clip that starts [LEAD_IN_MS] before it, so the hit lands right
+     * after the video opens. The drop is snapped to the nearest kick when there is
+     * one close by. Without a clear jump, falls back to the most energetic window.
+     * Works on the analyzer's per-frame intensity (0..1). Returns start..end in ms,
+     * or null when the track is unknown.
      */
     fun findDrop(timesUs: LongArray, energy: FloatArray, durationMs: Long,
-                 clipMs: Long = DEFAULT_CLIP_MS): LongRange? {
+                 clipMs: Long = DEFAULT_CLIP_MS,
+                 kickTimesUs: LongArray = LongArray(0)): LongRange? {
         if (timesUs.isEmpty() || energy.size != timesUs.size || durationMs <= 0L) return null
         if (durationMs <= clipMs) return 0L..durationMs
         val n = timesUs.size
-        // Prefix sums for O(1) window means.
         val prefix = DoubleArray(n + 1)
         for (i in 0 until n) prefix[i + 1] = prefix[i] + energy[i].coerceIn(0f, 1f)
         fun indexAt(us: Long): Int {
@@ -33,44 +39,77 @@ internal object EternoTikTokExport {
             return lo.coerceIn(0, n)
         }
         fun mean(fromUs: Long, toUs: Long): Double {
-            val a = indexAt(fromUs); val b = max(a + 1, indexAt(toUs))
-            return (prefix[min(b, n)] - prefix[a]) / max(1, min(b, n) - a)
+            val a = indexAt(max(0L, fromUs)); val b = min(n, max(a + 1, indexAt(toUs)))
+            return (prefix[b] - prefix[a]) / max(1, b - a)
         }
+        val durationUs = durationMs * 1000L
         val clipUs = clipMs * 1000L
-        val lastStartUs = durationMs * 1000L - clipUs
-        val stepUs = 250_000L
+        val leadUs = LEAD_IN_MS * 1000L
+
+        // 1) The drop: biggest rise from the previous 2.5 s to the next 2 s,
+        //    weighted by how strong the following 8 s stay.
+        var bestDropUs = -1L
         var bestScore = Double.NEGATIVE_INFINITY
-        var bestDropUs = 0L
-        var t = LEAD_IN_MS * 1000L
-        while (t - LEAD_IN_MS * 1000L <= lastStartUs) {
-            val before = mean(max(0L, t - 2_000_000L), t)
-            val after = mean(t, t + 2_000_000L)
-            val body = mean(t, t + clipUs - LEAD_IN_MS * 1000L)
-            val score = body + 1.2 * max(0.0, after - before)
-            if (score > bestScore + 1e-9) { bestScore = score; bestDropUs = t }
-            t += stepUs
+        var t = 2_000_000L
+        val lastDropUs = durationUs - 2_000_000L
+        while (t <= lastDropUs) {
+            val jump = mean(t, t + 2_000_000L) - mean(t - 2_500_000L, t)
+            if (jump >= MIN_DROP_JUMP) {
+                val score = 2.0 * jump + .8 * mean(t, t + 8_000_000L)
+                if (score > bestScore + 1e-9) { bestScore = score; bestDropUs = t }
+            }
+            t += 100_000L
         }
-        val startMs = max(0L, bestDropUs / 1000L - LEAD_IN_MS)
-        val endMs = min(durationMs, startMs + clipMs)
-        return startMs..endMs
+        if (bestDropUs >= 0L) {
+            // Intensity reacts in ~60 ms; the kick is the real hit. Snap to it.
+            val kick = kickTimesUs.filter { abs(it - bestDropUs) <= 300_000L }
+                .minByOrNull { abs(it - bestDropUs) }
+            val dropUs = kick ?: bestDropUs
+            val startUs = (dropUs - leadUs).coerceIn(0L, durationUs - clipUs)
+            return (startUs / 1000L)..(startUs / 1000L + clipMs)
+        }
+
+        // 2) No clear drop: the loudest window.
+        var bestStartUs = 0L
+        var bestMean = Double.NEGATIVE_INFINITY
+        var s0 = 0L
+        while (s0 <= durationUs - clipUs) {
+            val m = mean(s0, s0 + clipUs)
+            if (m > bestMean + 1e-9) { bestMean = m; bestStartUs = s0 }
+            s0 += 250_000L
+        }
+        return (bestStartUs / 1000L)..(bestStartUs / 1000L + clipMs)
     }
 
     fun findDrop(timeline: BeatSyncTimeline?, durationMs: Long, clipMs: Long): LongRange? {
         timeline ?: return null
         val energy = if (timeline.intensity.size == timeline.timesUs.size) timeline.intensity
             else timeline.bass
-        return findDrop(timeline.timesUs, energy, durationMs, clipMs)
+        return findDrop(timeline.timesUs, energy, durationMs, clipMs, timeline.kickTimesUs)
     }
 
     /** "Eterno_PhonkPulse_Minha_Musica_20261114_2130" — safe on every file system. */
     fun autoFileName(templateLabel: String, musicName: String, now: Date = Date()): String {
         fun clean(raw: String, limit: Int): String {
-            val ascii = Normalizer.normalize(raw.substringBeforeLast('.'), Normalizer.Form.NFD)
+            // Drop the extension and download copies such as "(1)" or "- Copia".
+            val base = raw.substringBeforeLast('.')
+                .replace(Regex("\\s*[\\(\\[]\\d+[\\)\\]]"), " ")
+                .replace(Regex("(?i)\\s*-?\\s*(c[oó]pia|copy)\\b"), " ")
+            val ascii = Normalizer.normalize(base, Normalizer.Form.NFD)
                 .replace(Regex("\\p{M}+"), "")
-            return ascii.replace(Regex("[^A-Za-z0-9]+"), "_").trim('_').take(limit).trim('_')
+            // Whole words only: never "…_slo".
+            val words = ascii.split(Regex("[^A-Za-z0-9]+")).filter { it.isNotEmpty() }
+            val out = StringBuilder()
+            for (word in words) {
+                val extra = if (out.isEmpty()) word.length else word.length + 1
+                if (out.length + extra > limit) { if (out.isEmpty()) out.append(word.take(limit)); break }
+                if (out.isNotEmpty()) out.append('_')
+                out.append(word)
+            }
+            return out.toString()
         }
         val template = clean(templateLabel, 20).replace("_", "")
-        val music = clean(musicName, 32)
+        val music = clean(musicName, 40)
         val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(now)
         return listOf("Eterno", template, music, stamp).filter { it.isNotBlank() }.joinToString("_")
     }

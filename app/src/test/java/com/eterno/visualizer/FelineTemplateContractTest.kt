@@ -21,6 +21,13 @@ class FelineTemplateContractTest {
         assertTrue(visual.composition.elements.isEmpty())
     }
 
+    @Test fun bothShapesHaveASoftCeilingInsideTheFrame() {
+        listOf(FelineAveeShader.MASK, FelineAveeShader.MASK_LIQUID).forEach {
+            assertTrue(it.contains("float capTop("))
+            assertTrue(it.contains("top = capTop("))
+        }
+    }
+
     @Test fun backgroundImageSurvivesProjectRoundTrip() {
         val source = StudioPreset.FELINE.curatedFor(
             VisualizerSettings(backgroundImageUri = "content://bg/1"))

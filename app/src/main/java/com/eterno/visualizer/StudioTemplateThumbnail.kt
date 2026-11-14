@@ -33,7 +33,7 @@ internal fun StudioTemplateThumbnail(
             Color(0xFF070A13),tones.bottom.copy(alpha=.38f),Color(0xFF0C1120))))
         val center=Offset(w*.5f,h*.52f)
         when(preset) {
-            StudioPreset.FELINE -> {
+            StudioPreset.FELINE, StudioPreset.PHONK_PULSE -> {
                 drawRect(Color(0xFF14040A))
                 for(i in 0 until 14) {
                     val x=w*((i*37)%100)/100f

@@ -49,7 +49,7 @@ internal fun EternoPersonalizationPanel(
     val isSource = settings.scene == StudioScene.REFERENCE
     val isCrimson = settings.scene == StudioScene.CRIMSON
     val isPremium = settings.templateId.isNotBlank()
-    val isFeline = settings.scene == StudioScene.FELINE
+    val isFeline = settings.scene == StudioScene.FELINE || settings.scene == StudioScene.PHONK_PULSE
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Personalizar", color = PanelText, fontSize = 23.sp,
             fontWeight = FontWeight.SemiBold)

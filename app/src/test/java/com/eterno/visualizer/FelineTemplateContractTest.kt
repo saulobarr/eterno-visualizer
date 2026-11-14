@@ -71,4 +71,19 @@ class FelineTemplateContractTest {
                 .containsMatchIn(source))
         }
     }
+
+    @Test fun phonkPulseIsItsOwnTemplateOnTheSharedPipeline() {
+        val visual = StudioPreset.PHONK_PULSE.curatedFor(VisualizerSettings(
+            centerText = "SAULO", centerLogoUri = "content://logo/1"))
+        assertEquals(StudioScene.PHONK_PULSE, visual.scene)
+        assertEquals("content://logo/1", visual.centerLogoUri)
+        assertTrue(visual.composition.effects.isEmpty())
+        val restored = VisualizerProjectStore.deserialize(VisualizerProjectStore.serialize(visual))
+        assertEquals(StudioScene.PHONK_PULSE, restored.scene)
+        val mask = FelineAveeShader.MASK_LIQUID
+        assertTrue(mask.startsWith("#version 300 es"))
+        for (name in listOf("uLowHist", "uHasLow", "uBands", "uAspect", "uOffset", "uScale",
+                "uEarLevel", "uBeat", "uKick", "uKickAge", "uIntensity"))
+            assertTrue("MASK_LIQUID:$name", Regex("uniform \\w+ $name;").containsMatchIn(mask))
+    }
 }

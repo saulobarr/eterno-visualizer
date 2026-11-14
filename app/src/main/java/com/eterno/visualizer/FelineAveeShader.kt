@@ -306,4 +306,71 @@ void main() {
     frag = vec4(acc / wsum, 1.0);
 }
 """
+
+    /**
+     * Phonk Pulse mask: the 52.5-500 Hz spectrum around the disc, mirrored, but
+     * passed through a wide Gaussian so it flows as one liquid shape (no spikes,
+     * no drawn "ear" shapes), with slow travelling waves and a jelly ripple
+     * after each kick. Same outputs as MASK, so the rest of the pipeline is shared.
+     */
+    const val MASK_LIQUID = """#version 300 es
+precision highp float;
+precision highp int;
+in vec2 vUv;
+out vec4 frag;
+uniform sampler2D uLowHist;   // 48 x 4 low spectrum rows (now .. -110 ms)
+uniform float uHasLow;
+uniform sampler2D uBands;
+uniform vec2 uAspect;
+uniform vec2 uOffset;
+uniform float uScale;
+uniform float uEarLevel;
+uniform float uBeat;
+uniform float uKick;
+uniform float uKickAge;
+uniform float uIntensity;
+
+float lowAt(float u, float row) {
+    float x = clamp(u, 0.0, 1.0) * (47.0 / 48.0) + 0.5 / 48.0;
+    return uHasLow > 0.5 ? texture(uLowHist, vec2(x, (row + 0.5) / 4.0)).r
+                         : texture(uBands, vec2(0.06 + clamp(u, 0.0, 1.0) * 0.30, 0.5)).r;
+}
+// Wide Gaussian over the spectrum: no spikes, only smooth flowing swells.
+float smoothSpec(float u, float row) {
+    float s = 0.0;
+    float w = 0.0;
+    for (int i = -4; i <= 4; i++) {
+        float k = exp(-float(i * i) / 8.0);
+        s += lowAt(u + float(i) * 0.03, row) * k;
+        w += k;
+    }
+    return s / w;
+}
+void main() {
+    float aspect = uAspect.x / max(uAspect.y, 1.0);
+    vec2 p = (vUv - 0.5) * 2.0;
+    p.x *= aspect;
+    p -= vec2(uOffset.x * aspect, uOffset.y);
+    float R = 0.25 * uScale;
+    float r = length(p);
+    float phi = abs(atan(p.x, p.y));        // symmetric left/right
+    float u = 1.0 - phi / 3.14159265;
+    float age = max(uKickAge, 0.0);
+    float jelly = uKickAge >= 0.0 ? sin(age * 22.0) * exp(-age * 6.0) * uKick : 0.0;
+    float m = 0.0;
+    for (int i = 0; i < 4; i++) {
+        float fi = float(i);
+        float s = smoothSpec(u, fi);
+        float h = pow(max(s - 0.06, 0.0) / 0.94, 1.15) * (1.0 - 0.15 * fi);
+        // Liquid wobble: slow travelling waves + a jelly ripple after each kick.
+        float wave = 0.035 * sin(phi * 3.0 + uBeat * 2.0 + fi * 0.7)
+                   + 0.025 * sin(phi * 5.0 - fi * 1.3) * (0.4 + uBeat)
+                   + 0.05 * jelly * cos(phi * 4.0);
+        float top = R * (1.0 + 2.6 * uEarLevel * h + wave + 0.05 * uBeat);
+        m = max(m, smoothstep(top + 0.004, top - 0.004, r));
+    }
+    m = max(m, smoothstep(R + 0.003, R - 0.003, r));
+    frag = vec4(m, m, m, 1.0);
+}
+"""
 }

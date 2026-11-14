@@ -400,7 +400,7 @@ internal fun VisualizerEditor(
                         StudioLabel("CENAS PROCEDURAIS · GPU")
                         StudioScene.values().filter {
                             it == StudioScene.CLASSIC || it == StudioScene.AURA ||
-                                it == StudioScene.FELINE ||
+                                it == StudioScene.FELINE || it == StudioScene.PHONK_PULSE ||
                                 it == StudioScene.REFERENCE || it == settings.scene
                         }.chunked(2).forEach { pair ->
                             Row(Modifier.fillMaxWidth().padding(bottom = 8.dp),
@@ -419,6 +419,7 @@ internal fun VisualizerEditor(
                                             StudioScene.CRIMSON -> "Crimson legado"
                                             StudioScene.REFERENCE -> "Avee · Reference"
                                             StudioScene.FELINE -> "Feline"
+                                            StudioScene.PHONK_PULSE -> "Phonk Pulse"
                                         },
                                         subtitle = when(scene) {
                                             StudioScene.CLASSIC -> "Espectro clássico"
@@ -431,6 +432,7 @@ internal fun VisualizerEditor(
                                             StudioScene.CRIMSON -> "Projeto legado 5.4.8"
                                             StudioScene.REFERENCE -> "Seis anéis e curvas do .viz"
                                             StudioScene.FELINE -> "Orelhas, chuva e fumaça"
+                                            StudioScene.PHONK_PULSE -> "Espectro líquido e impacto"
                                         },
                                         selected = settings.scene == scene,
                                         onClick = {
@@ -450,7 +452,8 @@ internal fun VisualizerEditor(
                         }
                         Spacer(Modifier.height(10.dp))
                         if (settings.scene == StudioScene.CRIMSON || settings.scene == StudioScene.AURA ||
-                            settings.scene == StudioScene.REFERENCE || settings.scene == StudioScene.FELINE) {
+                            settings.scene == StudioScene.REFERENCE || settings.scene == StudioScene.FELINE ||
+                            settings.scene == StudioScene.PHONK_PULSE) {
                             StudioLabel("TAMANHO DO NÚCLEO")
                             StudioSlider("Tamanho do visual", settings.radius, .22f..0.70f,
                                 "${(settings.radius / .39f * 100).roundToInt()}%") {
@@ -459,6 +462,7 @@ internal fun VisualizerEditor(
                             Hint("O espectro orgânico usa as 64 bandas do Aura. " +
                                 "Os ajustes de tamanho, camadas e cor atuam sobre a cena GPU.")
                             if (settings.scene == StudioScene.CRIMSON || settings.scene == StudioScene.FELINE ||
+                                settings.scene == StudioScene.PHONK_PULSE ||
                                 settings.scene == StudioScene.REFERENCE) {
                                 TextButton(onClick = { selectedTab = 6 }) {
                                     Text("Editar componentes na aba Personalizar")

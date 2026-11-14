@@ -171,6 +171,7 @@ internal class EternoGpuRenderer(
     private var crimsonProgram = 0
     private var felineProgram = 0
     private var felineMaskProgram = 0
+    private var phonkMaskProgram = 0
     private var felineComposeProgram = 0
     private var felinePostProgram = 0
     private var felineMask: GpuTarget? = null
@@ -324,7 +325,7 @@ internal class EternoGpuRenderer(
             logoTexture = createChromeLogo(s.centerText)
             cachedLogoTitle = s.centerText
         }
-        val feline = s.scene == StudioScene.FELINE
+        val feline = s.scene == StudioScene.FELINE || s.scene == StudioScene.PHONK_PULSE
         if (s.scene == StudioScene.CRIMSON || s.scene == StudioScene.REFERENCE ||
             feline || s.templateId.isNotBlank()) {
             if (crimsonTitleTexture == 0 || s.centerText != cachedCrimsonTitle) {
@@ -587,7 +588,7 @@ internal class EternoGpuRenderer(
             drawCrimson(s)
             return
         }
-        if (s.scene == StudioScene.FELINE) {
+        if (s.scene == StudioScene.FELINE || s.scene == StudioScene.PHONK_PULSE) {
             drawFeline(s)
             return
         }
@@ -727,6 +728,7 @@ internal class EternoGpuRenderer(
         if (felineProgram == 0) {
             felineProgram = runCatching {
                 felineMaskProgram = link(FULLSCREEN_VS, FelineAveeShader.MASK)
+                phonkMaskProgram = link(FULLSCREEN_VS, FelineAveeShader.MASK_LIQUID)
                 felineComposeProgram = link(FULLSCREEN_VS, FelineAveeShader.COMPOSE)
                 felinePostProgram = link(FULLSCREEN_VS, FelineAveeShader.POST)
                 1
@@ -821,8 +823,11 @@ internal class EternoGpuRenderer(
         // ---- 1. Mask: stacked mirrored circular bars + disc ----
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, mask.fbo)
         GLES30.glViewport(0, 0, mask.w, mask.h)
-        var p = felineMaskProgram
+        var p = if (s.scene == StudioScene.PHONK_PULSE) phonkMaskProgram else felineMaskProgram
         GLES30.glUseProgram(p)
+        uniform1f(p, "uKick", audio.kick.coerceIn(0f, 1f))
+        uniform1f(p, "uKickAge", kickAge)
+        uniform1f(p, "uIntensity", beatFrame.intensity.coerceIn(0f, 1f))
         uniform1i(p, "uLowHist", 7)
         uniform1i(p, "uBands", 3)
         uniform1f(p, "uHasLow", if (hasLow) 1f else 0f)
@@ -1288,7 +1293,7 @@ internal class EternoGpuRenderer(
             return
         }
         // Feline draws both logos and their slash transition inside its shader.
-        if (s.scene == StudioScene.FELINE) return
+        if (s.scene == StudioScene.FELINE || s.scene == StudioScene.PHONK_PULSE) return
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
         GLES30.glUseProgram(titleProgram)

@@ -81,7 +81,7 @@ enum class ShakeMode(val label: String, val subtitle: String) {
 
 enum class StudioScene {
     CLASSIC, CHROME_PULSE, FLAME_REACTOR, TIDAL_FLOW, AURORA_DREAM, PRISM_ORB, AURA, CRIMSON, REFERENCE,
-    FELINE
+    FELINE, PHONK_PULSE
 }
 
 enum class SpectrumStyle(val label: String, val subtitle: String) {
@@ -117,6 +117,7 @@ enum class RenderQuality(val label: String) {
 }
 
 enum class StudioPreset(val label: String, val subtitle: String) {
+    PHONK_PULSE("Phonk Pulse", "Espectro líquido, halo de luz e impacto de edit no beat"),
     FELINE("Feline · Avee Style", "Orelhas reativas, chuva, fumaça e dois logos alternando"),
     NIGHTDRIVE("Nightdrive", "Neon limpo e espacial"),
     IMPACT("Impact", "Graves fortes e movimento"),
@@ -139,14 +140,14 @@ enum class StudioPreset(val label: String, val subtitle: String) {
     fun curatedFor(current: VisualizerSettings): VisualizerSettings {
         val fresh = apply()
         val clean = CompositionProject()
-        val keepsIdentity = this == FELINE
+        val keepsIdentity = this == FELINE || this == PHONK_PULSE
         fun noTitle(project: CompositionProject) = project.withLayer(
             project.layer(LayerId.TITLE).copy(visible = false))
         fun subduedSpectrum(project: CompositionProject, opacity: Float) = project.withLayer(
             project.layer(LayerId.SPECTRUM).copy(opacity = opacity,
                 audioRoute = AudioRoute.KICK, reactivity = .55f))
         val composition = when (this) {
-            FELINE -> clean // The shader owns ears, rain, smoke and identity.
+            FELINE, PHONK_PULSE -> clean // The shaders own spectrum, rain, fog and identity.
             NIGHTDRIVE, IMPACT, SILK -> clean // preserve the familiar original looks
             MINIMAL -> noTitle(clean).withLayer(clean.layer(LayerId.PARTICLES).copy(visible = false))
             CHROME_PULSE -> noTitle(clean).withLayer(clean.layer(LayerId.PARTICLES).copy(opacity = .45f))
@@ -181,6 +182,8 @@ enum class StudioPreset(val label: String, val subtitle: String) {
     }
 
     fun apply(): VisualizerSettings = when (this) {
+        PHONK_PULSE -> FELINE.apply().copy(scene = StudioScene.PHONK_PULSE,
+            centerText = "ETERNO", logoPeriodSeconds = 4f)
         FELINE -> VisualizerSettings(
             scene = StudioScene.FELINE, gpuPreviewEnabled = true,
             colorMode = StudioColorMode.GRADIENT,

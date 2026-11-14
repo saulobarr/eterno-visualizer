@@ -149,6 +149,8 @@ uniform float uIntensity;
 uniform float uKick;
 uniform float uKickAge;
 uniform float uRainLevel;
+uniform float uRainPhase;   // integrated fall distance: only ever grows
+uniform float uWindPhase;   // integrated sideways drift: only ever grows
 uniform float uSmokeLevel;
 uniform float uLogoScale;
 uniform float uLogoScaleB;
@@ -213,21 +215,27 @@ void main() {
     }
     g += dust * (0.35 + 0.4 * beat);
 
-    // ---------- Diagonal rain ----------
+    // ---------- Rain: always falls one way, faster on the beat ----------
+    // Motion comes from integrated phases (uRainPhase / uWindPhase), so a speed
+    // change only changes how fast it falls, never its direction.
     float rain = 0.0;
-    vec2 dir = normalize(vec2(-0.45, -1.0));
+    vec2 dir = normalize(vec2(-0.32, -1.0));
     mat2 rrot = mat2(dir.y, -dir.x, dir.x, dir.y);
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < 3; i++) {
         float fi = float(i);
-        vec2 q = rrot * screen * (10.0 + fi * 8.0);
-        q.y += t * (8.0 + fi * 4.0) * (0.8 + 0.4 * drive);
+        float depth = 1.0 - fi * 0.28;                 // near layers fall faster
+        vec2 q = rrot * screen * (9.0 + fi * 7.0);
+        q.x += uWindPhase * (2.0 + fi);                // gusts push sideways, one way
+        q.y += uRainPhase * (7.0 + fi * 3.0) * depth;
         vec2 cell = floor(vec2(q.x, q.y / 6.0));
         float rnd = hash21(cell + fi * 13.0);
         vec2 f = vec2(fract(q.x), fract(q.y / 6.0));
-        float lane = 1.0 - smoothstep(0.0, 0.05, abs(f.x - (0.2 + 0.6 * rnd)));
-        float len = 0.15 + 0.2 * hash21(cell + 4.0);
-        float streak = smoothstep(0.0, 0.05, f.y) * (1.0 - smoothstep(len - 0.05, len, f.y));
-        rain += lane * streak * step(0.78, rnd) * (0.45 - fi * 0.15);
+        float width = 0.035 + 0.03 * depth;
+        float lane = 1.0 - smoothstep(0.0, width, abs(f.x - (0.2 + 0.6 * rnd)));
+        float len = (0.18 + 0.22 * hash21(cell + 4.0)) * (0.8 + 0.6 * beat);
+        // Bright head, fading tail (motion-blurred drop).
+        float body = smoothstep(0.0, len, f.y) * (1.0 - smoothstep(len - 0.02, len, f.y));
+        rain += lane * body * step(0.74, rnd) * (0.50 - fi * 0.13);
     }
     g += uRainLevel * rain * (0.5 + 0.5 * drive);
 

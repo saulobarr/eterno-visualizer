@@ -65,7 +65,8 @@ internal fun VisualizerEditor(
     onCancelExport: () -> Unit,
     onDismissExport: () -> Unit,
     onSave: () -> Boolean = { false },
-    exportedUri: android.net.Uri? = null
+    exportedUri: android.net.Uri? = null,
+    onBatchExport: ((List<android.net.Uri>, android.net.Uri, EternoExportOptions) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val crimsonLogoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -161,6 +162,10 @@ internal fun VisualizerEditor(
     }
     var fullscreen by remember { mutableStateOf(false) }
     var savedMessage by remember { mutableStateOf("") }
+    // Undo/redo and saved styles for Personalizar; survives switching editor tabs.
+    val history = remember { SettingsHistory<VisualizerSettings>() }
+    var historyTick by remember { mutableIntStateOf(0) }
+    var showStyles by remember { mutableStateOf(false) }
     var advancedMode by rememberSaveable {
         mutableStateOf(editorPreferences.getBoolean("advanced", false))
     }
@@ -218,6 +223,7 @@ internal fun VisualizerEditor(
             onCancel=onCancelExport,onExport=onExport,
             musicName=musicName,
             exportedUri=exportedUri,
+            onBatchExport=onBatchExport,
             dropWindow={ clip -> beatSync.dropWindowMs(durationMs, clip) })
         return
     }
@@ -965,11 +971,26 @@ internal fun VisualizerEditor(
                         }
                     }
                     6 -> {
+                        historyTick.let { }
+                        if (showStyles) {
+                            StudioStylesDialog(settings, onApply = { styled ->
+                                history.checkpoint(settings); historyTick++
+                                onSettingsChange(styled)
+                            }, onDismiss = { showStyles = false })
+                        }
                         EternoPersonalizationPanel(
                             musicName = musicName,
                             settings = settings,
                             advanced = advancedMode,
-                            onSettingsChange = onSettingsChange,
+                            onSettingsChange = { changed ->
+                                history.record(settings, System.currentTimeMillis()); historyTick++
+                                onSettingsChange(changed)
+                            },
+                            canUndo = history.canUndo,
+                            canRedo = history.canRedo,
+                            onUndo = { history.undo(settings)?.let { historyTick++; onSettingsChange(it) } },
+                            onRedo = { history.redo(settings)?.let { historyTick++; onSettingsChange(it) } },
+                            onStyles = { showStyles = true },
                             onPickLogo = {
                                 crimsonLogoPicker.launch(arrayOf(
                                     "image/png", "image/jpeg", "image/webp"

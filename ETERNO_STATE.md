@@ -14,7 +14,7 @@
 2. Sem merge automático de fase; exige workflow verde, testes e resumo explícito.
 3. Sem alocações por quadro nas próximas alterações de loops críticos.
 4. Textos de UI novos em `res/values/strings.xml`, com tradução pt-BR por padrão.
-5. Wrapper Gradle 8.9 oficial e SHA-256 verificado; Gradle em CI deve usar `./gradlew`.
+5. Wrapper Gradle 8.14.2 oficial e SHA-256 verificado; Gradle em CI deve usar `./gradlew`.
 6. Projetos `.viz` preservados integralmente; renderizador experimental não é idêntico ao Avee.
 7. Código aberto de terceiros somente com licença verificada e atribuição.
 

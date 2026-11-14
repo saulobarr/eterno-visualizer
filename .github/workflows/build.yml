@@ -24,7 +24,7 @@ jobs:
         run: |
           test -x ./gradlew
           echo '498495120a03b9a6ab5d155f5de3c8f0d986a449153702fb80fc80e134484f17  gradle/wrapper/gradle-wrapper.jar' | sha256sum --check
-          grep -Fqx 'distributionSha256Sum=d725d707bfabd4dfdc958c624003b3c80accc03f7037b5122c4b1d0ef15cecab' gradle/wrapper/gradle-wrapper.properties
+          grep -Fqx 'distributionSha256Sum=7197a12f450794931532469d4ff21a59ea2c1cd59a3ec3f89c035c3c420a6999' gradle/wrapper/gradle-wrapper.properties
           ./gradlew --version
       - name: Verify unit test sources exist
         run: |

@@ -14,8 +14,8 @@ class InfrastructureV2Phase0Test {
     @Test fun officialGradleVersionAndPinPersistInRepo() {
         val base=root()
         val p=File(base,"gradle/wrapper/gradle-wrapper.properties").readText()
-        assertTrue(p.contains("gradle-8.9-bin.zip"))
-        assertTrue(p.contains("distributionSha256Sum=d725d707bfabd4dfdc958c624003b3c80accc03f7037b5122c4b1d0ef15cecab"))
+        assertTrue(p.contains("gradle-8.14.2-bin.zip"))
+        assertTrue(p.contains("distributionSha256Sum=7197a12f450794931532469d4ff21a59ea2c1cd59a3ec3f89c035c3c420a6999"))
         assertTrue(File(base,"gradlew").isFile)
         assertTrue(File(base,"gradlew.bat").isFile)
         assertTrue(File(base,"gradle/wrapper/gradle-wrapper.jar").isFile)

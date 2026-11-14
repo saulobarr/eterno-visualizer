@@ -6,7 +6,7 @@ Editor e visualizador musical nativo para Android, em Kotlin, Jetpack Compose, O
 
 ## Base técnica verificada
 
-- `minSdk 26`, `compileSdk/targetSdk 35`, Java 17, Gradle **8.9**, AGP 8.7.3 e Kotlin 2.0.21.
+- `minSdk 26`, `compileSdk 36`, `targetSdk 35`, Java 17, Gradle **8.14.2**, AGP 8.13.0, Kotlin 2.3.20, Compose BOM 2026.04.01 e Media3 1.10.1.
 - Player com Media3; análise de áudio BeatSync por PCM/FFT; tempo de mídia determinístico.
 - Renderização GPU em OpenGL ES 3.0; exportação por EGL/MediaCodec e MediaMuxer.
 - Projetos locais e backups; importação/editoração de grafos Avee `.viz` na linha experimental.
@@ -14,7 +14,7 @@ Editor e visualizador musical nativo para Android, em Kotlin, Jetpack Compose, O
 
 ## Compilação
 
-Pré-requisitos: JDK 17 e Android SDK com API 35. O Gradle Wrapper 8.9 é o mecanismo preferido para builds reprodutíveis.
+Pré-requisitos: JDK 17 e Android SDK com API 36. O Gradle Wrapper 8.14.2 é o mecanismo preferido para builds reprodutíveis.
 
 ```bash
 ./gradlew :app:testDebugUnitTest :app:assembleDebug

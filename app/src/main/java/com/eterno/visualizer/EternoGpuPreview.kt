@@ -863,6 +863,7 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uScale", scale)
         uniform1f(p, "uEarLevel", controls.ringLevel)
         uniform1f(p, "uBeat", beat)
+        uniform1f(p, "uMediaSec", mediaTimeMs / 1000f)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
 
         // ---- 2. Halo: Gaussian blur twice at quarter resolution ----

@@ -45,341 +45,362 @@ internal fun EternoPersonalizationPanel(
     onImportViz: () -> Unit,
     onPickNameArt: () -> Unit = {},
     onPickBackground: () -> Unit = {},
-    musicName: String = ""
+    musicName: String = "",
+    canUndo: Boolean = false,
+    canRedo: Boolean = false,
+    onUndo: () -> Unit = {},
+    onRedo: () -> Unit = {},
+    onStyles: () -> Unit = {}
 ) {
+    var tab by rememberSaveable { mutableIntStateOf(PanelTab.COLORS.ordinal) }
     val isSource = settings.scene == StudioScene.REFERENCE
     val isCrimson = settings.scene == StudioScene.CRIMSON
     val isPremium = settings.templateId.isNotBlank()
     val isFeline = settings.scene == StudioScene.FELINE || settings.scene == StudioScene.PHONK_PULSE
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Personalizar", color = PanelText, fontSize = 23.sp,
-            fontWeight = FontWeight.SemiBold)
-        Text("Tudo o que muda a aparência está aqui. Abra apenas a seção que quiser editar.",
-            color = PanelSecondary, fontSize = 12.sp)
-        PersonalizationGroup("01", "Identidade", "Logo, tipografia, alternância e contador",
-            initiallyExpanded = true) {
-            if (isSource) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = onImportViz,
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2B253F))
-                    ) { Text("Importar artes .viz", color = PanelText, fontSize = 12.sp) }
-                }
-                Text("Use o .viz original para carregar as duas artes e alterná-las. " +
-                    "A importação é local; não modifica o arquivo original.",
-                    color = PanelSecondary, fontSize = 11.sp)
-            }
-            if (isFeline) {
-                FelineImageRow("Logo 1", settings.centerLogoUri, onPickLogo) {
-                    onSettingsChange(settings.copy(centerLogoUri = ""))
-                }
-                FelineImageRow("Logo 2", settings.profileNameImageUri, onPickNameArt) {
-                    onSettingsChange(settings.copy(profileNameImageUri = ""))
-                }
-                Text("Os dois logos alternam com um corte diagonal. Sem o Logo 2, " +
-                    "o nome digitado abaixo entra no lugar. PNG com fundo transparente fica melhor.",
-                    color = PanelSecondary, fontSize = 11.sp)
-                FelineImageRow("Imagem de fundo", settings.backgroundImageUri, onPickBackground) {
-                    onSettingsChange(settings.copy(backgroundImageUri = ""))
-                }
-            }
-            if (isSource || isCrimson || isPremium) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = onPickLogo) {
-                        Text(if (settings.centerLogoUri.isEmpty()) "Escolher imagem" else "Trocar imagem",
-                            fontSize = 12.sp)
-                    }
-                    if (settings.centerLogoUri.isNotEmpty()) {
-                        TextButton(onClick = {
-                            onSettingsChange(settings.copy(centerLogoUri = ""))
-                        }) { Text("Remover",fontSize=12.sp) }
-                    }
-                }
-                if (settings.profileNameImageUri.isNotBlank() && isSource) {
-                    Text("Arte original do nome carregada do .viz", fontSize = 11.sp,
-                        color = Color(0xFF7ED2B5))
-                    TextButton(onClick = {
-                        onSettingsChange(settings.copy(profileNameImageUri = ""))
-                    }) { Text("Voltar ao texto editável",fontSize=12.sp) }
-                }
-            }
-            CompactToggle("Mostrar nome ou logo", settings.centerTextEnabled) {
-                val project = settings.composition
-                onSettingsChange(settings.copy(centerTextEnabled = it,
-                    composition = project.withLayer(project.layer(LayerId.TITLE).copy(visible = it))))
-            }
-            if (settings.centerTextEnabled) {
-                OutlinedTextField(
-                    value = settings.centerText,
-                    onValueChange = {
-                        onSettingsChange(settings.copy(centerText = it.take(24),
-                            profileNameImageUri = if (it != settings.centerText) "" else
-                                settings.profileNameImageUri))
-                    },
-                    label = { Text("Nome artístico / texto") },
-                    singleLine = true, modifier = Modifier.fillMaxWidth()
-                )
-            }
-            if (isSource || isCrimson || isPremium || isFeline) {
-                CompactLevel("Troca entre logo e nome",settings.logoPeriodSeconds,2f..20f,
-                    "${settings.logoPeriodSeconds.roundToInt()} s") {
-                    onSettingsChange(settings.copy(logoPeriodSeconds = it))
-                }
-                if (isPremium) {
-                    Text(stringResource(R.string.studio_transition_mode),
-                        color=PanelText,fontSize=12.sp)
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                        StudioTransitionKind.values().forEach { mode ->
-                            FilterChip(selected=settings.templateTransition==mode,
-                                onClick={onSettingsChange(settings.copy(templateTransition=mode))},
-                                label={Text(mode.label,fontSize=10.sp)})
-                        }
-                    }
-                    CompactLevel(stringResource(R.string.studio_transition_duration),
-                        settings.templateTransitionDurationMs.toFloat(),200f..2500f,
-                        "${settings.templateTransitionDurationMs} ms") {
-                        onSettingsChange(settings.copy(templateTransitionDurationMs=it.toInt()))
-                    }
-                    Text(stringResource(R.string.studio_transition_easing),
-                        color=PanelText,fontSize=12.sp)
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                        StudioTransitionEasing.values().forEach { easing ->
-                            FilterChip(selected=settings.templateTransitionEasing==easing,
-                                onClick={onSettingsChange(settings.copy(templateTransitionEasing=easing))},
-                                label={Text(easing.label,fontSize=10.sp)})
-                        }
-                    }
-                }
-                CompactToggle("Contador de tempo",settings.showTimecode) {
-                    onSettingsChange(settings.copy(showTimecode = it))
-                }
-                if (settings.showTimecode) {
+        PanelTopBar(tab, onTab = { tab = it }, canUndo = canUndo, canRedo = canRedo,
+            onUndo = onUndo, onRedo = onRedo, onStyles = onStyles)
+        when (PanelTab.values()[tab]) {
+            PanelTab.COLORS -> {
+                PersonalizationGroup("01","Cores","Uma identidade aplicada a toda a composição",true) {
+                    val active=settings.artPalette()
+                    Box(Modifier.fillMaxWidth().height(12.dp).background(
+                        Brush.horizontalGradient(listOf(active.top,active.middle,active.bottom)),
+                        RoundedCornerShape(6.dp)))
+                    Text("Prontas · um toque", color = PanelText, fontSize = 12.sp)
+                    val quick = StudioQuickPalettes.selected(settings)
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        TimerStyle.values().forEach { style ->
-                            FilterChip(selected = settings.timerStyle == style,
-                                onClick = { onSettingsChange(settings.copy(timerStyle = style)) },
-                                label = { Text(style.label, fontSize = 11.sp) })
-                        }
-                    }
-                }
-            }
-            CompactToggle("Nome da música na tela", settings.songCardEnabled) { on ->
-                val fromFile = musicName.substringBeforeLast('.').trim()
-                onSettingsChange(if (on && settings.songTitle.isBlank() && settings.songArtist.isBlank())
-                    settings.copy(songCardEnabled = true, songTitle = fromFile.take(40))
-                else settings.copy(songCardEnabled = on))
-            }
-            if (settings.songCardEnabled) {
-                OutlinedTextField(value = settings.songTitle,
-                    onValueChange = { onSettingsChange(settings.copy(songTitle = it.take(40))) },
-                    label = { Text("Música") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = settings.songArtist,
-                    onValueChange = { onSettingsChange(settings.copy(songArtist = it.take(40))) },
-                    label = { Text("Artista") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SongCardMode.values().forEach { mode ->
-                        FilterChip(selected = settings.songCardMode == mode,
-                            onClick = { onSettingsChange(settings.copy(songCardMode = mode)) },
-                            label = { Text(mode.label, fontSize = 11.sp) })
-                    }
-                }
-                Text("Aparece no topo com uma entrada suave e some sozinho. " +
-                    "No final, volta para fechar o vídeo se você escolher \"Entrada e final\".",
-                    color = PanelSecondary, fontSize = 11.sp)
-            }
-        }
-        PersonalizationGroup("02","Cores","Uma identidade aplicada a toda a composição",true) {
-            val active=settings.artPalette()
-            Box(Modifier.fillMaxWidth().height(12.dp).background(
-                Brush.horizontalGradient(listOf(active.top,active.middle,active.bottom)),
-                RoundedCornerShape(6.dp)))
-            Text("Prontas · um toque", color = PanelText, fontSize = 12.sp)
-            val quick = StudioQuickPalettes.selected(settings)
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                StudioQuickPalettes.all.forEach { candidate ->
-                    val selected = quick?.id == candidate.id
-                    Surface(
-                        Modifier.clickable {
-                            onSettingsChange(StudioQuickPalettes.apply(settings, candidate))
-                        },
-                        color = if (selected) Color(0xFF2B2541) else PanelBg,
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, if (selected) PanelAccent else PanelEdge)
-                    ) {
-                        Column(Modifier.padding(9.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Box(Modifier.width(54.dp).height(26.dp).background(
-                                Brush.verticalGradient(listOf(
-                                    StudioHex.color(candidate.top, Color.White),
-                                    StudioHex.color(candidate.middle, Color.Red),
-                                    StudioHex.color(candidate.bottom, Color.Black))),
-                                RoundedCornerShape(7.dp)))
-                            Text(candidate.label, color = PanelText, fontSize = 10.sp)
-                        }
-                    }
-                }
-            }
-            Text("Ou monte a sua:", color = PanelSecondary, fontSize = 11.sp)
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(
-                    "Paleta" to StudioColorMode.PRESET,
-                    "Uma cor" to StudioColorMode.SOLID,
-                    "Gradiente" to StudioColorMode.GRADIENT
-                ).forEach { (label,mode) ->
-                    FilterChip(
-                        selected=settings.colorMode==mode,
-                        onClick={
-                            when(mode){
-                                StudioColorMode.PRESET ->
-                                    onSettingsChange(settings.copy(colorMode=mode))
-                                StudioColorMode.SOLID ->
-                                    onSettingsChange(settings.copy(colorMode=mode,
-                                        customColorMiddle=StudioHex.encode(active.middle)))
-                                StudioColorMode.GRADIENT ->
-                                    onSettingsChange(settings.copy(colorMode=mode,
-                                        customColorTop=StudioHex.encode(active.top),
-                                        customColorMiddle=StudioHex.encode(active.middle),
-                                        customColorBottom=StudioHex.encode(active.bottom)))
+                        StudioQuickPalettes.all.forEach { candidate ->
+                            val selected = quick?.id == candidate.id
+                            Surface(
+                                Modifier.clickable {
+                                    onSettingsChange(StudioQuickPalettes.apply(settings, candidate))
+                                },
+                                color = if (selected) Color(0xFF2B2541) else PanelBg,
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, if (selected) PanelAccent else PanelEdge)
+                            ) {
+                                Column(Modifier.padding(9.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Box(Modifier.width(54.dp).height(26.dp).background(
+                                        Brush.verticalGradient(listOf(
+                                            StudioHex.color(candidate.top, Color.White),
+                                            StudioHex.color(candidate.middle, Color.Red),
+                                            StudioHex.color(candidate.bottom, Color.Black))),
+                                        RoundedCornerShape(7.dp)))
+                                    Text(candidate.label, color = PanelText, fontSize = 10.sp)
+                                }
                             }
-                        },
-                        label={Text(label)}
-                    )
+                        }
+                    }
+                    Text("Ou monte a sua:", color = PanelSecondary, fontSize = 11.sp)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            "Paleta" to StudioColorMode.PRESET,
+                            "Uma cor" to StudioColorMode.SOLID,
+                            "Gradiente" to StudioColorMode.GRADIENT
+                        ).forEach { (label,mode) ->
+                            FilterChip(
+                                selected=settings.colorMode==mode,
+                                onClick={
+                                    when(mode){
+                                        StudioColorMode.PRESET ->
+                                            onSettingsChange(settings.copy(colorMode=mode))
+                                        StudioColorMode.SOLID ->
+                                            onSettingsChange(settings.copy(colorMode=mode,
+                                                customColorMiddle=StudioHex.encode(active.middle)))
+                                        StudioColorMode.GRADIENT ->
+                                            onSettingsChange(settings.copy(colorMode=mode,
+                                                customColorTop=StudioHex.encode(active.top),
+                                                customColorMiddle=StudioHex.encode(active.middle),
+                                                customColorBottom=StudioHex.encode(active.bottom)))
+                                    }
+                                },
+                                label={Text(label)}
+                            )
+                        }
+                    }
+                    if(settings.colorMode==StudioColorMode.PRESET){
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                            SpectrumPalette.values().forEach { candidate ->
+                                val selected = settings.palette==candidate
+                                Surface(
+                                    Modifier.clickable {
+                                        onSettingsChange(settings.copy(palette=candidate))
+                                    },
+                                    color=if(selected) Color(0xFF2B2541) else PanelBg,
+                                    shape=RoundedCornerShape(10.dp),
+                                    border=BorderStroke(1.dp,if(selected) PanelAccent else PanelEdge)
+                                ){
+                                    Column(Modifier.padding(9.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                                        Box(Modifier.width(50.dp).height(13.dp).background(
+                                            Brush.horizontalGradient(listOf(candidate.top,candidate.middle,candidate.bottom)),
+                                            RoundedCornerShape(5.dp)))
+                                        Text(candidate.label,color=PanelText,fontSize=10.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }else{
+                        if(settings.colorMode==StudioColorMode.GRADIENT){
+                            HexSetting("Primeira cor",settings.customColorTop) {
+                                onSettingsChange(settings.copy(customColorTop=it))
+                            }
+                        }
+                        HexSetting(if(settings.colorMode==StudioColorMode.SOLID) "Cor principal"
+                                   else "Cor central",settings.customColorMiddle) {
+                            onSettingsChange(settings.copy(customColorMiddle=it))
+                        }
+                        if(settings.colorMode==StudioColorMode.GRADIENT){
+                            HexSetting("Última cor",settings.customColorBottom) {
+                                onSettingsChange(settings.copy(customColorBottom=it))
+                            }
+                        }
+                        Text("As imagens, o espectro, os rastros e o contador usam esta paleta.",
+                            fontSize=11.sp,color=PanelSecondary)
+                    }
                 }
             }
-            if(settings.colorMode==StudioColorMode.PRESET){
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                    SpectrumPalette.values().forEach { candidate ->
-                        val selected = settings.palette==candidate
-                        Surface(
-                            Modifier.clickable {
-                                onSettingsChange(settings.copy(palette=candidate))
+            PanelTab.TEXTS -> {
+                PersonalizationGroup("01", "Textos", "Nome, contador e nome da música", true) {
+                    CompactToggle("Mostrar nome ou logo", settings.centerTextEnabled) {
+                        val project = settings.composition
+                        onSettingsChange(settings.copy(centerTextEnabled = it,
+                            composition = project.withLayer(project.layer(LayerId.TITLE).copy(visible = it))))
+                    }
+                    if (settings.centerTextEnabled) {
+                        OutlinedTextField(
+                            value = settings.centerText,
+                            onValueChange = {
+                                onSettingsChange(settings.copy(centerText = it.take(24),
+                                    profileNameImageUri = if (it != settings.centerText) "" else
+                                        settings.profileNameImageUri))
                             },
-                            color=if(selected) Color(0xFF2B2541) else PanelBg,
-                            shape=RoundedCornerShape(10.dp),
-                            border=BorderStroke(1.dp,if(selected) PanelAccent else PanelEdge)
-                        ){
-                            Column(Modifier.padding(9.dp),horizontalAlignment=Alignment.CenterHorizontally){
-                                Box(Modifier.width(50.dp).height(13.dp).background(
-                                    Brush.horizontalGradient(listOf(candidate.top,candidate.middle,candidate.bottom)),
-                                    RoundedCornerShape(5.dp)))
-                                Text(candidate.label,color=PanelText,fontSize=10.sp)
+                            label = { Text("Nome artístico / texto") },
+                            singleLine = true, modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    if (isSource || isCrimson || isPremium || isFeline) {
+                        CompactToggle("Contador de tempo",settings.showTimecode) {
+                            onSettingsChange(settings.copy(showTimecode = it))
+                        }
+                        if (settings.showTimecode) {
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                TimerStyle.values().forEach { style ->
+                                    FilterChip(selected = settings.timerStyle == style,
+                                        onClick = { onSettingsChange(settings.copy(timerStyle = style)) },
+                                        label = { Text(style.label, fontSize = 11.sp) })
+                                }
                             }
                         }
                     }
-                }
-            }else{
-                if(settings.colorMode==StudioColorMode.GRADIENT){
-                    HexSetting("Primeira cor",settings.customColorTop) {
-                        onSettingsChange(settings.copy(customColorTop=it))
+                    CompactToggle("Nome da música na tela", settings.songCardEnabled) { on ->
+                        val fromFile = musicName.substringBeforeLast('.').trim()
+                        onSettingsChange(if (on && settings.songTitle.isBlank() && settings.songArtist.isBlank())
+                            settings.copy(songCardEnabled = true, songTitle = fromFile.take(40))
+                        else settings.copy(songCardEnabled = on))
+                    }
+                    if (settings.songCardEnabled) {
+                        OutlinedTextField(value = settings.songTitle,
+                            onValueChange = { onSettingsChange(settings.copy(songTitle = it.take(40))) },
+                            label = { Text("Música") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = settings.songArtist,
+                            onValueChange = { onSettingsChange(settings.copy(songArtist = it.take(40))) },
+                            label = { Text("Artista") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            SongCardMode.values().forEach { mode ->
+                                FilterChip(selected = settings.songCardMode == mode,
+                                    onClick = { onSettingsChange(settings.copy(songCardMode = mode)) },
+                                    label = { Text(mode.label, fontSize = 11.sp) })
+                            }
+                        }
+                        Text("Aparece no topo com uma entrada suave e some sozinho. " +
+                            "No final, volta para fechar o vídeo se você escolher \"Entrada e final\".",
+                            color = PanelSecondary, fontSize = 11.sp)
                     }
                 }
-                HexSetting(if(settings.colorMode==StudioColorMode.SOLID) "Cor principal"
-                           else "Cor central",settings.customColorMiddle) {
-                    onSettingsChange(settings.copy(customColorMiddle=it))
-                }
-                if(settings.colorMode==StudioColorMode.GRADIENT){
-                    HexSetting("Última cor",settings.customColorBottom) {
-                        onSettingsChange(settings.copy(customColorBottom=it))
+            }
+            PanelTab.MOTION -> {
+                PersonalizationGroup("01","Forma e movimento",
+                    "Tamanho, intensidade e fluxo",false) {
+                    if(settings.scene != StudioScene.CLASSIC){
+                        CompactLevel("Tamanho da composição",settings.radius,.22f..70f/100f,
+                            "${(settings.radius/.39f*100f).roundToInt()}%") {
+                            onSettingsChange(settings.copy(radius=it))
+                        }
+                    }
+                    CompactLevel("Luminosidade",settings.glowStrength,0f..1f) {
+                        onSettingsChange(settings.copy(glowStrength=it))
+                    }
+                    CompactLevel("Movimento das ondas",settings.fluidStrength,0f..1.5f) {
+                        onSettingsChange(settings.copy(fluidStrength=it))
+                    }
+                    if(advanced){
+                        CompactLevel("Espessura",settings.thickness,.15f..1f) {
+                            onSettingsChange(settings.copy(thickness=it))
+                        }
+                        CompactLevel("Velocidade",settings.sceneSpeed,.2f..2.5f) {
+                            onSettingsChange(settings.copy(sceneSpeed=it))
+                        }
+                        CompactLevel("Zoom nos impactos",settings.zoomStrength,0f..1f) {
+                            onSettingsChange(settings.copy(zoomStrength=it))
+                        }
                     }
                 }
-                Text("As imagens, o espectro, os rastros e o contador usam esta paleta.",
-                    fontSize=11.sp,color=PanelSecondary)
-            }
-        }
-        PersonalizationGroup("03","Forma e movimento",
-            "Tamanho, intensidade e fluxo",false) {
-            if(settings.scene != StudioScene.CLASSIC){
-                CompactLevel("Tamanho da composição",settings.radius,.22f..70f/100f,
-                    "${(settings.radius/.39f*100f).roundToInt()}%") {
-                    onSettingsChange(settings.copy(radius=it))
+                if(isFeline){
+                    PersonalizationGroup("02","Elementos do visual",
+                        "Orelhas, chuva, fumaça, logos, impacto e movimento",true){
+                        val c=settings.crimson
+                        CompactLevel("Orelhas (reação aos graves)",c.ringLevel,0f..1.6f) {
+                            onSettingsChange(settings.copy(crimson=c.copy(ringLevel=it).sanitized()))
+                        }
+                        CompactLevel("Chuva",c.particleLevel,0f..2f) {
+                            onSettingsChange(settings.copy(crimson=c.copy(particleLevel=it).sanitized()))
+                        }
+                        CompactLevel("Fumaça",c.atmosphereLevel,0f..2f) {
+                            onSettingsChange(settings.copy(crimson=c.copy(atmosphereLevel=it).sanitized()))
+                        }
+                        CompactLevel("Tamanho do Logo 1",c.logoScale,.4f..1.7f) {
+                            onSettingsChange(settings.copy(crimson=c.copy(logoScale=it).sanitized()))
+                        }
+                        CompactLevel("Tamanho do Logo 2 / nome",c.secondLogoScale,.4f..1.7f) {
+                            onSettingsChange(settings.copy(crimson=c.copy(secondLogoScale=it).sanitized()))
+                        }
+                        CompactLevel("Impacto no kick (shake, zoom, RGB)",c.kickRippleLevel,0f..2f) {
+                            onSettingsChange(settings.copy(crimson=c.copy(kickRippleLevel=it).sanitized()))
+                        }
+                        CompactLevel("Movimento aleatório",c.motionLevel,0f..2f) {
+                            onSettingsChange(settings.copy(crimson=c.copy(motionLevel=it).sanitized()))
+                        }
+                        Text("A cor vem do grupo Cores: escuro, médio e claro do degradê.",
+                            color=PanelSecondary,fontSize=11.sp)
+                    }
+                }
+                if(isSource || isCrimson){
+                    PersonalizationGroup("02","Elementos do visual",
+                        "Controle os seis anéis, os fluxos e o ambiente separadamente",true){
+                        CrimsonStudioControls(settings.crimson,advanced) {
+                            onSettingsChange(settings.copy(crimson=it.sanitized()))
+                        }
+                        Text("Os anéis usam seis camadas circulares; os fluxos externos " +
+                            "são formados pelas curvas importadas do arquivo de referência.",
+                            color=PanelSecondary,fontSize=11.sp)
+                    }
+                }
+                PersonalizationGroup("03","Efeitos e atmosfera",
+                    "Partículas, câmera e resposta ao áudio",false){
+                    CompactToggle("Partículas",settings.particlesEnabled) {
+                        onSettingsChange(settings.copy(particlesEnabled=it))
+                    }
+                    CompactLevel("Resposta aos graves",settings.bassStrength,0f..1f) {
+                        onSettingsChange(settings.copy(bassStrength=it))
+                    }
+                    if(advanced){
+                        CompactLevel("Impacto do kick",settings.beatSyncImpact,0f..1.6f) {
+                            onSettingsChange(settings.copy(beatSyncImpact=it))
+                        }
+                        CompactLevel("Movimento da câmera",settings.shakeStrength,0f..3f) {
+                            onSettingsChange(settings.copy(shakeStrength=it))
+                        }
+                        CompactLevel("Vinheta",settings.vignetteStrength,0f..1f) {
+                            onSettingsChange(settings.copy(vignetteStrength=it))
+                        }
+                        CompactLevel("Flash",settings.flashStrength,0f..1f) {
+                            onSettingsChange(settings.copy(flashStrength=it))
+                        }
+                    }
                 }
             }
-            CompactLevel("Luminosidade",settings.glowStrength,0f..1f) {
-                onSettingsChange(settings.copy(glowStrength=it))
-            }
-            CompactLevel("Movimento das ondas",settings.fluidStrength,0f..1.5f) {
-                onSettingsChange(settings.copy(fluidStrength=it))
-            }
-            if(advanced){
-                CompactLevel("Espessura",settings.thickness,.15f..1f) {
-                    onSettingsChange(settings.copy(thickness=it))
-                }
-                CompactLevel("Velocidade",settings.sceneSpeed,.2f..2.5f) {
-                    onSettingsChange(settings.copy(sceneSpeed=it))
-                }
-                CompactLevel("Zoom nos impactos",settings.zoomStrength,0f..1f) {
-                    onSettingsChange(settings.copy(zoomStrength=it))
-                }
-            }
-        }
-        if(isFeline){
-            PersonalizationGroup("04","Elementos do visual",
-                "Orelhas, chuva, fumaça, logos, impacto e movimento",true){
-                val c=settings.crimson
-                CompactLevel("Orelhas (reação aos graves)",c.ringLevel,0f..1.6f) {
-                    onSettingsChange(settings.copy(crimson=c.copy(ringLevel=it).sanitized()))
-                }
-                CompactLevel("Chuva",c.particleLevel,0f..2f) {
-                    onSettingsChange(settings.copy(crimson=c.copy(particleLevel=it).sanitized()))
-                }
-                CompactLevel("Fumaça",c.atmosphereLevel,0f..2f) {
-                    onSettingsChange(settings.copy(crimson=c.copy(atmosphereLevel=it).sanitized()))
-                }
-                CompactLevel("Tamanho do Logo 1",c.logoScale,.4f..1.7f) {
-                    onSettingsChange(settings.copy(crimson=c.copy(logoScale=it).sanitized()))
-                }
-                CompactLevel("Tamanho do Logo 2 / nome",c.secondLogoScale,.4f..1.7f) {
-                    onSettingsChange(settings.copy(crimson=c.copy(secondLogoScale=it).sanitized()))
-                }
-                CompactLevel("Impacto no kick (shake, zoom, RGB)",c.kickRippleLevel,0f..2f) {
-                    onSettingsChange(settings.copy(crimson=c.copy(kickRippleLevel=it).sanitized()))
-                }
-                CompactLevel("Movimento aleatório",c.motionLevel,0f..2f) {
-                    onSettingsChange(settings.copy(crimson=c.copy(motionLevel=it).sanitized()))
-                }
-                Text("A cor vem do grupo Cores: escuro, médio e claro do degradê.",
-                    color=PanelSecondary,fontSize=11.sp)
-            }
-        }
-        if(isSource || isCrimson){
-            PersonalizationGroup("04","Elementos do visual",
-                "Controle os seis anéis, os fluxos e o ambiente separadamente",true){
-                CrimsonStudioControls(settings.crimson,advanced) {
-                    onSettingsChange(settings.copy(crimson=it.sanitized()))
-                }
-                Text("Os anéis usam seis camadas circulares; os fluxos externos " +
-                    "são formados pelas curvas importadas do arquivo de referência.",
-                    color=PanelSecondary,fontSize=11.sp)
-            }
-        }
-        PersonalizationGroup("05","Efeitos e atmosfera",
-            "Partículas, câmera e resposta ao áudio",false){
-            CompactToggle("Partículas",settings.particlesEnabled) {
-                onSettingsChange(settings.copy(particlesEnabled=it))
-            }
-            CompactLevel("Resposta aos graves",settings.bassStrength,0f..1f) {
-                onSettingsChange(settings.copy(bassStrength=it))
-            }
-            if(advanced){
-                CompactLevel("Impacto do kick",settings.beatSyncImpact,0f..1.6f) {
-                    onSettingsChange(settings.copy(beatSyncImpact=it))
-                }
-                CompactLevel("Movimento da câmera",settings.shakeStrength,0f..3f) {
-                    onSettingsChange(settings.copy(shakeStrength=it))
-                }
-                CompactLevel("Vinheta",settings.vignetteStrength,0f..1f) {
-                    onSettingsChange(settings.copy(vignetteStrength=it))
-                }
-                CompactLevel("Flash",settings.flashStrength,0f..1f) {
-                    onSettingsChange(settings.copy(flashStrength=it))
+            PanelTab.IMAGES -> {
+                PersonalizationGroup("01", "Imagens", "Logos, fundo e alternância", true) {
+                    if (!(isSource || isCrimson || isPremium || isFeline)) {
+                        Text("Este template não usa imagens. Escolha o Feline ou o Phonk Pulse " +
+                            "para usar logos e imagem de fundo.", color = PanelSecondary, fontSize = 12.sp)
+                    }
+                    if (isSource) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = onImportViz,
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2B253F))
+                            ) { Text("Importar artes .viz", color = PanelText, fontSize = 12.sp) }
+                        }
+                        Text("Use o .viz original para carregar as duas artes e alterná-las. " +
+                            "A importação é local; não modifica o arquivo original.",
+                            color = PanelSecondary, fontSize = 11.sp)
+                    }
+                    if (isFeline) {
+                        FelineImageRow("Logo 1", settings.centerLogoUri, onPickLogo) {
+                            onSettingsChange(settings.copy(centerLogoUri = ""))
+                        }
+                        FelineImageRow("Logo 2", settings.profileNameImageUri, onPickNameArt) {
+                            onSettingsChange(settings.copy(profileNameImageUri = ""))
+                        }
+                        Text("Os dois logos alternam com um corte diagonal. Sem o Logo 2, " +
+                            "o nome digitado abaixo entra no lugar. PNG com fundo transparente fica melhor.",
+                            color = PanelSecondary, fontSize = 11.sp)
+                        FelineImageRow("Imagem de fundo", settings.backgroundImageUri, onPickBackground) {
+                            onSettingsChange(settings.copy(backgroundImageUri = ""))
+                        }
+                    }
+                    if (isSource || isCrimson || isPremium) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = onPickLogo) {
+                                Text(if (settings.centerLogoUri.isEmpty()) "Escolher imagem" else "Trocar imagem",
+                                    fontSize = 12.sp)
+                            }
+                            if (settings.centerLogoUri.isNotEmpty()) {
+                                TextButton(onClick = {
+                                    onSettingsChange(settings.copy(centerLogoUri = ""))
+                                }) { Text("Remover",fontSize=12.sp) }
+                            }
+                        }
+                        if (settings.profileNameImageUri.isNotBlank() && isSource) {
+                            Text("Arte original do nome carregada do .viz", fontSize = 11.sp,
+                                color = Color(0xFF7ED2B5))
+                            TextButton(onClick = {
+                                onSettingsChange(settings.copy(profileNameImageUri = ""))
+                            }) { Text("Voltar ao texto editável",fontSize=12.sp) }
+                        }
+                    }
+                    if (isSource || isCrimson || isPremium || isFeline) {
+                        CompactLevel("Troca entre logo e nome",settings.logoPeriodSeconds,2f..20f,
+                            "${settings.logoPeriodSeconds.roundToInt()} s") {
+                            onSettingsChange(settings.copy(logoPeriodSeconds = it))
+                        }
+                        if (isPremium) {
+                            Text(stringResource(R.string.studio_transition_mode),
+                                color=PanelText,fontSize=12.sp)
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                                StudioTransitionKind.values().forEach { mode ->
+                                    FilterChip(selected=settings.templateTransition==mode,
+                                        onClick={onSettingsChange(settings.copy(templateTransition=mode))},
+                                        label={Text(mode.label,fontSize=10.sp)})
+                                }
+                            }
+                            CompactLevel(stringResource(R.string.studio_transition_duration),
+                                settings.templateTransitionDurationMs.toFloat(),200f..2500f,
+                                "${settings.templateTransitionDurationMs} ms") {
+                                onSettingsChange(settings.copy(templateTransitionDurationMs=it.toInt()))
+                            }
+                            Text(stringResource(R.string.studio_transition_easing),
+                                color=PanelText,fontSize=12.sp)
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                                StudioTransitionEasing.values().forEach { easing ->
+                                    FilterChip(selected=settings.templateTransitionEasing==easing,
+                                        onClick={onSettingsChange(settings.copy(templateTransitionEasing=easing))},
+                                        label={Text(easing.label,fontSize=10.sp)})
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -460,5 +481,52 @@ private fun FelineImageRow(label: String, uri: String, onPick: () -> Unit, onRem
             Text(if (uri.isBlank()) "Escolher" else "Trocar", fontSize = 12.sp)
         }
         if (uri.isNotBlank()) TextButton(onClick = onRemove) { Text("Remover", fontSize = 12.sp) }
+    }
+}
+
+internal enum class PanelTab(val label: String) {
+    COLORS("Cores"), TEXTS("Textos"), MOTION("Movimento"), IMAGES("Imagens")
+}
+
+@Composable
+private fun PanelTopBar(
+    tab: Int, onTab: (Int) -> Unit,
+    canUndo: Boolean, canRedo: Boolean,
+    onUndo: () -> Unit, onRedo: () -> Unit, onStyles: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Personalizar", color = PanelText, fontSize = 23.sp,
+                fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            IconTextButton("↶", "Desfazer", canUndo, onUndo)
+            IconTextButton("↷", "Refazer", canRedo, onRedo)
+            Spacer(Modifier.width(4.dp))
+            OutlinedButton(onClick = onStyles, contentPadding = PaddingValues(horizontal = 12.dp),
+                border = BorderStroke(1.dp, PanelAccent)) {
+                Text("Estilos", color = PanelAccent, fontSize = 12.sp)
+            }
+        }
+        Row(Modifier.fillMaxWidth().background(PanelBg, RoundedCornerShape(14.dp)).padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            PanelTab.values().forEach { item ->
+                val selected = item.ordinal == tab
+                Box(Modifier.weight(1f)
+                    .background(if (selected) PanelAccent else Color.Transparent, RoundedCornerShape(11.dp))
+                    .clickable { onTab(item.ordinal) }
+                    .padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+                    Text(item.label, color = if (selected) Color(0xFF14111C) else PanelText,
+                        fontSize = 12.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                        maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun IconTextButton(symbol: String, description: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(Modifier.size(40.dp).clickable(enabled = enabled, onClickLabel = description, onClick = onClick),
+        contentAlignment = Alignment.Center) {
+        Text(symbol, color = if (enabled) PanelText else PanelSecondary.copy(alpha = .35f), fontSize = 22.sp)
     }
 }

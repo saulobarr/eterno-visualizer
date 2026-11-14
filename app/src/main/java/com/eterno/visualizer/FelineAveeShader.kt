@@ -118,7 +118,7 @@ void main() {
         m = max(m, inside);
     }
     m = max(m, smoothstep(R + 0.003, R - 0.003, r));
-    frag = vec4(m, m, m, 1.0);
+    frag = vec4(m, 0.0, 0.0, 1.0);   // G/B: no layered contours in Feline
 }
 """
 
@@ -244,10 +244,15 @@ void main() {
     float mx = texture(uMask, vUv + vec2(uMaskPixel.x, 0.0)).r - texture(uMask, vUv - vec2(uMaskPixel.x, 0.0)).r;
     float my = texture(uMask, vUv + vec2(0.0, uMaskPixel.y)).r - texture(uMask, vUv - vec2(0.0, uMaskPixel.y)).r;
     float edge = clamp(length(vec2(mx, my)) * 1.6, 0.0, 1.0);
+    vec4 maskAll = texture(uMask, vUv);
+    float stripeLight = maskAll.g;   // layered contours (Phonk Pulse)
+    float sheenLight = maskAll.b;
     float halo = texture(uGlow, vUv).r;
     float so = uSpectrumOpacity;
-    g = mix(g, 0.0, m * so);
-    g += halo * halo * (1.0 - m) * (1.00 + 1.80 * beat) * so;
+    // Layered ears keep a hint of the scene inside (not a flat black hole).
+    float layered = step(0.001, stripeLight + sheenLight);
+    g = mix(g, 0.0, m * so * (1.0 - 0.10 * layered));
+    g += halo * halo * (1.0 - m) * (1.00 + 1.80 * beat) * so * mix(1.0, 0.65, layered);
     g += edge * (0.65 + 0.35 * beat) * so;
 
     // Shockwave ring on kicks.
@@ -280,6 +285,11 @@ void main() {
     vec4 logo = mix(cur, prev, reveal * (1.0 - step(0.999, trans)));
     g = mix(g, 0.85 + 0.35 * beat, logo.a * disc);
 
+    // Contrast rim on the disc: thin and bright, in the light colour, so the
+    // circle reads against the ears and the halo.
+    float rim = exp(-pow((r - R) / 0.0045, 2.0)) * so;
+    float rimGlow = exp(-pow((r - R) / 0.018, 2.0)) * 0.25 * so;
+
     // ---------- Flash + vignette + grade ----------
     g += beat * beat * 0.10 * uImpact;
     float v = length(screen / vec2(aspect, 1.0) * vec2(0.9, 0.75));
@@ -288,6 +298,13 @@ void main() {
     vec3 col = mix(vec3(0.0), uColor2, clamp(g * 2.4, 0.0, 1.0));
     col = mix(col, uColor1, smoothstep(0.28, 0.70, g));
     col = mix(col, uColor0, smoothstep(0.90, 1.40, g));
+    // Layered ears and rim go on top of the grade in their own colours:
+    // stripes in the core colour, rim in a near-white version of the light one.
+    vec3 rimColor = mix(uColor0, vec3(1.0), 0.55);
+    col += mix(uColor1, uColor0, 0.30) * stripeLight * (1.15 + 0.6 * beat) * so;
+    col += mix(uColor1, uColor0, 0.5) * sheenLight * 0.45 * so;
+    col = mix(col, rimColor, clamp(rim * (0.95 + 0.3 * beat), 0.0, 1.0));
+    col += rimColor * rimGlow * (0.6 + 0.6 * beat);
     frag = vec4(col * uLayerOpacity, 1.0);
 }
 """
@@ -369,7 +386,7 @@ float smoothSpec(float u, float row) {
     float w = 0.0;
     for (int i = -4; i <= 4; i++) {
         float k = exp(-float(i * i) / 8.0);
-        s += lowAt(u + float(i) * 0.03, row) * k;
+        s += lowAt(u + float(i) * 0.017, row) * k;
         w += k;
     }
     return s / w;
@@ -404,21 +421,42 @@ void main() {
     float u = 1.0 - phi / 3.14159265;
     float age = max(uKickAge, 0.0);
     float jelly = uKickAge >= 0.0 ? sin(age * 22.0) * exp(-age * 6.0) * uKick : 0.0;
+    // Layered contours (reference look): the four lagged spectrum rows are drawn
+    // as nested copies, each pushed a fixed step outwards, so the ear reads as a
+    // black body with parallel light stripes instead of one flat black blob.
+    //   R = black body (union)   G = light stripes   B = sheen inside the edge
     float m = 0.0;
+    float stripes = 0.0;
+    float top0 = R;
+    float outer = R;
     for (int i = 0; i < 4; i++) {
         float fi = float(i);
         float s = smoothSpec(u, fi);
-        float h = pow(max(s - 0.06, 0.0) / 0.94, 1.15) * (1.0 - 0.15 * fi);
+        float h = pow(max(s - 0.06, 0.0) / 0.94, 1.15) * (1.0 - 0.12 * fi);
         // Liquid wobble: slow travelling waves + a jelly ripple after each kick.
         float wave = 0.035 * sin(phi * 3.0 + uBeat * 2.0 + fi * 0.7)
                    + 0.025 * sin(phi * 5.0 - fi * 1.3) * (0.4 + uBeat)
                    + 0.05 * jelly * cos(phi * 4.0);
-        float top = R * (1.0 + 2.6 * uEarLevel * h + wave + 0.05 * uBeat);
+        float top = R * (1.0 + 3.0 * uEarLevel * h + wave + 0.05 * uBeat);
+        // Older layers sit a little further out: stripes stay parallel even when
+        // the music holds still, and open up when it moves.
+        top += R * fi * (0.085 + 0.05 * uBeat) * smoothstep(0.0, 0.08, top / R - 1.0);
         top = capTop(R, top, p / max(r, 1e-4), vec2(uOffset.x * aspect, uOffset.y), aspect);
+        if (i == 0) top0 = top;
+        outer = max(outer, top);
         m = max(m, smoothstep(top + 0.004, top - 0.004, r));
+        // Thin light line on each layer's edge; front layer brightest.
+        float w = 0.0042 + 0.0015 * fi;
+        float line = exp(-pow((r - top) / w, 2.0));
+        float lift = smoothstep(R * 1.02, R * 1.10, top);   // no stripes on the bare disc
+        stripes = max(stripes, line * lift * (1.0 - 0.2 * fi));
     }
     m = max(m, smoothstep(R + 0.003, R - 0.003, r));
-    frag = vec4(m, m, m, 1.0);
+    // Soft metallic sheen just inside the front edge, only on the ears.
+    float inside = top0 - r;
+    float sheen = smoothstep(0.0, 0.012, inside) * exp(-max(inside, 0.0) / (0.05 * R / 0.25))
+                * smoothstep(R * 1.02, R * 1.12, top0) * step(R * 1.01, r);
+    frag = vec4(m, stripes, sheen, 1.0);
 }
 """
 }

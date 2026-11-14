@@ -214,6 +214,8 @@ internal class EternoGpuRenderer(
     private var autoLiteKey = ""
     private var previewTargetFps = 30
     private var felineLite = false
+    /** Rain is integrated (never t * speed): changing speed can't run it backwards. */
+    private val rain = RainMotion()
 
     val stats = MutableStateFlow(EternoRenderStats())
     val vizDiagnostics = MutableStateFlow("")
@@ -907,6 +909,9 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uIntensity", beatFrame.intensity.coerceIn(0f, 1f))
         uniform1f(p, "uKick", audio.kick.coerceIn(0f, 1f))
         uniform1f(p, "uKickAge", kickAge)
+        rain.step(mediaTimeMs * 1000L, beatFrame.intensity, beat, audio.kick, mediaTimeMs / 1000f)
+        uniform1f(p, "uRainPhase", rain.fall)
+        uniform1f(p, "uWindPhase", rain.wind)
         uniform1f(p, "uRainLevel",
             if (s.particlesEnabled && particles.visible) controls.particleLevel *
                 particles.opacity else 0f)

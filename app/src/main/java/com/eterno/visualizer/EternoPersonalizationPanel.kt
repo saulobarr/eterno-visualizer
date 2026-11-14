@@ -161,6 +161,35 @@ internal fun EternoPersonalizationPanel(
             Box(Modifier.fillMaxWidth().height(12.dp).background(
                 Brush.horizontalGradient(listOf(active.top,active.middle,active.bottom)),
                 RoundedCornerShape(6.dp)))
+            Text("Prontas · um toque", color = PanelText, fontSize = 12.sp)
+            val quick = StudioQuickPalettes.selected(settings)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                StudioQuickPalettes.all.forEach { candidate ->
+                    val selected = quick?.id == candidate.id
+                    Surface(
+                        Modifier.clickable {
+                            onSettingsChange(StudioQuickPalettes.apply(settings, candidate))
+                        },
+                        color = if (selected) Color(0xFF2B2541) else PanelBg,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, if (selected) PanelAccent else PanelEdge)
+                    ) {
+                        Column(Modifier.padding(9.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Box(Modifier.width(54.dp).height(26.dp).background(
+                                Brush.verticalGradient(listOf(
+                                    StudioHex.color(candidate.top, Color.White),
+                                    StudioHex.color(candidate.middle, Color.Red),
+                                    StudioHex.color(candidate.bottom, Color.Black))),
+                                RoundedCornerShape(7.dp)))
+                            Text(candidate.label, color = PanelText, fontSize = 10.sp)
+                        }
+                    }
+                }
+            }
+            Text("Ou monte a sua:", color = PanelSecondary, fontSize = 11.sp)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(

@@ -17,7 +17,10 @@ data class CrimsonControls(
     val particleLevel: Float = 1f,
     val atmosphereLevel: Float = 1f,
     val logoScale: Float = 1f,
-    val kickRippleLevel: Float = 1f
+    val kickRippleLevel: Float = 1f,
+    // Feline: size of the second logo (name art) and random camera drift.
+    val secondLogoScale: Float = 1f,
+    val motionLevel: Float = 1f
 ) {
     fun sanitized() = copy(
         ringLevel = ringLevel.valid(0f, 1.6f, 1f),
@@ -27,7 +30,9 @@ data class CrimsonControls(
         particleLevel = particleLevel.valid(0f, 2f, 1f),
         atmosphereLevel = atmosphereLevel.valid(0f, 2f, 1f),
         logoScale = logoScale.valid(.4f, 1.7f, 1f),
-        kickRippleLevel = kickRippleLevel.valid(0f, 2f, 1f)
+        kickRippleLevel = kickRippleLevel.valid(0f, 2f, 1f),
+        secondLogoScale = secondLogoScale.valid(.4f, 1.7f, 1f),
+        motionLevel = motionLevel.valid(0f, 2f, 1f)
     )
 }
 

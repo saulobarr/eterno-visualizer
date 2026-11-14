@@ -169,6 +169,22 @@ internal class EternoGpuRenderer(
     private var auraSpectrumTexture = 0
     private var auraProgram = 0
     private var crimsonProgram = 0
+    private var felineProgram = 0
+    private var felineMaskProgram = 0
+    private var phonkMaskProgram = 0
+    private var felineComposeProgram = 0
+    private var felinePostProgram = 0
+    private var felineMask: GpuTarget? = null
+    private var felineGlowA: GpuTarget? = null
+    private var felineGlowB: GpuTarget? = null
+    private var felineCompose: GpuTarget? = null
+    private var felineLowTexture = 0
+    private val felineLow = FloatArray(LOW_BINS)
+    private val felineLowHist = FloatArray(LOW_BINS * 4)
+    private val felineLowBytes: java.nio.ByteBuffer =
+        java.nio.ByteBuffer.allocateDirect(LOW_BINS * 4).order(java.nio.ByteOrder.nativeOrder())
+    private var felineBackgroundTexture = 0
+    private var cachedFelineBackgroundUri = ""
     private var referenceProgram = 0
     private var referenceWaveTexture = 0
     private var referenceNameTexture = 0
@@ -237,6 +253,15 @@ internal class EternoGpuRenderer(
         // to unsupported driver syntax and remain safe on older devices.
         auraProgram = 0
         crimsonProgram = 0
+        felineProgram = 0
+        felineLowTexture = 0
+        // GL objects died with the old context; just forget them.
+        felineMask = null
+        felineGlowA = null
+        felineGlowB = null
+        felineCompose = null
+        felineBackgroundTexture = 0
+        cachedFelineBackgroundUri = ""
         referenceProgram = 0
         referenceWaveTexture = 0
         referenceNameTexture = 0
@@ -300,8 +325,9 @@ internal class EternoGpuRenderer(
             logoTexture = createChromeLogo(s.centerText)
             cachedLogoTitle = s.centerText
         }
+        val feline = s.scene == StudioScene.FELINE || s.scene == StudioScene.PHONK_PULSE
         if (s.scene == StudioScene.CRIMSON || s.scene == StudioScene.REFERENCE ||
-            s.templateId.isNotBlank()) {
+            feline || s.templateId.isNotBlank()) {
             if (crimsonTitleTexture == 0 || s.centerText != cachedCrimsonTitle) {
                 if (crimsonTitleTexture != 0) GLES30.glDeleteTextures(1, intArrayOf(crimsonTitleTexture), 0)
                 crimsonTitleTexture = createCrimsonTitle(s.centerText)
@@ -312,12 +338,18 @@ internal class EternoGpuRenderer(
                 crimsonLogoTexture = createImportedCrimsonLogo(s.centerLogoUri)
                 cachedCrimsonLogoUri = s.centerLogoUri
             }
-            if (s.scene == StudioScene.REFERENCE &&
+            if ((s.scene == StudioScene.REFERENCE || feline) &&
                 s.profileNameImageUri != cachedReferenceNameUri) {
                 if (referenceNameTexture != 0) GLES30.glDeleteTextures(1,
                     intArrayOf(referenceNameTexture), 0)
                 referenceNameTexture = createImportedCrimsonLogo(s.profileNameImageUri)
                 cachedReferenceNameUri = s.profileNameImageUri
+            }
+            if (feline && s.backgroundImageUri != cachedFelineBackgroundUri) {
+                if (felineBackgroundTexture != 0) GLES30.glDeleteTextures(1,
+                    intArrayOf(felineBackgroundTexture), 0)
+                felineBackgroundTexture = createFelineBackground(s.backgroundImageUri)
+                cachedFelineBackgroundUri = s.backgroundImageUri
             }
         }
         val dt = if (lastFrameNs == 0L) 1f / 30f
@@ -345,7 +377,7 @@ internal class EternoGpuRenderer(
             engine.update(levelsFlow.value, s, dt)
         }
         if (s.scene == StudioScene.AURA || s.scene == StudioScene.CRIMSON ||
-            s.scene == StudioScene.REFERENCE) {
+            s.scene == StudioScene.REFERENCE || feline) {
             // The PCM timeline is canonical; only use live FFT when it is unavailable.
             if (!offlineReady) {
                 val live = levelsFlow.value
@@ -360,7 +392,7 @@ internal class EternoGpuRenderer(
             RenderQuality.HIGH -> 1.0f
         }
         val auraTargets = s.scene == StudioScene.AURA ||
-            s.scene == StudioScene.CRIMSON || s.scene == StudioScene.REFERENCE
+            s.scene == StudioScene.CRIMSON || s.scene == StudioScene.REFERENCE || feline
         val targetProfile = if (auraTargets) "aura:${s.quality}:${requestedUs != null}" else "legacy"
         if (scale != lastScale || targetProfile != lastTargetProfile) {
             rebuildTargets(scale, auraTargets, requestedUs != null, s.quality)
@@ -391,12 +423,14 @@ internal class EternoGpuRenderer(
         for (key in s.composition.orderedVisualKeys()) {
             if (nativeViz && (key == "SPECTRUM" ||
                     key == "PARTICLES" || key == "TITLE")) continue
+            // Feline's ears/rain replace the generic spectrum bars and particles.
+            if (feline && (key == "SPECTRUM" || key == "PARTICLES")) continue
             when (key) {
                 "SPECTRUM" -> drawGeometry(s, renderSpectrum = true, renderParticles = false)
                 "PARTICLES" -> drawGeometry(s, renderSpectrum = false, renderParticles = true)
                 "TITLE" -> {
                     drawTitle(s)
-                    if ((s.scene == StudioScene.CRIMSON ||
+                    if ((s.scene == StudioScene.CRIMSON || feline ||
                         s.scene == StudioScene.REFERENCE) && s.showTimecode)
                         drawCrimsonTimecode(s)
                 }
@@ -470,7 +504,12 @@ internal class EternoGpuRenderer(
             uniform1i(compositeProgram, "uScene", 0)
             uniform1i(compositeProgram, "uBloom", 1)
             uniform1f(compositeProgram, "uBloomStrength", if (b != null) s.glowStrength * 0.9f else 0f)
-            uniform1f(compositeProgram, "uChromatic", s.chromaticStrength)
+            // Feline: RGB split bursts on each kick (phonk edit look).
+            val felineSplit = if (feline && engine.kickAgeMs >= 0f)
+                kotlin.math.exp(-engine.kickAgeMs * .006f) * engine.kickConfidence *
+                    s.crimson.sanitized().kickRippleLevel * .45f *
+                    beatFrame.intensity.coerceIn(0f, 1f) else 0f
+            uniform1f(compositeProgram, "uChromatic", s.chromaticStrength + felineSplit)
             uniform1f(compositeProgram, "uVignette", s.vignetteStrength)
             val cameraLayer = s.composition.layer(LayerId.CAMERA).at(mediaTimeMs)
             val cameraRoute = CompositionAudio.sample(cameraLayer, engine.bass, engine.beat,
@@ -487,8 +526,13 @@ internal class EternoGpuRenderer(
             // Never turn a continuous bass signal into global-time pseudo-shake.
             val kickValid = offlineReady && engine.kickAgeMs >= 0f
             val rawKick = if (kickValid) (engine.kickConfidence * s.beatSyncImpact).coerceIn(0f, 1f) else 0f
+            // Feline: camera kicks only where the section is really driving.
+            val sectionGate = if (feline) {
+                val x = ((beatFrame.intensity - .35f) / .45f).coerceIn(0f, 1f)
+                x * x * (3f - 2f * x)
+            } else 1f
             val kickImpulse = if (cameraLayer.audioRoute == AudioRoute.NONE) 0f else
-                (rawKick * cameraLayer.reactivity).coerceIn(0f, 1f)
+                (rawKick * cameraLayer.reactivity * sectionGate).coerceIn(0f, 1f)
             val camera = if (wholeScene && kickValid) {
                 KickCamera.evaluate(
                     ageMs = engine.kickAgeMs,
@@ -544,6 +588,10 @@ internal class EternoGpuRenderer(
             drawCrimson(s)
             return
         }
+        if (s.scene == StudioScene.FELINE || s.scene == StudioScene.PHONK_PULSE) {
+            drawFeline(s)
+            return
+        }
         if (s.scene == StudioScene.AURA) {
             drawAura(s)
             return
@@ -584,19 +632,12 @@ internal class EternoGpuRenderer(
             uniform1i(program, "uLogo", 2)
             uniform1f(program, "uShowLogo", 0f) // Title is a separate composition pass now.
             uniform1f(program, "uDetail", if (s.quality == RenderQuality.ECO) .60f else 1f)
-            val mode = when (s.templateId) {
-                "NEBULA_PULSE" -> 4
-                "NEON_GRID" -> 5
-                "LIQUID_AURA" -> 6
-                "KALEIDO_BLOOM" -> 7
-                "CINEMATIC_EQ" -> 8
-                else -> when (s.scene) {
-                    StudioScene.FLAME_REACTOR -> 0
-                    StudioScene.TIDAL_FLOW -> 1
-                    StudioScene.AURORA_DREAM -> 2
-                    StudioScene.PRISM_ORB -> 3
-                    else -> 0
-                }
+            val mode = when (s.scene) {
+                StudioScene.FLAME_REACTOR -> 0
+                StudioScene.TIDAL_FLOW -> 1
+                StudioScene.AURORA_DREAM -> 2
+                StudioScene.PRISM_ORB -> 3
+                else -> 0
             }
             uniform1i(program, "uMode", mode)
         }
@@ -676,6 +717,226 @@ internal class EternoGpuRenderer(
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
     }
 
+
+    /** Feline · Avee Style: one pass for ears, rain, smoke, identity and grade. */
+    /**
+     * Feline v2: four passes modelled on the Avee scene stack (see
+     * FelineAveeShader). Draws into whatever framebuffer was bound by the
+     * caller, so the renderer's own bloom/composite still runs afterwards.
+     */
+    private fun drawFeline(s: VisualizerSettings) {
+        if (felineProgram == 0) {
+            felineProgram = runCatching {
+                felineMaskProgram = link(FULLSCREEN_VS, FelineAveeShader.MASK)
+                phonkMaskProgram = link(FULLSCREEN_VS, FelineAveeShader.MASK_LIQUID)
+                felineComposeProgram = link(FULLSCREEN_VS, FelineAveeShader.COMPOSE)
+                felinePostProgram = link(FULLSCREEN_VS, FelineAveeShader.POST)
+                1
+            }.onFailure { Log.e("EternoFeline", "Feline shaders indisponíveis", it) }
+                .getOrDefault(-1)
+        }
+        val previousFbo = IntArray(1)
+        val viewport = IntArray(4)
+        GLES30.glGetIntegerv(GLES30.GL_FRAMEBUFFER_BINDING, previousFbo, 0)
+        GLES30.glGetIntegerv(GLES30.GL_VIEWPORT, viewport, 0)
+        val fullW = viewport[2].coerceAtLeast(2)
+        val fullH = viewport[3].coerceAtLeast(2)
+        if (felineProgram > 0 && (felineCompose?.w != fullW || felineCompose?.h != fullH)) {
+            listOf(felineMask, felineGlowA, felineGlowB, felineCompose).forEach { it?.destroy() }
+            felineMask = GpuTarget.create(max(2, fullW / 2), max(2, fullH / 2))
+            felineGlowA = GpuTarget.create(max(2, fullW / 4), max(2, fullH / 4))
+            felineGlowB = GpuTarget.create(max(2, fullW / 4), max(2, fullH / 4))
+            felineCompose = GpuTarget.create(fullW, fullH)
+        }
+        val mask = felineMask
+        val glowA = felineGlowA
+        val glowB = felineGlowB
+        val compose = felineCompose
+        if (felineProgram < 0 || mask == null || glowA == null || glowB == null || compose == null) {
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, previousFbo[0])
+            GLES30.glViewport(viewport[0], viewport[1], viewport[2], viewport[3])
+            GLES30.glClearColor(.004f, .001f, .003f, 1f)
+            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+            return
+        }
+        // ---- Audio inputs ----
+        if (auraSpectrumTexture == 0) auraSpectrumTexture = createAuraSpectrumTexture()
+        auraSpectrumBytes.clear()
+        for (i in 0 until 64) {
+            val v = spectrumFrame[i].takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
+            auraSpectrumBytes.put((v * 255f).toInt().toByte())
+        }
+        auraSpectrumBytes.flip()
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE3)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, auraSpectrumTexture)
+        GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, 64, 1,
+            GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, auraSpectrumBytes)
+        // Four stacked layers like Avee's providers: now, -35, -70, -110 ms.
+        val now = beatFrame.mediaTimeUs
+        var hasLow = false
+        for ((row, lagUs) in FELINE_LAYER_LAGS_US.withIndex()) {
+            val ok = beatSync.sampleLow((now - lagUs).coerceAtLeast(0L), felineLow)
+            if (row == 0) hasLow = ok
+            for (i in 0 until LOW_BINS) felineLowHist[row * LOW_BINS + i] = felineLow[i]
+        }
+        if (felineLowTexture == 0) {
+            val ids = IntArray(1)
+            GLES30.glGenTextures(1, ids, 0)
+            felineLowTexture = ids[0]
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, felineLowTexture)
+            GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
+            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R8, LOW_BINS, 4, 0,
+                GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, null)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+        }
+        felineLowBytes.clear()
+        for (v in felineLowHist) felineLowBytes.put((v.coerceIn(0f, 1f) * 255f).toInt().toByte())
+        felineLowBytes.flip()
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE7)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, felineLowTexture)
+        GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
+        GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, LOW_BINS, 4,
+            GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, felineLowBytes)
+
+        val background = s.composition.layer(LayerId.BACKGROUND).at(mediaTimeMs)
+        val spectrum = s.composition.layer(LayerId.SPECTRUM).at(mediaTimeMs)
+        val title = s.composition.layer(LayerId.TITLE).at(mediaTimeMs)
+        val audio = CompositionAudio.sample(spectrum, engine.bass, engine.beat,
+            beatFrame.snare, beatFrame.hat, beatFrame.drop)
+        val controls = s.crimson.sanitized()
+        val particles = s.composition.layer(LayerId.PARTICLES).at(mediaTimeMs)
+        val identityOn = s.centerTextEnabled && title.visible
+        val logoA = if (identityOn) crimsonLogoTexture else 0
+        val logoB = if (!identityOn) 0 else
+            if (referenceNameTexture != 0) referenceNameTexture else crimsonTitleTexture
+        val beat = (if (hasLow || beatFrame.beat > 0f) beatFrame.beat else engine.beat * .6f)
+            .coerceIn(0f, 1f)
+        val impact = controls.kickRippleLevel * s.beatSyncImpact
+        val scale = (s.radius / .39f * spectrum.scale).coerceIn(.3f, 2.5f)
+        val kickAge = if (engine.kickAgeMs >= 0f) engine.kickAgeMs * .001f else -1f
+        val time = engine.time * s.sceneSpeed
+        GLES30.glDisable(GLES30.GL_BLEND)
+
+        // ---- 1. Mask: stacked mirrored circular bars + disc ----
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, mask.fbo)
+        GLES30.glViewport(0, 0, mask.w, mask.h)
+        var p = if (s.scene == StudioScene.PHONK_PULSE) phonkMaskProgram else felineMaskProgram
+        GLES30.glUseProgram(p)
+        uniform1f(p, "uKick", audio.kick.coerceIn(0f, 1f))
+        uniform1f(p, "uKickAge", kickAge)
+        uniform1f(p, "uIntensity", beatFrame.intensity.coerceIn(0f, 1f))
+        uniform1i(p, "uLowHist", 7)
+        uniform1i(p, "uBands", 3)
+        uniform1f(p, "uHasLow", if (hasLow) 1f else 0f)
+        uniform2f(p, "uAspect", fullW.toFloat(), fullH.toFloat())
+        uniform2f(p, "uOffset", spectrum.x, spectrum.y)
+        uniform1f(p, "uScale", scale)
+        uniform1f(p, "uEarLevel", controls.ringLevel)
+        uniform1f(p, "uBeat", beat)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+
+        // ---- 2. Halo: Gaussian blur twice at quarter resolution ----
+        blurPass(mask.texture, glowA, 2f / glowA.w, 0f, 0)
+        blurPass(glowA.texture, glowB, 0f, 2f / glowB.h, 0)
+        blurPass(glowB.texture, glowA, 4f / glowA.w, 0f, 0)
+        blurPass(glowA.texture, glowB, 0f, 4f / glowB.h, 0)
+
+        // ---- 3. Compose ----
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, compose.fbo)
+        GLES30.glViewport(0, 0, compose.w, compose.h)
+        texture(0, mask.texture)
+        texture(1, glowB.texture)
+        texture(4, if (felineBackgroundTexture != 0) felineBackgroundTexture else auraSpectrumTexture)
+        texture(5, if (logoA != 0) logoA else auraSpectrumTexture)
+        texture(6, if (logoB != 0) logoB else auraSpectrumTexture)
+        val palette = s.artPalette()
+        p = felineComposeProgram
+        GLES30.glUseProgram(p)
+        uniform1i(p, "uMask", 0)
+        uniform1i(p, "uGlow", 1)
+        uniform1i(p, "uBg", 4)
+        uniform1i(p, "uLogoA", 5)
+        uniform1i(p, "uLogoB", 6)
+        uniform1f(p, "uHasBg", if (felineBackgroundTexture != 0) 1f else 0f)
+        uniform1f(p, "uHasLogoA", if (logoA != 0) 1f else 0f)
+        uniform1f(p, "uHasLogoB", if (logoB != 0) 1f else 0f)
+        uniform1f(p, "uLogoBIsText", if (logoB != 0 && referenceNameTexture == 0) 1f else 0f)
+        uniform2f(p, "uAspect", fullW.toFloat(), fullH.toFloat())
+        uniform2f(p, "uOffset", spectrum.x, spectrum.y)
+        uniform2f(p, "uMaskPixel", 1f / mask.w, 1f / mask.h)
+        uniform1f(p, "uScale", scale)
+        uniform1f(p, "uTime", time)
+        uniform1f(p, "uMediaSec", mediaTimeMs / 1000f)
+        uniform1f(p, "uLogoPeriod", s.logoPeriodSeconds)
+        uniform1f(p, "uBeat", beat)
+        uniform1f(p, "uIntensity", beatFrame.intensity.coerceIn(0f, 1f))
+        uniform1f(p, "uKick", audio.kick.coerceIn(0f, 1f))
+        uniform1f(p, "uKickAge", kickAge)
+        uniform1f(p, "uRainLevel",
+            if (s.particlesEnabled && particles.visible) controls.particleLevel *
+                particles.opacity else 0f)
+        uniform1f(p, "uSmokeLevel", controls.atmosphereLevel)
+        uniform1f(p, "uLogoScale", controls.logoScale * title.scale)
+        uniform1f(p, "uLogoScaleB", controls.secondLogoScale * title.scale)
+        uniform1f(p, "uImpact", impact)
+        uniform1f(p, "uMotion", controls.motionLevel)
+        uniform1f(p, "uLayerOpacity", background.opacity)
+        uniform1f(p, "uSpectrumOpacity", if (spectrum.visible) spectrum.opacity else 0f)
+        uniform3f(p, "uColor0", palette.top.red, palette.top.green, palette.top.blue)
+        uniform3f(p, "uColor1", palette.middle.red, palette.middle.green, palette.middle.blue)
+        uniform3f(p, "uColor2", palette.bottom.red, palette.bottom.green, palette.bottom.blue)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+
+        // ---- 4. Beat post (zoom, radial motion blur, shake, RGB split) ----
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, previousFbo[0])
+        GLES30.glViewport(viewport[0], viewport[1], viewport[2], viewport[3])
+        texture(0, compose.texture)
+        p = felinePostProgram
+        GLES30.glUseProgram(p)
+        uniform1i(p, "uScene", 0)
+        uniform2f(p, "uAspect", fullW.toFloat(), fullH.toFloat())
+        uniform1f(p, "uMediaSec", mediaTimeMs / 1000f)
+        uniform1f(p, "uBeat", beat)
+        uniform1f(p, "uKick", audio.kick.coerceIn(0f, 1f))
+        uniform1f(p, "uImpact", impact)
+        uniform1f(p, "uMotion", controls.motionLevel)
+        uniform1f(p, "uTime", time)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+    }
+
+    /** Background photo: bounded size, mipmapped so the shader can blur cheaply. */
+    private fun createFelineBackground(uriString: String): Int {
+        val context = appContext ?: return 0
+        if (!uriString.startsWith("content://")) return 0
+        return runCatching {
+            val uri = Uri.parse(uriString)
+            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            context.contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, options)
+            }
+            options.inJustDecodeBounds = false
+            options.inSampleSize = max(1, max(options.outWidth, options.outHeight) / 1280)
+            val bitmap = context.contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, options)
+            } ?: return@runCatching 0
+            val ids = IntArray(1)
+            GLES30.glGenTextures(1, ids, 0)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, ids[0])
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER,
+                GLES30.GL_LINEAR_MIPMAP_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+            GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, bitmap, 0)
+            GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
+            bitmap.recycle()
+            ids[0]
+        }.onFailure { Log.w("EternoFeline", "Imagem de fundo inacessível", it) }
+            .getOrDefault(0)
+    }
 
     /** Avee-inspired form, but Aura's deterministic PCM texture and kick clock. */
     private fun drawCrimson(s: VisualizerSettings) {
@@ -1031,6 +1292,8 @@ internal class EternoGpuRenderer(
             drawReferenceIdentity(s, layer, response.total)
             return
         }
+        // Feline draws both logos and their slash transition inside its shader.
+        if (s.scene == StudioScene.FELINE || s.scene == StudioScene.PHONK_PULSE) return
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
         GLES30.glUseProgram(titleProgram)
@@ -1804,6 +2067,8 @@ private class GpuTarget(val fbo: Int, val texture: Int, val w: Int, val h: Int) 
         }
     }
 }
+
+private val FELINE_LAYER_LAGS_US = longArrayOf(0L, 35_000L, 70_000L, 110_000L)
 
 private const val FULLSCREEN_VS = """#version 300 es
 precision highp float;

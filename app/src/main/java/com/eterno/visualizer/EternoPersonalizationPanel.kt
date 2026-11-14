@@ -42,11 +42,14 @@ internal fun EternoPersonalizationPanel(
     advanced: Boolean,
     onSettingsChange: (VisualizerSettings) -> Unit,
     onPickLogo: () -> Unit,
-    onImportViz: () -> Unit
+    onImportViz: () -> Unit,
+    onPickNameArt: () -> Unit = {},
+    onPickBackground: () -> Unit = {}
 ) {
     val isSource = settings.scene == StudioScene.REFERENCE
     val isCrimson = settings.scene == StudioScene.CRIMSON
     val isPremium = settings.templateId.isNotBlank()
+    val isFeline = settings.scene == StudioScene.FELINE || settings.scene == StudioScene.PHONK_PULSE
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Personalizar", color = PanelText, fontSize = 23.sp,
             fontWeight = FontWeight.SemiBold)
@@ -64,6 +67,20 @@ internal fun EternoPersonalizationPanel(
                 Text("Use o .viz original para carregar as duas artes e alterná-las. " +
                     "A importação é local; não modifica o arquivo original.",
                     color = PanelSecondary, fontSize = 11.sp)
+            }
+            if (isFeline) {
+                FelineImageRow("Logo 1", settings.centerLogoUri, onPickLogo) {
+                    onSettingsChange(settings.copy(centerLogoUri = ""))
+                }
+                FelineImageRow("Logo 2", settings.profileNameImageUri, onPickNameArt) {
+                    onSettingsChange(settings.copy(profileNameImageUri = ""))
+                }
+                Text("Os dois logos alternam com um corte diagonal. Sem o Logo 2, " +
+                    "o nome digitado abaixo entra no lugar. PNG com fundo transparente fica melhor.",
+                    color = PanelSecondary, fontSize = 11.sp)
+                FelineImageRow("Imagem de fundo", settings.backgroundImageUri, onPickBackground) {
+                    onSettingsChange(settings.copy(backgroundImageUri = ""))
+                }
             }
             if (isSource || isCrimson || isPremium) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -102,7 +119,7 @@ internal fun EternoPersonalizationPanel(
                     singleLine = true, modifier = Modifier.fillMaxWidth()
                 )
             }
-            if (isSource || isCrimson || isPremium) {
+            if (isSource || isCrimson || isPremium || isFeline) {
                 CompactLevel("Troca entre logo e nome",settings.logoPeriodSeconds,2f..20f,
                     "${settings.logoPeriodSeconds.roundToInt()} s") {
                     onSettingsChange(settings.copy(logoPeriodSeconds = it))
@@ -238,6 +255,35 @@ internal fun EternoPersonalizationPanel(
                 }
             }
         }
+        if(isFeline){
+            PersonalizationGroup("04","Elementos do visual",
+                "Orelhas, chuva, fumaça, logos, impacto e movimento",true){
+                val c=settings.crimson
+                CompactLevel("Orelhas (reação aos graves)",c.ringLevel,0f..1.6f) {
+                    onSettingsChange(settings.copy(crimson=c.copy(ringLevel=it).sanitized()))
+                }
+                CompactLevel("Chuva",c.particleLevel,0f..2f) {
+                    onSettingsChange(settings.copy(crimson=c.copy(particleLevel=it).sanitized()))
+                }
+                CompactLevel("Fumaça",c.atmosphereLevel,0f..2f) {
+                    onSettingsChange(settings.copy(crimson=c.copy(atmosphereLevel=it).sanitized()))
+                }
+                CompactLevel("Tamanho do Logo 1",c.logoScale,.4f..1.7f) {
+                    onSettingsChange(settings.copy(crimson=c.copy(logoScale=it).sanitized()))
+                }
+                CompactLevel("Tamanho do Logo 2 / nome",c.secondLogoScale,.4f..1.7f) {
+                    onSettingsChange(settings.copy(crimson=c.copy(secondLogoScale=it).sanitized()))
+                }
+                CompactLevel("Impacto no kick (shake, zoom, RGB)",c.kickRippleLevel,0f..2f) {
+                    onSettingsChange(settings.copy(crimson=c.copy(kickRippleLevel=it).sanitized()))
+                }
+                CompactLevel("Movimento aleatório",c.motionLevel,0f..2f) {
+                    onSettingsChange(settings.copy(crimson=c.copy(motionLevel=it).sanitized()))
+                }
+                Text("A cor vem do grupo Cores: escuro, médio e claro do degradê.",
+                    color=PanelSecondary,fontSize=11.sp)
+            }
+        }
         if(isSource || isCrimson){
             PersonalizationGroup("04","Elementos do visual",
                 "Controle os seis anéis, os fluxos e o ambiente separadamente",true){
@@ -334,4 +380,20 @@ private fun CompactToggle(label:String,checked:Boolean,change:(Boolean)->Unit){
 private fun HexSetting(label:String,value:String,onChange:(String)->Unit){
     OutlinedTextField(value=value,onValueChange={ onChange(it.take(9)) },
         label={Text(label)},singleLine=true,modifier=Modifier.fillMaxWidth())
+}
+
+@Composable
+private fun FelineImageRow(label: String, uri: String, onPick: () -> Unit, onRemove: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(label, color = PanelText, fontSize = 13.sp)
+            Text(if (uri.isBlank()) "Nenhuma imagem" else "Imagem escolhida",
+                color = if (uri.isBlank()) PanelSecondary else Color(0xFF7ED2B5), fontSize = 11.sp)
+        }
+        OutlinedButton(onClick = onPick) {
+            Text(if (uri.isBlank()) "Escolher" else "Trocar", fontSize = 12.sp)
+        }
+        if (uri.isNotBlank()) TextButton(onClick = onRemove) { Text("Remover", fontSize = 12.sp) }
+    }
 }

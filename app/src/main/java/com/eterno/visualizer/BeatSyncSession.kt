@@ -35,13 +35,32 @@ internal class BeatSyncBridge {
     fun trackDurationSeconds(): Float =
         (timeline.get()?.durationUs ?: 0L)
             .coerceAtLeast(0L).toDouble().div(1_000_000.0).toFloat()
+    /** Avee ears spectrum; false when the cached analysis predates it. */
+    fun sampleLow(timeUs: Long, out: FloatArray): Boolean =
+        timeline.get()?.sampleLow(timeUs, out) ?: run { java.util.Arrays.fill(out, 0f); false }
     fun sampleSpectrum(timeUs: Long, out: FloatArray) {
         val current = timeline.get()
         if (current != null) current.sampleSpectrum(timeUs, out)
         else java.util.Arrays.fill(out, 0f)
     }
+    /**
+     * Player positions arrive every ~25 ms with jitter of a few ms either way.
+     * Using each raw reading makes the visuals stutter around the beat, so the
+     * clock is slewed: small errors are corrected gradually, while seeks,
+     * pauses and speed changes snap immediately. Main-thread only writer.
+     */
     fun publishPlayback(positionMs: Long, playing: Boolean, speed: Float) {
-        anchor.set(PlaybackAnchor(positionMs.coerceAtLeast(0L) * 1000L, System.nanoTime(), speed.coerceIn(.1f, 4f), playing))
+        val now = System.nanoTime()
+        val measuredUs = positionMs.coerceAtLeast(0L) * 1000L
+        val rate = speed.coerceIn(.1f, 4f)
+        val previous = anchor.get()
+        val next = if (playing && previous.playing && previous.speed == rate) {
+            val predictedUs = previous.posUs + ((now - previous.sampledAtNs) / 1000.0 * rate).toLong()
+            val errorUs = measuredUs - predictedUs
+            if (kotlin.math.abs(errorUs) > 120_000L) measuredUs
+            else predictedUs + errorUs / 6
+        } else measuredUs
+        anchor.set(PlaybackAnchor(next, now, rate, playing))
     }
     /** Exact-time renderer/export entry point: no wall-clock and no player reads. */
     fun sampleAt(positionUs: Long, sensitivity: Float, offsetMs: Int,
@@ -57,7 +76,7 @@ internal class BeatSyncBridge {
         val current = timeline.get() ?: return false
         val p = anchor.get()
         val deltaNs = if (p.playing)
-            (System.nanoTime() - p.sampledAtNs).coerceIn(0L, 70_000_000L) else 0L
+            (System.nanoTime() - p.sampledAtNs).coerceIn(0L, 120_000_000L) else 0L
         val positionUs = p.posUs + (deltaNs / 1000.0 * p.speed).toLong()
         out.mediaTimeUs = MusicTimebase.adjustedUs(positionUs, offsetMs)
         current.sample(out.mediaTimeUs, sensitivity, out, strictness)

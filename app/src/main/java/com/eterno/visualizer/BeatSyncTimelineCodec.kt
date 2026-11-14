@@ -9,7 +9,7 @@ import java.io.DataOutputStream
  */
 internal object BeatSyncTimelineCodec {
     private const val MAGIC=0x45545232 // ETR2
-    private const val VERSION=2
+    private const val VERSION=4 // v4: + Avee ears low spectrum and continuous beat
     private const val MAX_FRAMES=300_000
     private const val MAX_EVENTS=150_000
 
@@ -30,6 +30,9 @@ internal object BeatSyncTimelineCodec {
         writeLongs(out,t.rhythm.beatGridUs)
         writeLongs(out,t.rhythm.dropTimesUs)
         out.writeFloat(t.rhythm.bpm)
+        writeFloats(out,t.intensity)
+        out.writeInt(t.lowSpectrum.size); out.write(t.lowSpectrum)
+        writeFloats(out,t.beat)
     }
 
     fun read(input:DataInputStream):BeatSyncTimeline {
@@ -53,11 +56,18 @@ internal object BeatSyncTimelineCodec {
         val drops=readLongs(input,MAX_EVENTS)
         val bpm=input.readFloat()
         require(bpm.isFinite() && bpm>=0f && bpm<=250f)
+        val intensity=readFloats(input,MAX_FRAMES)
+        require(intensity.isEmpty() || intensity.size==times.size)
+        val lowSize=input.readInt()
+        require(lowSize==0 || lowSize==times.size*LOW_BINS)
+        val low=ByteArray(lowSize).also { input.readFully(it) }
+        val beat=readFloats(input,MAX_FRAMES)
+        require(beat.isEmpty() || beat.size==times.size)
         require(bass.size==times.size)
         require(strengths.size==kick.size)
         require(input.read()==-1){"Cache contém dados adicionais"}
         return BeatSyncTimeline(times,bass,kick,strengths,rate,duration,spectrum,
-            BeatSyncRhythm(snares,hats,grid,drops,bpm))
+            BeatSyncRhythm(snares,hats,grid,drops,bpm),intensity,low,beat)
     }
 
     private fun writeLongs(out:DataOutputStream,a:LongArray) {

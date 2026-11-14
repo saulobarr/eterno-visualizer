@@ -51,13 +51,24 @@ class FelineTemplateContractTest {
         assertTrue(restored.composition.effects.isEmpty())
     }
 
-    @Test fun shaderDeclaresEveryUniformTheRendererSets() {
-        val names = listOf("uBands", "uBg", "uLogoA", "uLogoB", "uHasBg", "uHasLogoA",
-            "uHasLogoB", "uAspect", "uOffset", "uScale", "uTime", "uMediaSec", "uLogoPeriod",
-            "uBass", "uKick", "uKickAge", "uEarLevel", "uRainLevel", "uSmokeLevel",
-            "uLogoScale", "uLogoScaleB", "uImpact", "uMotion", "uIntensity", "uLow", "uHasLow", "uBeat", "uLogoBIsText", "uLayerOpacity", "uSpectrumOpacity", "uColor0", "uColor1", "uColor2")
-        for (name in names) assertTrue(name, Regex("uniform \\w+ $name;")
-            .containsMatchIn(FelineAveeShader.FRAGMENT))
-        assertTrue(FelineAveeShader.FRAGMENT.startsWith("#version 300 es"))
+    @Test fun everyPassDeclaresTheUniformsTheRendererSets() {
+        val passes = mapOf(
+            "MASK" to (FelineAveeShader.MASK to listOf("uLowHist", "uBands", "uHasLow", "uAspect",
+                "uOffset", "uScale", "uEarLevel", "uBeat")),
+            "COMPOSE" to (FelineAveeShader.COMPOSE to listOf("uMask", "uGlow", "uBg", "uLogoA",
+                "uLogoB", "uHasBg", "uHasLogoA", "uHasLogoB", "uLogoBIsText", "uAspect", "uOffset",
+                "uMaskPixel", "uScale", "uTime", "uMediaSec", "uLogoPeriod", "uBeat", "uIntensity",
+                "uKick", "uKickAge", "uRainLevel", "uSmokeLevel", "uLogoScale", "uLogoScaleB",
+                "uImpact", "uMotion", "uLayerOpacity", "uSpectrumOpacity", "uColor0", "uColor1",
+                "uColor2")),
+            "POST" to (FelineAveeShader.POST to listOf("uScene", "uAspect", "uMediaSec", "uBeat",
+                "uKick", "uImpact", "uMotion", "uTime")))
+        for ((pass, pair) in passes) {
+            val (source, names) = pair
+            assertTrue(pass, source.startsWith("#version 300 es"))
+            assertTrue("$pass has the integer hash", source.contains("uint hashU"))
+            for (name in names) assertTrue("$pass:$name", Regex("uniform \\w+ $name;")
+                .containsMatchIn(source))
+        }
     }
 }

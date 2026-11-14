@@ -170,10 +170,18 @@ internal class EternoGpuRenderer(
     private var auraProgram = 0
     private var crimsonProgram = 0
     private var felineProgram = 0
+    private var felineMaskProgram = 0
+    private var felineComposeProgram = 0
+    private var felinePostProgram = 0
+    private var felineMask: GpuTarget? = null
+    private var felineGlowA: GpuTarget? = null
+    private var felineGlowB: GpuTarget? = null
+    private var felineCompose: GpuTarget? = null
     private var felineLowTexture = 0
     private val felineLow = FloatArray(LOW_BINS)
+    private val felineLowHist = FloatArray(LOW_BINS * 4)
     private val felineLowBytes: java.nio.ByteBuffer =
-        java.nio.ByteBuffer.allocateDirect(LOW_BINS).order(java.nio.ByteOrder.nativeOrder())
+        java.nio.ByteBuffer.allocateDirect(LOW_BINS * 4).order(java.nio.ByteOrder.nativeOrder())
     private var felineBackgroundTexture = 0
     private var cachedFelineBackgroundUri = ""
     private var referenceProgram = 0
@@ -246,6 +254,11 @@ internal class EternoGpuRenderer(
         crimsonProgram = 0
         felineProgram = 0
         felineLowTexture = 0
+        // GL objects died with the old context; just forget them.
+        felineMask = null
+        felineGlowA = null
+        felineGlowB = null
+        felineCompose = null
         felineBackgroundTexture = 0
         cachedFelineBackgroundUri = ""
         referenceProgram = 0
@@ -705,17 +718,46 @@ internal class EternoGpuRenderer(
 
 
     /** Feline · Avee Style: one pass for ears, rain, smoke, identity and grade. */
+    /**
+     * Feline v2: four passes modelled on the Avee scene stack (see
+     * FelineAveeShader). Draws into whatever framebuffer was bound by the
+     * caller, so the renderer's own bloom/composite still runs afterwards.
+     */
     private fun drawFeline(s: VisualizerSettings) {
         if (felineProgram == 0) {
-            felineProgram = runCatching { link(FULLSCREEN_VS, FelineAveeShader.FRAGMENT) }
-                .onFailure { Log.e("EternoFeline", "Feline shader indisponível", it) }
+            felineProgram = runCatching {
+                felineMaskProgram = link(FULLSCREEN_VS, FelineAveeShader.MASK)
+                felineComposeProgram = link(FULLSCREEN_VS, FelineAveeShader.COMPOSE)
+                felinePostProgram = link(FULLSCREEN_VS, FelineAveeShader.POST)
+                1
+            }.onFailure { Log.e("EternoFeline", "Feline shaders indisponíveis", it) }
                 .getOrDefault(-1)
         }
-        if (felineProgram < 0) {
+        val previousFbo = IntArray(1)
+        val viewport = IntArray(4)
+        GLES30.glGetIntegerv(GLES30.GL_FRAMEBUFFER_BINDING, previousFbo, 0)
+        GLES30.glGetIntegerv(GLES30.GL_VIEWPORT, viewport, 0)
+        val fullW = viewport[2].coerceAtLeast(2)
+        val fullH = viewport[3].coerceAtLeast(2)
+        if (felineProgram > 0 && (felineCompose?.w != fullW || felineCompose?.h != fullH)) {
+            listOf(felineMask, felineGlowA, felineGlowB, felineCompose).forEach { it?.destroy() }
+            felineMask = GpuTarget.create(max(2, fullW / 2), max(2, fullH / 2))
+            felineGlowA = GpuTarget.create(max(2, fullW / 4), max(2, fullH / 4))
+            felineGlowB = GpuTarget.create(max(2, fullW / 4), max(2, fullH / 4))
+            felineCompose = GpuTarget.create(fullW, fullH)
+        }
+        val mask = felineMask
+        val glowA = felineGlowA
+        val glowB = felineGlowB
+        val compose = felineCompose
+        if (felineProgram < 0 || mask == null || glowA == null || glowB == null || compose == null) {
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, previousFbo[0])
+            GLES30.glViewport(viewport[0], viewport[1], viewport[2], viewport[3])
             GLES30.glClearColor(.004f, .001f, .003f, 1f)
             GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
             return
         }
+        // ---- Audio inputs ----
         if (auraSpectrumTexture == 0) auraSpectrumTexture = createAuraSpectrumTexture()
         auraSpectrumBytes.clear()
         for (i in 0 until 64) {
@@ -727,6 +769,36 @@ internal class EternoGpuRenderer(
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, auraSpectrumTexture)
         GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, 64, 1,
             GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, auraSpectrumBytes)
+        // Four stacked layers like Avee's providers: now, -35, -70, -110 ms.
+        val now = beatFrame.mediaTimeUs
+        var hasLow = false
+        for ((row, lagUs) in FELINE_LAYER_LAGS_US.withIndex()) {
+            val ok = beatSync.sampleLow((now - lagUs).coerceAtLeast(0L), felineLow)
+            if (row == 0) hasLow = ok
+            for (i in 0 until LOW_BINS) felineLowHist[row * LOW_BINS + i] = felineLow[i]
+        }
+        if (felineLowTexture == 0) {
+            val ids = IntArray(1)
+            GLES30.glGenTextures(1, ids, 0)
+            felineLowTexture = ids[0]
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, felineLowTexture)
+            GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
+            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R8, LOW_BINS, 4, 0,
+                GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, null)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+        }
+        felineLowBytes.clear()
+        for (v in felineLowHist) felineLowBytes.put((v.coerceIn(0f, 1f) * 255f).toInt().toByte())
+        felineLowBytes.flip()
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE7)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, felineLowTexture)
+        GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
+        GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, LOW_BINS, 4,
+            GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, felineLowBytes)
+
         val background = s.composition.layer(LayerId.BACKGROUND).at(mediaTimeMs)
         val spectrum = s.composition.layer(LayerId.SPECTRUM).at(mediaTimeMs)
         val title = s.composition.layer(LayerId.TITLE).at(mediaTimeMs)
@@ -735,77 +807,98 @@ internal class EternoGpuRenderer(
         val controls = s.crimson.sanitized()
         val particles = s.composition.layer(LayerId.PARTICLES).at(mediaTimeMs)
         val identityOn = s.centerTextEnabled && title.visible
-        // Logo 1 = chosen image; Logo 2 = name art image, or the editable name.
         val logoA = if (identityOn) crimsonLogoTexture else 0
         val logoB = if (!identityOn) 0 else
             if (referenceNameTexture != 0) referenceNameTexture else crimsonTitleTexture
-        // Avee ears: the 48-bin low spectrum of this exact media time.
-        val hasLow = beatSync.sampleLow(beatFrame.mediaTimeUs, felineLow)
-        if (felineLowTexture == 0) {
-            val ids = IntArray(1)
-            GLES30.glGenTextures(1, ids, 0)
-            felineLowTexture = ids[0]
-            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, felineLowTexture)
-            GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
-            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R8, LOW_BINS, 1, 0,
-                GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, null)
-            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
-            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
-            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
-            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
-        }
-        felineLowBytes.clear()
-        for (i in 0 until LOW_BINS) felineLowBytes.put((felineLow[i].coerceIn(0f, 1f) * 255f).toInt().toByte())
-        felineLowBytes.flip()
-        GLES30.glActiveTexture(GLES30.GL_TEXTURE7)
-        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, felineLowTexture)
-        GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
-        GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, LOW_BINS, 1,
-            GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, felineLowBytes)
+        val beat = (if (hasLow || beatFrame.beat > 0f) beatFrame.beat else engine.beat * .6f)
+            .coerceIn(0f, 1f)
+        val impact = controls.kickRippleLevel * s.beatSyncImpact
+        val scale = (s.radius / .39f * spectrum.scale).coerceIn(.3f, 2.5f)
+        val kickAge = if (engine.kickAgeMs >= 0f) engine.kickAgeMs * .001f else -1f
+        val time = engine.time * s.sceneSpeed
+        GLES30.glDisable(GLES30.GL_BLEND)
+
+        // ---- 1. Mask: stacked mirrored circular bars + disc ----
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, mask.fbo)
+        GLES30.glViewport(0, 0, mask.w, mask.h)
+        var p = felineMaskProgram
+        GLES30.glUseProgram(p)
+        uniform1i(p, "uLowHist", 7)
+        uniform1i(p, "uBands", 3)
+        uniform1f(p, "uHasLow", if (hasLow) 1f else 0f)
+        uniform2f(p, "uAspect", fullW.toFloat(), fullH.toFloat())
+        uniform2f(p, "uOffset", spectrum.x, spectrum.y)
+        uniform1f(p, "uScale", scale)
+        uniform1f(p, "uEarLevel", controls.ringLevel)
+        uniform1f(p, "uBeat", beat)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+
+        // ---- 2. Halo: Gaussian blur twice at quarter resolution ----
+        blurPass(mask.texture, glowA, 2f / glowA.w, 0f, 0)
+        blurPass(glowA.texture, glowB, 0f, 2f / glowB.h, 0)
+        blurPass(glowB.texture, glowA, 4f / glowA.w, 0f, 0)
+        blurPass(glowA.texture, glowB, 0f, 4f / glowB.h, 0)
+
+        // ---- 3. Compose ----
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, compose.fbo)
+        GLES30.glViewport(0, 0, compose.w, compose.h)
+        texture(0, mask.texture)
+        texture(1, glowB.texture)
         texture(4, if (felineBackgroundTexture != 0) felineBackgroundTexture else auraSpectrumTexture)
         texture(5, if (logoA != 0) logoA else auraSpectrumTexture)
         texture(6, if (logoB != 0) logoB else auraSpectrumTexture)
         val palette = s.artPalette()
-        val p = felineProgram
+        p = felineComposeProgram
         GLES30.glUseProgram(p)
-        uniform1i(p, "uBands", 3)
+        uniform1i(p, "uMask", 0)
+        uniform1i(p, "uGlow", 1)
         uniform1i(p, "uBg", 4)
         uniform1i(p, "uLogoA", 5)
         uniform1i(p, "uLogoB", 6)
-        uniform1i(p, "uLow", 7)
-        uniform1f(p, "uHasLow", if (hasLow) 1f else 0f)
-        uniform1f(p, "uBeat", beatFrame.beat.coerceIn(0f, 1f))
-        uniform1f(p, "uLogoBIsText", if (logoB != 0 && referenceNameTexture == 0) 1f else 0f)
         uniform1f(p, "uHasBg", if (felineBackgroundTexture != 0) 1f else 0f)
         uniform1f(p, "uHasLogoA", if (logoA != 0) 1f else 0f)
         uniform1f(p, "uHasLogoB", if (logoB != 0) 1f else 0f)
-        uniform2f(p, "uAspect", width.toFloat(), height.toFloat())
+        uniform1f(p, "uLogoBIsText", if (logoB != 0 && referenceNameTexture == 0) 1f else 0f)
+        uniform2f(p, "uAspect", fullW.toFloat(), fullH.toFloat())
         uniform2f(p, "uOffset", spectrum.x, spectrum.y)
-        uniform1f(p, "uScale", (s.radius / .39f * spectrum.scale).coerceIn(.3f, 2.5f))
-        uniform1f(p, "uTime", engine.time * s.sceneSpeed)
+        uniform2f(p, "uMaskPixel", 1f / mask.w, 1f / mask.h)
+        uniform1f(p, "uScale", scale)
+        uniform1f(p, "uTime", time)
         uniform1f(p, "uMediaSec", mediaTimeMs / 1000f)
         uniform1f(p, "uLogoPeriod", s.logoPeriodSeconds)
-        uniform1f(p, "uBass", (audio.bass * s.bassStrength).coerceIn(0f, 1f))
+        uniform1f(p, "uBeat", beat)
+        uniform1f(p, "uIntensity", beatFrame.intensity.coerceIn(0f, 1f))
         uniform1f(p, "uKick", audio.kick.coerceIn(0f, 1f))
-        uniform1f(p, "uKickAge",
-            if (engine.kickAgeMs >= 0f) engine.kickAgeMs * .001f else -1f)
-        uniform1f(p, "uEarLevel", controls.ringLevel)
+        uniform1f(p, "uKickAge", kickAge)
         uniform1f(p, "uRainLevel",
             if (s.particlesEnabled && particles.visible) controls.particleLevel *
                 particles.opacity else 0f)
         uniform1f(p, "uSmokeLevel", controls.atmosphereLevel)
         uniform1f(p, "uLogoScale", controls.logoScale * title.scale)
         uniform1f(p, "uLogoScaleB", controls.secondLogoScale * title.scale)
-        uniform1f(p, "uImpact", controls.kickRippleLevel * s.beatSyncImpact)
+        uniform1f(p, "uImpact", impact)
         uniform1f(p, "uMotion", controls.motionLevel)
-        // Section intensity from the analyzer (eases out after a drop).
-        // Without an analyzed timeline it is 0 and the shader falls back to live energy.
-        uniform1f(p, "uIntensity", beatFrame.intensity.coerceIn(0f, 1f))
         uniform1f(p, "uLayerOpacity", background.opacity)
         uniform1f(p, "uSpectrumOpacity", if (spectrum.visible) spectrum.opacity else 0f)
         uniform3f(p, "uColor0", palette.top.red, palette.top.green, palette.top.blue)
         uniform3f(p, "uColor1", palette.middle.red, palette.middle.green, palette.middle.blue)
         uniform3f(p, "uColor2", palette.bottom.red, palette.bottom.green, palette.bottom.blue)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+
+        // ---- 4. Beat post (zoom, radial motion blur, shake, RGB split) ----
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, previousFbo[0])
+        GLES30.glViewport(viewport[0], viewport[1], viewport[2], viewport[3])
+        texture(0, compose.texture)
+        p = felinePostProgram
+        GLES30.glUseProgram(p)
+        uniform1i(p, "uScene", 0)
+        uniform2f(p, "uAspect", fullW.toFloat(), fullH.toFloat())
+        uniform1f(p, "uMediaSec", mediaTimeMs / 1000f)
+        uniform1f(p, "uBeat", beat)
+        uniform1f(p, "uKick", audio.kick.coerceIn(0f, 1f))
+        uniform1f(p, "uImpact", impact)
+        uniform1f(p, "uMotion", controls.motionLevel)
+        uniform1f(p, "uTime", time)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
     }
 
@@ -1969,6 +2062,8 @@ private class GpuTarget(val fbo: Int, val texture: Int, val w: Int, val h: Int) 
         }
     }
 }
+
+private val FELINE_LAYER_LAGS_US = longArrayOf(0L, 35_000L, 70_000L, 110_000L)
 
 private const val FULLSCREEN_VS = """#version 300 es
 precision highp float;

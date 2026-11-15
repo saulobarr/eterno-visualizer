@@ -365,6 +365,27 @@ fun EternoApp() {
         }
     }
 
+    // Goal d: an interruption (call, lock, app switch) must not lose the last
+    // second of edits waiting in the 900 ms debounce. Save at once on ON_STOP,
+    // before Android may kill the process in the background.
+    val latestSave = rememberUpdatedState(newValue = {
+        val id = activeProjectId
+        // Same scope as the debounced autosave: only an open project.
+        if (id != null) StudioProjectLibrary.save(context, id, settings, selectedMusicUri,
+            musicName.takeIf { selectedMusicUri != null })
+    })
+    DisposableEffect(context) {
+        val lifecycle = (context as? androidx.activity.ComponentActivity)?.lifecycle
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+                runCatching { latestSave.value() }
+                    .onFailure { android.util.Log.w("EternoSave", "salvar ao sair falhou", it) }
+            }
+        }
+        lifecycle?.addObserver(observer)
+        onDispose { lifecycle?.removeObserver(observer) }
+    }
+
     // Preserva o modo imersivo validado na versão anterior.
     DisposableEffect(currentScreen) {
         val activity = context as? android.app.Activity

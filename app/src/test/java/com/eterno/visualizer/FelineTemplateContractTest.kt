@@ -69,7 +69,7 @@ class FelineTemplateContractTest {
                 "uImpact", "uMotion", "uLayerOpacity", "uSpectrumOpacity", "uColor0", "uColor1",
                 "uColor2")),
             "POST" to (FelineAveeShader.POST to listOf("uScene", "uAspect", "uMediaSec", "uBeat",
-                "uKick", "uImpact", "uMotion", "uTime")))
+                "uKick", "uKickAge", "uImpact", "uMotion", "uTime")))
         for ((pass, pair) in passes) {
             val (source, names) = pair
             assertTrue(pass, source.startsWith("#version 300 es"))

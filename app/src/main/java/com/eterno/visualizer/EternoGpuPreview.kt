@@ -128,6 +128,8 @@ internal fun EternoGpuPreview(
                     .background(Color(0xCC0C1420), RoundedCornerShape(8.dp)).padding(9.dp)
             ) {
                 Text("Prévia · ${stats.fps} FPS", color = EternoColors.Success, fontSize = 10.sp)
+                Text("Quadro p50/p95: ${stats.frameP50Ms}/${stats.frameP95Ms} ms · travadas ${stats.janks} · heap ${stats.heapMb} MB",
+                    color = EternoColors.Success, fontSize = 10.sp)
                 Text("CPU draw p50/p95/p99: ${stats.cpuP50Ms}/${stats.cpuP95Ms}/${stats.cpuP99Ms} ms",
                     color = Color.White, fontSize = 9.sp)
                 Text("Bloom: ${if (stats.bloom) "ON" else "OFF"}", color = Color.White, fontSize = 9.sp)
@@ -151,7 +153,12 @@ internal data class EternoRenderStats(
     val cpuP99Ms: String = "–",
     val bloom: Boolean = false,
     val geometryDrops: Long = 0L,
-    val postEffectFailures: Long = 0L
+    val postEffectFailures: Long = 0L,
+    /** Real time between frames (includes GPU and vsync), Fase 0.5 baseline. */
+    val frameP50Ms: String = "–",
+    val frameP95Ms: String = "–",
+    val janks: Int = 0,
+    val heapMb: Int = 0
 )
 
 internal class EternoGpuRenderer(
@@ -1967,7 +1974,10 @@ internal class EternoGpuRenderer(
         }
     }
 
+    private val frameMeter = FrameIntervalMeter()
+
     private fun updateStats(start: Long, end: Long, bloom: Boolean) {
+        frameMeter.onFrame(start)
         val ms = (end - start) / 1_000_000f
         drawTimes[drawCount % drawTimes.size] = ms
         drawCount++
@@ -1992,8 +2002,19 @@ internal class EternoGpuRenderer(
                     Log.i("EternoGPU", "Prévia lenta ($fps FPS): modo leve nível $autoLiteLevel")
                 }
             }
+            val pacing = frameMeter.summary(previewTargetFps)
+            frameMeter.reset()
+            val runtime = Runtime.getRuntime()
+            val heapMb = ((runtime.totalMemory() - runtime.freeMemory()) / (1024 * 1024)).toInt()
+            if (pacing != null && fixedMediaTimeUs == null) Log.i("EternoPerf",
+                "fps=$fps frame_p50=${pacing.p50Ms} frame_p95=${pacing.p95Ms} max=${pacing.maxMs} " +
+                    "janks=${pacing.janks}/${pacing.frames} cpu_p95=$p95 heap=${heapMb}MB")
             stats.value = EternoRenderStats(
                 fps = (frameCounter * 1_000_000_000L / elapsed).toInt(),
+                frameP50Ms = pacing?.let { "%.1f".format(java.util.Locale.US, it.p50Ms) } ?: "–",
+                frameP95Ms = pacing?.let { "%.1f".format(java.util.Locale.US, it.p95Ms) } ?: "–",
+                janks = pacing?.janks ?: 0,
+                heapMb = heapMb,
                 cpuP50Ms = "%.1f".format(java.util.Locale.US, p50),
                 cpuP95Ms = "%.1f".format(java.util.Locale.US, p95),
                 cpuP99Ms = "%.1f".format(java.util.Locale.US, p99),

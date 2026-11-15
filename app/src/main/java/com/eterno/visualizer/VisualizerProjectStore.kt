@@ -162,6 +162,7 @@ internal object VisualizerProjectStore {
             put("centerLogoUri", s.centerLogoUri)
             put("profileNameImageUri", s.profileNameImageUri)
             put("backgroundImageUri", s.backgroundImageUri)
+            put("backgroundMirrored", s.backgroundMirrored)
             put("referenceScenePath", s.referenceScenePath)
             put("referenceSceneEditsPath", s.referenceSceneEditsPath)
             put("nativeVizPreviewEnabled", s.nativeVizPreviewEnabled)
@@ -305,6 +306,7 @@ internal object VisualizerProjectStore {
                         it.startsWith("file://") } ?: "",
                 backgroundImageUri = json.optString("backgroundImageUri", "").take(1024)
                     .takeIf { it.isEmpty() || it.startsWith("content://") } ?: "",
+                backgroundMirrored = json.optBoolean("backgroundMirrored", false),
                 referenceScenePath = json.optString("referenceScenePath", "").take(1024)
                     .takeIf { it.isEmpty() ||
                         it.contains("/avee_scene_archives/") && it.endsWith("/scene.json") }

@@ -1019,6 +1019,17 @@ internal fun VisualizerEditor(
                                 backgroundPicker.launch(arrayOf("image/png", "image/jpeg", "image/webp"))
                             }
                         )
+                        if (settings.backgroundImageUri.isNotBlank()) {
+                            StudioLabel("FORMATO DO FUNDO")
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                StudioTab("Imagem inteira", !settings.backgroundMirrored) {
+                                    onSettingsChange(settings.copy(backgroundMirrored = false))
+                                }
+                                StudioTab("Espelhada", settings.backgroundMirrored) {
+                                    onSettingsChange(settings.copy(backgroundMirrored = true))
+                                }
+                            }
+                        }
                         if (importMessage.isNotEmpty()) {
                             Text(importMessage, fontSize = 12.sp,
                                 color = if (importMessage.startsWith("Importação não"))

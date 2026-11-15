@@ -80,7 +80,7 @@ uniform float uKickAge;
 uniform float uIntensity;
 uniform float uMediaSec;
 
-const float PI = 3.14159265359;
+""" + COMMON + """
 float layerRaw(float u, float layer) {
     return texture(uLowHist, vec2(clamp(u, 0.0, 1.0), (layer + 0.5) / 4.0)).r;
 }
@@ -94,13 +94,21 @@ float layerAt(float u, float layer) {
     }
     return s / w;
 }
-float hash1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
-float vnoise(vec2 x) {
-    vec2 i = floor(x), f = fract(x);
-    f = f * f * (3.0 - 2.0 * f);
-    float a = hash1(i.x + i.y * 57.0), b = hash1(i.x + 1.0 + i.y * 57.0);
-    float c = hash1(i.x + (i.y + 1.0) * 57.0), d = hash1(i.x + 1.0 + (i.y + 1.0) * 57.0);
-    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+// Soft ceiling: the bars grow freely up to ~55% of their room, then ease into a
+// stop inside a mostly round limit, never past the frame edge.
+float capTop(float R, float top, vec2 dir, vec2 c, float aspect) {
+    vec2 room = vec2(dir.x >= 0.0 ? aspect - c.x : aspect + c.x,
+                     dir.y >= 0.0 ? 1.0 - c.y : 1.0 + c.y);
+    vec2 ad = max(abs(dir), vec2(1e-4));
+    float edge = min(room.x / ad.x, room.y / ad.y);
+    float round_ = min(aspect, 1.0) * 0.92;
+    float limit = min(edge * 0.88, mix(round_, edge * 0.88, 0.35));
+    float cap = max(limit - R, 0.02);
+    float ext = top - R;
+    float knee = 0.55 * cap;
+    if (ext <= knee) return top;
+    float span = cap - knee;
+    return R + knee + span * (1.0 - exp(-(ext - knee) / span));
 }
 float kickStrength() {
     return uKickAge >= 0.0 ? clamp(uKick * exp(uKickAge / 0.125), 0.0, 1.0) : 0.0;
@@ -140,10 +148,11 @@ void main() {
         float ear = env * earShape * (0.45 + 1.1 * v);
         // The rest of the bars (lower half) wander with the beat, never frozen.
         float low = smoothstep(1.2, 2.2, phi);
-        float wander = low * uBeat * (vnoise(vec2(phi * 2.6 + fi * 1.7, t * 1.8 + fi)) - 0.40) * 0.35;
+        float wander = low * uBeat * (noise(vec2(phi * 2.6 + fi * 1.7, t * 1.8 + fi)) - 0.40) * 0.35;
         float h = max(v + wander * (0.4 + v), 0.0);
         // heightScale 0.85 of the path radius per unit, + 0.003 minimum
         float top = R * (1.0 + 0.012 + 2.1 * uEarLevel * h + 1.7 * uEarLevel * ear);
+        top = capTop(R, top, p / max(r, 1e-4), vec2(uOffset.x * aspect, uOffset.y), aspect);
         tops[i] = top;
         body = max(body, smoothstep(top + aa, top - aa, r));
     }

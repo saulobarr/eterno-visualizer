@@ -1034,7 +1034,7 @@ internal fun VisualizerEditor(
                         ) { onSettingsChange(settings.copy(gpuPreviewEnabled = it)) }
                         StudioSwitch(
                             "Mostrar diagnóstico",
-                            "FPS e tempo de desenho CPU p95 (não mede tempo da GPU).",
+                            "FPS, intervalo real entre quadros (p50/p95), travadas, memória e tempo de CPU.",
                             settings.showPerformanceHud
                         ) { onSettingsChange(settings.copy(showPerformanceHud = it)) }
                         Hint("BeatSync sincroniza barras, graves, kicks e câmera offline no GPU. No modo Canvas, algumas respostas ainda são aproximadas. Para exportar MP4, toque no ícone ↥ no topo do Studio.")

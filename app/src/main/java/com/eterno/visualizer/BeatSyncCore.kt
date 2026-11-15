@@ -4,6 +4,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.ln
+import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -14,8 +15,12 @@ import kotlin.math.sqrt
 /**
  * Audio analysis code without Android dependencies. The timebase is MEDIA TIME, in microseconds.
  * v3: mono PCM, 2048-point FFT, 512-sample hop, four onset bands.
- *  - kick strength is weighted by absolute loudness, so a small bump in a calm
- *    passage no longer counts as a strong kick;
+ * v5 (Analisador 3.0): kicks are picked by [KickPicker] — a floor against hiss,
+ *    a real level rise, sustained bass notes without a punch transient are not
+ *    kicks, and strength follows the hit's actual level so identical hits get
+ *    identical strengths.
+ *  - kick strength follows the hit's level against the track's loud kicks, so a
+ *    small bump in a calm passage no longer counts as a strong kick;
  *  - a per-frame section INTENSITY (fast attack, slow release) lets visuals
  *    calm down gradually after a drop instead of stopping abruptly;
  *  - the 64-band spectrum is in decibels against track-wide levels, with an
@@ -79,13 +84,14 @@ internal data class BeatSyncTimeline(
         while (index >= 0 && inspected < 5) {
             val ageUs = mediaTimeUs - kickTimesUs[index]
             if (ageUs > 600_000L) break
-            // Strictness filters weak candidates; sensitivity remains an intuitive macro.
-            val threshold = (.50f + strictness.coerceIn(0f, 1f) * .27f -
-                (sensitivity.coerceIn(.5f, 2f) - 1f) * .24f).coerceIn(.30f, .90f)
+            // Strictness sets a soft floor; above it a kick reacts in proportion to
+            // its strength (a hit ~9 dB softer still moves the picture about 60%).
             val strength = kickStrengths[index]
-            if (strength >= threshold) {
+            val weight = BeatSyncLevels.kickWeight(strength, sensitivity, strictness)
+            if (weight > 0f) {
                 val elapsedMs = ageUs / 1000f
-                val envelope = strength * exp((-elapsedMs / 125f).toDouble()).toFloat()
+                val envelope = BeatSyncLevels.kickLift(strength) * weight *
+                    exp((-elapsedMs / 125f).toDouble()).toFloat()
                 if (envelope > out.kick) {
                     out.kick = envelope.coerceIn(0f, 1f)
                     out.kickAgeMs = elapsedMs
@@ -206,6 +212,7 @@ internal class BeatSyncAnalyzer(private val sampleRate: Int, private val initial
     private val lowFrames = ArrayList<FloatArray>()
     private val lowTimes = ArrayList<Long>()
     private val punchDb = ArrayList<Float>()
+    private val midDb = ArrayList<Float>()
     private var previousLow = -95f
     private var previousPunch = -95f
     private var previousClick = -95f
@@ -254,6 +261,7 @@ internal class BeatSyncAnalyzer(private val sampleRate: Int, private val initial
         times.add(initialTimeUs + centerSample * 1_000_000L / sampleRate)
         bassDb.add(low)
         punchDb.add(punch)
+        midDb.add(snareBand)
         scores.add(novelty)
         snareNovelty.add(((snareBand-previousSnare).coerceAtLeast(0f)/7f).coerceAtMost(3f))
         hatNovelty.add(((hatBand-previousHat).coerceAtLeast(0f)/7f).coerceAtMost(3f))
@@ -376,53 +384,10 @@ internal class BeatSyncAnalyzer(private val sampleRate: Int, private val initial
         }
         // Absolute loudness of the low end (kick + bass body), 0..1 per track.
         val loudness = BeatSyncLevels.loudness(bassDb, punchDb)
-        val prefix = DoubleArray(n + 1)
-        for (i in 0 until n) prefix[i + 1] = prefix[i] + scores[i]
-        val kickTimes = ArrayList<Long>()
-        val strengths = ArrayList<Float>()
-        var lastAccepted = Long.MIN_VALUE / 2
-        val localFrames = max(3, sampleRate / hop / 2)
-        for (i in 2 until n - 2) {
-            val score = scores[i]
-            if (score < .23f) continue
-            if (score < scores[i - 1] || score <= scores[i + 1] || score < scores[i - 2] || score < scores[i + 2]) continue
-            val low = max(0, i - localFrames)
-            val high = min(n, i + localFrames + 1)
-            val neighborhood = ((prefix[high] - prefix[low] - score) / max(1, high - low - 1)).toFloat()
-            val threshold = max(.23f, neighborhood * 1.9f + .14f)
-            if (score <= threshold) continue
-            val moment = timestamps[i].coerceAtLeast(0L)
-            // A decaying kick may create a late novelty peak. Compare against
-            // recent past only, never against future energy of a legitimate attack.
-            if (moment - lastAccepted in 85_000L..450_000L) {
-                var earlierPeak = bassDb[i]
-                for (j in max(0, i - localFrames)..max(0, i - 3)) {
-                    earlierPeak = max(earlierPeak, bassDb[j])
-                }
-                if (bassDb[i] < earlierPeak - 14f && score < .75f) continue
-            }
-            // Relative onset confidence, then weighted by how loud the moment
-            // really is: quiet passages produce weak kicks, drops strong ones.
-            val relative = ((score - threshold) / .72f + .48f).coerceIn(.20f, 1f)
-            val loudWeight = .35f + .65f * BeatSyncLevels.smooth01(loudness[i] / .75f)
-            val confidence = (relative * loudWeight).coerceIn(.0f, 1f)
-            if (confidence < .20f) continue
-            // A kick tail can produce a second, weak peak shortly after the hit.
-            // Preserve genuinely strong rapid double-kicks, reject weak echoes.
-            if (moment - lastAccepted < 170_000L && confidence < .80f &&
-                strengths.isNotEmpty() && strengths.last() >= .80f) continue
-            if (moment - lastAccepted < 85_000L) {
-                if (strengths.isNotEmpty() && confidence > strengths.last()) {
-                    kickTimes[kickTimes.lastIndex] = moment
-                    strengths[strengths.lastIndex] = confidence
-                    lastAccepted = moment
-                }
-                continue
-            }
-            kickTimes.add(moment)
-            strengths.add(confidence)
-            lastAccepted = moment
-        }
+        val picked = KickPicker.pick(timestamps, scores, bassDb, punchDb, midDb,
+            sampleRate.toFloat() / hop)
+        val kickTimes = picked.timesUs.toList()
+        val strengths = picked.strengths.toList()
         val hopSeconds = hop.toFloat() / sampleRate
         val spectrogram = BeatSyncLevels.spectrogram(bandAmplitudes, hopSeconds)
         val intensity = BeatSyncLevels.intensity(timestamps, loudness,
@@ -488,6 +453,19 @@ internal class BeatSyncFft(private val n: Int) {
 
 /** Track-relative levels shared by the analyzer; pure functions, unit tested. */
 internal object BeatSyncLevels {
+    /** Soft floor for kicks: 0 below, 1 above, smooth ±0.06 around it. Default floor 0.31. */
+    fun kickFloor(sensitivity: Float, strictness: Float): Float =
+        (.10f + strictness.coerceIn(0f, 1f) * .30f -
+            (sensitivity.coerceIn(.5f, 2f) - 1f) * .20f).coerceIn(.05f, .60f)
+
+    fun kickWeight(strength: Float, sensitivity: Float, strictness: Float): Float {
+        val floor = kickFloor(sensitivity, strictness)
+        return smooth01((strength - (floor - .06f)) / .12f)
+    }
+
+    /** Perceptual lift: a half-strength kick shows at ~60%, a full one at 100%. */
+    fun kickLift(strength: Float): Float = strength.coerceIn(0f, 1f).pow(.75f)
+
     fun smooth01(x: Float): Float {
         val t = x.coerceIn(0f, 1f)
         return t * t * (3f - 2f * t)
@@ -654,3 +632,115 @@ internal object BeatSyncLevels {
 internal const val LOW_BINS = 48
 internal const val LOW_FROM_HZ = 52.5f
 internal const val LOW_TO_HZ = 500f
+
+/**
+ * Analisador 3.0 kick picker. Pure function of the per-frame features so it can be
+ * tested on synthetic material. Rules, in order:
+ *  1. adaptive novelty peak (local neighbourhood threshold, as before);
+ *  2. absolute floor: the hit must reach [ABS_FLOOR_DB] (hiss and room noise don't);
+ *  3. real rise: the low end must jump at least [MIN_RISE_DB] over the 25-60 ms before;
+ *  4. a sustained low note (mean level 80-260 ms later within [SUSTAIN_DB]) with no punch
+ *     transient (120-300 Hz far below 30-120 Hz) is a bass/808 note, not a kick; a
+ *     punchless onset also needs a clear attack, novelty >= [NO_PUNCH_MIN_SCORE]
+ *     (slow swells and two bass notes beating don't have one);
+ *     an 808 kick keeps its punch transient and still counts once;
+ *  5. a snare or clap (120-300 Hz body above the sub and a noisy 600-2500 Hz burst
+ *     within [SNARE_MID_DB] of the hit) is not a kick;
+ *  6. strength = the hit's peak level against the track's loud kicks (90th percentile),
+ *     [DB_PER_UNIT] dB per unit, so a hit ~9 dB softer reads about half as strong.
+ */
+internal object KickPicker {
+    const val ABS_FLOOR_DB = -60f
+    const val MIN_RISE_DB = 3f
+    const val SUSTAIN_DB = 4f
+    const val NO_PUNCH_DB = -12f
+    const val NO_PUNCH_MIN_SCORE = .45f
+    const val SNARE_PUNCH_DB = 3f
+    const val SNARE_MID_DB = -32f
+    const val DB_PER_UNIT = 18f
+    const val MIN_STRENGTH = .06f
+
+    class Result(val timesUs: LongArray, val strengths: FloatArray, val bassNotesUs: LongArray)
+
+    fun pick(times: LongArray, scores: List<Float>, lowDb: List<Float>, punchDb: List<Float>,
+             midDb: List<Float>, framesPerSecond: Float): Result {
+        val n = times.size
+        val combined = FloatArray(n) { i ->
+            (10.0 * log10(10.0.pow(lowDb[i] / 10.0) + 10.0.pow(punchDb[i] / 10.0) + 1e-12)).toFloat()
+        }
+        val prefix = DoubleArray(n + 1)
+        for (i in 0 until n) prefix[i + 1] = prefix[i] + scores[i]
+        val localFrames = max(3, (framesPerSecond / 2f).toInt())
+        val f80 = max(1, (.08f * framesPerSecond).roundToInt())
+        val f260 = max(f80, (.26f * framesPerSecond).roundToInt())
+        val candTimes = ArrayList<Long>()
+        val candPeaks = ArrayList<Float>()
+        val bassNotes = ArrayList<Long>()
+        var lastAccepted = Long.MIN_VALUE / 2
+        for (i in 2 until n - 2) {
+            val score = scores[i]
+            if (score < .23f) continue
+            if (score < scores[i - 1] || score <= scores[i + 1] || score < scores[i - 2] || score < scores[i + 2]) continue
+            val low = max(0, i - localFrames)
+            val high = min(n, i + localFrames + 1)
+            val neighborhood = ((prefix[high] - prefix[low] - score) / max(1, high - low - 1)).toFloat()
+            if (score <= max(.23f, neighborhood * 1.9f + .14f)) continue
+            var peak = -200f
+            for (k in max(0, i - 1)..min(n - 1, i + 3)) peak = max(peak, combined[k])
+            if (peak < ABS_FLOOR_DB) continue
+            var before = 0.0
+            var count = 0
+            for (k in max(0, i - 5)..max(0, i - 2)) { before += 10.0.pow(combined[k] / 10.0); count++ }
+            val rise = peak - (10.0 * log10(before / max(1, count) + 1e-12)).toFloat()
+            if (rise < MIN_RISE_DB) continue
+            // Mean power, not the minimum: beating between two bass notes dips for a
+            // few milliseconds and must not look like a kick that died away.
+            var tail = 0.0
+            var tailCount = 0
+            for (k in min(n - 1, i + f80)..min(n - 1, i + f260)) { tail += 10.0.pow(combined[k] / 10.0); tailCount++ }
+            val after = (10.0 * log10(tail / max(1, tailCount) + 1e-12)).toFloat()
+            var punchPeak = -200f
+            var lowPeak = -200f
+            for (k in i..min(n - 1, i + 2)) punchPeak = max(punchPeak, punchDb[k])
+            for (k in i..min(n - 1, i + 3)) lowPeak = max(lowPeak, lowDb[k])
+            var midPeak = -200f
+            for (k in i..min(n - 1, i + 2)) midPeak = max(midPeak, midDb[k])
+            val moment = times[i].coerceAtLeast(0L)
+            // Snare/clap: body above the sub and a noisy mid burst. Not a kick.
+            if (punchPeak - lowPeak > SNARE_PUNCH_DB && midPeak - peak > SNARE_MID_DB) continue
+            if (punchPeak - lowPeak < NO_PUNCH_DB && (peak - after < SUSTAIN_DB || score < NO_PUNCH_MIN_SCORE)) {
+                bassNotes.add(moment)
+                continue
+            }
+            // A decaying kick may leave a weaker second peak: drop it, keep strong doubles.
+            if (candPeaks.isNotEmpty() && moment - lastAccepted < 170_000L) {
+                val previous = candPeaks.last()
+                if (moment - lastAccepted < 85_000L) {
+                    if (peak > previous) {
+                        candTimes[candTimes.lastIndex] = moment
+                        candPeaks[candPeaks.lastIndex] = peak
+                        lastAccepted = moment
+                    }
+                    continue
+                }
+                if (peak < previous - 6f) continue
+            }
+            candTimes.add(moment)
+            candPeaks.add(peak)
+            lastAccepted = moment
+        }
+        val reference = if (candPeaks.isEmpty()) 0f else
+            candPeaks.sorted()[((candPeaks.size - 1) * .9f).roundToInt()]
+        val keptTimes = ArrayList<Long>()
+        val keptStrengths = ArrayList<Float>()
+        for (k in candTimes.indices) {
+            val strength = (1f + (candPeaks[k] - reference) / DB_PER_UNIT).coerceAtMost(1f)
+            if (strength < MIN_STRENGTH) continue
+            keptTimes.add(candTimes[k])
+            keptStrengths.add(strength)
+        }
+        return Result(LongArray(keptTimes.size) { keptTimes[it] },
+            FloatArray(keptStrengths.size) { keptStrengths[it] },
+            LongArray(bassNotes.size) { bassNotes[it] })
+    }
+}

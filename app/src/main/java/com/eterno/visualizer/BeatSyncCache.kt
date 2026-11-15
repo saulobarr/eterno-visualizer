@@ -46,7 +46,7 @@ internal object BeatSyncCache {
 
     private fun cacheFile(context:Context,key:String):File? {
         if(key.length!=64 || !key.all { it in '0'..'9' || it in 'a'..'f' })return null
-        return File(File(context.cacheDir,"beatsync-v4"),"$key.bin")
+        return File(File(context.cacheDir,"beatsync-v5"),"$key.bin")
     }
 
     fun load(context:Context,key:String):BeatSyncTimeline? {
@@ -64,8 +64,8 @@ internal object BeatSyncCache {
 
     fun save(context:Context,key:String,timeline:BeatSyncTimeline) {
         val file=cacheFile(context,key) ?: return
-        // Analysis from the v2 analyzer is obsolete; free its space.
-        for (old in listOf("beatsync-v2","beatsync-v3"))
+        // Analysis from older analyzers is obsolete (v5 = Analisador 3.0); free its space.
+        for (old in listOf("beatsync-v2","beatsync-v3","beatsync-v4"))
             runCatching { File(context.cacheDir,old).deleteRecursively() }
         runCatching {
             file.parentFile?.mkdirs()

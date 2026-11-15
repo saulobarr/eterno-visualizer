@@ -261,6 +261,7 @@ uniform vec3 uColor1;
 uniform vec3 uColor2;
 uniform sampler2D uAtmos;
 uniform float uHasAtmos;
+uniform float uFlash;   // 526: already comfort-limited by the app
 uniform float uBgMirror;
 """ + COMMON + ATMOS_FN + """
 float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
@@ -394,6 +395,8 @@ void main() {
     col += mix(uColor1, uColor0, 0.5) * sheenLight * 0.45 * so;
     col = mix(col, rimColor, clamp(rim * (0.95 + 0.3 * beat), 0.0, 1.0));
     col += rimColor * rimGlow * (0.6 + 0.6 * beat);
+    // Flash on the beat: towards the light colour, never past the comfort cap.
+    col = mix(col, mix(uColor0, vec3(1.0), 0.5), clamp(uFlash, 0.0, 0.45));
     frag = vec4(col * uLayerOpacity, 1.0);
 }
 """

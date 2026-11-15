@@ -132,6 +132,8 @@ internal fun EternoGpuPreview(
                     color = EternoColors.Success, fontSize = 10.sp)
                 Text("CPU draw p50/p95/p99: ${stats.cpuP50Ms}/${stats.cpuP95Ms}/${stats.cpuP99Ms} ms",
                     color = Color.White, fontSize = 9.sp)
+                val cost = EffectCostMeter.result
+                if (cost.isNotEmpty()) Text("Custo por efeito: $cost", color = Color(0xFFFFD48A), fontSize = 9.sp)
                 Text("Bloom: ${if (stats.bloom) "ON" else "OFF"}", color = Color.White, fontSize = 9.sp)
                 if (stats.geometryDrops > 0L) {
                     Text(stringResource(R.string.studio_geometry_drops, stats.geometryDrops),
@@ -868,6 +870,7 @@ internal class EternoGpuRenderer(
         val time = engine.time * s.sceneSpeed
         GLES30.glDisable(GLES30.GL_BLEND)
 
+        EffectCostMeter.beginFrame()
         // ---- 1. Mask: stacked mirrored circular bars + disc ----
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, mask.fbo)
         GLES30.glViewport(0, 0, mask.w, mask.h)
@@ -887,6 +890,7 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uMediaSec", now / 1_000_000f)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
 
+        EffectCostMeter.endPass(0)
         // ---- 2. Halo: Gaussian blur twice at quarter resolution ----
         // Light preview: one wider pass pair on a smaller buffer gives the same
         // halo radius in screen space at roughly a quarter of the cost.
@@ -909,6 +913,7 @@ internal class EternoGpuRenderer(
             blurPass(wideA.texture, wideB!!, 0f, 2f / wideB.h, 0)
         }
 
+        EffectCostMeter.endPass(1)
         // ---- 2b. Atmosphere: background + fog at quarter resolution ----
         // They are low-frequency noise; drawing them at 1/16 of the pixels is
         // visually the same and removes most of COMPOSE's per-pixel noise work.
@@ -929,6 +934,7 @@ internal class EternoGpuRenderer(
             GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         }
 
+        EffectCostMeter.endPass(2)
         // ---- 3. Compose ----
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, compose.fbo)
         GLES30.glViewport(0, 0, compose.w, compose.h)
@@ -987,6 +993,7 @@ internal class EternoGpuRenderer(
         uniform3f(p, "uColor2", palette.bottom.red, palette.bottom.green, palette.bottom.blue)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
 
+        EffectCostMeter.endPass(3)
         // ---- 4. Beat post (zoom, radial motion blur, shake, RGB split) ----
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, previousFbo[0])
         GLES30.glViewport(viewport[0], viewport[1], viewport[2], viewport[3])
@@ -1007,6 +1014,8 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uMotion", controls.motionLevel)
         uniform1f(p, "uTime", time)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        EffectCostMeter.endPass(4)
+        EffectCostMeter.endFrame()
     }
 
     /** Background photo: bounded size, mipmapped so the shader can blur cheaply. */

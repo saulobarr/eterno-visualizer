@@ -32,6 +32,11 @@ internal class BeatSyncBridge {
     private val bus = AtomicReference<MusicEventBus?>(null)
     private val flash = AtomicReference<FlashPlan?>(null)
     private val impact = AtomicReference<FlashPlan?>(null)
+    /** Item 534: alive kick bursts at [timeUs] for the spark shader. */
+    fun sparkBursts(timeUs: Long, age: FloatArray, strength: FloatArray, seed: FloatArray): Int {
+        val current = timeline.get() ?: return 0
+        return SparkBursts.collect(current.kickTimesUs, current.kickStrengths, timeUs, age, strength, seed)
+    }
     /** Item 528: 1 while an impact frame is on screen. */
     fun impactAt(timeUs: Long): Float {
         val plan = impact.get() ?: run {

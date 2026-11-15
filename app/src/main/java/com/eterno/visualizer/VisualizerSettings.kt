@@ -26,6 +26,9 @@ data class VisualizerSettings(
     val beatFlash: Float = 0f,
     // Item 528: inverted high-contrast frame on the hardest kicks (off by default).
     val impactFrames: Boolean = false,
+    // Item 534: GPU spark bursts on kicks (off by default).
+    val sparkEmitter: SparkEmitter = SparkEmitter.OFF,
+    val sparkDensity: Float = 1f,
     val scene: StudioScene = StudioScene.CLASSIC,
     val zoomStrength: Float = 0.30f,
     val chromaticStrength: Float = 0f,

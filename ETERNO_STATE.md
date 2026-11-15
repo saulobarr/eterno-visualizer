@@ -27,7 +27,8 @@
   - pausado: 29 FPS · quadro p50/p95 33,7/35,0 ms · 0 travadas · heap 25 MB · CPU p50/p95/p99 5,2/8,1/10,5 ms;
   - tocando: 27 FPS · quadro p50/p95 33,5/59,7 ms · 2 travadas · heap 27 MB · CPU 5,0/11,2/13,6 ms.
   - Phonk Pulse, música real (crimson_echo slowed), Equilibrado: 29 FPS · 33,7/50,0 ms · 1 travada · CPU 5,7/11,6 ms; no pico do drop 22 FPS · 34,2/69,4 ms · 8 travadas · CPU p50 10,4 / p95 17,1 ms · heap 36 MB. O Phonk no drop é o caso mais pesado medido até agora.
-  - Leitura: no Feline a CPU usa ~1/6 do orçamento; o p95 de 59,7 ms são quadros que perderam a vez (2 intervalos). Falta o print em Máximo (60 FPS).
+  - Feline em Máximo, música real (Slide Magnifical slowed): quase sempre 59 FPS · 16,9/21–24 ms · 0–1 travada · CPU p50 ~6 ms. Em trechos intensos, 48–50 FPS com 9 travadas (p95 38–46 ms). Com a forma grande cobrindo a tela (0:58), quadro p50 19,9 ms com CPU 6,7 ms: aí o gargalo é a GPU (área preenchida + bloom), não a CPU.
+  - Leitura: no Feline a CPU usa ~1/6 do orçamento; o p95 de 59,7 ms são quadros que perderam a vez (2 intervalos). Máximo medido (abaixo).
 - [ ] 0.6 Faixas de teste escolhidas pelo fundador.
 
 ## Fase 1 — blocos

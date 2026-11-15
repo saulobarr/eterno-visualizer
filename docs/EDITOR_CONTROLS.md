@@ -35,3 +35,14 @@ Controle na tela → campo salvo no projeto → onde o renderer usa → template
 1. **Duas câmeras no Feline:** a câmera POST (preset + pilha) e a KickCamera do passe final (`shakeStrength`), mais um RGB split extra no passe final. Antes, desligar o "Tranco" na pilha não parava a segunda câmera. **Corrigido (0.8.4):** a segunda câmera e o split extra também obedecem preset e pilha.
 2. **Controles sem efeito no Feline:** Movimento das ondas, Espessura, Zoom nos impactos e Resposta aos graves. → Na reorganização das abas, aparecem só nos templates que os usam.
 3. **"Impacto no kick" × "Impacto do kick":** dois multiplicadores do mesmo `impact`. → Renomear para "Pulso no kick" (geral) e manter o outro só no Avançado.
+
+## Organização nova (0.8.5, abas Visual / Ritmo / Efeitos / Conteúdo)
+
+| Aba | Simples | Só no Avançado |
+|---|---|---|
+| Visual | paletas, "uma cor" / gradiente (cor central), tamanho, brilho, movimento das ondas (fora do Feline) | primeira/última cor do gradiente, espessura (fora do Feline), velocidade, movimento aleatório (Feline), elementos Crimson/Reference |
+| Ritmo | Feline: bars (reação aos graves) + pulso no kick; outros: resposta aos graves | força do kick detectado, zoom no kick (fora do Feline) |
+| Efeitos | partículas, preset de câmera, chuva, fumaça | faíscas, flash no beat, quadro de impacto, movimento da câmera, vinheta, flash da câmera, pilha de efeitos |
+| Conteúdo | nome/logo, contador, nome da música, logo 1, imagem de fundo | logo 2, tamanhos dos logos, formato do fundo, troca logo/nome, transições |
+
+Renomeados: "Impacto no kick" → **Pulso no kick**; "Impacto do kick" → **Força do kick detectado**; "Orelhas" → **Bars**; "Luminosidade" → **Brilho**; "Zoom nos impactos" → **Zoom no kick**; "Flash" (avançado) → **Flash da câmera**.

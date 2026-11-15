@@ -308,7 +308,7 @@ internal fun VisualizerEditor(
                     DropdownMenu(expanded = showDisplayMenu,
                         onDismissRequest = { showDisplayMenu = false }) {
                         DropdownMenuItem(
-                            text = { Text(if (advancedMode) "Modo essencial" else "Modo avançado") },
+                            text = { Text(if (advancedMode) "Modo Simples" else "Modo Avançado") },
                             onClick = {
                                 advancedMode = !advancedMode
                                 editorPreferences.edit().putBoolean("advanced",advancedMode).apply()
@@ -1062,6 +1062,10 @@ internal fun VisualizerEditor(
                             onUndo = { history.undo(settings)?.let { historyTick++; onSettingsChange(it) } },
                             onRedo = { history.redo(settings)?.let { historyTick++; onSettingsChange(it) } },
                             onStyles = { showStyles = true },
+                            onAdvancedChange = { adv ->
+                                advancedMode = adv
+                                editorPreferences.edit().putBoolean("advanced", adv).apply()
+                            },
                             onPickLogo = {
                                 crimsonLogoPicker.launch(arrayOf(
                                     "image/png", "image/jpeg", "image/webp"

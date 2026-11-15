@@ -56,18 +56,41 @@ internal fun EternoPersonalizationPanel(
     canRedo: Boolean = false,
     onUndo: () -> Unit = {},
     onRedo: () -> Unit = {},
-    onStyles: () -> Unit = {}
+    onStyles: () -> Unit = {},
+    onAdvancedChange: ((Boolean) -> Unit)? = null
 ) {
-    var tab by rememberSaveable { mutableIntStateOf(PanelTab.COLORS.ordinal) }
+    var tab by rememberSaveable { mutableIntStateOf(PanelTab.VISUAL.ordinal) }
     val isSource = settings.scene == StudioScene.REFERENCE
     val isCrimson = settings.scene == StudioScene.CRIMSON
     val isPremium = settings.templateId.isNotBlank()
     val isFeline = settings.scene == StudioScene.FELINE || settings.scene == StudioScene.PHONK_PULSE
+    val c = settings.crimson
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PanelTopBar(tab, onTab = { tab = it }, canUndo = canUndo, canRedo = canRedo,
             onUndo = onUndo, onRedo = onRedo, onStyles = onStyles)
+        if (onAdvancedChange != null) {
+            // Simple and Advanced are two views of the same saved settings.
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                listOf(false to "Simples", true to "Avançado").forEach { (adv, label) ->
+                    val on = advanced == adv
+                    Surface(shape = RoundedCornerShape(10.dp),
+                        color = if (on) PanelAccent else PanelBg,
+                        border = BorderStroke(1.dp, if (on) PanelAccent else PanelEdge),
+                        modifier = Modifier.clickable { onAdvancedChange(adv) }) {
+                        Text(label, color = if (on) EternoColors.OnAccent else PanelText,
+                            fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp))
+                    }
+                }
+            }
+        }
+        if (!advanced) {
+            Text("Modo Simples: o essencial para um vídeo bom. O resto está no Avançado; nada se perde ao trocar.",
+                color = PanelSecondary, fontSize = 11.sp)
+        }
         when (PanelTab.values()[tab]) {
-            PanelTab.COLORS -> {
+            // VISUAL: base look and geometry, no camera effects.
+            PanelTab.VISUAL -> {
                 PersonalizationGroup("01","Cores","Uma identidade aplicada a toda a composição",true) {
                     val active=settings.artPalette()
                     Box(Modifier.fillMaxWidth().height(12.dp).background(
@@ -152,7 +175,7 @@ internal fun EternoPersonalizationPanel(
                             }
                         }
                     }else{
-                        if(settings.colorMode==StudioColorMode.GRADIENT){
+                        if(settings.colorMode==StudioColorMode.GRADIENT && advanced){
                             HexSetting("Primeira cor",settings.customColorTop) {
                                 onSettingsChange(settings.copy(customColorTop=it))
                             }
@@ -161,7 +184,7 @@ internal fun EternoPersonalizationPanel(
                                    else "Cor central",settings.customColorMiddle) {
                             onSettingsChange(settings.copy(customColorMiddle=it))
                         }
-                        if(settings.colorMode==StudioColorMode.GRADIENT){
+                        if(settings.colorMode==StudioColorMode.GRADIENT && advanced){
                             HexSetting("Última cor",settings.customColorBottom) {
                                 onSettingsChange(settings.copy(customColorBottom=it))
                             }
@@ -170,124 +193,40 @@ internal fun EternoPersonalizationPanel(
                             fontSize=11.sp,color=PanelSecondary)
                     }
                 }
-            }
-            PanelTab.TEXTS -> {
-                PersonalizationGroup("01", "Textos", "Nome, contador e nome da música", true) {
-                    CompactToggle("Mostrar nome ou logo", settings.centerTextEnabled) {
-                        val project = settings.composition
-                        onSettingsChange(settings.copy(centerTextEnabled = it,
-                            composition = project.withLayer(project.layer(LayerId.TITLE).copy(visible = it))))
-                    }
-                    if (settings.centerTextEnabled) {
-                        OutlinedTextField(
-                            value = settings.centerText,
-                            onValueChange = {
-                                onSettingsChange(settings.copy(centerText = it.take(24),
-                                    profileNameImageUri = if (it != settings.centerText) "" else
-                                        settings.profileNameImageUri))
-                            },
-                            label = { Text("Nome artístico / texto") },
-                            singleLine = true, modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                    if (isSource || isCrimson || isPremium || isFeline) {
-                        CompactToggle("Contador de tempo",settings.showTimecode) {
-                            onSettingsChange(settings.copy(showTimecode = it))
-                        }
-                        if (settings.showTimecode) {
-                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                TimerStyle.values().forEach { style ->
-                                    FilterChip(selected = settings.timerStyle == style,
-                                        onClick = { onSettingsChange(settings.copy(timerStyle = style)) },
-                                        label = { Text(style.label, fontSize = 11.sp) })
-                                }
-                            }
-                        }
-                    }
-                    CompactToggle("Nome da música na tela", settings.songCardEnabled) { on ->
-                        val fromFile = musicName.substringBeforeLast('.').trim()
-                        onSettingsChange(if (on && settings.songTitle.isBlank() && settings.songArtist.isBlank())
-                            settings.copy(songCardEnabled = true, songTitle = fromFile.take(40))
-                        else settings.copy(songCardEnabled = on))
-                    }
-                    if (settings.songCardEnabled) {
-                        OutlinedTextField(value = settings.songTitle,
-                            onValueChange = { onSettingsChange(settings.copy(songTitle = it.take(40))) },
-                            label = { Text("Música") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = settings.songArtist,
-                            onValueChange = { onSettingsChange(settings.copy(songArtist = it.take(40))) },
-                            label = { Text("Artista") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            SongCardMode.values().forEach { mode ->
-                                FilterChip(selected = settings.songCardMode == mode,
-                                    onClick = { onSettingsChange(settings.copy(songCardMode = mode)) },
-                                    label = { Text(mode.label, fontSize = 11.sp) })
-                            }
-                        }
-                        Text("Aparece no topo com uma entrada suave e some sozinho. " +
-                            "No final, volta para fechar o vídeo se você escolher \"Entrada e final\".",
-                            color = PanelSecondary, fontSize = 11.sp)
-                    }
-                }
-            }
-            PanelTab.MOTION -> {
-                PersonalizationGroup("01","Forma e movimento",
-                    "Tamanho, intensidade e fluxo",false) {
+                PersonalizationGroup("02","Forma",
+                    "Tamanho, brilho e fluxo",false) {
                     if(settings.scene != StudioScene.CLASSIC){
                         CompactLevel("Tamanho da composição",settings.radius,.22f..70f/100f,
                             "${(settings.radius/.39f*100f).roundToInt()}%") {
                             onSettingsChange(settings.copy(radius=it))
                         }
                     }
-                    CompactLevel("Luminosidade",settings.glowStrength,0f..1f, default = DefaultSettings.glowStrength) {
+                    CompactLevel("Brilho",settings.glowStrength,0f..1f, default = DefaultSettings.glowStrength) {
                         onSettingsChange(settings.copy(glowStrength=it))
                     }
-                    CompactLevel("Movimento das ondas",settings.fluidStrength,0f..1.5f, default = DefaultSettings.fluidStrength) {
-                        onSettingsChange(settings.copy(fluidStrength=it))
+                    // Only in templates whose renderer uses them (docs/EDITOR_CONTROLS.md).
+                    if(!isFeline){
+                        CompactLevel("Movimento das ondas",settings.fluidStrength,0f..1.5f, default = DefaultSettings.fluidStrength) {
+                            onSettingsChange(settings.copy(fluidStrength=it))
+                        }
                     }
                     if(advanced){
-                        CompactLevel("Espessura",settings.thickness,.15f..1f, default = DefaultSettings.thickness) {
-                            onSettingsChange(settings.copy(thickness=it))
+                        if(!isFeline){
+                            CompactLevel("Espessura",settings.thickness,.15f..1f, default = DefaultSettings.thickness) {
+                                onSettingsChange(settings.copy(thickness=it))
+                            }
                         }
                         CompactLevel("Velocidade",settings.sceneSpeed,.2f..2.5f, default = DefaultSettings.sceneSpeed) {
                             onSettingsChange(settings.copy(sceneSpeed=it))
                         }
-                        CompactLevel("Zoom nos impactos",settings.zoomStrength,0f..1f, default = DefaultSettings.zoomStrength) {
-                            onSettingsChange(settings.copy(zoomStrength=it))
+                        if(isFeline){
+                            CompactLevel("Movimento aleatório",c.motionLevel,0f..2f, default = DefaultCrimson.motionLevel) {
+                                onSettingsChange(settings.copy(crimson=c.copy(motionLevel=it).sanitized()))
+                            }
                         }
                     }
                 }
-                if(isFeline){
-                    PersonalizationGroup("02","Elementos do visual",
-                        "Orelhas, chuva, fumaça, logos, impacto e movimento",true){
-                        val c=settings.crimson
-                        CompactLevel("Orelhas (reação aos graves)",c.ringLevel,0f..1.6f, default = DefaultCrimson.ringLevel) {
-                            onSettingsChange(settings.copy(crimson=c.copy(ringLevel=it).sanitized()))
-                        }
-                        CompactLevel("Chuva",c.particleLevel,0f..2f, default = DefaultCrimson.particleLevel) {
-                            onSettingsChange(settings.copy(crimson=c.copy(particleLevel=it).sanitized()))
-                        }
-                        CompactLevel("Fumaça",c.atmosphereLevel,0f..2f, default = DefaultCrimson.atmosphereLevel) {
-                            onSettingsChange(settings.copy(crimson=c.copy(atmosphereLevel=it).sanitized()))
-                        }
-                        CompactLevel("Tamanho do Logo 1",c.logoScale,.4f..1.7f, default = DefaultCrimson.logoScale) {
-                            onSettingsChange(settings.copy(crimson=c.copy(logoScale=it).sanitized()))
-                        }
-                        CompactLevel("Tamanho do Logo 2 / nome",c.secondLogoScale,.4f..1.7f, default = DefaultCrimson.secondLogoScale) {
-                            onSettingsChange(settings.copy(crimson=c.copy(secondLogoScale=it).sanitized()))
-                        }
-                        CompactLevel("Impacto no kick (shake, zoom, RGB)",c.kickRippleLevel,0f..2f, default = DefaultCrimson.kickRippleLevel) {
-                            onSettingsChange(settings.copy(crimson=c.copy(kickRippleLevel=it).sanitized()))
-                        }
-                        CompactLevel("Movimento aleatório",c.motionLevel,0f..2f, default = DefaultCrimson.motionLevel) {
-                            onSettingsChange(settings.copy(crimson=c.copy(motionLevel=it).sanitized()))
-                        }
-                        Text("A cor vem do grupo Cores: escuro, médio e claro do degradê.",
-                            color=PanelSecondary,fontSize=11.sp)
-                    }
-                }
+                if(isSource || isCrimson){
                 if(isSource || isCrimson){
                     PersonalizationGroup("02","Elementos do visual",
                         "Controle os seis anéis, os fluxos e o ambiente separadamente",true){
@@ -299,8 +238,42 @@ internal fun EternoPersonalizationPanel(
                             color=PanelSecondary,fontSize=11.sp)
                     }
                 }
-                PersonalizationGroup("03","Efeitos e atmosfera",
-                    "Partículas, câmera e resposta ao áudio",false){
+                }
+            }
+            // RITMO: how the visual reacts to the music and the kick.
+            PanelTab.RHYTHM -> {
+                PersonalizationGroup("01","Reação à música",
+                    "Como o visual responde aos graves e ao kick",true) {
+                    if(isFeline){
+                        CompactLevel("Bars (reação aos graves)",c.ringLevel,0f..1.6f, default = DefaultCrimson.ringLevel) {
+                            onSettingsChange(settings.copy(crimson=c.copy(ringLevel=it).sanitized()))
+                        }
+                        CompactLevel("Pulso no kick",c.kickRippleLevel,0f..2f, default = DefaultCrimson.kickRippleLevel) {
+                            onSettingsChange(settings.copy(crimson=c.copy(kickRippleLevel=it).sanitized()))
+                        }
+                        Text("Pulso no kick deixa todos os efeitos do kick mais fortes ou mais fracos de uma vez. " +
+                            "Cada efeito tem a própria intensidade em Efeitos.", color = PanelSecondary, fontSize = 11.sp)
+                    } else {
+                        CompactLevel("Resposta aos graves",settings.bassStrength,0f..1f, default = DefaultSettings.bassStrength) {
+                            onSettingsChange(settings.copy(bassStrength=it))
+                        }
+                    }
+                    if(advanced){
+                        CompactLevel("Força do kick detectado",settings.beatSyncImpact,0f..1.6f, default = DefaultSettings.beatSyncImpact) {
+                            onSettingsChange(settings.copy(beatSyncImpact=it))
+                        }
+                        if(!isFeline){
+                            CompactLevel("Zoom no kick",settings.zoomStrength,0f..1f, default = DefaultSettings.zoomStrength) {
+                                onSettingsChange(settings.copy(zoomStrength=it))
+                            }
+                        }
+                    }
+                }
+            }
+            // EFEITOS: camera, atmosphere and post-processing.
+            PanelTab.EFFECTS -> {
+                PersonalizationGroup("01","Câmera e atmosfera",
+                    "Câmera, partículas, chuva, fumaça e luz",true){
                     CompactToggle("Partículas",settings.particlesEnabled) {
                         onSettingsChange(settings.copy(particlesEnabled=it))
                     }
@@ -321,6 +294,14 @@ internal fun EternoPersonalizationPanel(
                             }
                         }
                         Text(settings.cameraPreset.subtitle, color = PanelSecondary, fontSize = 11.sp)
+                        CompactLevel("Chuva",c.particleLevel,0f..2f, default = DefaultCrimson.particleLevel) {
+                            onSettingsChange(settings.copy(crimson=c.copy(particleLevel=it).sanitized()))
+                        }
+                        CompactLevel("Fumaça",c.atmosphereLevel,0f..2f, default = DefaultCrimson.atmosphereLevel) {
+                            onSettingsChange(settings.copy(crimson=c.copy(atmosphereLevel=it).sanitized()))
+                        }
+                    }
+                    if (isFeline && advanced) {
                         // 534: spark bursts on the kick
                         Text("Faíscas no kick", color = PanelText, fontSize = 13.sp)
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -380,25 +361,20 @@ internal fun EternoPersonalizationPanel(
                                 dismissButton = { TextButton(onClick = { pendingFlash = 0f; pendingImpact = false }) { Text("Cancelar") } })
                         }
                     }
-                    CompactLevel("Resposta aos graves",settings.bassStrength,0f..1f, default = DefaultSettings.bassStrength) {
-                        onSettingsChange(settings.copy(bassStrength=it))
-                    }
                     if(advanced){
-                        CompactLevel("Impacto do kick",settings.beatSyncImpact,0f..1.6f, default = DefaultSettings.beatSyncImpact) {
-                            onSettingsChange(settings.copy(beatSyncImpact=it))
-                        }
                         CompactLevel("Movimento da câmera",settings.shakeStrength,0f..3f, default = DefaultSettings.shakeStrength) {
                             onSettingsChange(settings.copy(shakeStrength=it))
                         }
                         CompactLevel("Vinheta",settings.vignetteStrength,0f..1f, default = DefaultSettings.vignetteStrength) {
                             onSettingsChange(settings.copy(vignetteStrength=it))
                         }
-                        CompactLevel("Flash",settings.flashStrength,0f..1f, default = DefaultSettings.flashStrength) {
+                        CompactLevel("Flash da câmera",settings.flashStrength,0f..1f, default = DefaultSettings.flashStrength) {
                             onSettingsChange(settings.copy(flashStrength=it))
                         }
                     }
                 }
-                if (isFeline) {
+                if (isFeline && advanced) {
+                    // 540: effect stack — on/off, solo and amount per effect
                     // 540: effect stack — on/off, solo and amount per effect
                     PersonalizationGroup("04", "Pilha de efeitos",
                         "Liga, desliga, solo e intensidade de cada efeito", false) {
@@ -431,13 +407,73 @@ internal fun EternoPersonalizationPanel(
                                 }
                             }
                         }
-                        Text("Flash, quadro de impacto e faíscas também precisam estar ligados no grupo 03. " +
+                        Text("Flash, quadro de impacto e faíscas também precisam estar ligados em Câmera e atmosfera. " +
                             "RGB split e motion blur agora têm controle próprio, separado do preset de câmera.",
                             color = PanelSecondary, fontSize = 11.sp)
                     }
                 }
             }
-            PanelTab.IMAGES -> {
+            // CONTEÚDO: what appears inside the composition.
+            PanelTab.CONTENT -> {
+                PersonalizationGroup("01", "Textos", "Nome, contador e nome da música", true) {
+                    CompactToggle("Mostrar nome ou logo", settings.centerTextEnabled) {
+                        val project = settings.composition
+                        onSettingsChange(settings.copy(centerTextEnabled = it,
+                            composition = project.withLayer(project.layer(LayerId.TITLE).copy(visible = it))))
+                    }
+                    if (settings.centerTextEnabled) {
+                        OutlinedTextField(
+                            value = settings.centerText,
+                            onValueChange = {
+                                onSettingsChange(settings.copy(centerText = it.take(24),
+                                    profileNameImageUri = if (it != settings.centerText) "" else
+                                        settings.profileNameImageUri))
+                            },
+                            label = { Text("Nome artístico / texto") },
+                            singleLine = true, modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    if (isSource || isCrimson || isPremium || isFeline) {
+                        CompactToggle("Contador de tempo",settings.showTimecode) {
+                            onSettingsChange(settings.copy(showTimecode = it))
+                        }
+                        if (settings.showTimecode) {
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                TimerStyle.values().forEach { style ->
+                                    FilterChip(selected = settings.timerStyle == style,
+                                        onClick = { onSettingsChange(settings.copy(timerStyle = style)) },
+                                        label = { Text(style.label, fontSize = 11.sp) })
+                                }
+                            }
+                        }
+                    }
+                    CompactToggle("Nome da música na tela", settings.songCardEnabled) { on ->
+                        val fromFile = musicName.substringBeforeLast('.').trim()
+                        onSettingsChange(if (on && settings.songTitle.isBlank() && settings.songArtist.isBlank())
+                            settings.copy(songCardEnabled = true, songTitle = fromFile.take(40))
+                        else settings.copy(songCardEnabled = on))
+                    }
+                    if (settings.songCardEnabled) {
+                        OutlinedTextField(value = settings.songTitle,
+                            onValueChange = { onSettingsChange(settings.copy(songTitle = it.take(40))) },
+                            label = { Text("Música") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = settings.songArtist,
+                            onValueChange = { onSettingsChange(settings.copy(songArtist = it.take(40))) },
+                            label = { Text("Artista") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            SongCardMode.values().forEach { mode ->
+                                FilterChip(selected = settings.songCardMode == mode,
+                                    onClick = { onSettingsChange(settings.copy(songCardMode = mode)) },
+                                    label = { Text(mode.label, fontSize = 11.sp) })
+                            }
+                        }
+                        Text("Aparece no topo com uma entrada suave e some sozinho. " +
+                            "No final, volta para fechar o vídeo se você escolher \"Entrada e final\".",
+                            color = PanelSecondary, fontSize = 11.sp)
+                    }
+                }
                 PersonalizationGroup("01", "Imagens", "Logos, fundo e alternância", true) {
                     if (!(isSource || isCrimson || isPremium || isFeline)) {
                         Text("Este template não usa imagens. Escolha o Feline ou o Phonk Pulse " +
@@ -458,7 +494,7 @@ internal fun EternoPersonalizationPanel(
                         FelineImageRow("Logo 1", settings.centerLogoUri, onPickLogo) {
                             onSettingsChange(settings.copy(centerLogoUri = ""))
                         }
-                        FelineImageRow("Logo 2", settings.profileNameImageUri, onPickNameArt) {
+                        if (advanced) FelineImageRow("Logo 2", settings.profileNameImageUri, onPickNameArt) {
                             onSettingsChange(settings.copy(profileNameImageUri = ""))
                         }
                         Text("Os dois logos alternam com um corte diagonal. Sem o Logo 2, " +
@@ -467,7 +503,7 @@ internal fun EternoPersonalizationPanel(
                         FelineImageRow("Imagem de fundo", settings.backgroundImageUri, onPickBackground) {
                             onSettingsChange(settings.copy(backgroundImageUri = ""))
                         }
-                        if (settings.backgroundImageUri.isNotBlank()) {
+                        if (settings.backgroundImageUri.isNotBlank() && advanced) {
                             Text("Formato do fundo", color = PanelText, fontSize = 13.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 listOf(false to "Imagem inteira", true to "Espelhada").forEach { (mirror, label) ->
@@ -503,7 +539,15 @@ internal fun EternoPersonalizationPanel(
                             }) { Text("Voltar ao texto editável",fontSize=12.sp) }
                         }
                     }
-                    if (isSource || isCrimson || isPremium || isFeline) {
+                    if (isFeline && advanced) {
+                        CompactLevel("Tamanho do Logo 1",c.logoScale,.4f..1.7f, default = DefaultCrimson.logoScale) {
+                            onSettingsChange(settings.copy(crimson=c.copy(logoScale=it).sanitized()))
+                        }
+                        CompactLevel("Tamanho do Logo 2 / nome",c.secondLogoScale,.4f..1.7f, default = DefaultCrimson.secondLogoScale) {
+                            onSettingsChange(settings.copy(crimson=c.copy(secondLogoScale=it).sanitized()))
+                        }
+                    }
+                    if ((isSource || isCrimson || isPremium || isFeline) && advanced) {
                         CompactLevel("Troca entre logo e nome",settings.logoPeriodSeconds,2f..20f,
                             "${settings.logoPeriodSeconds.roundToInt()} s") {
                             onSettingsChange(settings.copy(logoPeriodSeconds = it))
@@ -646,7 +690,7 @@ private fun FelineImageRow(label: String, uri: String, onPick: () -> Unit, onRem
 }
 
 internal enum class PanelTab(val label: String) {
-    COLORS("Cores"), TEXTS("Textos"), MOTION("Movimento"), IMAGES("Imagens")
+    VISUAL("Visual"), RHYTHM("Ritmo"), EFFECTS("Efeitos"), CONTENT("Conteúdo")
 }
 
 @Composable

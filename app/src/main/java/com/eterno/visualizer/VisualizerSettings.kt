@@ -29,6 +29,8 @@ data class VisualizerSettings(
     // Item 534: GPU spark bursts on kicks (off by default).
     val sparkEmitter: SparkEmitter = SparkEmitter.OFF,
     val sparkDensity: Float = 1f,
+    // Item 540: per-effect on/off, solo and amount.
+    val effectStack: EffectStack = EffectStack(),
     val scene: StudioScene = StudioScene.CLASSIC,
     val zoomStrength: Float = 0.30f,
     val chromaticStrength: Float = 0f,

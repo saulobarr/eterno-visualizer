@@ -432,10 +432,11 @@ uniform float uImpactFrame;  // 528: 1 on an impact frame
 """ + COMMON + """
 // 528: inverted, hard-contrast frame (After Effects "impact frame").
 vec3 impactLook(vec3 c) {
-    if (uImpactFrame < 0.5) return c;
+    if (uImpactFrame <= 0.0) return c;
     vec3 inv = 1.0 - c;
     float l = dot(inv, vec3(0.299, 0.587, 0.114));
-    return clamp((mix(vec3(l), inv, 0.35) - 0.5) * 1.8 + 0.5, 0.0, 1.0);
+    vec3 look = clamp((mix(vec3(l), inv, 0.35) - 0.5) * 1.8 + 0.5, 0.0, 1.0);
+    return mix(c, look, uImpactFrame);  // 540: the stack amount sets the strength
 }
 void main() {
     vec2 c = vec2(0.5);

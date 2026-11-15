@@ -48,7 +48,11 @@ internal object PostCamera {
 
     fun compute(mediaSec: Float, time: Float, beatIn: Float, kick: Float, kickAge: Float,
                 snare: Float, impact: Float, motion: Float, preset: CameraShakePreset,
-                out: FloatArray) {
+                out: FloatArray, stack: EffectStack = EffectStack()) {
+        val gShake = stack.gain(StackEffect.SHAKE)
+        val gZoom = stack.gain(StackEffect.ZOOM)
+        val gSplit = stack.gain(StackEffect.SPLIT)
+        val gBlur = stack.gain(StackEffect.MOTION_BLUR)
         val beat = beatIn * impact
         val ks = (if (kickAge >= 0f) (kick * exp(kickAge / .125f)).coerceIn(0f, 1f) else 0f) * impact
         val zoomHit = ks * hitEnv(kickAge, .26f) *
@@ -60,17 +64,17 @@ internal object PostCamera {
         val roll = dx * (.6f * shakeHit + .25f * beat) * .035f * preset.rotation
         val driftX = sin(time * .21f) * .004f * motion
         val driftY = cos(time * .17f) * .004f * motion
-        out[0] = dx * shakeAmt + driftX
-        out[1] = dy * shakeAmt + driftY
-        out[2] = roll
-        out[3] = 1f + (.070f * zoomHit + .035f * beat) * preset.zoom
-        out[4] = (.10f * zoomHit + .04f * beat) * preset.zoom
+        out[0] = dx * shakeAmt * gShake + driftX
+        out[1] = dy * shakeAmt * gShake + driftY
+        out[2] = roll * gShake
+        out[3] = 1f + (.070f * zoomHit + .035f * beat) * preset.zoom * gZoom
+        out[4] = (.10f * zoomHit + .04f * beat) * preset.zoom * gZoom
         // 527: kicks split along the jolt, snares vertically.
         val len = sqrt(dx * dx + dy * dy).coerceAtLeast(1e-4f)
         val kickW = (.006f * shakeHit + .003f * beat) * .8f
         val snareW = .005f * snare.coerceIn(0f, 1f) * impact
-        out[5] = dx / len * kickW * preset.amp
-        out[6] = (dy / len * kickW + snareW) * preset.amp
+        out[5] = dx / len * kickW * preset.amp * gSplit
+        out[6] = (dy / len * kickW + snareW) * preset.amp * gSplit
         // 521: velocity since the previous video frame (180-degree shutter).
         val prevSec = mediaSec - 1f / 30f
         val prevAge = if (kickAge >= 1f / 30f) kickAge - 1f / 30f else -1f
@@ -80,6 +84,7 @@ internal object PostCamera {
         var vy = (dy * shakeAmt - tmp[3] * prevAmt) * .5f
         val vlen = sqrt(vx * vx + vy * vy)
         if (vlen > .02f) { vx *= .02f / vlen; vy *= .02f / vlen }
-        out[7] = vx; out[8] = vy
+        // The smear follows the camera that is actually shown (shake gain).
+        out[7] = vx * gBlur * gShake; out[8] = vy * gBlur * gShake
     }
 }

@@ -392,6 +392,44 @@ internal fun EternoPersonalizationPanel(
                         }
                     }
                 }
+                if (isFeline) {
+                    // 540: effect stack — on/off, solo and amount per effect
+                    PersonalizationGroup("04", "Pilha de efeitos",
+                        "Liga, desliga, solo e intensidade de cada efeito", false) {
+                        val stack = settings.effectStack
+                        if (stack.solo != null) {
+                            Text("Solo: só \"${stack.solo.label}\" aparece. Toque em S de novo para voltar.",
+                                color = PanelAccent, fontSize = 11.sp)
+                        }
+                        StackEffect.values().forEach { e ->
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(e.label, color = PanelText, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                                val soloOn = stack.solo == e
+                                Surface(shape = RoundedCornerShape(8.dp),
+                                    color = if (soloOn) PanelAccent else PanelBg,
+                                    border = BorderStroke(1.dp, if (soloOn) PanelAccent else PanelEdge),
+                                    modifier = Modifier.clickable {
+                                        onSettingsChange(settings.copy(effectStack = stack.toggleSolo(e)))
+                                    }) {
+                                    Text("S", color = if (soloOn) Color(0xFF15111C) else PanelText,
+                                        fontSize = 12.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                                }
+                                Switch(checked = e !in stack.muted, onCheckedChange = { on ->
+                                    onSettingsChange(settings.copy(effectStack = stack.withMuted(e, !on)))
+                                })
+                            }
+                            if (e !in stack.muted) {
+                                CompactLevel("Intensidade", stack.level(e), 0f..EffectStack.MAX_LEVEL) { v ->
+                                    onSettingsChange(settings.copy(effectStack = stack.withLevel(e, v)))
+                                }
+                            }
+                        }
+                        Text("Flash, quadro de impacto e faíscas também precisam estar ligados no grupo 03. " +
+                            "RGB split e motion blur agora têm controle próprio, separado do preset de câmera.",
+                            color = PanelSecondary, fontSize = 11.sp)
+                    }
+                }
             }
             PanelTab.IMAGES -> {
                 PersonalizationGroup("01", "Imagens", "Logos, fundo e alternância", true) {

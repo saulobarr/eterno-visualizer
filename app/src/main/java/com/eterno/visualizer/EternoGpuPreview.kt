@@ -966,7 +966,8 @@ internal class EternoGpuRenderer(
         uniform1i(p, "uGlowWide", 8)
         uniform1f(p, "uHasAtmos", if (atmosOn) 1f else 0f)
         uniform1f(p, "uFlash", if (s.beatFlash > 0f)
-            (beatSync.flashAt(beatFrame.mediaTimeUs) * s.beatFlash * FlashPlan.COMFORT_MAX)
+            (beatSync.flashAt(beatFrame.mediaTimeUs) * s.beatFlash * FlashPlan.COMFORT_MAX *
+                s.effectStack.gain(StackEffect.FLASH))
                 .coerceIn(0f, FlashPlan.COMFORT_MAX) else 0f)
         uniform1f(p, "uBgMirror", if (s.backgroundMirrored) 1f else 0f)
         uniform1f(p, "uHasBg", if (felineBackgroundTexture != 0) 1f else 0f)
@@ -1002,7 +1003,8 @@ internal class EternoGpuRenderer(
         uniform3f(p, "uColor2", palette.bottom.red, palette.bottom.green, palette.bottom.blue)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         // ---- 3b. Sparks (534), additive into the composed frame, before the camera ----
-        if (sparkProgram > 0 && s.sparkEmitter != SparkEmitter.OFF && s.sparkDensity > 0f) {
+        val sparkGain = s.effectStack.gain(StackEffect.SPARKS)
+        if (sparkProgram > 0 && s.sparkEmitter != SparkEmitter.OFF && s.sparkDensity * sparkGain > 0f) {
             val bursts = beatSync.sparkBursts(beatFrame.mediaTimeUs, sparkAge, sparkStrength, sparkSeed)
             if (bursts > 0) {
                 val sp = sparkProgram
@@ -1017,7 +1019,7 @@ internal class EternoGpuRenderer(
                 GLES30.glUniform1fv(GLES30.glGetUniformLocation(sp, "uAge"), bursts, sparkAge, 0)
                 GLES30.glUniform1fv(GLES30.glGetUniformLocation(sp, "uStrength"), bursts, sparkStrength, 0)
                 GLES30.glUniform1fv(GLES30.glGetUniformLocation(sp, "uSeed"), bursts, sparkSeed, 0)
-                uniform1f(sp, "uDensity", s.sparkDensity * impact.coerceIn(0f, 1.5f))
+                uniform1f(sp, "uDensity", s.sparkDensity * sparkGain * impact.coerceIn(0f, 1.5f))
                 uniform3f(sp, "uColorHot", 1f, .94f, .86f)
                 uniform3f(sp, "uColorMid", palette.top.red, palette.top.green, palette.top.blue)
                 uniform3f(sp, "uColorEnd", palette.bottom.red * .4f, palette.bottom.green * .4f, palette.bottom.blue * .4f)
@@ -1038,14 +1040,15 @@ internal class EternoGpuRenderer(
         uniform1i(p, "uScene", 0)
         uniform2f(p, "uAspect", fullW.toFloat(), fullH.toFloat())
         PostCamera.compute(mediaTimeMs / 1000f, time, beat, audio.kick.coerceIn(0f, 1f), kickAge,
-            beatFrame.snare, impact, controls.motionLevel, s.cameraPreset, postCamera)
+            beatFrame.snare, impact, controls.motionLevel, s.cameraPreset, postCamera, s.effectStack)
         uniform2f(p, "uShake", postCamera[0], postCamera[1])
         uniform1f(p, "uRoll", postCamera[2])
         uniform1f(p, "uZoom", postCamera[3])
         uniform1f(p, "uAmount", postCamera[4])
         uniform2f(p, "uSplit", postCamera[5], postCamera[6])
         uniform2f(p, "uVel", postCamera[7], postCamera[8])
-        uniform1f(p, "uImpactFrame", if (s.impactFrames) beatSync.impactAt(beatFrame.mediaTimeUs) else 0f)
+        uniform1f(p, "uImpactFrame", if (s.impactFrames) beatSync.impactAt(beatFrame.mediaTimeUs) *
+            s.effectStack.gain(StackEffect.IMPACT).coerceIn(0f, 1f) else 0f)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         EffectCostMeter.endPass(4)
         EffectCostMeter.endFrame()

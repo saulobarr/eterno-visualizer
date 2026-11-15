@@ -509,16 +509,20 @@ void main() {
     float vlen = length(vel);
     if (vlen > 0.02) vel *= 0.02 / vlen;
     // Between hits the blur is invisible: one sample instead of ten.
-    if (amount < 0.003 && vlen < 0.002) {
+    if (amount < 0.003 && vlen < 0.003) {
         vec3 one = vec3(texture(uScene, uv + split).r, texture(uScene, uv).g,
                         texture(uScene, uv - split).b);
         frag = vec4(impactLook(one), 1.0);
         return;
     }
+    // Velocity-only blur (no zoom hit) needs fewer taps: 4 instead of 10.
+    int taps = amount < 0.003 ? 4 : 10;
+    float last = float(taps - 1);
     vec3 acc = vec3(0.0);
     float wsum = 0.0;
     for (int i = 0; i < 10; i++) {
-        float k = float(i) / 9.0;
+        if (i >= taps) break;
+        float k = float(i) / last;
         vec2 q = c + (uv - c) * (1.0 - amount * k) - vel * (k - 0.5);
         float w = 1.0 - 0.6 * k;
         acc.r += texture(uScene, q + split).r * w;

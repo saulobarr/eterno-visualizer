@@ -558,7 +558,9 @@ internal class EternoGpuRenderer(
             val felineSplit = if (feline && engine.kickAgeMs >= 0f)
                 kotlin.math.exp(-engine.kickAgeMs * .006f) * engine.kickConfidence *
                     s.crimson.sanitized().kickRippleLevel * .45f *
-                    beatFrame.intensity.coerceIn(0f, 1f) else 0f
+                    beatFrame.intensity.coerceIn(0f, 1f) *
+                    // Phase 3 truthfulness: the camera preset and the effect stack own this split too.
+                    s.cameraPreset.amp * s.effectStack.gain(StackEffect.SPLIT) else 0f
             uniform1f(compositeProgram, "uChromatic", s.chromaticStrength + felineSplit)
             uniform1f(compositeProgram, "uVignette", s.vignetteStrength)
             val cameraLayer = s.composition.layer(LayerId.CAMERA).at(mediaTimeMs)
@@ -592,10 +594,14 @@ internal class EternoGpuRenderer(
                     chaos = s.shakeMode == ShakeMode.CHAOS
                 )
             } else KickCamera.Sample(0f, 0f, 0f, 0f)
-            val shakeX = camera.x
-            val shakeY = camera.y
-            val angle = camera.rotation
-            val impactZoom = camera.zoom
+            // Phase 3 truthfulness: on Feline/Phonk this second (scene) camera also obeys the
+            // camera preset and the stack, so "Desligado", Solo and 0% really stop all motion.
+            val felineShake = if (feline) s.cameraPreset.amp * s.effectStack.gain(StackEffect.SHAKE) else 1f
+            val felineZoom = if (feline) s.cameraPreset.zoom * s.effectStack.gain(StackEffect.ZOOM) else 1f
+            val shakeX = camera.x * felineShake
+            val shakeY = camera.y * felineShake
+            val angle = camera.rotation * felineShake
+            val impactZoom = camera.zoom * felineZoom
             uniform2f(compositeProgram, "uShake", shakeX, shakeY)
             uniform1f(compositeProgram, "uShakeAngle", angle)
             uniform1f(compositeProgram, "uImpactZoom", impactZoom)

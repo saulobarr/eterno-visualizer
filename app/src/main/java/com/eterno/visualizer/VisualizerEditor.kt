@@ -2,6 +2,7 @@ package com.eterno.visualizer
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -178,8 +179,15 @@ internal fun VisualizerEditor(
         mutableStateOf(editorPreferences.getBoolean("advanced", false))
     }
     // Keep preview and editing tools available simultaneously on narrow devices.
-    var editingFocus by rememberSaveable {
-        mutableStateOf(editorPreferences.getBoolean("focusOnTools", false))
+    // Phase 3 (551): bottom panel in three heights; migrates the old "focus on tools" flag.
+    var panelHeight by rememberSaveable {
+        mutableStateOf(EditorPanelHeight.restore(editorPreferences.getString("panelHeight", null),
+            editorPreferences.getBoolean("focusOnTools", false)))
+    }
+    val editingFocus = panelHeight == EditorPanelHeight.FULL
+    fun setPanelHeight(h: EditorPanelHeight) {
+        panelHeight = h
+        editorPreferences.edit().putString("panelHeight", h.name).apply()
     }
     var previewLayout by rememberSaveable {
         val legacyLayout = if (editorPreferences.getBoolean("portraitPreview", true))
@@ -310,8 +318,7 @@ internal fun VisualizerEditor(
                             text = { Text(if (editingFocus) "Dar espaço à prévia"
                                           else "Dar espaço às ferramentas") },
                             onClick = {
-                                editingFocus = !editingFocus
-                                editorPreferences.edit().putBoolean("focusOnTools",editingFocus).apply()
+                                setPanelHeight(if (editingFocus) EditorPanelHeight.MEDIUM else EditorPanelHeight.FULL)
                                 showDisplayMenu = false
                             })
                         DropdownMenuItem(text = { Text("Prévia em tela cheia") },
@@ -338,7 +345,7 @@ internal fun VisualizerEditor(
             }
 
             BoxWithConstraints(
-                modifier = Modifier.fillMaxWidth().weight(if (editingFocus) .76f else 1.22f),
+                modifier = Modifier.fillMaxWidth().weight(panelHeight.previewWeight),
                 contentAlignment = Alignment.Center
             ) {
                 // Match the actual vertical export canvas rather than squeezing it into 1:1.
@@ -416,12 +423,15 @@ internal fun VisualizerEditor(
                 onPlayPause = onPlayPause, onSeekTo = onSeekTo, overview = overview
             )
             Spacer(Modifier.height(6.dp))
+            PanelHandle(panelHeight, ::setPanelHeight)
                         Column(
-                modifier = Modifier.fillMaxWidth().weight(if (editingFocus) 1.43f else .93f)
-                    .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
+                modifier = Modifier.fillMaxWidth()
+                    .then(if (panelHeight == EditorPanelHeight.COMPACT)
+                        Modifier.height(EditorPanelHeight.COMPACT_DP.dp)
+                        else Modifier.weight(panelHeight.panelWeight))
                     .background(Panel)
                     .verticalScroll(inspectorScroll)
-                    .padding(horizontal = 14.dp, vertical = 14.dp)
+                    .padding(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 14.dp)
             ) {
                 when (selectedTab) {
                     0 -> {
@@ -1444,6 +1454,35 @@ private fun StudioTransportDock(
                     )
                 )
                 Text(StudioTransportLogic.clock(durationMs), color = Secondary, fontSize = 10.sp)
+            }
+        }
+    }
+}
+
+/** 551: drag the handle up/down between the three heights; a tap toggles compact/medium. */
+@Composable
+private fun PanelHandle(height: EditorPanelHeight, onHeight: (EditorPanelHeight) -> Unit) {
+    var drag by remember { mutableStateOf(0f) }
+    Column(Modifier.fillMaxWidth()
+        .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
+        .background(Panel)
+        .pointerInput(height) {
+            detectVerticalDragGestures(
+                onDragStart = { drag = 0f },
+                onDragEnd = { onHeight(height.afterDrag(drag)); drag = 0f },
+                onDragCancel = { drag = 0f },
+                onVerticalDrag = { _, dy -> drag += dy })
+        }
+        .pointerInput(height) { detectTapGestures { onHeight(height.afterTap()) } }
+        .semantics { contentDescription = "Altura do painel: " + height.label + ". Arraste para mudar." }
+        .padding(top = 8.dp, bottom = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.width(40.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(EternoColors.Track))
+        Spacer(Modifier.height(5.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            EditorPanelHeight.values().forEach { h ->
+                Text(h.label.uppercase(), fontSize = 9.sp, letterSpacing = 1.sp, fontWeight = FontWeight.SemiBold,
+                    color = if (h == height) Accent else Secondary)
             }
         }
     }

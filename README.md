@@ -2,7 +2,7 @@
 
 Editor e visualizador musical nativo para Android, em Kotlin, Jetpack Compose, OpenGL ES 3.0 e MediaCodec. Destinado a composições em camadas, espectros reativos, templates, edição de projetos e exportação MP4.
 
-> **Estado:** desenvolvimento experimental. A branch principal `main` ainda representa a linha 5.3; a linha de desenvolvimento 5.6.x contém importação Avee `.viz` e um renderizador experimental. Nem todos os efeitos `.viz` são reproduzidos fielmente.
+> **Estado:** desenvolvimento experimental, uso pessoal. A `main` está na 0.6.5.1 (versionCode 44), com os templates Feline e Phonk Pulse, exportação TikTok e fila de músicas. O marco congelado da Fase 0 é a branch `baseline/0.6.5.1`. O renderizador `.viz` continua experimental e não é idêntico ao Avee.
 
 ## Base técnica verificada
 
@@ -10,7 +10,7 @@ Editor e visualizador musical nativo para Android, em Kotlin, Jetpack Compose, O
 - Player com Media3; análise de áudio BeatSync por PCM/FFT; tempo de mídia determinístico.
 - Renderização GPU em OpenGL ES 3.0; exportação por EGL/MediaCodec e MediaMuxer.
 - Projetos locais e backups; importação/editoração de grafos Avee `.viz` na linha experimental.
-- Versão do protótipo na base desta fase: `0.5.6.2-viz-particles-fix` (versionCode 31).
+- Versão atual: `0.6.5.1-rain` (versionCode 44). Estado detalhado em `ETERNO_STATE.md`.
 
 ## Compilação
 

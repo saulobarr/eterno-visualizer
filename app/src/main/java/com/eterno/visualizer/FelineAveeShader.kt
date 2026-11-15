@@ -421,19 +421,14 @@ in vec2 vUv;
 out vec4 frag;
 uniform sampler2D uScene;
 uniform vec2 uAspect;
-uniform float uMediaSec;
-uniform float uBeat;
-uniform float uKick;
-uniform float uKickAge;
-uniform float uShakeAmp;     // 529 presets: overall amount
-uniform float uShakeRot;     // rotation share
-uniform float uShakeSmooth;  // 0 = new random offset per frame (Avee), 1 = smooth sway
-uniform float uZoomAmp;
+// Per-frame camera, computed once on the CPU (PostCamera.kt).
+uniform vec2 uShake;         // offset incl. drift (529 presets, Avee shake)
+uniform float uRoll;
+uniform float uZoom;
+uniform float uAmount;       // radial blur towards the centre
+uniform vec2 uSplit;         // 527: RGB split from the musical event
+uniform vec2 uVel;           // 521: camera velocity since the last video frame
 uniform float uImpactFrame;  // 528: 1 on an impact frame
-uniform float uSnare;        // 527: snare/clap envelope (0..1, ~115 ms decay)
-uniform float uImpact;
-uniform float uMotion;
-uniform float uTime;
 """ + COMMON + """
 // 528: inverted, hard-contrast frame (After Effects "impact frame").
 vec3 impactLook(vec3 c) {
@@ -442,92 +437,36 @@ vec3 impactLook(vec3 c) {
     float l = dot(inv, vec3(0.299, 0.587, 0.114));
     return clamp((mix(vec3(l), inv, 0.35) - 0.5) * 1.8 + 0.5, 0.0, 1.0);
 }
-// The kick's strength at the hit, recovered from the envelope the app sends.
-float kickStrength() {
-    return uKickAge >= 0.0 ? clamp(uKick * exp(uKickAge / 0.125), 0.0, 1.0) : 0.0;
-}
-// Same timestamp for every effect: instant attack, each with its own release.
-float hitEnv(float release) {
-    if (uKickAge < 0.0) return 0.0;
-    return (1.0 - exp(-uKickAge / 0.008)) * exp(-uKickAge / release);
-}
-float hitEnvAt(float age, float release) {
-    if (age < 0.0) return 0.0;
-    return (1.0 - exp(-age / 0.008)) * exp(-age / release);
-}
-// Camera offset at a given media time (same formula as the live shake), so the
-// shader can rebuild the previous frame's offset and get the camera velocity.
-vec2 shakeAt(float sec, float age, float ks, float beat) {
-    float sd = floor(sec * 30.0);
-    vec2 j = vec2(hash21(vec2(sd, 11.0)), hash21(vec2(sd, 23.0))) * 2.0 - 1.0;
-    vec2 sw = vec2(sin(sec * 6.1) + 0.5 * sin(sec * 13.7 + 1.3),
-                   cos(sec * 5.3) + 0.5 * sin(sec * 11.9 + 2.1)) / 1.5;
-    float amt = (0.013 * ks * hitEnvAt(age, 0.15) + 0.008 * beat) * uShakeAmp;
-    return mix(j, sw, uShakeSmooth) * amt;
-}
 void main() {
-    float beat = uBeat * uImpact;
-    float ks = kickStrength() * uImpact;
-    // Zoom and shake answer the SAME kick as the bars; a strong kick moves more,
-    // a weak one a little. The continuous beat only keeps a faint pulse.
-    float zoomHit = ks * hitEnv(0.26) * (1.0 + 0.25 * sin(uKickAge * 21.0) * exp(-uKickAge / 0.10));
-    float shakeHit = ks * hitEnv(0.15);
-    // Avee BeatRandomShake: a new random offset every video frame.
-    float seed = floor(uMediaSec * 30.0);
-    vec2 jolt = vec2(hash21(vec2(seed, 11.0)), hash21(vec2(seed, 23.0))) * 2.0 - 1.0;
-    // Cinematic preset: low-frequency smooth sway instead of per-frame jolts.
-    vec2 sway = vec2(sin(uMediaSec * 6.1) + 0.5 * sin(uMediaSec * 13.7 + 1.3),
-                     cos(uMediaSec * 5.3) + 0.5 * sin(uMediaSec * 11.9 + 2.1)) / 1.5;
-    vec2 dirJ = mix(jolt, sway, uShakeSmooth);
-    // Kicks give the big jolts; the continuous beat (every onset, Avee's Beat)
-    // keeps the camera alive in any music, light or heavy, between kicks.
-    float shakeAmt = (0.013 * shakeHit + 0.008 * beat) * uShakeAmp;
-    vec2 shake = dirJ * shakeAmt;
-    float roll = dirJ.x * (0.6 * shakeHit + 0.25 * beat) * 0.035 * uShakeRot;
-    vec2 drift = vec2(sin(uTime * 0.21), cos(uTime * 0.17)) * 0.004 * uMotion;
-    float zoom = 1.0 + (0.070 * zoomHit + 0.035 * beat) * uZoomAmp;
     vec2 c = vec2(0.5);
+    float ar = uAspect.x / max(uAspect.y, 1.0);
     vec2 d0 = vUv - c;
-    d0.x *= uAspect.x / max(uAspect.y, 1.0);
-    float cr = cos(roll), sr = sin(roll);
+    d0.x *= ar;
+    float cr = cos(uRoll), sr = sin(uRoll);
     d0 = mat2(cr, -sr, sr, cr) * d0;
-    d0.x /= uAspect.x / max(uAspect.y, 1.0);
-    vec2 uv = d0 / zoom + c + shake + drift;
-    // Radial motion blur towards the centre, sized by the same hit.
-    float amount = (0.10 * zoomHit + 0.04 * beat) * uZoomAmp;
-    // 527: the split's direction comes from the musical event. Kicks split along
-    // the camera jolt; snares/claps split vertically, so the two read apart.
-    float kickW = (0.006 * shakeHit + 0.003 * beat) * 0.8;  // normalised dir: keep old size
-    float snareW = 0.005 * clamp(uSnare, 0.0, 1.0) * uImpact;
-    vec2 split = (normalize(dirJ + 1e-4) * kickW + vec2(0.0, 1.0) * snareW) * uShakeAmp;
-    // 521: velocity motion blur. The camera's movement since the previous video
-    // frame smears the image along that path, like a real shutter (180 deg).
-    vec2 prevShake = uKickAge >= 1.0 / 30.0 || uKickAge < 0.0
-        ? shakeAt(uMediaSec - 1.0 / 30.0, uKickAge - 1.0 / 30.0, ks, beat)
-        : shakeAt(uMediaSec - 1.0 / 30.0, -1.0, ks, beat);
-    vec2 vel = (shake - prevShake) * 0.5;
-    float vlen = length(vel);
-    if (vlen > 0.02) vel *= 0.02 / vlen;
-    // Between hits the blur is invisible: one sample instead of ten.
-    if (amount < 0.003 && vlen < 0.003) {
-        vec3 one = vec3(texture(uScene, uv + split).r, texture(uScene, uv).g,
-                        texture(uScene, uv - split).b);
+    d0.x /= ar;
+    vec2 uv = d0 / uZoom + c + uShake;
+    float vlen = length(uVel);
+    // Still camera: one sample instead of ten.
+    if (uAmount < 0.003 && vlen < 0.003) {
+        vec3 one = vec3(texture(uScene, uv + uSplit).r, texture(uScene, uv).g,
+                        texture(uScene, uv - uSplit).b);
         frag = vec4(impactLook(one), 1.0);
         return;
     }
     // Velocity-only blur (no zoom hit) needs fewer taps: 4 instead of 10.
-    int taps = amount < 0.003 ? 4 : 10;
+    int taps = uAmount < 0.003 ? 4 : 10;
     float last = float(taps - 1);
     vec3 acc = vec3(0.0);
     float wsum = 0.0;
     for (int i = 0; i < 10; i++) {
         if (i >= taps) break;
         float k = float(i) / last;
-        vec2 q = c + (uv - c) * (1.0 - amount * k) - vel * (k - 0.5);
+        vec2 q = c + (uv - c) * (1.0 - uAmount * k) - uVel * (k - 0.5);
         float w = 1.0 - 0.6 * k;
-        acc.r += texture(uScene, q + split).r * w;
+        acc.r += texture(uScene, q + uSplit).r * w;
         acc.g += texture(uScene, q).g * w;
-        acc.b += texture(uScene, q - split).b * w;
+        acc.b += texture(uScene, q - uSplit).b * w;
         wsum += w;
     }
     frag = vec4(impactLook(acc / wsum), 1.0);

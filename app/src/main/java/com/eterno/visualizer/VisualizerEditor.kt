@@ -326,7 +326,7 @@ internal fun VisualizerEditor(
                 }
             }
             if (savedMessage == "Não foi possível salvar.") {
-                Text(savedMessage, color = Color(0xFFFF9696), fontSize = 11.sp)
+                Text(savedMessage, color = EternoColors.Error, fontSize = 11.sp)
             }
 
             BoxWithConstraints(
@@ -372,11 +372,11 @@ internal fun VisualizerEditor(
                             // Engine badge is developer info: only in advanced mode.
                             if (showStatus && advancedMode) {
                                 Surface(
-                                    color = Color(0xC3121724),
+                                    color = EternoColors.Overlay,
                                     shape = RoundedCornerShape(8.dp)
                                 ) {
                                     Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
-                                        Text("●  LIVE", color = Color(0xFF7DE2DB),
+                                        Text("●  LIVE", color = EternoColors.Live,
                                             fontSize = 9.sp, fontWeight = FontWeight.Bold,
                                             letterSpacing = 1.sp)
                                         Text(if (settings.gpuPreviewEnabled) "GPU 3.0" else "CANVAS",
@@ -387,7 +387,7 @@ internal fun VisualizerEditor(
                             if (showFullscreen) {
                                 Surface(
                                     modifier = Modifier.clickable { fullscreen = true },
-                                    color = Color(0xC3121724),
+                                    color = EternoColors.Overlay,
                                     shape = RoundedCornerShape(9.dp),
                                     border = BorderStroke(1.dp, Line)
                                 ) {
@@ -562,7 +562,7 @@ internal fun VisualizerEditor(
                                 BeatSyncPhase.READY -> "✓ ${beatSyncStatus.detail}"
                                 BeatSyncPhase.FALLBACK -> "⚠ ${beatSyncStatus.detail}"
                             },
-                            color = if (beatSyncStatus.phase == BeatSyncPhase.READY) Color(0xFF80DEAA) else Secondary,
+                            color = if (beatSyncStatus.phase == BeatSyncPhase.READY) EternoColors.Success else Secondary,
                             fontSize = 11.sp,
                             modifier = Modifier.padding(vertical = 8.dp)
                         )
@@ -773,7 +773,7 @@ internal fun VisualizerEditor(
                                             },
                                             shape = RoundedCornerShape(13.dp),
                                             color = if (settings.palette == palette)
-                                                Color(0xFF25203F) else Color(0xFF1B2330),
+                                                EternoColors.Selected else EternoColors.Card,
                                             border = BorderStroke(1.dp,
                                                 if (settings.palette == palette) Accent else Line)
                                         ) {
@@ -1059,7 +1059,7 @@ internal fun VisualizerEditor(
                         if (importMessage.isNotEmpty()) {
                             Text(importMessage, fontSize = 12.sp,
                                 color = if (importMessage.startsWith("Importação não"))
-                                    Color(0xFFFFA8A8) else Accent)
+                                    EternoColors.Error else Accent)
                         }
                     }
                     5 -> {
@@ -1187,7 +1187,7 @@ private fun CompactLayerRow(
     Surface(
         modifier = Modifier.fillMaxWidth().padding(bottom = 5.dp),
         shape = RoundedCornerShape(10.dp),
-        color = if (selected) Color(0xFF272341) else Color(0xFF19212E),
+        color = if (selected) EternoColors.Selected else EternoColors.Card,
         border = BorderStroke(1.dp, if (selected) Accent else Line)
     ) {
         Row(Modifier.fillMaxWidth().height(48.dp).padding(start = 12.dp, end = 7.dp),
@@ -1226,7 +1226,7 @@ private fun StudioLayerCard(
 ) {
     Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)
         .clip(RoundedCornerShape(12.dp))
-        .background(if (selected && advanced) Color(0xFF26233E) else Color(0xFF1A2230))
+        .background(if (selected && advanced) EternoColors.Selected else EternoColors.Card)
         .padding(12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).clickable { onSelect() }) {
@@ -1242,7 +1242,7 @@ private fun StudioLayerCard(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = { onMove(-1) }, enabled = canMoveDown) { Text("↓ Abaixo", color = Accent) }
                     TextButton(onClick = { onMove(1) }, enabled = canMoveUp) { Text("↑ Acima", color = Accent) }
-                    if (removable) TextButton(onClick = onRemove) { Text("Excluir", color = Color(0xFFFF9292)) }
+                    if (removable) TextButton(onClick = onRemove) { Text("Excluir", color = EternoColors.Error) }
                 }
             }
             StudioLabel("REAGIR À MÚSICA")
@@ -1298,7 +1298,7 @@ private fun StudioLayerCard(
                     if (isKeyframe) {
                         val found = layer.keyframes.firstOrNull { kotlin.math.abs(it.timeMs - positionMs) <= 120L }
                         if (found != null) TextButton(onClick = { onChange(layer.withoutKeyframe(found.timeMs)) }) {
-                            Text("Remover quadro neste instante", color = Color(0xFFFF9292))
+                            Text("Remover quadro neste instante", color = EternoColors.Error)
                         }
                     }
                 }
@@ -1319,7 +1319,7 @@ private fun StudioHeaderAction(
     Surface(
         modifier = Modifier.clickable(onClick = onClick),
         shape = RoundedCornerShape(11.dp),
-        color = if (highlighted) Accent else Color(0xFF202537),
+        color = if (highlighted) Accent else EternoColors.Card,
         border = BorderStroke(1.dp, if (highlighted) Accent else Line)
     ) {
         Text(label,
@@ -1337,7 +1337,7 @@ private fun StudioToolTab(
     Surface(
         modifier = Modifier.clickable(onClick = onClick),
         shape = RoundedCornerShape(12.dp),
-        color = if (selected) Color(0xFF302847) else Color(0xFF151B27),
+        color = if (selected) EternoColors.Selected else EternoColors.Card,
         border = BorderStroke(1.dp, if (selected) Accent else Line)
     ) {
         Row(
@@ -1369,14 +1369,14 @@ private fun StudioTransportDock(
     LaunchedEffect(durationMs) { draggedProgress = null }
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = Color(0xFF171D2A),
+        color = EternoColors.Card,
         border = BorderStroke(1.dp, Line),
         shape = RoundedCornerShape(15.dp)
     ) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 7.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(7.dp)
-                    .background(if (durationMs > 0) Color(0xFF80DEAA) else Secondary,
+                    .background(if (durationMs > 0) EternoColors.Success else Secondary,
                         RoundedCornerShape(5.dp)))
                 Spacer(Modifier.width(9.dp))
                 Text(musicName.ifBlank { "Nenhuma música selecionada" },
@@ -1413,7 +1413,7 @@ private fun StudioTransportDock(
                     modifier = Modifier.weight(1f).height(30.dp),
                     colors = SliderDefaults.colors(
                         thumbColor = Accent, activeTrackColor = Accent,
-                        inactiveTrackColor = Color(0xFF364154)
+                        inactiveTrackColor = EternoColors.Track
                     )
                 )
                 Text(StudioTransportLogic.clock(durationMs), color = Secondary, fontSize = 10.sp)
@@ -1493,7 +1493,7 @@ private fun ChoiceTile(
 ) {
     Surface(
         modifier = modifier.clickable(onClick = onClick),
-        color = if (selected) Color(0xFF25203F) else Color(0xFF1B2330),
+        color = if (selected) EternoColors.Selected else EternoColors.Card,
         shape = RoundedCornerShape(12.dp),
         border = BorderStroke(1.dp, if (selected) Accent else Line)
     ) {
@@ -1522,7 +1522,7 @@ private fun StudioSlider(
         modifier = Modifier.fillMaxWidth().height(38.dp),
         colors = SliderDefaults.colors(
             thumbColor = Accent, activeTrackColor = Accent,
-            inactiveTrackColor = Color(0xFF374050)
+            inactiveTrackColor = EternoColors.Track
         )
     )
 }

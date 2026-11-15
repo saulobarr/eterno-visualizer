@@ -1,6 +1,7 @@
 package com.eterno.visualizer
 
 import androidx.compose.foundation.layout.Arrangement
+import com.eterno.visualizer.ui.theme.EternoColors
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,8 +16,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
-private val CrimsonText = Color(0xFFF2F2F7)
-private val CrimsonDim = Color(0xFFA7AFC0)
+private val CrimsonText = EternoColors.Text
+private val CrimsonDim = EternoColors.Muted
 
 /** An actual per-component inspector. No dummy sliders: each emits a stored setting
  * consumed by the same GL shader in the preview AND the offline export.
@@ -45,7 +46,7 @@ internal fun CrimsonStudioControls(
             onChange(values.copy(ribbonLevel = it))
         }
         if (advanced) {
-            HorizontalDivider(color = Color(0xFF292C38))
+            HorizontalDivider(color = EternoColors.Border)
             CrimsonLevel("Largura das barras", values.outerBarsWidth, .4f..2f) {
                 onChange(values.copy(outerBarsWidth = it))
             }

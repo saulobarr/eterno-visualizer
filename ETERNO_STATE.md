@@ -78,6 +78,11 @@
 - Análise de gêneros leves (6 faixas do fundador, 15/11): BPM confere com fontes (Love Me Not 114,8 vs 114–115; Life Goes On 79,5 vs ~80; Be My Baby 129). Kicks na batida em todas; Sha La Das é shuffle (kicks em tercinas, grade certa). Insomnia: grade estava 1/16 adiantada → corrigido (alignToKicks), cache v9.
 - Redmi 15/11 (0.7.2.0): pilha OK, heap 21–23 MB (normalizou). Pós ainda 5.5 ms → causa: o motion blur seguia também o tremor contínuo do beat, então as amostras espalhadas (cache de textura) rodavam em todo quadro. 0.7.2.1: só o tranco do kick borra.
 - [x] 540 Pilha de efeitos (Redmi 15/11: OK) (Movimento → 04): tranco, zoom, RGB split, motion blur, flash, quadro de impacto, faíscas — cada um com liga/desliga, solo (S) e intensidade 0–200%. Split e motion blur separados do preset de câmera. Salvo no projeto.
+- Redmi 15/11 (0.7.2.1 pendente de medir): motion blur só no kick.
+
+## Fase 3 — blocos
+- Fundador 15/11: templates da Fase 2 (636 Feline Reborn, 637, 638, 641, 646) ficam para a rodada de estética; seguir para a Fase 3.
+- [ ] 541/565 Design System: tokens de cor (unificados: 3 vermelhos de erro → 1, roxos de seleção → Selected, etc.), movimento, elevação, raio, haptics; docs/DESIGN_SYSTEM.md com regras certo/errado; DesignSystemContractTest bloqueia Color(0x…) solto nas telas do editor.
 - BACKLOG (fundador 15/11, para depois, sem pressa): personalização avançada em todos os elementos — partículas (quantidade, ponto de emissão escolhido na tela, etc.), bars e demais camadas com controles finos ("mexer em um ponto específico"). Fazer com calma depois do 540 (pilha de efeitos).
 - Frente adiantada antes (15/11): Exportação 2.0. Já existiam: perfis, lote, serviço em 1º plano, compartilhar, melhor trecho (583/607).
 - [ ] Export 2.0 · recorte do melhor trecho começa exatamente 1 compasso (4 batidas da grade rastreada) antes do drop, para o vídeo abrir no pulso e o drop cair no tempo forte.

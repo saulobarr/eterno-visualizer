@@ -667,7 +667,7 @@ private fun EternoHome(
         if (hasMusic) {
             Spacer(Modifier.height(10.dp))
             OutlinedButton(onClick = onContinue, modifier = Modifier.fillMaxWidth(),
-                border = BorderStroke(1.dp, Color(0xFF303B51))) {
+                border = BorderStroke(1.dp, EternoColors.Border)) {
                 Text("Continuar sessão de áudio", color = White)
             }
         }
@@ -695,7 +695,7 @@ private fun HomeFeature(
         modifier = if (onClick != null) base.clickable(onClick = onClick) else base,
         shape = RoundedCornerShape(13.dp),
         color = SurfaceColor,
-        border = BorderStroke(1.dp, Color(0xFF222D3E))
+        border = BorderStroke(1.dp, EternoColors.Border)
     ) {
         Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(number, color = if (active) Purple else Grey, fontSize = 13.sp,
@@ -707,7 +707,7 @@ private fun HomeFeature(
                 Text(detail, color = Grey, fontSize = 11.sp)
             }
             Spacer(Modifier.weight(1f))
-            if (active) Text("ATIVO", fontSize = 9.sp, color = Color(0xFF8DDEBD))
+            if (active) Text("ATIVO", fontSize = 9.sp, color = EternoColors.Success)
         }
     }
 }
@@ -731,7 +731,7 @@ private fun EternoPlayer(
             TextButton(onClick = onBack) { Text("‹  Início", color = Grey) }
             Text("ETERNO  /  PLAYER", color = White, fontSize = 13.sp,
                 letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
-            Text("LIVE", color = Color(0xFF8DDEBD), fontSize = 10.sp)
+            Text("LIVE", color = EternoColors.Success, fontSize = 10.sp)
         }
         BoxWithConstraints(
             modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center
@@ -765,7 +765,7 @@ private fun EternoPlayer(
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             OutlinedButton(onClick = onPick, modifier = Modifier.weight(1f),
-                border = BorderStroke(1.dp, Color(0xFF303B51))) {
+                border = BorderStroke(1.dp, EternoColors.Border)) {
                 Text("Trocar faixa", color = White, fontSize = 12.sp)
             }
             Button(onClick = onPlayPause, modifier = Modifier.weight(1f),

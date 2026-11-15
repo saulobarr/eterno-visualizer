@@ -71,7 +71,7 @@ internal fun StudioWorkspace(
                         letterSpacing = 1.6.sp)
                 }
                 Spacer(Modifier.weight(1f))
-                Surface(shape = RoundedCornerShape(10.dp), color = Color(0xFF29243E),
+                Surface(shape = RoundedCornerShape(10.dp), color = EternoColors.Selected,
                     border = BorderStroke(1.dp, Glow.copy(alpha = .25f))) {
                     Text("STUDIO 5.5", color = Glow, fontSize = 10.sp,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp))
@@ -272,7 +272,7 @@ internal fun StudioWorkspace(
                 "” será excluído deste aparelho. O arquivo de áudio original não será apagado.") },
             confirmButton = { TextButton(onClick = {
                 onDelete(project.id); deleting = null
-            }) { Text("Excluir", color = Color(0xFFFF9098)) } },
+            }) { Text("Excluir", color = EternoColors.Error) } },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancelar") } }
         )
     }
@@ -282,7 +282,7 @@ internal fun StudioWorkspace(
 private fun WorkspaceFilter(label: String, active: Boolean, onClick: () -> Unit) {
     Surface(Modifier.clickable(onClick = onClick),
         shape = RoundedCornerShape(12.dp),
-        color = if (active) Color(0xFF29243D) else Panel,
+        color = if (active) EternoColors.Selected else Panel,
         border = BorderStroke(1.dp, if (active) Glow.copy(alpha = .55f) else Edge)) {
         Text(label, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
             color = if (active) Glow else Secondary, fontSize = 12.sp,
@@ -346,7 +346,7 @@ private fun WorkspaceProjectCard(
                         onClick = { menu = false; onRename() })
                     DropdownMenuItem(text = { Text("Duplicar") },
                         onClick = { menu = false; onDuplicate() })
-                    DropdownMenuItem(text = { Text("Excluir", color = Color(0xFFFF9098)) },
+                    DropdownMenuItem(text = { Text("Excluir", color = EternoColors.Error) },
                         onClick = { menu = false; onDelete() })
                 }
             }

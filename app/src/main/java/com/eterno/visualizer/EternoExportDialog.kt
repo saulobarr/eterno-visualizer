@@ -39,10 +39,10 @@ private val ExportBg = EternoColors.Background
 private val ExportCard = EternoColors.Surface
 private val ExportAccent = EternoColors.Accent
 private val ExportDim = EternoColors.Muted
-private val ExportLine = Color(0xFF2C3448)
-private val ExportOk = Color(0xFF7FD6A4)
-private val ExportWarn = Color(0xFFFFC978)
-private val ExportBad = Color(0xFFFFB0A3)
+private val ExportLine = EternoColors.Border
+private val ExportOk = EternoColors.Success
+private val ExportWarn = EternoColors.Warning
+private val ExportBad = EternoColors.Error
 
 private enum class ExportTab(val label: String) { PRESETS("Presets"), CUSTOM("Personalizado") }
 
@@ -603,7 +603,7 @@ private fun codecHint(codec: ExportCodec): String = when (codec) {
 
 @Composable
 private fun StatusCard(status: EternoExportStatus) {
-    Surface(color = if (status.completed) Color(0xFF123A30) else ExportCard,
+    Surface(color = if (status.completed) EternoColors.SuccessSurface else ExportCard,
         shape = RoundedCornerShape(14.dp)) {
         Column(Modifier.fillMaxWidth().padding(12.dp)) {
             Text(status.message, color = Color.White, fontSize = 13.sp)
@@ -658,7 +658,7 @@ private fun PresetCard(
     Surface(color = if (selected) ExportAccent.copy(alpha = .14f) else ExportCard,
         shape = RoundedCornerShape(14.dp),
         border = BorderStroke(if (selected) 2.dp else 1.dp,
-            if (selected) ExportAccent else Color(0xFF3D455A)),
+            if (selected) ExportAccent else EternoColors.Border),
         modifier = Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick)) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -738,7 +738,7 @@ private fun EternoOptionChip(
     val border = when {
         selected -> ExportAccent
         fit == EncoderFit.LIKELY -> ExportWarn.copy(alpha = .5f)
-        else -> Color(0xFF3D455A)
+        else -> EternoColors.Border
     }
     Surface(shape = RoundedCornerShape(11.dp),
         color = if (selected) ExportAccent else ExportCard,

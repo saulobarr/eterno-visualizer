@@ -165,6 +165,7 @@ internal object VisualizerProjectStore {
             put("referenceScenePath", s.referenceScenePath)
             put("referenceSceneEditsPath", s.referenceSceneEditsPath)
             put("nativeVizPreviewEnabled", s.nativeVizPreviewEnabled)
+            put("vizAlphaFix", s.vizAlphaFix)
             put("nativeVizPreviewComposition", s.nativeVizPreviewComposition)
             put("nativeVizDebugMode", s.nativeVizDebugMode)
             put("logoPeriodSeconds", s.logoPeriodSeconds.toDouble())
@@ -313,6 +314,7 @@ internal object VisualizerProjectStore {
                         it.contains("/avee_scene_edits/") && it.endsWith("/scene.json") }
                     ?: "",
                 nativeVizPreviewEnabled = json.optBoolean("nativeVizPreviewEnabled", false),
+                vizAlphaFix = json.optBoolean("vizAlphaFix", true),
                 nativeVizPreviewComposition =
                     json.optInt("nativeVizPreviewComposition", 0).coerceIn(0, 127),
                 nativeVizDebugMode =

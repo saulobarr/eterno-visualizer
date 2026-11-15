@@ -931,6 +931,11 @@ internal fun VisualizerEditor(
                         }
                     }
                     7 -> {
+                        StudioSwitch("Correção de transparência (.viz)",
+                            "Camadas 'Alpha' não escurecem a cada composição. Desligue para comparar com o Avee.",
+                            settings.vizAlphaFix) { checked ->
+                            onSettingsChange(settings.copy(vizAlphaFix = checked))
+                        }
                         AveeCompositionsPanel(
                             graph = sceneGraph,
                             isLoading = sceneGraphLoading,

@@ -53,12 +53,14 @@
 - [x] Meta d (PR #42): além do autosave de 900 ms, o projeto aberto é salvo na hora em ON_STOP.
 - [x] 592 Beat tracking por programação dinâmica (PR #43): tempo por autocorrelação (prior 120 BPM) + DP de Ellis; a grade antiga derivava ~3 ms por batida. Fase do beat interpola entre batidas reais. Cache `beatsync-v7`.
 - [ ] 0.4 `.viz`: um erro OpenGL antigo (de um passe anterior não fatal) fazia a composição inteira falhar e o quadro ficar preto, mesmo desenhado. Agora a fila de erros é esvaziada antes do blit final.
+- [ ] 0.4 `.viz` alpha²: corrigido atrás de uma chave (decisão do fundador 15/11), ligada por padrão; em Composições dá para desligar e comparar com o Avee.
+- Próxima frente escolhida pelo fundador (15/11): Exportação 2.0.
 - Teste geral 15/11 (v0.6.7.6, PRs #39–#43): aprovado pelo fundador, "tudo normal".
 - Modo de trabalho (15/11): o fundador testa em lote; avisar quando for hora de um teste geral.
 
 ## Achados da auditoria (14–15/11)
 - Áudio do MP4 começa 45–55 ms depois da imagem (atraso inicial do encoder AAC não compensado).
-- Blend "Alpha" do `.viz` multiplica o alpha por ele mesmo a cada composição.
+- Blend "Alpha" do `.viz` multiplica o alpha por ele mesmo a cada composição. → chave de correção em 0.6.7.8.
 - Cortina preta de introdução do template de referência cobre a tela por 7–9% da música.
 - Rotação reinicia o editor (estado em `remember`). → corrigido em 0.6.7.2 (configChanges); morte do processo ainda perde o estado não salvo.
 - Exportação sem wake lock (→ corrigido em 0.6.7.2); validador aceita 10% de erro de duração.

@@ -594,6 +594,7 @@ internal class EternoGpuRenderer(
     private fun drawBackground(s: VisualizerSettings) {
         if (s.scene == StudioScene.REFERENCE) {
             if (s.nativeVizPreviewEnabled && s.referenceScenePath.isNotBlank()) {
+                AveeVizBlendModes.alphaFix = s.vizAlphaFix
                 val app = appContext
                 if (app != null && vizNativeExecutor == null)
                     vizNativeExecutor = AveeGlesCompositionRunner(app)

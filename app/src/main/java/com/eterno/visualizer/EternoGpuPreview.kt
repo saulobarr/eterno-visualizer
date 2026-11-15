@@ -386,7 +386,9 @@ internal class EternoGpuRenderer(
         // fixedMediaTimeUs is the hook for an offscreen host to render any frame order.
         val requestedUs = fixedMediaTimeUs
         val offlineReady = s.beatSyncEnabled && if (requestedUs != null) {
-            beatSync.sampleAt(requestedUs, s.beatSyncSensitivity, s.beatSyncOffsetMs,
+            // Export: the output-latency calibration is for the listener's headphones
+            // during preview only; a rendered file must never be shifted by it (577).
+            beatSync.sampleAt(requestedUs, s.beatSyncSensitivity, 0,
                 beatFrame, s.beatSyncStrictness)
         } else {
             beatSync.sample(s.beatSyncSensitivity, s.beatSyncOffsetMs,

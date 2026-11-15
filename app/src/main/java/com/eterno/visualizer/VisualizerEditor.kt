@@ -185,6 +185,14 @@ internal fun VisualizerEditor(
     var selectedBeatRoute by rememberSaveable {
         mutableStateOf(BeatSyncOutputRoute.SPEAKER)
     }
+    // 578: follow the real output (Bluetooth / wired / speaker) and apply the
+    // calibration saved for it. A manual tap still works until the device changes.
+    val detectedRoute by rememberAudioOutputRoute()
+    LaunchedEffect(detectedRoute) {
+        selectedBeatRoute = detectedRoute
+        val stored = BeatSyncCalibrationStore.offset(context, detectedRoute)
+        if (stored != settings.beatSyncOffsetMs) onSettingsChange(settings.copy(beatSyncOffsetMs = stored))
+    }
     val elementImagePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -581,6 +589,8 @@ internal fun VisualizerEditor(
                                 }
                             }
                         }
+                        Hint("Detectado agora: " + stringResource(detectedRoute.labelRes) +
+                            ". A saída muda sozinha quando você conecta ou desconecta um fone.")
                         Hint(stringResource(R.string.studio_output_route_hint))
                         StudioSlider("Ajuste de sincronia", settings.beatSyncOffsetMs.toFloat(), -250f..350f,
                             "${if (settings.beatSyncOffsetMs > 0) "+" else ""}${settings.beatSyncOffsetMs} ms") {

@@ -50,7 +50,7 @@
 - Áudio do MP4 começa 45–55 ms depois da imagem (atraso inicial do encoder AAC não compensado).
 - Blend "Alpha" do `.viz` multiplica o alpha por ele mesmo a cada composição.
 - Cortina preta de introdução do template de referência cobre a tela por 7–9% da música.
-- Rotação reinicia o editor (estado em `remember`).
-- Exportação sem wake lock; validador aceita 10% de erro de duração.
+- Rotação reinicia o editor (estado em `remember`). → corrigido em 0.6.7.2 (configChanges); morte do processo ainda perde o estado não salvo.
+- Exportação sem wake lock (→ corrigido em 0.6.7.2); validador aceita 10% de erro de duração.
 
 Relatório completo: documento "Eterno Studio — mapa, auditoria e plano das Fases 0 e 1".

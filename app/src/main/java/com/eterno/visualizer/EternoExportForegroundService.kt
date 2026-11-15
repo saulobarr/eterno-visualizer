@@ -91,6 +91,24 @@ class EternoExportForegroundService:Service() {
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.IO)
     private var job:Job?=null
     private var notificationManager:NotificationManager?=null
+    // Keeps the CPU running while the screen is off: without it a long 2K export
+    // can stall when the phone sleeps, even inside a foreground service.
+    private var wakeLock:android.os.PowerManager.WakeLock?=null
+
+    private fun holdWakeLock() {
+        if(wakeLock?.isHeld==true) return
+        wakeLock=runCatching {
+            (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager)
+                .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK,"Eterno:export")
+                .apply { setReferenceCounted(false); acquire(WAKE_LOCK_MAX_MS) }
+        }.onFailure { Log.w("EternoExportService","wake lock indisponível",it) }.getOrNull()
+    }
+
+    private fun releaseWakeLock() {
+        runCatching { if(wakeLock?.isHeld==true) wakeLock?.release() }
+        wakeLock=null
+    }
+
 
     override fun onBind(intent:Intent?):IBinder?=null
 
@@ -107,6 +125,7 @@ class EternoExportForegroundService:Service() {
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int {
         if(intent?.action==ACTION_CANCEL) {
             job?.cancel()
+            releaseWakeLock()
             EternoExportMonitor.status.value=EternoExportStatus(
                 message="Exportação cancelada")
             stopForeground(STOP_FOREGROUND_REMOVE)
@@ -139,9 +158,11 @@ class EternoExportForegroundService:Service() {
             stopSelf(startId)
             return START_NOT_STICKY
         }
+        holdWakeLock()
         if(batch) {
             job=scope.launch {
                 try { runBatch(intent!!) } finally {
+                    releaseWakeLock()
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf(startId)
                 }
@@ -186,6 +207,7 @@ class EternoExportForegroundService:Service() {
                 monitor.value=EternoExportStatus(message=message)
                 notificationManager?.notify(NOTIFICATION_ID,notification(0,message))
             } finally {
+                releaseWakeLock()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf(startId)
             }
@@ -290,6 +312,7 @@ class EternoExportForegroundService:Service() {
             job?.cancel()
             EternoExportMonitor.status.value=EternoExportStatus(
                 message="O Android encerrou o tempo de exportação")
+            releaseWakeLock()
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf(startId)
         }
@@ -298,12 +321,15 @@ class EternoExportForegroundService:Service() {
     override fun onDestroy() {
         job?.cancel()
         scope.cancel()
+        releaseWakeLock()
         super.onDestroy()
     }
 
     companion object {
         private const val CHANNEL="eterno-video-export"
         private const val NOTIFICATION_ID=611
+        /** Safety net: a stuck export never keeps the phone awake for more than 2 h. */
+        private const val WAKE_LOCK_MAX_MS=2L*60L*60L*1000L
         private const val ACTION_START="com.eterno.visualizer.action.EXPORT"
         private const val ACTION_CANCEL="com.eterno.visualizer.action.CANCEL_EXPORT"
         private const val ACTION_START_BATCH="com.eterno.visualizer.action.EXPORT_BATCH"

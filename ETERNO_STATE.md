@@ -46,7 +46,16 @@
   - aprovado no Redmi (15/11, PR #37: "ficou perfeito"). Estética fica para depois.
   - A vigiar: Máximo com Slide Magnifical deu 41–45 FPS, CPU p50 5,5–9,6 / p99 até 50 ms, heap 78–79 MB (antes 30–44 MB). Pode ter sido a reanálise da música rodando junto (cache novo); medir de novo numa segunda reprodução. Bloom estourou em branco num pico (2:11), cobrindo o logo.
   - Rejeitados (não refazer): formas fixas de orelha, "orelhas vivas" (radial com base fixa), rig de orelha de gato com chifres.
- (14–15/11)
+- [x] 1.5 Zoom, tremida, blur e brilho no mesmo kick dos bars (PR #38, aprovado no Redmi 15/11; heap voltou a 19 MB numa segunda reprodução).
+- [x] Estabilidade (PR #39): wake lock na exportação; girar a tela não recria o editor (configChanges). Os commit() de salvar ficam: são de clique do usuário e o resultado é mostrado.
+- [x] Desempenho (PR #40, meta b): fundo + neblina em 1/4 da resolução (passe ATMOS, fallback inline); pós-efeito com 1 amostra entre kicks. GPU de referência: COMPOSE 73 → ~30 ms.
+- [x] 577/578 Saída de áudio automática (PR #41): Bluetooth > fio > alto-falante via AudioDeviceCallback, aplica a calibração salva. Corrigido: a exportação aplicava ao MP4 o ajuste de sincronia da prévia; agora nunca aplica.
+- [x] Meta d (PR #42): além do autosave de 900 ms, o projeto aberto é salvo na hora em ON_STOP.
+- [x] 592 Beat tracking por programação dinâmica (PR #43): tempo por autocorrelação (prior 120 BPM) + DP de Ellis; a grade antiga derivava ~3 ms por batida. Fase do beat interpola entre batidas reais. Cache `beatsync-v7`.
+- Teste geral 15/11 (v0.6.7.6, PRs #39–#43): aprovado pelo fundador, "tudo normal".
+- Modo de trabalho (15/11): o fundador testa em lote; avisar quando for hora de um teste geral.
+
+## Achados da auditoria (14–15/11)
 - Áudio do MP4 começa 45–55 ms depois da imagem (atraso inicial do encoder AAC não compensado).
 - Blend "Alpha" do `.viz` multiplica o alpha por ele mesmo a cada composição.
 - Cortina preta de introdução do template de referência cobre a tela por 7–9% da música.

@@ -134,7 +134,9 @@ fun EternoApp() {
         }
     }
     // Library status: a finished export marks its project "Exportado".
+    val appHaptics = com.eterno.visualizer.ui.theme.rememberEternoHaptics()
     LaunchedEffect(exportStatus.completed, exportStatus.running) {
+        if (exportStatus.completed) appHaptics.confirm()
         val id = exportingProjectId
         if (exportStatus.completed && id != null) {
             if (StudioProjectLibrary.markExported(context, id))

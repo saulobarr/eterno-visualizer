@@ -30,6 +30,11 @@ data class EffectStack(
         else -> level(e)
     }
 
+    /** True when the stack changes what the camera preset alone would show. */
+    fun cameraCustomized(): Boolean = solo != null ||
+        listOf(StackEffect.SHAKE, StackEffect.ZOOM, StackEffect.SPLIT, StackEffect.MOTION_BLUR)
+            .any { it in muted || kotlin.math.abs(level(it) - 1f) > 1e-3f }
+
     /** On/off after solo and mute. */
     fun active(e: StackEffect): Boolean = if (solo != null) e == solo else e !in muted
 

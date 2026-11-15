@@ -181,6 +181,8 @@ internal class EternoGpuRenderer(
     private var phonkMaskProgram = 0
     private var felineComposeProgram = 0
     private var felinePostProgram = 0
+    private var felineAtmosProgram = 0
+    private var felineAtmos: GpuTarget? = null
     private var felineMask: GpuTarget? = null
     private var felineGlowA: GpuTarget? = null
     private var felineGlowB: GpuTarget? = null
@@ -281,6 +283,8 @@ internal class EternoGpuRenderer(
         felineGlowA = null
         felineGlowB = null
         felineCompose = null
+        felineAtmos = null
+        felineAtmosProgram = 0
         felineBackgroundTexture = 0
         cachedFelineBackgroundUri = ""
         referenceProgram = 0
@@ -761,6 +765,10 @@ internal class EternoGpuRenderer(
                 phonkMaskProgram = link(FULLSCREEN_VS, FelineAveeShader.MASK_LIQUID)
                 felineComposeProgram = link(FULLSCREEN_VS, FelineAveeShader.COMPOSE)
                 felinePostProgram = link(FULLSCREEN_VS, FelineAveeShader.POST)
+                // Optional: if this one fails, COMPOSE computes the layers inline.
+                felineAtmosProgram = runCatching { link(FULLSCREEN_VS, FelineAveeShader.ATMOS) }
+                    .onFailure { Log.w("EternoFeline", "ATMOS indisponível, fundo inline", it) }
+                    .getOrDefault(0)
                 1
             }.onFailure { Log.e("EternoFeline", "Feline shaders indisponíveis", it) }
                 .getOrDefault(-1)
@@ -775,7 +783,8 @@ internal class EternoGpuRenderer(
         val glowDiv = if (felineLite) 6 else 4
         if (felineProgram > 0 && (felineCompose?.w != fullW || felineCompose?.h != fullH ||
                 felineMask?.w != max(2, fullW / maskDiv))) {
-            listOf(felineMask, felineGlowA, felineGlowB, felineCompose).forEach { it?.destroy() }
+            listOf(felineMask, felineGlowA, felineGlowB, felineCompose, felineAtmos).forEach { it?.destroy() }
+            felineAtmos = GpuTarget.create(max(2, fullW / 4), max(2, fullH / 4))
             felineMask = GpuTarget.create(max(2, fullW / maskDiv), max(2, fullH / maskDiv))
             felineGlowA = GpuTarget.create(max(2, fullW / glowDiv), max(2, fullH / glowDiv))
             felineGlowB = GpuTarget.create(max(2, fullW / glowDiv), max(2, fullH / glowDiv))
@@ -880,6 +889,25 @@ internal class EternoGpuRenderer(
             blurPass(glowA.texture, glowB, 0f, 4f / glowB.h, 0)
         }
 
+        // ---- 2b. Atmosphere: background + fog at quarter resolution ----
+        // They are low-frequency noise; drawing them at 1/16 of the pixels is
+        // visually the same and removes most of COMPOSE's per-pixel noise work.
+        val atmos = felineAtmos
+        val atmosOn = atmos != null && felineAtmosProgram != 0
+        if (atmosOn) {
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, atmos!!.fbo)
+            GLES30.glViewport(0, 0, atmos.w, atmos.h)
+            texture(4, if (felineBackgroundTexture != 0) felineBackgroundTexture else auraSpectrumTexture)
+            p = felineAtmosProgram
+            GLES30.glUseProgram(p)
+            uniform1i(p, "uBg", 4)
+            uniform1f(p, "uHasBg", if (felineBackgroundTexture != 0) 1f else 0f)
+            uniform2f(p, "uAspect", fullW.toFloat(), fullH.toFloat())
+            uniform1f(p, "uTime", time)
+            uniform1f(p, "uMotion", controls.motionLevel)
+            GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        }
+
         // ---- 3. Compose ----
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, compose.fbo)
         GLES30.glViewport(0, 0, compose.w, compose.h)
@@ -888,6 +916,7 @@ internal class EternoGpuRenderer(
         texture(4, if (felineBackgroundTexture != 0) felineBackgroundTexture else auraSpectrumTexture)
         texture(5, if (logoA != 0) logoA else auraSpectrumTexture)
         texture(6, if (logoB != 0) logoB else auraSpectrumTexture)
+        texture(2, if (atmosOn) atmos!!.texture else auraSpectrumTexture)
         val palette = s.artPalette()
         p = felineComposeProgram
         GLES30.glUseProgram(p)
@@ -896,6 +925,8 @@ internal class EternoGpuRenderer(
         uniform1i(p, "uBg", 4)
         uniform1i(p, "uLogoA", 5)
         uniform1i(p, "uLogoB", 6)
+        uniform1i(p, "uAtmos", 2)
+        uniform1f(p, "uHasAtmos", if (atmosOn) 1f else 0f)
         uniform1f(p, "uHasBg", if (felineBackgroundTexture != 0) 1f else 0f)
         uniform1f(p, "uHasLogoA", if (logoA != 0) 1f else 0f)
         uniform1f(p, "uHasLogoB", if (logoB != 0) 1f else 0f)

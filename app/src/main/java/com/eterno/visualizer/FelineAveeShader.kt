@@ -52,6 +52,55 @@ float fbm(vec2 p) {
 }
 """
 
+    /** Background and fog, shared by COMPOSE (fallback) and the quarter-res ATMOS pass. */
+    private const val ATMOS_FN = """
+float atmosLuma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+// Mirrored, dark, light from above: the user's photo, or smoky folds + beams.
+float atmosBg(vec2 screen, float aspect, float t) {
+    vec2 mirrored = vec2(abs(screen.x), screen.y);
+    if (uHasBg > 0.5) {
+        vec2 size = vec2(textureSize(uBg, 0));
+        float imgAspect = size.x / max(size.y, 1.0);
+        vec2 cover = aspect > imgAspect ? vec2(1.0, imgAspect / aspect) : vec2(aspect / imgAspect, 1.0);
+        vec2 pan = vec2(0.0, sin(t * 0.05) * 0.03 * uMotion);
+        vec2 uv = (mirrored / vec2(aspect, 1.0) * 0.46 + pan) * cover + 0.5;
+        uv.y = 1.0 - uv.y;
+        return atmosLuma(textureLod(uBg, uv, 1.5).rgb) * 0.55;
+    }
+    vec2 q = mirrored * vec2(1.4, 1.0) + vec2(0.0, -t * 0.03 * uMotion);
+    float folds = fbm(q * 1.8 + vec2(fbm(q * 0.9 + t * 0.02), 0.0) * 1.5);
+    float beams = exp(-pow(mirrored.x * 2.2 - 0.35 * (1.0 - screen.y), 2.0) * 3.0)
+                * smoothstep(-0.6, 1.0, screen.y);
+    return folds * 0.17 + beams * 0.12 + 0.01;
+}
+// Soft fog (never flat blobs), 0..1 before the user's smoke level.
+float atmosFog(vec2 screen, float t) {
+    vec2 fp = screen * vec2(0.9, 1.3) + vec2(t * 0.06, t * 0.02) * (0.5 + 0.5 * uMotion);
+    float fog = fbm(fp + vec2(fbm(fp * 0.7 + t * 0.03), 0.0));
+    return smoothstep(0.50, 0.85, fog);
+}
+"""
+
+    /** Quarter-resolution pre-pass: R = background, G = fog. Both are low-frequency. */
+    const val ATMOS = """#version 300 es
+precision highp float;
+precision highp int;
+in vec2 vUv;
+out vec4 frag;
+uniform sampler2D uBg;
+uniform float uHasBg;
+uniform vec2 uAspect;
+uniform float uTime;
+uniform float uMotion;
+""" + COMMON + ATMOS_FN + """
+void main() {
+    float aspect = uAspect.x / max(uAspect.y, 1.0);
+    vec2 screen = (vUv - 0.5) * 2.0;
+    screen.x *= aspect;
+    frag = vec4(atmosBg(screen, aspect, uTime), atmosFog(screen, uTime), 0.0, 1.0);
+}
+"""
+
     /**
      * Pass 1, copied from the reference Avee template (amostra_4.viz): four Bars
      * on a Circle path drawn as lines, each with its own audio provider, mirrored.
@@ -207,7 +256,9 @@ uniform float uSpectrumOpacity;
 uniform vec3 uColor0;
 uniform vec3 uColor1;
 uniform vec3 uColor2;
-""" + COMMON + """
+uniform sampler2D uAtmos;
+uniform float uHasAtmos;
+""" + COMMON + ATMOS_FN + """
 float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 vec4 logoSample(sampler2D tex, vec2 p, float halfWidth) {
     vec2 uv = vec2(p.x / halfWidth, -p.y / (halfWidth * 0.5)) * 0.5 + 0.5;
@@ -222,31 +273,13 @@ void main() {
     float beat = uBeat;
     float drive = clamp(uIntensity, 0.0, 1.0);
 
-    // ---------- Background: mirrored, dark, light from above ----------
-    float bg;
-    vec2 mirrored = vec2(abs(screen.x), screen.y);
-    if (uHasBg > 0.5) {
-        vec2 size = vec2(textureSize(uBg, 0));
-        float imgAspect = size.x / max(size.y, 1.0);
-        vec2 cover = aspect > imgAspect ? vec2(1.0, imgAspect / aspect) : vec2(aspect / imgAspect, 1.0);
-        vec2 pan = vec2(0.0, sin(t * 0.05) * 0.03 * uMotion);
-        vec2 uv = (mirrored / vec2(aspect, 1.0) * 0.46 + pan) * cover + 0.5;
-        uv.y = 1.0 - uv.y;
-        bg = luma(textureLod(uBg, uv, 1.5).rgb) * 0.55;
-    } else {
-        // Procedural: smoky mirrored folds + soft beams from the top centre.
-        vec2 q = mirrored * vec2(1.4, 1.0) + vec2(0.0, -t * 0.03 * uMotion);
-        float folds = fbm(q * 1.8 + vec2(fbm(q * 0.9 + t * 0.02), 0.0) * 1.5);
-        float beams = exp(-pow(mirrored.x * 2.2 - 0.35 * (1.0 - screen.y), 2.0) * 3.0)
-                    * smoothstep(-0.6, 1.0, screen.y);
-        bg = folds * 0.17 + beams * 0.12 + 0.01;
-    }
-    float g = bg * (0.75 + 0.35 * drive);
-
-    // ---------- Soft fog (never flat blobs) ----------
-    vec2 fp = screen * vec2(0.9, 1.3) + vec2(t * 0.06, t * 0.02) * (0.5 + 0.5 * uMotion);
-    float fog = fbm(fp + vec2(fbm(fp * 0.7 + t * 0.03), 0.0));
-    g += uSmokeLevel * smoothstep(0.50, 0.85, fog) * (0.07 + 0.08 * drive + 0.08 * beat);
+    // ---------- Background + fog ----------
+    // Low-frequency layers: normally pre-rendered at quarter resolution by the
+    // ATMOS pass (same functions, ~1/16 of the noise work); inline as fallback.
+    vec2 atm = uHasAtmos > 0.5 ? texture(uAtmos, vUv).rg
+                               : vec2(atmosBg(screen, aspect, t), atmosFog(screen, t));
+    float g = atm.x * (0.75 + 0.35 * drive);
+    g += uSmokeLevel * atm.y * (0.07 + 0.08 * drive + 0.08 * beat);
 
     // ---------- Dust specks drifting up ----------
     float dust = 0.0;
@@ -404,6 +437,12 @@ void main() {
     // Radial motion blur towards the centre, sized by the same hit.
     float amount = 0.11 * zoomHit + 0.02 * beat;
     vec2 split = jolt * (0.007 * shakeHit + 0.001 * beat);
+    // Between hits the blur is invisible: one sample instead of ten.
+    if (amount < 0.003) {
+        frag = vec4(texture(uScene, uv + split).r, texture(uScene, uv).g,
+                    texture(uScene, uv - split).b, 1.0);
+        return;
+    }
     vec3 acc = vec3(0.0);
     float wsum = 0.0;
     for (int i = 0; i < 10; i++) {

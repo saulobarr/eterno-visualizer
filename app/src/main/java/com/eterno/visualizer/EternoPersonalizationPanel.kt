@@ -298,6 +298,53 @@ internal fun EternoPersonalizationPanel(
                     CompactToggle("Partículas",settings.particlesEnabled) {
                         onSettingsChange(settings.copy(particlesEnabled=it))
                     }
+                    if (isFeline) {
+                        // 529: camera presets (Feline / Phonk Pulse)
+                        Text("Câmera", color = PanelText, fontSize = 13.sp)
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            CameraShakePreset.values().forEach { preset ->
+                                val on = settings.cameraPreset == preset
+                                Surface(shape = RoundedCornerShape(10.dp),
+                                    color = if (on) PanelAccent else PanelBg,
+                                    border = BorderStroke(1.dp, if (on) PanelAccent else PanelEdge),
+                                    modifier = Modifier.clickable { onSettingsChange(settings.copy(cameraPreset = preset)) }) {
+                                    Text(preset.label, color = if (on) Color(0xFF15111C) else PanelText,
+                                        fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
+                                }
+                            }
+                        }
+                        Text(settings.cameraPreset.subtitle, color = PanelSecondary, fontSize = 11.sp)
+                        // 526: flash on the beat, with a one-time photosensitivity warning
+                        val context = androidx.compose.ui.platform.LocalContext.current
+                        val prefs = remember(context) {
+                            context.getSharedPreferences("eterno_creative_editor_ui_v1", android.content.Context.MODE_PRIVATE)
+                        }
+                        var pendingFlash by remember { mutableStateOf(0f) }
+                        CompactLevel("Flash no beat", settings.beatFlash, 0f..1f) { v ->
+                            if (v > 0f && settings.beatFlash <= 0f && !prefs.getBoolean("flashWarningAccepted", false))
+                                pendingFlash = v
+                            else onSettingsChange(settings.copy(beatFlash = v))
+                        }
+                        Text("Só kicks médios/fortes, no máximo 3 por segundo, nunca branco total.",
+                            color = PanelSecondary, fontSize = 11.sp)
+                        if (pendingFlash > 0f) {
+                            AlertDialog(
+                                onDismissRequest = { pendingFlash = 0f },
+                                title = { Text("Aviso de fotossensibilidade") },
+                                text = { Text("O flash no beat produz luz piscando. Pode causar desconforto e, " +
+                                    "em pessoas com epilepsia fotossensível, crises. O app limita a 3 flashes " +
+                                    "por segundo e a intensidade máxima, mas use com cuidado e avise quem for assistir.") },
+                                confirmButton = {
+                                    TextButton(onClick = {
+                                        prefs.edit().putBoolean("flashWarningAccepted", true).apply()
+                                        onSettingsChange(settings.copy(beatFlash = pendingFlash))
+                                        pendingFlash = 0f
+                                    }) { Text("Entendi, ativar") }
+                                },
+                                dismissButton = { TextButton(onClick = { pendingFlash = 0f }) { Text("Cancelar") } })
+                        }
+                    }
                     CompactLevel("Resposta aos graves",settings.bassStrength,0f..1f) {
                         onSettingsChange(settings.copy(bassStrength=it))
                     }
@@ -346,6 +393,21 @@ internal fun EternoPersonalizationPanel(
                             color = PanelSecondary, fontSize = 11.sp)
                         FelineImageRow("Imagem de fundo", settings.backgroundImageUri, onPickBackground) {
                             onSettingsChange(settings.copy(backgroundImageUri = ""))
+                        }
+                        if (settings.backgroundImageUri.isNotBlank()) {
+                            Text("Formato do fundo", color = PanelText, fontSize = 13.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf(false to "Imagem inteira", true to "Espelhada").forEach { (mirror, label) ->
+                                    val on = settings.backgroundMirrored == mirror
+                                    Surface(shape = RoundedCornerShape(10.dp),
+                                        color = if (on) PanelAccent else PanelBg,
+                                        border = BorderStroke(1.dp, if (on) PanelAccent else PanelEdge),
+                                        modifier = Modifier.clickable { onSettingsChange(settings.copy(backgroundMirrored = mirror)) }) {
+                                        Text(label, color = if (on) Color(0xFF15111C) else PanelText,
+                                            fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
+                                    }
+                                }
+                            }
                         }
                     }
                     if (isSource || isCrimson || isPremium) {

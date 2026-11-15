@@ -69,8 +69,10 @@
 - [ ] 540 (parte: custo) Botão "Medir custo de cada efeito" no GPU LAB: 90 quadros com glFinish por passe; o diagnóstico mostra ms de bars, brilho, fundo, composição e pós/câmera (estimativa).
 - Custo medido no Redmi (Phonk, Máximo, 15/11): Bars 4,5 · Brilho 5,6 · Fundo 3,9 · Composição 11,4 · Pós 2,7 ms; 57–59 FPS; heap 97–107 MB.
 - [ ] Composição mais leve: chuva e poeira usam hash de ponto flutuante (sem inteiros), 15 chamadas por pixel; referência: atmos+compose 32,6 → 25,1 ms.
-- [ ] 528 Quadro de impacto (Movimento → 03): desligado por padrão, mesmo aviso de fotossensibilidade; só kicks ≥ 0,85, no máximo 1 a cada 1,5 s, ~2 quadros invertidos em alto contraste.
-- [ ] 527 RGB split direcional: kick separa na direção do tranco da câmera; snare/palma separa na vertical. Sempre ligado, segue o preset de câmera (OFF desliga).
+- [x] 528 Quadro de impacto (Redmi 15/11: OK) (Movimento → 03): desligado por padrão, mesmo aviso de fotossensibilidade; só kicks ≥ 0,85, no máximo 1 a cada 1,5 s, ~2 quadros invertidos em alto contraste.
+- [x] 527 RGB split direcional (Redmi 15/11: OK): kick separa na direção do tranco da câmera; snare/palma separa na vertical. Sempre ligado, segue o preset de câmera (OFF desliga).
+- Redmi 15/11 após #56: Bars 3.6 · Brilho 3.0 · Fundo 2.3 · Composição 6.6 · Pós 2.1 ms (antes 4.5/5.6/3.9/11.4/2.7); 57 FPS; heap 24–29 MB.
+- [ ] 521 Motion blur por velocidade: no Pós, o movimento da câmera desde o quadro anterior borra a imagem nessa direção (obturador 180°, limite 2% da tela). Segue o preset de câmera.
 - Frente adiantada antes (15/11): Exportação 2.0. Já existiam: perfis, lote, serviço em 1º plano, compartilhar, melhor trecho (583/607).
 - [ ] Export 2.0 · recorte do melhor trecho começa exatamente 1 compasso (4 batidas da grade rastreada) antes do drop, para o vídeo abrir no pulso e o drop cair no tempo forte.
 - Teste geral 15/11 (v0.6.7.6, PRs #39–#43): aprovado pelo fundador, "tudo normal".

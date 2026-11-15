@@ -183,6 +183,10 @@ internal class EternoGpuRenderer(
     private var phonkMaskProgram = 0
     private var felineComposeProgram = 0
     private var felinePostProgram = 0
+    private var sparkProgram = 0
+    private val sparkAge = FloatArray(SparkBursts.MAX_BURSTS)
+    private val sparkStrength = FloatArray(SparkBursts.MAX_BURSTS)
+    private val sparkSeed = FloatArray(SparkBursts.MAX_BURSTS)
     private var felineAtmosProgram = 0
     private var felineAtmos: GpuTarget? = null
     private var felineGlowWideA: GpuTarget? = null
@@ -774,6 +778,10 @@ internal class EternoGpuRenderer(
                 phonkMaskProgram = link(FULLSCREEN_VS, FelineAveeShader.MASK_LIQUID)
                 felineComposeProgram = link(FULLSCREEN_VS, FelineAveeShader.COMPOSE)
                 felinePostProgram = link(FULLSCREEN_VS, FelineAveeShader.POST)
+                // Optional: without it there are simply no sparks.
+                sparkProgram = runCatching { link(Particles2Shader.VS, Particles2Shader.FS) }
+                    .onFailure { Log.w("EternoFeline", "Faíscas indisponíveis", it) }
+                    .getOrDefault(0)
                 // Optional: if this one fails, COMPOSE computes the layers inline.
                 felineAtmosProgram = runCatching { link(FULLSCREEN_VS, FelineAveeShader.ATMOS) }
                     .onFailure { Log.w("EternoFeline", "ATMOS indisponível, fundo inline", it) }
@@ -992,6 +1000,32 @@ internal class EternoGpuRenderer(
         uniform3f(p, "uColor1", palette.middle.red, palette.middle.green, palette.middle.blue)
         uniform3f(p, "uColor2", palette.bottom.red, palette.bottom.green, palette.bottom.blue)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        // ---- 3b. Sparks (534), additive into the composed frame, before the camera ----
+        if (sparkProgram > 0 && s.sparkEmitter != SparkEmitter.OFF && s.sparkDensity > 0f) {
+            val bursts = beatSync.sparkBursts(beatFrame.mediaTimeUs, sparkAge, sparkStrength, sparkSeed)
+            if (bursts > 0) {
+                val sp = sparkProgram
+                GLES30.glUseProgram(sp)
+                val aspect = fullW.toFloat() / fullH.coerceAtLeast(1)
+                uniform2f(sp, "uAspect", fullW.toFloat(), fullH.toFloat())
+                uniform2f(sp, "uCenter", spectrum.x * aspect, spectrum.y)
+                uniform1f(sp, "uR", .25f * scale)
+                GLES30.glUniform1i(GLES30.glGetUniformLocation(sp, "uEmitter"),
+                    if (s.sparkEmitter == SparkEmitter.DISC) 1 else 2)
+                GLES30.glUniform1i(GLES30.glGetUniformLocation(sp, "uBursts"), bursts)
+                GLES30.glUniform1fv(GLES30.glGetUniformLocation(sp, "uAge"), bursts, sparkAge, 0)
+                GLES30.glUniform1fv(GLES30.glGetUniformLocation(sp, "uStrength"), bursts, sparkStrength, 0)
+                GLES30.glUniform1fv(GLES30.glGetUniformLocation(sp, "uSeed"), bursts, sparkSeed, 0)
+                uniform1f(sp, "uDensity", s.sparkDensity * impact.coerceIn(0f, 1.5f))
+                uniform3f(sp, "uColorHot", 1f, .94f, .86f)
+                uniform3f(sp, "uColorMid", palette.top.red, palette.top.green, palette.top.blue)
+                uniform3f(sp, "uColorEnd", palette.bottom.red * .4f, palette.bottom.green * .4f, palette.bottom.blue * .4f)
+                GLES30.glEnable(GLES30.GL_BLEND)
+                GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE)
+                GLES30.glDrawArraysInstanced(GLES30.GL_TRIANGLES, 0, 6, bursts * SparkBursts.PER_BURST)
+                GLES30.glDisable(GLES30.GL_BLEND)
+            }
+        }
 
         EffectCostMeter.endPass(3)
         // ---- 4. Beat post (zoom, radial motion blur, shake, RGB split) ----

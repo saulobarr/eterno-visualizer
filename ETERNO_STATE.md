@@ -73,6 +73,7 @@
 - [x] 527 RGB split direcional (Redmi 15/11: OK): kick separa na direção do tranco da câmera; snare/palma separa na vertical. Sempre ligado, segue o preset de câmera (OFF desliga).
 - Redmi 15/11 após #56: Bars 3.6 · Brilho 3.0 · Fundo 2.3 · Composição 6.6 · Pós 2.1 ms (antes 4.5/5.6/3.9/11.4/2.7); 57 FPS; heap 24–29 MB.
 - [ ] 521 Motion blur por velocidade: no Pós, o movimento da câmera desde o quadro anterior borra a imagem nessa direção (obturador 180°, limite 2% da tela). Segue o preset de câmera.
+- [ ] 534 Partículas 2.0 (1ª parte): faíscas na GPU sem estado (determinísticas, prévia = exportação). Emissor Disco ou Base; cada kick ≥ 0,35 é uma rajada (força define quantidade e velocidade); arrasto, gravidade, vento; quique simples no chão; cor pelo tempo de vida; rastro pela velocidade. Desligado por padrão (Movimento → 03, "Faíscas no kick"). Falta: emissor por texto/máscara.
 - Frente adiantada antes (15/11): Exportação 2.0. Já existiam: perfis, lote, serviço em 1º plano, compartilhar, melhor trecho (583/607).
 - [ ] Export 2.0 · recorte do melhor trecho começa exatamente 1 compasso (4 batidas da grade rastreada) antes do drop, para o vídeo abrir no pulso e o drop cair no tempo forte.
 - Teste geral 15/11 (v0.6.7.6, PRs #39–#43): aprovado pelo fundador, "tudo normal".

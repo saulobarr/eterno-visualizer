@@ -138,6 +138,8 @@ internal object VisualizerProjectStore {
             put("cameraPreset", s.cameraPreset.name)
             put("beatFlash", s.beatFlash.toDouble())
             put("impactFrames", s.impactFrames)
+            put("sparkEmitter", s.sparkEmitter.name)
+            put("sparkDensity", s.sparkDensity.toDouble())
             put("scene", s.scene.name)
             put("zoomStrength", s.zoomStrength.toDouble())
             put("chromaticStrength", s.chromaticStrength.toDouble())
@@ -280,6 +282,8 @@ internal object VisualizerProjectStore {
                 cameraPreset = enumOr(json.optString("cameraPreset", d.cameraPreset.name), CameraShakePreset.values(), d.cameraPreset),
                 beatFlash = number("beatFlash", 0f).coerceIn(0f, 1f),
                 impactFrames = json.optBoolean("impactFrames", false),
+                sparkEmitter = enumOr(json.optString("sparkEmitter", d.sparkEmitter.name), SparkEmitter.values(), d.sparkEmitter),
+                sparkDensity = number("sparkDensity", 1f).coerceIn(0f, 2f),
                 scene = restoredScene,
                 zoomStrength = number("zoomStrength", d.zoomStrength).coerceIn(0f, 1f),
                 chromaticStrength = number("chromaticStrength", d.chromaticStrength).coerceIn(0f, 1f),

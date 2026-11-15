@@ -315,6 +315,27 @@ internal fun EternoPersonalizationPanel(
                             }
                         }
                         Text(settings.cameraPreset.subtitle, color = PanelSecondary, fontSize = 11.sp)
+                        // 534: spark bursts on the kick
+                        Text("Faíscas no kick", color = PanelText, fontSize = 13.sp)
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            SparkEmitter.values().forEach { emitter ->
+                                val on = settings.sparkEmitter == emitter
+                                Surface(shape = RoundedCornerShape(10.dp),
+                                    color = if (on) PanelAccent else PanelBg,
+                                    border = BorderStroke(1.dp, if (on) PanelAccent else PanelEdge),
+                                    modifier = Modifier.clickable { onSettingsChange(settings.copy(sparkEmitter = emitter)) }) {
+                                    Text(emitter.label, color = if (on) Color(0xFF15111C) else PanelText,
+                                        fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
+                                }
+                            }
+                        }
+                        Text(settings.sparkEmitter.subtitle, color = PanelSecondary, fontSize = 11.sp)
+                        if (settings.sparkEmitter != SparkEmitter.OFF) {
+                            CompactLevel("Quantidade de faíscas", settings.sparkDensity, 0f..2f) { v ->
+                                onSettingsChange(settings.copy(sparkDensity = v))
+                            }
+                        }
                         // 526: flash on the beat, with a one-time photosensitivity warning
                         val context = androidx.compose.ui.platform.LocalContext.current
                         val prefs = remember(context) {

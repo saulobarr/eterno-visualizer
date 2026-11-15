@@ -16,7 +16,9 @@ internal data class StudioProject(
     val updatedAt: Long,
     val scene: StudioScene,
     val audioUri: String? = null,
-    val audioName: String? = null
+    val audioName: String? = null,
+    /** Phase 3 library status: when the last MP4 of this project finished (0 = draft). */
+    val exportedAt: Long = 0L
 )
 
 internal data class StudioProjectDocument(
@@ -53,7 +55,8 @@ internal object StudioProjectLibrary {
                         scene = runCatching { enumValueOf<StudioScene>(obj.optString("scene")) }
                             .getOrDefault(StudioScene.CLASSIC),
                         audioUri = obj.optString("audioUri").takeIf { it.startsWith("content://") },
-                        audioName = obj.optString("audioName").takeIf { it.isNotBlank() }?.take(96)
+                        audioName = obj.optString("audioName").takeIf { it.isNotBlank() }?.take(96),
+                        exportedAt = obj.optLong("exportedAt").coerceAtLeast(0L)
                     ))
                 }
             }
@@ -70,6 +73,7 @@ internal object StudioProjectLibrary {
                     put("scene", item.scene.name)
                     put("audioUri", item.audioUri ?: "")
                     put("audioName", item.audioName ?: "")
+                    put("exportedAt", item.exportedAt)
                 })
             }
         }.toString()
@@ -106,6 +110,16 @@ internal object StudioProjectLibrary {
                 .commit()
         }.getOrDefault(false)
         return item.takeIf { written }
+    }
+
+    /** Marks a finished export in the library (status "Exportado"). */
+    fun markExported(context: Context, id: String, at: Long = System.currentTimeMillis()): Boolean {
+        val existing = list(context)
+        if (existing.none { it.id == id }) return false
+        val updated = existing.map { if (it.id == id) it.copy(exportedAt = at) else it }
+        return runCatching {
+            preferences(context).edit().putString(INDEX, encodeIndex(updated)).commit()
+        }.getOrDefault(false)
     }
 
     fun open(context: Context, id: String): StudioProjectDocument? {

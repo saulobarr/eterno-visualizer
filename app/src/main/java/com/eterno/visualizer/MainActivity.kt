@@ -92,6 +92,9 @@ fun EternoApp() {
     // O Visual Engine lê o StateFlow diretamente no seu frame loop.
 
     var currentScreen by remember { mutableStateOf("home") }
+    // Phase 3 (550): main areas; the editor and player open full screen outside them.
+    var mainTab by remember { mutableStateOf(MainTab.HOME) }
+    var exportingProjectId by remember { mutableStateOf<String?>(null) }
     var settings by remember { mutableStateOf(VisualizerProjectStore.load(context)) }
     var workspaceProjects by remember { mutableStateOf(StudioProjectLibrary.list(context)) }
     var activeProjectId by remember { mutableStateOf<String?>(null) }
@@ -118,6 +121,17 @@ fun EternoApp() {
         if(serviceExportStatus.running || serviceExportStatus.completed ||
             serviceExportStatus.message.isNotBlank())
             exportStatus=serviceExportStatus
+    }
+    // Library status: a finished export marks its project "Exportado".
+    LaunchedEffect(exportStatus.completed, exportStatus.running) {
+        val id = exportingProjectId
+        if (exportStatus.completed && id != null) {
+            if (StudioProjectLibrary.markExported(context, id))
+                workspaceProjects = StudioProjectLibrary.list(context)
+            exportingProjectId = null
+        } else if (!exportStatus.running && !exportStatus.completed) {
+            if (exportStatus.message.isNotBlank()) exportingProjectId = null
+        }
     }
     var exportJob by remember { mutableStateOf<Job?>(null) }
     var pendingExport by remember { mutableStateOf<EternoExportOptions?>(null) }
@@ -266,6 +280,7 @@ fun EternoApp() {
         if (destination != null && options != null && source != null) {
             player.pause()
             lastExportUri = destination
+            exportingProjectId = activeProjectId
             val exportSettings = if (options.hideTimecode) settings.copy(showTimecode = false)
                 else settings
             exportStatus = EternoExportStatus(true,0,"Preparando exportação…")
@@ -513,13 +528,9 @@ fun EternoApp() {
                     if (duration > 0L) player.seekTo((duration * fraction).toLong())
                 }
             )
-            else -> StudioWorkspace(
-                projects = workspaceProjects,
-                hasSession = player.currentMediaItem != null,
-                onNew = {
-                    createProject("Projeto " + (workspaceProjects.size + 1))
-                },
-                onImport = {
+            else -> EternoMainShell(tab = mainTab, onTab = { mainTab = it },
+                exporting = exportStatus.running) {
+                val importMusic = {
                     // A cancelled file picker leaves an editable empty project.
                     val created = StudioProjectLibrary.create(context,
                         "Projeto " + (workspaceProjects.size + 1))
@@ -531,38 +542,66 @@ fun EternoApp() {
                         Toast.makeText(context, "Biblioteca cheia ou armazenamento indisponível.",
                             Toast.LENGTH_LONG).show()
                     }
-                },
-                onBackup = {
-                    if (activeProjectId != null && !saveActiveProject()) {
-                        Toast.makeText(context, "Salve o projeto antes de criar o backup.",
-                            Toast.LENGTH_LONG).show()
-                    } else {
-                        saveBackup.launch("EternoStudio-Backup.json")
-                    }
-                },
-                onRestore = { restoreBackup.launch(arrayOf("application/json", "text/plain", "*/*")) },
-                onContinue = { currentScreen = "player" },
-                onOpen = { openProject(it) },
-                onTemplate = { preset ->
-                    createProject(preset.label, preset.curatedFor(VisualizerSettings()))
-                },
-                onRename = { id, name ->
-                    if (StudioProjectLibrary.rename(context, id, name))
-                        workspaceProjects = StudioProjectLibrary.list(context)
-                },
-                onDuplicate = { id ->
-                    val duplicate = StudioProjectLibrary.duplicate(context, id)
-                    if (duplicate != null) workspaceProjects = StudioProjectLibrary.list(context)
-                    else Toast.makeText(context, "Não foi possível duplicar.",
-                        Toast.LENGTH_SHORT).show()
-                },
-                onDelete = { id ->
-                    if (StudioProjectLibrary.delete(context, id)) {
-                        workspaceProjects = StudioProjectLibrary.list(context)
-                        if (activeProjectId == id) activeProjectId = null
-                    }
                 }
-            )
+                val newProject = { createProject("Projeto " + (workspaceProjects.size + 1)) }
+                val fromTemplate = { preset: StudioPreset ->
+                    createProject(preset.label, preset.curatedFor(VisualizerSettings()))
+                }
+                val exportingId = if (exportStatus.running) exportingProjectId else null
+                when (mainTab) {
+                    MainTab.HOME -> HomeTab(
+                        projects = workspaceProjects, exportingId = exportingId,
+                        hasSession = player.currentMediaItem != null,
+                        onOpen = { openProject(it) }, onNew = newProject, onImport = importMusic,
+                        onTemplate = fromTemplate, onGo = { mainTab = it },
+                        onResumeSession = { currentScreen = "player" })
+                    MainTab.CREATE -> CreateTab(onNew = newProject, onImport = importMusic,
+                        onTemplate = fromTemplate)
+                    MainTab.LIBRARY -> LibraryTab(
+                        projects = workspaceProjects, exportingId = exportingId,
+                        onOpen = { openProject(it) },
+                        onRename = { id, name ->
+                            if (StudioProjectLibrary.rename(context, id, name))
+                                workspaceProjects = StudioProjectLibrary.list(context)
+                        },
+                        onDuplicate = { id ->
+                            val duplicate = StudioProjectLibrary.duplicate(context, id)
+                            if (duplicate != null) workspaceProjects = StudioProjectLibrary.list(context)
+                            else Toast.makeText(context, "Não foi possível duplicar.",
+                                Toast.LENGTH_SHORT).show()
+                        },
+                        onDelete = { id ->
+                            if (StudioProjectLibrary.delete(context, id)) {
+                                workspaceProjects = StudioProjectLibrary.list(context)
+                                if (activeProjectId == id) activeProjectId = null
+                            }
+                        },
+                        onNew = newProject)
+                    MainTab.EXPORTS -> ExportsTab(
+                        status = exportStatus, lastExportUri = lastExportUri,
+                        exportingName = workspaceProjects.firstOrNull { it.id == exportingProjectId }?.name,
+                        exported = workspaceProjects.filter { it.exportedAt > 0L },
+                        onOpenExport = { uri ->
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "video/*")
+                                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                            }.onFailure {
+                                Toast.makeText(context, "Nenhum app para abrir o vídeo.", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        onOpenProject = { openProject(it) },
+                        onBackup = {
+                            if (activeProjectId != null && !saveActiveProject()) {
+                                Toast.makeText(context, "Salve o projeto antes de criar o backup.",
+                                    Toast.LENGTH_LONG).show()
+                            } else {
+                                saveBackup.launch("EternoStudio-Backup.json")
+                            }
+                        },
+                        onRestore = { restoreBackup.launch(arrayOf("application/json", "text/plain", "*/*")) },
+                        hasProjects = workspaceProjects.isNotEmpty())
+                }
+            }
         }
     }
 }

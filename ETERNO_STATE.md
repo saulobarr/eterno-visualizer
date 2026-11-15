@@ -67,6 +67,8 @@
 - [ ] 526 Flash no beat (Efeitos): desligado por padrão; aviso de fotossensibilidade ao ligar; só kicks ≥ 0,5, no máximo ~3/s (intervalo ≥ 350 ms, WCAG 2.3.1), teto de 45% em direção à cor clara. Plano determinístico (prévia = exportação).
 - [ ] 522 Deep glow (Feline/Phonk): halo em dois níveis (perto + largo, 1/16 da área), queda natural; sem custo no modo leve.
 - [ ] 540 (parte: custo) Botão "Medir custo de cada efeito" no GPU LAB: 90 quadros com glFinish por passe; o diagnóstico mostra ms de bars, brilho, fundo, composição e pós/câmera (estimativa).
+- Custo medido no Redmi (Phonk, Máximo, 15/11): Bars 4,5 · Brilho 5,6 · Fundo 3,9 · Composição 11,4 · Pós 2,7 ms; 57–59 FPS; heap 97–107 MB.
+- [ ] Composição mais leve: chuva e poeira usam hash de ponto flutuante (sem inteiros), 15 chamadas por pixel; referência: atmos+compose 32,6 → 25,1 ms.
 - Frente adiantada antes (15/11): Exportação 2.0. Já existiam: perfis, lote, serviço em 1º plano, compartilhar, melhor trecho (583/607).
 - [ ] Export 2.0 · recorte do melhor trecho começa exatamente 1 compasso (4 batidas da grade rastreada) antes do drop, para o vídeo abrir no pulso e o drop cair no tempo forte.
 - Teste geral 15/11 (v0.6.7.6, PRs #39–#43): aprovado pelo fundador, "tudo normal".

@@ -410,6 +410,10 @@ uniform float uMediaSec;
 uniform float uBeat;
 uniform float uKick;
 uniform float uKickAge;
+uniform float uShakeAmp;     // 529 presets: overall amount
+uniform float uShakeRot;     // rotation share
+uniform float uShakeSmooth;  // 0 = new random offset per frame (Avee), 1 = smooth sway
+uniform float uZoomAmp;
 uniform float uImpact;
 uniform float uMotion;
 uniform float uTime;
@@ -433,16 +437,27 @@ void main() {
     // Avee BeatRandomShake: a new random offset every video frame.
     float seed = floor(uMediaSec * 30.0);
     vec2 jolt = vec2(hash21(vec2(seed, 11.0)), hash21(vec2(seed, 23.0))) * 2.0 - 1.0;
+    // Cinematic preset: low-frequency smooth sway instead of per-frame jolts.
+    vec2 sway = vec2(sin(uMediaSec * 6.1) + 0.5 * sin(uMediaSec * 13.7 + 1.3),
+                     cos(uMediaSec * 5.3) + 0.5 * sin(uMediaSec * 11.9 + 2.1)) / 1.5;
+    vec2 dirJ = mix(jolt, sway, uShakeSmooth);
     // Kicks give the big jolts; the continuous beat (every onset, Avee's Beat)
     // keeps the camera alive in any music, light or heavy, between kicks.
-    vec2 shake = jolt * (0.013 * shakeHit + 0.008 * beat);
+    float shakeAmt = (0.013 * shakeHit + 0.008 * beat) * uShakeAmp;
+    vec2 shake = dirJ * shakeAmt;
+    float roll = dirJ.x * (0.6 * shakeHit + 0.25 * beat) * 0.035 * uShakeRot;
     vec2 drift = vec2(sin(uTime * 0.21), cos(uTime * 0.17)) * 0.004 * uMotion;
-    float zoom = 1.0 + 0.070 * zoomHit + 0.035 * beat;
+    float zoom = 1.0 + (0.070 * zoomHit + 0.035 * beat) * uZoomAmp;
     vec2 c = vec2(0.5);
-    vec2 uv = (vUv - c) / zoom + c + shake + drift;
+    vec2 d0 = vUv - c;
+    d0.x *= uAspect.x / max(uAspect.y, 1.0);
+    float cr = cos(roll), sr = sin(roll);
+    d0 = mat2(cr, -sr, sr, cr) * d0;
+    d0.x /= uAspect.x / max(uAspect.y, 1.0);
+    vec2 uv = d0 / zoom + c + shake + drift;
     // Radial motion blur towards the centre, sized by the same hit.
-    float amount = 0.10 * zoomHit + 0.04 * beat;
-    vec2 split = jolt * (0.006 * shakeHit + 0.003 * beat);
+    float amount = (0.10 * zoomHit + 0.04 * beat) * uZoomAmp;
+    vec2 split = dirJ * (0.006 * shakeHit + 0.003 * beat) * uShakeAmp;
     // Between hits the blur is invisible: one sample instead of ten.
     if (amount < 0.003) {
         frag = vec4(texture(uScene, uv + split).r, texture(uScene, uv).g,

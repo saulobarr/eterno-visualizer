@@ -21,6 +21,7 @@ data class VisualizerSettings(
     val floorLevel: Float = 0.12f,
     val shakeStrength: Float = 0.12f,
     val shakeMode: ShakeMode = ShakeMode.CLASSIC,
+    val cameraPreset: CameraShakePreset = CameraShakePreset.PHONK,
     val scene: StudioScene = StudioScene.CLASSIC,
     val zoomStrength: Float = 0.30f,
     val chromaticStrength: Float = 0f,
@@ -88,6 +89,15 @@ enum class ShakeMode(val label: String, val subtitle: String) {
     CLASSIC("Clássico", "Treme somente o espectro"),
     IMPACT("Impacto", "Move a composição inteira"),
     CHAOS("Terremoto", "Movimento, rotação e zoom no kick")
+}
+
+/** Item 529: camera presets for the GPU templates (Feline, Phonk Pulse). */
+enum class CameraShakePreset(val label: String, val subtitle: String,
+                             val amp: Float, val rotation: Float, val smooth: Float, val zoom: Float) {
+    PHONK("Phonk", "Golpes fortes, giro e zoom no kick", 1.0f, .6f, 0f, 1.0f),
+    CINEMATIC("Cinemático", "Balanço suave e lento, sem trancos", .75f, .45f, 1f, .65f),
+    SUBTLE("Sutil", "Movimento leve, para músicas calmas", .40f, .15f, .6f, .45f),
+    OFF("Desligado", "Câmera parada; só os bars reagem", 0f, 0f, 0f, 0f)
 }
 
 enum class StudioScene {

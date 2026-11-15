@@ -135,6 +135,7 @@ internal object VisualizerProjectStore {
             put("floorLevel", s.floorLevel.toDouble())
             put("shakeStrength", s.shakeStrength.toDouble())
             put("shakeMode", s.shakeMode.name)
+            put("cameraPreset", s.cameraPreset.name)
             put("scene", s.scene.name)
             put("zoomStrength", s.zoomStrength.toDouble())
             put("chromaticStrength", s.chromaticStrength.toDouble())
@@ -274,6 +275,7 @@ internal object VisualizerProjectStore {
                 floorLevel = number("floorLevel", d.floorLevel).coerceIn(0f, 1f),
                 shakeStrength = number("shakeStrength", d.shakeStrength).coerceIn(0f, 5f),
                 shakeMode = enumOr(json.optString("shakeMode", d.shakeMode.name), ShakeMode.values(), d.shakeMode),
+                cameraPreset = enumOr(json.optString("cameraPreset", d.cameraPreset.name), CameraShakePreset.values(), d.cameraPreset),
                 scene = restoredScene,
                 zoomStrength = number("zoomStrength", d.zoomStrength).coerceIn(0f, 1f),
                 chromaticStrength = number("chromaticStrength", d.chromaticStrength).coerceIn(0f, 1f),

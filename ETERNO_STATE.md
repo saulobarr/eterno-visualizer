@@ -61,6 +61,9 @@
 - Teste de aceitação 15/11 (v0.6.8.3): "os mais importantes de boa"; importação .viz fica para depois (mais complexa). Problema relatado: shake só em partes, analisador só pegava beats fortes.
 - [x] Analisador geral (aprovado no Redmi 15/11; depois: análise mais profunda para outros gêneros) (10 músicas reais do fundador, `/tmp/songs` na sessão): kicks rejeitados por "sem subida" em mixes densos (808 longo segura o grave). Agora vale a subida do grave OU do punch (120–300 Hz, ≥5 dB); força medida contra os kicks fortes dos ±6 s vizinhos (no máximo 9 dB abaixo dos da música). Kicks detectados: insomnia 14→86, Ainsi 62→112, faixa 6 74→174, Blessed 148→198. Câmera: kicks dão os golpes grandes e o beat contínuo (todo onset, como o Beat do Avee) mantém shake/zoom vivos em qualquer música. Cache `beatsync-v8`.
 - **Fase 1 fechada** (15/11), exceto 1.6 Feline Reborn (visual, entra na Fase 2).
+
+## Fase 2 — blocos
+- [ ] 529 Câmera com presets (Feline/Phonk): Phonk (golpes, giro e zoom), Cinemático (balanço suave), Sutil, Desligado. Agora com rotação no kick. Em Efeitos → "Câmera".
 - Frente adiantada antes (15/11): Exportação 2.0. Já existiam: perfis, lote, serviço em 1º plano, compartilhar, melhor trecho (583/607).
 - [ ] Export 2.0 · recorte do melhor trecho começa exatamente 1 compasso (4 batidas da grade rastreada) antes do drop, para o vídeo abrir no pulso e o drop cair no tempo forte.
 - Teste geral 15/11 (v0.6.7.6, PRs #39–#43): aprovado pelo fundador, "tudo normal".

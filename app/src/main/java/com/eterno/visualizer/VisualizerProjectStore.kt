@@ -137,6 +137,7 @@ internal object VisualizerProjectStore {
             put("shakeMode", s.shakeMode.name)
             put("cameraPreset", s.cameraPreset.name)
             put("beatFlash", s.beatFlash.toDouble())
+            put("impactFrames", s.impactFrames)
             put("scene", s.scene.name)
             put("zoomStrength", s.zoomStrength.toDouble())
             put("chromaticStrength", s.chromaticStrength.toDouble())
@@ -278,6 +279,7 @@ internal object VisualizerProjectStore {
                 shakeMode = enumOr(json.optString("shakeMode", d.shakeMode.name), ShakeMode.values(), d.shakeMode),
                 cameraPreset = enumOr(json.optString("cameraPreset", d.cameraPreset.name), CameraShakePreset.values(), d.cameraPreset),
                 beatFlash = number("beatFlash", 0f).coerceIn(0f, 1f),
+                impactFrames = json.optBoolean("impactFrames", false),
                 scene = restoredScene,
                 zoomStrength = number("zoomStrength", d.zoomStrength).coerceIn(0f, 1f),
                 chromaticStrength = number("chromaticStrength", d.chromaticStrength).coerceIn(0f, 1f),

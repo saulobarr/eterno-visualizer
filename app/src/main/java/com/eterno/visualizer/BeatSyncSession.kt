@@ -31,10 +31,20 @@ internal class BeatSyncBridge {
     private val timeline = AtomicReference<BeatSyncTimeline?>(null)
     private val bus = AtomicReference<MusicEventBus?>(null)
     private val flash = AtomicReference<FlashPlan?>(null)
+    private val impact = AtomicReference<FlashPlan?>(null)
+    /** Item 528: 1 while an impact frame is on screen. */
+    fun impactAt(timeUs: Long): Float {
+        val plan = impact.get() ?: run {
+            val current = timeline.get() ?: return 0f
+            FlashPlan.impacts(current.kickTimesUs, current.kickStrengths).also { impact.compareAndSet(null, it) }
+        }
+        return plan.held(timeUs, FlashPlan.IMPACT_HOLD_MS)
+    }
     fun replaceTimeline(value: BeatSyncTimeline?) {
         timeline.set(value)
         bus.set(null)
         flash.set(null)
+        impact.set(null)
     }
     /** Item 526: comfort-limited flash amount (0..1) at a media time. */
     fun flashAt(timeUs: Long): Float {

@@ -26,17 +26,18 @@
 - [ ] 0.5 Linha de base de desempenho. Redmi 15/11, Feline, Equilibrado (limite 30 FPS), bloom ligado, ~30 s:
   - pausado: 29 FPS · quadro p50/p95 33,7/35,0 ms · 0 travadas · heap 25 MB · CPU p50/p95/p99 5,2/8,1/10,5 ms;
   - tocando: 27 FPS · quadro p50/p95 33,5/59,7 ms · 2 travadas · heap 27 MB · CPU 5,0/11,2/13,6 ms.
-  - Leitura: a CPU usa ~1/6 do orçamento; o p95 de 59,7 ms são quadros que perderam a vez (2 intervalos). Falta o print em Máximo (60 FPS).
+  - Phonk Pulse, música real (crimson_echo slowed), Equilibrado: 29 FPS · 33,7/50,0 ms · 1 travada · CPU 5,7/11,6 ms; no pico do drop 22 FPS · 34,2/69,4 ms · 8 travadas · CPU p50 10,4 / p95 17,1 ms · heap 36 MB. O Phonk no drop é o caso mais pesado medido até agora.
+  - Leitura: no Feline a CPU usa ~1/6 do orçamento; o p95 de 59,7 ms são quadros que perderam a vez (2 intervalos). Falta o print em Máximo (60 FPS).
 - [ ] 0.6 Faixas de teste escolhidas pelo fundador.
 
 ## Fase 1 — blocos
 - [x] 1.1 Barramento de eventos musicais (`MusicEventBus`), ainda sem template usando.
-- [ ] 1.2 Analisador 3.0 (`KickPicker` em `BeatSyncCore.kt`, cache `beatsync-v5`). Em 15 cenários sintéticos:
+- [x] 1.2 Analisador 3.0 (`KickPicker` em `BeatSyncCore.kt`, cache `beatsync-v5`). Em 15 cenários sintéticos:
   - chiado a −40 dBFS: 36 kicks falsos → 0; hi-hats sobre sub: 22 → 0; caixa no contratempo: 8 → 0; nota de baixo longa: 5 → 0;
   - 808 de 2 s conta uma vez, com slide também; rolos de semicolcheia a 140 BPM: todos os 16;
   - golpes iguais têm força igual (antes variava 0,35–0,97); kick ~9 dB mais fraco = força ~0,5 e reage ~57% do forte (antes 0%);
   - o primeiro kick depois de silêncio agora reage (antes ficava zerado em parte dos casos).
-  - Falta: teste no Redmi com a faixa de sync e com músicas reais.
+  - Redmi 15/11 (PR #36): aprovado pelo fundador com a faixa de sync e música real; kick baixo reage menos, kick alto reage mais.
 
 ## Achados da auditoria (14–15/11)
 - Áudio do MP4 começa 45–55 ms depois da imagem (atraso inicial do encoder AAC não compensado).

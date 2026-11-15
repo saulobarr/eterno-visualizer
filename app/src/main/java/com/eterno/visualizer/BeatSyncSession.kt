@@ -32,6 +32,13 @@ internal class BeatSyncBridge {
     private val bus = AtomicReference<MusicEventBus?>(null)
     private val flash = AtomicReference<FlashPlan?>(null)
     private val impact = AtomicReference<FlashPlan?>(null)
+    private val overview = AtomicReference<TimelineOverview?>(null)
+    /** Phase 3 editor timeline (energy + kicks), built once per timeline. */
+    fun overview(): TimelineOverview? {
+        overview.get()?.let { return it }
+        val current = timeline.get() ?: return null
+        return TimelineOverview.from(current).also { overview.compareAndSet(null, it) }
+    }
     /** Item 534: alive kick bursts at [timeUs] for the spark shader. */
     fun sparkBursts(timeUs: Long, age: FloatArray, strength: FloatArray, seed: FloatArray): Int {
         val current = timeline.get() ?: return 0
@@ -50,6 +57,7 @@ internal class BeatSyncBridge {
         bus.set(null)
         flash.set(null)
         impact.set(null)
+        overview.set(null)
     }
     /** Item 526: comfort-limited flash amount (0..1) at a media time. */
     fun flashAt(timeUs: Long): Float {

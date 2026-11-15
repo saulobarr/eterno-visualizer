@@ -1,5 +1,13 @@
 package com.eterno.visualizer
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
@@ -401,10 +409,11 @@ internal fun VisualizerEditor(
                 }
             }
 
+            val overview = remember(beatSyncStatus.phase, beatSyncStatus.detail) { beatSync.overview() }
             StudioTransportDock(
                 musicName = musicName, positionMs = positionMs, durationMs = durationMs,
                 isPlaying = isPlaying, onPickAudio = onPickAudio,
-                onPlayPause = onPlayPause, onSeekTo = onSeekTo
+                onPlayPause = onPlayPause, onSeekTo = onSeekTo, overview = overview
             )
             Spacer(Modifier.height(6.dp))
                         Column(
@@ -1362,7 +1371,8 @@ private fun StudioTransportDock(
     isPlaying: Boolean,
     onPickAudio: () -> Unit,
     onPlayPause: () -> Unit,
-    onSeekTo: (Long) -> Unit
+    onSeekTo: (Long) -> Unit,
+    overview: TimelineOverview? = null
 ) {
     // Seek only when the gesture ends: constant player.seekTo calls can stutter preview/audio.
     var draggedProgress by remember { mutableStateOf<Float?>(null) }
@@ -1384,6 +1394,14 @@ private fun StudioTransportDock(
                     fontWeight = FontWeight.Medium,
                     overflow = TextOverflow.Ellipsis, maxLines = 1,
                     modifier = Modifier.weight(1f))
+                if (overview != null && durationMs > 0L) {
+                    TextButton(onClick = {
+                        overview.nextKick(StudioTransportLogic.progress(positionMs, durationMs))
+                            ?.let { onSeekTo(StudioTransportLogic.seekMs(it, durationMs)) }
+                    }, contentPadding = PaddingValues(horizontal = 6.dp)) {
+                        Text("PRÓXIMO KICK", fontSize = 10.sp, color = EternoColors.Live)
+                    }
+                }
                 TextButton(onClick = onPickAudio, contentPadding = PaddingValues(0.dp)) {
                     Text("TROCAR", fontSize = 10.sp, color = Accent)
                 }
@@ -1402,7 +1420,16 @@ private fun StudioTransportDock(
                     }
                 }
                 Text(StudioTransportLogic.clock(positionMs), color = Secondary, fontSize = 10.sp)
-                Slider(
+                if (overview != null && durationMs > 0L) {
+                    // Phase 3: waveform + detected kicks; tap or drag to seek.
+                    TimelineStrip(overview, draggedProgress ?: StudioTransportLogic.progress(positionMs, durationMs),
+                        onDrag = { draggedProgress = it },
+                        onRelease = {
+                            draggedProgress?.let { onSeekTo(StudioTransportLogic.seekMs(it, durationMs)) }
+                            draggedProgress = null
+                        },
+                        modifier = Modifier.weight(1f).height(38.dp))
+                } else Slider(
                     value = draggedProgress ?: StudioTransportLogic.progress(positionMs, durationMs),
                     onValueChange = { draggedProgress = it },
                     onValueChangeFinished = {
@@ -1419,6 +1446,43 @@ private fun StudioTransportDock(
                 Text(StudioTransportLogic.clock(durationMs), color = Secondary, fontSize = 10.sp)
             }
         }
+    }
+}
+
+/** Energy bars, kick ticks (cyan = audio), played part in gold and the playhead. */
+@Composable
+private fun TimelineStrip(o: TimelineOverview, progress: Float, onDrag: (Float) -> Unit,
+                          onRelease: () -> Unit, modifier: Modifier) {
+    val gold = Accent; val dim = EternoColors.Track; val kick = EternoColors.Live; val head = TextColor
+    Canvas(modifier
+        .semantics { contentDescription = "Linha do tempo com os kicks; toque para ir ao ponto" }
+        .pointerInput(o) {
+            detectTapGestures { p -> onDrag((p.x / size.width).coerceIn(0f, 1f)); onRelease() }
+        }
+        .pointerInput(o) {
+            detectHorizontalDragGestures(
+                onDragEnd = onRelease, onDragCancel = onRelease,
+                onHorizontalDrag = { change, _ -> onDrag((change.position.x / size.width).coerceIn(0f, 1f)) })
+        }) {
+        val n = o.levels.size
+        val w = size.width; val h = size.height
+        val bar = w / n
+        val mid = h * .5f
+        for (i in 0 until n) {
+            val x = i * bar
+            val amp = (.12f + .88f * o.levels[i]) * h * .40f
+            val played = (i + .5f) / n <= progress
+            drawRect(if (played) gold.copy(alpha = .85f) else dim,
+                topLeft = Offset(x + bar * .15f, mid - amp), size = Size(bar * .7f, amp * 2f))
+        }
+        for (k in o.kickPositions.indices) {
+            val x = o.kickPositions[k] * w
+            val len = h * (.25f + .25f * o.kickStrengths[k])
+            drawLine(kick.copy(alpha = .55f + .45f * o.kickStrengths[k]), Offset(x, 0f), Offset(x, len),
+                strokeWidth = 1.5.dp.toPx())
+        }
+        val px = progress.coerceIn(0f, 1f) * w
+        drawLine(head, Offset(px, 0f), Offset(px, h), strokeWidth = 2.dp.toPx())
     }
 }
 

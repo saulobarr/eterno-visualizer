@@ -12,6 +12,10 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.eterno.visualizer.ui.theme.EternoColors
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Brush
@@ -22,6 +26,8 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
 private val PanelBg = EternoColors.Surface
+private val DefaultSettings = VisualizerSettings()
+private val DefaultCrimson = CrimsonControls()
 private val PanelEdge = EternoColors.Divider
 private val PanelText = EternoColors.Text
 private val PanelSecondary = EternoColors.Muted
@@ -235,20 +241,20 @@ internal fun EternoPersonalizationPanel(
                             onSettingsChange(settings.copy(radius=it))
                         }
                     }
-                    CompactLevel("Luminosidade",settings.glowStrength,0f..1f) {
+                    CompactLevel("Luminosidade",settings.glowStrength,0f..1f, default = DefaultSettings.glowStrength) {
                         onSettingsChange(settings.copy(glowStrength=it))
                     }
-                    CompactLevel("Movimento das ondas",settings.fluidStrength,0f..1.5f) {
+                    CompactLevel("Movimento das ondas",settings.fluidStrength,0f..1.5f, default = DefaultSettings.fluidStrength) {
                         onSettingsChange(settings.copy(fluidStrength=it))
                     }
                     if(advanced){
-                        CompactLevel("Espessura",settings.thickness,.15f..1f) {
+                        CompactLevel("Espessura",settings.thickness,.15f..1f, default = DefaultSettings.thickness) {
                             onSettingsChange(settings.copy(thickness=it))
                         }
-                        CompactLevel("Velocidade",settings.sceneSpeed,.2f..2.5f) {
+                        CompactLevel("Velocidade",settings.sceneSpeed,.2f..2.5f, default = DefaultSettings.sceneSpeed) {
                             onSettingsChange(settings.copy(sceneSpeed=it))
                         }
-                        CompactLevel("Zoom nos impactos",settings.zoomStrength,0f..1f) {
+                        CompactLevel("Zoom nos impactos",settings.zoomStrength,0f..1f, default = DefaultSettings.zoomStrength) {
                             onSettingsChange(settings.copy(zoomStrength=it))
                         }
                     }
@@ -257,25 +263,25 @@ internal fun EternoPersonalizationPanel(
                     PersonalizationGroup("02","Elementos do visual",
                         "Orelhas, chuva, fumaça, logos, impacto e movimento",true){
                         val c=settings.crimson
-                        CompactLevel("Orelhas (reação aos graves)",c.ringLevel,0f..1.6f) {
+                        CompactLevel("Orelhas (reação aos graves)",c.ringLevel,0f..1.6f, default = DefaultCrimson.ringLevel) {
                             onSettingsChange(settings.copy(crimson=c.copy(ringLevel=it).sanitized()))
                         }
-                        CompactLevel("Chuva",c.particleLevel,0f..2f) {
+                        CompactLevel("Chuva",c.particleLevel,0f..2f, default = DefaultCrimson.particleLevel) {
                             onSettingsChange(settings.copy(crimson=c.copy(particleLevel=it).sanitized()))
                         }
-                        CompactLevel("Fumaça",c.atmosphereLevel,0f..2f) {
+                        CompactLevel("Fumaça",c.atmosphereLevel,0f..2f, default = DefaultCrimson.atmosphereLevel) {
                             onSettingsChange(settings.copy(crimson=c.copy(atmosphereLevel=it).sanitized()))
                         }
-                        CompactLevel("Tamanho do Logo 1",c.logoScale,.4f..1.7f) {
+                        CompactLevel("Tamanho do Logo 1",c.logoScale,.4f..1.7f, default = DefaultCrimson.logoScale) {
                             onSettingsChange(settings.copy(crimson=c.copy(logoScale=it).sanitized()))
                         }
-                        CompactLevel("Tamanho do Logo 2 / nome",c.secondLogoScale,.4f..1.7f) {
+                        CompactLevel("Tamanho do Logo 2 / nome",c.secondLogoScale,.4f..1.7f, default = DefaultCrimson.secondLogoScale) {
                             onSettingsChange(settings.copy(crimson=c.copy(secondLogoScale=it).sanitized()))
                         }
-                        CompactLevel("Impacto no kick (shake, zoom, RGB)",c.kickRippleLevel,0f..2f) {
+                        CompactLevel("Impacto no kick (shake, zoom, RGB)",c.kickRippleLevel,0f..2f, default = DefaultCrimson.kickRippleLevel) {
                             onSettingsChange(settings.copy(crimson=c.copy(kickRippleLevel=it).sanitized()))
                         }
-                        CompactLevel("Movimento aleatório",c.motionLevel,0f..2f) {
+                        CompactLevel("Movimento aleatório",c.motionLevel,0f..2f, default = DefaultCrimson.motionLevel) {
                             onSettingsChange(settings.copy(crimson=c.copy(motionLevel=it).sanitized()))
                         }
                         Text("A cor vem do grupo Cores: escuro, médio e claro do degradê.",
@@ -332,7 +338,7 @@ internal fun EternoPersonalizationPanel(
                         }
                         Text(settings.sparkEmitter.subtitle, color = PanelSecondary, fontSize = 11.sp)
                         if (settings.sparkEmitter != SparkEmitter.OFF) {
-                            CompactLevel("Quantidade de faíscas", settings.sparkDensity, 0f..2f) { v ->
+                            CompactLevel("Quantidade de faíscas", settings.sparkDensity, 0f..2f, default = DefaultSettings.sparkDensity) { v ->
                                 onSettingsChange(settings.copy(sparkDensity = v))
                             }
                         }
@@ -343,7 +349,7 @@ internal fun EternoPersonalizationPanel(
                         }
                         var pendingFlash by remember { mutableStateOf(0f) }
                         var pendingImpact by remember { mutableStateOf(false) }
-                        CompactLevel("Flash no beat", settings.beatFlash, 0f..1f) { v ->
+                        CompactLevel("Flash no beat", settings.beatFlash, 0f..1f, default = DefaultSettings.beatFlash) { v ->
                             if (v > 0f && settings.beatFlash <= 0f && !prefs.getBoolean("flashWarningAccepted", false))
                                 pendingFlash = v
                             else onSettingsChange(settings.copy(beatFlash = v))
@@ -374,20 +380,20 @@ internal fun EternoPersonalizationPanel(
                                 dismissButton = { TextButton(onClick = { pendingFlash = 0f; pendingImpact = false }) { Text("Cancelar") } })
                         }
                     }
-                    CompactLevel("Resposta aos graves",settings.bassStrength,0f..1f) {
+                    CompactLevel("Resposta aos graves",settings.bassStrength,0f..1f, default = DefaultSettings.bassStrength) {
                         onSettingsChange(settings.copy(bassStrength=it))
                     }
                     if(advanced){
-                        CompactLevel("Impacto do kick",settings.beatSyncImpact,0f..1.6f) {
+                        CompactLevel("Impacto do kick",settings.beatSyncImpact,0f..1.6f, default = DefaultSettings.beatSyncImpact) {
                             onSettingsChange(settings.copy(beatSyncImpact=it))
                         }
-                        CompactLevel("Movimento da câmera",settings.shakeStrength,0f..3f) {
+                        CompactLevel("Movimento da câmera",settings.shakeStrength,0f..3f, default = DefaultSettings.shakeStrength) {
                             onSettingsChange(settings.copy(shakeStrength=it))
                         }
-                        CompactLevel("Vinheta",settings.vignetteStrength,0f..1f) {
+                        CompactLevel("Vinheta",settings.vignetteStrength,0f..1f, default = DefaultSettings.vignetteStrength) {
                             onSettingsChange(settings.copy(vignetteStrength=it))
                         }
-                        CompactLevel("Flash",settings.flashStrength,0f..1f) {
+                        CompactLevel("Flash",settings.flashStrength,0f..1f, default = DefaultSettings.flashStrength) {
                             onSettingsChange(settings.copy(flashStrength=it))
                         }
                     }
@@ -398,7 +404,7 @@ internal fun EternoPersonalizationPanel(
                         "Liga, desliga, solo e intensidade de cada efeito", false) {
                         val stack = settings.effectStack
                         if (stack.solo != null) {
-                            Text("Solo: só \"${stack.solo.label}\" aparece. Toque em S de novo para voltar.",
+                            Text("Solo: só \"${stack.solo.label}\" aparece. Toque em Solo de novo para voltar.",
                                 color = PanelAccent, fontSize = 11.sp)
                         }
                         StackEffect.values().forEach { e ->
@@ -412,7 +418,7 @@ internal fun EternoPersonalizationPanel(
                                     modifier = Modifier.clickable {
                                         onSettingsChange(settings.copy(effectStack = stack.toggleSolo(e)))
                                     }) {
-                                    Text("S", color = if (soloOn) EternoColors.OnAccent else PanelText,
+                                    Text("Solo", color = if (soloOn) EternoColors.OnAccent else PanelText,
                                         fontSize = 12.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                                 }
                                 Switch(checked = e !in stack.muted, onCheckedChange = { on ->
@@ -420,7 +426,7 @@ internal fun EternoPersonalizationPanel(
                                 })
                             }
                             if (e !in stack.muted) {
-                                CompactLevel("Intensidade", stack.level(e), 0f..EffectStack.MAX_LEVEL) { v ->
+                                CompactLevel("Intensidade", stack.level(e), 0f..EffectStack.MAX_LEVEL, default = 1f) { v ->
                                     onSettingsChange(settings.copy(effectStack = stack.withLevel(e, v)))
                                 }
                             }
@@ -572,15 +578,41 @@ private fun PersonalizationGroup(
 private fun CompactLevel(
     label:String,value:Float,range:ClosedFloatingPointRange<Float>,
     display:String="${(value*100f).roundToInt()}%",
+    default:Float?=null,
     change:(Float)->Unit
 ){
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,
+    // Phase 3 (review): tap the value to type it; double-tap the name or ↺ restores the default.
+    var typing by remember { mutableStateOf(false) }
+    val percent = display.endsWith("%")
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),
         verticalAlignment=Alignment.CenterVertically){
-        Text(label,color=PanelText,fontSize=12.sp)
-        Text(display,color=PanelSecondary,fontSize=11.sp)
+        Text(label,color=PanelText,fontSize=12.sp,modifier=Modifier.weight(1f).then(
+            if (default != null) Modifier.pointerInput(default) {
+                detectTapGestures(onDoubleTap = { change(default) }) } else Modifier))
+        if (default != null && kotlin.math.abs(value - default) > 1e-3f) {
+            Text("↺",color=PanelAccent,fontSize=14.sp,modifier=Modifier
+                .clickable { change(default) }.padding(horizontal = 6.dp)
+                .semantics { contentDescription = "Restaurar padrão de " + label })
+        }
+        Text(display,color=PanelAccent,fontSize=11.sp,modifier=Modifier
+            .clickable { typing = true }.padding(horizontal = 6.dp, vertical = 4.dp)
+            .semantics { contentDescription = "Digitar valor de " + label })
     }
     Slider(value=value.coerceIn(range.start,range.endInclusive),
         onValueChange=change,valueRange=range,modifier=Modifier.fillMaxWidth())
+    if (typing) {
+        var text by remember { mutableStateOf(
+            if (percent) (value * 100f).roundToInt().toString() else "%.2f".format(value)) }
+        AlertDialog(onDismissRequest = { typing = false }, title = { Text(label) },
+            text = { OutlinedTextField(value = text, onValueChange = { text = it.take(8) },
+                singleLine = true, suffix = { if (percent) Text("%") },
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal)) },
+            confirmButton = { TextButton(onClick = {
+                CompactLevelInput.parse(text, percent, range)?.let(change); typing = false
+            }) { Text("Aplicar") } },
+            dismissButton = { TextButton(onClick = { typing = false }) { Text("Cancelar") } })
+    }
 }
 
 @Composable

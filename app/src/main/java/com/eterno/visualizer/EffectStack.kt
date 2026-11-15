@@ -54,3 +54,12 @@ data class EffectStack(
         }
     }
 }
+
+/** Phase 3: parses a typed slider value (percent or plain), clamped to the slider's range. */
+internal object CompactLevelInput {
+    fun parse(text: String, percent: Boolean, range: ClosedFloatingPointRange<Float>): Float? {
+        val v = text.trim().removeSuffix("%").trim().replace(',', '.').toFloatOrNull() ?: return null
+        if (!v.isFinite()) return null
+        return (if (percent) v / 100f else v).coerceIn(range.start, range.endInclusive)
+    }
+}

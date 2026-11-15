@@ -21,10 +21,22 @@
 ## Fase 0 — blocos
 - [x] 0.1 Base congelada (`baseline/0.6.5.1`), este arquivo e o README atualizados.
 - [ ] 0.2 CI compila todos os shaders GLSL ES do código (`tools/shaders/`); emulador com quadros de referência fica para a próxima etapa.
-- [ ] 0.3 Auditoria de sync: faixa de cliques e medidor (`tools/sync_audit/`). Falta o fundador exportar os arquivos de teste.
+- [x] 0.3 Auditoria de sync (`tools/sync_audit/`). Redmi 15/11, Feline 720×1280 30 FPS: áudio a 1,6 ms dos kicks reais; imagem−som mediana +5,3 ms, p95 19,8 ms (meta 33,3); 1890/1890 quadros. Pendência: kicks fracos (0,35) só 2/20 visíveis → bloco 1.2.
 - [ ] 0.4 Diagnóstico `.viz`: teste da cortina de introdução no Redmi, correção do alpha ao quadrado.
-- [ ] 0.5 Linha de base de desempenho: medidor do intervalo real entre quadros no HUD; falta gravar no Redmi.
+- [ ] 0.5 Linha de base de desempenho. Redmi 15/11, Feline, Equilibrado (limite 30 FPS), bloom ligado, ~30 s:
+  - pausado: 29 FPS · quadro p50/p95 33,7/35,0 ms · 0 travadas · heap 25 MB · CPU p50/p95/p99 5,2/8,1/10,5 ms;
+  - tocando: 27 FPS · quadro p50/p95 33,5/59,7 ms · 2 travadas · heap 27 MB · CPU 5,0/11,2/13,6 ms.
+  - Leitura: a CPU usa ~1/6 do orçamento; o p95 de 59,7 ms são quadros que perderam a vez (2 intervalos). Falta o print em Máximo (60 FPS).
 - [ ] 0.6 Faixas de teste escolhidas pelo fundador.
+
+## Fase 1 — blocos
+- [x] 1.1 Barramento de eventos musicais (`MusicEventBus`), ainda sem template usando.
+- [ ] 1.2 Analisador 3.0 (`KickPicker` em `BeatSyncCore.kt`, cache `beatsync-v5`). Em 15 cenários sintéticos:
+  - chiado a −40 dBFS: 36 kicks falsos → 0; hi-hats sobre sub: 22 → 0; caixa no contratempo: 8 → 0; nota de baixo longa: 5 → 0;
+  - 808 de 2 s conta uma vez, com slide também; rolos de semicolcheia a 140 BPM: todos os 16;
+  - golpes iguais têm força igual (antes variava 0,35–0,97); kick ~9 dB mais fraco = força ~0,5 e reage ~57% do forte (antes 0%);
+  - o primeiro kick depois de silêncio agora reage (antes ficava zerado em parte dos casos).
+  - Falta: teste no Redmi com a faixa de sync e com músicas reais.
 
 ## Achados da auditoria (14–15/11)
 - Áudio do MP4 começa 45–55 ms depois da imagem (atraso inicial do encoder AAC não compensado).

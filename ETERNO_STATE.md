@@ -52,6 +52,7 @@
 - [x] 577/578 Saída de áudio automática (PR #41): Bluetooth > fio > alto-falante via AudioDeviceCallback, aplica a calibração salva. Corrigido: a exportação aplicava ao MP4 o ajuste de sincronia da prévia; agora nunca aplica.
 - [x] Meta d (PR #42): além do autosave de 900 ms, o projeto aberto é salvo na hora em ON_STOP.
 - [x] 592 Beat tracking por programação dinâmica (PR #43): tempo por autocorrelação (prior 120 BPM) + DP de Ellis; a grade antiga derivava ~3 ms por batida. Fase do beat interpola entre batidas reais. Cache `beatsync-v7`.
+- [ ] 0.4 `.viz`: um erro OpenGL antigo (de um passe anterior não fatal) fazia a composição inteira falhar e o quadro ficar preto, mesmo desenhado. Agora a fila de erros é esvaziada antes do blit final.
 - Teste geral 15/11 (v0.6.7.6, PRs #39–#43): aprovado pelo fundador, "tudo normal".
 - Modo de trabalho (15/11): o fundador testa em lote; avisar quando for hora de um teste geral.
 

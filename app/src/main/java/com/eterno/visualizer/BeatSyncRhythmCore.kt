@@ -43,7 +43,8 @@ internal object BeatSyncRhythmDetector {
         val tracked=if(kickNovelty!=null && kickNovelty.size==timesUs.size)
             BeatTracker.track(timesUs,kickNovelty,snareNovelty,hatNovelty) else null
         val bpm=tracked?.second ?: bpmFromKicks(kickTimesUs)
-        val beats=tracked?.first ?: grid(kickTimesUs,bpm,timesUs.last())
+        val beats=tracked?.first?.let { BeatTracker.alignToKicks(it,kickTimesUs) }
+            ?: grid(kickTimesUs,bpm,timesUs.last())
         val drops=drops(timesUs,bass)
         return BeatSyncRhythm(snare,hat,beats,drops,bpm)
     }
@@ -196,6 +197,33 @@ internal object BeatSyncRhythmMetrics {
  * Robust to a missing or extra kick, and follows small tempo changes.
  */
 internal object BeatTracker {
+    /**
+     * Grid phase check: when the snare/hat/cowbell onsets pull the tracked grid a
+     * sixteenth or more off the kicks (seen on slowed phonk), shift the grid by
+     * the quarter-beat where the kicks clearly sit. Kicks usually land on the
+     * beat; only a clear majority elsewhere (1.5x, at least 8 kicks) moves it.
+     */
+    fun alignToKicks(beats:LongArray, kicks:LongArray):LongArray {
+        if(beats.size<8 || kicks.size<8) return beats
+        val score=IntArray(4)
+        var i=0
+        for(t in kicks) {
+            while(i+1<beats.size && beats[i+1]<=t) i++
+            if(t<beats[0] || i>=beats.size-1) continue
+            val q=(t-beats[i]).toDouble()/(beats[i+1]-beats[i])*4.0
+            val r=Math.round(q)
+            if(kotlin.math.abs(q-r)<0.25) score[(r%4).toInt()]++
+        }
+        var best=1
+        for(q in 2..3) if(score[q]>score[best]) best=q
+        if(score[best]<8 || score[best]<=1.5*score[0]) return beats
+        val f=best/4.0
+        return LongArray(beats.size) { k ->
+            val period=if(k+1<beats.size) beats[k+1]-beats[k] else beats[k]-beats[k-1]
+            beats[k]+(period*f).toLong()
+        }
+    }
+
     /** Returns (beat times, bpm) or null when there is no steady pulse. */
     fun track(times:LongArray, kick:FloatArray, snare:FloatArray, hat:FloatArray):Pair<LongArray,Float>? {
         val n=times.size

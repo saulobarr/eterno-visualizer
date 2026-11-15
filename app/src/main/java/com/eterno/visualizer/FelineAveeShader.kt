@@ -451,6 +451,20 @@ float hitEnv(float release) {
     if (uKickAge < 0.0) return 0.0;
     return (1.0 - exp(-uKickAge / 0.008)) * exp(-uKickAge / release);
 }
+float hitEnvAt(float age, float release) {
+    if (age < 0.0) return 0.0;
+    return (1.0 - exp(-age / 0.008)) * exp(-age / release);
+}
+// Camera offset at a given media time (same formula as the live shake), so the
+// shader can rebuild the previous frame's offset and get the camera velocity.
+vec2 shakeAt(float sec, float age, float ks, float beat) {
+    float sd = floor(sec * 30.0);
+    vec2 j = vec2(hash21(vec2(sd, 11.0)), hash21(vec2(sd, 23.0))) * 2.0 - 1.0;
+    vec2 sw = vec2(sin(sec * 6.1) + 0.5 * sin(sec * 13.7 + 1.3),
+                   cos(sec * 5.3) + 0.5 * sin(sec * 11.9 + 2.1)) / 1.5;
+    float amt = (0.013 * ks * hitEnvAt(age, 0.15) + 0.008 * beat) * uShakeAmp;
+    return mix(j, sw, uShakeSmooth) * amt;
+}
 void main() {
     float beat = uBeat * uImpact;
     float ks = kickStrength() * uImpact;
@@ -486,8 +500,16 @@ void main() {
     float kickW = (0.006 * shakeHit + 0.003 * beat) * 0.8;  // normalised dir: keep old size
     float snareW = 0.005 * clamp(uSnare, 0.0, 1.0) * uImpact;
     vec2 split = (normalize(dirJ + 1e-4) * kickW + vec2(0.0, 1.0) * snareW) * uShakeAmp;
+    // 521: velocity motion blur. The camera's movement since the previous video
+    // frame smears the image along that path, like a real shutter (180 deg).
+    vec2 prevShake = uKickAge >= 1.0 / 30.0 || uKickAge < 0.0
+        ? shakeAt(uMediaSec - 1.0 / 30.0, uKickAge - 1.0 / 30.0, ks, beat)
+        : shakeAt(uMediaSec - 1.0 / 30.0, -1.0, ks, beat);
+    vec2 vel = (shake - prevShake) * 0.5;
+    float vlen = length(vel);
+    if (vlen > 0.02) vel *= 0.02 / vlen;
     // Between hits the blur is invisible: one sample instead of ten.
-    if (amount < 0.003) {
+    if (amount < 0.003 && vlen < 0.002) {
         vec3 one = vec3(texture(uScene, uv + split).r, texture(uScene, uv).g,
                         texture(uScene, uv - split).b);
         frag = vec4(impactLook(one), 1.0);
@@ -497,7 +519,7 @@ void main() {
     float wsum = 0.0;
     for (int i = 0; i < 10; i++) {
         float k = float(i) / 9.0;
-        vec2 q = c + (uv - c) * (1.0 - amount * k);
+        vec2 q = c + (uv - c) * (1.0 - amount * k) - vel * (k - 0.5);
         float w = 1.0 - 0.6 * k;
         acc.r += texture(uScene, q + split).r * w;
         acc.g += texture(uScene, q).g * w;

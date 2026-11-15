@@ -222,6 +222,10 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER,savedFb[0])
             GLES30.glViewport(savedVp[0],savedVp[1],savedVp[2],savedVp[3])
             GLES30.glDisable(GLES30.GL_BLEND)
+            // glGetError reports the FIRST error since the last check, which may come
+            // from an earlier, non-fatal pass. Drain the queue so only the final blit
+            // is judged, and never blank a frame that was actually drawn.
+            val earlier=drainGlErrors()
             GLES30.glUseProgram(screenProgram)
             GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D,root.texture)
@@ -233,6 +237,8 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
                 return fail("Erro OpenGL 0x${gpuError.toString(16)} na " +
                     "composição ${outputIndex+1}")
             }
+            if(earlier!=0) Log.w("EternoViz",
+                "Erro OpenGL anterior 0x${earlier.toString(16)} ignorado: o quadro foi desenhado")
             completed=true
             lastError="Composição ${outputIndex+1}: $rendered camadas visuais, " +
                 "$unavailable ainda não desenhadas. " +
@@ -328,6 +334,17 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
         GLES30.glDeleteFramebuffers(1,intArrayOf(t.fbo),0)
         GLES30.glDeleteTextures(1,intArrayOf(t.texture),0)
     }
+    /** Clears pending GL errors; returns the first one (0 if none). */
+    private fun drainGlErrors():Int {
+        var first=0
+        repeat(8) {
+            val e=GLES30.glGetError()
+            if(e==GLES30.GL_NO_ERROR) return first
+            if(first==0) first=e
+        }
+        return first
+    }
+
     private fun fail(message:String):Boolean {
         lastError=message
         Log.w("EternoViz",message)

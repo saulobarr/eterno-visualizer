@@ -16,7 +16,7 @@ class BeatSyncTimelineCodecTest {
             rhythm=BeatSyncRhythm(longArrayOf(110_000L),longArrayOf(130_000L),
                 longArrayOf(100_000L,200_000L),longArrayOf(200_000L),120f),
             intensity=floatArrayOf(.1f,.9f,.6f),
-            lowSpectrum=ByteArray(3*LOW_BINS) { (it*5).toByte() },
+            lowSpectrum=ByteArray(3*LOW_FRAME) { (it*5).toByte() },
             beat=floatArrayOf(.2f,1f,.4f)
         )
         val bytes=ByteArrayOutputStream()

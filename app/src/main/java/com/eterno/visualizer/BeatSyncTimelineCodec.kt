@@ -59,7 +59,7 @@ internal object BeatSyncTimelineCodec {
         val intensity=readFloats(input,MAX_FRAMES)
         require(intensity.isEmpty() || intensity.size==times.size)
         val lowSize=input.readInt()
-        require(lowSize==0 || lowSize==times.size*LOW_BINS)
+        require(lowSize==0 || lowSize==times.size*LOW_FRAME)
         val low=ByteArray(lowSize).also { input.readFully(it) }
         val beat=readFloats(input,MAX_FRAMES)
         require(beat.isEmpty() || beat.size==times.size)

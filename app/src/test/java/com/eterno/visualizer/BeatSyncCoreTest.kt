@@ -169,14 +169,49 @@ class BeatSyncCoreTest {
     }
 
     @Test fun aveeEarsSpectrumPlacesEachFrequencyOnItsBin() {
-        val out = FloatArray(LOW_BINS)
-        for ((hz, expected) in listOf(70.0 to 2, 180.0 to 13, 400.0 to 37)) {
+        val out = FloatArray(LOW_FRAME)
+        // 96 bars, linear 52.5-276 Hz; every provider row puts the tone on the same bar.
+        for ((hz, expected) in listOf(100.0 to 20, 180.0 to 54, 250.0 to 84)) {
             val r = tone(hz)
-            assertEquals(r.timesUs.size * LOW_BINS, r.lowSpectrum.size)
+            assertEquals(r.timesUs.size * LOW_FRAME, r.lowSpectrum.size)
             assertTrue(r.sampleLow(1_500_000L, out))
-            val peak = out.indices.maxByOrNull { out[it] }!!
-            assertTrue("$hz Hz peaked at $peak, expected ~$expected", kotlin.math.abs(peak - expected) <= 3)
+            for (layer in 0 until LOW_LAYERS) {
+                val peak = (0 until LOW_BINS).maxByOrNull { out[layer * LOW_BINS + it] }!!
+                assertTrue("$hz Hz layer $layer peaked at $peak, expected ~$expected", kotlin.math.abs(peak - expected) <= 3)
+            }
         }
+    }
+
+    @Test fun aveeBarsRestOnTheCircleInSilenceAndLongerWindowsAreSmoother() {
+        val analyzer = BeatSyncAnalyzer(sampleRate)
+        val total = 4 * sampleRate
+        val x = FloatArray(total) { i ->
+            val t = i.toDouble() / sampleRate
+            // two seconds of 808 hits, then two seconds of silence
+            if (t < 2.0) { val a = t % .5; (.8 * sin(2 * PI * (60 + 90 * exp(-a / .03)) * a) * exp(-a / .12)).toFloat() } else 0f
+        }
+        var o = 0
+        while (o < total) { val n = minOf(4096, total - o); analyzer.accept(x.copyOfRange(o, o + n), n); o += n }
+        val r = analyzer.finish()
+        val out = FloatArray(LOW_FRAME)
+        assertTrue(r.sampleLow(3_500_000L, out))
+        assertTrue("silence must be a bare circle", out.maxOrNull()!! < .02f)
+        // During the hits each provider row differs: the 100 ms window moves most.
+        var change0 = 0f
+        var change3 = 0f
+        val prev = FloatArray(LOW_FRAME)
+        r.sampleLow(500_000L, prev)
+        var t = 520_000L
+        while (t < 1_900_000L) {
+            r.sampleLow(t, out)
+            for (b in 0 until LOW_BINS) {
+                change0 += kotlin.math.abs(out[b] - prev[b])
+                change3 += kotlin.math.abs(out[3 * LOW_BINS + b] - prev[3 * LOW_BINS + b])
+            }
+            out.copyInto(prev)
+            t += 20_000L
+        }
+        assertTrue("short window moves more ($change0 vs $change3)", change0 > change3)
     }
 
     @Test fun continuousBeatPeaksOnHitsAndNeverFreezesWithMusic() {

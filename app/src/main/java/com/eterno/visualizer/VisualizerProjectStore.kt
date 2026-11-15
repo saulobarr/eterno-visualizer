@@ -304,9 +304,9 @@ internal object VisualizerProjectStore {
                 profileNameImageUri = json.optString("profileNameImageUri", "").take(1024)
                     .takeIf { it.isEmpty() || it.startsWith("content://") ||
                         it.startsWith("file://") } ?: "",
-                backgroundImageUri = json.optString("backgroundImageUri", "").take(1024),
-                backgroundMirrored = json.optBoolean("backgroundMirrored", false)
+                backgroundImageUri = json.optString("backgroundImageUri", "").take(1024)
                     .takeIf { it.isEmpty() || it.startsWith("content://") } ?: "",
+                backgroundMirrored = json.optBoolean("backgroundMirrored", false),
                 referenceScenePath = json.optString("referenceScenePath", "").take(1024)
                     .takeIf { it.isEmpty() ||
                         it.contains("/avee_scene_archives/") && it.endsWith("/scene.json") }

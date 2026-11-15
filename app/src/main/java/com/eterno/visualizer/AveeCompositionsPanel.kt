@@ -1,6 +1,7 @@
 package com.eterno.visualizer
 
 import android.content.ClipData
+import com.eterno.visualizer.ui.theme.EternoColors
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.ui.platform.LocalContext
@@ -22,11 +23,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val VizSurface = Color(0xFF121824)
-private val VizBorder = Color(0xFF293346)
-private val VizText = Color(0xFFF2F4F8)
-private val VizDim = Color(0xFF9AA7B8)
-private val VizAccent = Color(0xFFB4A3F3)
+private val VizSurface = EternoColors.Card
+private val VizBorder = EternoColors.Border
+private val VizText = EternoColors.Text
+private val VizDim = EternoColors.Muted
+private val VizAccent = EternoColors.Accent
 
 /**
  * Original v10 scene tree, not the 5-layer legacy editor.
@@ -83,7 +84,7 @@ internal fun AveeCompositionsPanel(
             graph == null -> {
                 Text(if (error.isNotEmpty()) error
                     else stringResource(R.string.studio_import_hint),
-                    color=if(error.isNotEmpty()) Color(0xFFFFAFAF) else VizDim,
+                    color=if(error.isNotEmpty()) EternoColors.Error else VizDim,
                     fontSize=12.sp)
             }
             else -> {
@@ -98,7 +99,7 @@ internal fun AveeCompositionsPanel(
                 val uncovered = remember(nativePlan) {
                     AveeRenderCoverage.unimplementedByType(nativePlan)
                 }
-                Surface(color=Color(0xFF1E2634),shape=RoundedCornerShape(13.dp),
+                Surface(color=EternoColors.Card,shape=RoundedCornerShape(13.dp),
                     border=BorderStroke(1.dp,VizBorder)) {
                     Column(Modifier.fillMaxWidth().padding(12.dp),
                         verticalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -118,7 +119,7 @@ internal fun AveeCompositionsPanel(
                             if(uncovered.isEmpty()) "nenhum tipo nesta cena"
                             else uncovered.entries.joinToString(" · ") {
                                 "${it.key} (${it.value})"
-                            },color=Color(0xFFFFC59C),fontSize=11.sp)
+                            },color=EternoColors.Caution,fontSize=11.sp)
                         Row(verticalAlignment=Alignment.CenterVertically,
                             horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                             Text("Prévia da composição:",color=VizDim,fontSize=11.sp)
@@ -179,7 +180,7 @@ internal fun AveeCompositionsPanel(
                                 "Bars, partículas, texto e cores de glow; ignora " +
                                 "máscaras e pós-efeitos que ainda não têm suporte " +
                                 "completo. Não é fidelidade idêntica ao Avee.",
-                                color=Color(0xFFFFC59C),fontSize=11.sp)
+                                color=EternoColors.Caution,fontSize=11.sp)
                         }
                         Row(verticalAlignment=Alignment.CenterVertically,
                             horizontalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -204,20 +205,20 @@ internal fun AveeCompositionsPanel(
                             if(frame.stats.isEmpty())
                                 Text("A GPU não entregou estatísticas. Verifique " +
                                     "os avisos abaixo ou a mensagem da prévia.",
-                                    color=Color(0xFFFFB3A2),fontSize=11.sp)
+                                    color=EternoColors.Error,fontSize=11.sp)
                             frame.stats.forEach { stats ->
                                 Text(stats.description(),fontSize=10.sp,
-                                    color=if(stats.likelyBlack) Color(0xFFFFC59C)
+                                    color=if(stats.likelyBlack) EternoColors.Caution
                                         else VizDim)
                             }
                             frame.biggestDrop?.let { (before,after) ->
                                 Text("Sinal visível em C${before+1}, " +
                                     "mas quase ausente em C${after+1}. " +
                                     "Compare os modos de teste acima.",
-                                    color=Color(0xFFFFC59C),fontSize=11.sp)
+                                    color=EternoColors.Caution,fontSize=11.sp)
                             }
                             frame.problems.forEach { problem ->
-                                Text(problem,color=Color(0xFFFFB3A2),
+                                Text(problem,color=EternoColors.Error,
                                     fontSize=10.sp)
                             }
                             OutlinedButton(onClick={
@@ -241,12 +242,12 @@ internal fun AveeCompositionsPanel(
                             Text("Referências circulares isoladas: " +
                                 nativePlan.feedbackReferences.take(2).joinToString() +
                                 ". O Eterno não bloqueia o restante da cena.",
-                                color=Color(0xFFFFD299),fontSize=11.sp)
+                                color=EternoColors.Warning,fontSize=11.sp)
                         if(nativePlan.unresolvedReferences.isNotEmpty())
                             Text("Recursos não encontrados: " +
                                 nativePlan.unresolvedReferences.take(2).joinToString() +
                                 ". Outras camadas continuam renderizando.",
-                                color=Color(0xFFFFA6A6),fontSize=11.sp)
+                                color=EternoColors.Error,fontSize=11.sp)
                     }
                 }
                 if (isSaving) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -376,7 +377,7 @@ internal fun AveeCompositionsPanel(
             }
         }
         if(error.isNotBlank() && graph != null){
-            Text(error,color=Color(0xFFFFAFAF),fontSize=12.sp)
+            Text(error,color=EternoColors.Error,fontSize=12.sp)
         }
     }
 }
@@ -391,7 +392,7 @@ private fun VizPropertyEditor(
         mutableStateOf(property.value)
     }
     val boolean = property.dataType.trim() == "b"
-    Surface(color=Color(0xFF171E2B),shape=RoundedCornerShape(9.dp)) {
+    Surface(color=EternoColors.Card,shape=RoundedCornerShape(9.dp)) {
         Column(Modifier.fillMaxWidth().padding(10.dp),
             verticalArrangement=Arrangement.spacedBy(5.dp)) {
             Text(property.label,fontSize=11.sp,color=VizDim,

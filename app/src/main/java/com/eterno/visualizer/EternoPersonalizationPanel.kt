@@ -77,7 +77,7 @@ internal fun EternoPersonalizationPanel(
                                 Modifier.clickable {
                                     onSettingsChange(StudioQuickPalettes.apply(settings, candidate))
                                 },
-                                color = if (selected) Color(0xFF2B2541) else PanelBg,
+                                color = if (selected) EternoColors.Selected else PanelBg,
                                 shape = RoundedCornerShape(10.dp),
                                 border = BorderStroke(1.dp, if (selected) PanelAccent else PanelEdge)
                             ) {
@@ -132,7 +132,7 @@ internal fun EternoPersonalizationPanel(
                                     Modifier.clickable {
                                         onSettingsChange(settings.copy(palette=candidate))
                                     },
-                                    color=if(selected) Color(0xFF2B2541) else PanelBg,
+                                    color=if(selected) EternoColors.Selected else PanelBg,
                                     shape=RoundedCornerShape(10.dp),
                                     border=BorderStroke(1.dp,if(selected) PanelAccent else PanelEdge)
                                 ){
@@ -309,7 +309,7 @@ internal fun EternoPersonalizationPanel(
                                     color = if (on) PanelAccent else PanelBg,
                                     border = BorderStroke(1.dp, if (on) PanelAccent else PanelEdge),
                                     modifier = Modifier.clickable { onSettingsChange(settings.copy(cameraPreset = preset)) }) {
-                                    Text(preset.label, color = if (on) Color(0xFF15111C) else PanelText,
+                                    Text(preset.label, color = if (on) EternoColors.OnAccent else PanelText,
                                         fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
                                 }
                             }
@@ -325,7 +325,7 @@ internal fun EternoPersonalizationPanel(
                                     color = if (on) PanelAccent else PanelBg,
                                     border = BorderStroke(1.dp, if (on) PanelAccent else PanelEdge),
                                     modifier = Modifier.clickable { onSettingsChange(settings.copy(sparkEmitter = emitter)) }) {
-                                    Text(emitter.label, color = if (on) Color(0xFF15111C) else PanelText,
+                                    Text(emitter.label, color = if (on) EternoColors.OnAccent else PanelText,
                                         fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
                                 }
                             }
@@ -412,7 +412,7 @@ internal fun EternoPersonalizationPanel(
                                     modifier = Modifier.clickable {
                                         onSettingsChange(settings.copy(effectStack = stack.toggleSolo(e)))
                                     }) {
-                                    Text("S", color = if (soloOn) Color(0xFF15111C) else PanelText,
+                                    Text("S", color = if (soloOn) EternoColors.OnAccent else PanelText,
                                         fontSize = 12.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                                 }
                                 Switch(checked = e !in stack.muted, onCheckedChange = { on ->
@@ -441,7 +441,7 @@ internal fun EternoPersonalizationPanel(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
                                 onClick = onImportViz,
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2B253F))
+                                colors = ButtonDefaults.buttonColors(containerColor = EternoColors.Selected)
                             ) { Text("Importar artes .viz", color = PanelText, fontSize = 12.sp) }
                         }
                         Text("Use o .viz original para carregar as duas artes e alterná-las. " +
@@ -470,7 +470,7 @@ internal fun EternoPersonalizationPanel(
                                         color = if (on) PanelAccent else PanelBg,
                                         border = BorderStroke(1.dp, if (on) PanelAccent else PanelEdge),
                                         modifier = Modifier.clickable { onSettingsChange(settings.copy(backgroundMirrored = mirror)) }) {
-                                        Text(label, color = if (on) Color(0xFF15111C) else PanelText,
+                                        Text(label, color = if (on) EternoColors.OnAccent else PanelText,
                                             fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
                                     }
                                 }
@@ -491,7 +491,7 @@ internal fun EternoPersonalizationPanel(
                         }
                         if (settings.profileNameImageUri.isNotBlank() && isSource) {
                             Text("Arte original do nome carregada do .viz", fontSize = 11.sp,
-                                color = Color(0xFF7ED2B5))
+                                color = EternoColors.Success)
                             TextButton(onClick = {
                                 onSettingsChange(settings.copy(profileNameImageUri = ""))
                             }) { Text("Voltar ao texto editável",fontSize=12.sp) }
@@ -604,7 +604,7 @@ private fun FelineImageRow(label: String, uri: String, onPick: () -> Unit, onRem
         Column(Modifier.weight(1f)) {
             Text(label, color = PanelText, fontSize = 13.sp)
             Text(if (uri.isBlank()) "Nenhuma imagem" else "Imagem escolhida",
-                color = if (uri.isBlank()) PanelSecondary else Color(0xFF7ED2B5), fontSize = 11.sp)
+                color = if (uri.isBlank()) PanelSecondary else EternoColors.Success, fontSize = 11.sp)
         }
         OutlinedButton(onClick = onPick) {
             Text(if (uri.isBlank()) "Escolher" else "Trocar", fontSize = 12.sp)
@@ -643,7 +643,7 @@ private fun PanelTopBar(
                     .background(if (selected) PanelAccent else Color.Transparent, RoundedCornerShape(11.dp))
                     .clickable { onTab(item.ordinal) }
                     .padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-                    Text(item.label, color = if (selected) Color(0xFF14111C) else PanelText,
+                    Text(item.label, color = if (selected) EternoColors.OnAccent else PanelText,
                         fontSize = 12.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                         maxLines = 1)
                 }

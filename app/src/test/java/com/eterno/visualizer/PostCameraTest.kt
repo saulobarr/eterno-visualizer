@@ -30,4 +30,9 @@ class PostCameraTest {
         assertEquals(0f, out[0], 0f); assertEquals(1f, out[3], 0f)
         assertEquals(0f, out[5], 0f); assertEquals(0f, out[7], 0f)
     }
+
+    @Test fun continuousBeatAloneDoesNotTriggerMotionBlur() {
+        PostCamera.compute(3f, 0f, 1f, 0f, -1f, 0f, 1f, 0f, CameraShakePreset.PHONK, out)
+        assertEquals(0f, out[7], 0f); assertEquals(0f, out[8], 0f)
+    }
 }

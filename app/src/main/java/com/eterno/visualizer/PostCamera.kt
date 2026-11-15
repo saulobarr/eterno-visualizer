@@ -79,9 +79,12 @@ internal object PostCamera {
         val prevSec = mediaSec - 1f / 30f
         val prevAge = if (kickAge >= 1f / 30f) kickAge - 1f / 30f else -1f
         dir(prevSec, preset.smooth, tmp, 2)
-        val prevAmt = (.013f * ks * hitEnv(prevAge, .15f) + .008f * beat) * preset.amp
-        var vx = (dx * shakeAmt - tmp[2] * prevAmt) * .5f
-        var vy = (dy * shakeAmt - tmp[3] * prevAmt) * .5f
+        // Only the kick jolt smears: the small continuous-beat jitter would keep
+        // the multi-tap path running on every frame for no visible gain.
+        val kickAmt = .013f * shakeHit * preset.amp
+        val prevAmt = .013f * ks * hitEnv(prevAge, .15f) * preset.amp
+        var vx = (dx * kickAmt - tmp[2] * prevAmt) * .5f
+        var vy = (dy * kickAmt - tmp[3] * prevAmt) * .5f
         val vlen = sqrt(vx * vx + vy * vy)
         if (vlen > .02f) { vx *= .02f / vlen; vy *= .02f / vlen }
         // The smear follows the camera that is actually shown (shake gain).

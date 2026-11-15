@@ -182,6 +182,7 @@ internal fun VisualizerEditor(
         mutableStateOf(restored)
     }
     var selectedLayerKey by rememberSaveable { mutableStateOf("SPECTRUM") }
+    var pendingFlash by remember { mutableStateOf(0f) }
     var selectedBeatRoute by rememberSaveable {
         mutableStateOf(BeatSyncOutputRoute.SPEAKER)
     }
@@ -618,6 +619,32 @@ internal fun VisualizerEditor(
                             }
                         }
                         Hint(settings.cameraPreset.subtitle)
+                        StudioSlider("Flash no beat", settings.beatFlash, 0f..1f,
+                            if (settings.beatFlash <= 0f) "desligado" else percent(settings.beatFlash)) { v ->
+                            if (v > 0f && settings.beatFlash <= 0f &&
+                                !editorPreferences.getBoolean("flashWarningAccepted", false)) {
+                                pendingFlash = v
+                            } else onSettingsChange(settings.copy(beatFlash = v))
+                        }
+                        Hint("Só kicks médios/fortes piscam, no máximo 3 vezes por segundo e nunca em branco total.")
+                        if (pendingFlash > 0f) {
+                            androidx.compose.material3.AlertDialog(
+                                onDismissRequest = { pendingFlash = 0f },
+                                title = { Text("Aviso de fotossensibilidade") },
+                                text = { Text("O flash no beat produz luz piscando. Pode causar desconforto e, " +
+                                    "em pessoas com epilepsia fotossensível, crises. O app limita a 3 flashes " +
+                                    "por segundo e a intensidade máxima, mas use com cuidado e avise quem for assistir.") },
+                                confirmButton = {
+                                    androidx.compose.material3.TextButton(onClick = {
+                                        editorPreferences.edit().putBoolean("flashWarningAccepted", true).apply()
+                                        onSettingsChange(settings.copy(beatFlash = pendingFlash))
+                                        pendingFlash = 0f
+                                    }) { Text("Entendi, ativar") }
+                                },
+                                dismissButton = {
+                                    androidx.compose.material3.TextButton(onClick = { pendingFlash = 0f }) { Text("Cancelar") }
+                                })
+                        }
                         StudioLabel("SHAKE PRO · GPU")
                         StudioSlider("Intensidade do shake", settings.shakeStrength, 0f..5f,
                             "${(settings.shakeStrength * 100).roundToInt()}%") {

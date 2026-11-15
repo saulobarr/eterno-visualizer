@@ -22,6 +22,8 @@ data class VisualizerSettings(
     val shakeStrength: Float = 0.12f,
     val shakeMode: ShakeMode = ShakeMode.CLASSIC,
     val cameraPreset: CameraShakePreset = CameraShakePreset.PHONK,
+    // Item 526: flash on strong kicks; 0 = off (default). Photosensitivity warning on enable.
+    val beatFlash: Float = 0f,
     val scene: StudioScene = StudioScene.CLASSIC,
     val zoomStrength: Float = 0.30f,
     val chromaticStrength: Float = 0f,

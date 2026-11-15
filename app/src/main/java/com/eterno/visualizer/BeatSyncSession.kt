@@ -30,9 +30,19 @@ internal class BeatSyncBridge {
     private val anchor = AtomicReference(PlaybackAnchor(0L, System.nanoTime(), 1f, false))
     private val timeline = AtomicReference<BeatSyncTimeline?>(null)
     private val bus = AtomicReference<MusicEventBus?>(null)
+    private val flash = AtomicReference<FlashPlan?>(null)
     fun replaceTimeline(value: BeatSyncTimeline?) {
         timeline.set(value)
         bus.set(null)
+        flash.set(null)
+    }
+    /** Item 526: comfort-limited flash amount (0..1) at a media time. */
+    fun flashAt(timeUs: Long): Float {
+        val plan = flash.get() ?: run {
+            val current = timeline.get() ?: return 0f
+            FlashPlan.from(current.kickTimesUs, current.kickStrengths).also { flash.compareAndSet(null, it) }
+        }
+        return plan.sample(timeUs)
     }
     /** Typed musical events for this track, built once per timeline (Fase 1.1). */
     fun events(): MusicEventBus {

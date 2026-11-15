@@ -64,6 +64,7 @@
 
 ## Fase 2 — blocos
 - [ ] 529 Câmera com presets (Feline/Phonk): Phonk (golpes, giro e zoom), Cinemático (balanço suave), Sutil, Desligado. Agora com rotação no kick. Em Efeitos → "Câmera".
+- [ ] 526 Flash no beat (Efeitos): desligado por padrão; aviso de fotossensibilidade ao ligar; só kicks ≥ 0,5, no máximo ~3/s (intervalo ≥ 350 ms, WCAG 2.3.1), teto de 45% em direção à cor clara. Plano determinístico (prévia = exportação).
 - Frente adiantada antes (15/11): Exportação 2.0. Já existiam: perfis, lote, serviço em 1º plano, compartilhar, melhor trecho (583/607).
 - [ ] Export 2.0 · recorte do melhor trecho começa exatamente 1 compasso (4 batidas da grade rastreada) antes do drop, para o vídeo abrir no pulso e o drop cair no tempo forte.
 - Teste geral 15/11 (v0.6.7.6, PRs #39–#43): aprovado pelo fundador, "tudo normal".

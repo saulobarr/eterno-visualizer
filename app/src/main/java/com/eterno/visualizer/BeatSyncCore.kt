@@ -663,6 +663,7 @@ internal val LOW_CAPTURE_MS = floatArrayOf(100f, 131f, 151f, 200f)
 internal object KickPicker {
     const val ABS_FLOOR_DB = -60f
     const val MIN_RISE_DB = 3f
+    const val MIN_PUNCH_RISE_DB = 5f
     const val SUSTAIN_DB = 4f
     const val NO_PUNCH_DB = -12f
     const val NO_PUNCH_MIN_SCORE = .45f
@@ -670,6 +671,21 @@ internal object KickPicker {
     const val SNARE_MID_DB = -32f
     const val DB_PER_UNIT = 18f
     const val MIN_STRENGTH = .06f
+
+    const val LOCAL_WINDOW_US = 6_000_000L
+    const val LOCAL_SPAN_DB = 9f
+
+    private fun localReference(times: List<Long>, peaks: List<Float>, k: Int): Float {
+        val t = times[k]
+        val window = ArrayList<Float>()
+        var a = k
+        while (a > 0 && t - times[a - 1] <= LOCAL_WINDOW_US) a--
+        var b = k
+        while (b + 1 < times.size && times[b + 1] - t <= LOCAL_WINDOW_US) b++
+        for (j in a..b) window.add(peaks[j])
+        window.sort()
+        return window[((window.size - 1) * .9f).roundToInt()]
+    }
 
     class Result(val timesUs: LongArray, val strengths: FloatArray, val bassNotesUs: LongArray)
 
@@ -703,7 +719,14 @@ internal object KickPicker {
             var count = 0
             for (k in max(0, i - 5)..max(0, i - 2)) { before += 10.0.pow(combined[k] / 10.0); count++ }
             val rise = peak - (10.0 * log10(before / max(1, count) + 1e-12)).toFloat()
-            if (rise < MIN_RISE_DB) continue
+            // Dense phonk: a long 808 keeps the sub-bass up, so the kick barely rises
+            // in the combined band; its punch (120-300 Hz) still jumps. Accept either.
+            var punchBefore = 0.0
+            for (k in max(0, i - 5)..max(0, i - 2)) punchBefore += 10.0.pow(punchDb[k] / 10.0)
+            var punchNow = -200f
+            for (k in i..min(n - 1, i + 2)) punchNow = max(punchNow, punchDb[k])
+            val punchRise = punchNow - (10.0 * log10(punchBefore / max(1, count) + 1e-12)).toFloat()
+            if (rise < MIN_RISE_DB && punchRise < MIN_PUNCH_RISE_DB) continue
             // Mean power, not the minimum: beating between two bass notes dips for a
             // few milliseconds and must not look like a kick that died away.
             var tail = 0.0
@@ -745,7 +768,13 @@ internal object KickPicker {
         val keptTimes = ArrayList<Long>()
         val keptStrengths = ArrayList<Float>()
         for (k in candTimes.indices) {
-            val strength = (1f + (candPeaks[k] - reference) / DB_PER_UNIT).coerceAtMost(1f)
+            // Section-adaptive: measured against the loud kicks of the surrounding
+            // ±LOCAL_WINDOW_US, never more than LOCAL_SPAN_DB below the track's loud
+            // kicks. A calm verse still pulses; it just pulses a bit less than the drop.
+            val local = localReference(candTimes, candPeaks, k)
+            val ref = max(local, reference - LOCAL_SPAN_DB)
+            val strength = (1f + (candPeaks[k] - ref) / DB_PER_UNIT).coerceAtMost(1f) *
+                (1f - .25f * ((reference - ref) / LOCAL_SPAN_DB).coerceIn(0f, 1f))
             if (strength < MIN_STRENGTH) continue
             keptTimes.add(candTimes[k])
             keptStrengths.add(strength)

@@ -433,14 +433,16 @@ void main() {
     // Avee BeatRandomShake: a new random offset every video frame.
     float seed = floor(uMediaSec * 30.0);
     vec2 jolt = vec2(hash21(vec2(seed, 11.0)), hash21(vec2(seed, 23.0))) * 2.0 - 1.0;
-    vec2 shake = jolt * (0.014 * shakeHit + 0.002 * beat);
+    // Kicks give the big jolts; the continuous beat (every onset, Avee's Beat)
+    // keeps the camera alive in any music, light or heavy, between kicks.
+    vec2 shake = jolt * (0.013 * shakeHit + 0.008 * beat);
     vec2 drift = vec2(sin(uTime * 0.21), cos(uTime * 0.17)) * 0.004 * uMotion;
-    float zoom = 1.0 + 0.075 * zoomHit + 0.02 * beat;
+    float zoom = 1.0 + 0.070 * zoomHit + 0.035 * beat;
     vec2 c = vec2(0.5);
     vec2 uv = (vUv - c) / zoom + c + shake + drift;
     // Radial motion blur towards the centre, sized by the same hit.
-    float amount = 0.11 * zoomHit + 0.02 * beat;
-    vec2 split = jolt * (0.007 * shakeHit + 0.001 * beat);
+    float amount = 0.10 * zoomHit + 0.04 * beat;
+    vec2 split = jolt * (0.006 * shakeHit + 0.003 * beat);
     // Between hits the blur is invisible: one sample instead of ten.
     if (amount < 0.003) {
         frag = vec4(texture(uScene, uv + split).r, texture(uScene, uv).g,

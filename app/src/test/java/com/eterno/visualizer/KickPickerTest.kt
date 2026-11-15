@@ -129,6 +129,20 @@ class KickPickerTest {
         assertEquals("snares must not become kicks", 8, r.kickTimesUs.size)
     }
 
+    @Test fun kicksUnderALoudSustained808AreFound() {
+        // Dense phonk: a loud 808 holds the sub-bass, so a kick barely raises the
+        // combined low band; only its 120-300 Hz punch jumps.
+        val strong = kick(.55, .2)
+        val kicks = (0 until 16).map { 1.0 + it * .55 }
+        val x = mix(10.5, kicks.map { it to strong })
+        for (i in x.indices) {
+            val t = i.toDouble() / rate
+            x[i] += (.75 * sin(2 * PI * 45 * t) * min(1.0, t / .05)).toFloat()
+        }
+        val r = analyze(x)
+        assertTrue("found ${matches(r.kickTimesUs, kicks)} of 16", matches(r.kickTimesUs, kicks) >= 13)
+    }
+
     @Test fun fastRollsKeepEveryHit() {
         val strong = kick(.9, .2)
         val times = (0 until 4).flatMap { b -> (0 until 4).map { j -> 1.0 + b * 1.5 + j * .107 } }

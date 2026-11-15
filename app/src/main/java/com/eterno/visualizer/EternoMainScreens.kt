@@ -314,7 +314,8 @@ private fun ProjectRow(p: StudioProject, status: ProjectStatus, onOpen: () -> Un
             Column(Modifier.weight(1f)) {
                 Text(p.name, color = TextC, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(p.audioName ?: "Sem música", color = Dim, fontSize = 11.sp, maxLines = 1,
+                Text(p.audioName ?: "Sem música · toque para escolher",
+                    color = if (p.audioName == null) EternoColors.Caution else Dim, fontSize = 11.sp, maxLines = 1,
                     overflow = TextOverflow.Ellipsis)
                 StatusLabel(status)
             }
@@ -438,6 +439,7 @@ internal fun LibraryTab(
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(MainScreensLogic.presetFor(p.scene).label + " · " + whenText(p.updatedAt),
                             color = Dim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (p.audioName == null) Text("Sem música", color = EternoColors.Caution, fontSize = 11.sp)
                         StatusLabel(MainScreensLogic.status(p, exportingId))
                     }
                 }

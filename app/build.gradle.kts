@@ -13,8 +13,8 @@ android {
         applicationId = "com.eterno.visualizer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 83
-        versionName = "0.8.7.0-haptics"
+        versionCode = 84
+        versionName = "0.8.8.0-miniaturas-templates"
     }
 
     // A stable signature must be injected by GitHub Actions Secrets.

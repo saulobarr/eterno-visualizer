@@ -265,6 +265,13 @@ uniform sampler2D uGlowWide;  // 522: wide glow level
 uniform float uFlash;   // 526: already comfort-limited by the app
 uniform float uBgMirror;
 """ + COMMON + ATMOS_FN + """
+// Cheap float hash (no integer ops) for the per-pixel rain and dust cells:
+// these run 15 times per full-resolution pixel, the integer hash was ~55% of COMPOSE.
+float hashFast(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
 float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 vec4 logoSample(sampler2D tex, vec2 p, float halfWidth) {
     vec2 uv = vec2(p.x / halfWidth, -p.y / (halfWidth * 0.5)) * 0.5 + 0.5;
@@ -293,8 +300,8 @@ void main() {
         float fi = float(i);
         vec2 dp = screen * (14.0 + fi * 10.0) + vec2(fi * 7.3, t * (0.5 + fi * 0.4));
         vec2 cell = floor(dp);
-        float rnd = hash21(cell + fi * 31.0);
-        vec2 f = fract(dp) - vec2(hash21(cell + 3.0), hash21(cell + 9.0));
+        float rnd = hashFast(cell + fi * 31.0);
+        vec2 f = fract(dp) - vec2(hashFast(cell + 3.0), hashFast(cell + 9.0));
         float twinkle = 0.5 + 0.5 * sin(t * 3.0 + rnd * 40.0);
         dust += step(0.86, rnd) * exp(-dot(f, f) * 900.0) * twinkle;
     }
@@ -313,11 +320,11 @@ void main() {
         q.x += uWindPhase * (2.0 + fi);                // gusts push sideways, one way
         q.y += uRainPhase * (7.0 + fi * 3.0) * depth;
         vec2 cell = floor(vec2(q.x, q.y / 6.0));
-        float rnd = hash21(cell + fi * 13.0);
+        float rnd = hashFast(cell + fi * 13.0);
         vec2 f = vec2(fract(q.x), fract(q.y / 6.0));
         float width = 0.035 + 0.03 * depth;
         float lane = 1.0 - smoothstep(0.0, width, abs(f.x - (0.2 + 0.6 * rnd)));
-        float len = (0.18 + 0.22 * hash21(cell + 4.0)) * (0.8 + 0.6 * beat);
+        float len = (0.18 + 0.22 * hashFast(cell + 4.0)) * (0.8 + 0.6 * beat);
         // Bright head, fading tail (motion-blurred drop).
         float body = smoothstep(0.0, len, f.y) * (1.0 - smoothstep(len - 0.02, len, f.y));
         rain += lane * body * step(0.74, rnd) * (0.50 - fi * 0.13);

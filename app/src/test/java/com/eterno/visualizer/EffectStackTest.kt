@@ -30,4 +30,13 @@ class EffectStackTest {
         assertEquals(1f, out[3], 0f)
         assertEquals(0f, out[5], 0f); assertEquals(0f, out[6], 0f)
     }
+
+    @Test fun ownAmountEffectsAreSwitchesAndImpactCapsAt100() {
+        val s = EffectStack().withLevel(StackEffect.SPARKS, .3f).withLevel(StackEffect.IMPACT, 1.8f)
+        assertEquals(1f, s.gain(StackEffect.SPARKS), 0f)   // amount comes from sparkDensity
+        assertEquals(1f, s.gain(StackEffect.FLASH), 0f)    // amount comes from beatFlash
+        assertEquals(1f, s.gain(StackEffect.IMPACT), 0f)
+        assertEquals(0f, s.withMuted(StackEffect.SPARKS, true).gain(StackEffect.SPARKS), 0f)
+        assertEquals(0f, s.toggleSolo(StackEffect.ZOOM).gain(StackEffect.FLASH), 0f)
+    }
 }

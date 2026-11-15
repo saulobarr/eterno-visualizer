@@ -4,14 +4,16 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Item 540: the effects of the GPU templates, each with on/off, solo and its own amount. */
-enum class StackEffect(val label: String) {
+enum class StackEffect(val label: String, val maxLevel: Float = EffectStack.MAX_LEVEL,
+                       /** Its amount lives in the effect's own setting (one value, two places). */
+                       val ownAmount: Boolean = false) {
     SHAKE("Tranco da câmera"),
     ZOOM("Zoom no kick"),
     SPLIT("RGB split"),
     MOTION_BLUR("Motion blur"),
-    FLASH("Flash no beat"),
-    IMPACT("Quadro de impacto"),
-    SPARKS("Faíscas"),
+    FLASH("Flash no beat", ownAmount = true),        // amount = beatFlash
+    IMPACT("Quadro de impacto", maxLevel = 1f),      // strength of the inverted frame, 0..100%
+    SPARKS("Faíscas", ownAmount = true),             // amount = sparkDensity
 }
 
 data class EffectStack(
@@ -19,16 +21,19 @@ data class EffectStack(
     val muted: Set<StackEffect> = emptySet(),
     val solo: StackEffect? = null,
 ) {
-    fun level(e: StackEffect): Float = levels[e] ?: 1f
+    fun level(e: StackEffect): Float = (levels[e] ?: 1f).coerceAtMost(e.maxLevel)
 
     /** What the renderer multiplies the effect by: solo wins, then mute, then the amount. */
     fun gain(e: StackEffect): Float = when {
-        solo != null -> if (e == solo) level(e) else 0f
-        e in muted -> 0f
+        !active(e) -> 0f
+        e.ownAmount -> 1f   // the amount is applied by the effect's own setting
         else -> level(e)
     }
 
-    fun withLevel(e: StackEffect, v: Float) = copy(levels = levels + (e to v.coerceIn(0f, MAX_LEVEL)))
+    /** On/off after solo and mute. */
+    fun active(e: StackEffect): Boolean = if (solo != null) e == solo else e !in muted
+
+    fun withLevel(e: StackEffect, v: Float) = copy(levels = levels + (e to v.coerceIn(0f, e.maxLevel)))
     fun withMuted(e: StackEffect, on: Boolean) = copy(muted = if (on) muted + e else muted - e)
     fun toggleSolo(e: StackEffect) = copy(solo = if (solo == e) null else e)
 

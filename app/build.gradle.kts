@@ -13,8 +13,8 @@ android {
         applicationId = "com.eterno.visualizer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 63
-        versionName = "0.7.0.2-deep-glow"
+        versionCode = 64
+        versionName = "0.7.0.3-custo-efeitos"
     }
 
     // A stable signature must be injected by GitHub Actions Secrets.

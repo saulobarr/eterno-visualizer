@@ -46,3 +46,9 @@ Controle na tela → campo salvo no projeto → onde o renderer usa → template
 | Conteúdo | nome/logo, contador, nome da música, logo 1, imagem de fundo | logo 2, tamanhos dos logos, formato do fundo, troca logo/nome, transições |
 
 Renomeados: "Impacto no kick" → **Pulso no kick**; "Impacto do kick" → **Força do kick detectado**; "Orelhas" → **Bars**; "Luminosidade" → **Brilho**; "Zoom nos impactos" → **Zoom no kick**; "Flash" (avançado) → **Flash da câmera**.
+
+## Deduplicação (0.8.6)
+- **Faíscas:** a "Quantidade" na pilha e a "Quantidade de faíscas" em Câmera e atmosfera são o mesmo valor (`sparkDensity`). A pilha só liga/desliga/solo.
+- **Flash no beat:** a intensidade na pilha é o mesmo `beatFlash` de Câmera e atmosfera; ativar pela primeira vez continua passando pelo aviso de fotossensibilidade.
+- **Quadro de impacto:** força de 0 a 100% (era 0–200%, mas acima de 100% não mudava nada).
+- Desligar na pilha guarda o valor; religar volta ao mesmo ponto.

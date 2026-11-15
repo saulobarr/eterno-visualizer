@@ -90,6 +90,7 @@
 - Especificação do painel (doc do ChatGPT "Especificação Painel Editor"): 4 abas Visual/Ritmo/Efeitos/Conteúdo; Simples × Avançado (mesmo estado); 3 alturas independentes do modo; não inventar controles; dedup só do que é o mesmo parâmetro; inventário em docs/EDITOR_CONTROLS.md.
 - [ ] Painel em 3 alturas (Compacto 156 dp / Médio / Completo) com alça arrastável; Feline: 2ª câmera do composite e split extra passam a obedecer preset + pilha (antes "Tranco" desligado não parava tudo).
 - [ ] Abas Visual/Ritmo/Efeitos/Conteúdo + seletor Simples/Avançado no painel (mesmo estado salvo); controles sem efeito no template escondidos; renomes (Pulso no kick, Bars, Brilho...). Tabela em docs/EDITOR_CONTROLS.md.
+- [ ] Dedup da pilha: faíscas e flash com um valor só (pilha = liga/desliga/solo + o mesmo slider); quadro de impacto 0–100%.
 - BACKLOG (fundador 15/11, para depois, sem pressa): personalização avançada em todos os elementos — partículas (quantidade, ponto de emissão escolhido na tela, etc.), bars e demais camadas com controles finos ("mexer em um ponto específico"). Fazer com calma depois do 540 (pilha de efeitos).
 - Frente adiantada antes (15/11): Exportação 2.0. Já existiam: perfis, lote, serviço em 1º plano, compartilhar, melhor trecho (583/607).
 - [ ] Export 2.0 · recorte do melhor trecho começa exatamente 1 compasso (4 batidas da grade rastreada) antes do drop, para o vídeo abrir no pulso e o drop cair no tempo forte.

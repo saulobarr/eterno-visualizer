@@ -401,14 +401,34 @@ internal fun EternoPersonalizationPanel(
                                     onSettingsChange(settings.copy(effectStack = stack.withMuted(e, !on)))
                                 })
                             }
-                            if (e !in stack.muted) {
-                                CompactLevel("Intensidade", stack.level(e), 0f..EffectStack.MAX_LEVEL, default = 1f) { v ->
+                            if (e !in stack.muted) when (e) {
+                                // One value, two places: these rows edit the effect's own setting.
+                                StackEffect.SPARKS -> if (settings.sparkEmitter == SparkEmitter.OFF)
+                                    Text("Escolha Disco ou Base em Faíscas no kick para usar.",
+                                        color = PanelSecondary, fontSize = 11.sp)
+                                    else CompactLevel("Quantidade", settings.sparkDensity, 0f..2f,
+                                        default = DefaultSettings.sparkDensity) { v ->
+                                        onSettingsChange(settings.copy(sparkDensity = v))
+                                    }
+                                StackEffect.FLASH -> if (settings.beatFlash <= 0f)
+                                    Text("Ative o Flash no beat em Câmera e atmosfera para usar.",
+                                        color = PanelSecondary, fontSize = 11.sp)
+                                    else CompactLevel("Intensidade", settings.beatFlash, .05f..1f) { v ->
+                                        onSettingsChange(settings.copy(beatFlash = v))
+                                    }
+                                StackEffect.IMPACT -> if (!settings.impactFrames)
+                                    Text("Ligue o Quadro de impacto em Câmera e atmosfera para usar.",
+                                        color = PanelSecondary, fontSize = 11.sp)
+                                    else CompactLevel("Força", stack.level(e), 0f..e.maxLevel, default = 1f) { v ->
+                                        onSettingsChange(settings.copy(effectStack = stack.withLevel(e, v)))
+                                    }
+                                else -> CompactLevel("Intensidade", stack.level(e), 0f..e.maxLevel, default = 1f) { v ->
                                     onSettingsChange(settings.copy(effectStack = stack.withLevel(e, v)))
                                 }
                             }
                         }
-                        Text("Flash, quadro de impacto e faíscas também precisam estar ligados em Câmera e atmosfera. " +
-                            "RGB split e motion blur agora têm controle próprio, separado do preset de câmera.",
+                        Text("Desligar aqui guarda o valor; ligar de novo volta ao mesmo ponto. " +
+                            "Faíscas e flash usam o mesmo valor daqui e de Câmera e atmosfera.",
                             color = PanelSecondary, fontSize = 11.sp)
                     }
                 }

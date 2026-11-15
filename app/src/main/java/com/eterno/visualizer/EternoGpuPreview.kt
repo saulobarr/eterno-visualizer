@@ -1331,12 +1331,17 @@ internal class EternoGpuRenderer(
         texture(2, crimsonTimeTexture)
         uniform1i(titleProgram, "uLogo", 2)
         uniform2f(titleProgram, "uAspect", width.toFloat(), height.toFloat())
-        uniform1f(titleProgram, "uOpacity", layer.opacity * .80f)
+        // Bottom element (Fase 1): answers the SAME kick as the bars and camera, but
+        // with its own slower, rounder response: a breath up and a soft return.
+        val breath = BottomElementMotion.response(engine.kickConfidence, engine.kickAgeMs) *
+            s.beatSyncImpact.coerceIn(0f, 1.6f)
+        uniform1f(titleProgram, "uOpacity", (layer.opacity * (.80f + .20f * breath)).coerceAtMost(1f))
         uniform1f(titleProgram, "uReactive", 0f)
         uniform2f(titleProgram, "uOffset", layer.x,
             layer.y - (if (s.scene == StudioScene.REFERENCE) .68f else .88f) *
-                s.radius/.39f)
-        uniform1f(titleProgram, "uScale", if (s.scene == StudioScene.REFERENCE) .40f else .57f)
+                s.radius/.39f + .012f * breath)
+        uniform1f(titleProgram, "uScale", (if (s.scene == StudioScene.REFERENCE) .40f else .57f) *
+            (1f + .07f * breath))
         uniform1f(titleProgram, "uRotation", 0f)
         uniform1f(titleProgram, "uSoftMask", 0f)
         val identity = s.artPalette().middle
@@ -2651,3 +2656,16 @@ void main() {
     frag=vec4(max(col,vec3(0.))*uLayerOpacity,1.);
 }
 """
+
+/** Fase 1: the bottom element's own envelope for a kick (pure, unit-tested). */
+internal object BottomElementMotion {
+    /** strength 0..1, age in ms (<0 = no kick). Attack ~25 ms, release ~420 ms, one soft bounce. */
+    fun response(strength: Float, ageMs: Float): Float {
+        if (ageMs < 0f || strength <= 0f) return 0f
+        val t = ageMs / 1000f
+        val attack = 1f - kotlin.math.exp(-t / .025f)
+        val body = kotlin.math.exp(-t / .42f)
+        val bounce = 1f + .18f * kotlin.math.sin(t * 9.4f) * kotlin.math.exp(-t / .25f)
+        return (strength.coerceIn(0f, 1f) * attack * body * bounce).coerceIn(0f, 1.2f)
+    }
+}

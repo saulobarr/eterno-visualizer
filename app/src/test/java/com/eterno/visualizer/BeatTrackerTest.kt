@@ -54,4 +54,13 @@ class BeatTrackerTest {
         val r = analyze(FloatArray(rate * 8)).rhythm
         assertTrue(r.beatGridUs.size < 3)
     }
+
+    @Test fun gridShiftsOntoKicksOnlyWhenTheyClearlySitOffBeat() {
+        val beats = LongArray(40) { it * 500_000L }
+        val offKicks = LongArray(30) { it * 500_000L + 125_000L }
+        val shifted = BeatTracker.alignToKicks(beats, offKicks)
+        assertEquals(125_000L, shifted[0])
+        val onKicks = LongArray(30) { if (it % 3 == 0) it * 500_000L + 250_000L else it * 500_000L }
+        assertTrue(BeatTracker.alignToKicks(beats, onKicks).contentEquals(beats))
+    }
 }

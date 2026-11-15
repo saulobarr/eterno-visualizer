@@ -30,15 +30,20 @@ internal class RhythmFloatBuffer(initialCapacity:Int=512) {
 
 internal object BeatSyncRhythmDetector {
     fun analyze(timesUs:LongArray, snareNovelty:FloatArray, hatNovelty:FloatArray,
-                kickTimesUs:LongArray, bass:FloatArray):BeatSyncRhythm {
+                kickTimesUs:LongArray, bass:FloatArray,
+                kickNovelty:FloatArray?=null):BeatSyncRhythm {
         require(snareNovelty.size==timesUs.size)
         require(hatNovelty.size==timesUs.size)
         require(bass.size==timesUs.size)
         if(timesUs.isEmpty()) return BeatSyncRhythm()
         val snare=peaks(timesUs,snareNovelty,85_000L)
         val hat=peaks(timesUs,hatNovelty,52_000L)
-        val bpm=bpmFromKicks(kickTimesUs)
-        val beats=grid(kickTimesUs,bpm,timesUs.last())
+        // 592: beat tracking by dynamic programming over an onset curve, so the
+        // grid follows the music instead of drifting from the first kick.
+        val tracked=if(kickNovelty!=null && kickNovelty.size==timesUs.size)
+            BeatTracker.track(timesUs,kickNovelty,snareNovelty,hatNovelty) else null
+        val bpm=tracked?.second ?: bpmFromKicks(kickTimesUs)
+        val beats=tracked?.first ?: grid(kickTimesUs,bpm,timesUs.last())
         val drops=drops(timesUs,bass)
         return BeatSyncRhythm(snare,hat,beats,drops,bpm)
     }
@@ -134,9 +139,15 @@ internal object BeatSyncRhythmDetector {
     fun beatPhase(grid:LongArray,timeUs:Long,bpm:Float):Float {
         if(grid.isEmpty() || bpm<=0f)return 0f
         val period=(60_000_000.0/bpm).toLong().coerceAtLeast(1L)
-        val begin=grid.first()
-        if(timeUs<begin)return 0f
-        return ((timeUs-begin)%period).toFloat()/period
+        if(timeUs<grid.first())return 0f
+        // Tracked grids are not perfectly even: interpolate between the beats
+        // around timeUs; past the last beat, continue at the tempo.
+        var lo=0;var hi=grid.size-1
+        while(lo<hi){val mid=(lo+hi+1)/2;if(grid[mid]<=timeUs)lo=mid else hi=mid-1}
+        val start=grid[lo]
+        val next=if(lo+1<grid.size)grid[lo+1] else start+period
+        if(timeUs>=next)return ((timeUs-start)%period).toFloat()/period
+        return ((timeUs-start).toFloat()/(next-start).coerceAtLeast(1L)).coerceIn(0f,.9999f)
     }
 }
 
@@ -175,5 +186,73 @@ internal object BeatSyncRhythmMetrics {
             maxErrorMs=maxErr,
             matches=match
         )
+    }
+}
+
+/**
+ * Item 592: Ellis-style beat tracker. Tempo from the autocorrelation of the onset
+ * curve (weighted towards ~120 BPM), then dynamic programming picks the beat
+ * sequence that best sits on onsets while keeping intervals close to that tempo.
+ * Robust to a missing or extra kick, and follows small tempo changes.
+ */
+internal object BeatTracker {
+    /** Returns (beat times, bpm) or null when there is no steady pulse. */
+    fun track(times:LongArray, kick:FloatArray, snare:FloatArray, hat:FloatArray):Pair<LongArray,Float>? {
+        val n=times.size
+        if(n<64)return null
+        val fps=(n-1)*1_000_000.0/(times[n-1]-times[0]).coerceAtLeast(1L)
+        val onset=FloatArray(n){ kick[it]+.6f*snare[it]+.3f*hat[it] }
+        // Normalise: zero-mean-ish, unit spread, so the DP weight is scale-free.
+        var mean=0.0;for(v in onset)mean+=v;mean/=n
+        var sd=0.0;for(v in onset)sd+=(v-mean)*(v-mean);sd=kotlin.math.sqrt(sd/n)
+        if(sd<1e-6)return null
+        for(i in 0 until n)onset[i]=((onset[i]-mean)/sd).toFloat()
+        // Tempo: autocorrelation over 60-200 BPM with a log-Gaussian prior at 120.
+        val minLag=(fps*60.0/200.0).toInt().coerceAtLeast(1)
+        val maxLag=(fps*60.0/60.0).toInt().coerceAtMost(n/2)
+        if(maxLag<=minLag)return null
+        var bestLag=0;var best=Double.NEGATIVE_INFINITY;var zero=0.0
+        for(i in 0 until n)zero+=onset[i]*onset[i]
+        for(lag in minLag..maxLag){
+            var acc=0.0
+            for(i in lag until n)acc+=onset[i]*onset[i-lag]
+            val bpm=60.0*fps/lag
+            val w=kotlin.math.exp(-.5*(kotlin.math.ln(bpm/120.0)/kotlin.math.ln(2.0)/.9).let{it*it})
+            val score=acc/zero*w
+            if(score>best){best=score;bestLag=lag}
+        }
+        if(best<.02)return null
+        val period=bestLag.toDouble()
+        // DP: score[i] = onset[i] + max_p (score[p] - alpha * log((i-p)/period)^2)
+        val alpha=100.0
+        val score=DoubleArray(n)
+        val back=IntArray(n){-1}
+        val lo=(period/2).toInt().coerceAtLeast(1)
+        val hi=(period*2).toInt()
+        for(i in 0 until n){
+            var bestPrev=-1;var bestVal=0.0
+            val from=i-hi;val to=i-lo
+            if(to>=0){
+                bestVal=Double.NEGATIVE_INFINITY
+                for(p in from.coerceAtLeast(0)..to){
+                    val d=kotlin.math.ln((i-p)/period)
+                    val v=score[p]-alpha*d*d
+                    if(v>bestVal){bestVal=v;bestPrev=p}
+                }
+            }
+            score[i]=onset[i]+(if(bestPrev>=0)bestVal else 0.0)
+            back[i]=bestPrev
+        }
+        // Start from the best score in the last period, then walk back.
+        var end=n-1;var endVal=Double.NEGATIVE_INFINITY
+        for(i in (n-1-period.toInt()).coerceAtLeast(0) until n) if(score[i]>endVal){endVal=score[i];end=i}
+        val picked=ArrayList<Long>()
+        var i=end
+        while(i>=0){picked.add(times[i]);i=back[i]}
+        picked.reverse()
+        if(picked.size<4)return null
+        val intervals=LongArray(picked.size-1){picked[it+1]-picked[it]}.sorted()
+        val bpm=(60_000_000.0/intervals[intervals.size/2]).toFloat()
+        return LongArray(picked.size){picked[it].coerceAtLeast(0L)} to bpm
     }
 }

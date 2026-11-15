@@ -401,7 +401,8 @@ internal class BeatSyncAnalyzer(private val sampleRate: Int, private val initial
             max(0L, totalSamples * 1_000_000L / sampleRate),
             spectrogram,
             BeatSyncRhythmDetector.analyze(timestamps,snareNovelty.toArray(),
-                hatNovelty.toArray(),LongArray(kickTimes.size) { kickTimes[it] },bassLevels),
+                hatNovelty.toArray(),LongArray(kickTimes.size) { kickTimes[it] },bassLevels,
+                scores.toFloatArray()),
             intensity, lowSpectrum, beat
         )
     }

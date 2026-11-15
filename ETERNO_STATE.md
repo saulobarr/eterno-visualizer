@@ -54,7 +54,9 @@
 - [x] 592 Beat tracking por programação dinâmica (PR #43): tempo por autocorrelação (prior 120 BPM) + DP de Ellis; a grade antiga derivava ~3 ms por batida. Fase do beat interpola entre batidas reais. Cache `beatsync-v7`.
 - [ ] 0.4 `.viz`: um erro OpenGL antigo (de um passe anterior não fatal) fazia a composição inteira falhar e o quadro ficar preto, mesmo desenhado. Agora a fila de erros é esvaziada antes do blit final.
 - [ ] 0.4 `.viz` alpha²: corrigido atrás de uma chave (decisão do fundador 15/11), ligada por padrão; em Composições dá para desligar e comparar com o Avee.
-- Próxima frente escolhida pelo fundador (15/11): Exportação 2.0. Já existiam: perfis, lote, serviço em 1º plano, compartilhar, melhor trecho (583/607).
+- Ordem combinada (15/11): seguir por fase. Fechar o que falta da Fase 0 e da Fase 1 antes de voltar à Exportação (Fase 4).
+- [ ] 0.4 `.viz`: Image com customImage vazio mostra a capa embutida na música (como no Avee); sem capa, não desenha nada.
+- Frente adiantada antes (15/11): Exportação 2.0. Já existiam: perfis, lote, serviço em 1º plano, compartilhar, melhor trecho (583/607).
 - [ ] Export 2.0 · recorte do melhor trecho começa exatamente 1 compasso (4 batidas da grade rastreada) antes do drop, para o vídeo abrir no pulso e o drop cair no tempo forte.
 - Teste geral 15/11 (v0.6.7.6, PRs #39–#43): aprovado pelo fundador, "tudo normal".
 - Modo de trabalho (15/11): o fundador testa em lote; avisar quando for hora de um teste geral.

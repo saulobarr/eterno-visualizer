@@ -19,8 +19,38 @@ internal class AveeGlesImagePass(private val context: Context) {
     private val missing = mutableSetOf<String>()
     private var program = 0
 
-    fun resetContext() { program=0; images.clear(); missing.clear() }
+    private var album: Tex? = null
+    private var albumVersion = -1
+
+    fun resetContext() { program=0; images.clear(); missing.clear(); album=null; albumVersion=-1 }
+
+    private fun albumArt(): Tex? {
+        if(albumVersion==AlbumArtStore.version) return album
+        album?.let { GLES30.glDeleteTextures(1,intArrayOf(it.id),0) }
+        album=null
+        albumVersion=AlbumArtStore.version
+        val bytes=AlbumArtStore.picture ?: return null
+        val opts=BitmapFactory.Options().apply { inJustDecodeBounds=true }
+        BitmapFactory.decodeByteArray(bytes,0,bytes.size,opts)
+        if(opts.outWidth<=0 || opts.outHeight<=0) return null
+        val bitmap=BitmapFactory.decodeByteArray(bytes,0,bytes.size,BitmapFactory.Options().apply {
+            inSampleSize=(max(opts.outWidth,opts.outHeight)/1024).coerceAtLeast(1)
+        }) ?: return null
+        try {
+            val ids=IntArray(1); GLES30.glGenTextures(1,ids,0)
+            if(ids[0]<=0) return null
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D,ids[0])
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D,GLES30.GL_TEXTURE_MIN_FILTER,GLES30.GL_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D,GLES30.GL_TEXTURE_MAG_FILTER,GLES30.GL_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D,GLES30.GL_TEXTURE_WRAP_S,GLES30.GL_CLAMP_TO_EDGE)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D,GLES30.GL_TEXTURE_WRAP_T,GLES30.GL_CLAMP_TO_EDGE)
+            GLUtils.texImage2D(GLES30.GL_TEXTURE_2D,0,bitmap,0)
+            return Tex(ids[0],bitmap.width,bitmap.height).also { album=it }
+        } finally { bitmap.recycle() }
+    }
     fun release() {
+        album?.let { GLES30.glDeleteTextures(1,intArrayOf(it.id),0) }
+        album=null; albumVersion=-1
         val ids=images.values.map { it.id }.toIntArray()
         if(ids.isNotEmpty()) GLES30.glDeleteTextures(ids.size,ids,0)
         images.clear(); missing.clear()
@@ -50,6 +80,12 @@ internal class AveeGlesImagePass(private val context: Context) {
                 val id=referenced(i)
                 if(id<=0) return false
                 texture=Tex(id,width,height)
+                1
+            }
+            src.isBlank() -> {
+                // Avee shows the playing song's cover here. No cover: draw nothing
+                // (never invent artwork).
+                texture=albumArt() ?: return false
                 1
             }
             src=="internalres:white" -> 2

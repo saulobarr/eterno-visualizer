@@ -105,6 +105,13 @@ fun EternoApp() {
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
     var selectedMusicUri by remember { mutableStateOf<Uri?>(null) }
+    // .viz album-art images show the cover embedded in the chosen song.
+    LaunchedEffect(selectedMusicUri) {
+        val uri = selectedMusicUri
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            AlbumArtStore.loadFrom(context.applicationContext, uri)
+        }
+    }
     var exportStatus by remember { mutableStateOf(EternoExportStatus()) }
     val serviceExportStatus by EternoExportMonitor.status.collectAsState()
     LaunchedEffect(serviceExportStatus) {

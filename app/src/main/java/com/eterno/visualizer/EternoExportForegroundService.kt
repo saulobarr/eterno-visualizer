@@ -194,6 +194,7 @@ class EternoExportForegroundService:Service() {
                         notification(percent,detail))
                 }
                 update(0,"Preparando análise musical…")
+                AlbumArtStore.loadFrom(applicationContext, source)
                 val timeline=analyze(source) { p -> update((p*7f).toInt(),"Analisando música…") }
                 render(source,destination,settings,options,timeline) { progress ->
                     update(progress,"Renderizando vídeo — "+progress+"%")
@@ -253,6 +254,7 @@ class EternoExportForegroundService:Service() {
             var destination:Uri?=null
             try {
                 val source=Uri.parse(item.source)
+                AlbumArtStore.loadFrom(applicationContext, source)
                 update(0,"Analisando…")
                 val timeline=analyze(source) { p -> update((p*7f).toInt(),"Analisando…") }
                 val durationMs=timeline.durationUs/1000L

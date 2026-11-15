@@ -170,6 +170,7 @@ internal fun VisualizerEditor(
         context.getSharedPreferences("eterno_creative_editor_ui_v1", Context.MODE_PRIVATE)
     }
     var fullscreen by remember { mutableStateOf(false) }
+    val editorHaptics = com.eterno.visualizer.ui.theme.rememberEternoHaptics()
     var savedMessage by remember { mutableStateOf("") }
     // Undo/redo and saved styles for Personalizar; survives switching editor tabs.
     val history = remember { SettingsHistory<VisualizerSettings>() }
@@ -297,7 +298,9 @@ internal fun VisualizerEditor(
                     if (savedMessage == "Visual salvo neste aparelho.") "✓ Salvo" else "Salvar",
                     highlighted = false
                 ) {
-                    savedMessage = if (onSave()) "Visual salvo neste aparelho."
+                    val ok = onSave()
+                    if (ok) editorHaptics.confirm() else editorHaptics.reject()
+                    savedMessage = if (ok) "Visual salvo neste aparelho."
                         else "Não foi possível salvar."
                 }
                 StudioHeaderAction("Exportar", highlighted = true) { showExport = true }
@@ -1465,8 +1468,10 @@ private fun StudioTransportDock(
 
 /** 551: drag the handle up/down between the three heights; a tap toggles compact/medium. */
 @Composable
-private fun PanelHandle(height: EditorPanelHeight, onHeight: (EditorPanelHeight) -> Unit) {
+private fun PanelHandle(height: EditorPanelHeight, onHeightRaw: (EditorPanelHeight) -> Unit) {
     var drag by remember { mutableStateOf(0f) }
+    val haptics = com.eterno.visualizer.ui.theme.rememberEternoHaptics()
+    val onHeight = { h: EditorPanelHeight -> if (h != height) haptics.tick(); onHeightRaw(h) }
     Column(Modifier.fillMaxWidth()
         .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
         .background(Panel)

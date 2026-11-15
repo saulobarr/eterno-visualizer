@@ -65,6 +65,7 @@ internal fun EternoPersonalizationPanel(
     val isPremium = settings.templateId.isNotBlank()
     val isFeline = settings.scene == StudioScene.FELINE || settings.scene == StudioScene.PHONK_PULSE
     val c = settings.crimson
+    val haptics = com.eterno.visualizer.ui.theme.rememberEternoHaptics()
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PanelTopBar(tab, onTab = { tab = it }, canUndo = canUndo, canRedo = canRedo,
             onUndo = onUndo, onRedo = onRedo, onStyles = onStyles)
@@ -76,7 +77,7 @@ internal fun EternoPersonalizationPanel(
                     Surface(shape = RoundedCornerShape(10.dp),
                         color = if (on) PanelAccent else PanelBg,
                         border = BorderStroke(1.dp, if (on) PanelAccent else PanelEdge),
-                        modifier = Modifier.clickable { onAdvancedChange(adv) }) {
+                        modifier = Modifier.clickable { haptics.tick(); onAdvancedChange(adv) }) {
                         Text(label, color = if (on) EternoColors.OnAccent else PanelText,
                             fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp))
@@ -287,13 +288,17 @@ internal fun EternoPersonalizationPanel(
                                 Surface(shape = RoundedCornerShape(10.dp),
                                     color = if (on) PanelAccent else PanelBg,
                                     border = BorderStroke(1.dp, if (on) PanelAccent else PanelEdge),
-                                    modifier = Modifier.clickable { onSettingsChange(settings.copy(cameraPreset = preset)) }) {
+                                    modifier = Modifier.clickable { haptics.tick(); onSettingsChange(settings.copy(cameraPreset = preset)) }) {
                                     Text(preset.label, color = if (on) EternoColors.OnAccent else PanelText,
                                         fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
                                 }
                             }
                         }
                         Text(settings.cameraPreset.subtitle, color = PanelSecondary, fontSize = 11.sp)
+                        if (settings.cameraPreset != CameraShakePreset.OFF && settings.effectStack.cameraCustomized()) {
+                            Text("Personalizado: a pilha de efeitos mudou tranco, zoom, RGB split ou motion blur.",
+                                color = PanelAccent, fontSize = 11.sp)
+                        }
                         CompactLevel("Chuva",c.particleLevel,0f..2f, default = DefaultCrimson.particleLevel) {
                             onSettingsChange(settings.copy(crimson=c.copy(particleLevel=it).sanitized()))
                         }
@@ -311,7 +316,7 @@ internal fun EternoPersonalizationPanel(
                                 Surface(shape = RoundedCornerShape(10.dp),
                                     color = if (on) PanelAccent else PanelBg,
                                     border = BorderStroke(1.dp, if (on) PanelAccent else PanelEdge),
-                                    modifier = Modifier.clickable { onSettingsChange(settings.copy(sparkEmitter = emitter)) }) {
+                                    modifier = Modifier.clickable { haptics.tick(); onSettingsChange(settings.copy(sparkEmitter = emitter)) }) {
                                     Text(emitter.label, color = if (on) EternoColors.OnAccent else PanelText,
                                         fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
                                 }

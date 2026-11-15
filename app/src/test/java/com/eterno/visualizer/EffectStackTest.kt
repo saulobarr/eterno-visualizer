@@ -39,4 +39,11 @@ class EffectStackTest {
         assertEquals(0f, s.withMuted(StackEffect.SPARKS, true).gain(StackEffect.SPARKS), 0f)
         assertEquals(0f, s.toggleSolo(StackEffect.ZOOM).gain(StackEffect.FLASH), 0f)
     }
+
+    @Test fun cameraCustomizedOnlyForCameraEffects() {
+        org.junit.Assert.assertFalse(EffectStack().cameraCustomized())
+        org.junit.Assert.assertFalse(EffectStack().withLevel(StackEffect.SPARKS, .2f).cameraCustomized())
+        org.junit.Assert.assertTrue(EffectStack().withLevel(StackEffect.ZOOM, 1.4f).cameraCustomized())
+        org.junit.Assert.assertTrue(EffectStack().withMuted(StackEffect.SPLIT, true).cameraCustomized())
+    }
 }

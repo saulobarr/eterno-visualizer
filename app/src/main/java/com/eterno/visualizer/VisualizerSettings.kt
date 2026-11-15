@@ -24,6 +24,8 @@ data class VisualizerSettings(
     val cameraPreset: CameraShakePreset = CameraShakePreset.PHONK,
     // Item 526: flash on strong kicks; 0 = off (default). Photosensitivity warning on enable.
     val beatFlash: Float = 0f,
+    // Item 528: inverted high-contrast frame on the hardest kicks (off by default).
+    val impactFrames: Boolean = false,
     val scene: StudioScene = StudioScene.CLASSIC,
     val zoomStrength: Float = 0.30f,
     val chromaticStrength: Float = 0f,

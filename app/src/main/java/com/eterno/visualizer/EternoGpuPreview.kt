@@ -1010,6 +1010,7 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uShakeRot", s.cameraPreset.rotation)
         uniform1f(p, "uShakeSmooth", s.cameraPreset.smooth)
         uniform1f(p, "uZoomAmp", s.cameraPreset.zoom)
+        uniform1f(p, "uImpactFrame", if (s.impactFrames) beatSync.impactAt(beatFrame.mediaTimeUs) else 0f)
         uniform1f(p, "uImpact", impact)
         uniform1f(p, "uMotion", controls.motionLevel)
         uniform1f(p, "uTime", time)

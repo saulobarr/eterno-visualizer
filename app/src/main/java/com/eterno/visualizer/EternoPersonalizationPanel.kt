@@ -321,6 +321,7 @@ internal fun EternoPersonalizationPanel(
                             context.getSharedPreferences("eterno_creative_editor_ui_v1", android.content.Context.MODE_PRIVATE)
                         }
                         var pendingFlash by remember { mutableStateOf(0f) }
+                        var pendingImpact by remember { mutableStateOf(false) }
                         CompactLevel("Flash no beat", settings.beatFlash, 0f..1f) { v ->
                             if (v > 0f && settings.beatFlash <= 0f && !prefs.getBoolean("flashWarningAccepted", false))
                                 pendingFlash = v
@@ -328,21 +329,28 @@ internal fun EternoPersonalizationPanel(
                         }
                         Text("Só kicks médios/fortes, no máximo 3 por segundo, nunca branco total.",
                             color = PanelSecondary, fontSize = 11.sp)
-                        if (pendingFlash > 0f) {
+                        CompactToggle("Quadro de impacto", settings.impactFrames) { on ->
+                            if (on && !prefs.getBoolean("flashWarningAccepted", false)) pendingImpact = true
+                            else onSettingsChange(settings.copy(impactFrames = on))
+                        }
+                        Text("Nos kicks mais fortes, 2 quadros invertidos e de alto contraste; no máximo 1 a cada 1,5 s.",
+                            color = PanelSecondary, fontSize = 11.sp)
+                        if (pendingFlash > 0f || pendingImpact) {
                             AlertDialog(
-                                onDismissRequest = { pendingFlash = 0f },
+                                onDismissRequest = { pendingFlash = 0f; pendingImpact = false },
                                 title = { Text("Aviso de fotossensibilidade") },
-                                text = { Text("O flash no beat produz luz piscando. Pode causar desconforto e, " +
+                                text = { Text("O flash no beat e o quadro de impacto produzem luz piscando. Pode causar desconforto e, " +
                                     "em pessoas com epilepsia fotossensível, crises. O app limita a 3 flashes " +
                                     "por segundo e a intensidade máxima, mas use com cuidado e avise quem for assistir.") },
                                 confirmButton = {
                                     TextButton(onClick = {
                                         prefs.edit().putBoolean("flashWarningAccepted", true).apply()
-                                        onSettingsChange(settings.copy(beatFlash = pendingFlash))
-                                        pendingFlash = 0f
+                                        onSettingsChange(if (pendingImpact) settings.copy(impactFrames = true)
+                                            else settings.copy(beatFlash = pendingFlash))
+                                        pendingFlash = 0f; pendingImpact = false
                                     }) { Text("Entendi, ativar") }
                                 },
-                                dismissButton = { TextButton(onClick = { pendingFlash = 0f }) { Text("Cancelar") } })
+                                dismissButton = { TextButton(onClick = { pendingFlash = 0f; pendingImpact = false }) { Text("Cancelar") } })
                         }
                     }
                     CompactLevel("Resposta aos graves",settings.bassStrength,0f..1f) {

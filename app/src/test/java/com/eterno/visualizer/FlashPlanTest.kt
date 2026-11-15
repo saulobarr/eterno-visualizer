@@ -21,4 +21,13 @@ class FlashPlanTest {
         assertTrue(plan.sample(2_000_000L) > .85f)
         assertTrue(plan.sample(2_400_000L) < .1f)
     }
+
+    @Test fun impactFramesOnlyOnHardestKicksAndRarely() {
+        val times = LongArray(10) { 1_000_000L + it * 500_000L }
+        val plan = FlashPlan.impacts(times, FloatArray(10) { if (it == 1) .6f else .95f })
+        for (i in 1 until plan.timesUs.size) assertTrue(plan.timesUs[i] - plan.timesUs[i - 1] >= FlashPlan.IMPACT_MIN_GAP_US)
+        assertTrue(plan.timesUs.none { it == 1_500_000L })
+        assertEquals(1f, plan.held(1_030_000L, FlashPlan.IMPACT_HOLD_MS), 0f)
+        assertEquals(0f, plan.held(1_100_000L, FlashPlan.IMPACT_HOLD_MS), 0f)
+    }
 }

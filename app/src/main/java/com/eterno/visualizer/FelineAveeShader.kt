@@ -429,10 +429,18 @@ uniform float uShakeAmp;     // 529 presets: overall amount
 uniform float uShakeRot;     // rotation share
 uniform float uShakeSmooth;  // 0 = new random offset per frame (Avee), 1 = smooth sway
 uniform float uZoomAmp;
+uniform float uImpactFrame;  // 528: 1 on an impact frame
 uniform float uImpact;
 uniform float uMotion;
 uniform float uTime;
 """ + COMMON + """
+// 528: inverted, hard-contrast frame (After Effects "impact frame").
+vec3 impactLook(vec3 c) {
+    if (uImpactFrame < 0.5) return c;
+    vec3 inv = 1.0 - c;
+    float l = dot(inv, vec3(0.299, 0.587, 0.114));
+    return clamp((mix(vec3(l), inv, 0.35) - 0.5) * 1.8 + 0.5, 0.0, 1.0);
+}
 // The kick's strength at the hit, recovered from the envelope the app sends.
 float kickStrength() {
     return uKickAge >= 0.0 ? clamp(uKick * exp(uKickAge / 0.125), 0.0, 1.0) : 0.0;
@@ -475,8 +483,9 @@ void main() {
     vec2 split = dirJ * (0.006 * shakeHit + 0.003 * beat) * uShakeAmp;
     // Between hits the blur is invisible: one sample instead of ten.
     if (amount < 0.003) {
-        frag = vec4(texture(uScene, uv + split).r, texture(uScene, uv).g,
-                    texture(uScene, uv - split).b, 1.0);
+        vec3 one = vec3(texture(uScene, uv + split).r, texture(uScene, uv).g,
+                        texture(uScene, uv - split).b);
+        frag = vec4(impactLook(one), 1.0);
         return;
     }
     vec3 acc = vec3(0.0);
@@ -490,7 +499,7 @@ void main() {
         acc.b += texture(uScene, q - split).b * w;
         wsum += w;
     }
-    frag = vec4(acc / wsum, 1.0);
+    frag = vec4(impactLook(acc / wsum), 1.0);
 }
 """
 

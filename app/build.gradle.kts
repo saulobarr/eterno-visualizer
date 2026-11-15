@@ -13,8 +13,8 @@ android {
         applicationId = "com.eterno.visualizer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 60
-        versionName = "0.6.9.0-analisador-geral"
+        versionCode = 61
+        versionName = "0.7.0.0-fase2-camera"
     }
 
     // A stable signature must be injected by GitHub Actions Secrets.

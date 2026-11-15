@@ -608,6 +608,16 @@ internal fun VisualizerEditor(
                     }
                     2 -> {
                         StudioTitle("Efeitos", "Movimento e profundidade, sob seu controle")
+                        StudioLabel("CÂMERA · FELINE E PHONK PULSE")
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            CameraShakePreset.values().forEach { preset ->
+                                StudioTab(preset.label, settings.cameraPreset == preset) {
+                                    onSettingsChange(settings.copy(cameraPreset = preset))
+                                }
+                            }
+                        }
+                        Hint(settings.cameraPreset.subtitle)
                         StudioLabel("SHAKE PRO · GPU")
                         StudioSlider("Intensidade do shake", settings.shakeStrength, 0f..5f,
                             "${(settings.shakeStrength * 100).roundToInt()}%") {

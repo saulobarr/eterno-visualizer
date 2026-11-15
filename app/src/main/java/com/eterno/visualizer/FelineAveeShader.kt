@@ -430,6 +430,7 @@ uniform float uShakeRot;     // rotation share
 uniform float uShakeSmooth;  // 0 = new random offset per frame (Avee), 1 = smooth sway
 uniform float uZoomAmp;
 uniform float uImpactFrame;  // 528: 1 on an impact frame
+uniform float uSnare;        // 527: snare/clap envelope (0..1, ~115 ms decay)
 uniform float uImpact;
 uniform float uMotion;
 uniform float uTime;
@@ -480,7 +481,11 @@ void main() {
     vec2 uv = d0 / zoom + c + shake + drift;
     // Radial motion blur towards the centre, sized by the same hit.
     float amount = (0.10 * zoomHit + 0.04 * beat) * uZoomAmp;
-    vec2 split = dirJ * (0.006 * shakeHit + 0.003 * beat) * uShakeAmp;
+    // 527: the split's direction comes from the musical event. Kicks split along
+    // the camera jolt; snares/claps split vertically, so the two read apart.
+    float kickW = (0.006 * shakeHit + 0.003 * beat) * 0.8;  // normalised dir: keep old size
+    float snareW = 0.005 * clamp(uSnare, 0.0, 1.0) * uImpact;
+    vec2 split = (normalize(dirJ + 1e-4) * kickW + vec2(0.0, 1.0) * snareW) * uShakeAmp;
     // Between hits the blur is invisible: one sample instead of ten.
     if (amount < 0.003) {
         vec3 one = vec3(texture(uScene, uv + split).r, texture(uScene, uv).g,

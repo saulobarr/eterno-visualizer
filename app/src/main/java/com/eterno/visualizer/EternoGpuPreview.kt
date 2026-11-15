@@ -183,6 +183,8 @@ internal class EternoGpuRenderer(
     private var felinePostProgram = 0
     private var felineAtmosProgram = 0
     private var felineAtmos: GpuTarget? = null
+    private var felineGlowWideA: GpuTarget? = null
+    private var felineGlowWideB: GpuTarget? = null
     private var felineMask: GpuTarget? = null
     private var felineGlowA: GpuTarget? = null
     private var felineGlowB: GpuTarget? = null
@@ -285,6 +287,8 @@ internal class EternoGpuRenderer(
         felineCompose = null
         felineAtmos = null
         felineAtmosProgram = 0
+        felineGlowWideA = null
+        felineGlowWideB = null
         felineBackgroundTexture = 0
         cachedFelineBackgroundUri = ""
         referenceProgram = 0
@@ -786,7 +790,11 @@ internal class EternoGpuRenderer(
         val glowDiv = if (felineLite) 6 else 4
         if (felineProgram > 0 && (felineCompose?.w != fullW || felineCompose?.h != fullH ||
                 felineMask?.w != max(2, fullW / maskDiv))) {
-            listOf(felineMask, felineGlowA, felineGlowB, felineCompose, felineAtmos).forEach { it?.destroy() }
+            listOf(felineMask, felineGlowA, felineGlowB, felineCompose, felineAtmos,
+                felineGlowWideA, felineGlowWideB).forEach { it?.destroy() }
+            // 522: a second, wider glow level (1/16 of the area of the first).
+            felineGlowWideA = GpuTarget.create(max(2, fullW / (glowDiv * 4)), max(2, fullH / (glowDiv * 4)))
+            felineGlowWideB = GpuTarget.create(max(2, fullW / (glowDiv * 4)), max(2, fullH / (glowDiv * 4)))
             felineAtmos = GpuTarget.create(max(2, fullW / 4), max(2, fullH / 4))
             felineMask = GpuTarget.create(max(2, fullW / maskDiv), max(2, fullH / maskDiv))
             felineGlowA = GpuTarget.create(max(2, fullW / glowDiv), max(2, fullH / glowDiv))
@@ -892,6 +900,15 @@ internal class EternoGpuRenderer(
             blurPass(glowA.texture, glowB, 0f, 4f / glowB.h, 0)
         }
 
+        // ---- 2a. Deep glow: wide level blurred from the first halo ----
+        val wideA = felineGlowWideA
+        val wideB = felineGlowWideB
+        val wideOn = wideA != null && wideB != null && !felineLite
+        if (wideOn) {
+            blurPass(glowB.texture, wideA!!, 2f / wideA.w, 0f, 0)
+            blurPass(wideA.texture, wideB!!, 0f, 2f / wideB.h, 0)
+        }
+
         // ---- 2b. Atmosphere: background + fog at quarter resolution ----
         // They are low-frequency noise; drawing them at 1/16 of the pixels is
         // visually the same and removes most of COMPOSE's per-pixel noise work.
@@ -921,6 +938,7 @@ internal class EternoGpuRenderer(
         texture(5, if (logoA != 0) logoA else auraSpectrumTexture)
         texture(6, if (logoB != 0) logoB else auraSpectrumTexture)
         texture(2, if (atmosOn) atmos!!.texture else auraSpectrumTexture)
+        texture(8, if (wideOn) wideB!!.texture else glowB.texture)
         val palette = s.artPalette()
         p = felineComposeProgram
         GLES30.glUseProgram(p)
@@ -930,6 +948,7 @@ internal class EternoGpuRenderer(
         uniform1i(p, "uLogoA", 5)
         uniform1i(p, "uLogoB", 6)
         uniform1i(p, "uAtmos", 2)
+        uniform1i(p, "uGlowWide", 8)
         uniform1f(p, "uHasAtmos", if (atmosOn) 1f else 0f)
         uniform1f(p, "uFlash", if (s.beatFlash > 0f)
             (beatSync.flashAt(beatFrame.mediaTimeUs) * s.beatFlash * FlashPlan.COMFORT_MAX)

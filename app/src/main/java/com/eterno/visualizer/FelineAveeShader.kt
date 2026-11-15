@@ -261,6 +261,7 @@ uniform vec3 uColor1;
 uniform vec3 uColor2;
 uniform sampler2D uAtmos;
 uniform float uHasAtmos;
+uniform sampler2D uGlowWide;  // 522: wide glow level
 uniform float uFlash;   // 526: already comfort-limited by the app
 uniform float uBgMirror;
 """ + COMMON + ATMOS_FN + """
@@ -331,7 +332,11 @@ void main() {
     vec4 maskAll = texture(uMask, vUv);
     float stripeLight = maskAll.g;   // layered contours (Phonk Pulse)
     float sheenLight = maskAll.b;
-    float halo = texture(uGlow, vUv).r;
+    // 522 Deep glow: a tight halo plus a wide, soft one (multi-scale falloff),
+    // so light spreads naturally instead of a single blurry ring.
+    float haloNear = texture(uGlow, vUv).r;
+    float haloWide = texture(uGlowWide, vUv).r;
+    float halo = clamp(haloNear * 0.80 + haloWide * 0.55, 0.0, 1.2);
     float so = uSpectrumOpacity;
     // Layered ears keep a hint of the scene inside (not a flat black hole).
     float layered = step(0.001, stripeLight + sheenLight);

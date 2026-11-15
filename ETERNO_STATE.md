@@ -40,10 +40,11 @@
   - o primeiro kick depois de silêncio agora reage (antes ficava zerado em parte dos casos).
   - Redmi 15/11 (PR #36): aprovado pelo fundador com a faixa de sync e música real; kick baixo reage menos, kick alto reage mais.
 
-- [ ] 1.4 Bars (as "orelhas") copiados do template Avee de referência (`amostra_4.viz`, autorizado pelo fundador em 15/11):
+- [x] 1.4 Bars (as "orelhas") copiados do template Avee de referência (`amostra_4.viz`, autorizado pelo fundador em 15/11):
   - 4 Bars em círculo desenhados como linha (branco, preto, branco, preto), espelhados, cada um com o seu provider: captura de 100/131/151/200 ms, 96 bars lineares de 52,5 a 276 Hz (cache `beatsync-v6`);
   - silêncio = só o círculo; beat médio/forte = os bars do lado sobem em direção ao topo (a "orelha"), altura conforme a força; os de baixo variam com o beat;
-  - aprovado como base no preview (15/11). Falta: Redmi, e refinar a estética depois.
+  - aprovado no Redmi (15/11, PR #37: "ficou perfeito"). Estética fica para depois.
+  - A vigiar: Máximo com Slide Magnifical deu 41–45 FPS, CPU p50 5,5–9,6 / p99 até 50 ms, heap 78–79 MB (antes 30–44 MB). Pode ter sido a reanálise da música rodando junto (cache novo); medir de novo numa segunda reprodução. Bloom estourou em branco num pico (2:11), cobrindo o logo.
   - Rejeitados (não refazer): formas fixas de orelha, "orelhas vivas" (radial com base fixa), rig de orelha de gato com chifres.
  (14–15/11)
 - Áudio do MP4 começa 45–55 ms depois da imagem (atraso inicial do encoder AAC não compensado).

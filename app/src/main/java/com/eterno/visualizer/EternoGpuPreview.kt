@@ -940,6 +940,7 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uMediaSec", mediaTimeMs / 1000f)
         uniform1f(p, "uBeat", beat)
         uniform1f(p, "uKick", audio.kick.coerceIn(0f, 1f))
+        uniform1f(p, "uKickAge", kickAge)
         uniform1f(p, "uImpact", impact)
         uniform1f(p, "uMotion", controls.motionLevel)
         uniform1f(p, "uTime", time)

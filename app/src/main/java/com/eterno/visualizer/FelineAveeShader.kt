@@ -298,7 +298,11 @@ void main() {
     // Layered ears keep a hint of the scene inside (not a flat black hole).
     float layered = step(0.001, stripeLight + sheenLight);
     g = mix(g, 0.0, m * so * (1.0 - 0.10 * layered));
-    g += halo * halo * (1.0 - m) * (1.00 + 1.80 * beat) * so * mix(1.0, 0.65, layered);
+    // Glow answers the same kick as bars and camera (soft-OR, never additive).
+    float glowHit = uKickAge >= 0.0
+        ? clamp(uKick * exp(uKickAge / 0.125), 0.0, 1.0) * (1.0 - exp(-uKickAge / 0.008)) * exp(-uKickAge / 0.30)
+        : 0.0;
+    g += halo * halo * (1.0 - m) * (1.00 + 0.70 * beat + 1.10 * glowHit * uImpact) * so * mix(1.0, 0.65, layered);
     g += edge * (0.65 + 0.35 * beat) * so;
 
     // Shockwave ring on kicks.
@@ -337,9 +341,11 @@ void main() {
     float rimGlow = exp(-pow((r - R) / 0.018, 2.0)) * 0.25 * so;
 
     // ---------- Flash + vignette + grade ----------
-    g += beat * beat * 0.10 * uImpact;
+    g += glowHit * 0.06 * uImpact;
     float v = length(screen / vec2(aspect, 1.0) * vec2(0.9, 0.75));
     g *= 1.0 - smoothstep(0.55, 1.30, v) * 0.80;
+    // Soft shoulder above 0.9: peaks get brighter but never burn to flat white.
+    g = g <= 0.9 ? g : 0.9 + 0.7 * (1.0 - exp(-(g - 0.9) / 0.7));
     g = clamp(g, 0.0, 1.6);
     vec3 col = mix(vec3(0.0), uColor2, clamp(g * 2.4, 0.0, 1.0));
     col = mix(col, uColor1, smoothstep(0.28, 0.70, g));
@@ -366,23 +372,38 @@ uniform vec2 uAspect;
 uniform float uMediaSec;
 uniform float uBeat;
 uniform float uKick;
+uniform float uKickAge;
 uniform float uImpact;
 uniform float uMotion;
 uniform float uTime;
 """ + COMMON + """
+// The kick's strength at the hit, recovered from the envelope the app sends.
+float kickStrength() {
+    return uKickAge >= 0.0 ? clamp(uKick * exp(uKickAge / 0.125), 0.0, 1.0) : 0.0;
+}
+// Same timestamp for every effect: instant attack, each with its own release.
+float hitEnv(float release) {
+    if (uKickAge < 0.0) return 0.0;
+    return (1.0 - exp(-uKickAge / 0.008)) * exp(-uKickAge / release);
+}
 void main() {
     float beat = uBeat * uImpact;
+    float ks = kickStrength() * uImpact;
+    // Zoom and shake answer the SAME kick as the bars; a strong kick moves more,
+    // a weak one a little. The continuous beat only keeps a faint pulse.
+    float zoomHit = ks * hitEnv(0.26) * (1.0 + 0.25 * sin(uKickAge * 21.0) * exp(-uKickAge / 0.10));
+    float shakeHit = ks * hitEnv(0.15);
     // Avee BeatRandomShake: a new random offset every video frame.
     float seed = floor(uMediaSec * 30.0);
     vec2 jolt = vec2(hash21(vec2(seed, 11.0)), hash21(vec2(seed, 23.0))) * 2.0 - 1.0;
-    vec2 shake = jolt * 0.012 * beat;
+    vec2 shake = jolt * (0.014 * shakeHit + 0.002 * beat);
     vec2 drift = vec2(sin(uTime * 0.21), cos(uTime * 0.17)) * 0.004 * uMotion;
-    float zoom = 1.0 + 0.10 * beat + 0.03 * uKick * uImpact;
+    float zoom = 1.0 + 0.075 * zoomHit + 0.02 * beat;
     vec2 c = vec2(0.5);
     vec2 uv = (vUv - c) / zoom + c + shake + drift;
-    // Radial motion blur towards the centre, sized by the beat.
-    float amount = 0.12 * beat;
-    vec2 split = jolt * 0.006 * beat;
+    // Radial motion blur towards the centre, sized by the same hit.
+    float amount = 0.11 * zoomHit + 0.02 * beat;
+    vec2 split = jolt * (0.007 * shakeHit + 0.001 * beat);
     vec3 acc = vec3(0.0);
     float wsum = 0.0;
     for (int i = 0; i < 10; i++) {

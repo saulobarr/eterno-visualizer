@@ -122,6 +122,17 @@ fun EternoApp() {
             serviceExportStatus.message.isNotBlank())
             exportStatus=serviceExportStatus
     }
+    // Phase 3: real thumbnails — capture the live preview a few seconds into playback,
+    // then every 20 s while the editor plays (one tiny GPU read each time).
+    LaunchedEffect(currentScreen, isPlaying, activeProjectId) {
+        val id = activeProjectId ?: return@LaunchedEffect
+        if (currentScreen != "editor" || !isPlaying) return@LaunchedEffect
+        delay(4_000L)
+        while (true) {
+            ProjectThumbnails.request(context, id)
+            delay(20_000L)
+        }
+    }
     // Library status: a finished export marks its project "Exportado".
     LaunchedEffect(exportStatus.completed, exportStatus.running) {
         val id = exportingProjectId
@@ -514,7 +525,10 @@ fun EternoApp() {
                     exportStatus=EternoExportStatus(message="Cancelando exportação…")
                 },
                 onDismissExport = { if (!exportStatus.running) exportStatus = EternoExportStatus() },
-                onSave = { saveActiveProject() }
+                onSave = {
+                    activeProjectId?.let { ProjectThumbnails.request(context, it) }
+                    saveActiveProject()
+                }
             )
             "player" -> EternoPlayer(
                 levelsFlow = audioLevels, settings = settings,
@@ -572,6 +586,7 @@ fun EternoApp() {
                         },
                         onDelete = { id ->
                             if (StudioProjectLibrary.delete(context, id)) {
+                                ProjectThumbnails.delete(context, id)
                                 workspaceProjects = StudioProjectLibrary.list(context)
                                 if (activeProjectId == id) activeProjectId = null
                             }

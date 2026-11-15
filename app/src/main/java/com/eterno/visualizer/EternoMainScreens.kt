@@ -3,6 +3,14 @@ package com.eterno.visualizer
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -204,6 +212,23 @@ private fun StatusLabel(status: ProjectStatus) {
     Text(status.glyph + "  " + status.label, color = color, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
 }
 
+/** A captured frame of the project when there is one, else its template's art. */
+@Composable
+private fun ProjectThumb(p: StudioProject, modifier: Modifier) {
+    val context = LocalContext.current
+    val version by ProjectThumbnails.version.collectAsState()
+    val bitmap by produceState<android.graphics.Bitmap?>(null, p.id, version) {
+        value = withContext(Dispatchers.IO) { ProjectThumbnails.load(context, p.id) }
+    }
+    val img = bitmap
+    if (img != null) {
+        Image(img.asImageBitmap(), contentDescription = "Prévia de " + p.name,
+            contentScale = ContentScale.Crop, modifier = modifier.clip(RoundedCornerShape(11.dp)))
+    } else {
+        StudioTemplateThumbnail(MainScreensLogic.presetFor(p.scene), modifier)
+    }
+}
+
 private fun whenText(ms: Long): String = SimpleDateFormat("dd MMM · HH:mm", Locale.getDefault()).format(Date(ms))
 
 // ---------------------------------------------------------------- Início (542)
@@ -225,8 +250,7 @@ internal fun HomeTab(
             Surface(Modifier.fillMaxWidth().clickable { onOpen(last.id) }, shape = RoundedCornerShape(EternoRadius.Large),
                 color = Panel, border = BorderStroke(1.dp, Edge)) {
                 Column {
-                    StudioTemplateThumbnail(MainScreensLogic.presetFor(last.scene),
-                        Modifier.fillMaxWidth().height(168.dp))
+                    ProjectThumb(last, Modifier.fillMaxWidth().height(168.dp))
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("CONTINUAR", color = Dim, fontSize = 11.sp, letterSpacing = 1.sp, fontWeight = FontWeight.SemiBold)
@@ -285,7 +309,7 @@ private fun ProjectRow(p: StudioProject, status: ProjectStatus, onOpen: () -> Un
     Surface(Modifier.fillMaxWidth().clickable(onClick = onOpen), shape = RoundedCornerShape(EternoRadius.Medium),
         color = CardC, border = BorderStroke(1.dp, Edge)) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            StudioTemplateThumbnail(MainScreensLogic.presetFor(p.scene), Modifier.width(64.dp).height(64.dp))
+            ProjectThumb(p, Modifier.width(64.dp).height(64.dp))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(p.name, color = TextC, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
@@ -393,7 +417,7 @@ internal fun LibraryTab(
                 color = CardC, border = BorderStroke(1.dp, Edge)) {
                 Column {
                     Box {
-                        StudioTemplateThumbnail(MainScreensLogic.presetFor(p.scene), Modifier.fillMaxWidth().height(104.dp))
+                        ProjectThumb(p, Modifier.fillMaxWidth().height(104.dp))
                         Box(Modifier.align(Alignment.TopEnd)) {
                             TextButton(onClick = { menu = true },
                                 modifier = Modifier.semantics { contentDescription = "Mais ações" }) {

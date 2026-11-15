@@ -73,7 +73,7 @@ internal fun EternoGpuPreview(
 ) {
     val context = LocalContext.current
     val renderer = remember(levelsFlow, beatSync, context) {
-        EternoGpuRenderer(levelsFlow, beatSync, context.applicationContext)
+        EternoGpuRenderer(levelsFlow, beatSync, context.applicationContext).also { it.thumbnailsEnabled = true }
     }
     val currentSettings by rememberUpdatedState(settings)
     val view = remember(renderer) {
@@ -168,6 +168,8 @@ internal class EternoGpuRenderer(
     private val beatSync: BeatSyncBridge,
     private val appContext: Context? = null
 ) : GLSurfaceView.Renderer {
+    /** Only the on-screen preview captures project thumbnails. */
+    @Volatile var thumbnailsEnabled = false
     private val beatFrame = BeatSyncFrame()
     private val spectrumFrame = FloatArray(64)
     private val spectrumHistory20 = FloatArray(64)
@@ -346,6 +348,7 @@ internal class EternoGpuRenderer(
         identityTransition.resetContext()
         lastTargetProfile = ""
         lastFrameNs = 0L
+        ProjectThumbnails.resetContext()
     }
 
     override fun onSurfaceChanged(gl: GL10?, w: Int, h: Int) {
@@ -600,6 +603,8 @@ internal class EternoGpuRenderer(
             GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         }
         updateStats(started, System.nanoTime(), bloomB != null)
+        // Phase 3: real project thumbnails (live preview only, never the export host).
+        if (thumbnailsEnabled) ProjectThumbnails.captureIfRequested(width, height)
     }
 
     private fun drawBackground(s: VisualizerSettings) {

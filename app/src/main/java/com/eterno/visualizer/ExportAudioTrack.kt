@@ -102,6 +102,7 @@ internal object ExportAudioTrackBuilder {
         var encoderDone = false
         var encoderEosQueued = false
         var lastSampleFrame = 0L
+        var primingUs = 0L
         var decoderOutputFormat = inputFormat
         try {
             decoder.configure(inputFormat, null, null, 0)
@@ -127,6 +128,8 @@ internal object ExportAudioTrackBuilder {
                     configure(desired, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
                     start()
                 }
+                primingUs = if (AacPriming.ENABLED)
+                    AacPriming.delayUs(encoder?.outputFormat, rate) else 0L
             }
             // Drain AAC output frequently while feeding decoder to avoid codec deadlocks.
             fun drainAac(waitUs: Long = 0L) {
@@ -141,10 +144,15 @@ internal object ExportAudioTrackBuilder {
                                 val data = enc.getOutputBuffer(index) ?: error("Buffer AAC ausente")
                                 data.position(encodedInfo.offset)
                                 data.limit(encodedInfo.offset + encodedInfo.size)
-                                val bytes = ByteArray(encodedInfo.size)
-                                data.get(bytes)
-                                outputSamples += spool.append(bytes, encodedInfo.presentationTimeUs,
-                                    encodedInfo.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME)
+                                // The encoder's first output is priming silence: shift it
+                                // out so the first audible sample lands on video time 0.
+                                val pts = AacPriming.shift(encodedInfo.presentationTimeUs, primingUs)
+                                if (pts != null) {
+                                    val bytes = ByteArray(encodedInfo.size)
+                                    data.get(bytes)
+                                    outputSamples += spool.append(bytes, pts,
+                                        encodedInfo.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME)
+                                }
                             }
                             encoderDone = encodedInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
                             enc.releaseOutputBuffer(index, false)
@@ -262,5 +270,39 @@ internal object ExportAudioTrackBuilder {
             runCatching { encoder?.stop() }
             runCatching { encoder?.release() }
         }
+    }
+}
+
+/**
+ * AAC encoders delay their output: the first ~2048 samples they emit are
+ * silence (priming). MediaMuxer writes no edit list, so players play that
+ * silence and the whole track lands late. Measured on the Redmi exports of
+ * 14/11: 46.4 ms of leading silence = exactly 2048 samples at 44.1 kHz.
+ * We move every encoded frame back by the delay and drop the frames that
+ * would start before zero.
+ */
+internal object AacPriming {
+    /** Kill switch: false restores the 0.6.5.1 behaviour. */
+    const val ENABLED = true
+    /** AAC-LC encoder delay of the Android encoders (Codec2 and OMX). */
+    const val DEFAULT_DELAY_SAMPLES = 2048
+
+    fun delayUs(format: MediaFormat?, rate: Int): Long {
+        if (rate <= 0) return 0L
+        val samples = runCatching {
+            if (format != null && format.containsKey("encoder-delay"))
+                format.getInteger("encoder-delay") else DEFAULT_DELAY_SAMPLES
+        }.getOrDefault(DEFAULT_DELAY_SAMPLES)
+        return delayUsForSamples(samples.coerceIn(0, 8192), rate)
+    }
+
+    fun delayUsForSamples(samples: Int, rate: Int): Long =
+        if (rate <= 0) 0L else samples * 1_000_000L / rate
+
+    /** New timestamp for an encoded frame, or null when it is pure priming. */
+    fun shift(ptsUs: Long, delayUs: Long): Long? {
+        val shifted = ptsUs - delayUs
+        // 2 ms of slack: encoder timestamps are rounded, frames are ~21-23 ms apart.
+        return if (shifted < -2_000L) null else shifted.coerceAtLeast(0L)
     }
 }

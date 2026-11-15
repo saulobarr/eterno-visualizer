@@ -29,7 +29,17 @@ internal class BeatSyncBridge {
     private data class PlaybackAnchor(val posUs: Long, val sampledAtNs: Long, val speed: Float, val playing: Boolean)
     private val anchor = AtomicReference(PlaybackAnchor(0L, System.nanoTime(), 1f, false))
     private val timeline = AtomicReference<BeatSyncTimeline?>(null)
-    fun replaceTimeline(value: BeatSyncTimeline?) { timeline.set(value) }
+    private val bus = AtomicReference<MusicEventBus?>(null)
+    fun replaceTimeline(value: BeatSyncTimeline?) {
+        timeline.set(value)
+        bus.set(null)
+    }
+    /** Typed musical events for this track, built once per timeline (Fase 1.1). */
+    fun events(): MusicEventBus {
+        bus.get()?.let { return it }
+        val current = timeline.get() ?: return MusicEventBus.empty()
+        return MusicEventBus.from(current).also { bus.compareAndSet(null, it) }
+    }
     fun hasTimeline(): Boolean = timeline.get() != null
     /** Same analyzed audio duration in preview and fixed-time MP4 rendering. */
     /** Loudest clip of [clipMs] that opens on the drop, for one-tap TikTok export. */

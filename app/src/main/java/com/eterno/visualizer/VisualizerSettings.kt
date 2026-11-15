@@ -60,6 +60,9 @@ data class VisualizerSettings(
     val nativeVizPreviewComposition: Int = 0,
     // Temporary, reversible renderer-only diagnostic; original scene is untouched.
     val nativeVizDebugMode: Int = 0,
+    // .viz "Alpha" blend: write coverage (not coverage²) to the alpha channel, so
+    // nested compositions do not darken at every level. Off = previous behaviour.
+    val vizAlphaFix: Boolean = true,
     val logoPeriodSeconds: Float = 6f,
     val showTimecode: Boolean = true,
     val timerStyle: TimerStyle = TimerStyle.ELAPSED,

@@ -36,11 +36,18 @@ class AveeVizLicensedAlgorithmsTest {
         // used SRC_ALPHA,ONE_MINUS_SRC_ALPHA on straight-alpha output.
         // For already premultiplied RGB this maps to ONE,ONE_MINUS_SRC_ALPHA,
         // but alpha remains SRC_ALPHA as it was in Avee's blend call.
+        // With the switch off this is exactly Avee's call; on (default) the alpha
+        // channel stores real coverage so nested compositions do not darken.
+        AveeVizBlendModes.alphaFix=false
         val alpha=AveeVizBlendModes.factors("Alpha")
         assertEquals(GLES30.GL_ONE,alpha.colorSrc)
         assertEquals(GLES30.GL_ONE_MINUS_SRC_ALPHA,alpha.colorDst)
         assertEquals(GLES30.GL_SRC_ALPHA,alpha.alphaSrc)
         assertEquals(GLES30.GL_ONE_MINUS_SRC_ALPHA,alpha.alphaDst)
+        AveeVizBlendModes.alphaFix=true
+        val fixed=AveeVizBlendModes.factors("Alpha")
+        assertEquals(GLES30.GL_ONE,fixed.alphaSrc)
+        assertEquals(GLES30.GL_ONE_MINUS_SRC_ALPHA,fixed.alphaDst)
         val pre=AveeVizBlendModes.factors("PreMulAlpha")
         assertEquals(GLES30.GL_ONE,pre.alphaSrc)
         assertEquals(GLES30.GL_ONE_MINUS_SRC_ALPHA,pre.alphaDst)

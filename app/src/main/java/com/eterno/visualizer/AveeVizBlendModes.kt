@@ -20,12 +20,19 @@ internal data class AveeBlendFactors(
 )
 
 internal object AveeVizBlendModes {
+    /**
+     * Founder decision 15/11: fix behind a switch. With SRC_ALPHA on the alpha
+     * channel an empty target stores a*a, and every nested composition squares it
+     * again (0.80 -> 0.64 -> 0.41). ONE stores the real coverage.
+     */
+    @Volatile var alphaFix:Boolean = true
+
     fun factors(mode:String):AveeBlendFactors = when(mode){
         // Avee's Alpha uses straight RGB with SRC_ALPHA, but our GLSL has
         // already performed this multiplication. RGB uses ONE instead.
         "Alpha" -> AveeBlendFactors(
             GLES30.GL_ONE,GLES30.GL_ONE_MINUS_SRC_ALPHA,
-            GLES30.GL_SRC_ALPHA,GLES30.GL_ONE_MINUS_SRC_ALPHA)
+            if(alphaFix) GLES30.GL_ONE else GLES30.GL_SRC_ALPHA,GLES30.GL_ONE_MINUS_SRC_ALPHA)
         "PreMulAlpha" -> AveeBlendFactors(
             GLES30.GL_ONE,GLES30.GL_ONE_MINUS_SRC_ALPHA,
             GLES30.GL_ONE,GLES30.GL_ONE_MINUS_SRC_ALPHA)

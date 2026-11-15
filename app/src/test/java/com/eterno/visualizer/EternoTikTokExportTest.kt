@@ -87,4 +87,20 @@ class EternoTikTokExportTest {
         assertEquals("Eterno_Feline_20261114_2130",
             EternoTikTokExport.autoFileName("Feline", "", now))
     }
+
+    @Test fun clipStartsOneBarBeforeTheDropOnTheBeatGrid() {
+        val period = 468_750L                       // 128 BPM
+        val grid = LongArray(200) { 500_000L + it * period }
+        // Raw clip: the drop (snapped to a kick) is on the beat at 39.875 s,
+        // lead-in 1.5 s => raw start 38.375 s. Aligned: one bar earlier = 38.0 s.
+        val raw = 38_375L..53_375L
+        val aligned = EternoTikTokExport.alignToBar(raw, grid, 120_000L, 15_000L)
+        assertEquals(38_000L, aligned.first)
+        assertEquals(15_000L, aligned.last - aligned.first)
+    }
+
+    @Test fun withoutAGridTheClipIsUnchanged() {
+        val raw = 38_600L..53_600L
+        assertEquals(raw, EternoTikTokExport.alignToBar(raw, LongArray(0), 120_000L, 15_000L))
+    }
 }

@@ -85,7 +85,29 @@ internal object EternoTikTokExport {
         timeline ?: return null
         val energy = if (timeline.intensity.size == timeline.timesUs.size) timeline.intensity
             else timeline.bass
-        return findDrop(timeline.timesUs, energy, durationMs, clipMs, timeline.kickTimesUs)
+        val raw = findDrop(timeline.timesUs, energy, durationMs, clipMs, timeline.kickTimesUs)
+            ?: return null
+        return alignToBar(raw, timeline.rhythm.beatGridUs, durationMs, clipMs)
+    }
+
+    /**
+     * Export 2.0: start the clip exactly one bar (4 beats) before the drop, on a
+     * beat of the tracked grid, so the video opens on the pulse and the drop lands
+     * on a downbeat. Falls back to [clip] when there is no grid near the drop.
+     */
+    fun alignToBar(clip: LongRange, gridUs: LongArray, durationMs: Long, clipMs: Long): LongRange {
+        if (gridUs.size < 8 || durationMs <= clipMs) return clip
+        val dropUs = (clip.first + LEAD_IN_MS) * 1000L
+        var j = -1
+        var bestDistance = Long.MAX_VALUE
+        for (k in gridUs.indices) {
+            val d = abs(gridUs[k] - dropUs)
+            if (d < bestDistance) { bestDistance = d; j = k }
+        }
+        if (j < 4 || bestDistance > 150_000L) return clip
+        val maxStartUs = (durationMs - clipMs) * 1000L
+        val startUs = gridUs[j - 4].coerceIn(0L, maxStartUs)
+        return (startUs / 1000L)..(startUs / 1000L + clipMs)
     }
 
     /** "Eterno_PhonkPulse_Minha_Musica_20261114_2130" — safe on every file system. */

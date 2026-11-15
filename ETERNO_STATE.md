@@ -56,6 +56,7 @@
 - [ ] 0.4 `.viz` alpha²: corrigido atrás de uma chave (decisão do fundador 15/11), ligada por padrão; em Composições dá para desligar e comparar com o Avee.
 - Ordem combinada (15/11): seguir por fase. Fechar o que falta da Fase 0 e da Fase 1 antes de voltar à Exportação (Fase 4).
 - [ ] 0.4 `.viz`: Image com customImage vazio mostra a capa embutida na música (como no Avee); sem capa, não desenha nada.
+- [ ] Pedido do fundador (15/11): formato do fundo com foto — "Imagem inteira" (padrão) ou "Espelhada" (o meio-a-meio antigo). Opções sempre que for questão de gosto.
 - Frente adiantada antes (15/11): Exportação 2.0. Já existiam: perfis, lote, serviço em 1º plano, compartilhar, melhor trecho (583/607).
 - [ ] Export 2.0 · recorte do melhor trecho começa exatamente 1 compasso (4 batidas da grade rastreada) antes do drop, para o vídeo abrir no pulso e o drop cair no tempo forte.
 - Teste geral 15/11 (v0.6.7.6, PRs #39–#43): aprovado pelo fundador, "tudo normal".

@@ -162,6 +162,7 @@ internal object VisualizerProjectStore {
             put("centerLogoUri", s.centerLogoUri)
             put("profileNameImageUri", s.profileNameImageUri)
             put("backgroundImageUri", s.backgroundImageUri)
+            put("backgroundMirrored", s.backgroundMirrored)
             put("referenceScenePath", s.referenceScenePath)
             put("referenceSceneEditsPath", s.referenceSceneEditsPath)
             put("nativeVizPreviewEnabled", s.nativeVizPreviewEnabled)
@@ -303,7 +304,8 @@ internal object VisualizerProjectStore {
                 profileNameImageUri = json.optString("profileNameImageUri", "").take(1024)
                     .takeIf { it.isEmpty() || it.startsWith("content://") ||
                         it.startsWith("file://") } ?: "",
-                backgroundImageUri = json.optString("backgroundImageUri", "").take(1024)
+                backgroundImageUri = json.optString("backgroundImageUri", "").take(1024),
+                backgroundMirrored = json.optBoolean("backgroundMirrored", false)
                     .takeIf { it.isEmpty() || it.startsWith("content://") } ?: "",
                 referenceScenePath = json.optString("referenceScenePath", "").take(1024)
                     .takeIf { it.isEmpty() ||

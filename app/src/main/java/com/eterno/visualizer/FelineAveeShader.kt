@@ -59,11 +59,13 @@ float atmosLuma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 float atmosBg(vec2 screen, float aspect, float t) {
     vec2 mirrored = vec2(abs(screen.x), screen.y);
     if (uHasBg > 0.5) {
+        // Whole photo by default; mirrored halves only when the user picks it.
+        vec2 pos = uBgMirror > 0.5 ? mirrored : screen;
         vec2 size = vec2(textureSize(uBg, 0));
         float imgAspect = size.x / max(size.y, 1.0);
         vec2 cover = aspect > imgAspect ? vec2(1.0, imgAspect / aspect) : vec2(aspect / imgAspect, 1.0);
         vec2 pan = vec2(0.0, sin(t * 0.05) * 0.03 * uMotion);
-        vec2 uv = (mirrored / vec2(aspect, 1.0) * 0.46 + pan) * cover + 0.5;
+        vec2 uv = (pos / vec2(aspect, 1.0) * 0.46 + pan) * cover + 0.5;
         uv.y = 1.0 - uv.y;
         return atmosLuma(textureLod(uBg, uv, 1.5).rgb) * 0.55;
     }
@@ -89,6 +91,7 @@ in vec2 vUv;
 out vec4 frag;
 uniform sampler2D uBg;
 uniform float uHasBg;
+uniform float uBgMirror;
 uniform vec2 uAspect;
 uniform float uTime;
 uniform float uMotion;
@@ -258,6 +261,7 @@ uniform vec3 uColor1;
 uniform vec3 uColor2;
 uniform sampler2D uAtmos;
 uniform float uHasAtmos;
+uniform float uBgMirror;
 """ + COMMON + ATMOS_FN + """
 float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 vec4 logoSample(sampler2D tex, vec2 p, float halfWidth) {

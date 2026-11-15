@@ -50,6 +50,8 @@ data class VisualizerSettings(
     val profileNameImageUri: String = "",
     // Full-screen photo behind the Feline scene (persisted document URI).
     val backgroundImageUri: String = "",
+    // Background photo: false = whole image, unchanged (default); true = mirrored halves.
+    val backgroundMirrored: Boolean = false,
     // Complete imported v10 scene, retained for future per-element rendering.
     // App-private path; never load from arbitrary external file paths.
     val referenceScenePath: String = "",
@@ -181,6 +183,7 @@ enum class StudioPreset(val label: String, val subtitle: String) {
             centerLogoUri = if (keepsIdentity) current.centerLogoUri else fresh.centerLogoUri,
             profileNameImageUri = if (keepsIdentity) current.profileNameImageUri else fresh.profileNameImageUri,
             backgroundImageUri = if (keepsIdentity) current.backgroundImageUri else fresh.backgroundImageUri,
+            backgroundMirrored = if (keepsIdentity) current.backgroundMirrored else fresh.backgroundMirrored,
             centerTextEnabled = keepsIdentity || this == NIGHTDRIVE || this == IMPACT || this == SILK ||
                 this == CRIMSON || this == AVEE_REFERENCE,
             templateTransition = fresh.templateTransition,

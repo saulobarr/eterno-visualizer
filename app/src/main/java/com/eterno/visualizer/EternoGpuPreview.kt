@@ -186,10 +186,9 @@ internal class EternoGpuRenderer(
     private var felineGlowB: GpuTarget? = null
     private var felineCompose: GpuTarget? = null
     private var felineLowTexture = 0
-    private val felineLow = FloatArray(LOW_BINS)
-    private val felineLowHist = FloatArray(LOW_BINS * 4)
+    private val felineLowHist = FloatArray(LOW_FRAME)
     private val felineLowBytes: java.nio.ByteBuffer =
-        java.nio.ByteBuffer.allocateDirect(LOW_BINS * 4).order(java.nio.ByteOrder.nativeOrder())
+        java.nio.ByteBuffer.allocateDirect(LOW_FRAME).order(java.nio.ByteOrder.nativeOrder())
     private var felineBackgroundTexture = 0
     private var cachedFelineBackgroundUri = ""
     private var referenceProgram = 0
@@ -805,21 +804,16 @@ internal class EternoGpuRenderer(
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, auraSpectrumTexture)
         GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, 64, 1,
             GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, auraSpectrumBytes)
-        // Four stacked layers like Avee's providers: now, -35, -70, -110 ms.
+        // Four Avee audio providers (capture 100/131/151/200 ms), one row each.
         val now = beatFrame.mediaTimeUs
-        var hasLow = false
-        for ((row, lagUs) in FELINE_LAYER_LAGS_US.withIndex()) {
-            val ok = beatSync.sampleLow((now - lagUs).coerceAtLeast(0L), felineLow)
-            if (row == 0) hasLow = ok
-            for (i in 0 until LOW_BINS) felineLowHist[row * LOW_BINS + i] = felineLow[i]
-        }
+        val hasLow = beatSync.sampleLow(now, felineLowHist)
         if (felineLowTexture == 0) {
             val ids = IntArray(1)
             GLES30.glGenTextures(1, ids, 0)
             felineLowTexture = ids[0]
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, felineLowTexture)
             GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
-            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R8, LOW_BINS, 4, 0,
+            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R8, LOW_BINS, LOW_LAYERS, 0,
                 GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, null)
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
@@ -832,7 +826,7 @@ internal class EternoGpuRenderer(
         GLES30.glActiveTexture(GLES30.GL_TEXTURE7)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, felineLowTexture)
         GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
-        GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, LOW_BINS, 4,
+        GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, LOW_BINS, LOW_LAYERS,
             GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, felineLowBytes)
 
         val background = s.composition.layer(LayerId.BACKGROUND).at(mediaTimeMs)
@@ -870,6 +864,7 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uScale", scale)
         uniform1f(p, "uEarLevel", controls.ringLevel)
         uniform1f(p, "uBeat", beat)
+        uniform1f(p, "uMediaSec", now / 1_000_000f)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
 
         // ---- 2. Halo: Gaussian blur twice at quarter resolution ----
@@ -2221,7 +2216,6 @@ private class GpuTarget(val fbo: Int, val texture: Int, val w: Int, val h: Int) 
     }
 }
 
-private val FELINE_LAYER_LAGS_US = longArrayOf(0L, 35_000L, 70_000L, 110_000L)
 
 private const val FULLSCREEN_VS = """#version 300 es
 precision highp float;

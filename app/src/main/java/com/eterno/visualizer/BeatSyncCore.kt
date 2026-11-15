@@ -45,7 +45,7 @@ internal data class BeatSyncTimeline(
     init {
         require(timesUs.size == bass.size)
         require(intensity.isEmpty() || intensity.size == timesUs.size)
-        require(lowSpectrum.isEmpty() || lowSpectrum.size == timesUs.size * LOW_BINS)
+        require(lowSpectrum.isEmpty() || lowSpectrum.size == timesUs.size * LOW_FRAME)
         require(beat.isEmpty() || beat.size == timesUs.size)
         require(kickTimesUs.size == kickStrengths.size)
         require(spectrum.isEmpty() || spectrum.size == timesUs.size * 64)
@@ -103,9 +103,9 @@ internal data class BeatSyncTimeline(
         }
     }
 
-    /** Interpolated 48-bin low spectrum (Avee ears). Returns false for old caches. */
+    /** Interpolated Avee bars: LOW_LAYERS rows of LOW_BINS. False for old caches. */
     fun sampleLow(mediaTimeUs: Long, out: FloatArray): Boolean {
-        require(out.size >= LOW_BINS)
+        require(out.size >= LOW_FRAME)
         if (lowSpectrum.isEmpty() || timesUs.isEmpty()) {
             java.util.Arrays.fill(out, 0f)
             return false
@@ -115,9 +115,9 @@ internal data class BeatSyncTimeline(
         val width = timesUs[j] - timesUs[i]
         val mix = if (width <= 0L) 0f
             else ((mediaTimeUs - timesUs[i]).toDouble() / width).toFloat().coerceIn(0f, 1f)
-        for (k in 0 until LOW_BINS) {
-            val a = (lowSpectrum[i * LOW_BINS + k].toInt() and 0xff) * (1f / 255f)
-            val b = (lowSpectrum[j * LOW_BINS + k].toInt() and 0xff) * (1f / 255f)
+        for (k in 0 until LOW_FRAME) {
+            val a = (lowSpectrum[i * LOW_FRAME + k].toInt() and 0xff) * (1f / 255f)
+            val b = (lowSpectrum[j * LOW_FRAME + k].toInt() and 0xff) * (1f / 255f)
             out[k] = a + (b - a) * mix
         }
         return true
@@ -194,21 +194,22 @@ internal class BeatSyncAnalyzer(private val sampleRate: Int, private val initial
     private val beatFlux = ArrayList<Float>()
     private val beatLevelDb = ArrayList<Float>()
     private var previousLog: FloatArray? = null
-    // Avee ears provider: box-decimated low signal, 1024/512-point FFTs.
+    // Avee bars providers (copied from the reference template): box-decimated
+    // low signal, four capture windows (100/131/151/200 ms) zero-padded to 2048.
     private val decimation = max(1, (sampleRate / 5512.5).roundToInt())
     private val lowRate = sampleRate.toFloat() / decimation
-    private val lowRing = FloatArray(1024)
+    private val lowRing = FloatArray(LOW_RING)
     private var lowAccum = 0f
     private var lowAccumCount = 0
     private var lowTotal = 0L
-    private val lowRe = FloatArray(1024)
-    private val lowIm = FloatArray(1024)
-    private val lowRe2 = FloatArray(512)
-    private val lowIm2 = FloatArray(512)
-    private val lowFft = BeatSyncFft(1024)
-    private val lowFft2 = BeatSyncFft(512)
-    private val lowHann = FloatArray(1024) { i -> (0.5 - 0.5 * cos(2.0 * PI * i / 1023)).toFloat() }
-    private val lowHann2 = FloatArray(512) { i -> (0.5 - 0.5 * cos(2.0 * PI * i / 511)).toFloat() }
+    private val lowRe = FloatArray(LOW_RING)
+    private val lowIm = FloatArray(LOW_RING)
+    private val lowFft = BeatSyncFft(LOW_RING)
+    private val lowWindows = IntArray(LOW_LAYERS) { (LOW_CAPTURE_MS[it] / 1000f * lowRate).roundToInt().coerceIn(64, LOW_RING) }
+    private val lowHanns = Array(LOW_LAYERS) { l ->
+        val n = lowWindows[l]
+        FloatArray(n) { i -> (0.5 - 0.5 * cos(2.0 * PI * i / (n - 1))).toFloat() }
+    }
     private val lowFrames = ArrayList<FloatArray>()
     private val lowTimes = ArrayList<Long>()
     private val punchDb = ArrayList<Float>()
@@ -227,11 +228,11 @@ internal class BeatSyncAnalyzer(private val sampleRate: Int, private val initial
             if (totalSamples >= size && (totalSamples - size) % hop == 0L) analyzeFrame()
             lowAccum += sample
             if (++lowAccumCount == decimation) {
-                lowRing[(lowTotal % 1024).toInt()] = lowAccum / decimation
+                lowRing[(lowTotal % LOW_RING).toInt()] = lowAccum / decimation
                 lowAccum = 0f
                 lowAccumCount = 0
                 lowTotal++
-                if (lowTotal >= 1024 && (lowTotal - 1024) % 128 == 0L) analyzeLow()
+                if (lowTotal % LOW_STEP == 0L) analyzeLow()
             }
         }
     }
@@ -298,38 +299,35 @@ internal class BeatSyncAnalyzer(private val sampleRate: Int, private val initial
         beatLevelDb.add((10.0 * kotlin.math.log10(energy / count + 1e-12)).toFloat())
     }
 
-    /** One Avee-ears frame: union of a ~186 ms and a ~93 ms window, 48 bins 52.5-500 Hz. */
+    /**
+     * One frame of the four Avee audio providers: each window ends now (no layer
+     * lags the others; the longer windows are simply smoother), 96 bins linear
+     * 52.5-276 Hz (the half circle that the mirror shows).
+     */
     private fun analyzeLow() {
-        val start = (lowTotal % 1024).toInt()
-        for (i in 0 until 1024) {
-            lowRe[i] = lowRing[(start + i) % 1024] * lowHann[i]
-            lowIm[i] = 0f
-        }
-        for (i in 0 until 512) {
-            lowRe2[i] = lowRing[(start + 512 + i) % 1024] * lowHann2[i]
-            lowIm2[i] = 0f
-        }
-        lowFft.transform(lowRe, lowIm)
-        lowFft2.transform(lowRe2, lowIm2)
-        val out = FloatArray(LOW_BINS)
-        val gain2 = sqrt(2f)
-        for (b in 0 until LOW_BINS) {
-            val hz = LOW_FROM_HZ + (LOW_TO_HZ - LOW_FROM_HZ) * b / (LOW_BINS - 1)
-            out[b] = max(lowMagnitude(lowRe, lowIm, 1024, hz),
-                lowMagnitude(lowRe2, lowIm2, 512, hz) * gain2)
+        val out = FloatArray(LOW_FRAME)
+        for (l in 0 until LOW_LAYERS) {
+            val n = lowWindows[l]
+            val hann = lowHanns[l]
+            java.util.Arrays.fill(lowRe, 0f)
+            java.util.Arrays.fill(lowIm, 0f)
+            for (i in 0 until n) {
+                val idx = lowTotal - n + i
+                lowRe[i] = if (idx < 0) 0f else lowRing[(idx % LOW_RING).toInt()] * hann[i]
+            }
+            lowFft.transform(lowRe, lowIm)
+            for (b in 0 until LOW_BINS) {
+                val hz = LOW_FROM_HZ + (LOW_TO_HZ - LOW_FROM_HZ) * b / (LOW_BINS - 1)
+                val pos = hz * LOW_RING / lowRate
+                val k = pos.toInt().coerceIn(0, LOW_RING / 2 - 2)
+                val f = (pos - k).coerceIn(0f, 1f)
+                val m0 = sqrt(lowRe[k] * lowRe[k] + lowIm[k] * lowIm[k])
+                val m1 = sqrt(lowRe[k + 1] * lowRe[k + 1] + lowIm[k + 1] * lowIm[k + 1])
+                out[l * LOW_BINS + b] = (m0 + (m1 - m0) * f) / n
+            }
         }
         lowFrames.add(out)
-        val endSample = lowTotal * decimation
-        lowTimes.add(initialTimeUs + (endSample - 256L * decimation) * 1_000_000L / sampleRate)
-    }
-
-    private fun lowMagnitude(r: FloatArray, i: FloatArray, n: Int, hz: Float): Float {
-        val pos = hz * n / lowRate
-        val k = pos.toInt().coerceIn(0, n / 2 - 2)
-        val f = (pos - k).coerceIn(0f, 1f)
-        val a = sqrt(r[k] * r[k] + i[k] * i[k])
-        val b = sqrt(r[k + 1] * r[k + 1] + i[k + 1] * i[k + 1])
-        return (a + (b - a) * f) / n
+        lowTimes.add(initialTimeUs + lowTotal * decimation * 1_000_000L / sampleRate)
     }
 
     /** Raw peak amplitude of 64 log-spaced bands (35 Hz - 15 kHz). */
@@ -394,7 +392,7 @@ internal class BeatSyncAnalyzer(private val sampleRate: Int, private val initial
             kickTimes, strengths, hopSeconds)
         val beat = BeatSyncLevels.beat(beatFlux, beatLevelDb, hopSeconds)
         val lowSpectrum = BeatSyncLevels.lowSpectrogram(lowFrames, lowTimes, timestamps,
-            128f * decimation / sampleRate)
+            LOW_STEP.toFloat() * decimation / sampleRate)
         return BeatSyncTimeline(
             timestamps, bassLevels,
             LongArray(kickTimes.size) { kickTimes[it] },
@@ -580,47 +578,53 @@ internal object BeatSyncLevels {
     }
 
     /**
-     * Avee ears: +5.4 dB/oct tilt so the deepest bins do not dominate, linear
-     * amplitude against the track's loud level (bars tower on real peaks),
-     * Gaussian smoothing across bins, ~180 ms release, resampled to frames.
+     * Avee bars (copied template): tilt +5.4 dB/oct with the lowest ~45 Hz faded
+     * out (the V at the top), linear amplitude against the track's loud level so
+     * silence is a bare circle, light smoothing across bars and over time.
+     * Output per frame: LOW_LAYERS rows of LOW_BINS.
      */
     fun lowSpectrogram(frames: List<FloatArray>, frameTimes: List<Long>,
                        targetTimes: LongArray, stepSeconds: Float): ByteArray {
         val n = targetTimes.size
-        val out = ByteArray(n * LOW_BINS)
+        val out = ByteArray(n * LOW_FRAME)
         if (frames.isEmpty() || n == 0) return out
         val tilt = FloatArray(LOW_BINS) { b ->
             val hz = LOW_FROM_HZ + (LOW_TO_HZ - LOW_FROM_HZ) * b / (LOW_BINS - 1)
-            (hz / LOW_FROM_HZ).pow(.9f)
+            (hz / LOW_FROM_HZ).pow(.9f) * ((hz - LOW_FROM_HZ) / 45f).coerceIn(0f, 1f)
         }
         val stride = max(1, frames.size / 3000)
         val sample = ArrayList<Float>()
         var s = 0
         while (s < frames.size) {
-            for (b in 0 until LOW_BINS) sample.add(frames[s][b] * tilt[b])
+            for (l in 0 until LOW_LAYERS) for (b in 0 until LOW_BINS) sample.add(frames[s][l * LOW_BINS + b] * tilt[b])
             s += stride
         }
         val ceil = percentile(sample.toFloatArray(), .997f).coerceAtLeast(1e-9f)
-        val kernel = FloatArray(9) { exp(-.5f * ((it - 4) / 1.6f).pow(2)) }
+        val sigma = 1.4f
+        val kernel = FloatArray(9) { exp(-.5f * ((it - 4) / sigma).pow(2)) }
         val kSum = kernel.sum()
-        val decay = exp(-stepSeconds / .18f)
-        val held = FloatArray(LOW_BINS)
+        val follow = 1f - .25f.pow(stepSeconds / .0333f)
+        val smooth = FloatArray(LOW_FRAME)
         val raw = FloatArray(LOW_BINS)
-        val shaped = Array(frames.size) { FloatArray(LOW_BINS) }
+        val shaped = Array(frames.size) { FloatArray(LOW_FRAME) }
         for (f in frames.indices) {
-            for (b in 0 until LOW_BINS) raw[b] = (frames[f][b] * tilt[b] / ceil).coerceIn(0f, 1f).pow(1.15f)
-            for (b in 0 until LOW_BINS) {
-                var acc = 0f
-                for (k in 0 until 9) acc += raw[(b + k - 4).coerceIn(0, LOW_BINS - 1)] * kernel[k]
-                held[b] = max(acc / kSum, held[b] * decay)
+            for (l in 0 until LOW_LAYERS) {
+                val o = l * LOW_BINS
+                for (b in 0 until LOW_BINS) raw[b] = (frames[f][o + b] * tilt[b] / ceil).coerceIn(0f, 1f).pow(1.15f)
+                for (b in 0 until LOW_BINS) {
+                    var acc = 0f
+                    for (k in 0 until 9) acc += raw[(b + k - 4).coerceIn(0, LOW_BINS - 1)] * kernel[k]
+                    val v = acc / kSum
+                    smooth[o + b] = if (f == 0) v else smooth[o + b] + (v - smooth[o + b]) * follow
+                }
             }
-            held.copyInto(shaped[f])
+            smooth.copyInto(shaped[f])
         }
         var f = 0
         for (i in 0 until n) {
             while (f + 1 < frameTimes.size && frameTimes[f + 1] <= targetTimes[i]) f++
-            for (b in 0 until LOW_BINS)
-                out[i * LOW_BINS + b] = (shaped[f][b] * 255f).toInt().coerceIn(0, 255).toByte()
+            for (b in 0 until LOW_FRAME)
+                out[i * LOW_FRAME + b] = (shaped[f][b] * 255f).toInt().coerceIn(0, 255).toByte()
         }
         return out
     }
@@ -629,9 +633,15 @@ internal object BeatSyncLevels {
         (20.0 * kotlin.math.log10(amplitude.toDouble() + 1e-7)).toFloat()
 }
 
-internal const val LOW_BINS = 48
+/** Avee bars: four providers (capture 100/131/151/200 ms), 96 bars 52.5-276 Hz each. */
+internal const val LOW_BINS = 96
+internal const val LOW_LAYERS = 4
+internal const val LOW_FRAME = LOW_BINS * LOW_LAYERS
 internal const val LOW_FROM_HZ = 52.5f
-internal const val LOW_TO_HZ = 500f
+internal const val LOW_TO_HZ = 276f
+internal const val LOW_RING = 2048
+internal const val LOW_STEP = 128
+internal val LOW_CAPTURE_MS = floatArrayOf(100f, 131f, 151f, 200f)
 
 /**
  * Analisador 3.0 kick picker. Pure function of the per-frame features so it can be

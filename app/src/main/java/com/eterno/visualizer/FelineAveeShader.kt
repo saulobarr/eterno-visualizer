@@ -52,38 +52,55 @@ float fbm(vec2 p) {
 }
 """
 
-    /** Pass 1: white where the bars/disc are. R = union mask. */
+    /**
+     * Pass 1, copied from the reference Avee template (amostra_4.viz): four Bars
+     * on a Circle path drawn as lines, each with its own audio provider, mirrored.
+     * R = body (disc + bars), G = the white lines (black lines cut them).
+     * On a medium/strong kick the side bars climb towards the top (the "ear").
+     */
     const val MASK = """#version 300 es
 precision highp float;
 precision highp int;
 in vec2 vUv;
 out vec4 frag;
-uniform sampler2D uLowHist;   // 48 x 4: rows = now, -35 ms, -70 ms, -110 ms
+// Copy of the reference Avee template's bars: four "Bars/Segments" on a Circle
+// path, Segment = Line, each fed by its own Audio Provider (Spectrum2, 52.5-500 Hz
+// linear, capture 100 / 131 / 151 / 200 ms), mirrored horizontally, drawn
+// white, black, white, black. Silence = just the circle (min height 0.003).
+uniform sampler2D uLowHist;   // 96 x 4: one row per provider (100, 131, 151, 200 ms)
 uniform float uHasLow;
-uniform sampler2D uBands;     // fallback 64-band spectrum
+uniform sampler2D uBands;
 uniform vec2 uAspect;
 uniform vec2 uOffset;
 uniform float uScale;
 uniform float uEarLevel;
 uniform float uBeat;
+uniform float uKick;
+uniform float uKickAge;
+uniform float uIntensity;
+uniform float uMediaSec;
+
 """ + COMMON + """
-float lowAt(float u, float row) {
-    if (uHasLow > 0.5) {
-        float x = clamp(u, 0.0, 1.0) * (47.0 / 48.0) + 0.5 / 48.0;
-        return texture(uLowHist, vec2(x, (row + 0.5) / 4.0)).r;
-    }
-    return texture(uBands, vec2(0.06 + clamp(u, 0.0, 1.0) * 0.30, 0.5)).r;
+float layerRaw(float u, float layer) {
+    return texture(uLowHist, vec2(clamp(u, 0.0, 1.0), (layer + 0.5) / 4.0)).r;
 }
-// Soft ceiling: the shape grows freely up to ~55% of its room, then eases into
-// a stop inside a mostly round limit (never past the frame edge), so
-// big drops hit hard without the silhouette swallowing the whole screen.
+// Rounder tips: a small blur along the circle (7 taps, ~5 bars wide).
+float layerAt(float u, float layer) {
+    float s = 0.0, w = 0.0;
+    for (int k = -3; k <= 3; k++) {
+        float g = exp(-float(k * k) / 4.5);
+        s += layerRaw(u + float(k) * 0.0085, layer) * g;
+        w += g;
+    }
+    return s / w;
+}
+// Soft ceiling: the bars grow freely up to ~55% of their room, then ease into a
+// stop inside a mostly round limit, never past the frame edge.
 float capTop(float R, float top, vec2 dir, vec2 c, float aspect) {
     vec2 room = vec2(dir.x >= 0.0 ? aspect - c.x : aspect + c.x,
                      dir.y >= 0.0 ? 1.0 - c.y : 1.0 + c.y);
     vec2 ad = max(abs(dir), vec2(1e-4));
     float edge = min(room.x / ad.x, room.y / ad.y);
-    // Mostly round (screen width), a little room to stretch towards the frame:
-    // a box-shaped limit would make the silhouette hug all four edges.
     float round_ = min(aspect, 1.0) * 0.92;
     float limit = min(edge * 0.88, mix(round_, edge * 0.88, 0.35));
     float cap = max(limit - R, 0.02);
@@ -93,6 +110,14 @@ float capTop(float R, float top, vec2 dir, vec2 c, float aspect) {
     float span = cap - knee;
     return R + knee + span * (1.0 - exp(-(ext - knee) / span));
 }
+float kickStrength() {
+    return uKickAge >= 0.0 ? clamp(uKick * exp(uKickAge / 0.125), 0.0, 1.0) : 0.0;
+}
+// Instant attack, springy return to rest.
+float spring(float age) {
+    if (age < 0.0) return 0.0;
+    return (1.0 - exp(-age / 0.010)) * exp(-age / 0.20) * (1.0 + 0.25 * sin(18.8 * age) * exp(-age / 0.12));
+}
 void main() {
     float aspect = uAspect.x / max(uAspect.y, 1.0);
     vec2 p = (vUv - 0.5) * 2.0;
@@ -100,25 +125,46 @@ void main() {
     p -= vec2(uOffset.x * aspect, uOffset.y);
     float R = 0.25 * uScale;
     float r = length(p);
-    float phi = abs(atan(p.x, p.y));          // mirrored: 0 top, PI bottom
-    float u = 1.0 - phi / PI;                 // Avee circle starts at the bottom
-    // Sampled per bar like Avee's 300-sample Bars, but solid (no gaps): the
-    // gaps only produced moire inside the silhouette after edge detection.
-    float bars = 150.0;
-    float uq = (floor(u * bars) + 0.5) / bars;
-    float m = 0.0;
+    float phi = abs(atan(p.x, p.y));      // mirror: 0 top, PI bottom
+    float u = phi / PI;                   // path starts at the top
+    float aa = 1.6 / uAspect.y;
+    float lw = 0.0050;                     // line thickness
+    float body = smoothstep(R + aa, R - aa, r);
+    float light = 0.0;                     // last line drawn wins (white/black order)
+    float tops[4];
+    // Medium/strong beat: the bars on the sides rise and climb towards the top
+    // like an ear; how high depends on the hit. Each layer follows a bit later.
+    float ks = kickStrength();
+    float gate = smoothstep(0.30, 0.80, ks);
+    float t = uMediaSec;
     for (int i = 0; i < 4; i++) {
         float fi = float(i);
-        // Gate: quiet content stays near the disc, real peaks tower (Avee bars).
-        float v = lowAt(uq, fi);
-        float h = pow(max(v - 0.10, 0.0) / 0.90, 1.35) * (1.0 - 0.12 * fi);
-        float top = R * (0.98 + 4.6 * uEarLevel * h + 0.04 * uBeat);
+        float v = layerAt(u, fi);
+        float age = uKickAge - fi * 0.018;
+        float env = spring(age) * gate * ks;
+        float climb = smoothstep(0.0, 0.07, max(age, 0.0));      // leaves the middle, goes up
+        float centre = mix(1.50, 0.80, climb);
+        float earShape = exp(-pow((phi - centre) / 0.30, 2.0));
+        float ear = env * earShape * (0.45 + 1.1 * v);
+        // The rest of the bars (lower half) wander with the beat, never frozen.
+        float low = smoothstep(1.2, 2.2, phi);
+        float wander = low * uBeat * (noise(vec2(phi * 2.6 + fi * 1.7, t * 1.8 + fi)) - 0.40) * 0.35;
+        float h = max(v + wander * (0.4 + v), 0.0);
+        // heightScale 0.85 of the path radius per unit, + 0.003 minimum
+        float top = R * (1.0 + 0.012 + 2.1 * uEarLevel * h + 1.7 * uEarLevel * ear);
         top = capTop(R, top, p / max(r, 1e-4), vec2(uOffset.x * aspect, uOffset.y), aspect);
-        float inside = smoothstep(top + 0.004, top - 0.004, r) * step(R * 0.9, r);
-        m = max(m, inside);
+        tops[i] = top;
+        body = max(body, smoothstep(top + aa, top - aa, r));
     }
-    m = max(m, smoothstep(R + 0.003, R - 0.003, r));
-    frag = vec4(m, m, m, 1.0);
+    for (int i = 0; i < 4; i++) {
+        float d = abs(r - tops[i]);
+        float cover = smoothstep(lw + aa, lw - aa, d);
+        float white = (i == 0 || i == 2) ? 1.0 : 0.0;
+        light = mix(light, white, cover);
+    }
+    light *= step(R * 1.004, r);
+    float inside = 0.0;
+    frag = vec4(body, light, inside, 1.0);
 }
 """
 
@@ -244,10 +290,15 @@ void main() {
     float mx = texture(uMask, vUv + vec2(uMaskPixel.x, 0.0)).r - texture(uMask, vUv - vec2(uMaskPixel.x, 0.0)).r;
     float my = texture(uMask, vUv + vec2(0.0, uMaskPixel.y)).r - texture(uMask, vUv - vec2(0.0, uMaskPixel.y)).r;
     float edge = clamp(length(vec2(mx, my)) * 1.6, 0.0, 1.0);
+    vec4 maskAll = texture(uMask, vUv);
+    float stripeLight = maskAll.g;   // layered contours (Phonk Pulse)
+    float sheenLight = maskAll.b;
     float halo = texture(uGlow, vUv).r;
     float so = uSpectrumOpacity;
-    g = mix(g, 0.0, m * so);
-    g += halo * halo * (1.0 - m) * (1.00 + 1.80 * beat) * so;
+    // Layered ears keep a hint of the scene inside (not a flat black hole).
+    float layered = step(0.001, stripeLight + sheenLight);
+    g = mix(g, 0.0, m * so * (1.0 - 0.10 * layered));
+    g += halo * halo * (1.0 - m) * (1.00 + 1.80 * beat) * so * mix(1.0, 0.65, layered);
     g += edge * (0.65 + 0.35 * beat) * so;
 
     // Shockwave ring on kicks.
@@ -280,6 +331,11 @@ void main() {
     vec4 logo = mix(cur, prev, reveal * (1.0 - step(0.999, trans)));
     g = mix(g, 0.85 + 0.35 * beat, logo.a * disc);
 
+    // Contrast rim on the disc: thin and bright, in the light colour, so the
+    // circle reads against the ears and the halo.
+    float rim = exp(-pow((r - R) / 0.0045, 2.0)) * so;
+    float rimGlow = exp(-pow((r - R) / 0.018, 2.0)) * 0.25 * so;
+
     // ---------- Flash + vignette + grade ----------
     g += beat * beat * 0.10 * uImpact;
     float v = length(screen / vec2(aspect, 1.0) * vec2(0.9, 0.75));
@@ -288,6 +344,13 @@ void main() {
     vec3 col = mix(vec3(0.0), uColor2, clamp(g * 2.4, 0.0, 1.0));
     col = mix(col, uColor1, smoothstep(0.28, 0.70, g));
     col = mix(col, uColor0, smoothstep(0.90, 1.40, g));
+    // Layered ears and rim go on top of the grade in their own colours:
+    // stripes in the core colour, rim in a near-white version of the light one.
+    vec3 rimColor = mix(uColor0, vec3(1.0), 0.55);
+    col += mix(uColor1, uColor0, 0.30) * stripeLight * (1.15 + 0.6 * beat) * so;
+    col += mix(uColor1, uColor0, 0.5) * sheenLight * 0.45 * so;
+    col = mix(col, rimColor, clamp(rim * (0.95 + 0.3 * beat), 0.0, 1.0));
+    col += rimColor * rimGlow * (0.6 + 0.6 * beat);
     frag = vec4(col * uLayerOpacity, 1.0);
 }
 """

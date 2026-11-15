@@ -109,10 +109,6 @@ class EternoExportForegroundService:Service() {
         wakeLock=null
     }
 
-    override fun onDestroy() {
-        releaseWakeLock()
-        super.onDestroy()
-    }
 
     override fun onBind(intent:Intent?):IBinder?=null
 
@@ -316,6 +312,7 @@ class EternoExportForegroundService:Service() {
             job?.cancel()
             EternoExportMonitor.status.value=EternoExportStatus(
                 message="O Android encerrou o tempo de exportação")
+            releaseWakeLock()
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf(startId)
         }
@@ -324,6 +321,7 @@ class EternoExportForegroundService:Service() {
     override fun onDestroy() {
         job?.cancel()
         scope.cancel()
+        releaseWakeLock()
         super.onDestroy()
     }
 

@@ -162,30 +162,28 @@ internal fun EternoExportScreen(
         // ---- Header ----
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(42.dp).background(ExportCard, RoundedCornerShape(13.dp)),
-                contentAlignment = Alignment.Center) {
-                Icon(painter = painterResource(R.drawable.ic_eterno_export),
-                    contentDescription = null, tint = ExportAccent, modifier = Modifier.size(24.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Exportar", color = EternoColors.Text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+                Text("Qualidade certa para cada criação.", color = ExportDim, fontSize = 13.sp)
             }
-            Spacer(Modifier.width(12.dp))
-            Text("Exportar vídeo", color = Color.White, fontSize = 21.sp,
-                fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             if (status.running) TextButton(onClick = onDismiss) {
-                Text("Segundo plano", fontSize = 12.sp, color = ExportAccent)
+                Text("Segundo plano", fontSize = 13.sp, color = ExportAccent)
             } else TextButton(onClick = onDismiss) {
-                Text("✕", fontSize = 19.sp, color = ExportDim)
+                Icon(com.eterno.visualizer.ui.theme.EternoIcons.Close, contentDescription = "Fechar",
+                    tint = ExportDim, modifier = Modifier.size(22.dp))
             }
         }
         // ---- Tabs ----
+        // Redesign: segmented control with a quiet selected state (no big filled blocks).
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp)
             .background(ExportCard, RoundedCornerShape(14.dp)).padding(4.dp)) {
             ExportTab.values().forEach { t ->
                 val on = tab == t
                 Box(Modifier.weight(1f).defaultMinSize(minHeight = 44.dp)
-                    .background(if (on) ExportAccent else Color.Transparent, RoundedCornerShape(11.dp))
+                    .background(if (on) EternoColors.Selected else Color.Transparent, RoundedCornerShape(11.dp))
                     .clickable { tab = t }, contentAlignment = Alignment.Center) {
-                    Text(t.label, color = if (on) ExportBg else Color.White,
-                        fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, fontSize = 14.sp)
+                    Text(t.label, color = if (on) ExportAccent else EternoColors.Text,
+                        fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, fontSize = 14.sp)
                 }
             }
         }
@@ -519,7 +517,8 @@ internal fun EternoExportScreen(
         HorizontalDivider(color = ExportLine)
         Text("$outputWidth × $outputHeight · $fps FPS · ${codec.label.substringBefore(" ·")} · " +
             "${effectiveMbps?.let { String.format(Locale.US, "%.0f", it) } ?: bitrate} Mbps" +
-            if (audio) " · com música" else " · sem áudio",
+            (if (audio) " · com música" else " · sem áudio") +
+            ExportSizeEstimate.label(effectiveMbps ?: bitrate.toDouble(), startSec, endSec),
             color = ExportDim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 10.dp))
         if (canExport) {
@@ -655,9 +654,9 @@ private fun PresetCard(
     preset: EternoExportPreset, fit: EncoderFit, selected: Boolean, recommendedBadge: Boolean,
     enabled: Boolean, onDelete: (() -> Unit)?, onClick: () -> Unit
 ) {
-    Surface(color = if (selected) ExportAccent.copy(alpha = .14f) else ExportCard,
+    Surface(color = if (selected) EternoColors.Selected else ExportCard,
         shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(if (selected) 2.dp else 1.dp,
+        border = BorderStroke(if (selected) 1.5.dp else 1.dp,
             if (selected) ExportAccent else EternoColors.Border),
         modifier = Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick)) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -674,7 +673,7 @@ private fun PresetCard(
                     Text(preset.description, color = ExportDim, fontSize = 12.sp)
                 Text(preset.summary(), color = ExportDim, fontSize = 11.sp)
                 Text(when (fit) {
-                    EncoderFit.EXACT -> "✓ Compatível"
+                    EncoderFit.EXACT -> "Ótima compatibilidade"
                     EncoderFit.LIKELY -> "Experimental"
                     EncoderFit.NONE -> "Não suportado neste aparelho"
                 }, color = when (fit) {
@@ -686,7 +685,8 @@ private fun PresetCard(
             if (onDelete != null) {
                 TextButton(onClick = onDelete, enabled = enabled) { Text("Excluir", color = ExportDim) }
             } else if (selected) {
-                Text("●", color = ExportAccent, fontSize = 18.sp)
+                Icon(com.eterno.visualizer.ui.theme.EternoIcons.Check, contentDescription = "Selecionado",
+                    tint = ExportAccent, modifier = Modifier.size(22.dp))
             }
         }
     }
@@ -703,8 +703,8 @@ private fun Group(title: String?, content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 private fun SectionLabel(text: String) {
-    Text(text.uppercase(), fontSize = 11.sp, color = ExportAccent,
-        fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+    Text(text.uppercase(), fontSize = 11.sp, color = ExportDim,
+        fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp)
 }
 
 @Composable
@@ -839,5 +839,18 @@ private fun BatchExportCard(enabled: Boolean, onClick: () -> Unit) {
                 Text("Escolher músicas", color = ExportAccent, fontWeight = FontWeight.SemiBold)
             }
         }
+    }
+}
+
+/** Redesign: the footer shows an approximate file size (always as an estimate). */
+internal object ExportSizeEstimate {
+    /** Megabytes for [mbps] video over the clip, plus ~0.2 Mbps of audio. */
+    fun megabytes(mbps: Double, seconds: Long): Double = (mbps + .2) * seconds.coerceAtLeast(0) / 8.0
+
+    fun label(mbps: Double, startSec: Long?, endSec: Long?): String {
+        if (startSec == null || endSec == null || endSec <= startSec || !mbps.isFinite() || mbps <= 0) return ""
+        val mb = megabytes(mbps, endSec - startSec)
+        return if (mb >= 1000) " · ≈ " + String.format(java.util.Locale.US, "%.1f", mb / 1024) + " GB"
+            else " · ≈ " + kotlin.math.max(1, kotlin.math.round(mb).toInt()) + " MB"
     }
 }

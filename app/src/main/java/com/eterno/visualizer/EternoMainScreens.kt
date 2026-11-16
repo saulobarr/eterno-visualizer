@@ -69,6 +69,7 @@ import java.util.Locale
 /** Item 550: the four main areas. The editor opens full screen, outside this bar. */
 internal enum class MainTab(val label: String, val icon: ImageVector) {
     HOME("Início", EternoIcons.Home),
+    MUSIC("Músicas", EternoIcons.Music),
     CREATE("Criar", EternoIcons.Create),
     LIBRARY("Projetos", EternoIcons.Projects),
     EXPORTS("Exportações", EternoIcons.Export),
@@ -274,7 +275,7 @@ internal fun HomeTab(
         }
         PrimaryButton("Novo edit", onNew, Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ShortcutCard(EternoIcons.Music, "Importar música", onImport, Modifier.weight(1f))
+            ShortcutCard(EternoIcons.Music, "Minhas músicas", { onGo(MainTab.MUSIC) }, Modifier.weight(1f))
             ShortcutCard(EternoIcons.Visual, "Templates", { onGo(MainTab.CREATE) }, Modifier.weight(1f))
             ShortcutCard(EternoIcons.Export, "Exportações", { onGo(MainTab.EXPORTS) }, Modifier.weight(1f))
         }

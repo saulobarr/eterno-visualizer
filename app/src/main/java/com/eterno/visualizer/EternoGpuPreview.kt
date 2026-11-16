@@ -360,7 +360,7 @@ internal class EternoGpuRenderer(
 
     override fun onDrawFrame(gl: GL10?) {
         val started = System.nanoTime()
-        val s = settings
+        var s = settings
         if (s.centerText != cachedLogoTitle) {
             if (logoTexture != 0) GLES30.glDeleteTextures(1, intArrayOf(logoTexture), 0)
             logoTexture = createChromeLogo(s.centerText)
@@ -429,6 +429,8 @@ internal class EternoGpuRenderer(
             AuraFeatureSampler.sample(spectrumFrame, auraAudio)
         }
         mediaTimeMs = if (offlineReady) beatFrame.mediaTimeUs / 1000L else (engine.time * 1000f).toLong()
+        // Etapa 1: animated parameters at this frame's media time (same in preview and export).
+        s = s.atTime(mediaTimeMs)
         val liteKey = "${s.scene}:${s.quality}"
         if (liteKey != autoLiteKey) { autoLiteKey = liteKey; autoLiteLevel = 0; lowFpsSeconds = 0 }
         val quality = if (requestedUs != null) s.quality

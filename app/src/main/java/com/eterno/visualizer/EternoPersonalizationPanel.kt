@@ -57,7 +57,9 @@ internal fun EternoPersonalizationPanel(
     onUndo: () -> Unit = {},
     onRedo: () -> Unit = {},
     onStyles: () -> Unit = {},
-    onAdvancedChange: ((Boolean) -> Unit)? = null
+    onAdvancedChange: ((Boolean) -> Unit)? = null,
+    /** Playhead, for keyframes (◆). */
+    timeMs: Long = 0L
 ) {
     var tab by rememberSaveable { mutableIntStateOf(PanelTab.VISUAL.ordinal) }
     val isSource = settings.scene == StudioScene.REFERENCE
@@ -197,14 +199,11 @@ internal fun EternoPersonalizationPanel(
                 PersonalizationGroup("02","Forma",
                     "Tamanho, brilho e fluxo",false) {
                     if(settings.scene != StudioScene.CLASSIC){
-                        CompactLevel("Tamanho da composição",settings.radius,.22f..70f/100f,
-                            "${(settings.radius/.39f*100f).roundToInt()}%") {
-                            onSettingsChange(settings.copy(radius=it))
-                        }
+                        AnimLevel(AnimatableParam.SIZE, settings, timeMs, onSettingsChange,
+                            display = { "${(it/.39f*100f).roundToInt()}%" })
                     }
-                    CompactLevel("Brilho",settings.glowStrength,0f..1f, default = DefaultSettings.glowStrength) {
-                        onSettingsChange(settings.copy(glowStrength=it))
-                    }
+                    AnimLevel(AnimatableParam.GLOW, settings, timeMs, onSettingsChange,
+                        default = DefaultSettings.glowStrength)
                     // Only in templates whose renderer uses them (docs/EDITOR_CONTROLS.md).
                     if(!isFeline){
                         CompactLevel("Movimento das ondas",settings.fluidStrength,0f..1.5f, default = DefaultSettings.fluidStrength) {
@@ -249,9 +248,8 @@ internal fun EternoPersonalizationPanel(
                         CompactLevel("Bars (reação aos graves)",c.ringLevel,0f..1.6f, default = DefaultCrimson.ringLevel) {
                             onSettingsChange(settings.copy(crimson=c.copy(ringLevel=it).sanitized()))
                         }
-                        CompactLevel("Pulso no kick",c.kickRippleLevel,0f..2f, default = DefaultCrimson.kickRippleLevel) {
-                            onSettingsChange(settings.copy(crimson=c.copy(kickRippleLevel=it).sanitized()))
-                        }
+                        AnimLevel(AnimatableParam.KICK_PULSE, settings, timeMs, onSettingsChange,
+                            default = DefaultCrimson.kickRippleLevel)
                         Text("Pulso no kick deixa todos os efeitos do kick mais fortes ou mais fracos de uma vez. " +
                             "Cada efeito tem a própria intensidade em Efeitos.", color = PanelSecondary, fontSize = 11.sp)
                     } else {
@@ -643,11 +641,61 @@ private fun PersonalizationGroup(
     }
 }
 
+/**
+ * Etapa 1: a slider that can be animated. ◆ adds/removes a keyframe at the
+ * playhead; with keyframes, moving the slider writes the key at the playhead.
+ */
+@Composable
+private fun AnimLevel(
+    param: AnimatableParam, settings: VisualizerSettings, timeMs: Long,
+    onSettingsChange: (VisualizerSettings) -> Unit,
+    display: ((Float) -> String)? = null, default: Float? = null,
+) {
+    val keys = settings.automation[param.id].orEmpty()
+    val animated = keys.isNotEmpty()
+    val value = if (animated) Automation.valueAt(keys, timeMs) ?: param.read(settings) else param.read(settings)
+    val here = Automation.keyNear(keys, timeMs)
+    fun withKeys(k: List<ParamKey>) = settings.copy(automation =
+        if (k.isEmpty()) settings.automation - param.id else settings.automation + (param.id to k))
+    CompactLevel(param.label + if (animated) " · animado" else "", value, param.min..param.max,
+        display?.invoke(value) ?: "${(value*100f).roundToInt()}%",
+        default = if (animated) null else default,
+        trailing = {
+            Text(if (here != null) "◆" else "◇", color = if (here != null || animated) PanelAccent else PanelSecondary,
+                fontSize = 18.sp, modifier = Modifier
+                    .clickable {
+                        onSettingsChange(withKeys(if (here != null) Automation.removeKey(keys, timeMs)
+                            else Automation.setKey(keys, timeMs, value)))
+                    }
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                    .semantics { contentDescription = if (here != null) "Remover keyframe" else "Adicionar keyframe aqui" })
+        }) { v ->
+        onSettingsChange(if (animated) withKeys(Automation.setKey(keys, timeMs, v)) else param.write(settings, v))
+    }
+    if (here != null) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Curva até o próximo:", color = PanelSecondary, fontSize = 11.sp)
+            KeyEase.values().forEach { e ->
+                val on = here.ease == e
+                Surface(shape = RoundedCornerShape(8.dp), color = if (on) EternoColors.Selected else PanelBg,
+                    border = BorderStroke(1.dp, if (on) PanelAccent else PanelEdge),
+                    modifier = Modifier.clickable {
+                        onSettingsChange(withKeys(Automation.setKey(keys, here.timeMs, here.value, e)))
+                    }) {
+                    Text(e.label, color = if (on) PanelAccent else PanelText, fontSize = 11.sp,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun CompactLevel(
     label:String,value:Float,range:ClosedFloatingPointRange<Float>,
     display:String="${(value*100f).roundToInt()}%",
     default:Float?=null,
+    trailing:(@Composable ()->Unit)?=null,
     change:(Float)->Unit
 ){
     // Phase 3 (review): tap the value to type it; double-tap the name or ↺ restores the default.
@@ -666,6 +714,7 @@ private fun CompactLevel(
         Text(display,color=PanelAccent,fontSize=11.sp,modifier=Modifier
             .clickable { typing = true }.padding(horizontal = 6.dp, vertical = 4.dp)
             .semantics { contentDescription = "Digitar valor de " + label })
+        trailing?.invoke()
     }
     Slider(value=value.coerceIn(range.start,range.endInclusive),
         onValueChange=change,valueRange=range,modifier=Modifier.fillMaxWidth())

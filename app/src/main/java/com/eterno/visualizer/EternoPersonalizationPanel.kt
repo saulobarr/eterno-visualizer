@@ -245,9 +245,8 @@ internal fun EternoPersonalizationPanel(
                 PersonalizationGroup("01","Reação à música",
                     "Como o visual responde aos graves e ao kick",true) {
                     if(isFeline){
-                        CompactLevel("Bars (reação aos graves)",c.ringLevel,0f..1.6f, default = DefaultCrimson.ringLevel) {
-                            onSettingsChange(settings.copy(crimson=c.copy(ringLevel=it).sanitized()))
-                        }
+                        AnimLevel(AnimatableParam.BARS, settings, timeMs, onSettingsChange,
+                            default = DefaultCrimson.ringLevel)
                         AnimLevel(AnimatableParam.KICK_PULSE, settings, timeMs, onSettingsChange,
                             default = DefaultCrimson.kickRippleLevel)
                         Text("Pulso no kick deixa todos os efeitos do kick mais fortes ou mais fracos de uma vez. " +
@@ -297,12 +296,10 @@ internal fun EternoPersonalizationPanel(
                             Text("Personalizado: a pilha de efeitos mudou tranco, zoom, RGB split ou motion blur.",
                                 color = PanelAccent, fontSize = 11.sp)
                         }
-                        CompactLevel("Chuva",c.particleLevel,0f..2f, default = DefaultCrimson.particleLevel) {
-                            onSettingsChange(settings.copy(crimson=c.copy(particleLevel=it).sanitized()))
-                        }
-                        CompactLevel("Fumaça",c.atmosphereLevel,0f..2f, default = DefaultCrimson.atmosphereLevel) {
-                            onSettingsChange(settings.copy(crimson=c.copy(atmosphereLevel=it).sanitized()))
-                        }
+                        AnimLevel(AnimatableParam.RAIN, settings, timeMs, onSettingsChange,
+                            default = DefaultCrimson.particleLevel)
+                        AnimLevel(AnimatableParam.SMOKE, settings, timeMs, onSettingsChange,
+                            default = DefaultCrimson.atmosphereLevel)
                     }
                     if (isFeline && advanced) {
                         // 534: spark bursts on the kick
@@ -425,7 +422,9 @@ internal fun EternoPersonalizationPanel(
                                     else CompactLevel("Força", stack.level(e), 0f..e.maxLevel, default = 1f) { v ->
                                         onSettingsChange(settings.copy(effectStack = stack.withLevel(e, v)))
                                     }
-                                else -> CompactLevel("Intensidade", stack.level(e), 0f..e.maxLevel, default = 1f) { v ->
+                                else -> Automation.forStack(e)?.let { param ->
+                                    AnimLevel(param, settings, timeMs, onSettingsChange, default = 1f)
+                                } ?: CompactLevel("Intensidade", stack.level(e), 0f..e.maxLevel, default = 1f) { v ->
                                     onSettingsChange(settings.copy(effectStack = stack.withLevel(e, v)))
                                 }
                             }

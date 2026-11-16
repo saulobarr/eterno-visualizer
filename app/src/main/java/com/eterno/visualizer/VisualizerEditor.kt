@@ -1426,6 +1426,15 @@ private fun StudioTransportDock(
                     fontWeight = FontWeight.Medium,
                     overflow = TextOverflow.Ellipsis, maxLines = 1,
                     modifier = Modifier.weight(1f))
+                if (keyTimesMs.isNotEmpty() && durationMs > 0L) {
+                    // Keyframes, part 2: jump to the next keyframe (wraps to the first).
+                    TextButton(onClick = {
+                        val next = keyTimesMs.firstOrNull { it > positionMs + Automation.SNAP_MS } ?: keyTimesMs.first()
+                        onSeekTo(next)
+                    }, contentPadding = PaddingValues(horizontal = 6.dp)) {
+                        Text("◆ PRÓXIMO", fontSize = 10.sp, color = Accent)
+                    }
+                }
                 if (overview != null && durationMs > 0L) {
                     TextButton(onClick = {
                         overview.nextKick(StudioTransportLogic.progress(positionMs, durationMs))

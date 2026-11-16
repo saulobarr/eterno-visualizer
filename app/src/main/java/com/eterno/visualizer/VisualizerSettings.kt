@@ -31,6 +31,8 @@ data class VisualizerSettings(
     val sparkDensity: Float = 1f,
     // Item 540: per-effect on/off, solo and amount.
     val effectStack: EffectStack = EffectStack(),
+    // Etapa 1: keyframes of global parameters, keyed by AnimatableParam.id.
+    val automation: Map<String, List<ParamKey>> = emptyMap(),
     val scene: StudioScene = StudioScene.CLASSIC,
     val zoomStrength: Float = 0.30f,
     val chromaticStrength: Float = 0f,

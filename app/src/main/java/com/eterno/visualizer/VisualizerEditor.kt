@@ -429,7 +429,8 @@ internal fun VisualizerEditor(
             StudioTransportDock(
                 musicName = musicName, positionMs = positionMs, durationMs = durationMs,
                 isPlaying = isPlaying, onPickAudio = onPickAudio,
-                onPlayPause = onPlayPause, onSeekTo = onSeekTo, overview = overview
+                onPlayPause = onPlayPause, onSeekTo = onSeekTo, overview = overview,
+                keyTimesMs = remember(settings.automation) { Automation.allKeyTimes(settings.automation) }
             )
             Spacer(Modifier.height(6.dp))
             PanelHandle(panelHeight, ::setPanelHeight)
@@ -1059,6 +1060,7 @@ internal fun VisualizerEditor(
                             }, onDismiss = { showStyles = false })
                         }
                         EternoPersonalizationPanel(
+                            timeMs = positionMs,
                             musicName = musicName,
                             settings = settings,
                             advanced = advancedMode,
@@ -1401,7 +1403,8 @@ private fun StudioTransportDock(
     onPickAudio: () -> Unit,
     onPlayPause: () -> Unit,
     onSeekTo: (Long) -> Unit,
-    overview: TimelineOverview? = null
+    overview: TimelineOverview? = null,
+    keyTimesMs: List<Long> = emptyList()
 ) {
     // Seek only when the gesture ends: constant player.seekTo calls can stutter preview/audio.
     var draggedProgress by remember { mutableStateOf<Float?>(null) }
@@ -1452,6 +1455,7 @@ private fun StudioTransportDock(
                 if (overview != null && durationMs > 0L) {
                     // Phase 3: waveform + detected kicks; tap or drag to seek.
                     TimelineStrip(overview, draggedProgress ?: StudioTransportLogic.progress(positionMs, durationMs),
+                        keyFractions = keyTimesMs.map { (it.toFloat() / durationMs).coerceIn(0f, 1f) },
                         onDrag = { draggedProgress = it },
                         onRelease = {
                             draggedProgress?.let { onSeekTo(StudioTransportLogic.seekMs(it, durationMs)) }
@@ -1511,8 +1515,8 @@ private fun PanelHandle(height: EditorPanelHeight, onHeightRaw: (EditorPanelHeig
 
 /** Energy bars, kick ticks (cyan = audio), played part in gold and the playhead. */
 @Composable
-private fun TimelineStrip(o: TimelineOverview, progress: Float, onDrag: (Float) -> Unit,
-                          onRelease: () -> Unit, modifier: Modifier) {
+private fun TimelineStrip(o: TimelineOverview, progress: Float, keyFractions: List<Float> = emptyList(),
+                          onDrag: (Float) -> Unit, onRelease: () -> Unit, modifier: Modifier) {
     val gold = Accent; val dim = EternoColors.Track; val kick = EternoColors.Live; val head = TextColor
     Canvas(modifier
         .semantics { contentDescription = "Linha do tempo com os kicks; toque para ir ao ponto" }
@@ -1540,6 +1544,14 @@ private fun TimelineStrip(o: TimelineOverview, progress: Float, onDrag: (Float) 
             val len = h * (.25f + .25f * o.kickStrengths[k])
             drawLine(kick.copy(alpha = .55f + .45f * o.kickStrengths[k]), Offset(x, 0f), Offset(x, len),
                 strokeWidth = 1.5.dp.toPx())
+        }
+        // Etapa 1: keyframes as small violet diamonds along the bottom.
+        val d = 3.5.dp.toPx()
+        for (f in keyFractions) {
+            val x = f * w; val y = h - d
+            drawPath(androidx.compose.ui.graphics.Path().apply {
+                moveTo(x, y - d); lineTo(x + d, y); lineTo(x, y + d); lineTo(x - d, y); close()
+            }, gold)
         }
         val px = progress.coerceIn(0f, 1f) * w
         drawLine(head, Offset(px, 0f), Offset(px, h), strokeWidth = 2.dp.toPx())

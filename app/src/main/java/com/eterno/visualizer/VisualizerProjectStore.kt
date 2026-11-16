@@ -141,6 +141,7 @@ internal object VisualizerProjectStore {
             put("sparkEmitter", s.sparkEmitter.name)
             put("sparkDensity", s.sparkDensity.toDouble())
             put("effectStack", s.effectStack.toJson())
+            put("automation", Automation.toJson(s.automation))
             put("scene", s.scene.name)
             put("zoomStrength", s.zoomStrength.toDouble())
             put("chromaticStrength", s.chromaticStrength.toDouble())
@@ -286,6 +287,7 @@ internal object VisualizerProjectStore {
                 sparkEmitter = enumOr(json.optString("sparkEmitter", d.sparkEmitter.name), SparkEmitter.values(), d.sparkEmitter),
                 sparkDensity = number("sparkDensity", 1f).coerceIn(0f, 2f),
                 effectStack = EffectStack.fromJson(json.optJSONObject("effectStack")),
+                automation = Automation.fromJson(json.optJSONObject("automation")),
                 scene = restoredScene,
                 zoomStrength = number("zoomStrength", d.zoomStrength).coerceIn(0f, 1f),
                 chromaticStrength = number("chromaticStrength", d.chromaticStrength).coerceIn(0f, 1f),

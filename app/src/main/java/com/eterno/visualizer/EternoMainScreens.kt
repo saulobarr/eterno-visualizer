@@ -2,6 +2,7 @@ package com.eterno.visualizer
 
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.collectAsState
@@ -243,70 +244,123 @@ internal fun HomeTab(
     onOpen: (String) -> Unit, onNew: () -> Unit, onImport: () -> Unit,
     onTemplate: (StudioPreset) -> Unit, onGo: (MainTab) -> Unit, onResumeSession: () -> Unit,
 ) {
+    // Redesign: an editorial opening — brand, one idea, one main action, then "continue".
     val last = projects.maxByOrNull { it.updatedAt }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-        .padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Column {
-            Text("ETERNO STUDIO", color = Dim, fontSize = 12.sp, letterSpacing = 3.sp, fontWeight = FontWeight.SemiBold)
-            Text("Faça o som ganhar forma", color = TextC, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+        .padding(horizontal = 24.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(EternoIcons.Infinity, contentDescription = null, tint = Brand, modifier = Modifier.size(34.dp))
+            Spacer(Modifier.width(10.dp))
+            Column {
+                Text("ETERNO", color = TextC, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 3.sp)
+                Text("STUDIO", color = Dim, fontSize = 10.sp, letterSpacing = 4.sp)
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("O som ganha\nforma.", color = TextC, fontSize = 38.sp, lineHeight = 42.sp,
+                fontWeight = FontWeight.Bold)
+            Text("Crie visuais que se movem com a sua música.", color = Dim, fontSize = 15.sp)
+        }
+        HomeHero(Modifier.fillMaxWidth().height(250.dp))
+        PrimaryButton("Criar visualizer", onNew, Modifier.fillMaxWidth())
+        Surface(Modifier.fillMaxWidth().height(50.dp).clickable { onGo(MainTab.MUSIC) },
+            shape = RoundedCornerShape(16.dp), color = Color.Transparent, border = BorderStroke(1.dp, Edge)) {
+            Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                Icon(EternoIcons.Music, contentDescription = null, tint = TextC, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Minhas músicas", color = TextC, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            }
         }
         if (last != null) {
-            Surface(Modifier.fillMaxWidth().clickable { onOpen(last.id) }, shape = RoundedCornerShape(EternoRadius.Large),
-                color = Panel, border = BorderStroke(1.dp, Edge)) {
-                Column {
-                    ProjectThumb(last, Modifier.fillMaxWidth().height(168.dp))
-                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("CONTINUAR", color = Dim, fontSize = 11.sp, letterSpacing = 1.sp, fontWeight = FontWeight.SemiBold)
-                            Text(last.name, color = TextC, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text((last.audioName ?: "Sem música") + " · " + whenText(last.updatedAt),
-                                color = Dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        Surface(Modifier.size(48.dp).semantics { contentDescription = "Abrir projeto" },
-                            shape = RoundedCornerShape(24.dp), color = Brand) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(EternoIcons.Play, contentDescription = null, tint = OnBrand, modifier = Modifier.size(20.dp))
-                            }
+            Text("CONTINUAR CRIANDO", color = Dim, fontSize = 11.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.SemiBold)
+            Surface(Modifier.fillMaxWidth().clickable { onOpen(last.id) }, shape = RoundedCornerShape(EternoRadius.Medium),
+                color = Panel) {
+                Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    ProjectThumb(last, Modifier.width(64.dp).height(64.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(last.name, color = TextC, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text((last.audioName ?: "Sem música") + " · " + whenText(last.updatedAt),
+                            color = if (last.audioName == null) EternoColors.Caution else Dim, fontSize = 12.sp,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Surface(Modifier.size(44.dp).semantics { contentDescription = "Abrir projeto" },
+                        shape = RoundedCornerShape(22.dp), color = EternoColors.Selected) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(EternoIcons.Play, contentDescription = null, tint = Brand, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
             }
-        }
-        PrimaryButton("Novo edit", onNew, Modifier.fillMaxWidth())
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ShortcutCard(EternoIcons.Music, "Minhas músicas", { onGo(MainTab.MUSIC) }, Modifier.weight(1f))
-            ShortcutCard(EternoIcons.Visual, "Templates", { onGo(MainTab.CREATE) }, Modifier.weight(1f))
-            ShortcutCard(EternoIcons.Export, "Exportações", { onGo(MainTab.EXPORTS) }, Modifier.weight(1f))
+            if (projects.size > 1) {
+                TextButton(onClick = { onGo(MainTab.LIBRARY) }) {
+                    Text("Ver todos os projetos (" + projects.size + ")", color = Brand, fontSize = 13.sp)
+                }
+            }
         }
         if (hasSession) {
-            Surface(Modifier.fillMaxWidth().clickable(onClick = onResumeSession), shape = RoundedCornerShape(EternoRadius.Medium),
-                color = CardC, border = BorderStroke(1.dp, Edge)) {
-                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(EternoIcons.Play, contentDescription = null, tint = EternoColors.Live, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Text("Retomar sessão de áudio", color = TextC, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                    Icon(EternoIcons.Chevron, contentDescription = null, tint = Dim, modifier = Modifier.size(20.dp))
-                }
+            TextButton(onClick = onResumeSession) {
+                Icon(EternoIcons.Play, contentDescription = null, tint = EternoColors.Live, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Retomar sessão de áudio", color = TextC, fontSize = 13.sp)
             }
         }
-        SectionTitle("Templates em destaque", "Ver todos") { onGo(MainTab.CREATE) }
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            MainScreensLogic.featured.forEach { preset ->
-                Column(Modifier.width(128.dp).clickable { onTemplate(preset) }) {
-                    StudioTemplateThumbnail(preset, Modifier.width(128.dp).height(150.dp))
-                    Spacer(Modifier.height(6.dp))
-                    Text(preset.label, color = TextC, fontSize = 12.sp, fontWeight = FontWeight.Medium,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
+    }
+}
+
+/**
+ * Brand hero: a ring of bars breathing slowly around a dark disc with the ∞.
+ * One light animation (static when the system turns animations off).
+ */
+@Composable
+private fun HomeHero(modifier: Modifier) {
+    val context = LocalContext.current
+    val reduced = remember {
+        android.provider.Settings.Global.getFloat(context.contentResolver,
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    }
+    val t = if (reduced) 0f else {
+        val tr = androidx.compose.animation.core.rememberInfiniteTransition(label = "hero")
+        val v by tr.animateFloat(0f, (2 * Math.PI).toFloat(),
+            androidx.compose.animation.core.infiniteRepeatable(
+                androidx.compose.animation.core.tween(9000, easing = androidx.compose.animation.core.LinearEasing)),
+            label = "phase")
+        v
+    }
+    val brand = Brand; val soft = EternoColors.AccentSoft; val cyan = EternoColors.Live
+    androidx.compose.foundation.Canvas(modifier.semantics { contentDescription = "Arte do Eterno Studio" }) {
+        val c = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
+        val r = size.minDimension * .30f
+        val bars = 120
+        for (i in 0 until bars) {
+            val a = (2 * Math.PI * i / bars).toFloat()
+            val wave = .5f + .5f * kotlin.math.sin(a * 3f + t) * kotlin.math.cos(a * 5f - t * .7f)
+            val len = r * (.08f + .42f * wave * wave)
+            val dx = kotlin.math.sin(a); val dy = -kotlin.math.cos(a)
+            val color = if (i % 11 == 0) cyan.copy(alpha = .8f) else brand.copy(alpha = .55f + .45f * wave)
+            drawLine(color, androidx.compose.ui.geometry.Offset(c.x + dx * (r + 4.dp.toPx()), c.y + dy * (r + 4.dp.toPx())),
+                androidx.compose.ui.geometry.Offset(c.x + dx * (r + 4.dp.toPx() + len), c.y + dy * (r + 4.dp.toPx() + len)),
+                strokeWidth = 2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
         }
-        if (projects.size > 1) {
-            SectionTitle("Recentes", "Projetos") { onGo(MainTab.LIBRARY) }
-            projects.sortedByDescending { it.updatedAt }.drop(1).take(3).forEach { p ->
-                ProjectRow(p, MainScreensLogic.status(p, exportingId)) { onOpen(p.id) }
-            }
+        drawCircle(brand.copy(alpha = .18f), r * 1.02f, c)
+        drawCircle(Color(0xFF05060B), r, c)
+        drawCircle(soft.copy(alpha = .9f), r, c, style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
+        // ∞ drawn with the same curve as the icon
+        val s = r * .055f
+        val path = androidx.compose.ui.graphics.Path().apply {
+            fun p(x: Float, y: Float) = androidx.compose.ui.geometry.Offset(c.x + (x - 12f) * s, c.y + (y - 12f) * s)
+            val a0 = p(6.6f, 8.5f); moveTo(a0.x, a0.y)
+            val b1 = p(3.9f, 8.5f); val b2 = p(2.5f, 10.2f); val b3 = p(2.5f, 12f); cubicTo(b1.x, b1.y, b2.x, b2.y, b3.x, b3.y)
+            val c1 = p(2.5f, 13.8f); val c2 = p(3.9f, 15.5f); val c3 = p(6.6f, 15.5f); cubicTo(c1.x, c1.y, c2.x, c2.y, c3.x, c3.y)
+            val d1 = p(10f, 15.5f); val d2 = p(14f, 8.5f); val d3 = p(17.4f, 8.5f); cubicTo(d1.x, d1.y, d2.x, d2.y, d3.x, d3.y)
+            val e1 = p(20.1f, 8.5f); val e2 = p(21.5f, 10.2f); val e3 = p(21.5f, 12f); cubicTo(e1.x, e1.y, e2.x, e2.y, e3.x, e3.y)
+            val f1 = p(21.5f, 13.8f); val f2 = p(20.1f, 15.5f); val f3 = p(17.4f, 15.5f); cubicTo(f1.x, f1.y, f2.x, f2.y, f3.x, f3.y)
+            val g1 = p(14f, 15.5f); val g2 = p(10f, 8.5f); cubicTo(g1.x, g1.y, g2.x, g2.y, a0.x, a0.y)
+            close()
         }
+        drawPath(path, soft, style = androidx.compose.ui.graphics.drawscope.Stroke(2.2.dp.toPx(),
+            cap = androidx.compose.ui.graphics.StrokeCap.Round))
     }
 }
 

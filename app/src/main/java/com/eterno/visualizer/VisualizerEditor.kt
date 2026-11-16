@@ -1061,6 +1061,7 @@ internal fun VisualizerEditor(
                         }
                         EternoPersonalizationPanel(
                             timeMs = positionMs,
+                            songMs = durationMs,
                             musicName = musicName,
                             settings = settings,
                             advanced = advancedMode,

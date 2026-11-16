@@ -33,6 +33,8 @@ data class VisualizerSettings(
     val effectStack: EffectStack = EffectStack(),
     // Etapa 1: keyframes of global parameters, keyed by AnimatableParam.id.
     val automation: Map<String, List<ParamKey>> = emptyMap(),
+    // Lyrics Studio etapa 1.
+    val lyrics: LyricsTrack = LyricsTrack(),
     val scene: StudioScene = StudioScene.CLASSIC,
     val zoomStrength: Float = 0.30f,
     val chromaticStrength: Float = 0f,

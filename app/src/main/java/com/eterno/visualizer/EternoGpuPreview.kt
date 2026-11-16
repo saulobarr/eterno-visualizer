@@ -187,6 +187,7 @@ internal class EternoGpuRenderer(
     private var felinePostProgram = 0
     private var sparkProgram = 0
     private val postCamera = FloatArray(PostCamera.SIZE)
+    private val lyricsOverlay = LyricsOverlay()
     private val sparkAge = FloatArray(SparkBursts.MAX_BURSTS)
     private val sparkStrength = FloatArray(SparkBursts.MAX_BURSTS)
     private val sparkSeed = FloatArray(SparkBursts.MAX_BURSTS)
@@ -349,6 +350,7 @@ internal class EternoGpuRenderer(
         lastTargetProfile = ""
         lastFrameNs = 0L
         ProjectThumbnails.resetContext()
+        lyricsOverlay.reset()
     }
 
     override fun onSurfaceChanged(gl: GL10?, w: Int, h: Int) {
@@ -609,6 +611,12 @@ internal class EternoGpuRenderer(
             uniform1f(compositeProgram, "uImpactZoom", impactZoom)
             uniform1f(compositeProgram, "uAspectRatio", width.toFloat() / height.coerceAtLeast(1))
             GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        }
+        // Lyrics Studio: the active line over the finished frame (preview and export alike).
+        if (s.lyrics.enabled && s.lyrics.lines.isNotEmpty()) {
+            val pal = s.artPalette()
+            lyricsOverlay.draw(s.lyrics, mediaTimeMs, engine.beat.coerceIn(0f, 1f), mediaTimeMs / 1000f,
+                width, height, floatArrayOf(1f, 1f, 1f), floatArrayOf(pal.top.red, pal.top.green, pal.top.blue))
         }
         updateStats(started, System.nanoTime(), bloomB != null)
         // Phase 3: real project thumbnails (live preview only, never the export host).

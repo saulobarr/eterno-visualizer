@@ -93,6 +93,8 @@
 - [ ] Dedup da pilha: faíscas e flash com um valor só (pilha = liga/desliga/solo + o mesmo slider); quadro de impacto 0–100%.
 - [ ] 549 haptics finos (tique ao trocar altura do painel, presets, faíscas, Simples/Avançado; confirmação ao salvar e ao terminar exportação; recusa se salvar falhar) + aviso "Personalizado" no preset de câmera quando a pilha muda a câmera.
 - Visão de futuro do ChatGPT (cofundador) recebida 15/11: unificada com o documento-mestre em docs/ROADMAP.md. Próximo: Etapa 1 keyframes (depois do teste da 0.8.8).
+- Direção de arte (doc "Direção de Arte / Reformulação Total", fundador + ChatGPT, 15/11): Nocturne/Iris (violeta da marca ∞, ciano para áudio, sem dourado), ícones vetoriais próprios, 5 destinos (Início · Músicas · Criar · Projetos · Exportações), Início editorial, Músicas = biblioteca local via MediaStore. Ordem: tokens+ícones → navegação+Início → Músicas → Editor → Exportação.
+- [ ] Redesign passo 1: paleta Nocturne/Iris nos tokens + EternoIcons; emojis/símbolos da navegação e do Início trocados por ícones; "Biblioteca" de projetos vira "Projetos".
 - BACKLOG (fundador 15/11, para depois, sem pressa): personalização avançada em todos os elementos — partículas (quantidade, ponto de emissão escolhido na tela, etc.), bars e demais camadas com controles finos ("mexer em um ponto específico"). Fazer com calma depois do 540 (pilha de efeitos).
 - Frente adiantada antes (15/11): Exportação 2.0. Já existiam: perfis, lote, serviço em 1º plano, compartilhar, melhor trecho (583/607).
 - [ ] Export 2.0 · recorte do melhor trecho começa exatamente 1 compasso (4 batidas da grade rastreada) antes do drop, para o vídeo abrir no pulso e o drop cair no tempo forte.

@@ -1,6 +1,6 @@
 # Eterno Design System (itens 541 e 565)
 
-Fonte única da aparência do editor. Mudar o visual do app = mudar os tokens,
+Fonte única da aparência do editor. **Identidade atual: "Nocturne / Iris"** (direção de arte aprovada pelo fundador em 15/11): grafite e azul-petróleo escuros, violeta `#AC94FF` só para a marca ∞, seleção e ação principal, ciano `#70E7EC` só para áudio/beat. O dourado foi aposentado como cor da interface. Mudar o visual do app = mudar os tokens,
 não as telas. Código: `app/src/main/java/com/eterno/visualizer/ui/theme/`.
 
 ## Tokens
@@ -13,6 +13,7 @@ não as telas. Código: `app/src/main/java/com/eterno/visualizer/ui/theme/`.
 | Raio | `Motion.kt` (`EternoRadius`) | Small 8 · Medium 14 · Large 22 · Pill |
 | Elevação | `Motion.kt` (`EternoElevation`) | Flat 0 · Raised 1 · Overlay 3 · Modal 6 dp |
 | Movimento | `Motion.kt` (`EternoMotion`) | Fast 120 · Medium 220 · Slow 360 ms · Standard / Emphasized |
+| Ícones | `Icons.kt` (`EternoIcons`) | família vetorial própria, grade 24 dp, traço 1,8, pontas redondas: Home, Music, Create, Projects, Export, Play, Pause, Search, More, Back, Chevron, Save, Share, Infinity, Waveform, Visual, Rhythm, Effects, Content, Image, Check |
 | Haptics | `Haptics.kt` (`EternoHaptics`) | tick (snap, chips) · confirm (ação concluída) · reject (erro) |
 
 ## Regras (guia de estilo, item 565)
@@ -30,7 +31,7 @@ não as telas. Código: `app/src/main/java/com/eterno/visualizer/ui/theme/`.
   paleta de templates, miniaturas, artes de marca — ficam na lista permitida do
   `DesignSystemContractTest`.)
 - Duas tonalidades parecidas para a mesma função (ex.: três vermelhos de erro).
-- Ícone raster pixelado; usar vetor (item 546).
+- Ícone raster pixelado ou emoji/símbolo de texto como ícone; usar `EternoIcons` (item 546).
 - Animação com duração inventada na tela.
 
 ## Proteção

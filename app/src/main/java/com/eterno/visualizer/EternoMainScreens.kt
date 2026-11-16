@@ -35,6 +35,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.eterno.visualizer.ui.theme.EternoIcons
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.LinearProgressIndicator
@@ -64,11 +67,11 @@ import java.util.Date
 import java.util.Locale
 
 /** Item 550: the four main areas. The editor opens full screen, outside this bar. */
-internal enum class MainTab(val label: String, val glyph: String) {
-    HOME("Início", "⌂"),
-    CREATE("Criar", "+"),
-    LIBRARY("Biblioteca", "▦"),
-    EXPORTS("Exportações", "↓"),
+internal enum class MainTab(val label: String, val icon: ImageVector) {
+    HOME("Início", EternoIcons.Home),
+    CREATE("Criar", EternoIcons.Create),
+    LIBRARY("Projetos", EternoIcons.Projects),
+    EXPORTS("Exportações", EternoIcons.Export),
 }
 
 /** Library status, shown with text and a symbol, never colour alone. */
@@ -133,8 +136,8 @@ private val Bg = EternoColors.Background
 private val Panel = EternoColors.Surface
 private val CardC = EternoColors.Card
 private val Edge = EternoColors.Border
-private val Gold = EternoColors.Accent
-private val OnGold = EternoColors.OnAccent
+private val Brand = EternoColors.Accent
+private val OnBrand = EternoColors.OnAccent
 private val TextC = EternoColors.Text
 private val Dim = EternoColors.Muted
 
@@ -155,14 +158,14 @@ internal fun EternoMainShell(tab: MainTab, onTab: (MainTab) -> Unit, exporting: 
                     Box(Modifier.width(56.dp).height(28.dp).clip(RoundedCornerShape(14.dp))
                         .background(if (on) EternoColors.Selected else Color.Transparent),
                         contentAlignment = Alignment.Center) {
-                        Text(t.glyph, color = if (on) Gold else Dim, fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold)
+                        Icon(t.icon, contentDescription = null, tint = if (on) Brand else Dim,
+                            modifier = Modifier.size(22.dp))
                         if (t == MainTab.EXPORTS && exporting)
                             Box(Modifier.align(Alignment.TopEnd).padding(top = 3.dp, end = 12.dp)
                                 .size(7.dp).clip(RoundedCornerShape(4.dp)).background(EternoColors.Live))
                     }
                     Spacer(Modifier.height(4.dp))
-                    Text(t.label, color = if (on) Gold else Dim, fontSize = 11.sp,
+                    Text(t.label, color = if (on) Brand else Dim, fontSize = 11.sp,
                         fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium)
                 }
             }
@@ -176,26 +179,26 @@ private fun SectionTitle(text: String, action: String? = null, onAction: (() -> 
         Text(text, color = TextC, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.weight(1f))
         if (action != null && onAction != null)
-            TextButton(onClick = onAction) { Text(action, color = Gold, fontSize = 13.sp) }
+            TextButton(onClick = onAction) { Text(action, color = Brand, fontSize = 13.sp) }
     }
 }
 
 @Composable
 private fun PrimaryButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Surface(modifier.height(56.dp).clickable(onClick = onClick), shape = RoundedCornerShape(16.dp),
-        color = Gold) {
+        color = Brand) {
         Box(contentAlignment = Alignment.Center) {
-            Text(label, color = OnGold, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(label, color = OnBrand, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
 
 @Composable
-private fun ShortcutCard(glyph: String, label: String, onClick: () -> Unit, modifier: Modifier) {
+private fun ShortcutCard(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier) {
     Surface(modifier.height(78.dp).clickable(onClick = onClick), shape = RoundedCornerShape(EternoRadius.Medium),
         color = CardC, border = BorderStroke(1.dp, Edge)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Text(glyph, color = Gold, fontSize = 20.sp)
+            Icon(icon, contentDescription = null, tint = Brand, modifier = Modifier.size(22.dp))
             Spacer(Modifier.height(6.dp))
             Text(label, color = TextC, fontSize = 12.sp, fontWeight = FontWeight.Medium)
         }
@@ -260,27 +263,29 @@ internal fun HomeTab(
                                 color = Dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         Surface(Modifier.size(48.dp).semantics { contentDescription = "Abrir projeto" },
-                            shape = RoundedCornerShape(24.dp), color = Gold) {
-                            Box(contentAlignment = Alignment.Center) { Text("▶", color = OnGold, fontSize = 18.sp) }
+                            shape = RoundedCornerShape(24.dp), color = Brand) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(EternoIcons.Play, contentDescription = null, tint = OnBrand, modifier = Modifier.size(20.dp))
+                            }
                         }
                     }
                 }
             }
         }
-        PrimaryButton("+  Novo edit", onNew, Modifier.fillMaxWidth())
+        PrimaryButton("Novo edit", onNew, Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ShortcutCard("♪", "Importar música", onImport, Modifier.weight(1f))
-            ShortcutCard("▦", "Templates", { onGo(MainTab.CREATE) }, Modifier.weight(1f))
-            ShortcutCard("↓", "Exportações", { onGo(MainTab.EXPORTS) }, Modifier.weight(1f))
+            ShortcutCard(EternoIcons.Music, "Importar música", onImport, Modifier.weight(1f))
+            ShortcutCard(EternoIcons.Visual, "Templates", { onGo(MainTab.CREATE) }, Modifier.weight(1f))
+            ShortcutCard(EternoIcons.Export, "Exportações", { onGo(MainTab.EXPORTS) }, Modifier.weight(1f))
         }
         if (hasSession) {
             Surface(Modifier.fillMaxWidth().clickable(onClick = onResumeSession), shape = RoundedCornerShape(EternoRadius.Medium),
                 color = CardC, border = BorderStroke(1.dp, Edge)) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("▶", color = EternoColors.Live)
+                    Icon(EternoIcons.Play, contentDescription = null, tint = EternoColors.Live, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(12.dp))
                     Text("Retomar sessão de áudio", color = TextC, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                    Text("›", color = Gold, fontSize = 22.sp)
+                    Icon(EternoIcons.Chevron, contentDescription = null, tint = Dim, modifier = Modifier.size(20.dp))
                 }
             }
         }
@@ -296,7 +301,7 @@ internal fun HomeTab(
             }
         }
         if (projects.size > 1) {
-            SectionTitle("Recentes", "Biblioteca") { onGo(MainTab.LIBRARY) }
+            SectionTitle("Recentes", "Projetos") { onGo(MainTab.LIBRARY) }
             projects.sortedByDescending { it.updatedAt }.drop(1).take(3).forEach { p ->
                 ProjectRow(p, MainScreensLogic.status(p, exportingId)) { onOpen(p.id) }
             }
@@ -333,11 +338,11 @@ internal fun CreateTab(onNew: () -> Unit, onImport: () -> Unit, onTemplate: (Stu
         item(span = { GridItemSpan(2) }) {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text("Criar", color = TextC, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-                PrimaryButton("+  Projeto em branco", onNew, Modifier.fillMaxWidth())
+                PrimaryButton("Projeto em branco", onNew, Modifier.fillMaxWidth())
                 Surface(Modifier.fillMaxWidth().height(52.dp).clickable(onClick = onImport),
                     shape = RoundedCornerShape(16.dp), color = CardC, border = BorderStroke(1.dp, Edge)) {
                     Box(contentAlignment = Alignment.Center) {
-                        Text("♪  Começar por uma música", color = TextC, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Text("Começar por uma música", color = TextC, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     }
                 }
                 Text("Ou escolha um template", color = Dim, fontSize = 13.sp)
@@ -381,7 +386,7 @@ internal fun LibraryTab(
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item(span = { GridItemSpan(2) }) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Biblioteca", color = TextC, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                Text("Projetos", color = TextC, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
                 OutlinedTextField(value = query, onValueChange = { query = it.take(48) },
                     placeholder = { Text("Buscar projeto ou música") }, singleLine = true,
                     modifier = Modifier.fillMaxWidth())
@@ -407,7 +412,7 @@ internal fun LibraryTab(
                             color = TextC, fontWeight = FontWeight.SemiBold)
                         Text(if (projects.isEmpty()) "Crie um projeto para ele aparecer aqui."
                             else "Tente outro nome ou filtro.", color = Dim, fontSize = 12.sp)
-                        if (projects.isEmpty()) PrimaryButton("+  Novo edit", onNew, Modifier.fillMaxWidth())
+                        if (projects.isEmpty()) PrimaryButton("Novo edit", onNew, Modifier.fillMaxWidth())
                     }
                 }
             }
@@ -422,7 +427,7 @@ internal fun LibraryTab(
                         Box(Modifier.align(Alignment.TopEnd)) {
                             TextButton(onClick = { menu = true },
                                 modifier = Modifier.semantics { contentDescription = "Mais ações" }) {
-                                Text("•••", color = TextC)
+                                Icon(EternoIcons.More, contentDescription = null, tint = TextC)
                             }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                 DropdownMenuItem(text = { Text("Abrir") }, onClick = { menu = false; onOpen(p.id) })
@@ -465,9 +470,9 @@ internal fun LibraryTab(
 @Composable
 private fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
     Surface(Modifier.height(36.dp).clickable(onClick = onClick), shape = RoundedCornerShape(18.dp),
-        color = if (on) Gold else Panel, border = BorderStroke(1.dp, if (on) Gold else Edge)) {
+        color = if (on) Brand else Panel, border = BorderStroke(1.dp, if (on) Brand else Edge)) {
         Box(Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-            Text(label, color = if (on) OnGold else TextC, fontSize = 12.sp,
+            Text(label, color = if (on) OnBrand else TextC, fontSize = 12.sp,
                 fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium)
         }
     }
@@ -492,7 +497,7 @@ internal fun ExportsTab(
                         Text("◔  Exportando" + (exportingName?.let { " · $it" } ?: ""), color = EternoColors.Warning,
                             fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         LinearProgressIndicator(progress = { status.percent / 100f }, modifier = Modifier.fillMaxWidth(),
-                            color = Gold, trackColor = EternoColors.Track)
+                            color = Brand, trackColor = EternoColors.Track)
                         Text(status.percent.toString() + "% · " + status.message, color = Dim, fontSize = 12.sp)
                     }
                     status.completed -> {
@@ -500,7 +505,7 @@ internal fun ExportsTab(
                             fontWeight = FontWeight.SemiBold)
                         if (status.message.isNotBlank()) Text(status.message, color = Dim, fontSize = 12.sp)
                         lastExportUri?.let { uri ->
-                            TextButton(onClick = { onOpenExport(uri) }) { Text("Abrir vídeo", color = Gold) }
+                            TextButton(onClick = { onOpenExport(uri) }) { Text("Abrir vídeo", color = Brand) }
                         }
                     }
                     status.message.isNotBlank() -> Text(status.message, color = EternoColors.Caution, fontSize = 13.sp)
@@ -522,8 +527,8 @@ internal fun ExportsTab(
                 Text("Arquivo JSON com as configurações dos projetos. As músicas não são copiadas.",
                     color = Dim, fontSize = 12.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TextButton(onClick = onBackup, enabled = hasProjects) { Text("↓ Fazer backup") }
-                    TextButton(onClick = onRestore) { Text("↑ Restaurar") }
+                    TextButton(onClick = onBackup, enabled = hasProjects) { Text("Fazer backup") }
+                    TextButton(onClick = onRestore) { Text("Restaurar") }
                 }
             }
         }

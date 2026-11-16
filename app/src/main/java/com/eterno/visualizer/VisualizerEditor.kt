@@ -286,27 +286,33 @@ internal fun VisualizerEditor(
                     onClick = onBack,
                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                 ) {
-                    Text("‹", color = Secondary, fontSize = 28.sp)
+                    androidx.compose.material3.Icon(com.eterno.visualizer.ui.theme.EternoIcons.Back,
+                        contentDescription = "Voltar", tint = TextColor, modifier = Modifier.size(24.dp))
                 }
+                // Redesign: the project is the title; the brand stays on Início.
                 Column(Modifier.weight(1f)) {
-                    Text("ETERNO STUDIO", fontSize = 13.sp,
-                        fontWeight = FontWeight.Black, letterSpacing = 1.5.sp, color = TextColor)
-                    Text(projectName, fontSize = 10.sp, color = Accent,
+                    Text(projectName, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = TextColor,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(if (durationMs > 0L) "Projeto · " + StudioTransportLogic.clock(durationMs) else "Projeto",
+                        fontSize = 11.sp, color = Secondary)
                 }
                 StudioHeaderAction(
-                    if (savedMessage == "Visual salvo neste aparelho.") "✓ Salvo" else "Salvar",
-                    highlighted = false
+                    if (savedMessage == "Visual salvo neste aparelho.") "Salvo" else "Salvar",
+                    highlighted = false,
+                    icon = if (savedMessage == "Visual salvo neste aparelho.") com.eterno.visualizer.ui.theme.EternoIcons.Check
+                        else com.eterno.visualizer.ui.theme.EternoIcons.Save
                 ) {
                     val ok = onSave()
                     if (ok) editorHaptics.confirm() else editorHaptics.reject()
                     savedMessage = if (ok) "Visual salvo neste aparelho."
                         else "Não foi possível salvar."
                 }
-                StudioHeaderAction("Exportar", highlighted = true) { showExport = true }
+                StudioHeaderAction("Exportar", highlighted = true,
+                    icon = com.eterno.visualizer.ui.theme.EternoIcons.Share) { showExport = true }
                 Box {
                     TextButton(onClick = { showDisplayMenu = true }) {
-                        Text("⋯", color = TextColor, fontSize = 24.sp)
+                        androidx.compose.material3.Icon(com.eterno.visualizer.ui.theme.EternoIcons.More,
+                            contentDescription = "Mais opções", tint = TextColor)
                     }
                     DropdownMenu(expanded = showDisplayMenu,
                         onDismissRequest = { showDisplayMenu = false }) {
@@ -1340,18 +1346,24 @@ private fun StudioLayerCard(
 private fun StudioHeaderAction(
     label: String,
     highlighted: Boolean,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     onClick: () -> Unit
 ) {
     Surface(
-        modifier = Modifier.clickable(onClick = onClick),
-        shape = RoundedCornerShape(11.dp),
+        modifier = Modifier.height(40.dp).clickable(onClick = onClick),
+        shape = RoundedCornerShape(12.dp),
         color = if (highlighted) Accent else EternoColors.Card,
         border = BorderStroke(1.dp, if (highlighted) Accent else Line)
     ) {
-        Text(label,
-            modifier = Modifier.padding(horizontal = 11.dp, vertical = 10.dp),
-            color = if (highlighted) Ink else TextColor,
-            fontWeight = FontWeight.Bold, fontSize = 11.sp)
+        Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) {
+                androidx.compose.material3.Icon(icon, contentDescription = null,
+                    tint = if (highlighted) Ink else TextColor, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+            }
+            Text(label, color = if (highlighted) Ink else TextColor,
+                fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+        }
     }
 }
 

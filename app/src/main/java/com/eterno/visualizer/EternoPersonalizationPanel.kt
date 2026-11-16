@@ -714,8 +714,11 @@ private fun FelineImageRow(label: String, uri: String, onPick: () -> Unit, onRem
     }
 }
 
-internal enum class PanelTab(val label: String) {
-    VISUAL("Visual"), RHYTHM("Ritmo"), EFFECTS("Efeitos"), CONTENT("Conteúdo")
+internal enum class PanelTab(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    VISUAL("Visual", com.eterno.visualizer.ui.theme.EternoIcons.Visual),
+    RHYTHM("Ritmo", com.eterno.visualizer.ui.theme.EternoIcons.Rhythm),
+    EFFECTS("Efeitos", com.eterno.visualizer.ui.theme.EternoIcons.Effects),
+    CONTENT("Conteúdo", com.eterno.visualizer.ui.theme.EternoIcons.Content)
 }
 
 @Composable
@@ -728,35 +731,45 @@ private fun PanelTopBar(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Personalizar", color = PanelText, fontSize = 23.sp,
                 fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            IconTextButton("↶", "Desfazer", canUndo, onUndo)
-            IconTextButton("↷", "Refazer", canRedo, onRedo)
+            IconTextButton(com.eterno.visualizer.ui.theme.EternoIcons.Undo, "Desfazer", canUndo, onUndo)
+            IconTextButton(com.eterno.visualizer.ui.theme.EternoIcons.Redo, "Refazer", canRedo, onRedo)
             Spacer(Modifier.width(4.dp))
             OutlinedButton(onClick = onStyles, contentPadding = PaddingValues(horizontal = 12.dp),
-                border = BorderStroke(1.dp, PanelAccent)) {
-                Text("Estilos", color = PanelAccent, fontSize = 12.sp)
+                border = BorderStroke(1.dp, EternoColors.Border)) {
+                androidx.compose.material3.Icon(com.eterno.visualizer.ui.theme.EternoIcons.Styles, contentDescription = null,
+                    tint = PanelAccent, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Estilos", color = PanelText, fontSize = 12.sp)
             }
         }
-        Row(Modifier.fillMaxWidth().background(PanelBg, RoundedCornerShape(14.dp)).padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        // Redesign: icon + label tabs with an underline, like a pro tool (no filled pills).
+        Row(Modifier.fillMaxWidth()) {
             PanelTab.values().forEach { item ->
                 val selected = item.ordinal == tab
-                Box(Modifier.weight(1f)
-                    .background(if (selected) PanelAccent else Color.Transparent, RoundedCornerShape(11.dp))
-                    .clickable { onTab(item.ordinal) }
-                    .padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-                    Text(item.label, color = if (selected) EternoColors.OnAccent else PanelText,
-                        fontSize = 12.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                Column(Modifier.weight(1f).clickable { onTab(item.ordinal) }.padding(top = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    androidx.compose.material3.Icon(item.icon, contentDescription = null,
+                        tint = if (selected) PanelAccent else PanelSecondary, modifier = Modifier.size(22.dp))
+                    Spacer(Modifier.height(4.dp))
+                    Text(item.label, color = if (selected) PanelText else PanelSecondary,
+                        fontSize = 12.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                         maxLines = 1)
+                    Spacer(Modifier.height(8.dp))
+                    Box(Modifier.fillMaxWidth(.7f).height(2.dp)
+                        .background(if (selected) PanelAccent else Color.Transparent, RoundedCornerShape(1.dp)))
                 }
             }
         }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(EternoColors.Divider))
     }
 }
 
 @Composable
-private fun IconTextButton(symbol: String, description: String, enabled: Boolean, onClick: () -> Unit) {
-    Box(Modifier.size(40.dp).clickable(enabled = enabled, onClickLabel = description, onClick = onClick),
+private fun IconTextButton(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String,
+                           enabled: Boolean, onClick: () -> Unit) {
+    Box(Modifier.size(44.dp).clickable(enabled = enabled, onClickLabel = description, onClick = onClick),
         contentAlignment = Alignment.Center) {
-        Text(symbol, color = if (enabled) PanelText else PanelSecondary.copy(alpha = .35f), fontSize = 22.sp)
+        androidx.compose.material3.Icon(icon, contentDescription = description,
+            tint = if (enabled) PanelText else PanelSecondary.copy(alpha = .35f), modifier = Modifier.size(22.dp))
     }
 }

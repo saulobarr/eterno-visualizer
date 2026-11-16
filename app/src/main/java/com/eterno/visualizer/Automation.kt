@@ -19,12 +19,33 @@ data class ParamKey(val timeMs: Long, val value: Float, val ease: KeyEase = KeyE
 enum class AnimatableParam(val id: String, val label: String, val min: Float, val max: Float) {
     GLOW("glow", "Brilho", 0f, 1f),
     KICK_PULSE("kickPulse", "Pulso no kick", 0f, 2f),
-    SIZE("size", "Tamanho da composição", .22f, .70f);
+    SIZE("size", "Tamanho da composição", .22f, .70f),
+    // Keyframes, part 2
+    BARS("bars", "Bars (reação aos graves)", 0f, 1.6f),
+    RAIN("rain", "Chuva", 0f, 2f),
+    SMOKE("smoke", "Fumaça", 0f, 2f),
+    STACK_SHAKE("stackShake", "Tranco da câmera", 0f, 2f),
+    STACK_ZOOM("stackZoom", "Zoom no kick", 0f, 2f),
+    STACK_SPLIT("stackSplit", "RGB split", 0f, 2f),
+    STACK_BLUR("stackBlur", "Motion blur", 0f, 2f);
+
+    /** The effect-stack row this parameter drives, if any. */
+    val stackEffect: StackEffect? get() = when (this) {
+        STACK_SHAKE -> StackEffect.SHAKE
+        STACK_ZOOM -> StackEffect.ZOOM
+        STACK_SPLIT -> StackEffect.SPLIT
+        STACK_BLUR -> StackEffect.MOTION_BLUR
+        else -> null
+    }
 
     fun read(s: VisualizerSettings): Float = when (this) {
         GLOW -> s.glowStrength
         KICK_PULSE -> s.crimson.kickRippleLevel
         SIZE -> s.radius
+        BARS -> s.crimson.ringLevel
+        RAIN -> s.crimson.particleLevel
+        SMOKE -> s.crimson.atmosphereLevel
+        STACK_SHAKE, STACK_ZOOM, STACK_SPLIT, STACK_BLUR -> s.effectStack.level(stackEffect!!)
     }
 
     fun write(s: VisualizerSettings, v: Float): VisualizerSettings {
@@ -33,6 +54,11 @@ enum class AnimatableParam(val id: String, val label: String, val min: Float, va
             GLOW -> s.copy(glowStrength = x)
             KICK_PULSE -> s.copy(crimson = s.crimson.copy(kickRippleLevel = x))
             SIZE -> s.copy(radius = x)
+            BARS -> s.copy(crimson = s.crimson.copy(ringLevel = x))
+            RAIN -> s.copy(crimson = s.crimson.copy(particleLevel = x))
+            SMOKE -> s.copy(crimson = s.crimson.copy(atmosphereLevel = x))
+            STACK_SHAKE, STACK_ZOOM, STACK_SPLIT, STACK_BLUR ->
+                s.copy(effectStack = s.effectStack.withLevel(stackEffect!!, x))
         }
     }
 
@@ -110,6 +136,15 @@ object Automation {
         }
         return sanitize(out)
     }
+
+    fun forStack(e: StackEffect): AnimatableParam? = AnimatableParam.values().firstOrNull { it.stackEffect == e }
+
+    /** Next key after [timeMs] across all tracks (null at the end). */
+    fun nextKeyTime(map: Map<String, List<ParamKey>>, timeMs: Long): Long? =
+        allKeyTimes(map).firstOrNull { it > timeMs + SNAP_MS }
+
+    fun previousKeyTime(map: Map<String, List<ParamKey>>, timeMs: Long): Long? =
+        allKeyTimes(map).lastOrNull { it < timeMs - SNAP_MS }
 
     /** Every key time across all tracks (for the timeline marks). */
     fun allKeyTimes(map: Map<String, List<ParamKey>>): List<Long> = map.values.flatten().map { it.timeMs }.distinct().sorted()

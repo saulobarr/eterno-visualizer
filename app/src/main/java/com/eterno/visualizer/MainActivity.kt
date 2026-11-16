@@ -165,19 +165,10 @@ fun EternoApp() {
         if (!permissionGranted) permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
     }
 
-    val pickMusic = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri != null) {
-            // SAF persisted URI lets a project reopen its track after app restart.
-            runCatching {
-                context.contentResolver.takePersistableUriPermission(
-                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            val displayName = runCatching {
-                context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME),
-                    null, null, null)?.use { cursor ->
-                    if (cursor.moveToFirst()) cursor.getString(0) else null
-                }
-            }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast('/') ?: "Faixa selecionada"
+    // Redesign "Músicas": what the library mini-player is playing (outside any project).
+    var musicNowPlaying by remember { mutableStateOf<LocalTrack?>(null) }
+    fun useTrack(uri: Uri, displayName: String) {
+            musicNowPlaying = null
             player.pause()
             player.clearMediaItems()
             selectedMusicUri = uri
@@ -191,6 +182,21 @@ fun EternoApp() {
                 workspaceProjects = StudioProjectLibrary.list(context)
             }
             currentScreen = "editor"
+    }
+    val pickMusic = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            // SAF persisted URI lets a project reopen its track after app restart.
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            val displayName = runCatching {
+                context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME),
+                    null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                }
+            }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast('/') ?: "Faixa selecionada"
+            useTrack(uri, displayName)
         }
     }
 
@@ -350,6 +356,7 @@ fun EternoApp() {
         }
         // Persist the outgoing composition before switching to another saved project.
         if (activeProjectId != null && activeProjectId != id) saveActiveProject()
+        musicNowPlaying = null
         player.pause()
         player.clearMediaItems()
         beatSyncSession.clear()
@@ -571,6 +578,30 @@ fun EternoApp() {
                         onOpen = { openProject(it) }, onNew = newProject, onImport = importMusic,
                         onTemplate = fromTemplate, onGo = { mainTab = it },
                         onResumeSession = { currentScreen = "player" })
+                    MainTab.MUSIC -> MusicTab(
+                        nowPlaying = musicNowPlaying, isPlaying = isPlaying,
+                        onPlay = { track ->
+                            // Listening only: no project changes until "Usar no visualizer".
+                            if (activeProjectId != null) saveActiveProject()
+                            player.pause()
+                            player.setMediaItem(MediaItem.fromUri(track.uri))
+                            player.prepare()
+                            player.play()
+                            musicNowPlaying = track
+                        },
+                        onTogglePlay = { if (player.isPlaying) player.pause() else player.play() },
+                        onUse = { track ->
+                            val created = StudioProjectLibrary.create(context, track.title.take(40))
+                            if (created != null) {
+                                workspaceProjects = StudioProjectLibrary.list(context)
+                                openProject(created.id)
+                                useTrack(track.uri, track.title)
+                            } else {
+                                Toast.makeText(context, "Biblioteca cheia ou armazenamento indisponível.",
+                                    Toast.LENGTH_LONG).show()
+                            }
+                        },
+                        onPickFile = { importMusic() })
                     MainTab.CREATE -> CreateTab(onNew = newProject, onImport = importMusic,
                         onTemplate = fromTemplate)
                     MainTab.LIBRARY -> LibraryTab(

@@ -41,4 +41,16 @@ class LyricsTest {
         val back = LyricsTrack.fromJson(track.toJson())
         assertEquals(track, back)
     }
+
+    @Test fun snapsOnlyWhenCloseAndNudges() {
+        val grid = LongArray(10) { it * 500_000L }               // beats every 0.5 s
+        assertEquals(1000L, LyricsParser.snap(1080, grid))        // near a beat
+        assertEquals(1250L, LyricsParser.snap(1230, grid))        // near a half beat
+        assertEquals(1180L, LyricsParser.snap(1180, grid, maxMs = 40))  // too far: kept
+        assertEquals(1180L, LyricsParser.snap(1180, LongArray(0)))
+        val lines = listOf(LyricLine(1000, 2000, "a"), LyricLine(-1, -1, "b"))
+        val moved = LyricsParser.nudge(lines, 0, -100)
+        assertEquals(900L, moved[0].startMs); assertEquals(1900L, moved[0].endMs)
+        assertEquals(lines[1], LyricsParser.nudge(lines, 1, 100)[1])
+    }
 }

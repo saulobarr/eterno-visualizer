@@ -39,6 +39,9 @@ internal class BeatSyncBridge {
         val current = timeline.get() ?: return null
         return TimelineOverview.from(current).also { overview.compareAndSet(null, it) }
     }
+    /** Item 507: the beat grid for snapping lyrics (empty until the analysis is ready). */
+    fun beatGridUs(): LongArray = timeline.get()?.rhythm?.beatGridUs ?: LongArray(0)
+
     /** Item 534: alive kick bursts at [timeUs] for the spark shader. */
     fun sparkBursts(timeUs: Long, age: FloatArray, strength: FloatArray, seed: FloatArray): Int {
         val current = timeline.get() ?: return 0

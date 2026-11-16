@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -204,9 +205,35 @@ private fun MusicChip(label: String, on: Boolean, onClick: () -> Unit) {
     }
 }
 
+/** Small cache of decoded covers so scrolling back does not decode again. */
+private object CoverCache {
+    private val cache = android.util.LruCache<Long, android.graphics.Bitmap>(80)
+    private val missing = java.util.Collections.synchronizedSet(HashSet<Long>())
+    fun get(id: Long) = cache.get(id)
+    fun isMissing(id: Long) = id in missing
+    fun put(id: Long, bmp: android.graphics.Bitmap?) { if (bmp != null) cache.put(id, bmp) else missing.add(id) }
+}
+
 @Composable
-private fun TrackArt(seed: Long, size: Int = 48) {
-    // No embedded artwork is read yet: a quiet tile with the waveform glyph, tinted per song.
+private fun TrackArt(track: LocalTrack?, seed: Long, size: Int = 48) {
+    val context = LocalContext.current
+    // The song's own cover (Android 10+ thumbnail); a quiet tile when there is none.
+    val cover by produceState(track?.let { CoverCache.get(it.id) }, track?.id) {
+        val t = track ?: return@produceState
+        if (value != null || CoverCache.isMissing(t.id) || android.os.Build.VERSION.SDK_INT < 29) return@produceState
+        val bmp = withContext(Dispatchers.IO) {
+            runCatching { context.contentResolver.loadThumbnail(t.uri, android.util.Size(144, 144), null) }.getOrNull()
+        }
+        CoverCache.put(t.id, bmp)
+        value = bmp
+    }
+    val img = cover
+    if (img != null) {
+        androidx.compose.foundation.Image(img.asImageBitmap(), contentDescription = null,
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            modifier = Modifier.size(size.dp).clip(RoundedCornerShape(10.dp)))
+        return
+    }
     val tints = listOf(EternoColors.Accent, EternoColors.Live, EternoColors.AccentSoft)
     Box(Modifier.size(size.dp).clip(RoundedCornerShape(10.dp)).background(EternoColors.Elevated),
         contentAlignment = Alignment.Center) {
@@ -220,7 +247,7 @@ private fun TrackRow(track: LocalTrack, playing: Boolean, onPlay: () -> Unit, on
     var menu by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().clickable(onClick = onPlay).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        TrackArt(track.id)
+        TrackArt(track, track.id)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(track.title, color = if (playing) EternoColors.Accent else EternoColors.Text, fontSize = 15.sp,
@@ -263,7 +290,7 @@ private fun MiniPlayer(track: LocalTrack, isPlaying: Boolean, onToggle: () -> Un
     Surface(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), shape = RoundedCornerShape(16.dp),
         color = EternoColors.Elevated, border = BorderStroke(1.dp, EternoColors.Border)) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            TrackArt(track.id, 40)
+            TrackArt(track, track.id, 40)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(track.title, color = EternoColors.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium,

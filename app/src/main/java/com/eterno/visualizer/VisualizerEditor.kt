@@ -1062,6 +1062,7 @@ internal fun VisualizerEditor(
                         EternoPersonalizationPanel(
                             timeMs = positionMs,
                             songMs = durationMs,
+                            beatGridUs = { beatSync.beatGridUs() },
                             musicName = musicName,
                             settings = settings,
                             advanced = advancedMode,

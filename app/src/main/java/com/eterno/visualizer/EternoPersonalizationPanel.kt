@@ -60,7 +60,8 @@ internal fun EternoPersonalizationPanel(
     onAdvancedChange: ((Boolean) -> Unit)? = null,
     /** Playhead, for keyframes (◆) and Tap-to-Sync. */
     timeMs: Long = 0L,
-    songMs: Long = 0L
+    songMs: Long = 0L,
+    beatGridUs: () -> LongArray = { LongArray(0) }
 ) {
     var tab by rememberSaveable { mutableIntStateOf(PanelTab.VISUAL.ordinal) }
     val isSource = settings.scene == StudioScene.REFERENCE
@@ -438,7 +439,7 @@ internal fun EternoPersonalizationPanel(
             }
             // CONTEÚDO: what appears inside the composition.
             PanelTab.CONTENT -> {
-                LyricsGroup(settings, timeMs, songMs, onSettingsChange)
+                LyricsGroup(settings, timeMs, songMs, beatGridUs, onSettingsChange)
                 PersonalizationGroup("01", "Textos", "Nome, contador e nome da música", true) {
                     CompactToggle("Mostrar nome ou logo", settings.centerTextEnabled) {
                         val project = settings.composition
@@ -644,7 +645,7 @@ private fun PersonalizationGroup(
 
 /** Lyrics Studio etapa 1: paste/import, Tap-to-Sync, 10 effects, safe-zone position. */
 @Composable
-private fun LyricsGroup(settings: VisualizerSettings, timeMs: Long, songMs: Long,
+private fun LyricsGroup(settings: VisualizerSettings, timeMs: Long, songMs: Long, beatGridUs: () -> LongArray,
                         onSettingsChange: (VisualizerSettings) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val track = settings.lyrics
@@ -685,7 +686,8 @@ private fun LyricsGroup(settings: VisualizerSettings, timeMs: Long, songMs: Long
                     maxLines = 2)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Button(onClick = {
-                        set(track.copy(lines = LyricsParser.mark(track.lines, next, timeMs, songMs)))
+                        val at = if (track.snapToBeat) LyricsParser.snap(timeMs, beatGridUs()) else timeMs
+                        set(track.copy(lines = LyricsParser.mark(track.lines, next, at, songMs)))
                         lastMarked = next
                     }, colors = ButtonDefaults.buttonColors(containerColor = PanelAccent),
                         modifier = Modifier.height(52.dp)) {
@@ -697,6 +699,7 @@ private fun LyricsGroup(settings: VisualizerSettings, timeMs: Long, songMs: Long
                     }) { Text("Desfazer", color = PanelSecondary, fontSize = 12.sp) }
                 }
                 Text("Dê play e toque MARCAR quando cada linha começar.", color = PanelSecondary, fontSize = 11.sp)
+                CompactToggle("Encaixar na batida", track.snapToBeat) { set(track.copy(snapToBeat = it)) }
             } else {
                 TextButton(onClick = {
                     set(track.copy(lines = track.lines.map { it.copy(startMs = -1, endMs = -1) })); lastMarked = -1
@@ -727,6 +730,29 @@ private fun LyricsGroup(settings: VisualizerSettings, timeMs: Long, songMs: Long
                 }
             }
             CompactLevel("Tamanho do texto", track.size, .6f..1.6f, default = 1f) { set(track.copy(size = it)) }
+            if (track.timedCount > 0) {
+                // Fine edit per line: nudge the start ±0.1 s (the playing line is highlighted).
+                var showLines by remember { mutableStateOf(false) }
+                TextButton(onClick = { showLines = !showLines }) {
+                    Text(if (showLines) "Ocultar linhas" else "Ajustar linhas (${track.timedCount})", color = PanelAccent, fontSize = 12.sp)
+                }
+                if (showLines) {
+                    val playing = LyricsAnimator.active(track.lines, timeMs)
+                    track.lines.forEachIndexed { i, l ->
+                        if (!l.timed) return@forEachIndexed
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(StudioTransportLogic.clock(l.startMs) + "." + ((l.startMs % 1000) / 100),
+                                color = PanelSecondary, fontSize = 11.sp, modifier = Modifier.width(52.dp))
+                            Text(l.text, color = if (l == playing) PanelAccent else PanelText, fontSize = 12.sp,
+                                maxLines = 1, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { set(track.copy(lines = LyricsParser.nudge(track.lines, i, -100))) },
+                                contentPadding = PaddingValues(horizontal = 6.dp)) { Text("−0,1", fontSize = 11.sp, color = PanelText) }
+                            TextButton(onClick = { set(track.copy(lines = LyricsParser.nudge(track.lines, i, 100))) },
+                                contentPadding = PaddingValues(horizontal = 6.dp)) { Text("+0,1", fontSize = 11.sp, color = PanelText) }
+                        }
+                    }
+                }
+            }
             TextButton(onClick = { set(LyricsTrack()); lastMarked = -1 }) {
                 Text("Remover letra", color = EternoColors.Error, fontSize = 12.sp)
             }

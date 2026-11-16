@@ -26,6 +26,8 @@ data class LyricsTrack(
     val effect: LyricEffect = LyricEffect.POP,
     val position: LyricPosition = LyricPosition.LOW,
     val size: Float = 1f,
+    /** Item 507: Tap-to-Sync snaps to the beat grid. */
+    val snapToBeat: Boolean = true,
 ) {
     fun sanitized(): LyricsTrack = copy(
         lines = lines.filter { it.text.isNotBlank() }.take(MAX_LINES)
@@ -36,6 +38,7 @@ data class LyricsTrack(
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("enabled", enabled); put("effect", effect.name); put("position", position.name); put("size", size.toDouble())
+        put("snap", snapToBeat)
         put("lines", JSONArray().apply { lines.forEach { put(JSONArray().put(it.startMs).put(it.endMs).put(it.text)) } })
     }
 
@@ -53,7 +56,7 @@ data class LyricsTrack(
             return LyricsTrack(json.optBoolean("enabled", false), lines,
                 LyricEffect.values().firstOrNull { it.name == json.optString("effect") } ?: LyricEffect.POP,
                 LyricPosition.values().firstOrNull { it.name == json.optString("position") } ?: LyricPosition.LOW,
-                json.optDouble("size", 1.0).toFloat()).sanitized()
+                json.optDouble("size", 1.0).toFloat(), json.optBoolean("snap", true)).sanitized()
         }
     }
 }
@@ -113,6 +116,31 @@ object LyricsParser {
         val end = if (songMs > timeMs) minOf(songMs, timeMs + 4000) else timeMs + 4000
         out[index] = out[index].copy(startMs = timeMs, endMs = end)
         return out
+    }
+
+    /**
+     * Item 507: snap a tap to the nearest beat or half beat of the grid, but only
+     * when it is close (≤ 120 ms), so an intentional off-beat entry is kept.
+     */
+    fun snap(timeMs: Long, gridUs: LongArray, maxMs: Long = 120L): Long {
+        if (gridUs.size < 2) return timeMs
+        val t = timeMs * 1000L
+        var lo = 0; var hi = gridUs.size - 1
+        while (lo < hi) { val mid = (lo + hi + 1) / 2; if (gridUs[mid] <= t) lo = mid else hi = mid - 1 }
+        val cands = ArrayList<Long>(4)
+        cands.add(gridUs[lo])
+        if (lo + 1 < gridUs.size) { cands.add(gridUs[lo + 1]); cands.add((gridUs[lo] + gridUs[lo + 1]) / 2) }
+        if (lo > 0) cands.add((gridUs[lo - 1] + gridUs[lo]) / 2)
+        val best = cands.minByOrNull { kotlin.math.abs(it - t) } ?: return timeMs
+        return if (kotlin.math.abs(best - t) <= maxMs * 1000L) best / 1000L else timeMs
+    }
+
+    /** Move one line's start by [deltaMs] (its end keeps its length; neighbours untouched). */
+    fun nudge(lines: List<LyricLine>, index: Int, deltaMs: Long): List<LyricLine> {
+        if (index !in lines.indices || !lines[index].timed) return lines
+        val l = lines[index]
+        val start = (l.startMs + deltaMs).coerceAtLeast(0L)
+        return lines.toMutableList().also { it[index] = l.copy(startMs = start, endMs = start + (l.endMs - l.startMs)) }
     }
 
     /** The first line still waiting for a tap. */

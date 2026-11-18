@@ -1063,6 +1063,7 @@ internal fun VisualizerEditor(
                             timeMs = positionMs,
                             songMs = durationMs,
                             beatGridUs = { beatSync.beatGridUs() },
+                            onSeekTo = onSeekTo,
                             musicName = musicName,
                             settings = settings,
                             advanced = advancedMode,

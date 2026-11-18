@@ -143,6 +143,17 @@ object LyricsParser {
         return lines.toMutableList().also { it[index] = l.copy(startMs = start, endMs = start + (l.endMs - l.startMs)) }
     }
 
+    /** Trim independently, keeping a positive duration within the known song. */
+    fun trim(lines: List<LyricLine>, index: Int, startMs: Long, endMs: Long, songMs: Long): List<LyricLine> {
+        if (index !in lines.indices || !lines[index].timed) return lines
+        val limit = if (songMs > 0) songMs else Long.MAX_VALUE
+        val start = startMs.coerceIn(0L, limit - 1)
+        val end = endMs.coerceIn(start + 1, limit)
+        return lines.toMutableList().also {
+            it[index] = it[index].copy(startMs = start, endMs = end)
+        }
+    }
+
     /** The first line still waiting for a tap. */
     fun nextToMark(lines: List<LyricLine>): Int = lines.indexOfFirst { !it.timed }.let { if (it < 0) lines.size else it }
 
@@ -158,7 +169,7 @@ data class LyricFrame(
 
 object LyricsAnimator {
     fun active(lines: List<LyricLine>, timeMs: Long): LyricLine? =
-        lines.lastOrNull { it.timed && it.startMs <= timeMs && timeMs < it.endMs }
+        lines.filter { it.timed && it.startMs <= timeMs }.maxByOrNull { it.startMs }\n            ?.takeIf { timeMs < it.endMs }
 
     fun frame(track: LyricsTrack, timeMs: Long, kick: Float, waveTime: Float): LyricFrame? {
         if (!track.enabled) return null

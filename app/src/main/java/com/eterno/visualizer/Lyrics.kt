@@ -169,7 +169,8 @@ data class LyricFrame(
 
 object LyricsAnimator {
     fun active(lines: List<LyricLine>, timeMs: Long): LyricLine? =
-        lines.filter { it.timed && it.startMs <= timeMs }.maxByOrNull { it.startMs }\n            ?.takeIf { timeMs < it.endMs }
+        lines.filter { it.timed && it.startMs <= timeMs }.maxByOrNull { it.startMs }
+            ?.takeIf { timeMs < it.endMs }
 
     fun frame(track: LyricsTrack, timeMs: Long, kick: Float, waveTime: Float): LyricFrame? {
         if (!track.enabled) return null

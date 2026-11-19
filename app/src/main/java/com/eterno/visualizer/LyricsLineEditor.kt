@@ -66,6 +66,33 @@ internal fun LyricsLineEditor(
             onChange(track.copy(enabled = true, lines = LyricsParser.mark(track.lines, index, timeMs, songMs)))
         }
     }
+    // Word timing: tap each word as it is sung (or keep the estimate / Enhanced LRC times).
+    var wordCursor by remember(index) { mutableIntStateOf(0) }
+    val words = LyricsTools.words(line.text)
+    if (words.size > 1) {
+        Text(if (line.hasWordTimes) "Tempo das palavras: marcado" else "Tempo das palavras: estimado",
+            color = EternoColors.Muted, fontSize = 11.sp)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            val starts = LyricsTools.wordStarts(line)
+            words.forEachIndexed { k, w ->
+                LyricsChip(w.trim('*') + (if (line.hasWordTimes) " " + clock(starts[k]).substringAfterLast(':') else ""),
+                    k == wordCursor) { wordCursor = k; if (line.timed) onSeekTo(starts[k]) }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Button(onClick = {
+                onChange(track.copy(enabled = true, lines = LyricsParser.markWord(track.lines, index, wordCursor, timeMs)))
+                wordCursor = (wordCursor + 1).coerceAtMost(words.lastIndex)
+            }, colors = ButtonDefaults.buttonColors(containerColor = EternoColors.Accent, contentColor = EternoColors.OnAccent)) {
+                Text("MARCAR “${words.getOrElse(wordCursor) { "" }.trim('*').take(14)}”")
+            }
+            if (line.hasWordTimes) LyricsChip("Voltar ao estimado") {
+                onChange(track.copy(lines = LyricsParser.clearWords(track.lines, index))); wordCursor = 0
+            }
+        }
+        Text("Dê play antes da frase e toque MARCAR no início de cada palavra. O karaokê e “Seguir as palavras cantadas” passam a usar esses tempos.",
+            color = EternoColors.Muted, fontSize = 11.sp)
+    }
     Text("Parte da música", color = EternoColors.Muted, fontSize = 11.sp)
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         LyricRole.values().forEach { r -> LyricsChip(r.label, track.roleOf(line) == r) { update(line.copy(role = r)) } }

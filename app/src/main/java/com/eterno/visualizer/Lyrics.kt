@@ -8,8 +8,13 @@ data class LyricLine(
     val startMs: Long, val endMs: Long, val text: String,
     val role: LyricRole? = null,
     val move: LyricMove? = null,
+    /** Start of each word (ms), from Enhanced LRC or word Tap-Sync; null = estimated. */
+    val words: List<Long>? = null,
 ) {
     val timed: Boolean get() = startMs >= 0 && endMs > startMs
+    val wordCount: Int get() = text.split(' ').count { it.isNotEmpty() }
+    /** Word times are used only when they match the words of the current text. */
+    val hasWordTimes: Boolean get() = words != null && words.size == wordCount && words.isNotEmpty()
 }
 
 /** Etapa 1 effects, kept only to read old projects (mapped to [LyricMove]). */
@@ -40,6 +45,8 @@ data class LyricsTrack(
     val roles: Map<LyricRole, RoleLook> = mapOf(LyricRole.CHORUS to RoleLook.CHORUS_DEFAULT),
     /** *palavra* and ALL-CAPS words get the highlight colour and a little size. */
     val emphasis: Boolean = true,
+    /** Words in (parentheses) are backing vocals: smaller and softer, parentheses hidden. */
+    val adlibs: Boolean = true,
 ) {
     fun sanitized(): LyricsTrack = copy(
         lines = lines.filter { it.text.isNotBlank() }.take(MAX_LINES)
@@ -55,10 +62,11 @@ data class LyricsTrack(
         put("enabled", enabled); put("effect", effect.name); put("position", position.name); put("size", size.toDouble())
         put("snap", snapToBeat); put("v", 2)
         put("style", style.toJson()); put("anim", animation.toJson()); put("beat", beat.toJson())
-        put("bg", background.toJson()); put("emph", emphasis)
+        put("bg", background.toJson()); put("emph", emphasis); put("adlib", adlibs)
         put("roles", JSONObject().apply { roles.forEach { (r, l) -> put(r.name, l.toJson()) } })
         put("lines", JSONArray().apply { lines.forEach {
-            put(JSONArray().put(it.startMs).put(it.endMs).put(it.text).put(it.role?.name ?: "").put(it.move?.name ?: ""))
+            put(JSONArray().put(it.startMs).put(it.endMs).put(it.text).put(it.role?.name ?: "").put(it.move?.name ?: "")
+                .put(JSONArray().apply { it.words?.forEach { w -> put(w) } }))
         } })
     }
 
@@ -71,9 +79,11 @@ data class LyricsTrack(
             val arr = json.optJSONArray("lines") ?: JSONArray()
             val lines = (0 until arr.length()).mapNotNull { i ->
                 val l = arr.optJSONArray(i) ?: return@mapNotNull null
+                val w = l.optJSONArray(5)
                 LyricLine(l.optLong(0, -1), l.optLong(1, -1), l.optString(2),
                     enumValues<LyricRole>().firstOrNull { it.name == l.optString(3) },
-                    enumValues<LyricMove>().firstOrNull { it.name == l.optString(4) })
+                    enumValues<LyricMove>().firstOrNull { it.name == l.optString(4) },
+                    if (w == null || w.length() == 0) null else (0 until w.length()).map { w.optLong(it, 0L) })
             }
             val effect = LyricEffect.values().firstOrNull { it.name == json.optString("effect") } ?: LyricEffect.POP
             val position = LyricPosition.values().firstOrNull { it.name == json.optString("position") } ?: LyricPosition.LOW
@@ -92,7 +102,7 @@ data class LyricsTrack(
             return LyricsTrack(json.optBoolean("enabled", false), lines, effect, position, size,
                 json.optBoolean("snap", true), style, anim, LyricBeat.fromJson(json.optJSONObject("beat")),
                 LyricBackground.fromJson(json.optJSONObject("bg")), roles,
-                json.optBoolean("emph", true)).sanitized()
+                json.optBoolean("emph", true), json.optBoolean("adlib", true)).sanitized()
         }
     }
 }
@@ -126,14 +136,50 @@ object LyricsParser {
             for (t in tags) stamped.add(ms(t.groupValues[1], t.groupValues[2], t.groupValues[3].ifEmpty { null }) to words)
         }
         stamped.sortBy { it.first }
-        val raw = stamped.mapIndexedNotNull { i, (start, words) ->
+        val raw = stamped.mapIndexedNotNull { i, (start, rawWords) ->
+            val (words, times) = enhanced(rawWords)
             if (words.isEmpty()) return@mapIndexedNotNull null   // empty LRC line = a pause marker
             val next = stamped.getOrNull(i + 1)?.first
             val end = next ?: if (songMs > start) minOf(songMs, start + 5000) else start + 4000
-            LyricLine(start, maxOf(end, start + 300), words)
+            LyricLine(start, maxOf(end, start + 300), words, words = times)
         }
         return capInstrumentalHolds(raw)
     }
+
+    private val wordTag = Regex("""<(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?>""")
+
+    /** Splits an Enhanced LRC body ("<00:12.00>I <00:12.40>need") into text + word starts. */
+    fun enhanced(body: String): Pair<String, List<Long>?> {
+        if (!wordTag.containsMatchIn(body)) return body to null
+        val words = ArrayList<String>(); val times = ArrayList<Long>()
+        val parts = wordTag.split(body)
+        val tags = wordTag.findAll(body).toList()
+        // parts[0] = text before the first tag; parts[k+1] = text after tag k.
+        parts.forEachIndexed { k, chunk ->
+            val t = if (k == 0) null else tags[k - 1].let { ms(it.groupValues[1], it.groupValues[2], it.groupValues[3].ifEmpty { null }) }
+            val ws = chunk.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+            ws.forEachIndexed { j, w -> words.add(w); times.add(if (j == 0 && t != null) t else (times.lastOrNull() ?: t ?: 0L)) }
+        }
+        return words.joinToString(" ") to (if (times.size == words.size && words.isNotEmpty()) times else null)
+    }
+
+    /** Word Tap-Sync: word [wordIndex] of line [index] starts at [timeMs]. */
+    fun markWord(lines: List<LyricLine>, index: Int, wordIndex: Int, timeMs: Long): List<LyricLine> {
+        val l = lines.getOrNull(index) ?: return lines
+        val n = l.wordCount
+        if (wordIndex !in 0 until n) return lines
+        val base = if (l.hasWordTimes) l.words!!.toMutableList() else LyricsTools.wordStarts(l).toMutableList()
+        base[wordIndex] = timeMs
+        for (k in wordIndex + 1 until n) if (base[k] < timeMs) base[k] = timeMs   // keep order
+        var start = l.startMs; var end = l.endMs
+        if (wordIndex == 0 || !l.timed) start = if (l.timed) minOf(l.startMs, timeMs) else timeMs
+        if (!l.timed) end = timeMs + 3000
+        return lines.toMutableList().also { it[index] = l.copy(startMs = start, endMs = maxOf(end, timeMs + 200), words = base) }
+    }
+
+    /** Back to estimated word timing for line [index]. */
+    fun clearWords(lines: List<LyricLine>, index: Int): List<LyricLine> =
+        lines.toMutableList().also { if (index in it.indices) it[index] = it[index].copy(words = null) }
 
     /**
      * LRC only stores starts, so the line before an instrumental break would stay on
@@ -166,7 +212,9 @@ object LyricsParser {
         val out = lines.toMutableList()
         if (index > 0 && out[index - 1].startMs >= 0) out[index - 1] = out[index - 1].copy(endMs = maxOf(timeMs, out[index - 1].startMs + 200))
         val end = if (songMs > timeMs) minOf(songMs, timeMs + 4000) else timeMs + 4000
-        out[index] = out[index].copy(startMs = timeMs, endMs = end)
+        val prev = out[index]
+        out[index] = prev.copy(startMs = timeMs, endMs = end,
+            words = if (prev.timed && prev.hasWordTimes) prev.words!!.map { it + (timeMs - prev.startMs) } else null)
         return out
     }
 
@@ -192,7 +240,8 @@ object LyricsParser {
         if (index !in lines.indices || !lines[index].timed) return lines
         val l = lines[index]
         val start = (l.startMs + deltaMs).coerceAtLeast(0L)
-        return lines.toMutableList().also { it[index] = l.copy(startMs = start, endMs = start + (l.endMs - l.startMs)) }
+        return lines.toMutableList().also { it[index] = l.copy(startMs = start, endMs = start + (l.endMs - l.startMs),
+            words = l.words?.map { w -> w + (start - l.startMs) }) }
     }
 
     /** Trim independently, keeping a positive duration within the known song. */
@@ -202,7 +251,7 @@ object LyricsParser {
         val start = startMs.coerceIn(0L, limit - 1)
         val end = endMs.coerceIn(start + 1, limit)
         return lines.toMutableList().also {
-            it[index] = it[index].copy(startMs = start, endMs = end)
+            it[index] = it[index].copy(startMs = start, endMs = end, words = it[index].words?.map { w -> w.coerceIn(start, end) })
         }
     }
 

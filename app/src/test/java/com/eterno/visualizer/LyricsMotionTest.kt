@@ -127,4 +127,43 @@ class LyricsMotionTest {
             "Each of us carried a load").map { LyricLine(-1, -1, it) }
         assertEquals(listOf(LyricRole.CHORUS, LyricRole.CHORUS, LyricRole.VERSE), LyricsTools.autoRoles(lines).map { it.role })
     }
+
+    @Test fun enhancedLrcGivesWordTimes() {
+        val l = LyricsParser.parse("[00:10.00]<00:10.00>I <00:10.50>need <00:11.20>you\n[00:14.00]next", 60_000)
+        assertEquals("I need you", l[0].text)
+        assertEquals(listOf(10_000L, 10_500L, 11_200L), l[0].words)
+        assertTrue(l[0].hasWordTimes)
+        assertNull(l[1].words)
+        assertEquals(longArrayOf(10_000L, 10_500L, 11_200L).toList(), LyricsTools.wordStarts(l[0]).toList())
+    }
+
+    @Test fun wordTapSyncKeepsOrderAndFollowsLineEdits() {
+        val lines = listOf(LyricLine(1000, 5000, "um dois tres"))
+        val m = LyricsParser.markWord(lines, 0, 1, 2600)
+        val w = m[0].words!!
+        assertEquals(3, w.size); assertEquals(2600L, w[1]); assertTrue(w[2] >= 2600L)
+        val moved = LyricsParser.nudge(m, 0, 500)
+        assertEquals(3100L, moved[0].words!![1])
+        val shifted = LyricsTools.shiftAll(m, -200)
+        assertEquals(2400L, shifted[0].words!![1])
+        assertEquals(m, LyricsTrack.fromJson(LyricsTrack(true, m).toJson()).lines)
+        // Editing the text to another word count falls back to the estimate.
+        assertFalse(m[0].copy(text = "um dois").hasWordTimes)
+    }
+
+    @Test fun adLibsAreSmallerSofterAndLoseTheirParentheses() {
+        val t = track(LyricLine(0, 5000, "baby (ooh yeah)"))
+        val g = LyricsMotion.frame(t, 3000, 1f, mono).glyphs
+        assertEquals("babyoohyeah", g.joinToString("") { it.ch.toString() })
+        val main = g.first { it.ch == 'b' }; val ad = g.first { it.ch == 'o' }
+        assertTrue(ad.sx < main.sx * .8f); assertTrue(ad.alpha < main.alpha * .7f)
+        val off = LyricsMotion.frame(t.copy(adlibs = false), 3000, 1f, mono).glyphs
+        assertTrue(off.any { it.ch == '(' })
+    }
+
+    @Test fun everyRealMoveHasAFamily() {
+        val counts = LyricMove.values().filter { it != LyricMove.NONE }.groupingBy { LyricMoveFamily.of(it) }.eachCount()
+        assertEquals(LyricMoveFamily.values().toSet(), counts.keys)
+        assertTrue(counts.values.all { it >= 3 })
+    }
 }

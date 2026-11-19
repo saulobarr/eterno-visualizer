@@ -50,6 +50,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.eterno.visualizer.ui.components.EmptyArt
+import com.eterno.visualizer.ui.components.EternoBrush
+import com.eterno.visualizer.ui.components.EternoChip
+import com.eterno.visualizer.ui.components.EternoEmptyState
+import com.eterno.visualizer.ui.components.LiveBars
+import com.eterno.visualizer.ui.components.pressable
 import com.eterno.visualizer.ui.theme.EternoColors
 import com.eterno.visualizer.ui.theme.EternoIcons
 import kotlinx.coroutines.Dispatchers
@@ -194,16 +200,7 @@ internal fun MusicTab(
 }
 
 @Composable
-private fun MusicChip(label: String, on: Boolean, onClick: () -> Unit) {
-    Surface(Modifier.height(36.dp).clickable(onClick = onClick), shape = RoundedCornerShape(18.dp),
-        color = if (on) EternoColors.Accent else EternoColors.Surface,
-        border = BorderStroke(1.dp, if (on) EternoColors.Accent else EternoColors.Border)) {
-        Box(Modifier.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-            Text(label, color = if (on) EternoColors.OnAccent else EternoColors.Text, fontSize = 13.sp,
-                fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium)
-        }
-    }
-}
+private fun MusicChip(label: String, on: Boolean, onClick: () -> Unit) = EternoChip(label, on, onClick)
 
 /** Small cache of decoded covers so scrolling back does not decode again. */
 private object CoverCache {
@@ -247,10 +244,14 @@ private fun TrackRow(track: LocalTrack, playing: Boolean, onPlay: () -> Unit, on
     var menu by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().clickable(onClick = onPlay).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        TrackArt(track, track.id)
+        Box(contentAlignment = Alignment.Center) {
+            TrackArt(track, track.id)
+            if (playing) Box(Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(EternoColors.Scrim),
+                contentAlignment = Alignment.Center) { LiveBars(active = true) }
+        }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(track.title, color = if (playing) EternoColors.Accent else EternoColors.Text, fontSize = 15.sp,
+            Text(track.title, color = if (playing) EternoColors.Live else EternoColors.Text, fontSize = 15.sp,
                 fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(track.artist + " · " + track.album, color = EternoColors.Muted, fontSize = 12.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -288,9 +289,11 @@ private fun GroupRow(name: String, count: Int, onOpen: () -> Unit) {
 @Composable
 private fun MiniPlayer(track: LocalTrack, isPlaying: Boolean, onToggle: () -> Unit, onUse: () -> Unit) {
     Surface(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), shape = RoundedCornerShape(16.dp),
-        color = EternoColors.Elevated, border = BorderStroke(1.dp, EternoColors.Border)) {
+        color = EternoColors.Elevated, border = BorderStroke(1.dp, EternoBrush.Edge)) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
             TrackArt(track, track.id, 40)
+            Spacer(Modifier.width(10.dp))
+            LiveBars(active = isPlaying)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(track.title, color = EternoColors.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium,
@@ -298,13 +301,12 @@ private fun MiniPlayer(track: LocalTrack, isPlaying: Boolean, onToggle: () -> Un
                 Text("Usar no visualizer", color = EternoColors.Accent, fontSize = 12.sp,
                     modifier = Modifier.clickable(onClick = onUse))
             }
-            Surface(Modifier.size(44.dp).clickable(onClick = onToggle)
+            Box(Modifier.size(44.dp).pressable(onToggle, shape = RoundedCornerShape(22.dp), haptic = true)
+                .background(EternoBrush.Signature, RoundedCornerShape(22.dp))
                 .semantics { contentDescription = if (isPlaying) "Pausar" else "Tocar" },
-                shape = RoundedCornerShape(22.dp), color = EternoColors.Accent) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(if (isPlaying) EternoIcons.Pause else EternoIcons.Play, contentDescription = null,
-                        tint = EternoColors.OnAccent, modifier = Modifier.size(20.dp))
-                }
+                contentAlignment = Alignment.Center) {
+                Icon(if (isPlaying) EternoIcons.Pause else EternoIcons.Play, contentDescription = null,
+                    tint = EternoColors.OnAccent, modifier = Modifier.size(20.dp))
             }
         }
     }
@@ -322,19 +324,8 @@ private fun PermissionCard(asked: Boolean, onAsk: () -> Unit, onPickFile: () -> 
 
 @Composable
 private fun Message(title: String, body: String, action: String, onAction: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center) {
-        Icon(EternoIcons.Music, contentDescription = null, tint = EternoColors.Accent, modifier = Modifier.size(40.dp))
-        Spacer(Modifier.height(14.dp))
-        Text(title, color = EternoColors.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(6.dp))
-        Text(body, color = EternoColors.Muted, fontSize = 13.sp)
-        Spacer(Modifier.height(16.dp))
-        Surface(Modifier.height(48.dp).clickable(onClick = onAction), shape = RoundedCornerShape(14.dp),
-            color = EternoColors.Accent) {
-            Box(Modifier.padding(horizontal = 22.dp), contentAlignment = Alignment.Center) {
-                Text(action, color = EternoColors.OnAccent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            }
-        }
+    // Item 555: the same breathing illustration as the other empty screens.
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
+        EternoEmptyState(EmptyArt.MUSIC, title, body, action = action, onAction = onAction)
     }
 }

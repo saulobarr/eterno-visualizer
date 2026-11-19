@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="eterno_icon_background">#0C111B</color>
+    <!-- Same value as EternoColors.Background. -->
+    <color name="eterno_window_background">#090C13</color>
 </resources>

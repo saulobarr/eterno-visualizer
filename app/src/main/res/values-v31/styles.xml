@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+ system splash: the app icon on the app's own background (item 564). -->
+    <style name="EternoTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/eterno_window_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:statusBarColor">@color/eterno_window_background</item>
+        <item name="android:navigationBarColor">@color/eterno_window_background</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">@color/eterno_window_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_eterno_foreground</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/eterno_icon_background</item>
+    </style>
+</resources>

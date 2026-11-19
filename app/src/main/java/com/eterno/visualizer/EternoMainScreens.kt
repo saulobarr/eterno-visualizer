@@ -2,17 +2,15 @@ package com.eterno.visualizer
 
 import android.net.Uri
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.produceState
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,39 +30,69 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
-import androidx.compose.ui.graphics.vector.ImageVector
-import com.eterno.visualizer.ui.theme.EternoIcons
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.eterno.visualizer.ui.components.EmptyArt
+import com.eterno.visualizer.ui.components.EternoAliveLogic
+import com.eterno.visualizer.ui.components.EternoBrush
+import com.eterno.visualizer.ui.components.EternoChip
+import com.eterno.visualizer.ui.components.EternoEmptyState
+import com.eterno.visualizer.ui.components.GhostButton
+import com.eterno.visualizer.ui.components.GlowCard
+import com.eterno.visualizer.ui.components.LiveBars
+import com.eterno.visualizer.ui.components.SignatureBadge
+import com.eterno.visualizer.ui.components.SignatureButton
+import com.eterno.visualizer.ui.components.SignatureProgress
+import com.eterno.visualizer.ui.components.SignatureText
+import com.eterno.visualizer.ui.components.enterStagger
+import com.eterno.visualizer.ui.components.pressable
+import com.eterno.visualizer.ui.components.rememberBreath
+import com.eterno.visualizer.ui.components.rememberLoop
 import com.eterno.visualizer.ui.theme.EternoColors
+import com.eterno.visualizer.ui.theme.EternoIcons
+import com.eterno.visualizer.ui.theme.EternoMotion
 import com.eterno.visualizer.ui.theme.EternoRadius
+import com.eterno.visualizer.ui.theme.rememberEternoHaptics
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -131,6 +160,17 @@ internal object MainScreensLogic {
     /** Templates shown first: few, visually distinct. */
     val featured = listOf(StudioPreset.PHONK_PULSE, StudioPreset.FELINE, StudioPreset.AVEE_REFERENCE,
         StudioPreset.AURA, StudioPreset.PRISM_ORB)
+    /** Name shown on a project card: Lyrics projects are not a spectrum template. */
+    fun sceneLabel(scene: StudioScene): String =
+        if (scene == StudioScene.LYRICS) "Lyrics" else presetFor(scene).label
+
+    /** Início: a short greeting by the hour of the day (0–23). */
+    fun greeting(hour: Int): String = when (hour) {
+        in 5..11 -> "Bom dia"
+        in 12..17 -> "Boa tarde"
+        else -> "Boa noite"
+    }
+
     val gallery = listOf(StudioPreset.PHONK_PULSE, StudioPreset.FELINE, StudioPreset.AVEE_REFERENCE,
         StudioPreset.AURA, StudioPreset.PRISM_ORB, StudioPreset.NIGHTDRIVE, StudioPreset.MINIMAL)
 }
@@ -140,7 +180,6 @@ private val Panel = EternoColors.Surface
 private val CardC = EternoColors.Card
 private val Edge = EternoColors.Border
 private val Brand = EternoColors.Accent
-private val OnBrand = EternoColors.OnAccent
 private val TextC = EternoColors.Text
 private val Dim = EternoColors.Muted
 
@@ -149,62 +188,71 @@ internal fun EternoMainShell(tab: MainTab, onTab: (MainTab) -> Unit, exporting: 
                              content: @Composable () -> Unit) {
     // Back from another area returns to Início before leaving the app.
     BackHandler(enabled = tab != MainTab.HOME) { onTab(MainTab.HOME) }
+    val haptics = rememberEternoHaptics()
     Column(Modifier.fillMaxSize().background(Bg)) {
-        Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+        // Each area fades in when chosen (item 548), instead of a hard cut.
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            Crossfade(targetState = tab, animationSpec = tween(EternoMotion.MediumMs, easing = EternoMotion.Standard),
+                label = "area") { shown -> if (shown == tab) content() else Box(Modifier.fillMaxSize()) }
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(EternoBrush.Hairline))
         Row(Modifier.fillMaxWidth().background(Panel).navigationBarsPadding().height(72.dp)) {
             MainTab.values().forEach { t ->
-                val on = t == tab
-                Column(Modifier.weight(1f).height(72.dp).clickable { onTab(t) }
-                    .semantics { contentDescription = t.label },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center) {
-                    Box(Modifier.width(56.dp).height(28.dp).clip(RoundedCornerShape(14.dp))
-                        .background(if (on) EternoColors.Selected else Color.Transparent),
-                        contentAlignment = Alignment.Center) {
-                        Icon(t.icon, contentDescription = null, tint = if (on) Brand else Dim,
-                            modifier = Modifier.size(22.dp))
-                        if (t == MainTab.EXPORTS && exporting)
-                            Box(Modifier.align(Alignment.TopEnd).padding(top = 3.dp, end = 12.dp)
-                                .size(7.dp).clip(RoundedCornerShape(4.dp)).background(EternoColors.Live))
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    Text(t.label, color = if (on) Brand else Dim, fontSize = 11.sp,
-                        fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium)
+                NavItem(t, on = t == tab, badge = t == MainTab.EXPORTS && exporting, modifier = Modifier.weight(1f)) {
+                    if (t != tab) haptics.tick()
+                    onTab(t)
                 }
             }
         }
     }
 }
 
+/** Bottom bar item: the pill grows under the chosen icon, the icon pops with a spring. */
+@Composable
+private fun NavItem(t: MainTab, on: Boolean, badge: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val pillWidth by animateDpAsState(if (on) 58.dp else 30.dp,
+        spring(dampingRatio = .6f, stiffness = 500f), label = "pill")
+    val pillAlpha by animateFloatAsState(if (on) 1f else 0f, tween(EternoMotion.MediumMs), label = "pillA")
+    val iconScale by animateFloatAsState(if (on) 1.1f else 1f, spring(dampingRatio = .45f, stiffness = 600f), label = "icon")
+    val tint by animateColorAsState(if (on) EternoColors.AccentSoft else Dim, tween(EternoMotion.MediumMs), label = "tint")
+    val breath by rememberBreath(1600)
+    Column(modifier.height(72.dp).clickable(onClick = onClick)
+        .semantics { contentDescription = t.label },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center) {
+        Box(Modifier.width(58.dp).height(30.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.width(pillWidth).height(30.dp).graphicsLayer { alpha = pillAlpha }
+                .clip(RoundedCornerShape(15.dp)).background(EternoColors.Selected)
+                .border(1.dp, EternoBrush.Edge, RoundedCornerShape(15.dp)))
+            Icon(t.icon, contentDescription = null, tint = tint,
+                modifier = Modifier.size(22.dp).graphicsLayer { scaleX = iconScale; scaleY = iconScale })
+            if (badge)
+                Box(Modifier.align(Alignment.TopEnd).padding(top = 3.dp, end = 13.dp)
+                    .size(7.dp).graphicsLayer { val k = .8f + .4f * breath; scaleX = k; scaleY = k }
+                    .clip(CircleShape).background(EternoColors.Live))
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(t.label, color = tint, fontSize = 11.sp,
+            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
+    }
+}
+
 @Composable
 private fun SectionTitle(text: String, action: String? = null, onAction: (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, color = TextC, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.weight(1f))
+        Text(text.uppercase(Locale.getDefault()), color = Dim, fontSize = 11.sp, letterSpacing = 1.5.sp,
+            fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         if (action != null && onAction != null)
             TextButton(onClick = onAction) { Text(action, color = Brand, fontSize = 13.sp) }
     }
 }
 
+/** Screen title with an optional one-line subtitle, shared by Criar/Projetos/Exportações. */
 @Composable
-private fun PrimaryButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Surface(modifier.height(56.dp).clickable(onClick = onClick), shape = RoundedCornerShape(16.dp),
-        color = Brand) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(label, color = OnBrand, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-        }
-    }
-}
-
-@Composable
-private fun ShortcutCard(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier) {
-    Surface(modifier.height(78.dp).clickable(onClick = onClick), shape = RoundedCornerShape(EternoRadius.Medium),
-        color = CardC, border = BorderStroke(1.dp, Edge)) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Icon(icon, contentDescription = null, tint = Brand, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.height(6.dp))
-            Text(label, color = TextC, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-        }
+private fun ScreenHeader(title: String, subtitle: String? = null) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(title, color = TextC, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+        if (subtitle != null) Text(subtitle, color = Dim, fontSize = 13.sp)
     }
 }
 
@@ -233,27 +281,32 @@ private fun ProjectThumb(p: StudioProject, modifier: Modifier) {
     } else if (p.scene == StudioScene.LYRICS) {
         Box(modifier.clip(RoundedCornerShape(11.dp)).background(Brush.linearGradient(
             listOf(EternoColors.Selected, EternoColors.Background))), contentAlignment = Alignment.Center) {
-            Text("Aa", color = EternoColors.AccentSoft, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            SignatureText("Aa", 22.sp)
         }
     } else {
         StudioTemplateThumbnail(MainScreensLogic.presetFor(p.scene), modifier)
     }
 }
 
-/** Início/Criar: one card per studio (Spectrum or Lyrics). */
+/** Início/Criar: one card per studio (Spectrum or Lyrics). The primary one wears the gradient. */
 @Composable
-private fun CreateKindCard(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector,
+private fun CreateKindCard(title: String, subtitle: String, icon: ImageVector,
                            primary: Boolean, onClick: () -> Unit, modifier: Modifier) {
-    Surface(modifier.clickable(onClick = onClick), shape = RoundedCornerShape(EternoRadius.Medium),
-        color = if (primary) EternoColors.Accent else EternoColors.Card,
-        border = BorderStroke(1.dp, if (primary) EternoColors.Accent else EternoColors.Border)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(icon, contentDescription = null, tint = if (primary) EternoColors.OnAccent else EternoColors.Accent,
-                modifier = Modifier.size(26.dp))
-            Text(title, color = if (primary) EternoColors.OnAccent else EternoColors.Text, fontSize = 17.sp,
+    val shape = RoundedCornerShape(EternoRadius.Large)
+    Box(modifier.pressable(onClick, shape = shape, role = Role.Button)
+        .then(if (primary) Modifier.background(EternoBrush.Signature, shape)
+            else Modifier.background(CardC, shape).border(1.dp, EternoBrush.Edge, shape))) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (primary) {
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(EternoColors.OnAccent.copy(alpha = .14f)),
+                    contentAlignment = Alignment.Center) {
+                    Icon(icon, contentDescription = null, tint = EternoColors.OnAccent, modifier = Modifier.size(22.dp))
+                }
+            } else SignatureBadge(icon, 40.dp)
+            Text(title, color = if (primary) EternoColors.OnAccent else TextC, fontSize = 17.sp,
                 fontWeight = FontWeight.Bold)
-            Text(subtitle, color = if (primary) EternoColors.OnAccent.copy(alpha = .75f) else EternoColors.Muted,
-                fontSize = 12.sp, maxLines = 2)
+            Text(subtitle, color = if (primary) EternoColors.OnAccent.copy(alpha = .78f) else Dim,
+                fontSize = 12.sp, maxLines = 2, lineHeight = 16.sp)
         }
     }
 }
@@ -271,67 +324,68 @@ internal fun HomeTab(
 ) {
     // Redesign: an editorial opening — brand, one idea, one main action, then "continue".
     val last = projects.maxByOrNull { it.updatedAt }
+    val hour = remember { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
         .padding(horizontal = 24.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.enterStagger(0), verticalAlignment = Alignment.CenterVertically) {
             Icon(EternoIcons.Infinity, contentDescription = null, tint = Brand, modifier = Modifier.size(34.dp))
             Spacer(Modifier.width(10.dp))
-            Column {
+            Column(Modifier.weight(1f)) {
                 Text("ETERNO", color = TextC, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 3.sp)
                 Text("STUDIO", color = Dim, fontSize = 10.sp, letterSpacing = 4.sp)
             }
+            Text(MainScreensLogic.greeting(hour), color = Dim, fontSize = 12.sp)
         }
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("O som ganha\nforma.", color = TextC, fontSize = 38.sp, lineHeight = 42.sp,
-                fontWeight = FontWeight.Bold)
+        Column(Modifier.enterStagger(1), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(buildAnnotatedString {
+                append("O som ganha\n")
+                withStyle(SpanStyle(brush = EternoBrush.Signature)) { append("forma.") }
+            }, color = TextC, fontSize = 38.sp, lineHeight = 42.sp, fontWeight = FontWeight.Bold)
             Text("Crie visuais que se movem com a sua música.", color = Dim, fontSize = 15.sp)
         }
-        HomeHero(Modifier.fillMaxWidth().height(250.dp))
+        HomeHero(Modifier.fillMaxWidth().height(250.dp).enterStagger(2))
         // Two separate studios: the spectrum visualizer and the animated lyrics.
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            CreateKindCard("Spectrum", "Visual que reage à música", EternoIcons.Waveform, true, onNew, Modifier.weight(1f))
-            CreateKindCard("Lyrics", "Letra animada no tempo", EternoIcons.Content, false, onNewLyrics, Modifier.weight(1f))
+        Row(Modifier.enterStagger(3).height(androidx.compose.foundation.layout.IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            CreateKindCard("Spectrum", "Visual que reage à música", EternoIcons.Waveform, true, onNew,
+                Modifier.weight(1f).fillMaxHeight())
+            CreateKindCard("Lyrics", "Letra animada no tempo", EternoIcons.Content, false, onNewLyrics,
+                Modifier.weight(1f).fillMaxHeight())
         }
-        Surface(Modifier.fillMaxWidth().height(50.dp).clickable { onGo(MainTab.MUSIC) },
-            shape = RoundedCornerShape(16.dp), color = Color.Transparent, border = BorderStroke(1.dp, Edge)) {
-            Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                Icon(EternoIcons.Music, contentDescription = null, tint = TextC, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Minhas músicas", color = TextC, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-            }
-        }
+        GhostButton("Minhas músicas", { onGo(MainTab.MUSIC) }, Modifier.fillMaxWidth().enterStagger(4),
+            icon = EternoIcons.Music)
         if (last != null) {
-            Text("CONTINUAR CRIANDO", color = Dim, fontSize = 11.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.SemiBold)
-            Surface(Modifier.fillMaxWidth().clickable { onOpen(last.id) }, shape = RoundedCornerShape(EternoRadius.Medium),
-                color = Panel) {
-                Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    ProjectThumb(last, Modifier.width(64.dp).height(64.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(last.name, color = TextC, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text((last.audioName ?: "Sem música") + " · " + whenText(last.updatedAt),
-                            color = if (last.audioName == null) EternoColors.Caution else Dim, fontSize = 12.sp,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    Surface(Modifier.size(44.dp).semantics { contentDescription = "Abrir projeto" },
-                        shape = RoundedCornerShape(22.dp), color = EternoColors.Selected) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(EternoIcons.Play, contentDescription = null, tint = Brand, modifier = Modifier.size(18.dp))
+            Column(Modifier.enterStagger(5), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionTitle("Continuar criando",
+                    action = if (projects.size > 1) "Ver todos (" + projects.size + ")" else null,
+                    onAction = { onGo(MainTab.LIBRARY) })
+                val shape = RoundedCornerShape(EternoRadius.Large)
+                GlowCard(Modifier.fillMaxWidth().pressable({ onOpen(last.id) }, shape = shape, role = Role.Button),
+                    glowing = true, shape = shape, color = Panel) {
+                    Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        ProjectThumb(last, Modifier.width(64.dp).height(64.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(last.name, color = TextC, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text((last.audioName ?: "Sem música") + " · " + whenText(last.updatedAt),
+                                color = if (last.audioName == null) EternoColors.Caution else Dim, fontSize = 12.sp,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            StatusLabel(MainScreensLogic.status(last, exportingId))
+                        }
+                        Box(Modifier.size(44.dp).clip(CircleShape).background(EternoBrush.Signature)
+                            .semantics { contentDescription = "Abrir projeto" }, contentAlignment = Alignment.Center) {
+                            Icon(EternoIcons.Play, contentDescription = null, tint = EternoColors.OnAccent,
+                                modifier = Modifier.size(18.dp))
                         }
                     }
-                }
-            }
-            if (projects.size > 1) {
-                TextButton(onClick = { onGo(MainTab.LIBRARY) }) {
-                    Text("Ver todos os projetos (" + projects.size + ")", color = Brand, fontSize = 13.sp)
                 }
             }
         }
         if (hasSession) {
             TextButton(onClick = onResumeSession) {
-                Icon(EternoIcons.Play, contentDescription = null, tint = EternoColors.Live, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
+                LiveBars(active = true)
+                Spacer(Modifier.width(8.dp))
                 Text("Retomar sessão de áudio", color = TextC, fontSize = 13.sp)
             }
         }
@@ -339,42 +393,48 @@ internal fun HomeTab(
 }
 
 /**
- * Brand hero: a ring of bars breathing slowly around a dark disc with the ∞.
- * One light animation (static when the system turns animations off).
+ * Brand hero: a ring of bars around a dark disc with the ∞, now with a heartbeat —
+ * a kick-like pulse at 96 BPM swells the bars and the halo, and a few sparks orbit.
+ * Static when the system turns animations off.
  */
 @Composable
 private fun HomeHero(modifier: Modifier) {
-    val context = LocalContext.current
-    val reduced = remember {
-        android.provider.Settings.Global.getFloat(context.contentResolver,
-            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-    }
-    val t = if (reduced) 0f else {
-        val tr = androidx.compose.animation.core.rememberInfiniteTransition(label = "hero")
-        val v by tr.animateFloat(0f, (2 * Math.PI).toFloat(),
-            androidx.compose.animation.core.infiniteRepeatable(
-                androidx.compose.animation.core.tween(9000, easing = androidx.compose.animation.core.LinearEasing)),
-            label = "phase")
-        v
-    }
-    val brand = Brand; val soft = EternoColors.AccentSoft; val cyan = EternoColors.Live
+    val t by rememberLoop(9000, "heroPhase")
+    val beat by rememberLoop(625, "heroBeat")
+    val brand = Brand; val soft = EternoColors.AccentSoft; val cyan = EternoColors.Live; val disc = Bg
     androidx.compose.foundation.Canvas(modifier.semantics { contentDescription = "Arte do Eterno Studio" }) {
+        val phase = t * (2 * Math.PI).toFloat()
+        val kick = EternoAliveLogic.beatPulse(beat)
         val c = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
-        val r = size.minDimension * .30f
+        val r = size.minDimension * .30f * (1f + .025f * kick)
+        // Halo that breathes with the kick.
+        drawCircle(Brush.radialGradient(listOf(brand.copy(alpha = .20f + .18f * kick), cyan.copy(alpha = .05f),
+            Color.Transparent), c, r * 2.1f), r * 2.1f, c)
         val bars = 120
+        val gap = 4.dp.toPx()
         for (i in 0 until bars) {
             val a = (2 * Math.PI * i / bars).toFloat()
-            val wave = .5f + .5f * kotlin.math.sin(a * 3f + t) * kotlin.math.cos(a * 5f - t * .7f)
-            val len = r * (.08f + .42f * wave * wave)
+            val wave = .5f + .5f * kotlin.math.sin(a * 3f + phase) * kotlin.math.cos(a * 5f - phase * .7f)
+            val len = r * (.08f + .42f * wave * wave) * (1f + .45f * kick)
             val dx = kotlin.math.sin(a); val dy = -kotlin.math.cos(a)
-            val color = if (i % 11 == 0) cyan.copy(alpha = .8f) else brand.copy(alpha = .55f + .45f * wave)
-            drawLine(color, androidx.compose.ui.geometry.Offset(c.x + dx * (r + 4.dp.toPx()), c.y + dy * (r + 4.dp.toPx())),
-                androidx.compose.ui.geometry.Offset(c.x + dx * (r + 4.dp.toPx() + len), c.y + dy * (r + 4.dp.toPx() + len)),
+            val mix = (.5f + .5f * kotlin.math.sin(a + phase * .5f))
+            val color = androidx.compose.ui.graphics.lerp(brand, cyan, mix * mix).copy(alpha = .55f + .45f * wave)
+            drawLine(color, androidx.compose.ui.geometry.Offset(c.x + dx * (r + gap), c.y + dy * (r + gap)),
+                androidx.compose.ui.geometry.Offset(c.x + dx * (r + gap + len), c.y + dy * (r + gap + len)),
                 strokeWidth = 2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
         }
-        drawCircle(brand.copy(alpha = .18f), r * 1.02f, c)
-        drawCircle(Color(0xFF05060B), r, c)
-        drawCircle(soft.copy(alpha = .9f), r, c, style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
+        // Sparks on slow orbits, brighter on the kick.
+        for (i in 0 until 14) {
+            val speed = .6f + (i % 5) * .22f
+            val a = phase * speed * (if (i % 2 == 0) 1f else -1f) + i * 2.4f
+            val rr = r * (1.72f + .16f * kotlin.math.sin(i * 1.3f + phase))
+            val sc = if (i % 3 == 0) cyan else soft
+            drawCircle(sc.copy(alpha = .35f + .5f * kick * ((i % 4) / 3f)), (1.4f + (i % 3) * .7f).dp.toPx(),
+                androidx.compose.ui.geometry.Offset(c.x + kotlin.math.cos(a) * rr, c.y + kotlin.math.sin(a) * rr))
+        }
+        drawCircle(brand.copy(alpha = .18f + .2f * kick), r * 1.02f, c)
+        drawCircle(disc, r, c)
+        drawCircle(soft.copy(alpha = .75f + .25f * kick), r, c, style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
         // ∞ drawn with the same curve as the icon
         val s = r * .055f
         val path = androidx.compose.ui.graphics.Path().apply {
@@ -388,15 +448,16 @@ private fun HomeHero(modifier: Modifier) {
             val g1 = p(14f, 15.5f); val g2 = p(10f, 8.5f); cubicTo(g1.x, g1.y, g2.x, g2.y, a0.x, a0.y)
             close()
         }
-        drawPath(path, soft, style = androidx.compose.ui.graphics.drawscope.Stroke(2.2.dp.toPx(),
+        drawPath(path, EternoBrush.Signature, style = androidx.compose.ui.graphics.drawscope.Stroke(2.4.dp.toPx(),
             cap = androidx.compose.ui.graphics.StrokeCap.Round))
     }
 }
 
 @Composable
-private fun ProjectRow(p: StudioProject, status: ProjectStatus, onOpen: () -> Unit) {
-    Surface(Modifier.fillMaxWidth().clickable(onClick = onOpen), shape = RoundedCornerShape(EternoRadius.Medium),
-        color = CardC, border = BorderStroke(1.dp, Edge)) {
+private fun ProjectRow(p: StudioProject, status: ProjectStatus, index: Int, onOpen: () -> Unit) {
+    val shape = RoundedCornerShape(EternoRadius.Medium)
+    GlowCard(Modifier.fillMaxWidth().enterStagger(index).pressable(onOpen, shape = shape, role = Role.Button),
+        shape = shape) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
             ProjectThumb(p, Modifier.width(64.dp).height(64.dp))
             Spacer(Modifier.width(12.dp))
@@ -407,6 +468,28 @@ private fun ProjectRow(p: StudioProject, status: ProjectStatus, onOpen: () -> Un
                     color = if (p.audioName == null) EternoColors.Caution else Dim, fontSize = 11.sp, maxLines = 1,
                     overflow = TextOverflow.Ellipsis)
                 StatusLabel(status)
+            }
+            Icon(EternoIcons.Chevron, contentDescription = null, tint = Dim, modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
+/** Template card for the Criar gallery: thumbnail, name, springy press. */
+@Composable
+private fun TemplateCard(preset: StudioPreset, index: Int, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(EternoRadius.Medium)
+    GlowCard(Modifier.enterStagger(index).pressable(onClick, shape = shape, role = Role.Button), shape = shape) {
+        Column {
+            Box {
+                StudioTemplateThumbnail(preset, Modifier.fillMaxWidth().height(120.dp))
+                Box(Modifier.fillMaxWidth().height(120.dp).background(Brush.verticalGradient(
+                    listOf(Color.Transparent, Color.Transparent, CardC.copy(alpha = .85f)))))
+            }
+            Column(Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp, top = 2.dp)) {
+                Text(preset.label, color = TextC, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(preset.subtitle, color = Dim, fontSize = 11.sp, maxLines = 2,
+                    overflow = TextOverflow.Ellipsis, lineHeight = 15.sp)
             }
         }
     }
@@ -422,33 +505,19 @@ internal fun CreateTab(onNew: () -> Unit, onImport: () -> Unit, onTemplate: (Stu
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item(span = { GridItemSpan(2) }) {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text("Criar", color = TextC, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                Box(Modifier.enterStagger(0)) { ScreenHeader("Criar", "Escolha por onde começar") }
                 CreateKindCard("Lyrics", "Letra animada: estilos, efeitos, sincronia e ritmo", EternoIcons.Content,
-                    false, onNewLyrics, Modifier.fillMaxWidth())
-                Text("SPECTRUM", color = Dim, fontSize = 11.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.SemiBold)
-                PrimaryButton("Spectrum em branco", onNew, Modifier.fillMaxWidth())
-                Surface(Modifier.fillMaxWidth().height(52.dp).clickable(onClick = onImport),
-                    shape = RoundedCornerShape(16.dp), color = CardC, border = BorderStroke(1.dp, Edge)) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text("Começar por uma música", color = TextC, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                    }
+                    false, onNewLyrics, Modifier.fillMaxWidth().enterStagger(1))
+                Column(Modifier.enterStagger(2), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SectionTitle("Spectrum")
+                    SignatureButton("Spectrum em branco", onNew, Modifier.fillMaxWidth(), icon = EternoIcons.Waveform)
+                    GhostButton("Começar por uma música", onImport, Modifier.fillMaxWidth(), icon = EternoIcons.Music)
                 }
-                Text("Ou escolha um template", color = Dim, fontSize = 13.sp)
+                Text("Ou escolha um template", color = Dim, fontSize = 13.sp, modifier = Modifier.enterStagger(3))
             }
         }
-        items(MainScreensLogic.gallery) { preset ->
-            Surface(Modifier.clickable { onTemplate(preset) }, shape = RoundedCornerShape(EternoRadius.Medium),
-                color = CardC, border = BorderStroke(1.dp, Edge)) {
-                Column {
-                    StudioTemplateThumbnail(preset, Modifier.fillMaxWidth().height(120.dp))
-                    Column(Modifier.padding(10.dp)) {
-                        Text(preset.label, color = TextC, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(preset.subtitle, color = Dim, fontSize = 11.sp, maxLines = 2,
-                            overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
+        itemsIndexed(MainScreensLogic.gallery) { i, preset ->
+            TemplateCard(preset, 4 + i) { onTemplate(preset) }
         }
     }
 }
@@ -474,48 +543,52 @@ internal fun LibraryTab(
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item(span = { GridItemSpan(2) }) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Projetos", color = TextC, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-                OutlinedTextField(value = query, onValueChange = { query = it.take(48) },
-                    placeholder = { Text("Buscar projeto ou música") }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth())
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    MainScreensLogic.Filter.values().forEach { f ->
-                        Chip(f.label, f == filter) { filter = f }
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    MainScreensLogic.Sort.values().forEach { s ->
-                        Chip("↕ " + s.label, s == sort) { sort = s }
+                ScreenHeader("Projetos", StudioPreviewPresentation.savedProjectCount(projects.size))
+                if (projects.isNotEmpty()) {
+                    OutlinedTextField(value = query, onValueChange = { query = it.take(48) },
+                        leadingIcon = { Icon(EternoIcons.Search, contentDescription = null, tint = Dim) },
+                        placeholder = { Text("Buscar projeto ou música") }, singleLine = true,
+                        shape = RoundedCornerShape(EternoRadius.Medium),
+                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Brand, unfocusedBorderColor = Edge,
+                            focusedContainerColor = Panel, unfocusedContainerColor = Panel),
+                        modifier = Modifier.fillMaxWidth())
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        MainScreensLogic.Filter.values().forEach { f ->
+                            EternoChip(f.label, f == filter, { filter = f })
+                        }
+                        Box(Modifier.width(1.dp).height(20.dp).background(Edge))
+                        MainScreensLogic.Sort.values().forEach { s ->
+                            EternoChip("↕ " + s.label, s == sort, { sort = s })
+                        }
                     }
                 }
-                Text(StudioPreviewPresentation.savedProjectCount(projects.size), color = Dim, fontSize = 11.sp)
             }
         }
         if (shown.isEmpty()) {
             item(span = { GridItemSpan(2) }) {
-                Surface(shape = RoundedCornerShape(EternoRadius.Large), color = Panel, border = BorderStroke(1.dp, Edge)) {
-                    Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(if (projects.isEmpty()) "Sua biblioteca começa aqui" else "Nada encontrado",
-                            color = TextC, fontWeight = FontWeight.SemiBold)
-                        Text(if (projects.isEmpty()) "Crie um projeto para ele aparecer aqui."
-                            else "Tente outro nome ou filtro.", color = Dim, fontSize = 12.sp)
-                        if (projects.isEmpty()) PrimaryButton("Novo edit", onNew, Modifier.fillMaxWidth())
-                    }
-                }
+                if (projects.isEmpty())
+                    EternoEmptyState(EmptyArt.PROJECTS, "Sua biblioteca começa aqui",
+                        "Cada visualizer ou letra que você criar fica salvo aqui, com a prévia do último quadro.",
+                        action = "Criar o primeiro", onAction = onNew)
+                else
+                    EternoEmptyState(EmptyArt.SEARCH, "Nada encontrado",
+                        "Nenhum projeto combina com “" + query.trim() + "” neste filtro. Tente outro nome ou filtro.")
             }
         }
-        items(shown, key = { it.id }) { p ->
+        itemsIndexed(shown, key = { _, p -> p.id }) { i, p ->
             var menu by remember { mutableStateOf(false) }
-            Surface(Modifier.clickable { onOpen(p.id) }, shape = RoundedCornerShape(EternoRadius.Medium),
-                color = CardC, border = BorderStroke(1.dp, Edge)) {
+            val shape = RoundedCornerShape(EternoRadius.Medium)
+            GlowCard(Modifier.enterStagger(i).pressable({ onOpen(p.id) }, shape = shape, role = Role.Button),
+                glowing = p.id == exportingId, shape = shape) {
                 Column {
                     Box {
                         ProjectThumb(p, Modifier.fillMaxWidth().height(104.dp))
                         Box(Modifier.align(Alignment.TopEnd)) {
-                            TextButton(onClick = { menu = true },
-                                modifier = Modifier.semantics { contentDescription = "Mais ações" }) {
-                                Icon(EternoIcons.More, contentDescription = null, tint = TextC)
+                            Box(Modifier.padding(6.dp).size(36.dp).clip(CircleShape).background(EternoColors.Scrim)
+                                .clickable { menu = true }.semantics { contentDescription = "Mais ações" },
+                                contentAlignment = Alignment.Center) {
+                                Icon(EternoIcons.More, contentDescription = null, tint = TextC, modifier = Modifier.size(18.dp))
                             }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                 DropdownMenuItem(text = { Text("Abrir") }, onClick = { menu = false; onOpen(p.id) })
@@ -530,7 +603,7 @@ internal fun LibraryTab(
                     Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(p.name, color = TextC, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(MainScreensLogic.presetFor(p.scene).label + " · " + whenText(p.updatedAt),
+                        Text(MainScreensLogic.sceneLabel(p.scene) + " · " + whenText(p.updatedAt),
                             color = Dim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (p.audioName == null) Text("Sem música", color = EternoColors.Caution, fontSize = 11.sp)
                         StatusLabel(MainScreensLogic.status(p, exportingId))
@@ -555,17 +628,6 @@ internal fun LibraryTab(
     }
 }
 
-@Composable
-private fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
-    Surface(Modifier.height(36.dp).clickable(onClick = onClick), shape = RoundedCornerShape(18.dp),
-        color = if (on) Brand else Panel, border = BorderStroke(1.dp, if (on) Brand else Edge)) {
-        Box(Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-            Text(label, color = if (on) OnBrand else TextC, fontSize = 12.sp,
-                fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium)
-        }
-    }
-}
-
 // ---------------------------------------------------------------- Exportações
 
 @Composable
@@ -574,43 +636,55 @@ internal fun ExportsTab(
     exported: List<StudioProject>, onOpenExport: (Uri) -> Unit, onOpenProject: (String) -> Unit,
     onBackup: () -> Unit, onRestore: () -> Unit, hasProjects: Boolean,
 ) {
+    val idle = !status.running && !status.completed && status.message.isBlank()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("Exportações", color = TextC, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-        Surface(shape = RoundedCornerShape(EternoRadius.Large),
-            color = if (status.completed) EternoColors.SuccessSurface else Panel, border = BorderStroke(1.dp, Edge)) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                when {
-                    status.running -> {
-                        Text("◔  Exportando" + (exportingName?.let { " · $it" } ?: ""), color = EternoColors.Warning,
-                            fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        LinearProgressIndicator(progress = { status.percent / 100f }, modifier = Modifier.fillMaxWidth(),
-                            color = Brand, trackColor = EternoColors.Track)
-                        Text(status.percent.toString() + "% · " + status.message, color = Dim, fontSize = 12.sp)
-                    }
-                    status.completed -> {
-                        Text("✓  Exportação concluída", color = EternoColors.Success, fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold)
-                        if (status.message.isNotBlank()) Text(status.message, color = Dim, fontSize = 12.sp)
-                        lastExportUri?.let { uri ->
-                            TextButton(onClick = { onOpenExport(uri) }) { Text("Abrir vídeo", color = Brand) }
+        ScreenHeader("Exportações", "Vídeos MP4 prontos para postar")
+        if (idle && exported.isEmpty()) {
+            EternoEmptyState(EmptyArt.EXPORTS, "Seus vídeos aparecem aqui",
+                "Abra um projeto e toque em Exportar. O progresso, o vídeo pronto e o histórico ficam nesta tela.")
+        } else {
+            GlowCard(glowing = status.running || status.completed,
+                color = if (status.completed) EternoColors.SuccessSurface else Panel) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    when {
+                        status.running -> {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                LiveBars(active = true, color = EternoColors.Warning)
+                                Spacer(Modifier.width(10.dp))
+                                Text("◔  Exportando" + (exportingName?.let { " · $it" } ?: ""), color = EternoColors.Warning,
+                                    fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f),
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                SignatureText(status.percent.toString() + "%", 18.sp)
+                            }
+                            SignatureProgress(status.percent / 100f)
+                            if (status.message.isNotBlank()) Text(status.message, color = Dim, fontSize = 12.sp)
                         }
+                        status.completed -> {
+                            Text("✓  Exportação concluída", color = EternoColors.Success, fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold)
+                            if (status.message.isNotBlank()) Text(status.message, color = Dim, fontSize = 12.sp)
+                            lastExportUri?.let { uri ->
+                                SignatureButton("Abrir vídeo", { onOpenExport(uri) }, Modifier.fillMaxWidth(),
+                                    icon = EternoIcons.Play, height = 50.dp)
+                            }
+                        }
+                        status.message.isNotBlank() -> Text(status.message, color = EternoColors.Caution, fontSize = 13.sp)
+                        else -> Text("Nenhuma exportação em andamento. Exporte pelo botão Exportar dentro do editor.",
+                            color = Dim, fontSize = 13.sp)
                     }
-                    status.message.isNotBlank() -> Text(status.message, color = EternoColors.Caution, fontSize = 13.sp)
-                    else -> Text("Nenhuma exportação em andamento. Exporte pelo botão Exportar dentro do editor.",
-                        color = Dim, fontSize = 13.sp)
                 }
             }
         }
         if (exported.isNotEmpty()) {
             SectionTitle("Projetos exportados")
-            exported.sortedByDescending { it.exportedAt }.forEach { p ->
-                ProjectRow(p, ProjectStatus.EXPORTED) { onOpenProject(p.id) }
+            exported.sortedByDescending { it.exportedAt }.forEachIndexed { i, p ->
+                ProjectRow(p, ProjectStatus.EXPORTED, i) { onOpenProject(p.id) }
             }
         }
         Text("A fila com pausar e retomar chega com a Exportação 2.0.", color = Dim, fontSize = 11.sp)
         SectionTitle("Backup dos projetos")
-        Surface(shape = RoundedCornerShape(EternoRadius.Medium), color = CardC, border = BorderStroke(1.dp, Edge)) {
+        GlowCard(shape = RoundedCornerShape(EternoRadius.Medium)) {
             Column(Modifier.fillMaxWidth().padding(14.dp)) {
                 Text("Arquivo JSON com as configurações dos projetos. As músicas não são copiadas.",
                     color = Dim, fontSize = 12.sp)

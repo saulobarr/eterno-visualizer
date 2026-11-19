@@ -9,6 +9,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.animation.animateContentSize
+import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -621,19 +623,28 @@ private fun PersonalizationGroup(
     initiallyExpanded:Boolean=false,
     content:@Composable ColumnScope.()->Unit
 ){
+    // Same card as the Lyrics Studio: gradient edge and numbered badge when open.
     var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
-    Surface(shape=RoundedCornerShape(16.dp),color=PanelBg,
-        border=BorderStroke(1.dp,PanelEdge)){
+    val haptics = com.eterno.visualizer.ui.theme.rememberEternoHaptics()
+    Surface(shape=RoundedCornerShape(20.dp),color=PanelBg,
+        border=BorderStroke(1.dp, if (expanded) com.eterno.visualizer.ui.components.EternoBrush.Edge else androidx.compose.ui.graphics.SolidColor(PanelEdge)),
+        modifier=Modifier.animateContentSize(androidx.compose.animation.core.tween(
+            com.eterno.visualizer.ui.theme.EternoMotion.MediumMs, easing = com.eterno.visualizer.ui.theme.EternoMotion.Standard))){
         Column(Modifier.fillMaxWidth()){
-            Row(Modifier.fillMaxWidth().clickable{expanded=!expanded}.padding(14.dp),
+            Row(Modifier.fillMaxWidth().clickable{ haptics.tick(); expanded=!expanded }.padding(14.dp),
                 verticalAlignment=Alignment.CenterVertically,
                 horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                Text(number,color=PanelAccent,fontSize=12.sp,fontWeight=FontWeight.Bold)
+                Box(Modifier.size(30.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                    .background(if (expanded) com.eterno.visualizer.ui.components.EternoBrush.Signature
+                        else androidx.compose.ui.graphics.SolidColor(EternoColors.Surface)),
+                    contentAlignment = Alignment.Center) {
+                    Text(number,color=if (expanded) EternoColors.OnAccent else PanelAccent,fontSize=11.sp,fontWeight=FontWeight.Bold)
+                }
                 Column(Modifier.weight(1f)){
                     Text(title,color=PanelText,fontWeight=FontWeight.SemiBold,fontSize=15.sp)
                     Text(description,color=PanelSecondary,fontSize=11.sp)
                 }
-                Text(if(expanded) "−" else "+",color=PanelSecondary,fontSize=22.sp)
+                Text(if(expanded) "−" else "+",color=if (expanded) PanelAccent else PanelSecondary,fontSize=22.sp)
             }
             if(expanded){
                 Column(Modifier.fillMaxWidth().padding(start=14.dp,end=14.dp,bottom=15.dp),
@@ -721,7 +732,7 @@ private fun CompactLevel(
         trailing?.invoke()
     }
     Slider(value=value.coerceIn(range.start,range.endInclusive),
-        onValueChange=change,valueRange=range,modifier=Modifier.fillMaxWidth())
+        onValueChange=change,valueRange=range,modifier=Modifier.fillMaxWidth(),colors=com.eterno.visualizer.ui.components.eternoSliderColors())
     if (typing) {
         var text by remember { mutableStateOf(
             if (percent) (value * 100f).roundToInt().toString() else "%.2f".format(value)) }
@@ -741,7 +752,7 @@ private fun CompactLevel(
 private fun CompactToggle(label:String,checked:Boolean,change:(Boolean)->Unit){
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
         Text(label,color=PanelText,fontSize=12.sp,modifier=Modifier.weight(1f))
-        Switch(checked=checked,onCheckedChange=change)
+        Switch(checked=checked,onCheckedChange=change,colors=com.eterno.visualizer.ui.components.eternoSwitchColors())
     }
 }
 
@@ -780,6 +791,7 @@ private fun PanelTopBar(
     canUndo: Boolean, canRedo: Boolean,
     onUndo: () -> Unit, onRedo: () -> Unit, onStyles: () -> Unit
 ) {
+    val haptics = com.eterno.visualizer.ui.theme.rememberEternoHaptics()
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Personalizar", color = PanelText, fontSize = 23.sp,
@@ -799,7 +811,7 @@ private fun PanelTopBar(
         Row(Modifier.fillMaxWidth()) {
             PanelTab.values().forEach { item ->
                 val selected = item.ordinal == tab
-                Column(Modifier.weight(1f).clickable { onTab(item.ordinal) }.padding(top = 6.dp),
+                Column(Modifier.weight(1f).clickable { haptics.tick(); onTab(item.ordinal) }.padding(top = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     androidx.compose.material3.Icon(item.icon, contentDescription = null,
                         tint = if (selected) PanelAccent else PanelSecondary, modifier = Modifier.size(22.dp))
@@ -808,8 +820,13 @@ private fun PanelTopBar(
                         fontSize = 12.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                         maxLines = 1)
                     Spacer(Modifier.height(8.dp))
-                    Box(Modifier.fillMaxWidth(.7f).height(2.dp)
-                        .background(if (selected) PanelAccent else Color.Transparent, RoundedCornerShape(1.dp)))
+                    // Underline grows from the centre in the brand gradient.
+                    val line by androidx.compose.animation.core.animateFloatAsState(if (selected) .7f else 0f,
+                        androidx.compose.animation.core.spring(dampingRatio = .7f, stiffness = 500f), label = "tabLine")
+                    Box(Modifier.fillMaxWidth().height(2.dp), contentAlignment = Alignment.Center) {
+                        if (line > .01f) Box(Modifier.fillMaxWidth(line).height(2.dp)
+                            .background(com.eterno.visualizer.ui.components.EternoBrush.Signature, RoundedCornerShape(1.dp)))
+                    }
                 }
             }
         }

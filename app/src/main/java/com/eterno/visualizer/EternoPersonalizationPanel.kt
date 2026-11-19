@@ -439,9 +439,6 @@ internal fun EternoPersonalizationPanel(
                 }
             }
             // CONTEÚDO: what appears inside the composition.
-            PanelTab.LYRICS -> {
-                LyricsGroup(settings, timeMs, songMs, beatGridUs, onSettingsChange, onSeekTo)
-            }
             PanelTab.CONTENT -> {
                 PersonalizationGroup("01", "Textos", "Nome, contador e nome da música", true) {
                     CompactToggle("Mostrar nome ou logo", settings.centerTextEnabled) {
@@ -646,114 +643,6 @@ private fun PersonalizationGroup(
     }
 }
 
-/** Lyrics Studio etapa 1: paste/import, Tap-to-Sync, 10 effects, safe-zone position. */
-@Composable
-private fun LyricsGroup(settings: VisualizerSettings, timeMs: Long, songMs: Long, beatGridUs: () -> LongArray,
-                        onSettingsChange: (VisualizerSettings) -> Unit, onSeekTo: (Long) -> Unit) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val track = settings.lyrics
-    fun set(t: LyricsTrack) = onSettingsChange(settings.copy(lyrics = t.sanitized()))
-    var pasting by remember { mutableStateOf(false) }
-    var pasteText by remember { mutableStateOf("") }
-    var lastMarked by remember { mutableStateOf(-1) }
-    val importer = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            val text = runCatching {
-                context.contentResolver.openInputStream(uri)?.use { it.readBytes().take(200_000).toByteArray().decodeToString() }
-            }.getOrNull()
-            if (text != null) {
-                val lines = LyricsParser.parse(text, songMs)
-                if (lines.isNotEmpty()) set(track.copy(enabled = true, lines = lines))
-                else android.widget.Toast.makeText(context, "Nenhuma linha encontrada no arquivo.", android.widget.Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-    PersonalizationGroup("L", "Letra da música", "Colar ou importar, sincronizar tocando e animar", track.lines.isNotEmpty()) {
-        if (track.lines.isNotEmpty()) CompactToggle("Mostrar letra no vídeo", track.enabled) { set(track.copy(enabled = it)) }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { pasteText = ""; pasting = true }) { Text("Colar letra", fontSize = 12.sp) }
-            OutlinedButton(onClick = { importer.launch(arrayOf("text/*", "application/octet-stream")) }) {
-                Text("Importar .lrc/.srt/.txt", fontSize = 12.sp)
-            }
-        }
-        if (track.lines.isEmpty()) {
-            Text("Cole a letra (texto simples ou LRC com tempos). Sem tempos, você sincroniza tocando MARCAR no ritmo.",
-                color = PanelSecondary, fontSize = 11.sp)
-        } else {
-            Text("${track.lines.size} linhas · ${track.timedCount} sincronizadas", color = PanelSecondary, fontSize = 11.sp)
-            val next = LyricsParser.nextToMark(track.lines)
-            if (next < track.lines.size) {
-                // Tap-to-Sync (item 514): play the song and tap when each line starts.
-                Text("Próxima linha: “" + track.lines[next].text + "”", color = PanelText, fontSize = 13.sp,
-                    maxLines = 2)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Button(onClick = {
-                        val at = if (track.snapToBeat) LyricsParser.snap(timeMs, beatGridUs()) else timeMs
-                        set(track.copy(lines = LyricsParser.mark(track.lines, next, at, songMs)))
-                        lastMarked = next
-                    }, colors = ButtonDefaults.buttonColors(containerColor = PanelAccent),
-                        modifier = Modifier.height(52.dp)) {
-                        Text("MARCAR", color = EternoColors.OnAccent, fontWeight = FontWeight.Bold)
-                    }
-                    if (lastMarked >= 0) TextButton(onClick = {
-                        set(track.copy(lines = LyricsParser.unmark(track.lines, lastMarked)))
-                        lastMarked = (lastMarked - 1).coerceAtLeast(-1)
-                    }) { Text("Desfazer", color = PanelSecondary, fontSize = 12.sp) }
-                }
-                Text("Dê play e toque MARCAR quando cada linha começar.", color = PanelSecondary, fontSize = 11.sp)
-                CompactToggle("Encaixar na batida", track.snapToBeat) { set(track.copy(snapToBeat = it)) }
-            } else {
-                TextButton(onClick = {
-                    set(track.copy(lines = track.lines.map { it.copy(startMs = -1, endMs = -1) })); lastMarked = -1
-                }) { Text("Sincronizar de novo", color = PanelSecondary, fontSize = 12.sp) }
-            }
-            Text("Efeito", color = PanelText, fontSize = 13.sp)
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                LyricEffect.values().forEach { e ->
-                    val on = track.effect == e
-                    Surface(shape = RoundedCornerShape(10.dp), color = if (on) PanelAccent else PanelBg,
-                        border = BorderStroke(1.dp, if (on) PanelAccent else PanelEdge),
-                        modifier = Modifier.clickable { set(track.copy(effect = e)) }) {
-                        Text(e.label, color = if (on) EternoColors.OnAccent else PanelText, fontSize = 12.sp,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
-                    }
-                }
-            }
-            Text("Posição", color = PanelText, fontSize = 13.sp)
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                LyricPosition.values().forEach { pos ->
-                    val on = track.position == pos
-                    Surface(shape = RoundedCornerShape(10.dp), color = if (on) PanelAccent else PanelBg,
-                        border = BorderStroke(1.dp, if (on) PanelAccent else PanelEdge),
-                        modifier = Modifier.clickable { set(track.copy(position = pos)) }) {
-                        Text(pos.label, color = if (on) EternoColors.OnAccent else PanelText, fontSize = 12.sp,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
-                    }
-                }
-            }
-            CompactLevel("Tamanho do texto", track.size, .6f..1.6f, default = 1f) { set(track.copy(size = it)) }
-            LyricsLineEditor(track, timeMs, songMs, onSeekTo) { set(it) }
-            TextButton(onClick = { set(LyricsTrack()); lastMarked = -1 }) {
-                Text("Remover letra", color = EternoColors.Error, fontSize = 12.sp)
-            }
-        }
-    }
-    if (pasting) {
-        AlertDialog(onDismissRequest = { pasting = false }, title = { Text("Colar letra") },
-            text = {
-                OutlinedTextField(value = pasteText, onValueChange = { pasteText = it.take(40_000) },
-                    placeholder = { Text("Uma linha por frase. LRC com [00:12.50] também funciona.") },
-                    modifier = Modifier.fillMaxWidth().height(260.dp))
-            },
-            confirmButton = { TextButton(onClick = {
-                val lines = LyricsParser.parse(pasteText, songMs)
-                if (lines.isNotEmpty()) { set(track.copy(enabled = true, lines = lines)); lastMarked = -1 }
-                pasting = false
-            }) { Text("Usar") } },
-            dismissButton = { TextButton(onClick = { pasting = false }) { Text("Cancelar") } })
-    }
-}
 
 /**
  * Etapa 1: a slider that can be animated. ◆ adds/removes a keyframe at the
@@ -881,8 +770,7 @@ internal enum class PanelTab(val label: String, val icon: androidx.compose.ui.gr
     VISUAL("Visual", com.eterno.visualizer.ui.theme.EternoIcons.Visual),
     RHYTHM("Ritmo", com.eterno.visualizer.ui.theme.EternoIcons.Rhythm),
     EFFECTS("Efeitos", com.eterno.visualizer.ui.theme.EternoIcons.Effects),
-    CONTENT("Conteúdo", com.eterno.visualizer.ui.theme.EternoIcons.Content),
-    LYRICS("Lyrics", com.eterno.visualizer.ui.theme.EternoIcons.Content)
+    CONTENT("Conteúdo", com.eterno.visualizer.ui.theme.EternoIcons.Content)
 }
 
 @Composable

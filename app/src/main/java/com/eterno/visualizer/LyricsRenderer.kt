@@ -1,0 +1,488 @@
+package com.eterno.visualizer
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.BlurMaskFilter
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.net.Uri
+import android.opengl.GLES30
+import android.opengl.GLUtils
+import android.util.Log
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.FloatBuffer
+import kotlin.math.max
+
+/**
+ * Lyrics Studio renderer (GL thread only): background + text. The text uses a glyph
+ * atlas whose channels hold fill (R), outline (G) and a soft copy (B, for shadow,
+ * glow and blur), so colours, gradients, shadows and glow change without re-drawing
+ * the letters. Preview and export share this class through [EternoGpuRenderer].
+ */
+internal class LyricsRenderer(private val context: Context?) {
+    private var bgProgram = 0
+    private var textProgram = 0
+    private var atlasTex = 0
+    private var atlasKey = ""
+    private val cells = HashMap<Char, Int>()
+    private var emAtlasPx = 1f
+    private var imageTex = 0
+    private var imageUri = ""
+    private var imageAspect = 1f
+    private var measureKey = ""
+    private val advances = HashMap<Char, Float>()
+    private var measurePaint: Paint? = null
+    private var vao = 0
+    private var vbo = 0
+    private var instances: FloatBuffer = alloc(64)
+
+    val measure = GlyphMeasure { c ->
+        advances.getOrPut(c) {
+            val p = measurePaint ?: return@getOrPut if (c == ' ') .28f else .58f
+            p.measureText(c.toString()) / p.textSize
+        }
+    }
+
+    fun reset() {
+        bgProgram = 0; textProgram = 0; atlasTex = 0; atlasKey = ""; cells.clear()
+        imageTex = 0; imageUri = ""; vao = 0; vbo = 0
+    }
+
+    fun draw(track: LyricsTrack, timeMs: Long, width: Int, height: Int, clock: LyricBeatClock) {
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        GLES30.glViewport(0, 0, width, height)
+        GLES30.glDisable(GLES30.GL_BLEND)
+        if (bgProgram == 0) bgProgram = runCatching { link(BG_VS, BG_FS) }.onFailure { Log.e(TAG, "bg", it) }.getOrDefault(-1)
+        if (textProgram == 0) textProgram = runCatching { link(TEXT_VS, TEXT_FS) }.onFailure { Log.e(TAG, "text", it) }.getOrDefault(-1)
+        val env = if (track.beat.enabled) clock.env(timeMs, 220f) else 0f
+        drawBackground(track.background, timeMs, width, height, env * track.beat.background)
+        if (!track.enabled || track.lines.isEmpty() || textProgram <= 0) return
+        prepareFont(track)
+        val frame = LyricsMotion.frame(track, timeMs, width.toFloat() / height.coerceAtLeast(1), measure, clock)
+        if (frame.glyphs.isEmpty() && frame.boxes.isEmpty()) return
+        prepareAtlas(track)
+        if (atlasTex == 0) return
+        drawText(track.style, frame)
+    }
+
+    /* ------------------------------------------------------------ background */
+
+    private fun drawBackground(bg: LyricBackground, timeMs: Long, width: Int, height: Int, pulse: Float) {
+        if (bgProgram <= 0) { GLES30.glClearColor(0f, 0f, 0f, 1f); GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT); return }
+        if (bg.mode == LyricBackgroundMode.IMAGE && bg.imageUri != imageUri) {
+            if (imageTex != 0) GLES30.glDeleteTextures(1, intArrayOf(imageTex), 0)
+            imageTex = loadImage(bg.imageUri); imageUri = bg.imageUri
+        }
+        val p = bgProgram
+        GLES30.glUseProgram(p)
+        fun u(n: String) = GLES30.glGetUniformLocation(p, n)
+        GLES30.glUniform1i(u("uMode"), bg.mode.ordinal)
+        color3(u("uC1"), bg.color1); color3(u("uC2"), bg.color2); color3(u("uC3"), bg.color3)
+        GLES30.glUniform1f(u("uAngle"), Math.toRadians(bg.angle.toDouble()).toFloat())
+        GLES30.glUniform1f(u("uTime"), timeMs / 1000f * bg.speed)
+        GLES30.glUniform1f(u("uClock"), timeMs / 1000f)
+        GLES30.glUniform1f(u("uDim"), bg.dim)
+        GLES30.glUniform1f(u("uBlur"), bg.blur)
+        GLES30.glUniform1f(u("uVignette"), bg.vignette)
+        GLES30.glUniform1f(u("uGrain"), bg.grain)
+        GLES30.glUniform1f(u("uPulse"), pulse)
+        GLES30.glUniform2f(u("uRes"), width.toFloat(), height.toFloat())
+        GLES30.glUniform1f(u("uImageAspect"), imageAspect)
+        GLES30.glUniform1i(u("uHasImage"), if (imageTex != 0) 1 else 0)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, imageTex)
+        GLES30.glUniform1i(u("uImage"), 0)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+    }
+
+    private fun loadImage(uriString: String): Int {
+        val ctx = context ?: return 0
+        if (uriString.isBlank()) return 0
+        return runCatching {
+            val uri = Uri.parse(uriString)
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            val opts = BitmapFactory.Options().apply { inSampleSize = max(1, max(bounds.outWidth, bounds.outHeight) / 2048) }
+            val bmp = ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
+                ?: return@runCatching 0
+            imageAspect = bmp.width.toFloat() / bmp.height.coerceAtLeast(1)
+            val ids = IntArray(1); GLES30.glGenTextures(1, ids, 0)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, ids[0])
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR_MIPMAP_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+            GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, bmp, 0)
+            GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
+            bmp.recycle()
+            ids[0]
+        }.onFailure { Log.w(TAG, "Imagem de fundo inacessível", it) }.getOrDefault(0)
+    }
+
+    /* ------------------------------------------------------------------ text */
+
+    private fun typeface(style: LyricTextStyle): Typeface {
+        if (style.font == LyricFont.CUSTOM && style.customFontPath.isNotBlank()) {
+            runCatching { Typeface.createFromFile(File(style.customFontPath)) }.getOrNull()?.let { return it }
+        }
+        return Typeface.create(style.font.family, if (style.font.bold) Typeface.BOLD else Typeface.NORMAL)
+    }
+
+    private fun prepareFont(track: LyricsTrack) {
+        val key = "${track.style.font}|${track.style.customFontPath}"
+        if (key == measureKey && measurePaint != null) return
+        measurePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = typeface(track.style); textSize = 100f }
+        advances.clear(); measureKey = key
+    }
+
+    private fun prepareAtlas(track: LyricsTrack) {
+        val style = track.style
+        val chars = LinkedHashSet<Char>()
+        track.lines.forEach { l -> (if (style.uppercase) l.text.uppercase() else l.text).forEach { if (it != ' ' && it != '*') chars.add(it) } }
+        LyricsMotion.SCRAMBLE_SET.forEach { chars.add(it) }
+        val key = style.atlasKey() + "|" + chars.joinToString("")
+        if (key == atlasKey && atlasTex != 0) return
+        if (atlasTex != 0) GLES30.glDeleteTextures(1, intArrayOf(atlasTex), 0)
+        atlasTex = 0; cells.clear(); atlasKey = key
+        val list = chars.take(COLS * COLS - 1)
+        val cell = CELL_PX
+        val em = cell / LyricsMotion.CELL_EM
+        emAtlasPx = em
+        val size = COLS * cell
+        val fill = Bitmap.createBitmap(size, size, Bitmap.Config.ALPHA_8)
+        val stroke = Bitmap.createBitmap(size, size, Bitmap.Config.ALPHA_8)
+        val soft = Bitmap.createBitmap(size, size, Bitmap.Config.ALPHA_8)
+        val tf = typeface(style)
+        val pFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = tf; textSize = em; textAlign = Paint.Align.CENTER }
+        val pStroke = Paint(pFill).apply {
+            this.style = Paint.Style.STROKE; strokeWidth = max(0f, style.strokeWidth * em * 2); strokeJoin = Paint.Join.ROUND
+        }
+        val blurPx = max(2f, (if (style.shadowBlur > 0f) style.shadowBlur else .05f) * em)
+        val pSoft = Paint(pFill).apply { maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL) }
+        val fm = pFill.fontMetrics
+        val cf = Canvas(fill); val cs = Canvas(stroke); val cb = Canvas(soft)
+        list.forEachIndexed { i, c ->
+            val col = i % COLS; val row = i / COLS
+            val cx = col * cell + cell / 2f
+            val cy = row * cell + cell / 2f - (fm.ascent + fm.descent) / 2f
+            val str = c.toString()
+            cf.drawText(str, cx, cy, pFill)
+            if (style.strokeWidth > 0f) cs.drawText(str, cx, cy, pStroke)
+            cb.drawText(str, cx, cy, pSoft)
+            cells[c] = i
+        }
+        // Last cell: a rounded box for the line background (all channels solid).
+        val boxIdx = COLS * COLS - 1
+        val bx = (boxIdx % COLS) * cell.toFloat(); val by = (boxIdx / COLS) * cell.toFloat()
+        val rect = RectF(bx + 6, by + 6, bx + cell - 6, by + cell - 6)
+        val pBox = Paint(Paint.ANTI_ALIAS_FLAG)
+        cf.drawRoundRect(rect, cell * .18f, cell * .18f, pBox)
+        val a = ByteArray(size * size); val b = ByteArray(size * size); val s = ByteArray(size * size)
+        fill.copyPixelsToBuffer(ByteBuffer.wrap(a)); stroke.copyPixelsToBuffer(ByteBuffer.wrap(b)); soft.copyPixelsToBuffer(ByteBuffer.wrap(s))
+        fill.recycle(); stroke.recycle(); soft.recycle()
+        val rgba = ByteBuffer.allocateDirect(size * size * 4)
+        for (i in 0 until size * size) { rgba.put(a[i]); rgba.put(b[i]); rgba.put(s[i]); rgba.put(-1) }
+        rgba.position(0)
+        val ids = IntArray(1); GLES30.glGenTextures(1, ids, 0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, ids[0])
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR_MIPMAP_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
+        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA, size, size, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, rgba)
+        GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
+        atlasTex = ids[0]
+    }
+
+    private fun drawText(style: LyricTextStyle, frame: LyricsFrame) {
+        if (vao == 0) {
+            val ids = IntArray(1)
+            GLES30.glGenVertexArrays(1, ids, 0); vao = ids[0]
+            GLES30.glGenBuffers(1, ids, 0); vbo = ids[0]
+        }
+        val p = textProgram
+        GLES30.glUseProgram(p)
+        fun u(n: String) = GLES30.glGetUniformLocation(p, n)
+        GLES30.glUniform2f(u("uFrame"), frame.width, frame.height)
+        GLES30.glUniform1f(u("uCols"), COLS.toFloat())
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, atlasTex)
+        GLES30.glUniform1i(u("uAtlas"), 0)
+        color4(u("uFill"), style.fill); color4(u("uFill2"), style.fill2)
+        GLES30.glUniform1i(u("uGradient"), style.gradient.ordinal)
+        color4(u("uStroke"), style.strokeColor)
+        GLES30.glUniform1f(u("uStrokeOn"), if (style.strokeWidth > 0f) 1f else 0f)
+        color4(u("uShadow"), style.shadowColor)
+        GLES30.glUniform1f(u("uShadowOpacity"), style.shadowOpacity)
+        color4(u("uGlowColor"), style.glowColor)
+        GLES30.glUniform1f(u("uGlow"), style.glow)
+        color4(u("uHighlight"), style.highlight)
+        color4(u("uBox"), style.boxColor)
+        GLES30.glUniform1f(u("uBoxOpacity"), style.boxOpacity)
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        val boxCell = (COLS * COLS - 1).toFloat()
+        // Pass 2 = line boxes, 0 = shadows, 1 = letters (glow, outline, fill).
+        if (frame.boxes.isNotEmpty()) {
+            begin(frame.boxes.size)
+            frame.boxes.forEach { b ->
+                put(b.cx, b.cy, b.w / 2, b.h / 2, b.rot, b.alpha, 0f, 0f, 0f, 0f, .5f, .5f, boxCell, 0)
+            }
+            flush(p, 2)
+        }
+        val half = LyricsMotion.CELL_EM / 2
+        if (style.shadowOpacity > .001f) {
+            begin(frame.glyphs.size)
+            frame.glyphs.forEach { g ->
+                val cell = cells[g.ch] ?: return@forEach
+                put(g.x + style.shadowDx * g.em, g.y + style.shadowDy * g.em, half * g.em * g.sx, half * g.em * g.sy,
+                    g.rot, g.alpha, g.blur, 0f, 0f, 0f, g.u, g.v, cell.toFloat(), 0)
+            }
+            flush(p, 0)
+        }
+        begin(frame.glyphs.size)
+        frame.glyphs.forEach { g ->
+            val cell = cells[g.ch] ?: return@forEach
+            put(g.x, g.y, half * g.em * g.sx, half * g.em * g.sy, g.rot, g.alpha, g.blur, g.glitch,
+                g.highlight, g.glow, g.u, g.v, cell.toFloat(), g.tint)
+        }
+        flush(p, 1)
+        GLES30.glDisable(GLES30.GL_BLEND)
+    }
+
+    private var count = 0
+
+    private fun begin(n: Int) {
+        if (instances.capacity() < n * STRIDE) instances = alloc(n + 32)
+        instances.clear(); count = 0
+    }
+
+    private fun put(x: Float, y: Float, hw: Float, hh: Float, rot: Float, alpha: Float, blur: Float, glitch: Float,
+                    hl: Float, glow: Float, u: Float, v: Float, cell: Float, tint: Int) {
+        instances.put(x).put(y).put(hw).put(hh).put(rot).put(alpha).put(blur).put(glitch)
+            .put(hl).put(glow).put(u).put(v).put(cell)
+            .put(((tint shr 16) and 255) / 255f).put(((tint shr 8) and 255) / 255f).put((tint and 255) / 255f)
+            .put(((tint ushr 24) and 255) / 255f)
+        count++
+    }
+
+    private fun flush(p: Int, pass: Int) {
+        if (count == 0) return
+        instances.flip()
+        GLES30.glUniform1i(GLES30.glGetUniformLocation(p, "uPass"), pass)
+        GLES30.glBindVertexArray(vao)
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vbo)
+        GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, count * STRIDE * 4, instances, GLES30.GL_STREAM_DRAW)
+        val bytes = STRIDE * 4
+        // a0 = centre+half, a1 = rot/alpha/blur/glitch, a2 = highlight/glow/u/v, a3 = cell, a4 = tint.
+        attr(0, 4, bytes, 0); attr(1, 4, bytes, 16); attr(2, 4, bytes, 32); attr(3, 1, bytes, 48); attr(4, 4, bytes, 52)
+        GLES30.glDrawArraysInstanced(GLES30.GL_TRIANGLE_STRIP, 0, 4, count)
+        GLES30.glBindVertexArray(0)
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0)
+    }
+
+    private fun attr(loc: Int, size: Int, stride: Int, offset: Int) {
+        GLES30.glEnableVertexAttribArray(loc)
+        GLES30.glVertexAttribPointer(loc, size, GLES30.GL_FLOAT, false, stride, offset)
+        GLES30.glVertexAttribDivisor(loc, 1)
+    }
+
+    private fun color3(loc: Int, c: Int) =
+        GLES30.glUniform3f(loc, ((c shr 16) and 255) / 255f, ((c shr 8) and 255) / 255f, (c and 255) / 255f)
+
+    private fun color4(loc: Int, c: Int) =
+        GLES30.glUniform4f(loc, ((c shr 16) and 255) / 255f, ((c shr 8) and 255) / 255f, (c and 255) / 255f,
+            ((c ushr 24) and 255) / 255f)
+
+    private fun link(vs: String, fs: String): Int {
+        fun shader(type: Int, src: String): Int {
+            val s = GLES30.glCreateShader(type); GLES30.glShaderSource(s, src); GLES30.glCompileShader(s)
+            val ok = IntArray(1); GLES30.glGetShaderiv(s, GLES30.GL_COMPILE_STATUS, ok, 0)
+            check(ok[0] != 0) { GLES30.glGetShaderInfoLog(s) }
+            return s
+        }
+        val p = GLES30.glCreateProgram()
+        GLES30.glAttachShader(p, shader(GLES30.GL_VERTEX_SHADER, vs))
+        GLES30.glAttachShader(p, shader(GLES30.GL_FRAGMENT_SHADER, fs))
+        GLES30.glLinkProgram(p)
+        val ok = IntArray(1); GLES30.glGetProgramiv(p, GLES30.GL_LINK_STATUS, ok, 0)
+        check(ok[0] != 0) { GLES30.glGetProgramInfoLog(p) }
+        return p
+    }
+
+    companion object {
+        private const val TAG = "EternoLyrics"
+        const val COLS = 14
+        const val CELL_PX = 144
+        const val STRIDE = 17
+        private fun alloc(n: Int): FloatBuffer =
+            ByteBuffer.allocateDirect(n * STRIDE * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+
+        const val BG_VS = """#version 300 es
+precision highp float;
+out vec2 vUv;
+void main() {
+    vec2 c = vec2((gl_VertexID & 1) == 1 ? 1.0 : -1.0, (gl_VertexID & 2) == 2 ? 1.0 : -1.0);
+    vUv = c * 0.5 + 0.5;
+    gl_Position = vec4(c, 0.0, 1.0);
+}
+"""
+        const val BG_FS = """#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 frag;
+uniform int uMode;
+uniform vec3 uC1;
+uniform vec3 uC2;
+uniform vec3 uC3;
+uniform float uAngle;
+uniform float uTime;
+uniform float uClock;
+uniform float uDim;
+uniform float uBlur;
+uniform float uVignette;
+uniform float uGrain;
+uniform float uPulse;
+uniform vec2 uRes;
+uniform float uImageAspect;
+uniform int uHasImage;
+uniform sampler2D uImage;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+void main() {
+    vec2 uv = vUv;
+    // Beat pulse (only when enabled in the studio): a gentle zoom towards the centre.
+    uv = (uv - 0.5) / (1.0 + 0.05 * uPulse) + 0.5;
+    float aspect = uRes.x / max(uRes.y, 1.0);
+    vec3 col;
+    if (uMode == 0) {
+        col = uC1;
+    } else if (uMode == 1) {
+        vec2 dir = vec2(cos(uAngle), sin(uAngle));
+        float t = clamp(dot((uv - 0.5) * vec2(aspect, 1.0), dir) + 0.5, 0.0, 1.0);
+        col = mix(uC1, uC2, t);
+    } else if (uMode == 2) {
+        vec2 p = (uv - 0.5) * vec2(aspect, 1.0);
+        vec2 a = 0.38 * vec2(sin(uTime * 0.71), cos(uTime * 0.53));
+        vec2 b = 0.42 * vec2(cos(uTime * 0.47 + 1.7), sin(uTime * 0.61 + 0.4));
+        vec2 c = 0.35 * vec2(sin(uTime * 0.37 + 3.1), cos(uTime * 0.43 + 2.2));
+        float wa = exp(-dot(p - a, p - a) * 4.0);
+        float wb = exp(-dot(p - b, p - b) * 4.0);
+        float wc = exp(-dot(p - c, p - c) * 5.0);
+        col = (uC1 * 0.35 + uC2 * wb + uC3 * wc + uC1 * wa) / (0.35 + wa + wb + wc);
+    } else if (uMode == 3 && uHasImage == 1) {
+        vec2 iuv = uv - 0.5;
+        if (aspect > uImageAspect) iuv.y *= uImageAspect / aspect; else iuv.x *= aspect / uImageAspect;
+        iuv = vec2(iuv.x + 0.5, 0.5 - iuv.y);
+        col = textureLod(uImage, iuv, uBlur * 6.0).rgb;
+        col *= 1.0 - uDim;
+    } else {
+        col = vec3(0.0);
+    }
+    col *= 1.0 + 0.18 * uPulse;
+    float d = length((vUv - 0.5) * vec2(aspect, 1.0)) * 1.25;
+    col *= 1.0 - uVignette * smoothstep(0.35, 1.05, d);
+    col += (hash(floor(vUv * uRes) + floor(uClock * 24.0)) - 0.5) * uGrain;
+    frag = vec4(clamp(col, 0.0, 1.0), 1.0);
+}
+"""
+        const val TEXT_VS = """#version 300 es
+precision highp float;
+layout(location = 0) in vec4 aBox;
+layout(location = 1) in vec4 aMotion;
+layout(location = 2) in vec4 aLook;
+layout(location = 3) in float aCell;
+layout(location = 4) in vec4 aTint;
+uniform vec2 uFrame;
+uniform float uCols;
+out vec2 vUv;
+out vec2 vLocal;
+out vec4 vMotion;
+out vec4 vLook;
+out vec4 vTint;
+void main() {
+    vec2 c = vec2((gl_VertexID & 1) == 1 ? 1.0 : -1.0, (gl_VertexID & 2) == 2 ? 1.0 : -1.0);
+    float r = aMotion.x;
+    vec2 l = c * aBox.zw;
+    vec2 p = aBox.xy + vec2(l.x * cos(r) - l.y * sin(r), l.x * sin(r) + l.y * cos(r));
+    gl_Position = vec4(p.x / uFrame.x * 2.0 - 1.0, 1.0 - p.y / uFrame.y * 2.0, 0.0, 1.0);
+    float col = mod(aCell, uCols);
+    float row = floor(aCell / uCols);
+    vLocal = c * 0.5 + 0.5;
+    vUv = (vec2(col, row) + vLocal) / uCols;
+    vMotion = aMotion;
+    vLook = aLook;
+    vTint = aTint;
+}
+"""
+        const val TEXT_FS = """#version 300 es
+precision mediump float;
+in vec2 vUv;
+in vec2 vLocal;
+in vec4 vMotion;
+in vec4 vLook;
+in vec4 vTint;
+out vec4 frag;
+uniform sampler2D uAtlas;
+uniform float uCols;
+uniform int uPass;
+uniform vec4 uFill;
+uniform vec4 uFill2;
+uniform int uGradient;
+uniform vec4 uStroke;
+uniform float uStrokeOn;
+uniform vec4 uShadow;
+uniform float uShadowOpacity;
+uniform vec4 uGlowColor;
+uniform float uGlow;
+uniform vec4 uHighlight;
+uniform vec4 uBox;
+uniform float uBoxOpacity;
+void main() {
+    float alpha = vMotion.y;
+    float blur = vMotion.z;
+    vec4 t = texture(uAtlas, vUv);
+    if (uPass == 2) {
+        float a = t.r * uBoxOpacity * uBox.a * alpha;
+        frag = vec4(uBox.rgb * a, a);
+        return;
+    }
+    if (uPass == 0) {
+        float a = t.b * uShadowOpacity * uShadow.a * alpha;
+        frag = vec4(uShadow.rgb * a, a);
+        return;
+    }
+    float glitch = vMotion.w;
+    float fillCov = mix(t.r, t.b, blur);
+    vec3 fringe = vec3(0.0);
+    if (glitch > 0.001) {
+        float off = 0.06 * glitch / uCols;
+        float rr = texture(uAtlas, vUv + vec2(off, 0.0)).r;
+        float bb = texture(uAtlas, vUv - vec2(off, 0.0)).r;
+        fringe = vec3(rr, 0.0, bb) * glitch;
+        fillCov = max(fillCov, max(rr, bb) * glitch * 0.6);
+    }
+    float g = uGradient == 1 ? vLook.w : uGradient == 2 ? vLook.z : uGradient == 3 ? (vLook.z + vLook.w) * 0.5 : 0.0;
+    vec4 fill = uGradient == 0 ? uFill : mix(uFill, uFill2, g);
+    fill.rgb = mix(fill.rgb, vTint.rgb, vTint.a);
+    fill.rgb = mix(fill.rgb, uHighlight.rgb, vLook.x);
+    // Premultiplied "over": glow, then outline, then fill.
+    float ga = clamp(t.b * (uGlow + vLook.y) * 0.9, 0.0, 1.0) * uGlowColor.a;
+    vec3 c = uGlowColor.rgb * ga;
+    float a = ga;
+    float sa = t.g * uStrokeOn * uStroke.a * (1.0 - blur);
+    c = uStroke.rgb * sa + c * (1.0 - sa);
+    a = sa + a * (1.0 - sa);
+    float fa = fillCov * fill.a;
+    c = fill.rgb * fa + c * (1.0 - fa) + fringe * 0.6;
+    a = fa + a * (1.0 - fa);
+    frag = vec4(min(c, vec3(1.0)), clamp(a, 0.0, 1.0)) * alpha;
+}
+"""
+    }
+}

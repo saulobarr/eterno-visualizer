@@ -115,7 +115,9 @@ enum class CameraShakePreset(val label: String, val subtitle: String,
 
 enum class StudioScene {
     CLASSIC, CHROME_PULSE, FLAME_REACTOR, TIDAL_FLOW, AURORA_DREAM, PRISM_ORB, AURA, CRIMSON, REFERENCE,
-    FELINE, PHONK_PULSE
+    FELINE, PHONK_PULSE,
+    /** Lyrics Studio project: background + animated text only (no spectrum). */
+    LYRICS
 }
 
 enum class SpectrumStyle(val label: String, val subtitle: String) {

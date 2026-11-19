@@ -567,6 +567,20 @@ fun EternoApp() {
                     }
                 }
                 val newProject = { createProject("Projeto " + (workspaceProjects.size + 1)) }
+                // Lyrics Studio: its own kind of project (background + animated text), then pick the song.
+                val newLyrics = {
+                    val created = StudioProjectLibrary.create(context,
+                        "Lyrics " + (workspaceProjects.count { it.scene == StudioScene.LYRICS } + 1),
+                        VisualizerSettings(scene = StudioScene.LYRICS, lyrics = LyricsTrack(enabled = true)))
+                    if (created != null) {
+                        workspaceProjects = StudioProjectLibrary.list(context)
+                        openProject(created.id)
+                        pickMusic.launch(arrayOf("audio/*"))
+                    } else {
+                        Toast.makeText(context, "Biblioteca cheia ou armazenamento indisponível.",
+                            Toast.LENGTH_LONG).show()
+                    }
+                }
                 val fromTemplate = { preset: StudioPreset ->
                     createProject(preset.label, preset.curatedFor(VisualizerSettings()))
                 }
@@ -577,7 +591,7 @@ fun EternoApp() {
                         hasSession = player.currentMediaItem != null,
                         onOpen = { openProject(it) }, onNew = newProject, onImport = importMusic,
                         onTemplate = fromTemplate, onGo = { mainTab = it },
-                        onResumeSession = { currentScreen = "player" })
+                        onResumeSession = { currentScreen = "player" }, onNewLyrics = newLyrics)
                     MainTab.MUSIC -> MusicTab(
                         nowPlaying = musicNowPlaying, isPlaying = isPlaying,
                         onPlay = { track ->
@@ -603,7 +617,7 @@ fun EternoApp() {
                         },
                         onPickFile = { importMusic() })
                     MainTab.CREATE -> CreateTab(onNew = newProject, onImport = importMusic,
-                        onTemplate = fromTemplate)
+                        onTemplate = fromTemplate, onNewLyrics = newLyrics)
                     MainTab.LIBRARY -> LibraryTab(
                         projects = workspaceProjects, exportingId = exportingId,
                         onOpen = { openProject(it) },

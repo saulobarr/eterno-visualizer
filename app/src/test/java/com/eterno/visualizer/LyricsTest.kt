@@ -32,14 +32,11 @@ class LyricsTest {
         assertEquals(1, LyricsParser.nextToMark(LyricsParser.unmark(lines, 1)))
     }
 
-    @Test fun animatorIsDeterministicAndRespectsEnable() {
+    @Test fun activeLineAndJsonRoundTrip() {
         val track = LyricsTrack(true, listOf(LyricLine(1000, 3000, "oi")), LyricEffect.KARAOKE)
-        val f = LyricsAnimator.frame(track, 2000, 0f, 0f)!!
-        assertEquals(.5f, f.reveal, 1e-6f); assertEquals(1f, f.alpha, 1e-6f)
-        assertNull(LyricsAnimator.frame(track, 3500, 0f, 0f))
-        assertNull(LyricsAnimator.frame(track.copy(enabled = false), 2000, 0f, 0f))
-        val back = LyricsTrack.fromJson(track.toJson())
-        assertEquals(track, back)
+        assertEquals("oi", LyricsAnimator.active(track.lines, 2000)?.text)
+        assertNull(LyricsAnimator.active(track.lines, 3500))
+        assertEquals(track, LyricsTrack.fromJson(track.toJson()))
     }
 
     @Test fun snapsOnlyWhenCloseAndNudges() {

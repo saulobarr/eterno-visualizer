@@ -1,0 +1,316 @@
+package com.eterno.visualizer
+
+import org.json.JSONObject
+
+/**
+ * Lyrics Studio (separate workspace): the look of the text, its animation, how it
+ * follows the beat and what sits behind it. Everything here is plain data, saved
+ * with the project and read by the same renderer for preview and export.
+ */
+
+/** System families only (no download), plus a font file the creator imports. */
+enum class LyricFont(val label: String, val family: String, val bold: Boolean) {
+    BLACK("Impacto", "sans-serif-black", false),
+    BOLD("Negrito", "sans-serif", true),
+    MEDIUM("Médio", "sans-serif-medium", false),
+    LIGHT("Fino", "sans-serif-light", false),
+    CONDENSED("Condensado", "sans-serif-condensed", true),
+    SERIF("Serifa", "serif", false),
+    SERIF_BOLD("Serifa forte", "serif", true),
+    MONO("Mono", "monospace", true),
+    CASUAL("Casual", "casual", false),
+    SCRIPT("Manuscrito", "cursive", false),
+    SMALLCAPS("Versalete", "sans-serif-smallcaps", false),
+    CUSTOM("Minha fonte", "sans-serif", true),
+}
+
+enum class LyricAlign(val label: String) { LEFT("Esquerda"), CENTER("Centro"), RIGHT("Direita") }
+
+enum class LyricGradient(val label: String) {
+    NONE("Cor sólida"), VERTICAL("Degradê vertical"), HORIZONTAL("Degradê horizontal"), DIAGONAL("Degradê diagonal")
+}
+
+data class LyricTextStyle(
+    val font: LyricFont = LyricFont.BLACK,
+    /** App-private copy of an imported .ttf/.otf (only used with [LyricFont.CUSTOM]). */
+    val customFontPath: String = "",
+    val size: Float = 1f,
+    /** Extra space between letters, in em. */
+    val letterSpacing: Float = 0f,
+    val lineHeight: Float = 1.12f,
+    val uppercase: Boolean = false,
+    val align: LyricAlign = LyricAlign.CENTER,
+    val fill: Int = 0xFFFFFFFF.toInt(),
+    val fill2: Int = 0xFFD2C7FF.toInt(),
+    val gradient: LyricGradient = LyricGradient.NONE,
+    /** Outline thickness in em (0 = none). */
+    val strokeWidth: Float = 0f,
+    val strokeColor: Int = 0xFF000000.toInt(),
+    val shadowColor: Int = 0xFF000000.toInt(),
+    val shadowOpacity: Float = .55f,
+    /** Shadow softness, in em. */
+    val shadowBlur: Float = .10f,
+    val shadowDx: Float = 0f,
+    val shadowDy: Float = .06f,
+    val glowColor: Int = 0xFFAC94FF.toInt(),
+    val glow: Float = 0f,
+    val opacity: Float = 1f,
+    /** Centre of the text block, as fractions of the frame. */
+    val x: Float = .5f,
+    val y: Float = .66f,
+    val rotation: Float = 0f,
+    /** Wrap width, fraction of the frame width. */
+    val maxWidth: Float = .86f,
+    val boxColor: Int = 0xFF000000.toInt(),
+    val boxOpacity: Float = 0f,
+    /** Karaoke / highlight colour (also used by emphasis). */
+    val highlight: Int = 0xFF70E7EC.toInt(),
+) {
+    fun sanitized() = copy(
+        size = size.coerceIn(.3f, 3f), letterSpacing = letterSpacing.coerceIn(-.1f, .6f),
+        lineHeight = lineHeight.coerceIn(.7f, 2f), strokeWidth = strokeWidth.coerceIn(0f, .2f),
+        shadowOpacity = shadowOpacity.coerceIn(0f, 1f), shadowBlur = shadowBlur.coerceIn(0f, .3f),
+        shadowDx = shadowDx.coerceIn(-.3f, .3f), shadowDy = shadowDy.coerceIn(-.3f, .3f),
+        glow = glow.coerceIn(0f, 1.5f), opacity = opacity.coerceIn(0f, 1f),
+        x = x.coerceIn(0f, 1f), y = y.coerceIn(0f, 1f), rotation = rotation.coerceIn(-45f, 45f),
+        maxWidth = maxWidth.coerceIn(.3f, 1f), boxOpacity = boxOpacity.coerceIn(0f, 1f))
+
+    /** What forces the glyph atlas to be rasterized again (colours never do). */
+    fun atlasKey(): String = "${font.name}|$customFontPath|" +
+        "${(strokeWidth * 200).toInt()}|${(shadowBlur * 100).toInt()}|$uppercase"
+
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("font", font.name); put("fontPath", customFontPath); put("size", size.toDouble())
+        put("ls", letterSpacing.toDouble()); put("lh", lineHeight.toDouble()); put("upper", uppercase)
+        put("align", align.name); put("fill", fill); put("fill2", fill2); put("grad", gradient.name)
+        put("sw", strokeWidth.toDouble()); put("sc", strokeColor)
+        put("shc", shadowColor); put("sho", shadowOpacity.toDouble()); put("shb", shadowBlur.toDouble())
+        put("shx", shadowDx.toDouble()); put("shy", shadowDy.toDouble())
+        put("gc", glowColor); put("glow", glow.toDouble()); put("op", opacity.toDouble())
+        put("x", x.toDouble()); put("y", y.toDouble()); put("rot", rotation.toDouble()); put("mw", maxWidth.toDouble())
+        put("bc", boxColor); put("bo", boxOpacity.toDouble()); put("hl", highlight)
+    }
+
+    companion object {
+        fun fromJson(j: JSONObject?): LyricTextStyle {
+            if (j == null) return LyricTextStyle()
+            val d = LyricTextStyle()
+            fun f(k: String, v: Float) = j.optDouble(k, v.toDouble()).toFloat()
+            return LyricTextStyle(
+                enumOr(j.optString("font"), d.font), j.optString("fontPath", ""), f("size", d.size),
+                f("ls", d.letterSpacing), f("lh", d.lineHeight), j.optBoolean("upper", d.uppercase),
+                enumOr(j.optString("align"), d.align), j.optInt("fill", d.fill), j.optInt("fill2", d.fill2),
+                enumOr(j.optString("grad"), d.gradient), f("sw", d.strokeWidth), j.optInt("sc", d.strokeColor),
+                j.optInt("shc", d.shadowColor), f("sho", d.shadowOpacity), f("shb", d.shadowBlur),
+                f("shx", d.shadowDx), f("shy", d.shadowDy), j.optInt("gc", d.glowColor), f("glow", d.glow),
+                f("op", d.opacity), f("x", d.x), f("y", d.y), f("rot", d.rotation), f("mw", d.maxWidth),
+                j.optInt("bc", d.boxColor), f("bo", d.boxOpacity), j.optInt("hl", d.highlight)).sanitized()
+        }
+    }
+}
+
+/** Ready-made looks ("Estilos prontos"); each one only fills the style fields. */
+enum class LyricStylePreset(val label: String, val apply: (LyricTextStyle) -> LyricTextStyle) {
+    CLEAN("Limpo", { it.copy(font = LyricFont.BOLD, fill = W, gradient = LyricGradient.NONE, strokeWidth = 0f, glow = 0f, shadowOpacity = .5f, boxOpacity = 0f) }),
+    IMPACT("Impacto", { it.copy(font = LyricFont.BLACK, uppercase = true, fill = W, strokeWidth = .06f, strokeColor = K, shadowOpacity = .7f, glow = 0f, boxOpacity = 0f) }),
+    NEON("Neon", { it.copy(font = LyricFont.MEDIUM, fill = 0xFFF4EEFF.toInt(), glowColor = 0xFFFF4FD8.toInt(), glow = 1.1f, strokeWidth = 0f, shadowOpacity = 0f, boxOpacity = 0f) }),
+    OUTLINE("Contorno", { it.copy(font = LyricFont.BLACK, uppercase = true, fill = 0x00FFFFFF, strokeWidth = .05f, strokeColor = W, glow = 0f, shadowOpacity = 0f, boxOpacity = 0f) }),
+    GOLD("Dourado", { it.copy(font = LyricFont.SERIF_BOLD, fill = 0xFFFFE7A3.toInt(), fill2 = 0xFFC8871E.toInt(), gradient = LyricGradient.VERTICAL, strokeWidth = 0f, glowColor = 0xFFFFB648.toInt(), glow = .35f, shadowOpacity = .6f, boxOpacity = 0f) }),
+    SUNSET("Pôr do sol", { it.copy(font = LyricFont.BLACK, fill = 0xFFFFD36E.toInt(), fill2 = 0xFFFF4F8B.toInt(), gradient = LyricGradient.DIAGONAL, strokeWidth = 0f, glow = .2f, glowColor = 0xFFFF6A5A.toInt(), shadowOpacity = .45f, boxOpacity = 0f) }),
+    ICE("Gelo", { it.copy(font = LyricFont.CONDENSED, uppercase = true, fill = W, fill2 = 0xFF70E7EC.toInt(), gradient = LyricGradient.VERTICAL, glowColor = 0xFF70E7EC.toInt(), glow = .5f, strokeWidth = 0f, shadowOpacity = .3f, boxOpacity = 0f) }),
+    CAPTION("Legenda", { it.copy(font = LyricFont.BOLD, fill = W, strokeWidth = 0f, glow = 0f, shadowOpacity = 0f, boxColor = K, boxOpacity = .62f) }),
+    HIGHLIGHT("Marca-texto", { it.copy(font = LyricFont.BLACK, fill = K, strokeWidth = 0f, glow = 0f, shadowOpacity = 0f, boxColor = 0xFFFFE14D.toInt(), boxOpacity = 1f) }),
+    TYPEWRITER("Datilografia", { it.copy(font = LyricFont.MONO, uppercase = false, fill = 0xFFEDE6D6.toInt(), strokeWidth = 0f, glow = 0f, shadowOpacity = .35f, boxOpacity = 0f) }),
+    ELEGANT("Elegante", { it.copy(font = LyricFont.SERIF, fill = W, letterSpacing = .04f, strokeWidth = 0f, glow = .15f, glowColor = W, shadowOpacity = .4f, boxOpacity = 0f) }),
+    HANDWRITTEN("Manuscrito", { it.copy(font = LyricFont.SCRIPT, fill = W, strokeWidth = 0f, glow = .25f, glowColor = 0xFFD2C7FF.toInt(), shadowOpacity = .45f, boxOpacity = 0f) }),
+    PHONK("Phonk", { it.copy(font = LyricFont.BLACK, uppercase = true, letterSpacing = .06f, fill = 0xFFFF2E4D.toInt(), strokeWidth = .03f, strokeColor = K, glowColor = 0xFFFF2E4D.toInt(), glow = .6f, shadowOpacity = .5f, boxOpacity = 0f) }),
+}
+
+private const val W = 0xFFFFFFFF.toInt()
+private const val K = 0xFF000000.toInt()
+
+internal inline fun <reified E : Enum<E>> enumOr(name: String?, fallback: E): E =
+    enumValues<E>().firstOrNull { it.name == name } ?: fallback
+
+/* ----------------------------------------------------------------- animation */
+
+enum class LyricEase(val label: String) {
+    LINEAR("Linear"), SMOOTH("Suave"), OUT("Desacelerar"), EXPO("Expo"), BACK("Passar e voltar"),
+    ELASTIC("Elástico"), BOUNCE("Quicar")
+}
+
+/** What each piece of text does while it enters (the exit plays the same move in reverse). */
+enum class LyricMove(val label: String) {
+    NONE("Nenhum"),
+    FADE("Aparecer"), RISE("Subir"), DROP("Cair"), SLIDE_LEFT("Deslizar ←"), SLIDE_RIGHT("Deslizar →"),
+    POP("Pop"), ZOOM_IN("Zoom de perto"), ZOOM_OUT("Zoom de longe"), STRETCH("Esticar"), SQUASH("Achatar"),
+    SPIN("Girar"), SWING("Balançar"), FLIP_X("Virar (horizontal)"), FLIP_Y("Virar (vertical)"),
+    BLUR("Desfoque"), BLUR_RISE("Desfoque subindo"), TYPEWRITER("Máquina de escrever"),
+    SCRAMBLE("Decodificar"), GLITCH("Glitch"), SHAKE("Tremer"), SCATTER("Espalhar"),
+    IMPLODE("Implodir"), SPIRAL("Espiral"), WAVE("Onda"), BOUNCE_IN("Quicar"), ELASTIC_IN("Elástico"),
+    RAIN("Chuva de letras"), UNFOLD("Desdobrar"), SLAM("Slam"), FLICKER("Piscar suave"),
+    SPLIT("Separar"), TILT("Inclinar"), ORBIT("Órbita"), STAMP("Carimbo"), SWEEP("Varredura"),
+    ZIGZAG("Zigue-zague"), PENDULUM("Pêndulo"), GROW("Crescer de baixo"), CASCADE("Cascata"),
+}
+
+/** Movement while the line stays on screen. */
+enum class LyricLoop(val label: String) {
+    NONE("Parado"), FLOAT("Flutuar"), WAVE("Onda"), PULSE("Pulsar"), BREATHE("Brilho respirando"),
+    JITTER("Tremido"), WOBBLE("Balanço"), SWAY("Sacudir leve"), FLICKER("Cintilar"), BOUNCE("Saltitar"),
+    ROTATE("Girar devagar"), KARAOKE("Karaokê"), SHIMMER("Reflexo"), DRIFT("Deriva"), GLITCH("Glitch leve"),
+}
+
+enum class LyricStagger(val label: String) { LETTER("Letra"), WORD("Palavra"), LINE("Linha inteira") }
+enum class LyricOrder(val label: String) {
+    FORWARD("Do início"), BACKWARD("Do fim"), CENTER("Do centro"), EDGES("Das pontas"), RANDOM("Aleatório")
+}
+
+data class LyricAnimation(
+    val move: LyricMove = LyricMove.POP,
+    val outMove: LyricMove = LyricMove.FADE,
+    val loop: LyricLoop = LyricLoop.NONE,
+    val ease: LyricEase = LyricEase.BACK,
+    val inMs: Int = 420,
+    val outMs: Int = 260,
+    val stagger: LyricStagger = LyricStagger.LETTER,
+    val order: LyricOrder = LyricOrder.FORWARD,
+    /** Fraction of the entry used to spread the pieces (0 = all together). */
+    val spread: Float = .55f,
+    /** Words enter as they are sung (uses each line's word timing). */
+    val followWords: Boolean = false,
+    /** Strength of the move (distance, angle, zoom). */
+    val amount: Float = 1f,
+    val loopSpeed: Float = 1f,
+    val loopAmount: Float = 1f,
+    /** The previous line leaves while the next enters (no empty gap). */
+    val fluid: Boolean = true,
+) {
+    fun sanitized() = copy(inMs = inMs.coerceIn(0, 3000), outMs = outMs.coerceIn(0, 3000),
+        spread = spread.coerceIn(0f, .95f), amount = amount.coerceIn(0f, 3f),
+        loopSpeed = loopSpeed.coerceIn(.1f, 4f), loopAmount = loopAmount.coerceIn(0f, 3f))
+
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("move", move.name); put("out", outMove.name); put("loop", loop.name); put("ease", ease.name)
+        put("in", inMs); put("outMs", outMs); put("stag", stagger.name); put("ord", order.name)
+        put("spread", spread.toDouble()); put("words", followWords); put("amt", amount.toDouble())
+        put("ls", loopSpeed.toDouble()); put("la", loopAmount.toDouble()); put("fluid", fluid)
+    }
+
+    companion object {
+        fun fromJson(j: JSONObject?): LyricAnimation {
+            if (j == null) return LyricAnimation()
+            val d = LyricAnimation()
+            return LyricAnimation(enumOr(j.optString("move"), d.move), enumOr(j.optString("out"), d.outMove),
+                enumOr(j.optString("loop"), d.loop), enumOr(j.optString("ease"), d.ease),
+                j.optInt("in", d.inMs), j.optInt("outMs", d.outMs), enumOr(j.optString("stag"), d.stagger),
+                enumOr(j.optString("ord"), d.order), j.optDouble("spread", d.spread.toDouble()).toFloat(),
+                j.optBoolean("words", d.followWords), j.optDouble("amt", 1.0).toFloat(),
+                j.optDouble("ls", 1.0).toFloat(), j.optDouble("la", 1.0).toFloat(),
+                j.optBoolean("fluid", d.fluid)).sanitized()
+        }
+    }
+}
+
+/**
+ * Beat reaction. Off by default: effects are "artificial" (they run on time alone).
+ * Each reaction only acts when the creator turns it on.
+ */
+data class LyricBeat(
+    val enabled: Boolean = false,
+    /** Loops and moves speed up on strong kicks, then settle. */
+    val speedUp: Float = 0f,
+    val pulse: Float = 0f,
+    val shake: Float = 0f,
+    val glow: Float = 0f,
+    /** The word being sung pops when a strong kick lands on it. */
+    val emphasis: Float = 0f,
+    /** The background zooms/brightens on kicks. */
+    val background: Float = 0f,
+    /** Only kicks at least this strong count (0..1). */
+    val threshold: Float = .55f,
+) {
+    fun sanitized() = copy(speedUp = speedUp.coerceIn(0f, 3f), pulse = pulse.coerceIn(0f, 1f),
+        shake = shake.coerceIn(0f, 1f), glow = glow.coerceIn(0f, 1f), emphasis = emphasis.coerceIn(0f, 1f),
+        background = background.coerceIn(0f, 1f), threshold = threshold.coerceIn(0f, .95f))
+
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("on", enabled); put("speed", speedUp.toDouble()); put("pulse", pulse.toDouble())
+        put("shake", shake.toDouble()); put("glow", glow.toDouble()); put("emph", emphasis.toDouble())
+        put("bg", background.toDouble()); put("thr", threshold.toDouble())
+    }
+
+    companion object {
+        fun fromJson(j: JSONObject?): LyricBeat {
+            if (j == null) return LyricBeat()
+            fun f(k: String, v: Double = 0.0) = j.optDouble(k, v).toFloat()
+            return LyricBeat(j.optBoolean("on", false), f("speed"), f("pulse"), f("shake"), f("glow"),
+                f("emph"), f("bg"), f("thr", .55)).sanitized()
+        }
+    }
+}
+
+enum class LyricBackgroundMode(val label: String) {
+    SOLID("Cor"), GRADIENT("Degradê"), ANIMATED("Degradê animado"), IMAGE("Imagem"), NONE("Transparente (preto)")
+}
+
+data class LyricBackground(
+    val mode: LyricBackgroundMode = LyricBackgroundMode.ANIMATED,
+    val color1: Int = 0xFF090C13.toInt(),
+    val color2: Int = 0xFF241F3D.toInt(),
+    val color3: Int = 0xFF0E3A44.toInt(),
+    val angle: Float = 90f,
+    val speed: Float = .4f,
+    val imageUri: String = "",
+    val dim: Float = .35f,
+    val blur: Float = 0f,
+    val vignette: Float = .45f,
+    val grain: Float = .05f,
+) {
+    fun sanitized() = copy(angle = ((angle % 360f) + 360f) % 360f, speed = speed.coerceIn(0f, 2f),
+        dim = dim.coerceIn(0f, .95f), blur = blur.coerceIn(0f, 1f), vignette = vignette.coerceIn(0f, 1f),
+        grain = grain.coerceIn(0f, .3f))
+
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("mode", mode.name); put("c1", color1); put("c2", color2); put("c3", color3)
+        put("angle", angle.toDouble()); put("speed", speed.toDouble()); put("img", imageUri)
+        put("dim", dim.toDouble()); put("blur", blur.toDouble()); put("vig", vignette.toDouble())
+        put("grain", grain.toDouble())
+    }
+
+    companion object {
+        fun fromJson(j: JSONObject?): LyricBackground {
+            if (j == null) return LyricBackground()
+            val d = LyricBackground()
+            fun f(k: String, v: Float) = j.optDouble(k, v.toDouble()).toFloat()
+            return LyricBackground(enumOr(j.optString("mode"), d.mode), j.optInt("c1", d.color1),
+                j.optInt("c2", d.color2), j.optInt("c3", d.color3), f("angle", d.angle), f("speed", d.speed),
+                j.optString("img", ""), f("dim", d.dim), f("blur", d.blur), f("vig", d.vignette),
+                f("grain", d.grain)).sanitized()
+        }
+    }
+}
+
+/** Song parts. Repeated lines become CHORUS automatically (see [LyricsTools.autoRoles]). */
+enum class LyricRole(val label: String) { VERSE("Verso"), CHORUS("Refrão"), BRIDGE("Ponte"), HOOK("Gancho") }
+
+/** How a song part differs from the base style. */
+data class RoleLook(
+    val enabled: Boolean = false,
+    val color: Int = 0xFFFFFFFF.toInt(),
+    val sizeMul: Float = 1f,
+    val move: LyricMove? = null,
+) {
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("on", enabled); put("color", color); put("size", sizeMul.toDouble()); put("move", move?.name ?: "")
+    }
+
+    companion object {
+        fun fromJson(j: JSONObject?): RoleLook {
+            if (j == null) return RoleLook()
+            return RoleLook(j.optBoolean("on", false), j.optInt("color", -1),
+                j.optDouble("size", 1.0).toFloat().coerceIn(.5f, 2f),
+                enumValues<LyricMove>().firstOrNull { it.name == j.optString("move") })
+        }
+        val CHORUS_DEFAULT = RoleLook(true, 0xFFD2C7FF.toInt(), 1.15f, null)
+    }
+}

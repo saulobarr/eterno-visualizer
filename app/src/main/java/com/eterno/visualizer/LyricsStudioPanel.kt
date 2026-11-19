@@ -35,6 +35,9 @@ private val LMuted = EternoColors.Muted
 private val LAccent = EternoColors.Accent
 private val LCard = EternoColors.Card
 private val LEdge = EternoColors.Border
+private val LAccentSoft = EternoColors.AccentSoft
+/** Lyrics Studio signature: iris → cyan. */
+private val LGlow = Brush.linearGradient(listOf(EternoColors.Accent, EternoColors.Live))
 
 internal enum class LyricsTab(val label: String, val icon: ImageVector) {
     TEXT("Letra", EternoIcons.Content),
@@ -65,30 +68,45 @@ internal fun LyricsStudioPanel(
     val track = settings.lyrics
     val haptics = com.eterno.visualizer.ui.theme.rememberEternoHaptics()
     fun set(t: LyricsTrack) = onSettingsChange(settings.copy(lyrics = t.sanitized()))
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        // Header: the Lyrics Studio has its own identity (iris → cyan), not the spectrum chrome.
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Lyrics Studio", color = LText, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(LGlow), contentAlignment = Alignment.Center) {
+                Icon(EternoIcons.Content, null, tint = EternoColors.OnAccent, modifier = Modifier.size(22.dp))
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Lyrics Studio", fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                    style = androidx.compose.ui.text.TextStyle(brush = LGlow))
+                Text(if (track.lines.isEmpty()) "Comece pela letra" else "${track.timedCount}/${track.lines.size} linhas no tempo",
+                    color = LMuted, fontSize = 11.sp)
+            }
+            Chip("FPS", settings.showPerformanceHud) { onSettingsChange(settings.copy(showPerformanceHud = !settings.showPerformanceHud)) }
             IconBtn(EternoIcons.Undo, "Desfazer", canUndo, onUndo)
             IconBtn(EternoIcons.Redo, "Refazer", canRedo, onRedo)
         }
-        Row(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             LyricsTab.values().forEach { item ->
                 val selected = item.ordinal == tab
-                Column(Modifier.weight(1f).clickable { haptics.tick(); tab = item.ordinal }.padding(top = 4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(item.icon, null, tint = if (selected) LAccent else LMuted, modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.height(4.dp))
-                    Text(item.label, color = if (selected) LText else LMuted, fontSize = 11.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
-                    Spacer(Modifier.height(7.dp))
-                    Box(Modifier.fillMaxWidth(.7f).height(2.dp).background(if (selected) LAccent else Color.Transparent))
+                Row(Modifier.clip(RoundedCornerShape(14.dp))
+                    .then(if (selected) Modifier.background(LGlow) else Modifier.background(EternoColors.Surface).border(1.dp, LEdge, RoundedCornerShape(14.dp)))
+                    .clickable { haptics.tick(); tab = item.ordinal }.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Icon(item.icon, null, tint = if (selected) EternoColors.OnAccent else LMuted, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(7.dp))
+                    Text(item.label, color = if (selected) EternoColors.OnAccent else LText, fontSize = 13.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
                 }
             }
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(EternoColors.Divider))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        // Simple / Advanced as one segmented control.
+        Row(Modifier.clip(RoundedCornerShape(12.dp)).background(EternoColors.Surface).border(1.dp, LEdge, RoundedCornerShape(12.dp)).padding(3.dp)) {
             listOf(false to "Simples", true to "Avançado").forEach { (adv, label) ->
-                Chip(label, advanced == adv) { onAdvancedChange(adv) }
+                val on = advanced == adv
+                Box(Modifier.clip(RoundedCornerShape(9.dp)).background(if (on) EternoColors.Selected else Color.Transparent)
+                    .clickable { onAdvancedChange(adv) }.padding(horizontal = 16.dp, vertical = 7.dp)) {
+                    Text(label, color = if (on) LAccentSoft else LMuted, fontSize = 12.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
+                }
             }
         }
         when (LyricsTab.values()[tab]) {
@@ -404,20 +422,30 @@ private fun FxTab(track: LyricsTrack, set: (LyricsTrack) -> Unit) {
 private fun BeatTab(track: LyricsTrack, set: (LyricsTrack) -> Unit) {
     val b = track.beat
     fun s(v: LyricBeat) = set(track.copy(beat = v))
-    Group("01", "Reagir ao beat", if (b.enabled) "Ligado" else "Artificial (só o tempo)", true) {
-        Text("Desligado, os efeitos são artificiais: seguem só o tempo e ignoram a batida. Ligado, cada reação abaixo só age se você subir o valor dela.",
-            color = LMuted, fontSize = 12.sp)
-        Toggle("Reagir ao beat", b.enabled) { s(b.copy(enabled = it)) }
+    Text("Letra e fundo reagem ao beat separadamente: ligue só um, os dois ou nenhum. Desligado, tudo é artificial e segue só o tempo.",
+        color = LMuted, fontSize = 12.sp)
+    Group("01", "Letra", if (b.enabled) "Reage ao beat" else "Artificial", true) {
+        Toggle("A letra reage ao beat", b.enabled) { s(b.copy(enabled = it)) }
         if (b.enabled) {
             Level("Acelerar nos beats fortes", b.speedUp, 0f..3f, default = 0f, display = "×%.1f".format(1 + b.speedUp)) { s(b.copy(speedUp = it)) }
-            Text("Entradas e movimentos ganham velocidade logo após um kick forte e voltam ao normal.", color = LMuted, fontSize = 11.sp)
             Level("Pulso no kick", b.pulse, 0f..1f, default = 0f) { s(b.copy(pulse = it)) }
             Level("Tremor no kick", b.shake, 0f..1f, default = 0f) { s(b.copy(shake = it)) }
             Level("Brilho no kick", b.glow, 0f..1f, default = 0f) { s(b.copy(glow = it)) }
             Level("Ênfase na palavra cantada", b.emphasis, 0f..1f, default = 0f) { s(b.copy(emphasis = it)) }
-            Level("Fundo pulsa", b.background, 0f..1f, default = 0f) { s(b.copy(background = it)) }
             Level("Força mínima do kick", b.threshold, 0f..0.95f, default = .55f) { s(b.copy(threshold = it)) }
-            Text("Só kicks acima dessa força contam como “beat forte”.", color = LMuted, fontSize = 11.sp)
+        }
+    }
+    val g = track.background.beat
+    fun bg(v: BgBeat) = set(track.copy(background = track.background.copy(beat = v)))
+    Group("02", "Fundo, partículas e logo", if (g.enabled) "Reage ao beat" else "Artificial", true) {
+        Toggle("O fundo reage ao beat", g.enabled) { bg(g.copy(enabled = it)) }
+        if (g.enabled) {
+            Level("Partículas aceleram", g.particleSpeed, 0f..3f, default = 0f, display = "×%.1f".format(1 + g.particleSpeed)) { bg(g.copy(particleSpeed = it)) }
+            Level("Partículas brilham", g.particleFlash, 0f..1f, default = 0f) { bg(g.copy(particleFlash = it)) }
+            Level("Partículas crescem", g.particleSize, 0f..1f, default = 0f) { bg(g.copy(particleSize = it)) }
+            Level("Fundo pulsa", g.pulse, 0f..1f, default = 0f) { bg(g.copy(pulse = it)) }
+            Level("Logo pulsa", g.logoPulse, 0f..1f, default = 0f) { bg(g.copy(logoPulse = it)) }
+            Level("Força mínima do kick", g.threshold, 0f..0.95f, default = .55f) { bg(g.copy(threshold = it)) }
         }
     }
 }
@@ -429,11 +457,14 @@ private fun BackgroundTab(track: LyricsTrack, advanced: Boolean, set: (LyricsTra
     val context = LocalContext.current
     val bg = track.background
     fun s(v: LyricBackground) = set(track.copy(background = v))
+    fun persist(uri: Uri) = runCatching {
+        context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri != null) {
-            runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            s(bg.copy(mode = LyricBackgroundMode.IMAGE, imageUri = uri.toString()))
-        }
+        if (uri != null) { persist(uri); s(bg.copy(mode = LyricBackgroundMode.IMAGE, imageUri = uri.toString())) }
+    }
+    val logoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) { persist(uri); s(bg.copy(logo = bg.logo.copy(uri = uri.toString()))) }
     }
     Group("01", "Fundo", bg.mode.label, true) {
         ScrollRow { LyricBackgroundMode.values().forEach { m -> Chip(m.label, bg.mode == m) { s(bg.copy(mode = m)) } } }
@@ -456,11 +487,76 @@ private fun BackgroundTab(track: LyricsTrack, advanced: Boolean, set: (LyricsTra
                 }
                 KeyLevel(k, AnimatableParam.BG_DIM, default = .35f)
                 Level("Desfoque", bg.blur, 0f..1f, default = 0f) { s(bg.copy(blur = it)) }
+                Level("Movimento lento (Ken Burns)", bg.kenBurns, 0f..1f, default = 0f) { s(bg.copy(kenBurns = it)) }
             }
             LyricBackgroundMode.NONE -> {}
         }
     }
-    Group("02", "Acabamento", "Vinheta e granulado", advanced) {
+    Group("02", "Efeitos de fundo", if (bg.particles.isEmpty()) "Chuva, neve, estrelas, partículas…" else bg.particles.joinToString(" + ") { it.type.label }, true) {
+        bg.particles.forEachIndexed { i, layer ->
+            fun upd(n: BgParticles) = s(bg.copy(particles = bg.particles.toMutableList().also { it[i] = n }))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(8.dp).clip(CircleShape).background(Color(layer.color)))
+                Spacer(Modifier.width(8.dp))
+                Text(layer.type.label, color = LText, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                Switch(checked = layer.enabled, onCheckedChange = { upd(layer.copy(enabled = it)) }, colors = switchColors())
+                TextButton(onClick = { s(bg.copy(particles = bg.particles.filterIndexed { k2, _ -> k2 != i })) }) {
+                    Text("Remover", color = EternoColors.Error, fontSize = 12.sp)
+                }
+            }
+            if (layer.enabled) {
+                Level("Quantidade", layer.density, 0f..1f, default = .5f) { upd(layer.copy(density = it)) }
+                if (layer.type != BgParticleType.STARS) Level("Velocidade", layer.speed, 0f..1f, default = .5f) { upd(layer.copy(speed = it)) }
+                Level("Tamanho", layer.size, 0f..1f, default = .5f) { upd(layer.copy(size = it)) }
+                Level("Opacidade", layer.opacity, 0f..1f, default = .8f) { upd(layer.copy(opacity = it)) }
+                if (layer.type in setOf(BgParticleType.RAIN, BgParticleType.SNOW, BgParticleType.EMBERS))
+                    Level("Ângulo (vento)", layer.angle, -60f..60f, default = 0f, display = "${layer.angle.roundToInt()}°") { upd(layer.copy(angle = it)) }
+                if (advanced) Level("Profundidade", layer.depth, 0f..1f, default = .6f) { upd(layer.copy(depth = it)) }
+                ColorSetting("Cor", layer.color) { upd(layer.copy(color = it)) }
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(EternoColors.Divider))
+        }
+        if (bg.particles.size < BgParticles.MAX) {
+            Label(if (bg.particles.isEmpty()) "Adicionar efeito (até ${BgParticles.MAX} juntos)" else "Adicionar outro")
+            Grid(BgParticleType.values().toList(), { it.label }, { false }) { t -> s(bg.copy(particles = bg.particles + BgParticles(t))) }
+        }
+        Text("O movimento é artificial. Para as partículas seguirem o beat (sem mexer na letra), use a aba Ritmo → Fundo.",
+            color = LMuted, fontSize = 11.sp)
+    }
+    Group("03", "Logo", if (bg.logo.enabled) "Ligado" else "Sua marca no vídeo", true) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { logoPicker.launch(arrayOf("image/*")) }, border = BorderStroke(1.dp, LEdge)) {
+                Text(if (bg.logo.enabled) "Trocar logo" else "Escolher logo (PNG)", color = LText, fontSize = 12.sp)
+            }
+            if (bg.logo.enabled) TextButton(onClick = { s(bg.copy(logo = bg.logo.copy(uri = ""))) }) {
+                Text("Remover", color = EternoColors.Error, fontSize = 12.sp)
+            }
+        }
+        if (bg.logo.enabled) {
+            val lg = bg.logo
+            fun l(v: LyricLogo) = s(bg.copy(logo = v))
+            ScrollRow {
+                Chip("Topo") { l(lg.copy(x = .5f, y = .1f)) }
+                Chip("Topo esquerdo") { l(lg.copy(x = .16f, y = .08f)) }
+                Chip("Topo direito") { l(lg.copy(x = .84f, y = .08f)) }
+                Chip("Centro") { l(lg.copy(x = .5f, y = .5f)) }
+                Chip("Embaixo") { l(lg.copy(x = .5f, y = .9f)) }
+            }
+            Level("Tamanho", lg.size, .04f..1f, default = .22f) { l(lg.copy(size = it)) }
+            Level("Horizontal", lg.x, 0f..1f, default = .5f) { l(lg.copy(x = it)) }
+            Level("Vertical", lg.y, 0f..1f, default = .1f) { l(lg.copy(y = it)) }
+            Level("Opacidade", lg.opacity, 0f..1f, default = 1f) { l(lg.copy(opacity = it)) }
+            if (advanced) Level("Rotação", lg.rotation, -180f..180f, default = 0f, display = "${lg.rotation.roundToInt()}°") { l(lg.copy(rotation = it)) }
+            Toggle("Na frente da letra", lg.front) { l(lg.copy(front = it)) }
+        }
+    }
+    Group("04", "Cor e luz", "Saturação, tom e luz vazada", advanced) {
+        Level("Saturação", bg.saturation, 0f..2f, default = 1f) { s(bg.copy(saturation = it)) }
+        Level("Tom de cor", bg.tintAmount, 0f..1f, default = 0f) { s(bg.copy(tintAmount = it)) }
+        if (bg.tintAmount > 0f || bg.lightLeak > 0f) ColorSetting("Cor do tom", bg.tint) { s(bg.copy(tint = it)) }
+        Level("Luz vazada (light leak)", bg.lightLeak, 0f..1f, default = 0f) { s(bg.copy(lightLeak = it)) }
+    }
+    Group("05", "Acabamento", "Vinheta e granulado", advanced) {
         Level("Vinheta", bg.vignette, 0f..1f, default = .45f) { s(bg.copy(vignette = it)) }
         Level("Granulado", bg.grain, 0f..0.3f, default = .05f) { s(bg.copy(grain = it)) }
     }
@@ -495,7 +591,7 @@ private fun KeyLevel(k: KeyCtx, param: AnimatableParam, default: Float? = null,
                 k.onSettingsChange(withKeys(if (here != null) Automation.removeKey(keys, timeMs) else Automation.setKey(keys, timeMs, value)))
             }.padding(horizontal = 8.dp, vertical = 4.dp))
     }
-    Slider(value = value.coerceIn(param.min, param.max), valueRange = param.min..param.max, modifier = Modifier.fillMaxWidth(),
+    Slider(value = value.coerceIn(param.min, param.max), valueRange = param.min..param.max, modifier = Modifier.fillMaxWidth(), colors = sliderColors(),
         onValueChange = { v -> k.onSettingsChange(if (animated) withKeys(Automation.setKey(keys, timeMs, v)) else param.write(settings, v)) })
     if (here != null) {
         ScrollRow {
@@ -513,32 +609,48 @@ private fun KeyLevel(k: KeyCtx, param: AnimatableParam, default: Float? = null,
 private fun Group(number: String, title: String, subtitle: String, initiallyExpanded: Boolean,
                   content: @Composable ColumnScope.() -> Unit) {
     var expanded by rememberSaveable(title) { mutableStateOf(initiallyExpanded) }
-    Surface(shape = RoundedCornerShape(16.dp), color = LCard, border = BorderStroke(1.dp, LEdge)) {
+    val edge = if (expanded) Brush.linearGradient(listOf(LAccent.copy(alpha = .55f), LEdge, EternoColors.Live.copy(alpha = .35f)))
+        else Brush.linearGradient(listOf(LEdge, LEdge))
+    Surface(shape = RoundedCornerShape(20.dp), color = LCard, border = BorderStroke(1.dp, edge)) {
         Column(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(number, color = LAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Box(Modifier.size(30.dp).clip(CircleShape).then(if (expanded) Modifier.background(LGlow) else Modifier.background(EternoColors.Surface)),
+                    contentAlignment = Alignment.Center) {
+                    Text(number, color = if (expanded) EternoColors.OnAccent else LAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
                 Column(Modifier.weight(1f)) {
                     Text(title, color = LText, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                     Text(subtitle, color = LMuted, fontSize = 11.sp, maxLines = 1)
                 }
-                Text(if (expanded) "−" else "+", color = LMuted, fontSize = 22.sp)
+                Text(if (expanded) "−" else "+", color = if (expanded) LAccent else LMuted, fontSize = 22.sp)
             }
-            if (expanded) Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 15.dp),
+            if (expanded) Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
         }
     }
 }
 
 @Composable
+private fun switchColors() = SwitchDefaults.colors(
+    checkedThumbColor = EternoColors.OnAccent, checkedTrackColor = LAccent, checkedBorderColor = LAccent,
+    uncheckedThumbColor = LMuted, uncheckedTrackColor = EternoColors.Surface, uncheckedBorderColor = LEdge)
+
+@Composable
+private fun sliderColors() = SliderDefaults.colors(
+    thumbColor = LAccentSoft, activeTrackColor = LAccent, inactiveTrackColor = LEdge,
+    activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent)
+
+@Composable
 internal fun LyricsChip(label: String, selected: Boolean = false, onClick: () -> Unit) = Chip(label, selected, onClick)
 
 @Composable
 private fun Chip(label: String, selected: Boolean = false, onClick: () -> Unit) {
-    Surface(shape = RoundedCornerShape(10.dp), color = if (selected) EternoColors.Selected else EternoColors.Surface,
-        border = BorderStroke(1.dp, if (selected) LAccent else LEdge), modifier = Modifier.clickable(onClick = onClick)) {
-        Text(label, color = if (selected) LAccent else LText, fontSize = 12.sp, maxLines = 1,
-            modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp))
+    Surface(shape = RoundedCornerShape(12.dp), color = if (selected) EternoColors.Selected else EternoColors.Surface,
+        border = if (selected) BorderStroke(1.dp, LGlow) else BorderStroke(1.dp, LEdge), modifier = Modifier.clickable(onClick = onClick)) {
+        Text(label, color = if (selected) LAccentSoft else LText, fontSize = 12.sp, maxLines = 1,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
     }
 }
 
@@ -574,7 +686,7 @@ private fun Label(text: String) = Text(text, color = LMuted, fontSize = 11.sp)
 private fun Toggle(label: String, checked: Boolean, change: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = LText, fontSize = 12.sp, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = change)
+        Switch(checked = checked, onCheckedChange = change, colors = switchColors())
     }
 }
 
@@ -588,7 +700,7 @@ private fun Level(label: String, value: Float, range: ClosedFloatingPointRange<F
         Text(display, color = LAccent, fontSize = 11.sp)
     }
     Slider(value = value.coerceIn(range.start, range.endInclusive), onValueChange = change, valueRange = range,
-        modifier = Modifier.fillMaxWidth())
+        modifier = Modifier.fillMaxWidth(), colors = sliderColors())
 }
 
 @Composable

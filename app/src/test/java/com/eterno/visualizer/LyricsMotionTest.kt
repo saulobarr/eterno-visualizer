@@ -175,4 +175,27 @@ class LyricsMotionTest {
         assertTrue(back.fx.all { it.amount <= 1f })
         assertEquals(LyricFxType.DEEP_GLOW, back.fx[0].type)
     }
+
+    @Test fun shakeHitsExactlyOnTheKickAndSettles() {
+        val clock = LyricBeatClock(longArrayOf(2_000_000), floatArrayOf(1f), .5f)
+        val t = track(LyricLine(0, 9000, "ab"), anim = LyricAnimation(move = LyricMove.NONE),
+            beat = LyricBeat(enabled = true, shake = 1f))
+        val rest = LyricsMotion.frame(t, 1990, 1f, mono, clock).glyphs[0].x
+        val hit = LyricsMotion.frame(t, 2000, 1f, mono, clock).glyphs[0]
+        val late = LyricsMotion.frame(t, 2500, 1f, mono, clock).glyphs[0].x
+        assertTrue(LyricsMotion.dist(hit, LyricsMotion.frame(t, 1990, 1f, mono, clock).glyphs[0]) > 5f)   // moves at the kick
+        assertEquals(rest, late, .01f)                                                                     // and settles
+    }
+
+    @Test fun backgroundWorldRoundTripsAndOldPulseMoves() {
+        val bg = LyricBackground(particles = listOf(BgParticles(BgParticleType.RAIN, angle = 20f), BgParticles(BgParticleType.STARS)),
+            logo = LyricLogo("content://logo", y = .9f, front = true), beat = BgBeat(enabled = true, particleSpeed = 1f),
+            kenBurns = .4f, lightLeak = .3f, tintAmount = .2f)
+        assertEquals(bg, LyricBackground.fromJson(bg.toJson()))
+        val old = org.json.JSONObject().put("lines", org.json.JSONArray()).put("style", org.json.JSONObject())
+            .put("beat", org.json.JSONObject().put("on", true).put("bg", .7))
+        val t = LyricsTrack.fromJson(old)
+        assertTrue(t.background.beat.enabled); assertEquals(.7f, t.background.beat.pulse, 1e-6f)
+        assertEquals(0f, t.beat.background, 0f)
+    }
 }

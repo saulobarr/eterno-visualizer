@@ -42,12 +42,15 @@ internal class BeatSyncBridge {
     /** Item 507: the beat grid for snapping lyrics (empty until the analysis is ready). */
     fun beatGridUs(): LongArray = timeline.get()?.rhythm?.beatGridUs ?: LongArray(0)
 
-    private val lyricClock = AtomicReference<Pair<Float, LyricBeatClock>?>(null)
-    /** Lyrics Studio: kicks at least [threshold] strong, for the beat reactions. */
+    private val lyricClock = AtomicReference<Map<Float, LyricBeatClock>?>(null)
+    /** Lyrics Studio: kicks at least [threshold] strong (text and background may use different ones). */
     fun lyricClock(threshold: Float): LyricBeatClock {
-        lyricClock.get()?.let { if (it.first == threshold) return it.second }
+        val cache = lyricClock.get() ?: emptyMap()
+        cache[threshold]?.let { return it }
         val current = timeline.get() ?: return LyricBeatClock.NONE
-        return LyricBeatClock(current.kickTimesUs, current.kickStrengths, threshold).also { lyricClock.set(threshold to it) }
+        val clock = LyricBeatClock(current.kickTimesUs, current.kickStrengths, threshold)
+        lyricClock.set((if (cache.size >= 4) emptyMap() else cache) + (threshold to clock))
+        return clock
     }
 
     /** Item 534: alive kick bursts at [timeUs] for the spark shader. */

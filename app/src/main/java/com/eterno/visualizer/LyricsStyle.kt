@@ -273,6 +273,113 @@ enum class LyricBackgroundMode(val label: String) {
     SOLID("Cor"), GRADIENT("Degradê"), ANIMATED("Degradê animado"), IMAGE("Imagem"), NONE("Transparente (preto)")
 }
 
+/** Procedural layers drawn over the background (deterministic by media time). */
+enum class BgParticleType(val label: String, val defaultColor: Int) {
+    RAIN("Chuva", 0xFFBFD4FF.toInt()),
+    SNOW("Neve", 0xFFFFFFFF.toInt()),
+    STARS("Estrelas", 0xFFFFF4D6.toInt()),
+    DUST("Partículas", 0xFFD2C7FF.toInt()),
+    BOKEH("Bokeh", 0xFFAC94FF.toInt()),
+    FIREFLIES("Vagalumes", 0xFFE8FF8A.toInt()),
+    EMBERS("Brasas", 0xFFFF9A3D.toInt()),
+}
+
+data class BgParticles(
+    val type: BgParticleType,
+    val enabled: Boolean = true,
+    val density: Float = .5f,
+    val speed: Float = .5f,
+    val size: Float = .5f,
+    val opacity: Float = .8f,
+    val color: Int = type.defaultColor,
+    /** Wind / fall angle in degrees (rain, snow, embers). */
+    val angle: Float = 0f,
+    /** How far apart the near and far layers are (parallax). */
+    val depth: Float = .6f,
+) {
+    fun sanitized() = copy(density = density.coerceIn(0f, 1f), speed = speed.coerceIn(0f, 1f), size = size.coerceIn(0f, 1f),
+        opacity = opacity.coerceIn(0f, 1f), angle = angle.coerceIn(-60f, 60f), depth = depth.coerceIn(0f, 1f))
+
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("type", type.name); put("on", enabled); put("den", density.toDouble()); put("spd", speed.toDouble())
+        put("size", size.toDouble()); put("op", opacity.toDouble()); put("color", color); put("angle", angle.toDouble())
+        put("depth", depth.toDouble())
+    }
+
+    companion object {
+        const val MAX = 3
+        fun fromJson(j: JSONObject?): BgParticles? {
+            val type = enumValues<BgParticleType>().firstOrNull { it.name == j?.optString("type") } ?: return null
+            fun f(k: String, v: Double) = j!!.optDouble(k, v).toFloat()
+            return BgParticles(type, j!!.optBoolean("on", true), f("den", .5), f("spd", .5), f("size", .5), f("op", .8),
+                j.optInt("color", type.defaultColor), f("angle", 0.0), f("depth", .6)).sanitized()
+        }
+    }
+}
+
+/** A logo / watermark image over the video. */
+data class LyricLogo(
+    val uri: String = "",
+    val x: Float = .5f,
+    val y: Float = .1f,
+    /** Width as a fraction of the frame width. */
+    val size: Float = .22f,
+    val opacity: Float = 1f,
+    val rotation: Float = 0f,
+    /** Drawn over the lyrics (otherwise behind them). */
+    val front: Boolean = false,
+) {
+    val enabled: Boolean get() = uri.isNotBlank()
+    fun sanitized() = copy(x = x.coerceIn(0f, 1f), y = y.coerceIn(0f, 1f), size = size.coerceIn(.04f, 1f),
+        opacity = opacity.coerceIn(0f, 1f), rotation = rotation.coerceIn(-180f, 180f))
+
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("uri", uri); put("x", x.toDouble()); put("y", y.toDouble()); put("size", size.toDouble())
+        put("op", opacity.toDouble()); put("rot", rotation.toDouble()); put("front", front)
+    }
+
+    companion object {
+        fun fromJson(j: JSONObject?): LyricLogo {
+            if (j == null) return LyricLogo()
+            fun f(k: String, v: Double) = j.optDouble(k, v).toFloat()
+            return LyricLogo(j.optString("uri", ""), f("x", .5), f("y", .1), f("size", .22), f("op", 1.0), f("rot", 0.0),
+                j.optBoolean("front", false)).sanitized()
+        }
+    }
+}
+
+/**
+ * Beat reactions of the background world (background, particles, logo), independent
+ * from the text reactions in [LyricBeat]: either, both or none can follow the beat.
+ */
+data class BgBeat(
+    val enabled: Boolean = false,
+    val particleSpeed: Float = 0f,
+    val particleFlash: Float = 0f,
+    val particleSize: Float = 0f,
+    val pulse: Float = 0f,
+    val logoPulse: Float = 0f,
+    val threshold: Float = .55f,
+) {
+    fun sanitized() = copy(particleSpeed = particleSpeed.coerceIn(0f, 3f), particleFlash = particleFlash.coerceIn(0f, 1f),
+        particleSize = particleSize.coerceIn(0f, 1f), pulse = pulse.coerceIn(0f, 1f), logoPulse = logoPulse.coerceIn(0f, 1f),
+        threshold = threshold.coerceIn(0f, .95f))
+
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("on", enabled); put("pspd", particleSpeed.toDouble()); put("pfl", particleFlash.toDouble())
+        put("psz", particleSize.toDouble()); put("pulse", pulse.toDouble()); put("logo", logoPulse.toDouble())
+        put("thr", threshold.toDouble())
+    }
+
+    companion object {
+        fun fromJson(j: JSONObject?): BgBeat {
+            if (j == null) return BgBeat()
+            fun f(k: String, v: Double = 0.0) = j.optDouble(k, v).toFloat()
+            return BgBeat(j.optBoolean("on", false), f("pspd"), f("pfl"), f("psz"), f("pulse"), f("logo"), f("thr", .55)).sanitized()
+        }
+    }
+}
+
 data class LyricBackground(
     val mode: LyricBackgroundMode = LyricBackgroundMode.ANIMATED,
     val color1: Int = 0xFF0B0E1A.toInt(),
@@ -285,16 +392,31 @@ data class LyricBackground(
     val blur: Float = 0f,
     val vignette: Float = .45f,
     val grain: Float = .05f,
+    /** Slow zoom / drift on the image (Ken Burns). */
+    val kenBurns: Float = 0f,
+    val saturation: Float = 1f,
+    val tint: Int = 0xFFAC94FF.toInt(),
+    val tintAmount: Float = 0f,
+    /** Soft moving light leaks (additive). */
+    val lightLeak: Float = 0f,
+    val particles: List<BgParticles> = emptyList(),
+    val logo: LyricLogo = LyricLogo(),
+    val beat: BgBeat = BgBeat(),
 ) {
     fun sanitized() = copy(angle = ((angle % 360f) + 360f) % 360f, speed = speed.coerceIn(0f, 2f),
         dim = dim.coerceIn(0f, .95f), blur = blur.coerceIn(0f, 1f), vignette = vignette.coerceIn(0f, 1f),
-        grain = grain.coerceIn(0f, .3f))
+        grain = grain.coerceIn(0f, .3f), kenBurns = kenBurns.coerceIn(0f, 1f), saturation = saturation.coerceIn(0f, 2f),
+        tintAmount = tintAmount.coerceIn(0f, 1f), lightLeak = lightLeak.coerceIn(0f, 1f),
+        particles = particles.take(BgParticles.MAX).map { it.sanitized() }, logo = logo.sanitized(), beat = beat.sanitized())
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("mode", mode.name); put("c1", color1); put("c2", color2); put("c3", color3)
         put("angle", angle.toDouble()); put("speed", speed.toDouble()); put("img", imageUri)
         put("dim", dim.toDouble()); put("blur", blur.toDouble()); put("vig", vignette.toDouble())
-        put("grain", grain.toDouble())
+        put("grain", grain.toDouble()); put("ken", kenBurns.toDouble()); put("sat", saturation.toDouble())
+        put("tint", tint); put("tintA", tintAmount.toDouble()); put("leak", lightLeak.toDouble())
+        put("parts", org.json.JSONArray().apply { particles.forEach { put(it.toJson()) } })
+        put("logo", logo.toJson()); put("beat", beat.toJson())
     }
 
     companion object {
@@ -304,10 +426,14 @@ data class LyricBackground(
             fun f(k: String, v: Float) = j.optDouble(k, v.toDouble()).toFloat()
             // 0.9.7.0 defaults were almost black on the phone: projects that kept them get the new ones.
             val old = j.optInt("c1") == 0xFF090C13.toInt() && j.optInt("c2") == 0xFF241F3D.toInt() && j.optInt("c3") == 0xFF0E3A44.toInt()
+            val parts = j.optJSONArray("parts")
             return LyricBackground(enumOr(j.optString("mode"), d.mode), if (old) d.color1 else j.optInt("c1", d.color1),
-                if (old) d.color2 else j.optInt("c2", d.color2), if (old) d.color3 else j.optInt("c3", d.color3), f("angle", d.angle), f("speed", d.speed),
+                if (old) d.color2 else j.optInt("c2", d.color2), if (old) d.color3 else j.optInt("c3", d.color3),
+                f("angle", d.angle), f("speed", d.speed),
                 j.optString("img", ""), f("dim", d.dim), f("blur", d.blur), f("vig", d.vignette),
-                f("grain", d.grain)).sanitized()
+                f("grain", d.grain), f("ken", 0f), f("sat", 1f), j.optInt("tint", d.tint), f("tintA", 0f), f("leak", 0f),
+                if (parts == null) emptyList() else (0 until parts.length()).mapNotNull { BgParticles.fromJson(parts.optJSONObject(it)) },
+                LyricLogo.fromJson(j.optJSONObject("logo")), BgBeat.fromJson(j.optJSONObject("beat"))).sanitized()
         }
     }
 }

@@ -43,6 +43,11 @@ internal class LyricsRenderer(private val context: Context?) {
      *  left on the default VAO by another pass cannot cut the quad (seen on device:
      *  only one of the two triangles was drawn). */
     private var bgVao = 0
+    private var partProgram = 0
+    private var logoProgram = 0
+    private var logoTex = 0
+    private var logoUri = ""
+    private var logoAspect = 1f
     private var instances: FloatBuffer = alloc(64)
 
     val measure = GlyphMeasure { c ->
@@ -55,16 +60,31 @@ internal class LyricsRenderer(private val context: Context?) {
     fun reset() {
         bgProgram = 0; textProgram = 0; atlasTex = 0; atlasKey = ""; cells.clear(); atlasLines = null
         imageTex = 0; imageUri = ""; vao = 0; vbo = 0; bgVao = 0
+        partProgram = 0; logoProgram = 0; logoTex = 0; logoUri = ""
     }
 
-    fun draw(track: LyricsTrack, timeMs: Long, width: Int, height: Int, clock: LyricBeatClock) {
+    fun draw(track: LyricsTrack, timeMs: Long, width: Int, height: Int, clockFor: (Float) -> LyricBeatClock) {
+        val clock = clockFor(track.beat.threshold)
+        val bgBeat = track.background.beat
+        val bgClock = if (bgBeat.enabled) clockFor(bgBeat.threshold) else LyricBeatClock.NONE
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         GLES30.glViewport(0, 0, width, height)
         GLES30.glDisable(GLES30.GL_BLEND)
         if (bgProgram == 0) bgProgram = runCatching { link(BG_VS, BG_FS) }.onFailure { Log.e(TAG, "Fundo: shader recusado", it) }.getOrDefault(-1)
         if (textProgram == 0) textProgram = runCatching { link(TEXT_VS, TEXT_FS) }.onFailure { Log.e(TAG, "Texto: shader recusado", it) }.getOrDefault(-1)
-        val env = if (track.beat.enabled) clock.env(timeMs, 220f) else 0f
-        drawBackground(track.background, timeMs, width, height, env * track.beat.background)
+        if (partProgram == 0) partProgram = runCatching { link(PART_VS, PART_FS) }.onFailure { Log.e(TAG, "Partículas: shader recusado", it) }.getOrDefault(-1)
+        if (logoProgram == 0) logoProgram = runCatching { link(LOGO_VS, LOGO_FS) }.onFailure { Log.e(TAG, "Logo: shader recusado", it) }.getOrDefault(-1)
+        // Background world: its own beat reactions (independent from the text).
+        val bgEnv = if (bgBeat.enabled) bgClock.env(timeMs, 220f) else 0f
+        drawBackground(track.background, timeMs, width, height, bgEnv * bgBeat.pulse)
+        drawParticles(track.background, timeMs, width, height, bgClock, bgEnv)
+        val logo = track.background.logo
+        if (logo.enabled && !logo.front) drawLogo(logo, width, height, 1f + .12f * bgEnv * bgBeat.logoPulse)
+        drawLyrics(track, timeMs, width, height, clock)
+        if (logo.enabled && logo.front) drawLogo(logo, width, height, 1f + .12f * bgEnv * bgBeat.logoPulse)
+    }
+
+    private fun drawLyrics(track: LyricsTrack, timeMs: Long, width: Int, height: Int, clock: LyricBeatClock) {
         if (!track.enabled || track.lines.isEmpty() || textProgram <= 0) return
         prepareFont(track)
         val aspect = width.toFloat() / height.coerceAtLeast(1)
@@ -129,6 +149,11 @@ internal class LyricsRenderer(private val context: Context?) {
         GLES30.glUniform2f(u("uRes"), width.toFloat(), height.toFloat())
         GLES30.glUniform1f(u("uImageAspect"), imageAspect)
         GLES30.glUniform1i(u("uHasImage"), if (imageTex != 0) 1 else 0)
+        GLES30.glUniform1f(u("uKen"), bg.kenBurns)
+        GLES30.glUniform1f(u("uSat"), bg.saturation)
+        color3(u("uTint"), bg.tint)
+        GLES30.glUniform1f(u("uTintAmt"), bg.tintAmount)
+        GLES30.glUniform1f(u("uLeak"), bg.lightLeak)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, imageTex)
         GLES30.glUniform1i(u("uImage"), 0)
@@ -138,17 +163,89 @@ internal class LyricsRenderer(private val context: Context?) {
         GLES30.glBindVertexArray(0)
     }
 
+    /* ------------------------------------------------------------ particles */
+
+    private fun drawParticles(bg: LyricBackground, timeMs: Long, width: Int, height: Int, clock: LyricBeatClock, env: Float) {
+        val layers = bg.particles.filter { it.enabled && it.opacity > 0f }
+        if (layers.isEmpty() || partProgram <= 0) return
+        val p = partProgram
+        GLES30.glUseProgram(p)
+        fun u(n: String) = GLES30.glGetUniformLocation(p, n)
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE)
+        if (bgVao == 0) { val ids = IntArray(1); GLES30.glGenVertexArrays(1, ids, 0); bgVao = ids[0] }
+        GLES30.glBindVertexArray(bgVao)
+        val beat = bg.beat
+        // Musical time: runs faster after strong kicks only when the background follows the beat.
+        val phase = clock.phase(timeMs, if (beat.enabled) beat.particleSpeed else 0f).toFloat()
+        for (l in layers) {
+            GLES30.glUniform1i(u("uType"), l.type.ordinal)
+            GLES30.glUniform1f(u("uTime"), phase * (.25f + 1.75f * l.speed))
+            GLES30.glUniform1f(u("uClock"), timeMs / 1000f)
+            GLES30.glUniform1f(u("uDensity"), l.density)
+            GLES30.glUniform1f(u("uSize"), (l.size + if (beat.enabled) beat.particleSize * env * .6f else 0f).coerceIn(0f, 1.6f))
+            GLES30.glUniform1f(u("uOpacity"), l.opacity)
+            color3(u("uColor"), l.color)
+            GLES30.glUniform1f(u("uAngle"), Math.toRadians(l.angle.toDouble()).toFloat())
+            GLES30.glUniform1f(u("uDepth"), l.depth)
+            GLES30.glUniform1f(u("uFlash"), if (beat.enabled) beat.particleFlash * env else 0f)
+            GLES30.glUniform2f(u("uRes"), width.toFloat(), height.toFloat())
+            GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        }
+        GLES30.glBindVertexArray(0)
+        GLES30.glDisable(GLES30.GL_BLEND)
+    }
+
+    /* ----------------------------------------------------------------- logo */
+
+    private fun drawLogo(logo: LyricLogo, width: Int, height: Int, pulse: Float) {
+        if (logoProgram <= 0) return
+        if (logo.uri != logoUri) {
+            if (logoTex != 0) GLES30.glDeleteTextures(1, intArrayOf(logoTex), 0)
+            val loaded = loadTexture(logo.uri, 1024)
+            logoTex = loaded.first; logoAspect = loaded.second; logoUri = logo.uri
+        }
+        if (logoTex == 0) return
+        val p = logoProgram
+        GLES30.glUseProgram(p)
+        fun u(n: String) = GLES30.glGetUniformLocation(p, n)
+        val w = logo.size * width * pulse
+        val h = w / logoAspect.coerceAtLeast(.05f)
+        GLES30.glUniform2f(u("uCenter"), logo.x * width, logo.y * height)
+        GLES30.glUniform2f(u("uHalf"), w / 2f, h / 2f)
+        GLES30.glUniform1f(u("uRot"), Math.toRadians(logo.rotation.toDouble()).toFloat())
+        GLES30.glUniform2f(u("uFrame"), width.toFloat(), height.toFloat())
+        GLES30.glUniform1f(u("uOpacity"), logo.opacity)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, logoTex)
+        GLES30.glUniform1i(u("uTex"), 0)
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        if (bgVao == 0) { val ids = IntArray(1); GLES30.glGenVertexArrays(1, ids, 0); bgVao = ids[0] }
+        GLES30.glBindVertexArray(bgVao)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        GLES30.glBindVertexArray(0)
+        GLES30.glDisable(GLES30.GL_BLEND)
+    }
+
     private fun loadImage(uriString: String): Int {
-        val ctx = context ?: return 0
-        if (uriString.isBlank()) return 0
+        val (tex, aspect) = loadTexture(uriString, 2048)
+        if (tex != 0) imageAspect = aspect
+        return tex
+    }
+
+    /** Decodes an image (content://) into a mipmapped texture; returns (texture, width/height). */
+    private fun loadTexture(uriString: String, maxSide: Int): Pair<Int, Float> {
+        val ctx = context ?: return 0 to 1f
+        if (uriString.isBlank()) return 0 to 1f
         return runCatching {
             val uri = Uri.parse(uriString)
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-            val opts = BitmapFactory.Options().apply { inSampleSize = max(1, max(bounds.outWidth, bounds.outHeight) / 2048) }
+            val opts = BitmapFactory.Options().apply { inSampleSize = max(1, max(bounds.outWidth, bounds.outHeight) / maxSide) }
             val bmp = ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
-                ?: return@runCatching 0
-            imageAspect = bmp.width.toFloat() / bmp.height.coerceAtLeast(1)
+                ?: return@runCatching 0 to 1f
+            val aspect = bmp.width.toFloat() / bmp.height.coerceAtLeast(1)
             val ids = IntArray(1); GLES30.glGenTextures(1, ids, 0)
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, ids[0])
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR_MIPMAP_LINEAR)
@@ -158,8 +255,8 @@ internal class LyricsRenderer(private val context: Context?) {
             GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, bmp, 0)
             GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
             bmp.recycle()
-            ids[0]
-        }.onFailure { Log.w(TAG, "Imagem de fundo inacessível", it) }.getOrDefault(0)
+            ids[0] to aspect
+        }.onFailure { Log.w(TAG, "Imagem inacessível", it) }.getOrDefault(0 to 1f)
     }
 
     /* ------------------------------------------------------------------ text */
@@ -431,9 +528,17 @@ uniform vec2 uRes;
 uniform float uImageAspect;
 uniform int uHasImage;
 uniform sampler2D uImage;
+uniform float uKen;
+uniform float uSat;
+uniform vec3 uTint;
+uniform float uTintAmt;
+uniform float uLeak;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 void main() {
     vec2 uv = vUv;
+    // Ken Burns: slow zoom and drift (time-based, so export matches preview).
+    float kz = 1.0 + 0.09 * uKen * (0.5 + 0.5 * sin(uClock * 0.07));
+    uv = (uv - 0.5) / kz + 0.5 + uKen * 0.03 * vec2(sin(uClock * 0.05), cos(uClock * 0.043));
     // Beat pulse (only when enabled in the studio): a gentle zoom towards the centre.
     uv = (uv - 0.5) / (1.0 + 0.05 * uPulse) + 0.5;
     float aspect = uRes.x / max(uRes.y, 1.0);
@@ -463,10 +568,175 @@ void main() {
         col = vec3(0.0);
     }
     col *= 1.0 + 0.18 * uPulse;
+    float lum = dot(col, vec3(0.299, 0.587, 0.114));
+    col = mix(vec3(lum), col, uSat);
+    col = mix(col, uTint * (lum * 1.5 + 0.08), uTintAmt);
+    if (uLeak > 0.001) {
+        vec2 q = (vUv - 0.5) * vec2(aspect, 1.0);
+        vec2 l1 = vec2(-0.55 + 0.25 * sin(uClock * 0.11), 0.35 + 0.2 * cos(uClock * 0.09));
+        vec2 l2 = vec2(0.6 + 0.2 * cos(uClock * 0.08), -0.3 + 0.25 * sin(uClock * 0.13));
+        vec3 warm = mix(vec3(1.0, 0.55, 0.3), uTint, 0.35);
+        col += warm * uLeak * (exp(-dot(q - l1, q - l1) * 3.0) + 0.7 * exp(-dot(q - l2, q - l2) * 4.0)) * 0.6;
+    }
     float d = length((vUv - 0.5) * vec2(aspect, 1.0)) * 1.25;
     col *= 1.0 - uVignette * smoothstep(0.35, 1.05, d);
     col += (hash(floor(vUv * uRes) + floor(uClock * 24.0)) - 0.5) * uGrain;
     frag = vec4(clamp(col, 0.0, 1.0), 1.0);
+}
+"""
+        const val PART_VS = """#version 300 es
+precision highp float;
+out vec2 vUv;
+void main() {
+    vec2 c = vec2((gl_VertexID & 1) == 1 ? 1.0 : -1.0, (gl_VertexID & 2) == 2 ? 1.0 : -1.0);
+    vUv = c * 0.5 + 0.5;
+    gl_Position = vec4(c, 0.0, 1.0);
+}
+"""
+        /** Procedural background layers: rain, snow, stars, dust, bokeh, fireflies, embers. */
+        const val PART_FS = """#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 frag;
+uniform int uType;
+uniform float uTime;
+uniform float uClock;
+uniform float uDensity;
+uniform float uSize;
+uniform float uOpacity;
+uniform vec3 uColor;
+uniform float uAngle;
+uniform float uDepth;
+uniform float uFlash;
+uniform vec2 uRes;
+float h1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+vec2 h2(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
+mat2 rot(float a) { float c = cos(a); float s = sin(a); return mat2(c, -s, s, c); }
+float dots(vec2 q, float n, float layer, float radius, float keep) {
+    vec2 id = floor(q * n);
+    vec2 f = fract(q * n) - 0.5;
+    vec2 r = h2(id + layer * 17.0);
+    if (h1(id + layer * 3.1 + 5.0) > keep) return 0.0;
+    vec2 pos = (r - 0.5) * 0.6;
+    float d = length(f - pos);
+    float rad = radius * (0.5 + r.y);
+    return smoothstep(rad, rad * 0.25, d);
+}
+float layerValue(vec2 p, float L, float scale) {
+    float t = uTime * (0.55 + 0.45 * scale);
+    float keep = 0.12 + 0.78 * uDensity;
+    float sz = 0.35 + uSize;
+    if (uType == 0) {
+        // Rain: thin streaks per column, head bright, tail fading upwards.
+        vec2 q = rot(uAngle) * p;
+        float cols = mix(22.0, 90.0, uDensity) / scale;
+        float cx = floor(q.x * cols);
+        float r = h1(vec2(cx, L * 13.0));
+        float seg = (q.y + t * (2.4 + 1.2 * r)) * (1.2 + 0.6 * r) + r * 10.0;
+        float cell = floor(seg);
+        float f = fract(seg);
+        float exist = step(h1(vec2(cx, cell + L * 7.0)), keep);
+        float ox = 0.25 + 0.5 * h1(vec2(cx + 3.0, cell));
+        float dx = abs(fract(q.x * cols) - ox);
+        float len = 0.18 + 0.32 * min(sz, 1.0);
+        float body = (1.0 - smoothstep(0.0, len, f)) * step(0.0, f);
+        float w = 0.07 * sz;
+        return exist * smoothstep(w, 0.0, dx) * body * (0.45 + 0.55 * scale);
+    } else if (uType == 1) {
+        // Snow: soft flakes drifting with a sway.
+        vec2 q = rot(uAngle) * p + vec2(sin(t * 0.4 + L) * 0.04, t * 0.16);
+        float n = mix(4.0, 13.0, uDensity) / scale;
+        q.x += sin(q.y * 6.0 + t + L * 2.0) * 0.015;
+        return dots(q, n, L, 0.09 * sz, keep) * (0.5 + 0.5 * scale);
+    } else if (uType == 2) {
+        // Stars: still, twinkling, with a small glint on the brightest.
+        float n = mix(7.0, 26.0, uDensity) / scale;
+        vec2 id = floor(p * n);
+        vec2 f = fract(p * n) - 0.5;
+        vec2 r = h2(id + L * 11.0);
+        if (h1(id + L * 4.0) > keep) return 0.0;
+        vec2 pos = (r - 0.5) * 0.7;
+        float d = length(f - pos);
+        float tw = 0.55 + 0.45 * sin(uClock * (1.0 + 3.0 * r.x) + r.y * 6.28);
+        float core = smoothstep(0.06 * sz, 0.0, d);
+        vec2 g = abs(f - pos);
+        float glint = step(0.8, r.x) * (smoothstep(0.012, 0.0, g.x) + smoothstep(0.012, 0.0, g.y)) * smoothstep(0.3 * sz, 0.0, d);
+        return (core + glint * 0.6) * tw;
+    } else if (uType == 3) {
+        // Dust: tiny motes rising slowly.
+        vec2 q = p - vec2(sin(t * 0.3 + L * 3.0) * 0.03, t * 0.05);
+        float n = mix(6.0, 18.0, uDensity) / scale;
+        return dots(q, n, L, 0.045 * sz, keep) * 0.8;
+    } else if (uType == 4) {
+        // Bokeh: big soft discs with a brighter rim.
+        vec2 q = p - vec2(t * 0.015, t * 0.02);
+        float n = mix(1.6, 4.0, uDensity) / scale;
+        vec2 id = floor(q * n);
+        vec2 f = fract(q * n) - 0.5;
+        vec2 r = h2(id + L * 21.0);
+        if (h1(id + L * 2.0) > keep) return 0.0;
+        float d = length(f - (r - 0.5) * 0.4);
+        float rad = (0.16 + 0.14 * r.y) * min(sz, 1.2);
+        float disc = smoothstep(rad, rad * 0.85, d);
+        float rim = smoothstep(rad, rad * 0.9, d) - smoothstep(rad * 0.9, rad * 0.75, d);
+        return (disc * 0.28 + rim * 0.25) * (0.6 + 0.4 * sin(uClock * 0.5 + r.x * 6.0));
+    } else if (uType == 5) {
+        // Fireflies: wandering glows that blink.
+        float n = mix(2.5, 7.0, uDensity) / scale;
+        vec2 id = floor(p * n);
+        vec2 f = fract(p * n) - 0.5;
+        vec2 r = h2(id + L * 9.0);
+        if (h1(id + L * 6.0) > keep) return 0.0;
+        vec2 pos = 0.3 * vec2(sin(t * 0.7 * (0.5 + r.x) + r.y * 6.0), cos(t * 0.6 * (0.5 + r.y) + r.x * 6.0));
+        float d = length(f - pos);
+        float blink = pow(0.5 + 0.5 * sin(t * 2.0 * (0.5 + r.x) + r.y * 9.0), 3.0);
+        float rad = 0.05 * sz;
+        return (exp(-d * d / (rad * rad)) + 0.35 * exp(-d * d / (rad * rad * 9.0))) * blink;
+    } else {
+        // Embers: sparks rising and flickering, fading towards the top.
+        vec2 q = rot(uAngle) * p - vec2(sin(t * 0.8 + L) * 0.03, t * 0.22);
+        float n = mix(5.0, 15.0, uDensity) / scale;
+        vec2 id = floor(q * n);
+        float flick = 0.6 + 0.4 * sin(uClock * 12.0 + h1(id) * 30.0);
+        return dots(q, n, L, 0.05 * sz, keep) * flick * smoothstep(0.75, -0.4, p.y);
+    }
+}
+void main() {
+    float aspect = uRes.x / max(uRes.y, 1.0);
+    vec2 p = vec2((vUv.x - 0.5) * aspect, vUv.y - 0.5);
+    float a = 0.0;
+    for (int i = 0; i < 3; i++) {
+        float L = float(i);
+        float scale = 1.0 - uDepth * 0.3 * L;
+        a += layerValue(p + vec2(L * 0.37, L * 0.61), L, scale) * (1.0 - 0.25 * L);
+    }
+    a = clamp(a, 0.0, 1.5) * uOpacity * (1.0 + 1.6 * uFlash);
+    frag = vec4(uColor * a, 0.0);
+}
+"""
+        const val LOGO_VS = """#version 300 es
+precision highp float;
+uniform vec2 uCenter;
+uniform vec2 uHalf;
+uniform float uRot;
+uniform vec2 uFrame;
+out vec2 vUv;
+void main() {
+    vec2 c = vec2((gl_VertexID & 1) == 1 ? 1.0 : -1.0, (gl_VertexID & 2) == 2 ? 1.0 : -1.0);
+    vec2 l = c * uHalf;
+    vec2 p = uCenter + vec2(l.x * cos(uRot) - l.y * sin(uRot), l.x * sin(uRot) + l.y * cos(uRot));
+    gl_Position = vec4(p.x / uFrame.x * 2.0 - 1.0, 1.0 - p.y / uFrame.y * 2.0, 0.0, 1.0);
+    vUv = c * 0.5 + 0.5;
+}
+"""
+        const val LOGO_FS = """#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 frag;
+uniform sampler2D uTex;
+uniform float uOpacity;
+void main() {
+    frag = texture(uTex, vUv) * uOpacity;
 }
 """
         const val TEXT_VS = """#version 300 es

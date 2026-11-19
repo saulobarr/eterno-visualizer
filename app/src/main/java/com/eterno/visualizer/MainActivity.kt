@@ -571,7 +571,7 @@ fun EternoApp() {
                 val newLyrics = {
                     val created = StudioProjectLibrary.create(context,
                         "Lyrics " + (workspaceProjects.count { it.scene == StudioScene.LYRICS } + 1),
-                        VisualizerSettings(scene = StudioScene.LYRICS, gpuPreviewEnabled = true,
+                        VisualizerSettings(scene = StudioScene.LYRICS, gpuPreviewEnabled = true, showPerformanceHud = false,
                             lyrics = LyricsTrack(enabled = true)))
                     if (created != null) {
                         workspaceProjects = StudioProjectLibrary.list(context)

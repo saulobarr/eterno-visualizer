@@ -103,9 +103,14 @@ data class LyricsTrack(
             val roles = json.optJSONObject("roles")?.let { r ->
                 LyricRole.values().filter { r.has(it.name) }.associateWith { RoleLook.fromJson(r.optJSONObject(it.name)) }
             } ?: mapOf(LyricRole.CHORUS to RoleLook.CHORUS_DEFAULT)
+            val beat = LyricBeat.fromJson(json.optJSONObject("beat"))
+            var bg = LyricBackground.fromJson(json.optJSONObject("bg"))
+            // 0.9.7.x kept "fundo pulsa" with the text reactions; it now lives with the background.
+            if (json.optJSONObject("bg")?.has("beat") != true && beat.enabled && beat.background > 0f)
+                bg = bg.copy(beat = BgBeat(enabled = true, pulse = beat.background, threshold = beat.threshold))
             return LyricsTrack(json.optBoolean("enabled", false), lines, effect, position, size,
-                json.optBoolean("snap", true), style, anim, LyricBeat.fromJson(json.optJSONObject("beat")),
-                LyricBackground.fromJson(json.optJSONObject("bg")), roles,
+                json.optBoolean("snap", true), style, anim, beat.copy(background = 0f),
+                bg, roles,
                 json.optBoolean("emph", true), json.optBoolean("adlib", true),
                 json.optJSONArray("fx")?.let { a -> (0 until a.length()).mapNotNull { LyricFx.fromJson(a.optJSONObject(it)) } }
                     ?: emptyList()).sanitized()

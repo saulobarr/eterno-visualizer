@@ -2,6 +2,8 @@ package com.eterno.visualizer
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AutomationTest {
@@ -49,5 +51,24 @@ class AutomationTest {
         assertEquals(5000L, Automation.nextKeyTime(m, 1000))
         assertEquals(1000L, Automation.previousKeyTime(m, 5000))
         assertNull(Automation.nextKeyTime(m, 5000))
+    }
+
+    @Test fun lyricsTextKeyframesAnimateTheStyleAndKeepTheLines() {
+        val lines = listOf(LyricLine(0, 1000, "a"))
+        val s = VisualizerSettings(scene = StudioScene.LYRICS, lyrics = LyricsTrack(true, lines))
+        val keys = Automation.setKey(Automation.setKey(emptyList(), 0, .2f, KeyEase.LINEAR), 1000, .8f)
+        val a = s.copy(automation = mapOf(AnimatableParam.TEXT_Y.id to keys))
+        assertEquals(.5f, a.atTime(500).lyrics.style.y, 1e-4f)
+        assertSame(lines, a.atTime(500).lyrics.lines)          // the glyph atlas is not rebuilt per frame
+        assertTrue(AnimatableParam.TEXT_Y.lyrics && !AnimatableParam.GLOW.lyrics)
+        assertEquals(keys, Automation.fromJson(Automation.toJson(mapOf("textY" to keys)))["textY"])
+    }
+
+    @Test fun newEasesStartAndEndOnTheKeys() {
+        for (e in KeyEase.values().filter { it != KeyEase.HOLD }) {
+            assertEquals(e.name, 0f, e.apply(0f), 1e-5f); assertEquals(e.name, 1f, e.apply(1f), 1e-5f)
+        }
+        assertTrue((0..100).maxOf { KeyEase.OVERSHOOT.apply(it / 100f) } > 1.05f)
+        assertTrue(KeyEase.EASE_IN.apply(.5f) < .5f && KeyEase.EASE_OUT.apply(.5f) > .5f)
     }
 }

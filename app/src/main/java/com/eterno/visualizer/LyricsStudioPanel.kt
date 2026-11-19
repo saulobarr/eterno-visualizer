@@ -92,10 +92,11 @@ internal fun LyricsStudioPanel(
         }
         when (LyricsTab.values()[tab]) {
             LyricsTab.TEXT -> TextTab(track, timeMs, songMs, beatGridUs, onSeekTo, advanced, ::set)
-            LyricsTab.STYLE -> StyleTab(track, advanced, ::set)
+            LyricsTab.STYLE -> StyleTab(track, advanced, ::set,
+                KeyCtx(settings, timeMs, onSettingsChange))
             LyricsTab.MOTION -> MotionTab(track, advanced, ::set)
             LyricsTab.BEAT -> BeatTab(track, ::set)
-            LyricsTab.BACKGROUND -> BackgroundTab(track, advanced, ::set)
+            LyricsTab.BACKGROUND -> BackgroundTab(track, advanced, ::set, KeyCtx(settings, timeMs, onSettingsChange))
         }
         Spacer(Modifier.height(12.dp))
     }
@@ -200,7 +201,7 @@ private fun PasteDialog(onDismiss: () -> Unit, onDone: (String) -> Unit) {
 /* ================================================================== ESTILO */
 
 @Composable
-private fun StyleTab(track: LyricsTrack, advanced: Boolean, set: (LyricsTrack) -> Unit) {
+private fun StyleTab(track: LyricsTrack, advanced: Boolean, set: (LyricsTrack) -> Unit, k: KeyCtx) {
     val context = LocalContext.current
     val st = track.style
     fun s(v: LyricTextStyle) = set(track.copy(style = v))
@@ -229,10 +230,10 @@ private fun StyleTab(track: LyricsTrack, advanced: Boolean, set: (LyricsTrack) -
         }
         OutlinedButton(onClick = { fontPicker.launch(arrayOf("font/ttf", "font/otf", "application/x-font-ttf", "application/octet-stream", "*/*")) },
             border = BorderStroke(1.dp, LEdge)) { Text("Importar fonte (.ttf / .otf)", color = LText, fontSize = 12.sp) }
-        Level("Tamanho", st.size, .3f..3f, default = 1f) { s(st.copy(size = it)) }
+        KeyLevel(k, AnimatableParam.TEXT_SIZE, default = 1f, display = { "×%.2f".format(it) })
         Toggle("MAIÚSCULAS", st.uppercase) { s(st.copy(uppercase = it)) }
         if (advanced) {
-            Level("Espaço entre letras", st.letterSpacing, -.1f..0.6f, default = 0f, display = "%.2f".format(st.letterSpacing)) { s(st.copy(letterSpacing = it)) }
+            KeyLevel(k, AnimatableParam.TEXT_SPACING, default = 0f, display = { "%.2f".format(it) })
             Level("Altura da linha", st.lineHeight, .7f..2f, default = 1.12f, display = "%.2f".format(st.lineHeight)) { s(st.copy(lineHeight = it)) }
             Level("Largura máxima", st.maxWidth, .3f..1f, default = .86f) { s(st.copy(maxWidth = it)) }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -247,21 +248,21 @@ private fun StyleTab(track: LyricsTrack, advanced: Boolean, set: (LyricsTrack) -
         ColorSetting("Cor de destaque (karaokê e ênfase)", st.highlight) { s(st.copy(highlight = it)) }
         Toggle("Ênfase em *palavra* e PALAVRAS EM CAIXA ALTA", track.emphasis) { set(track.copy(emphasis = it)) }
         Toggle("Ad-libs (entre parênteses) menores e suaves", track.adlibs) { set(track.copy(adlibs = it)) }
-        Level("Opacidade", st.opacity, 0f..1f, default = 1f) { s(st.copy(opacity = it)) }
+        KeyLevel(k, AnimatableParam.TEXT_OPACITY, default = 1f)
     }
     Group("04", "Contorno", if (st.strokeWidth > 0f) "Ligado" else "Sem contorno", advanced) {
         Level("Espessura", st.strokeWidth, 0f..0.2f, default = 0f, display = "${(st.strokeWidth * 500).roundToInt()}") { s(st.copy(strokeWidth = it)) }
         if (st.strokeWidth > 0f) ColorSetting("Cor do contorno", st.strokeColor) { s(st.copy(strokeColor = it)) }
     }
     Group("05", "Sombra", "${(st.shadowOpacity * 100).roundToInt()}%", advanced) {
-        Level("Opacidade", st.shadowOpacity, 0f..1f, default = .55f) { s(st.copy(shadowOpacity = it)) }
+        KeyLevel(k, AnimatableParam.TEXT_SHADOW, default = .55f)
         Level("Suavidade", st.shadowBlur, 0f..0.3f, default = .10f, display = "${(st.shadowBlur * 333).roundToInt()}%") { s(st.copy(shadowBlur = it)) }
         Level("Deslocar X", st.shadowDx, -.3f..0.3f, default = 0f, display = "%.2f".format(st.shadowDx)) { s(st.copy(shadowDx = it)) }
         Level("Deslocar Y", st.shadowDy, -.3f..0.3f, default = .06f, display = "%.2f".format(st.shadowDy)) { s(st.copy(shadowDy = it)) }
         ColorSetting("Cor da sombra", st.shadowColor) { s(st.copy(shadowColor = it)) }
     }
     Group("06", "Brilho (glow)", if (st.glow > 0f) "${(st.glow * 100).roundToInt()}%" else "Desligado", advanced) {
-        Level("Intensidade", st.glow, 0f..1.5f, default = 0f) { s(st.copy(glow = it)) }
+        KeyLevel(k, AnimatableParam.TEXT_GLOW, default = 0f)
         ColorSetting("Cor do brilho", st.glowColor) { s(st.copy(glowColor = it)) }
     }
     Group("07", "Caixa de fundo", if (st.boxOpacity > 0f) "Ligada" else "Desligada", advanced) {
@@ -275,9 +276,11 @@ private fun StyleTab(track: LyricsTrack, advanced: Boolean, set: (LyricsTrack) -
             Chip("Embaixo (área segura)") { s(st.copy(y = .70f)) }
         }
         Text("“Embaixo” fica acima da faixa onde TikTok, Reels e Shorts põem botões e legendas.", color = LMuted, fontSize = 11.sp)
-        Level("Horizontal", st.x, 0f..1f, default = .5f) { s(st.copy(x = it)) }
-        Level("Vertical", st.y, 0f..1f, default = .66f) { s(st.copy(y = it)) }
-        if (advanced) Level("Rotação", st.rotation, -45f..45f, default = 0f, display = "${st.rotation.roundToInt()}°") { s(st.copy(rotation = it)) }
+        KeyLevel(k, AnimatableParam.TEXT_X, default = .5f)
+        KeyLevel(k, AnimatableParam.TEXT_Y, default = .66f)
+        KeyLevel(k, AnimatableParam.TEXT_ROTATION, default = 0f, display = { "${it.roundToInt()}°" })
+        Text("◇ cria um keyframe no ponto atual da música. Com dois ou mais, o valor anima sozinho entre eles (como no After Effects).",
+            color = LMuted, fontSize = 11.sp)
     }
     Group("09", "Refrão e outras partes", "Visual próprio para cada parte da música", advanced) {
         Text("As partes vêm do “Detectar refrão” (aba Letra) ou da escolha em cada frase.", color = LMuted, fontSize = 11.sp)
@@ -392,7 +395,7 @@ private fun BeatTab(track: LyricsTrack, set: (LyricsTrack) -> Unit) {
 /* ==================================================================== FUNDO */
 
 @Composable
-private fun BackgroundTab(track: LyricsTrack, advanced: Boolean, set: (LyricsTrack) -> Unit) {
+private fun BackgroundTab(track: LyricsTrack, advanced: Boolean, set: (LyricsTrack) -> Unit, k: KeyCtx) {
     val context = LocalContext.current
     val bg = track.background
     fun s(v: LyricBackground) = set(track.copy(background = v))
@@ -421,7 +424,7 @@ private fun BackgroundTab(track: LyricsTrack, advanced: Boolean, set: (LyricsTra
                 OutlinedButton(onClick = { picker.launch(arrayOf("image/*")) }, border = BorderStroke(1.dp, LEdge)) {
                     Text(if (bg.imageUri.isBlank()) "Escolher imagem" else "Trocar imagem", color = LText, fontSize = 12.sp)
                 }
-                Level("Escurecer", bg.dim, 0f..0.95f, default = .35f) { s(bg.copy(dim = it)) }
+                KeyLevel(k, AnimatableParam.BG_DIM, default = .35f)
                 Level("Desfoque", bg.blur, 0f..1f, default = 0f) { s(bg.copy(blur = it)) }
             }
             LyricBackgroundMode.NONE -> {}
@@ -430,6 +433,47 @@ private fun BackgroundTab(track: LyricsTrack, advanced: Boolean, set: (LyricsTra
     Group("02", "Acabamento", "Vinheta e granulado", advanced) {
         Level("Vinheta", bg.vignette, 0f..1f, default = .45f) { s(bg.copy(vignette = it)) }
         Level("Granulado", bg.grain, 0f..0.3f, default = .05f) { s(bg.copy(grain = it)) }
+    }
+}
+
+/* ================================================================ keyframes */
+
+internal class KeyCtx(val settings: VisualizerSettings, val timeMs: Long, val onSettingsChange: (VisualizerSettings) -> Unit)
+
+/**
+ * A slider that can be animated: ◇ adds a keyframe at the playhead, ◆ removes it; with
+ * keyframes, moving the slider writes the key here. Same Automation as the spectrum, so
+ * preview, export and the timeline diamonds all agree.
+ */
+@Composable
+private fun KeyLevel(k: KeyCtx, param: AnimatableParam, default: Float? = null,
+                     display: ((Float) -> String)? = null) {
+    val settings = k.settings; val timeMs = k.timeMs
+    val keys = settings.automation[param.id].orEmpty()
+    val animated = keys.isNotEmpty()
+    val value = if (animated) Automation.valueAt(keys, timeMs) ?: param.read(settings) else param.read(settings)
+    val here = Automation.keyNear(keys, timeMs)
+    fun withKeys(list: List<ParamKey>) = settings.copy(automation =
+        if (list.isEmpty()) settings.automation - param.id else settings.automation + (param.id to list))
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(param.label + if (animated) " · animado" else "", color = LText, fontSize = 12.sp, modifier = Modifier.weight(1f))
+        if (!animated && default != null && kotlin.math.abs(value - default) > 1e-3f)
+            Text("↺", color = LAccent, fontSize = 14.sp, modifier = Modifier.clickable { k.onSettingsChange(param.write(settings, default)) }.padding(horizontal = 6.dp))
+        Text(display?.invoke(value) ?: "${(value * 100f).roundToInt()}%", color = LAccent, fontSize = 11.sp)
+        Text(if (here != null) "◆" else "◇", color = if (here != null || animated) LAccent else LMuted, fontSize = 18.sp,
+            modifier = Modifier.clickable {
+                k.onSettingsChange(withKeys(if (here != null) Automation.removeKey(keys, timeMs) else Automation.setKey(keys, timeMs, value)))
+            }.padding(horizontal = 8.dp, vertical = 4.dp))
+    }
+    Slider(value = value.coerceIn(param.min, param.max), valueRange = param.min..param.max, modifier = Modifier.fillMaxWidth(),
+        onValueChange = { v -> k.onSettingsChange(if (animated) withKeys(Automation.setKey(keys, timeMs, v)) else param.write(settings, v)) })
+    if (here != null) {
+        ScrollRow {
+            Text("Curva até o próximo:", color = LMuted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterVertically))
+            KeyEase.values().forEach { e ->
+                Chip(e.label, here.ease == e) { k.onSettingsChange(withKeys(Automation.setKey(keys, here.timeMs, here.value, e))) }
+            }
+        }
     }
 }
 

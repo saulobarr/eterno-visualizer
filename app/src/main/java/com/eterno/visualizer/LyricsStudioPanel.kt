@@ -157,7 +157,11 @@ private fun TextTab(track: LyricsTrack, timeMs: Long, songMs: Long, beatGridUs: 
         return
     }
     val next = LyricsParser.nextToMark(track.lines)
-    Group("01", "Sincronizar", "${track.timedCount} de ${track.lines.size} linhas no tempo", true) {
+    // L2.1: the phrases as blocks on the song's timeline (drag, trim, split, words).
+    Group("01", "Linha do tempo", "${track.timedCount} blocos · arraste, apare e abra as palavras", true) {
+        LyricsBlockTimeline(track, timeMs, songMs, beatGridUs, onSeekTo, set)
+    }
+    Group("02", "Sincronizar", "${track.timedCount} de ${track.lines.size} linhas no tempo", true) {
         if (next < track.lines.size) {
             Text("Dê play e toque MARCAR quando cada linha começar.", color = LMuted, fontSize = 12.sp)
             Text("Próxima: " + track.lines[next].text, color = LText, fontSize = 14.sp, maxLines = 2)
@@ -174,7 +178,7 @@ private fun TextTab(track: LyricsTrack, timeMs: Long, songMs: Long, beatGridUs: 
         }
         Toggle("Encaixar na batida (até 0,12 s)", track.snapToBeat) { set(track.copy(snapToBeat = it)) }
     }
-    Group("02", "Deixar fluido automaticamente", "Ferramentas que ajustam a letra inteira", advanced) {
+    Group("03", "Deixar fluido automaticamente", "Ferramentas que ajustam a letra inteira", advanced) {
         Text("Distribuir as linhas sem tempo a partir de agora, no ritmo:", color = LMuted, fontSize = 12.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(2, 4, 8).forEach { n ->
@@ -194,7 +198,7 @@ private fun TextTab(track: LyricsTrack, timeMs: Long, songMs: Long, beatGridUs: 
             Chip("+0,1 s") { set(track.copy(lines = LyricsTools.shiftAll(track.lines, 100))) }
         }
     }
-    Group("03", "Editar frases", "Texto, entrada, saída, parte e efeito de cada linha", advanced) {
+    Group("04", "Editar frases", "Texto, entrada, saída, parte e efeito de cada linha", advanced) {
         LyricsLineEditor(track, timeMs, songMs, onSeekTo, set)
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

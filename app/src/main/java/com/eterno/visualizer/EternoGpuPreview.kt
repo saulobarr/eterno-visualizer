@@ -93,7 +93,8 @@ internal fun EternoGpuPreview(
         var lastRequest = 0L
         while (coroutineContext.isActive) {
             withFrameNanos { now ->
-                val fps = if (currentSettings.quality == RenderQuality.HIGH) 60 else 30
+                // Lyrics projects always run at 60 fps (text motion stutters at 30; the scene is light).
+                val fps = if (currentSettings.quality == RenderQuality.HIGH || currentSettings.scene == StudioScene.LYRICS) 60 else 30
                 val interval = 1_000_000_000L / fps
                 if (lastRequest == 0L || now - lastRequest >= interval - 1_000_000L) {
                     lastRequest = now
@@ -437,7 +438,7 @@ internal class EternoGpuRenderer(
         if (s.scene == StudioScene.LYRICS) {
             // Text motion needs 60 fps to look smooth; the lyrics scene is light enough.
             previewTargetFps = 60
-            lyricsRenderer.draw(s.lyrics, mediaTimeMs, width, height, beatSync.lyricClock(s.lyrics.beat.threshold))
+            lyricsRenderer.draw(s.lyrics, mediaTimeMs, width, height) { threshold -> beatSync.lyricClock(threshold) }
             updateStats(started, System.nanoTime(), false)
             if (thumbnailsEnabled) ProjectThumbnails.captureIfRequested(width, height)
             return

@@ -65,6 +65,11 @@ class LyricBeatClock(private val kickUs: LongArray, private val strength: FloatA
         return e.toFloat()
     }
 
+    /** Index of the last strong kick at or before [timeMs], or -1. */
+    fun lastKickIndex(timeMs: Long): Int = upTo(timeMs / 1000.0) - 1
+    fun kickAgeMs(index: Int, timeMs: Long): Float = if (index < 0) Float.MAX_VALUE else (timeMs / 1000.0 - t[index]).toFloat() * 1000f
+    fun kickStrength(index: Int): Float = if (index < 0) 0f else s[index].toFloat()
+
     /** Seconds of "musical" time: real time plus [boost] × the settled kick integrals. */
     fun phase(timeMs: Long, boost: Float): Double {
         val sec = timeMs / 1000.0
@@ -436,8 +441,17 @@ object LyricsMotion {
             var blockScale = 1f; var bdx = 0f; var bdy = 0f
             if (beatOn) {
                 blockScale += .14f * bt.pulse * env
-                bdx += sin(timeMs * .09f) * .12f * bt.shake * env
-                bdy += cos(timeMs * .077f) * .09f * bt.shake * env
+                if (bt.shake > 0f) {
+                    // Impact shake locked to the kick: a hit in a direction chosen per kick at the
+                    // exact kick time, then a short damped rebound (no free-running wobble).
+                    val k = clock.lastKickIndex(timeMs)
+                    val age = clock.kickAgeMs(k, timeMs)
+                    if (age < 420f) {
+                        val amp = clock.kickStrength(k) * exp(-age / 95f) * cos(age / 1000f * 2f * PI.toFloat() * 8f) * .2f * bt.shake
+                        val dir = hash(k * 7 + 3) * 2f * PI.toFloat()
+                        bdx += cos(dir) * amp; bdy += sin(dir) * amp * .7f
+                    }
+                }
             }
             val blockRot = st.rotation * PI.toFloat() / 180f
             val cx = st.x * w; val cy = st.y * h

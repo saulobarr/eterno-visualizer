@@ -275,9 +275,9 @@ enum class LyricBackgroundMode(val label: String) {
 
 data class LyricBackground(
     val mode: LyricBackgroundMode = LyricBackgroundMode.ANIMATED,
-    val color1: Int = 0xFF090C13.toInt(),
-    val color2: Int = 0xFF241F3D.toInt(),
-    val color3: Int = 0xFF0E3A44.toInt(),
+    val color1: Int = 0xFF0B0E1A.toInt(),
+    val color2: Int = 0xFF4A2F9E.toInt(),
+    val color3: Int = 0xFF0F6E78.toInt(),
     val angle: Float = 90f,
     val speed: Float = .4f,
     val imageUri: String = "",
@@ -302,8 +302,10 @@ data class LyricBackground(
             if (j == null) return LyricBackground()
             val d = LyricBackground()
             fun f(k: String, v: Float) = j.optDouble(k, v.toDouble()).toFloat()
-            return LyricBackground(enumOr(j.optString("mode"), d.mode), j.optInt("c1", d.color1),
-                j.optInt("c2", d.color2), j.optInt("c3", d.color3), f("angle", d.angle), f("speed", d.speed),
+            // 0.9.7.0 defaults were almost black on the phone: projects that kept them get the new ones.
+            val old = j.optInt("c1") == 0xFF090C13.toInt() && j.optInt("c2") == 0xFF241F3D.toInt() && j.optInt("c3") == 0xFF0E3A44.toInt()
+            return LyricBackground(enumOr(j.optString("mode"), d.mode), if (old) d.color1 else j.optInt("c1", d.color1),
+                if (old) d.color2 else j.optInt("c2", d.color2), if (old) d.color3 else j.optInt("c3", d.color3), f("angle", d.angle), f("speed", d.speed),
                 j.optString("img", ""), f("dim", d.dim), f("blur", d.blur), f("vig", d.vignette),
                 f("grain", d.grain)).sanitized()
         }

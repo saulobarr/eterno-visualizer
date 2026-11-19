@@ -39,6 +39,10 @@ internal class LyricsRenderer(private val context: Context?) {
     private var measurePaint: Paint? = null
     private var vao = 0
     private var vbo = 0
+    /** Empty VAO for the background: no attribute arrays, so a stray enabled array
+     *  left on the default VAO by another pass cannot cut the quad (seen on device:
+     *  only one of the two triangles was drawn). */
+    private var bgVao = 0
     private var instances: FloatBuffer = alloc(64)
 
     val measure = GlyphMeasure { c ->
@@ -50,15 +54,15 @@ internal class LyricsRenderer(private val context: Context?) {
 
     fun reset() {
         bgProgram = 0; textProgram = 0; atlasTex = 0; atlasKey = ""; cells.clear(); atlasLines = null
-        imageTex = 0; imageUri = ""; vao = 0; vbo = 0
+        imageTex = 0; imageUri = ""; vao = 0; vbo = 0; bgVao = 0
     }
 
     fun draw(track: LyricsTrack, timeMs: Long, width: Int, height: Int, clock: LyricBeatClock) {
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         GLES30.glViewport(0, 0, width, height)
         GLES30.glDisable(GLES30.GL_BLEND)
-        if (bgProgram == 0) bgProgram = runCatching { link(BG_VS, BG_FS) }.onFailure { Log.e(TAG, "bg", it) }.getOrDefault(-1)
-        if (textProgram == 0) textProgram = runCatching { link(TEXT_VS, TEXT_FS) }.onFailure { Log.e(TAG, "text", it) }.getOrDefault(-1)
+        if (bgProgram == 0) bgProgram = runCatching { link(BG_VS, BG_FS) }.onFailure { Log.e(TAG, "Fundo: shader recusado", it) }.getOrDefault(-1)
+        if (textProgram == 0) textProgram = runCatching { link(TEXT_VS, TEXT_FS) }.onFailure { Log.e(TAG, "Texto: shader recusado", it) }.getOrDefault(-1)
         val env = if (track.beat.enabled) clock.env(timeMs, 220f) else 0f
         drawBackground(track.background, timeMs, width, height, env * track.beat.background)
         if (!track.enabled || track.lines.isEmpty() || textProgram <= 0) return
@@ -128,7 +132,10 @@ internal class LyricsRenderer(private val context: Context?) {
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, imageTex)
         GLES30.glUniform1i(u("uImage"), 0)
+        if (bgVao == 0) { val ids = IntArray(1); GLES30.glGenVertexArrays(1, ids, 0); bgVao = ids[0] }
+        GLES30.glBindVertexArray(bgVao)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        GLES30.glBindVertexArray(0)
     }
 
     private fun loadImage(uriString: String): Int {
@@ -491,8 +498,10 @@ void main() {
     vTint = aTint;
 }
 """
+        // highp: uCols is shared with TEXT_VS, and GLSL ES refuses to link a uniform
+        // declared with different precisions (the device drew no text at all).
         const val TEXT_FS = """#version 300 es
-precision mediump float;
+precision highp float;
 in vec2 vUv;
 in vec2 vLocal;
 in vec4 vMotion;

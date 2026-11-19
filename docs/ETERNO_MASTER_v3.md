@@ -1,10 +1,10 @@
 # ETERNO STUDIO — DOCUMENTO-MESTRE v3.0
 
-**Prompt operacional + estado real + roadmap + 800 ideias**
+**Prompt operacional + estado real + roadmap + 900 ideias + decisões do cofundador**
 
 | | |
 |---|---|
-| Versão do documento | 3.0. Substitui o prompt-mestre v2.0 de 14/11/2026. O catálogo v2.0 está preservado na Parte D. |
+| Versão do documento | 3.1 (acrescenta as Partes E e F). Substitui o prompt-mestre v2.0 de 14/11/2026. O catálogo v2.0 está preservado na Parte D. |
 | Data | 19 de novembro de 2026 |
 | Horizonte | 2027+ |
 | Projeto | Eterno Studio, app Android |
@@ -21,6 +21,8 @@
 - **Parte A** mostra o estado real de implementação, categoria por categoria (feito, parcial, falta).
 - **Parte B** traz o roadmap das próximas fases, na ordem recomendada e com critérios de aceite.
 - **Parte C** traz 150 ideias novas (651–800), nascidas do que aprendemos construindo e testando.
+- **Parte E** resume os 5 documentos do cofundador (ChatGPT): o que cada um decidiu, o que já foi feito e o que falta (checklists).
+- **Parte F** traz mais 100 ideias (801–900): templates autorais, mapeamentos música→visual, biblioteca, IA local opcional, exportação, ergonomia e confiabilidade.
 - **Parte D** preserva o catálogo v2.0 (ideias 1–650, direção artística, arquitetura, checklist, referências, stack e auditoria). É fonte de ideias, não ordem de execução. Onde a Parte D contradiz a Parte 0, **vale a Parte 0**.
 
 ---
@@ -429,6 +431,272 @@ Alinhamento automático e transcrição local da letra (502–506), IA de direç
 798. Lembrar o último estilo usado por estúdio.
 799. Pergunta de satisfação opcional após exportar (fica no aparelho).
 800. Página "Novidades" no app a cada versão, escrita para o usuário, não para dev.
+
+---
+
+## PARTE E — DOCUMENTOS DO COFUNDADOR (CHATGPT): DECISÕES E PENDÊNCIAS
+
+Resumo dos 5 documentos de produto que o ChatGPT escreveu entre 15 e 19/11/2026. Para cada um: o que ele decidiu, o que já foi feito e o que ainda falta. Os originais (.docx) ficam com o fundador. Se uma pendência contradizer a Parte 0, vale a Parte 0.
+
+### E1. "Proposta de Redesign da Interface Mobile" (15/11)
+
+**Decidiu:**
+- **Princípios:** prévia como protagonista; poder sem confusão; feedback verdadeiro (todo controle muda o resultado); desempenho confiável.
+- **Papel de cada tela:** o Início promove a criação, a biblioteca gerencia os trabalhos e o editor concentra a edição, sem duplicar opções.
+- **Editor:** waveform e kicks junto ao player, painel recolhível, entrada numérica nos sliders e reset por controle.
+- **Paleta:** a paleta dourada desse documento foi **substituída** depois pela Direção de Arte (E4).
+
+**Feito:**
+- miniaturas reais dos projetos;
+- filtros e ordenação na biblioteca de projetos;
+- menu com renomear, duplicar e apagar;
+- waveform com kicks;
+- painel recolhível;
+- entrada numérica e ↺ de reset.
+
+**Falta:**
+- [ ] Indicação de "Personalizado" quando um preset é alterado à mão.
+- [ ] Prévia curta animada dos templates na tela Criar.
+- [ ] Ferramenta de inspeção de camadas (depende da Fase S2).
+
+### E2. "Especificação do Painel do Editor" (15/11)
+
+**Decidiu:**
+- **Abas:** quatro abas fixas no Spectrum (Visual, Ritmo, Efeitos, Conteúdo), com o Projeto no menu do topo.
+- **Modo × altura:** Simples/Avançado (profundidade) é independente de Compacto/Médio/Completo (altura); a altura nunca libera funções.
+- **Modo Simples:** fluxo de 5 decisões (música/template, paleta, pulso, logo/nome, exportar).
+- **Presets:** precisam corresponder a valores reais.
+- **Ambiguidades:** eliminar as sobreposições entre zoom, impacto e tranco.
+
+**Feito:**
+- abas e modos;
+- alturas (`EditorPanelHeight`);
+- renomeações (Pulso no kick, Zoom no kick, Flash da câmera);
+- deduplicação das faíscas e do flash na pilha;
+- controles inúteis no Feline escondidos.
+
+**Falta:**
+- [ ] Macro "Intensidade dos impactos" no Simples, que move vários parâmetros com ligação explicada.
+- [ ] Lembrar a aba, o modo e a altura por projeto ao reabrir.
+- [ ] Revisar o painel com o IME aberto (campos HEX ou numéricos não podem ficar escondidos).
+
+### E3. "O Futuro do Eterno Studio — Visão e Roadmap" (15/11)
+
+**Decidiu:**
+- **Ordem:** keyframes e a fundação de parâmetros/camadas primeiro; depois BeatSync, motor visual e exportação; Eterno Flow e comunidade por último.
+- **Keyframes:** um único sistema de keyframes para tudo.
+- **Ordem de avaliação:** base → keyframes → BeatSync → clamp → render.
+- **3D:** progressivo (2.5D primeiro), com perfis Econômico, Equilibrado e Alto, sem nunca degradar o MP4 em silêncio.
+- **Templates:** "15 templates excepcionais em vez de 150 quase iguais".
+
+**Feito:**
+- `Automation` única (Spectrum e Lyrics), na ordem base → keyframes → BeatSync → clamp;
+- timeline com ◆;
+- curvas, inclusive overshoot.
+
+**Falta:**
+- [ ] Copiar e colar keyframes; mover vários de uma vez.
+- [ ] Propriedades discretas com keyframe (troca de logo ou de preset num instante).
+- [ ] BeatSync 2.0 com edição manual de eventos e eventos de snare/hi-hat (Fase B2).
+- [ ] Camadas com Solo, bloqueio, grupos e os modos de mistura mais úteis (Fase S2).
+- [ ] Perfis de qualidade e efeito orgânico exemplar 2.5D.
+- [ ] Render de teste de 5–10 s; fila de exportação (Fase E2).
+- [ ] Eterno Flow (direção sugerida por regras locais) e Community: só com aprovação do fundador.
+
+### E4. "Direção de Arte / Reformulação Total" (15/11)
+
+**Decidiu:**
+- **Identidade Nocturne/Iris:** grafite mais violeta `#AC94FF` como acento, ciano `#70E7EC` para áudio. Sem dourado. O ∞ é a assinatura.
+- **Ícones e movimento:** ícones vetoriais próprios em vez de emojis; transições de 160–250 ms; respeitar a preferência de movimento reduzido.
+- **Navegação:** cinco destinos (Início, Músicas, Criar, Projetos, Exportações).
+- **Início editorial:** "O som ganha forma", hero e um único CTA principal.
+- **Músicas:** biblioteca do aparelho via MediaStore, inspirada no fluxo do Avee, mas reconstruída.
+- **Exportação:** honesta (só o que o aparelho suporta; botão desativado sempre explica por quê).
+
+**Feito:**
+- todos os tokens, `EternoIcons`, cinco destinos e Início editorial com hero;
+- Músicas com permissão, busca, capas e mini-player;
+- exportação redesenhada com estimativa de tamanho;
+- `DesignSystemContractTest`.
+
+**Falta:**
+- [ ] Músicas: separação por Artistas, Álbuns e Pastas, Playlists internas, fila de reprodução e favoritas.
+- [ ] Folha de ações da faixa: "Adicionar à fila" e "Informações".
+- [ ] Tipografia Inter ou Manrope (hoje é a do sistema), com números tabulares no tempo.
+- [ ] Estados vazios, sem permissão e mídia removida revisados em todas as telas.
+- [ ] Ícone do app e splash definitivos (564); tema OLED (547); acessibilidade completa (563).
+- [ ] Exportação: codecs indisponíveis desativados com motivo; resumo da configuração junto ao botão.
+
+### E5. "Lyrics Blueprint — Especificação de Produto e Engenharia" (19/11)
+
+**Decidiu:**
+- **Missão:** ferramenta especializada em lyric edits, "a liberdade do Alight Motion com menos etapas"; qualidade acima de quantidade.
+- **Dez prioridades, em ordem:**
+  1. timeline profissional;
+  2. Smart Lyrics Sync;
+  3. keyframes e Graph Editor;
+  4. tipografia cinética por palavra e letra;
+  5. pilha de efeitos;
+  6. motion blur real;
+  7. camadas, máscaras e modos de mistura;
+  8. biblioteca com prévias, busca e favoritos;
+  9. Atmosphere Engine;
+  10. Smart Presets.
+- **Timing:** o timing vocal é independente do beat (mover um kick não desloca a palavra).
+- **Modos:** Quick e Pro sobre o mesmo modelo e o mesmo renderer.
+- **Smart Director:** procedural, com regras e seed, sem IA generativa obrigatória.
+
+**Feito:**
+- Sync manual (Tap-Sync por linha e palavra, Enhanced LRC, offset, ajustes);
+- keyframes no texto com curvas;
+- 40 entradas e saídas em famílias, com favoritos;
+- Deep Glow, Motion Blur temporal, Eco, RGB Split, Light Sweep e Liquid Warp;
+- Atmosphere (chuva, neve, estrelas, partículas, bokeh, vagalumes, brasas, Ken Burns, granulado);
+- estilos prontos;
+- timing vocal independente dos kicks.
+
+**Falta:**
+- [ ] **Timeline profissional de blocos** com seleção múltipla, dividir, duplicar e ajuste em ms (Fase L2.1).
+- [ ] **Graph Editor** com alças Bézier editáveis com o dedo.
+- [ ] Overrides tipográficos por palavra e por glifo; texto curvado, vertical, com warp e perspectiva.
+- [ ] Shaping correto: acentos e ligaduras já funcionam letra a letra, mas faltam emojis e escrita RTL (avaliar HarfBuzz via Android `TextShaper`/`Paint.getTextRunAdvances`).
+- [ ] Efeitos do blueprint ainda ausentes: Elastic Stretch, 3D Perspective, Focus Blur por palavra, Particle Dissolve e Advanced Glitch em bandas.
+- [ ] Pilha de efeitos **reordenável**, mas só quando a ordem mudar o resultado (hoje não muda). Exemplo do blueprint: Elastic → Motion Blur → Deep Glow → RGB Split.
+- [ ] Camadas (texto, imagem, vídeo, forma, partículas, ajuste), máscaras (retângulo, círculo, linear, texto, alfa) e modos de mistura com premultiplicação correta.
+- [ ] Biblioteca com prévias em loop sob demanda, busca e "recentes".
+- [ ] Fundo de **vídeo** no Atmosphere.
+- [ ] Smart Presets versionados (exportar e importar; remapear quando a letra muda). Presets são diferentes de templates.
+- [ ] Smart Director procedural (Cinematic, Aggressive, Dreamy, Minimal), com intensidade, regenerar um trecho e preservar ajustes manuais.
+- [ ] Alinhamento vocal automático e separação de voz opcionais (local, com licença verificada).
+
+---
+
+## PARTE F — MAIS 100 IDEIAS (801–900)
+
+> **Nota honesta sobre "quanto mais ideias, melhor":** ideias são boas como estoque. O que torna o app excelente é executar poucas por vez, muito bem, testadas no Redmi. Use as Partes C e F como cardápio e a Parte B como ordem.
+
+### F1. Templates do Spectrum, conceitos autorais (801–815)
+
+Todos respeitam a regra: nada de variações dos templates reprovados, nada de formas fixas de orelha.
+801. **Pulse Halo:** anel fino que se rompe em fragmentos no kick e se recompõe no release.
+802. **Vinyl Core:** disco com sulcos que acendem por banda de frequência e agulha de luz no beat.
+803. **Signal Lines:** linhas horizontais de osciloscópio que se curvam no grave, num estilo editorial minimalista.
+804. **Monolith:** coluna central de luz que respira no grave e lança poeira no kick.
+805. **Aurora Band:** faixa de aurora no topo, reagindo aos médios, e silhueta do logo no centro.
+806. **Pixel Rain:** barras feitas de pixels que caem e se acumulam como areia no ritmo.
+807. **Orbit Rings:** três órbitas inclinadas (2.5D), cada uma com uma banda, e satélites que pulsam.
+808. **Ink Bloom:** manchas de tinta que se espalham no kick em fundo de papel escuro.
+809. **Neon Signage:** contorno de letreiro com falhas de energia sincronizadas (com aviso de flash).
+810. **Heartbeat ECG:** linha de batimento que dispara no kick (bom para músicas emocionais).
+811. **Prism Split:** a imagem do usuário dividida em fatias que se deslocam por banda.
+812. **Smoke Ring:** anéis de fumaça subindo a cada impacto.
+813. **Starfield Warp:** campo de estrelas que acelera no drop.
+814. **Waveform Ribbon:** a forma de onda real da música como fita 3D girando devagar.
+815. **Minimal Dot:** um único ponto que pulsa e deixa rastro (para músicas lo-fi).
+
+### F2. Mapeamentos música → visual (816–830)
+
+816. Matriz de ligações: qualquer evento (kick, snare, energia, seção) ligado a qualquer parâmetro com intensidade e curva.
+817. Mapeamento por seção: o refrão usa ligações diferentes do verso.
+818. "Respiração" global: um parâmetro mestre que deixa tudo mais calmo ou mais agressivo.
+819. Envelope por evento: ataque, sustentação e release editáveis para cada ligação.
+820. Atraso proposital por ligação (o eco visual chega 1/8 de beat depois).
+821. Probabilidade: o efeito acontece em 1 de cada N kicks, de forma determinística por seed.
+822. Alternância: kicks ímpares para a esquerda, pares para a direita.
+823. Acúmulo: a intensidade cresce durante o build e zera no drop.
+824. Silêncio dramático: congelar o quadro no breakdown.
+825. Ligações salvas como "receitas" reutilizáveis.
+826. Visualizar as ligações ativas na timeline como trilhas coloridas.
+827. Modo "solo de evento": ver só o que um evento move.
+828. Limitador global de intensidade para conforto visual.
+829. Sugestão automática de ligações pelo gênero detectado.
+830. Teste rápido de ligação: tocar 4 compassos em loop enquanto ajusta.
+
+### F3. Biblioteca de músicas e projetos (831–845)
+
+831. Artistas, álbuns e pastas na aba Músicas.
+832. Playlists internas do Eterno.
+833. Fila de reprodução e "tocar a seguir".
+834. Favoritas e tocadas recentemente.
+835. BPM e tom detectados mostrados em cada faixa (após a primeira análise).
+836. Filtro por BPM ("músicas entre 140 e 160").
+837. Marcar a faixa como "já virou vídeo".
+838. Abrir todos os projetos de uma música.
+839. Recorte de áudio: usar só um trecho da música no projeto.
+840. Fade de entrada e saída do áudio no projeto.
+841. Ajuste de velocidade (slowed e sped up) com preservação de tom opcional, refletido na análise.
+842. Normalização de volume da faixa no projeto.
+843. Lista de projetos em grade com prévia animada ao tocar e segurar.
+844. Lixeira com recuperação por 7 dias.
+845. Exportar o projeto como arquivo `.eterno` (projeto mais referências) para backup.
+
+### F4. IA local opcional, com consentimento (846–860)
+
+Só local, sempre opcional, com aviso de tempo e bateria; licenças verificadas.
+846. Transcrição local da letra (modelo pequeno quantizado).
+847. Alinhamento forçado de letra conhecida ao áudio.
+848. Separação leve de voz para melhorar o alinhamento.
+849. Detecção de idioma da letra.
+850. Sugestão de palavras-chave para ênfase.
+851. Classificação de gênero e "clima" da música para sugerir kits.
+852. Paleta sugerida pela capa e pelo clima.
+853. Smart Director: montar um primeiro rascunho editável (regras primeiro, IA depois).
+854. Recorte de pessoa na imagem de fundo para pôr o texto atrás dela (segmentação local).
+855. Remoção de fundo do logo enviado.
+856. Upscale leve de imagens de fundo pequenas.
+857. Legendas automáticas em outro idioma (tradução local, opcional).
+858. Detector de "momento viral": os 15 s com mais energia para cortes.
+859. Revisão de legibilidade com sugestão de cor do texto.
+860. Tudo desativável num só lugar ("IA local: ligada/desligada").
+
+### F5. Exportação e redes (861–875)
+
+861. Exportação em lote de vários projetos.
+862. Corte automático para 15, 30 e 60 s no melhor trecho.
+863. Loop perfeito: o fim se encaixa no começo para vídeos em repetição.
+864. Primeiro quadro pensado como capa (um quadro "pôster" escolhido).
+865. Exportar com fundo transparente (WebM com alfa, onde suportado) para usar em outros editores.
+866. Exportar só a camada de letra.
+867. Exportar a sequência de quadros PNG (avançado).
+868. Áudio AAC de alta taxa ou "copiar o original" quando possível.
+869. Verificação de direitos: lembrete para o criador sobre o uso da música (sem bloquear).
+870. Metadados no MP4 (título, artista e "feito com Eterno Studio", opcional).
+871. Modo economia: exportar à noite carregando, com aviso ao terminar.
+872. Comparação lado a lado entre a prévia e o MP4 exportado.
+873. Relatório da exportação (fps real, quadros, duração e tamanho).
+874. Presets de exportação do próprio usuário.
+875. Reexportar automaticamente após editar, se o usuário quiser.
+
+### F6. Interface e ergonomia (876–890)
+
+876. Tipografia Inter ou Manrope com números tabulares.
+877. Movimento reduzido respeitado em todo o app.
+878. Uso com uma mão: ações principais na metade de baixo.
+879. Modo paisagem no editor para tablets e celulares grandes.
+880. Teclado físico e atalhos (desfazer, play, próximo kick) quando conectado.
+881. Painel destacável: mover o painel para o lado em paisagem.
+882. Lupa na timeline ao arrastar um bloco.
+883. Feedback háptico diferente para snap em beat e snap em kick.
+884. Busca global (projetos, músicas e controles).
+885. Tela "Sobre": versão, novidades, licenças e créditos de terceiros.
+886. Central de ajuda offline com GIFs curtos de cada recurso.
+887. Modo demonstração: projeto exemplo que mostra o poder do app.
+888. Personalização da cor de acento do app (entre opções aprovadas).
+889. Tamanho de texto da interface ajustável.
+890. Estados vazios ilustrados com a identidade ∞.
+
+### F7. Confiabilidade (891–900)
+
+891. Autosave com versões (voltar para "como estava há 10 minutos").
+892. Recuperação após falha: reabrir no último estado com aviso.
+893. Verificação de integridade dos projetos ao abrir.
+894. Limite de memória por recurso (atlas, texturas, partículas) com degradação elegante.
+895. Detecção de aparelho fraco e perfil de qualidade sugerido.
+896. Modo seguro: abrir o projeto sem efeitos se ele travar ao carregar.
+897. Registro de desempenho por sessão para comparar versões.
+898. Teste automático de abrir todos os projetos de exemplo a cada build.
+899. Proteção contra música apagada do aparelho (relink assistido).
+900. Checklist de lançamento (beta → público) quando o fundador decidir publicar.
 
 ---
 

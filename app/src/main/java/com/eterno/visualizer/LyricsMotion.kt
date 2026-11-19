@@ -84,7 +84,18 @@ class LyricBeatClock(private val kickUs: LongArray, private val strength: FloatA
 
 /** Automatic helpers: the "make it flow" tools of the Lyrics Studio. */
 object LyricsTools {
-    private fun norm(s: String) = s.lowercase().replace(Regex("[^\\p{L}\\p{N} ]"), "").replace(Regex("\\s+"), " ").trim()
+    private val fillers = setOf("and", "but", "yes", "yeah", "oh", "cause", "so", "e", "mas", "sim", "ai", "ah")
+
+    /**
+     * Comparable form of a line: ad-libs in parentheses and a leading filler word
+     * ("But", "Yes", "'Cause"…) are ignored, so the same chorus line sung with small
+     * variations is still recognised (seen on a real LRC).
+     */
+    fun norm(s: String): String {
+        val words = s.lowercase().replace(Regex("\\([^)]*\\)"), " ").replace(Regex("[^\\p{L}\\p{N} ]"), "")
+            .split(Regex("\\s+")).filter { it.isNotEmpty() }
+        return words.dropWhile { it in fillers }.joinToString(" ")
+    }
 
     /** Lines that repeat become the chorus; the rest keep their manual role (or verse). */
     fun autoRoles(lines: List<LyricLine>): List<LyricLine> {

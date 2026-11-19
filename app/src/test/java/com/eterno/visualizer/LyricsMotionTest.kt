@@ -113,4 +113,18 @@ class LyricsMotionTest {
         assertEquals(LyricMove.TYPEWRITER, t.animation.move)
         assertEquals(.24f, t.style.y, 1e-6f)
     }
+
+    @Test fun lrcLineBeforeAnInstrumentalBreakDoesNotHoldForever() {
+        val lrc = (0 until 6).joinToString("\n") { "[00:${"%02d".format(it * 5)}.00]linha $it" } + "\n[01:10.00]volta"
+        val l = LyricsParser.parse(lrc, 90_000)
+        val beforeBreak = l.first { it.text == "linha 5" }
+        assertTrue(beforeBreak.endMs - beforeBreak.startMs <= 6_500)   // was 45 s
+        assertEquals(5_000L, l[0].endMs - l[0].startMs)                // normal lines untouched
+    }
+
+    @Test fun chorusIgnoresAdLibsAndLeadingFillers() {
+        val lines = listOf("But those years are over, don't worry (ooh)", "Yes, those years are over (those years are over), don't worry",
+            "Each of us carried a load").map { LyricLine(-1, -1, it) }
+        assertEquals(listOf(LyricRole.CHORUS, LyricRole.CHORUS, LyricRole.VERSE), LyricsTools.autoRoles(lines).map { it.role })
+    }
 }

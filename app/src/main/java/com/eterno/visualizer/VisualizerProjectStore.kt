@@ -171,6 +171,7 @@ internal object VisualizerProjectStore {
             put("profileNameImageUri", s.profileNameImageUri)
             put("backgroundImageUri", s.backgroundImageUri)
             put("backgroundMirrored", s.backgroundMirrored)
+            put("felineEarStyle", s.felineEarStyle.name)
             put("referenceScenePath", s.referenceScenePath)
             put("referenceSceneEditsPath", s.referenceSceneEditsPath)
             put("nativeVizPreviewEnabled", s.nativeVizPreviewEnabled)
@@ -323,6 +324,8 @@ internal object VisualizerProjectStore {
                 backgroundImageUri = json.optString("backgroundImageUri", "").take(1024)
                     .takeIf { it.isEmpty() || it.startsWith("content://") } ?: "",
                 backgroundMirrored = json.optBoolean("backgroundMirrored", false),
+                felineEarStyle = enumOr(json.optString("felineEarStyle", FelineEarStyle.CLASSIC.name),
+                    FelineEarStyle.values(), FelineEarStyle.CLASSIC),
                 referenceScenePath = json.optString("referenceScenePath", "").take(1024)
                     .takeIf { it.isEmpty() ||
                         it.contains("/avee_scene_archives/") && it.endsWith("/scene.json") }

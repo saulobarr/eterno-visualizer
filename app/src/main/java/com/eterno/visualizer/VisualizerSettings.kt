@@ -66,6 +66,8 @@ data class VisualizerSettings(
     val backgroundImageUri: String = "",
     // Background photo: false = whole image, unchanged (default); true = mirrored halves.
     val backgroundMirrored: Boolean = false,
+    // P0 (0.9.9.1): Feline ears motion. Classic stays the default until approved on the Redmi.
+    val felineEarStyle: FelineEarStyle = FelineEarStyle.CLASSIC,
     // Complete imported v10 scene, retained for future per-element rendering.
     // App-private path; never load from arbitrary external file paths.
     val referenceScenePath: String = "",

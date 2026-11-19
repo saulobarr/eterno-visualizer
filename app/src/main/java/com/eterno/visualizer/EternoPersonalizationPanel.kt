@@ -256,6 +256,20 @@ internal fun EternoPersonalizationPanel(
                             default = DefaultCrimson.kickRippleLevel)
                         Text("Pulso no kick deixa todos os efeitos do kick mais fortes ou mais fracos de uma vez. " +
                             "Cada efeito tem a própria intensidade em Efeitos.", color = PanelSecondary, fontSize = 11.sp)
+                        if (settings.scene == StudioScene.FELINE) {
+                            // P0 (0.9.9.1): how the ears move on the kick. Classic stays the default.
+                            Text("Orelhas", color = PanelText, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FelineEarStyle.values().forEach { style ->
+                                    com.eterno.visualizer.ui.components.EternoChip(style.label,
+                                        settings.felineEarStyle == style,
+                                        { onSettingsChange(settings.copy(felineEarStyle = style)) })
+                                }
+                            }
+                            Text(settings.felineEarStyle.subtitle +
+                                if (settings.felineEarStyle == FelineEarStyle.ORGANIC) ". Kick mais forte, orelha maior e mais pontuda." else ".",
+                                color = PanelSecondary, fontSize = 11.sp)
+                        }
                     } else {
                         CompactLevel("Resposta aos graves",settings.bassStrength,0f..1f, default = DefaultSettings.bassStrength) {
                             onSettingsChange(settings.copy(bassStrength=it))

@@ -676,7 +676,8 @@ private fun AnimLevel(
         onSettingsChange(if (animated) withKeys(Automation.setKey(keys, timeMs, v)) else param.write(settings, v))
     }
     if (here != null) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically) {
             Text("Curva até o próximo:", color = PanelSecondary, fontSize = 11.sp)
             KeyEase.values().forEach { e ->
                 val on = here.ease == e

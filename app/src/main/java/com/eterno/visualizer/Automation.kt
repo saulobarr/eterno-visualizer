@@ -11,7 +11,19 @@ import org.json.JSONObject
  * Order (spec): base value → keyframes → BeatSync modulation (inside the
  * renderer) → limits.
  */
-enum class KeyEase(val label: String) { LINEAR("Linear"), HOLD("Constante"), SMOOTH("Suave") }
+enum class KeyEase(val label: String) {
+    LINEAR("Linear"), HOLD("Constante"), SMOOTH("Suave"),
+    EASE_IN("Acelerar"), EASE_OUT("Desacelerar"), OVERSHOOT("Passar e voltar");
+
+    fun apply(t: Float): Float = when (this) {
+        LINEAR -> t
+        HOLD -> 0f
+        SMOOTH -> t * t * (3f - 2f * t)
+        EASE_IN -> t * t * t
+        EASE_OUT -> 1f - (1f - t) * (1f - t) * (1f - t)
+        OVERSHOOT -> { val c = 1.70158f; val u = t - 1f; 1f + (c + 1f) * u * u * u + c * u * u }
+    }
+}
 
 data class ParamKey(val timeMs: Long, val value: Float, val ease: KeyEase = KeyEase.SMOOTH)
 
@@ -27,7 +39,20 @@ enum class AnimatableParam(val id: String, val label: String, val min: Float, va
     STACK_SHAKE("stackShake", "Tranco da câmera", 0f, 2f),
     STACK_ZOOM("stackZoom", "Zoom no kick", 0f, 2f),
     STACK_SPLIT("stackSplit", "RGB split", 0f, 2f),
-    STACK_BLUR("stackBlur", "Motion blur", 0f, 2f);
+    STACK_BLUR("stackBlur", "Motion blur", 0f, 2f),
+    // Lyrics Studio: the text block (After Effects-like keyframes on the text).
+    TEXT_X("textX", "Posição horizontal", 0f, 1f),
+    TEXT_Y("textY", "Posição vertical", 0f, 1f),
+    TEXT_SIZE("textSize", "Tamanho do texto", .3f, 3f),
+    TEXT_ROTATION("textRot", "Rotação", -45f, 45f),
+    TEXT_OPACITY("textOpacity", "Opacidade do texto", 0f, 1f),
+    TEXT_GLOW("textGlow", "Brilho do texto", 0f, 1.5f),
+    TEXT_SPACING("textSpacing", "Espaço entre letras", -.1f, .6f),
+    TEXT_SHADOW("textShadow", "Sombra", 0f, 1f),
+    BG_DIM("bgDim", "Escurecer fundo", 0f, .95f);
+
+    /** Parameters that belong to the Lyrics Studio (not shown in the spectrum editor). */
+    val lyrics: Boolean get() = id.startsWith("text") || id == "bgDim"
 
     /** The effect-stack row this parameter drives, if any. */
     val stackEffect: StackEffect? get() = when (this) {
@@ -46,6 +71,15 @@ enum class AnimatableParam(val id: String, val label: String, val min: Float, va
         RAIN -> s.crimson.particleLevel
         SMOKE -> s.crimson.atmosphereLevel
         STACK_SHAKE, STACK_ZOOM, STACK_SPLIT, STACK_BLUR -> s.effectStack.level(stackEffect!!)
+        TEXT_X -> s.lyrics.style.x
+        TEXT_Y -> s.lyrics.style.y
+        TEXT_SIZE -> s.lyrics.style.size
+        TEXT_ROTATION -> s.lyrics.style.rotation
+        TEXT_OPACITY -> s.lyrics.style.opacity
+        TEXT_GLOW -> s.lyrics.style.glow
+        TEXT_SPACING -> s.lyrics.style.letterSpacing
+        TEXT_SHADOW -> s.lyrics.style.shadowOpacity
+        BG_DIM -> s.lyrics.background.dim
     }
 
     fun write(s: VisualizerSettings, v: Float): VisualizerSettings {
@@ -59,6 +93,15 @@ enum class AnimatableParam(val id: String, val label: String, val min: Float, va
             SMOKE -> s.copy(crimson = s.crimson.copy(atmosphereLevel = x))
             STACK_SHAKE, STACK_ZOOM, STACK_SPLIT, STACK_BLUR ->
                 s.copy(effectStack = s.effectStack.withLevel(stackEffect!!, x))
+            TEXT_X -> s.withStyle { it.copy(x = x) }
+            TEXT_Y -> s.withStyle { it.copy(y = x) }
+            TEXT_SIZE -> s.withStyle { it.copy(size = x) }
+            TEXT_ROTATION -> s.withStyle { it.copy(rotation = x) }
+            TEXT_OPACITY -> s.withStyle { it.copy(opacity = x) }
+            TEXT_GLOW -> s.withStyle { it.copy(glow = x) }
+            TEXT_SPACING -> s.withStyle { it.copy(letterSpacing = x) }
+            TEXT_SHADOW -> s.withStyle { it.copy(shadowOpacity = x) }
+            BG_DIM -> s.copy(lyrics = s.lyrics.copy(background = s.lyrics.background.copy(dim = x)))
         }
     }
 
@@ -80,11 +123,7 @@ object Automation {
             if (timeMs < b.timeMs) {
                 val span = (b.timeMs - a.timeMs).coerceAtLeast(1L)
                 val t = ((timeMs - a.timeMs).toFloat() / span).coerceIn(0f, 1f)
-                val k = when (a.ease) {
-                    KeyEase.LINEAR -> t
-                    KeyEase.HOLD -> 0f
-                    KeyEase.SMOOTH -> t * t * (3f - 2f * t)
-                }
+                val k = a.ease.apply(t)
                 return a.value + (b.value - a.value) * k
             }
         }
@@ -149,6 +188,10 @@ object Automation {
     /** Every key time across all tracks (for the timeline marks). */
     fun allKeyTimes(map: Map<String, List<ParamKey>>): List<Long> = map.values.flatten().map { it.timeMs }.distinct().sorted()
 }
+
+/** Lyrics text style edit that keeps the lines list (and the glyph atlas) untouched. */
+private inline fun VisualizerSettings.withStyle(f: (LyricTextStyle) -> LyricTextStyle) =
+    copy(lyrics = lyrics.copy(style = f(lyrics.style)))
 
 /** Settings with every animated parameter evaluated at [timeMs]. */
 fun VisualizerSettings.atTime(timeMs: Long): VisualizerSettings {

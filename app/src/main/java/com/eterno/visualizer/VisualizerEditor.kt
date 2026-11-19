@@ -182,6 +182,8 @@ internal fun VisualizerEditor(
     var advancedMode by rememberSaveable {
         mutableStateOf(editorPreferences.getBoolean("advanced", false))
     }
+    // L2.5: safe-zone guide over the preview (a viewing aid kept on this phone, never in the MP4).
+    var safeZone by remember { mutableStateOf(SafeZones.Platform.restore(editorPreferences.getString("safeZone", null))) }
     // Keep preview and editing tools available simultaneously on narrow devices.
     // Phase 3 (551): bottom panel in three heights; migrates the old "focus on tools" flag.
     var panelHeight by rememberSaveable {
@@ -263,7 +265,7 @@ internal fun VisualizerEditor(
     if (fullscreen) {
         Box(Modifier.fillMaxSize().background(Ink)) {
             StudioPreview(modifier = Modifier.fillMaxSize(), levelsFlow = levelsFlow, settings = trialSettings ?: settings,
-                beatSync = beatSync, suspendPreview = exportStatus.running, loopMs = trialLoop)
+                beatSync = beatSync, suspendPreview = exportStatus.running, loopMs = trialLoop, safeZone = safeZone)
             Row(
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -391,7 +393,7 @@ internal fun VisualizerEditor(
                     StudioPreview(
                         modifier = Modifier.fillMaxSize(), levelsFlow = levelsFlow,
                         settings = trialSettings ?: settings, beatSync = beatSync,
-                        suspendPreview = exportStatus.running, loopMs = trialLoop
+                        suspendPreview = exportStatus.running, loopMs = trialLoop, safeZone = safeZone
                     )
                     // In Tools focus, no metadata or buttons cover the tiny 9:16 preview.
                     // Fullscreen stays available in the editor's permanent toolbar.
@@ -1103,6 +1105,8 @@ internal fun VisualizerEditor(
                             },
                             onTryDiscard = { trialSettings = null; trialLoop = null },
                             songName = musicName,
+                            safeZone = safeZone,
+                            onSafeZone = { z -> safeZone = z; editorPreferences.edit().putString("safeZone", z.name).apply() },
                         ) else EternoPersonalizationPanel(
                             timeMs = positionMs,
                             songMs = durationMs,
@@ -1757,6 +1761,22 @@ private fun StudioPreview(
     beatSync: BeatSyncBridge,
     suspendPreview: Boolean = false,
     loopMs: LongRange? = null,
+    safeZone: SafeZones.Platform = SafeZones.Platform.NONE,
+) {
+    Box(modifier) {
+        StudioPreviewContent(Modifier.fillMaxSize(), levelsFlow, settings, beatSync, suspendPreview, loopMs)
+        SafeZoneOverlay(safeZone, Modifier.matchParentSize())
+    }
+}
+
+@Composable
+private fun StudioPreviewContent(
+    modifier: Modifier,
+    levelsFlow: StateFlow<List<Float>>,
+    settings: VisualizerSettings,
+    beatSync: BeatSyncBridge,
+    suspendPreview: Boolean,
+    loopMs: LongRange?,
 ) {
     val context = LocalContext.current
     val gl3Available = remember(context) {

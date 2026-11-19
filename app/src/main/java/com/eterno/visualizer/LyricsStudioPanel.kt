@@ -71,6 +71,9 @@ internal fun LyricsStudioPanel(
     onTryDiscard: () -> Unit = {},
     /** L2.3: the song's file name (export title and the per-song lyrics cache). */
     songName: String = "",
+    /** L2.5: guide over the preview + warning when the lyrics sit under it. */
+    safeZone: SafeZones.Platform = SafeZones.Platform.NONE,
+    onSafeZone: (SafeZones.Platform) -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val track = settings.lyrics
@@ -120,7 +123,7 @@ internal fun LyricsStudioPanel(
         TryBar(trying, canTry, LyricsTab.values()[tab] != LyricsTab.TEXT, onTryStart, onTryApply, onTryDiscard)
         when (LyricsTab.values()[tab]) {
             LyricsTab.TEXT -> TextTab(track, timeMs, songMs, beatGridUs, onSeekTo, advanced, ::set, songName)
-            LyricsTab.STYLE -> StyleTab(track, advanced, ::set,
+            LyricsTab.STYLE -> StyleTab(track, advanced, ::set, safeZone = safeZone, onSafeZone = onSafeZone, k =
                 KeyCtx(settings, timeMs, onSettingsChange))
             LyricsTab.MOTION -> MotionTab(track, advanced, ::set)
             LyricsTab.FX -> FxTab(track, ::set)
@@ -335,7 +338,9 @@ private fun PasteDialog(onDismiss: () -> Unit, onDone: (String) -> Unit) {
 /* ================================================================== ESTILO */
 
 @Composable
-private fun StyleTab(track: LyricsTrack, advanced: Boolean, set: (LyricsTrack) -> Unit, k: KeyCtx) {
+private fun StyleTab(track: LyricsTrack, advanced: Boolean, set: (LyricsTrack) -> Unit,
+                     safeZone: SafeZones.Platform = SafeZones.Platform.NONE, onSafeZone: (SafeZones.Platform) -> Unit = {},
+                     k: KeyCtx) {
     val context = LocalContext.current
     val st = track.style
     fun s(v: LyricTextStyle) = set(track.copy(style = v))
@@ -410,6 +415,21 @@ private fun StyleTab(track: LyricsTrack, advanced: Boolean, set: (LyricsTrack) -
             Chip("Embaixo (área segura)") { s(st.copy(y = .70f)) }
         }
         Text("“Embaixo” fica acima da faixa onde TikTok, Reels e Shorts põem botões e legendas.", color = LMuted, fontSize = 11.sp)
+        // L2.5: guide over the preview (never exported) and a warning with a one-tap fix.
+        Label("Guia de área segura na prévia (não sai no vídeo)")
+        ScrollRow { SafeZones.Platform.values().forEach { p -> Chip(p.label, safeZone == p) { onSafeZone(p) } } }
+        if (safeZone != SafeZones.Platform.NONE) {
+            val (chars, lines) = SafeZones.measure(track)
+            val hit = SafeZones.covered(st, safeZone, lines, chars)
+            if (hit.isEmpty()) Text("A letra está livre dos botões do ${safeZone.label}.", color = EternoColors.Success, fontSize = 11.sp)
+            else {
+                Text("A letra fica sob “${hit.joinToString(", ") { it.label }}” do ${safeZone.label}.",
+                    color = EternoColors.Warning, fontSize = 11.sp)
+                val y = SafeZones.safeY(st, safeZone, lines, chars)
+                if (kotlin.math.abs(y - st.y) > .005f) Chip("Mover para a área segura") { s(st.copy(y = y)) }
+            }
+            Text("Proporções aproximadas: cada app muda o próprio layout de tempos em tempos.", color = LMuted, fontSize = 10.sp)
+        }
         KeyLevel(k, AnimatableParam.TEXT_X, default = .5f)
         KeyLevel(k, AnimatableParam.TEXT_Y, default = .66f)
         KeyLevel(k, AnimatableParam.TEXT_ROTATION, default = 0f, display = { "${it.roundToInt()}°" })

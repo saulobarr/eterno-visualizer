@@ -334,3 +334,45 @@ data class RoleLook(
         val CHORUS_DEFAULT = RoleLook(true, 0xFFD2C7FF.toInt(), 1.15f, null)
     }
 }
+
+/* ------------------------------------------------------------- effect stack */
+
+/**
+ * Real text effects (shader/compositing, not just motion). [p1]/[p2] meaning per type
+ * is given by [p1Label]/[p2Label]; null = the effect has no such control.
+ */
+enum class LyricFxType(val label: String, val hint: String, val p1Label: String?, val p2Label: String?) {
+    DEEP_GLOW("Deep Glow", "Brilho largo em camadas, além do brilho normal", "Alcance", null),
+    MOTION_BLUR("Motion Blur", "Rastro real do movimento (amostras no tempo)", "Obturador", null),
+    ECHO("Eco", "Cópias atrasadas que vão sumindo", "Cópias", "Intervalo"),
+    RGB_SPLIT("RGB Split", "Separa vermelho e azul nas bordas", null, null),
+    LIGHT_SWEEP("Light Sweep", "Faixa de luz que atravessa o texto", "Velocidade", "Largura"),
+    LIQUID_WARP("Liquid Warp", "Ondula as letras como líquido", "Frequência", "Velocidade"),
+}
+
+data class LyricFx(
+    val type: LyricFxType,
+    val enabled: Boolean = true,
+    val amount: Float = .6f,
+    val p1: Float = .5f,
+    val p2: Float = .5f,
+    /** How much a strong kick boosts [amount] (0 = artificial, ignores the beat). */
+    val beat: Float = 0f,
+) {
+    fun sanitized() = copy(amount = amount.coerceIn(0f, 1f), p1 = p1.coerceIn(0f, 1f), p2 = p2.coerceIn(0f, 1f),
+        beat = beat.coerceIn(0f, 1f))
+
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("type", type.name); put("on", enabled); put("amt", amount.toDouble()); put("p1", p1.toDouble())
+        put("p2", p2.toDouble()); put("beat", beat.toDouble())
+    }
+
+    companion object {
+        const val MAX = 8
+        fun fromJson(j: JSONObject?): LyricFx? {
+            val type = enumValues<LyricFxType>().firstOrNull { it.name == j?.optString("type") } ?: return null
+            return LyricFx(type, j!!.optBoolean("on", true), j.optDouble("amt", .6).toFloat(), j.optDouble("p1", .5).toFloat(),
+                j.optDouble("p2", .5).toFloat(), j.optDouble("beat", 0.0).toFloat()).sanitized()
+        }
+    }
+}

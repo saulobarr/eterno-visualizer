@@ -39,7 +39,8 @@ private val LEdge = EternoColors.Border
 internal enum class LyricsTab(val label: String, val icon: ImageVector) {
     TEXT("Letra", EternoIcons.Content),
     STYLE("Estilo", EternoIcons.Styles),
-    MOTION("Animação", EternoIcons.Effects),
+    MOTION("Animação", EternoIcons.Play),
+    FX("Efeitos", EternoIcons.Effects),
     BEAT("Ritmo", EternoIcons.Rhythm),
     BACKGROUND("Fundo", EternoIcons.Image),
 }
@@ -95,6 +96,7 @@ internal fun LyricsStudioPanel(
             LyricsTab.STYLE -> StyleTab(track, advanced, ::set,
                 KeyCtx(settings, timeMs, onSettingsChange))
             LyricsTab.MOTION -> MotionTab(track, advanced, ::set)
+            LyricsTab.FX -> FxTab(track, ::set)
             LyricsTab.BEAT -> BeatTab(track, ::set)
             LyricsTab.BACKGROUND -> BackgroundTab(track, advanced, ::set, KeyCtx(settings, timeMs, onSettingsChange))
         }
@@ -365,6 +367,34 @@ private fun MovePicker(current: LyricMove, onPick: (LyricMove) -> Unit) {
             favs = if (fav) favs - current.name else favs + current.name
             prefs.edit().putStringSet("favMoves", favs).apply()
         }
+    }
+}
+
+/* ================================================================= EFEITOS */
+
+@Composable
+private fun FxTab(track: LyricsTrack, set: (LyricsTrack) -> Unit) {
+    fun put(list: List<LyricFx>) = set(track.copy(fx = list))
+    Text("Efeitos de verdade sobre o texto, somados à animação. Todos seguem o tempo da música, então o MP4 sai igual à prévia.",
+        color = LMuted, fontSize = 12.sp)
+    track.fx.forEachIndexed { i, f ->
+        fun upd(n: LyricFx) = put(track.fx.toMutableList().also { it[i] = n })
+        Group("%02d".format(i + 1), f.type.label, if (f.enabled) f.type.hint else "Desligado", true) {
+            Toggle("Ligado", f.enabled) { upd(f.copy(enabled = it)) }
+            Level("Intensidade", f.amount, 0f..1f, default = .6f) { upd(f.copy(amount = it)) }
+            f.type.p1Label?.let { l -> Level(l, f.p1, 0f..1f, default = .5f) { upd(f.copy(p1 = it)) } }
+            f.type.p2Label?.let { l -> Level(l, f.p2, 0f..1f, default = .5f) { upd(f.copy(p2 = it)) } }
+            Level("Reage ao beat", f.beat, 0f..1f, default = 0f,
+                display = if (f.beat <= 0f) "Não" else "${(f.beat * 100).roundToInt()}%") { upd(f.copy(beat = it)) }
+            TextButton(onClick = { put(track.fx.filterIndexed { k, _ -> k != i }) }) {
+                Text("Remover efeito", color = EternoColors.Error, fontSize = 12.sp)
+            }
+        }
+    }
+    val available = LyricFxType.values().filter { t -> track.fx.none { it.type == t } }
+    if (available.isNotEmpty()) {
+        Label("Adicionar efeito")
+        Grid(available, { it.label }, { false }) { t -> put(track.fx + LyricFx(t)) }
     }
 }
 

@@ -47,12 +47,15 @@ data class LyricsTrack(
     val emphasis: Boolean = true,
     /** Words in (parentheses) are backing vocals: smaller and softer, parentheses hidden. */
     val adlibs: Boolean = true,
+    /** Real text effects (Deep Glow, Motion Blur, Eco, RGB Split, Light Sweep, Liquid Warp). */
+    val fx: List<LyricFx> = emptyList(),
 ) {
     fun sanitized(): LyricsTrack = copy(
         lines = lines.filter { it.text.isNotBlank() }.take(MAX_LINES)
             .map { it.copy(text = it.text.trim().take(MAX_CHARS)) },
         size = size.coerceIn(.6f, 1.6f), style = style.sanitized(), animation = animation.sanitized(),
-        beat = beat.sanitized(), background = background.sanitized())
+        beat = beat.sanitized(), background = background.sanitized(),
+        fx = fx.take(LyricFx.MAX).map { it.sanitized() })
 
     val timedCount: Int get() = lines.count { it.timed }
 
@@ -63,6 +66,7 @@ data class LyricsTrack(
         put("snap", snapToBeat); put("v", 2)
         put("style", style.toJson()); put("anim", animation.toJson()); put("beat", beat.toJson())
         put("bg", background.toJson()); put("emph", emphasis); put("adlib", adlibs)
+        put("fx", JSONArray().apply { fx.forEach { put(it.toJson()) } })
         put("roles", JSONObject().apply { roles.forEach { (r, l) -> put(r.name, l.toJson()) } })
         put("lines", JSONArray().apply { lines.forEach {
             put(JSONArray().put(it.startMs).put(it.endMs).put(it.text).put(it.role?.name ?: "").put(it.move?.name ?: "")
@@ -102,7 +106,9 @@ data class LyricsTrack(
             return LyricsTrack(json.optBoolean("enabled", false), lines, effect, position, size,
                 json.optBoolean("snap", true), style, anim, LyricBeat.fromJson(json.optJSONObject("beat")),
                 LyricBackground.fromJson(json.optJSONObject("bg")), roles,
-                json.optBoolean("emph", true), json.optBoolean("adlib", true)).sanitized()
+                json.optBoolean("emph", true), json.optBoolean("adlib", true),
+                json.optJSONArray("fx")?.let { a -> (0 until a.length()).mapNotNull { LyricFx.fromJson(a.optJSONObject(it)) } }
+                    ?: emptyList()).sanitized()
         }
     }
 }

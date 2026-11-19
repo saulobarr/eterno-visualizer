@@ -49,7 +49,7 @@ internal class LyricsRenderer(private val context: Context?) {
     }
 
     fun reset() {
-        bgProgram = 0; textProgram = 0; atlasTex = 0; atlasKey = ""; cells.clear()
+        bgProgram = 0; textProgram = 0; atlasTex = 0; atlasKey = ""; cells.clear(); atlasLines = null
         imageTex = 0; imageUri = ""; vao = 0; vbo = 0
     }
 
@@ -140,8 +140,14 @@ internal class LyricsRenderer(private val context: Context?) {
         advances.clear(); measureKey = key
     }
 
+    private var atlasLines: List<LyricLine>? = null
+    private var atlasStyleKey = ""
+
     private fun prepareAtlas(track: LyricsTrack) {
         val style = track.style
+        // Cheap check first: same lines object and same style key → nothing to rebuild.
+        if (atlasTex != 0 && track.lines === atlasLines && style.atlasKey() == atlasStyleKey) return
+        atlasLines = track.lines; atlasStyleKey = style.atlasKey()
         val chars = LinkedHashSet<Char>()
         track.lines.forEach { l -> (if (style.uppercase) l.text.uppercase() else l.text).forEach { if (it != ' ' && it != '*') chars.add(it) } }
         LyricsMotion.SCRAMBLE_SET.forEach { chars.add(it) }

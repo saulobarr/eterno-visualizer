@@ -126,11 +126,27 @@ object LyricsParser {
             for (t in tags) stamped.add(ms(t.groupValues[1], t.groupValues[2], t.groupValues[3].ifEmpty { null }) to words)
         }
         stamped.sortBy { it.first }
-        return stamped.mapIndexedNotNull { i, (start, words) ->
+        val raw = stamped.mapIndexedNotNull { i, (start, words) ->
             if (words.isEmpty()) return@mapIndexedNotNull null   // empty LRC line = a pause marker
             val next = stamped.getOrNull(i + 1)?.first
             val end = next ?: if (songMs > start) minOf(songMs, start + 5000) else start + 4000
             LyricLine(start, maxOf(end, start + 300), words)
+        }
+        return capInstrumentalHolds(raw)
+    }
+
+    /**
+     * LRC only stores starts, so the line before an instrumental break would stay on
+     * screen through the whole break (seen on a real file: 37 s). A line much longer
+     * than the song's typical line is cut to 1.3× that typical length.
+     */
+    fun capInstrumentalHolds(lines: List<LyricLine>): List<LyricLine> {
+        val durations = lines.filter { it.timed }.map { it.endMs - it.startMs }.sorted()
+        if (durations.size < 3) return lines
+        val median = durations[durations.size / 2]
+        val limit = maxOf(median * 13 / 10, 4000L)
+        return lines.map { l ->
+            if (l.timed && l.endMs - l.startMs > maxOf(median * 2, 8000L)) l.copy(endMs = l.startMs + limit) else l
         }
     }
 

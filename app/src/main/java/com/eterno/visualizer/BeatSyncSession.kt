@@ -145,6 +145,7 @@ internal class BeatSyncBridge {
             // Keep the paused picture at the correct media time, without replaying a kick.
             out.kick = 0f; out.kickAgeMs = -1f; out.confidence = 0f
             out.snare = 0f; out.hat = 0f; out.drop = 0f
+            out.recentKickCount = 0
         }
         return true
     }

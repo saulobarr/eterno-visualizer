@@ -188,6 +188,13 @@ internal class EternoGpuRenderer(
     private var felinePostProgram = 0
     private var sparkProgram = 0
     private val postCamera = FloatArray(PostCamera.SIZE)
+    // P0 organic ears: pose per layer (CPU, once per frame) and GL upload buffers.
+    private val organicEars = FloatArray(OrganicEars.SIZE)
+    private val earA = FloatArray(OrganicEars.LAYERS * 4)
+    private val earB = FloatArray(OrganicEars.LAYERS * 2)
+    private val liveKickAge = FloatArray(1)
+    private val liveKickStrength = FloatArray(1)
+    private var beatOfflineReady = false
     private val sparkAge = FloatArray(SparkBursts.MAX_BURSTS)
     private val sparkStrength = FloatArray(SparkBursts.MAX_BURSTS)
     private val sparkSeed = FloatArray(SparkBursts.MAX_BURSTS)
@@ -411,6 +418,7 @@ internal class EternoGpuRenderer(
             beatSync.sample(s.beatSyncSensitivity, s.beatSyncOffsetMs,
                 beatFrame, s.beatSyncStrictness)
         }
+        beatOfflineReady = offlineReady
         if (offlineReady) {
             beatSync.sampleSpectrum(beatFrame.mediaTimeUs, spectrumFrame)
             beatSync.sampleSpectrum((beatFrame.mediaTimeUs - 20_000L).coerceAtLeast(0L), spectrumHistory20)
@@ -922,6 +930,7 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uEarLevel", controls.ringLevel)
         uniform1f(p, "uBeat", beat)
         uniform1f(p, "uMediaSec", now / 1_000_000f)
+        if (s.scene == StudioScene.FELINE) uploadEars(p, s)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
 
         EffectCostMeter.endPass(0)
@@ -2165,6 +2174,33 @@ internal class EternoGpuRenderer(
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + unit)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, tex)
     }
+    /** P0: classic ears (uEarMode 0) or the organic pose from [OrganicEars]. */
+    private fun uploadEars(p: Int, s: VisualizerSettings) {
+        val organic = s.felineEarStyle == FelineEarStyle.ORGANIC
+        uniform1f(p, "uEarMode", if (organic) 1f else 0f)
+        if (!organic) return
+        if (beatOfflineReady) {
+            OrganicEars.compute(beatFrame.recentKickAgesMs, beatFrame.recentKickStrengths,
+                beatFrame.recentKickCount, organicEars)
+        } else {
+            // Live analysis only knows the newest kick.
+            liveKickAge[0] = engine.kickAgeMs
+            liveKickStrength[0] = engine.kickConfidence
+            OrganicEars.compute(liveKickAge, liveKickStrength, if (engine.kickAgeMs >= 0f) 1 else 0, organicEars)
+        }
+        for (layer in 0 until OrganicEars.LAYERS) {
+            val o = layer * OrganicEars.STRIDE
+            earA[layer * 4] = organicEars[o + OrganicEars.CENTRE]
+            earA[layer * 4 + 1] = organicEars[o + OrganicEars.HEIGHT]
+            earA[layer * 4 + 2] = organicEars[o + OrganicEars.SIGMA_LEAD]
+            earA[layer * 4 + 3] = organicEars[o + OrganicEars.SIGMA_TRAIL]
+            earB[layer * 2] = organicEars[o + OrganicEars.LEAN]
+            earB[layer * 2 + 1] = organicEars[o + OrganicEars.SHARP]
+        }
+        GLES30.glUniform4fv(GLES30.glGetUniformLocation(p, "uEarA"), OrganicEars.LAYERS, earA, 0)
+        GLES30.glUniform2fv(GLES30.glGetUniformLocation(p, "uEarB"), OrganicEars.LAYERS, earB, 0)
+    }
+
     private fun uniform1f(p: Int, name: String, value: Float) =
         GLES30.glUniform1f(GLES30.glGetUniformLocation(p, name), value)
     private fun uniform1i(p: Int, name: String, value: Int) =

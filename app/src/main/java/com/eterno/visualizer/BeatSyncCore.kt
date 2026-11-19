@@ -58,6 +58,7 @@ internal data class BeatSyncTimeline(
         out.kick = 0f
         out.kickAgeMs = -1f
         out.confidence = 0f
+        out.recentKickCount = 0
         out.snare = BeatSyncRhythmDetector.envelope(rhythm.snareTimesUs,mediaTimeUs,115f)
         out.hat = BeatSyncRhythmDetector.envelope(rhythm.hatTimesUs,mediaTimeUs,75f)
         out.drop = BeatSyncRhythmDetector.envelope(rhythm.dropTimesUs,mediaTimeUs,900f)
@@ -79,6 +80,7 @@ internal data class BeatSyncTimeline(
             }
         }
         if (kickTimesUs.isEmpty()) return
+        collectRecentKicks(mediaTimeUs, sensitivity, strictness, out)
         var index = floorIndex(kickTimesUs, mediaTimeUs)
         var inspected = 0
         while (index >= 0 && inspected < 5) {
@@ -101,6 +103,29 @@ internal data class BeatSyncTimeline(
             index--
             inspected++
         }
+    }
+
+    /**
+     * The last few kicks that passed the strictness floor, newest first, so a motion
+     * that lasts longer than one kick (the organic ears) can blend overlapping hits
+     * instead of jumping to the newest one. Pure function of media time.
+     */
+    private fun collectRecentKicks(mediaTimeUs: Long, sensitivity: Float, strictness: Float, out: BeatSyncFrame) {
+        var index = floorIndex(kickTimesUs, mediaTimeUs)
+        var n = 0
+        while (index >= 0 && n < BeatSyncFrame.RECENT_KICKS) {
+            val ageUs = mediaTimeUs - kickTimesUs[index]
+            if (ageUs > BeatSyncFrame.RECENT_WINDOW_US) break
+            val strength = kickStrengths[index]
+            val weight = BeatSyncLevels.kickWeight(strength, sensitivity, strictness)
+            if (weight > 0f) {
+                out.recentKickAgesMs[n] = ageUs / 1000f
+                out.recentKickStrengths[n] = (BeatSyncLevels.kickLift(strength) * weight).coerceIn(0f, 1f)
+                n++
+            }
+            index--
+        }
+        out.recentKickCount = n
     }
 
     /** Interpolated Avee bars: LOW_LAYERS rows of LOW_BINS. False for old caches. */
@@ -171,6 +196,16 @@ internal class BeatSyncFrame {
     var drop: Float = 0f
     var beatPhase: Float = 0f
     var bpm: Float = 0f
+    /** Newest first; only the first [recentKickCount] entries are valid. */
+    val recentKickAgesMs = FloatArray(RECENT_KICKS)
+    val recentKickStrengths = FloatArray(RECENT_KICKS)
+    var recentKickCount: Int = 0
+
+    companion object {
+        const val RECENT_KICKS = 4
+        // Long enough that an ear has fully settled (< 1%) before its kick leaves the list.
+        const val RECENT_WINDOW_US = 1_600_000L
+    }
 }
 
 internal class BeatSyncAnalyzer(private val sampleRate: Int, private val initialTimeUs: Long = 0L) {

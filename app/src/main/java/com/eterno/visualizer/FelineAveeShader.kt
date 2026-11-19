@@ -131,6 +131,12 @@ uniform float uKick;
 uniform float uKickAge;
 uniform float uIntensity;
 uniform float uMediaSec;
+// 0.9.9.1 P0: 0 = classic ears (approved), 1 = organic ears. Organic per-layer pose
+// comes from OrganicEars (CPU, once per frame): A = centre, height, sigmaLead,
+// sigmaTrail; B = lean, sharpness.
+uniform float uEarMode;
+uniform vec4 uEarA[4];
+uniform vec2 uEarB[4];
 
 """ + COMMON + """
 float layerRaw(float u, float layer) {
@@ -198,6 +204,16 @@ void main() {
         float centre = mix(1.50, 0.80, climb);
         float earShape = exp(-pow((phi - centre) / 0.30, 2.0));
         float ear = env * earShape * (0.45 + 1.1 * v);
+        if (uEarMode > 0.5) {
+            // Organic: the profile is sheared along the circle as it extends (a horn
+            // that curves towards the top), with a sharp lead and a soft trail.
+            vec4 ea = uEarA[i];
+            vec2 eb = uEarB[i];
+            float e = clamp((r - R) / (R * 1.6), 0.0, 1.5);
+            float x = phi + eb.x * e - ea.x;
+            float sig = x < 0.0 ? ea.z : ea.w;
+            ear = ea.y * exp(-pow(abs(x) / max(sig, 1e-3), eb.y)) * (0.55 + 0.9 * v);
+        }
         // The rest of the bars (lower half) wander with the beat, never frozen.
         float low = smoothstep(1.2, 2.2, phi);
         float wander = low * uBeat * (noise(vec2(phi * 2.6 + fi * 1.7, t * 1.8 + fi)) - 0.40) * 0.35;

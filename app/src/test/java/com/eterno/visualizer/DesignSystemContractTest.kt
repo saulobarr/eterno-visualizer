@@ -18,7 +18,8 @@ class DesignSystemContractTest {
 
     @Test fun editorChromeUsesTokens() {
         val chrome = listOf("VisualizerEditor.kt", "EternoPersonalizationPanel.kt", "MainActivity.kt",
-            "StudioWorkspace.kt", "AveeCompositionsPanel.kt", "CrimsonStudioControls.kt", "EternoExportDialog.kt")
+            "StudioWorkspace.kt", "AveeCompositionsPanel.kt", "CrimsonStudioControls.kt", "EternoExportDialog.kt",
+            "LyricsStudioPanel.kt", "LyricsLineEditor.kt")
         for (name in chrome) {
             val count = Regex("""Color\(0x""").findAll(File(root, name).readText()).count()
             val max = allowed[name] ?: 0

@@ -187,7 +187,6 @@ internal class EternoGpuRenderer(
     private var felinePostProgram = 0
     private var sparkProgram = 0
     private val postCamera = FloatArray(PostCamera.SIZE)
-    private val lyricsOverlay = LyricsOverlay()
     private val sparkAge = FloatArray(SparkBursts.MAX_BURSTS)
     private val sparkStrength = FloatArray(SparkBursts.MAX_BURSTS)
     private val sparkSeed = FloatArray(SparkBursts.MAX_BURSTS)
@@ -244,6 +243,7 @@ internal class EternoGpuRenderer(
     private val studioBoxPoints = FloatArray(16)
     private val studioTextTextures = mutableMapOf<String, Int>()
     private val studioImageLayer = StudioImageLayer(appContext)
+    private val lyricsRenderer = LyricsRenderer(appContext)
     private val identityTransition = StudioIdentityTransition()
     private val identityFrame = StudioTransitionClock.Frame()
     private val studioTint = FloatArray(3)
@@ -350,7 +350,7 @@ internal class EternoGpuRenderer(
         lastTargetProfile = ""
         lastFrameNs = 0L
         ProjectThumbnails.resetContext()
-        lyricsOverlay.reset()
+        lyricsRenderer.reset()
     }
 
     override fun onSurfaceChanged(gl: GL10?, w: Int, h: Int) {
@@ -433,6 +433,14 @@ internal class EternoGpuRenderer(
         mediaTimeMs = if (offlineReady) beatFrame.mediaTimeUs / 1000L else (engine.time * 1000f).toLong()
         // Etapa 1: animated parameters at this frame's media time (same in preview and export).
         s = s.atTime(mediaTimeMs)
+        // Lyrics Studio projects are their own world: background + text, nothing of the spectrum.
+        if (s.scene == StudioScene.LYRICS) {
+            previewTargetFps = if (s.quality == RenderQuality.HIGH) 60 else 30
+            lyricsRenderer.draw(s.lyrics, mediaTimeMs, width, height, beatSync.lyricClock(s.lyrics.beat.threshold))
+            updateStats(started, System.nanoTime(), false)
+            if (thumbnailsEnabled) ProjectThumbnails.captureIfRequested(width, height)
+            return
+        }
         val liteKey = "${s.scene}:${s.quality}"
         if (liteKey != autoLiteKey) { autoLiteKey = liteKey; autoLiteLevel = 0; lowFpsSeconds = 0 }
         val quality = if (requestedUs != null) s.quality
@@ -611,12 +619,6 @@ internal class EternoGpuRenderer(
             uniform1f(compositeProgram, "uImpactZoom", impactZoom)
             uniform1f(compositeProgram, "uAspectRatio", width.toFloat() / height.coerceAtLeast(1))
             GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
-        }
-        // Lyrics Studio: the active line over the finished frame (preview and export alike).
-        if (s.lyrics.enabled && s.lyrics.lines.isNotEmpty()) {
-            val pal = s.artPalette()
-            lyricsOverlay.draw(s.lyrics, mediaTimeMs, engine.beat.coerceIn(0f, 1f), mediaTimeMs / 1000f,
-                width, height, floatArrayOf(1f, 1f, 1f), floatArrayOf(pal.top.red, pal.top.green, pal.top.blue))
         }
         updateStats(started, System.nanoTime(), bloomB != null)
         // Phase 3: real project thumbnails (live preview only, never the export host).

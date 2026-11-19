@@ -42,6 +42,14 @@ internal class BeatSyncBridge {
     /** Item 507: the beat grid for snapping lyrics (empty until the analysis is ready). */
     fun beatGridUs(): LongArray = timeline.get()?.rhythm?.beatGridUs ?: LongArray(0)
 
+    private val lyricClock = AtomicReference<Pair<Float, LyricBeatClock>?>(null)
+    /** Lyrics Studio: kicks at least [threshold] strong, for the beat reactions. */
+    fun lyricClock(threshold: Float): LyricBeatClock {
+        lyricClock.get()?.let { if (it.first == threshold) return it.second }
+        val current = timeline.get() ?: return LyricBeatClock.NONE
+        return LyricBeatClock(current.kickTimesUs, current.kickStrengths, threshold).also { lyricClock.set(threshold to it) }
+    }
+
     /** Item 534: alive kick bursts at [timeUs] for the spark shader. */
     fun sparkBursts(timeUs: Long, age: FloatArray, strength: FloatArray, seed: FloatArray): Int {
         val current = timeline.get() ?: return 0
@@ -57,6 +65,7 @@ internal class BeatSyncBridge {
     }
     fun replaceTimeline(value: BeatSyncTimeline?) {
         timeline.set(value)
+        lyricClock.set(null)
         bus.set(null)
         flash.set(null)
         impact.set(null)

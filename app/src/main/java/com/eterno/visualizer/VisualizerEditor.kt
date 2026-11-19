@@ -233,6 +233,9 @@ internal fun VisualizerEditor(
     LaunchedEffect(Unit) {
         if (selectedTab == 2 || selectedTab == 3) selectedTab = 6
     }
+    LaunchedEffect(settings.scene, selectedTab) {
+        if (settings.scene == StudioScene.LYRICS && selectedTab != 6) selectedTab = 6
+    }
     // A successful save should not remain displayed after a further edit.
     LaunchedEffect(settings) { savedMessage = "" }
 
@@ -293,7 +296,8 @@ internal fun VisualizerEditor(
                 Column(Modifier.weight(1f)) {
                     Text(projectName, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = TextColor,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(if (durationMs > 0L) "Projeto · " + StudioTransportLogic.clock(durationMs) else "Projeto",
+                    val kind = if (settings.scene == StudioScene.LYRICS) "Lyrics" else "Spectrum"
+                    Text(if (durationMs > 0L) kind + " · " + StudioTransportLogic.clock(durationMs) else kind,
                         fontSize = 11.sp, color = Secondary)
                 }
                 StudioHeaderAction(
@@ -469,6 +473,7 @@ internal fun VisualizerEditor(
                                             StudioScene.REFERENCE -> "Avee · Reference"
                                             StudioScene.FELINE -> "Feline"
                                             StudioScene.PHONK_PULSE -> "Phonk Pulse"
+                                            StudioScene.LYRICS -> "Lyrics"
                                         },
                                         subtitle = when(scene) {
                                             StudioScene.CLASSIC -> "Espectro clássico"
@@ -482,6 +487,7 @@ internal fun VisualizerEditor(
                                             StudioScene.REFERENCE -> "Seis anéis e curvas do .viz"
                                             StudioScene.FELINE -> "Orelhas, chuva e fumaça"
                                             StudioScene.PHONK_PULSE -> "Espectro líquido e impacto"
+                                            StudioScene.LYRICS -> "Letra animada"
                                         },
                                         selected = settings.scene == scene,
                                         onClick = {
@@ -1059,10 +1065,26 @@ internal fun VisualizerEditor(
                                 onSettingsChange(styled)
                             }, onDismiss = { showStyles = false })
                         }
-                        EternoPersonalizationPanel(
+                        if (settings.scene == StudioScene.LYRICS) LyricsStudioPanel(
+                            settings = settings, timeMs = positionMs, songMs = durationMs,
+                            beatGridUs = { beatSync.beatGridUs() }, onSeekTo = onSeekTo,
+                            advanced = advancedMode,
+                            onAdvancedChange = { adv ->
+                                advancedMode = adv
+                                editorPreferences.edit().putBoolean("advanced", adv).apply()
+                            },
+                            canUndo = history.canUndo, canRedo = history.canRedo,
+                            onUndo = { history.undo(settings)?.let { historyTick++; onSettingsChange(it) } },
+                            onRedo = { history.redo(settings)?.let { historyTick++; onSettingsChange(it) } },
+                            onSettingsChange = { changed ->
+                                history.record(settings, System.currentTimeMillis()); historyTick++
+                                onSettingsChange(changed)
+                            }
+                        ) else EternoPersonalizationPanel(
                             timeMs = positionMs,
                             songMs = durationMs,
                             beatGridUs = { beatSync.beatGridUs() },
+                            onSeekTo = onSeekTo,
                             musicName = musicName,
                             settings = settings,
                             advanced = advancedMode,
@@ -1181,7 +1203,8 @@ internal fun VisualizerEditor(
                 }
                 Spacer(Modifier.height(18.dp))
             }
-            NavigationBar(
+            // Lyrics projects have one editor (the Lyrics Studio); the spectrum tabs stay hidden.
+            if (settings.scene != StudioScene.LYRICS) NavigationBar(
                 modifier = Modifier.fillMaxWidth().height(70.dp),
                 containerColor = EternoColors.Surface,
                 tonalElevation = 0.dp,

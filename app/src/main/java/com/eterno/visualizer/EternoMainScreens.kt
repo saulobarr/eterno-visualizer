@@ -55,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -124,7 +125,7 @@ internal object MainScreensLogic {
         StudioScene.TIDAL_FLOW -> StudioPreset.TIDAL_FLOW
         StudioScene.AURORA_DREAM -> StudioPreset.AURORA_DREAM
         StudioScene.CRIMSON -> StudioPreset.CRIMSON
-        StudioScene.CLASSIC -> StudioPreset.NIGHTDRIVE
+        StudioScene.CLASSIC, StudioScene.LYRICS -> StudioPreset.NIGHTDRIVE
     }
 
     /** Templates shown first: few, visually distinct. */
@@ -229,8 +230,31 @@ private fun ProjectThumb(p: StudioProject, modifier: Modifier) {
     if (img != null) {
         Image(img.asImageBitmap(), contentDescription = "Prévia de " + p.name,
             contentScale = ContentScale.Crop, modifier = modifier.clip(RoundedCornerShape(11.dp)))
+    } else if (p.scene == StudioScene.LYRICS) {
+        Box(modifier.clip(RoundedCornerShape(11.dp)).background(Brush.linearGradient(
+            listOf(EternoColors.Selected, EternoColors.Background))), contentAlignment = Alignment.Center) {
+            Text("Aa", color = EternoColors.AccentSoft, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        }
     } else {
         StudioTemplateThumbnail(MainScreensLogic.presetFor(p.scene), modifier)
+    }
+}
+
+/** Início/Criar: one card per studio (Spectrum or Lyrics). */
+@Composable
+private fun CreateKindCard(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector,
+                           primary: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    Surface(modifier.clickable(onClick = onClick), shape = RoundedCornerShape(EternoRadius.Medium),
+        color = if (primary) EternoColors.Accent else EternoColors.Card,
+        border = BorderStroke(1.dp, if (primary) EternoColors.Accent else EternoColors.Border)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(icon, contentDescription = null, tint = if (primary) EternoColors.OnAccent else EternoColors.Accent,
+                modifier = Modifier.size(26.dp))
+            Text(title, color = if (primary) EternoColors.OnAccent else EternoColors.Text, fontSize = 17.sp,
+                fontWeight = FontWeight.Bold)
+            Text(subtitle, color = if (primary) EternoColors.OnAccent.copy(alpha = .75f) else EternoColors.Muted,
+                fontSize = 12.sp, maxLines = 2)
+        }
     }
 }
 
@@ -243,6 +267,7 @@ internal fun HomeTab(
     projects: List<StudioProject>, exportingId: String?, hasSession: Boolean,
     onOpen: (String) -> Unit, onNew: () -> Unit, onImport: () -> Unit,
     onTemplate: (StudioPreset) -> Unit, onGo: (MainTab) -> Unit, onResumeSession: () -> Unit,
+    onNewLyrics: () -> Unit = {},
 ) {
     // Redesign: an editorial opening — brand, one idea, one main action, then "continue".
     val last = projects.maxByOrNull { it.updatedAt }
@@ -262,7 +287,11 @@ internal fun HomeTab(
             Text("Crie visuais que se movem com a sua música.", color = Dim, fontSize = 15.sp)
         }
         HomeHero(Modifier.fillMaxWidth().height(250.dp))
-        PrimaryButton("Criar visualizer", onNew, Modifier.fillMaxWidth())
+        // Two separate studios: the spectrum visualizer and the animated lyrics.
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            CreateKindCard("Spectrum", "Visual que reage à música", EternoIcons.Waveform, true, onNew, Modifier.weight(1f))
+            CreateKindCard("Lyrics", "Letra animada no tempo", EternoIcons.Content, false, onNewLyrics, Modifier.weight(1f))
+        }
         Surface(Modifier.fillMaxWidth().height(50.dp).clickable { onGo(MainTab.MUSIC) },
             shape = RoundedCornerShape(16.dp), color = Color.Transparent, border = BorderStroke(1.dp, Edge)) {
             Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
@@ -386,14 +415,18 @@ private fun ProjectRow(p: StudioProject, status: ProjectStatus, onOpen: () -> Un
 // ---------------------------------------------------------------- Criar
 
 @Composable
-internal fun CreateTab(onNew: () -> Unit, onImport: () -> Unit, onTemplate: (StudioPreset) -> Unit) {
+internal fun CreateTab(onNew: () -> Unit, onImport: () -> Unit, onTemplate: (StudioPreset) -> Unit,
+                       onNewLyrics: () -> Unit = {}) {
     LazyVerticalGrid(GridCells.Fixed(2), Modifier.fillMaxSize(),
         contentPadding = PaddingValues(20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item(span = { GridItemSpan(2) }) {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text("Criar", color = TextC, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-                PrimaryButton("Projeto em branco", onNew, Modifier.fillMaxWidth())
+                CreateKindCard("Lyrics", "Letra animada: estilos, efeitos, sincronia e ritmo", EternoIcons.Content,
+                    false, onNewLyrics, Modifier.fillMaxWidth())
+                Text("SPECTRUM", color = Dim, fontSize = 11.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.SemiBold)
+                PrimaryButton("Spectrum em branco", onNew, Modifier.fillMaxWidth())
                 Surface(Modifier.fillMaxWidth().height(52.dp).clickable(onClick = onImport),
                     shape = RoundedCornerShape(16.dp), color = CardC, border = BorderStroke(1.dp, Edge)) {
                     Box(contentAlignment = Alignment.Center) {

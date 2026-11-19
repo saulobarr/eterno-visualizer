@@ -100,3 +100,5 @@ jobs:
           name: Eterno-Studio-Beta-Persistent-Signature
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          # Free private repos have 500 MB of artifact storage: keep only recent APKs.
+          retention-days: 5

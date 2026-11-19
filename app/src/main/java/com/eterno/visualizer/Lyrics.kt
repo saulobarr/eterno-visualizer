@@ -2,20 +2,25 @@ package com.eterno.visualizer
 
 import org.json.JSONArray
 import org.json.JSONObject
-import kotlin.math.exp
 
-/** Lyrics Studio, etapa 1 (no AI): timed lines, 10 effects, safe-zone positions. */
-data class LyricLine(val startMs: Long, val endMs: Long, val text: String) {
+/** A timed line. [role] and [move] are optional per-line overrides set in the Lyrics Studio. */
+data class LyricLine(
+    val startMs: Long, val endMs: Long, val text: String,
+    val role: LyricRole? = null,
+    val move: LyricMove? = null,
+) {
     val timed: Boolean get() = startMs >= 0 && endMs > startMs
 }
 
-enum class LyricEffect(val label: String) {
-    FADE("Aparecer"), TYPEWRITER("Máquina de escrever"), POP("Pop"), SLAM("Slam no kick"),
-    RISE("Subir"), ZOOM("Zoom suave"), GLITCH("Glitch"), WAVE("Onda"), KARAOKE("Karaokê"), FLASH("Flash")
+/** Etapa 1 effects, kept only to read old projects (mapped to [LyricMove]). */
+enum class LyricEffect(val label: String, val move: LyricMove) {
+    FADE("Aparecer", LyricMove.FADE), TYPEWRITER("Máquina de escrever", LyricMove.TYPEWRITER),
+    POP("Pop", LyricMove.POP), SLAM("Slam no kick", LyricMove.SLAM), RISE("Subir", LyricMove.RISE),
+    ZOOM("Zoom suave", LyricMove.ZOOM_OUT), GLITCH("Glitch", LyricMove.GLITCH), WAVE("Onda", LyricMove.WAVE),
+    KARAOKE("Karaokê", LyricMove.FADE), FLASH("Flash", LyricMove.FADE)
 }
 
-/** Vertical centre of the text (fraction of the frame from the top). LOW stays above the
- *  bottom ~22% where TikTok/Reels/Shorts put captions and buttons (item 512). */
+/** Etapa 1 positions, kept only to read old projects. */
 enum class LyricPosition(val label: String, val y: Float) {
     LOW("Embaixo (área segura)", .70f), CENTER("Centro", .50f), HIGH("Em cima", .24f)
 }
@@ -28,35 +33,66 @@ data class LyricsTrack(
     val size: Float = 1f,
     /** Item 507: Tap-to-Sync snaps to the beat grid. */
     val snapToBeat: Boolean = true,
+    val style: LyricTextStyle = LyricTextStyle(),
+    val animation: LyricAnimation = LyricAnimation(),
+    val beat: LyricBeat = LyricBeat(),
+    val background: LyricBackground = LyricBackground(),
+    val roles: Map<LyricRole, RoleLook> = mapOf(LyricRole.CHORUS to RoleLook.CHORUS_DEFAULT),
+    /** *palavra* and ALL-CAPS words get the highlight colour and a little size. */
+    val emphasis: Boolean = true,
 ) {
     fun sanitized(): LyricsTrack = copy(
         lines = lines.filter { it.text.isNotBlank() }.take(MAX_LINES)
             .map { it.copy(text = it.text.trim().take(MAX_CHARS)) },
-        size = size.coerceIn(.6f, 1.6f))
+        size = size.coerceIn(.6f, 1.6f), style = style.sanitized(), animation = animation.sanitized(),
+        beat = beat.sanitized(), background = background.sanitized())
 
     val timedCount: Int get() = lines.count { it.timed }
 
+    fun roleOf(line: LyricLine): LyricRole = line.role ?: LyricRole.VERSE
+
     fun toJson(): JSONObject = JSONObject().apply {
         put("enabled", enabled); put("effect", effect.name); put("position", position.name); put("size", size.toDouble())
-        put("snap", snapToBeat)
-        put("lines", JSONArray().apply { lines.forEach { put(JSONArray().put(it.startMs).put(it.endMs).put(it.text)) } })
+        put("snap", snapToBeat); put("v", 2)
+        put("style", style.toJson()); put("anim", animation.toJson()); put("beat", beat.toJson())
+        put("bg", background.toJson()); put("emph", emphasis)
+        put("roles", JSONObject().apply { roles.forEach { (r, l) -> put(r.name, l.toJson()) } })
+        put("lines", JSONArray().apply { lines.forEach {
+            put(JSONArray().put(it.startMs).put(it.endMs).put(it.text).put(it.role?.name ?: "").put(it.move?.name ?: ""))
+        } })
     }
 
     companion object {
         const val MAX_LINES = 400
-        const val MAX_CHARS = 80
+        const val MAX_CHARS = 120
 
         fun fromJson(json: JSONObject?): LyricsTrack {
             if (json == null) return LyricsTrack()
             val arr = json.optJSONArray("lines") ?: JSONArray()
             val lines = (0 until arr.length()).mapNotNull { i ->
                 val l = arr.optJSONArray(i) ?: return@mapNotNull null
-                LyricLine(l.optLong(0, -1), l.optLong(1, -1), l.optString(2))
+                LyricLine(l.optLong(0, -1), l.optLong(1, -1), l.optString(2),
+                    enumValues<LyricRole>().firstOrNull { it.name == l.optString(3) },
+                    enumValues<LyricMove>().firstOrNull { it.name == l.optString(4) })
             }
-            return LyricsTrack(json.optBoolean("enabled", false), lines,
-                LyricEffect.values().firstOrNull { it.name == json.optString("effect") } ?: LyricEffect.POP,
-                LyricPosition.values().firstOrNull { it.name == json.optString("position") } ?: LyricPosition.LOW,
-                json.optDouble("size", 1.0).toFloat(), json.optBoolean("snap", true)).sanitized()
+            val effect = LyricEffect.values().firstOrNull { it.name == json.optString("effect") } ?: LyricEffect.POP
+            val position = LyricPosition.values().firstOrNull { it.name == json.optString("position") } ?: LyricPosition.LOW
+            val size = json.optDouble("size", 1.0).toFloat()
+            val v2 = json.has("style")
+            // Etapa 1 projects: carry the chosen effect, position and size into the new model.
+            val style = if (v2) LyricTextStyle.fromJson(json.optJSONObject("style"))
+                else LyricTextStyle(y = position.y, size = size)
+            val anim = if (v2) LyricAnimation.fromJson(json.optJSONObject("anim"))
+                else LyricAnimation(move = effect.move,
+                    loop = if (effect == LyricEffect.KARAOKE) LyricLoop.KARAOKE
+                        else if (effect == LyricEffect.WAVE) LyricLoop.WAVE else LyricLoop.NONE)
+            val roles = json.optJSONObject("roles")?.let { r ->
+                LyricRole.values().filter { r.has(it.name) }.associateWith { RoleLook.fromJson(r.optJSONObject(it.name)) }
+            } ?: mapOf(LyricRole.CHORUS to RoleLook.CHORUS_DEFAULT)
+            return LyricsTrack(json.optBoolean("enabled", false), lines, effect, position, size,
+                json.optBoolean("snap", true), style, anim, LyricBeat.fromJson(json.optJSONObject("beat")),
+                LyricBackground.fromJson(json.optJSONObject("bg")), roles,
+                json.optBoolean("emph", true)).sanitized()
         }
     }
 }
@@ -143,6 +179,17 @@ object LyricsParser {
         return lines.toMutableList().also { it[index] = l.copy(startMs = start, endMs = start + (l.endMs - l.startMs)) }
     }
 
+    /** Trim independently, keeping a positive duration within the known song. */
+    fun trim(lines: List<LyricLine>, index: Int, startMs: Long, endMs: Long, songMs: Long): List<LyricLine> {
+        if (index !in lines.indices || !lines[index].timed) return lines
+        val limit = if (songMs > 0) songMs else Long.MAX_VALUE
+        val start = startMs.coerceIn(0L, limit - 1)
+        val end = endMs.coerceIn(start + 1, limit)
+        return lines.toMutableList().also {
+            it[index] = it[index].copy(startMs = start, endMs = end)
+        }
+    }
+
     /** The first line still waiting for a tap. */
     fun nextToMark(lines: List<LyricLine>): Int = lines.indexOfFirst { !it.timed }.let { if (it < 0) lines.size else it }
 
@@ -150,42 +197,8 @@ object LyricsParser {
         if (index !in lines.indices) lines else lines.toMutableList().also { it[index] = it[index].copy(startMs = -1, endMs = -1) }
 }
 
-/** Per-frame look of the active line. Pure, so preview and export match. */
-data class LyricFrame(
-    val text: String, val alpha: Float, val scale: Float, val offsetY: Float,
-    val reveal: Float, val glitch: Float, val wave: Float, val bright: Float,
-)
-
 object LyricsAnimator {
     fun active(lines: List<LyricLine>, timeMs: Long): LyricLine? =
-        lines.lastOrNull { it.timed && it.startMs <= timeMs && timeMs < it.endMs }
-
-    fun frame(track: LyricsTrack, timeMs: Long, kick: Float, waveTime: Float): LyricFrame? {
-        if (!track.enabled) return null
-        val line = active(track.lines, timeMs) ?: return null
-        val age = (timeMs - line.startMs).toFloat()
-        val left = (line.endMs - timeMs).toFloat()
-        val span = (line.endMs - line.startMs).coerceAtLeast(1).toFloat()
-        val fadeIn = (age / 220f).coerceIn(0f, 1f)
-        val fadeOut = (left / 180f).coerceIn(0f, 1f)
-        var alpha = minOf(fadeIn, fadeOut)
-        var scale = 1f; var dy = 0f; var reveal = 1f; var glitch = 0f; var wave = 0f; var bright = 1f
-        val k = kick.coerceIn(0f, 1f)
-        when (track.effect) {
-            LyricEffect.FADE -> Unit
-            LyricEffect.TYPEWRITER -> { reveal = (age / (line.text.length * 45f + 200f)).coerceIn(0f, 1f); alpha = fadeOut }
-            LyricEffect.POP -> { val t = (age / 220f).coerceIn(0f, 1f); scale = .6f + .4f * backOut(t) }
-            LyricEffect.SLAM -> { scale = 1f + .6f * exp(-age / 90f) + .08f * k; alpha = fadeOut }
-            LyricEffect.RISE -> { val t = (age / 320f).coerceIn(0f, 1f); dy = .05f * (1f - smooth(t)) }
-            LyricEffect.ZOOM -> { val t = (age / 400f).coerceIn(0f, 1f); scale = 1.15f - .15f * smooth(t) }
-            LyricEffect.GLITCH -> glitch = .02f * exp(-age / 220f) + .012f * k
-            LyricEffect.WAVE -> wave = 1f
-            LyricEffect.KARAOKE -> { reveal = (age / span).coerceIn(0f, 1f) }
-            LyricEffect.FLASH -> bright = 1f + .8f * exp(-age / 140f)   // mild: never a full-white strobe
-        }
-        return LyricFrame(line.text, alpha.coerceIn(0f, 1f), scale, dy, reveal, glitch, wave, bright)
-    }
-
-    private fun smooth(t: Float) = t * t * (3f - 2f * t)
-    private fun backOut(t: Float): Float { val c = 1.7f; val u = t - 1f; return 1f + (c + 1f) * u * u * u + c * u * u }
+        lines.filter { it.timed && it.startMs <= timeMs }.maxByOrNull { it.startMs }
+            ?.takeIf { timeMs < it.endMs }
 }

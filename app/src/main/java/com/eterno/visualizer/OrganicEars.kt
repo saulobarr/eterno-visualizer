@@ -104,23 +104,24 @@ internal object OrganicEars {
                 // to the very top, where the mirrored pair would merge into one spike.
                 val target = 1.18f - .26f * s
                 val c = REST_CENTRE + (target - REST_CENTRE) * q
-                // Narrow at birth, widens as it climbs; teardrop: sharp lead, soft trail.
-                val sigma = .10f + (.09f + .05f * s) * q.coerceIn(0f, 1.1f)
+                // Born already full (founder 19/11: "mais grossas"), widens a little as it
+                // climbs; teardrop: firmer lead, softer trail.
+                val sigma = .20f + (.07f + .04f * s) * q.coerceIn(0f, 1.1f)
                 // Horn curvature grows with the climb; the tip whips after the hit.
-                val whip = .10f * s * sin(2f * PI.toFloat() * 6.5f * age) * exp(-age / .13f)
-                val l = (.22f + .22f * s) * q + whip
+                val whip = .12f * s * sin(2f * PI.toFloat() * 6.5f * age) * exp(-age / .13f)
+                val l = (.30f + .26f * s) * q + whip
                 // Pointier on strong hits while the energy is up.
-                val p = 2f - .62f * s * (1f - exp(-age / .03f)) * exp(-age / .32f)
+                val p = 2f - .42f * s * (1f - exp(-age / .03f)) * exp(-age / .32f)
                 keep *= 1f - h.coerceAtMost(1f)
                 wSum += h
                 maxH = max(maxH, h)
-                centre += c * h; sLead += sigma * .78f * h; sTrail += sigma * 1.30f * h
+                centre += c * h; sLead += sigma * .78f * h; sTrail += sigma * 1.35f * h
                 lean += l * h; sharp += p * h
             }
             val o = layer * STRIDE
             if (wSum <= 1e-4f) {
                 out[o + CENTRE] = REST_CENTRE; out[o + HEIGHT] = 0f
-                out[o + SIGMA_LEAD] = .10f * .78f; out[o + SIGMA_TRAIL] = .10f * 1.30f
+                out[o + SIGMA_LEAD] = .20f * .78f; out[o + SIGMA_TRAIL] = .20f * 1.35f
                 out[o + LEAN] = 0f; out[o + SHARP] = 2f
             } else {
                 // Soft sum, so overlapping hits never stack past ~1; a single hit keeps its

@@ -41,8 +41,9 @@ class OrganicEarsTest {
         assertTrue(later.c() < 1.05f)
         // Never climbs to the very top, where the mirrored pair would merge.
         for (t in 0..900 step 5) assertTrue(pose(t.toFloat() to 1f).c() > .8f)
-        // Narrow at birth, wider once it has grown.
-        assertTrue(later.width() > early.width() * 1.4f)
+        // Full already at birth (not a thin spike), a little wider once it has grown.
+        assertTrue(early.width() > .4f)   // was ~.21 in 0.9.9.1
+        assertTrue(later.width() > early.width() * 1.25f)
         // Teardrop: the trailing (lower) side is softer than the leading side.
         val o = OrganicEars.SIGMA_LEAD
         assertTrue(later[o + 1] > later[o] * 1.4f)

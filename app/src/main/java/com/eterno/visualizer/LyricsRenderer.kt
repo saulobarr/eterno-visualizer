@@ -63,12 +63,43 @@ internal class LyricsRenderer(private val context: Context?) {
         drawBackground(track.background, timeMs, width, height, env * track.beat.background)
         if (!track.enabled || track.lines.isEmpty() || textProgram <= 0) return
         prepareFont(track)
-        val frame = LyricsMotion.frame(track, timeMs, width.toFloat() / height.coerceAtLeast(1), measure, clock)
+        val aspect = width.toFloat() / height.coerceAtLeast(1)
+        val frame = LyricsMotion.frame(track, timeMs, aspect, measure, clock)
         if (frame.glyphs.isEmpty() && frame.boxes.isEmpty()) return
         prepareAtlas(track)
         if (atlasTex == 0) return
-        drawText(track.style, frame)
+        // Effect stack: each effect's strength, optionally boosted by strong kicks.
+        val fxEnv = if (track.fx.any { it.enabled && it.beat > 0f }) clock.env(timeMs, 200f) else 0f
+        fun fx(type: LyricFxType): LyricFx? = track.fx.firstOrNull { it.enabled && it.type == type }
+        fun amt(f: LyricFx?) = if (f == null) 0f else (f.amount * (1f + f.beat * fxEnv * 1.5f)).coerceIn(0f, 2f)
+        // Motion Blur and Eco: the same scene evaluated slightly earlier (real temporal samples).
+        val trails = ArrayList<Pair<LyricsFrame, Float>>()
+        fx(LyricFxType.MOTION_BLUR)?.let { f ->
+            val a = amt(f); val shutterMs = (.25f + .75f * f.p1) * 33f
+            for (i in 1..5) trails.add(LyricsMotion.frame(track, timeMs - (shutterMs * i / 5f).toLong(), aspect, measure, clock) to
+                .38f * a * (1f - i / 6f))
+        }
+        fx(LyricFxType.ECHO)?.let { f ->
+            val a = amt(f); val count = 1 + (f.p1 * 5).toInt(); val gap = 40f + f.p2 * 260f
+            for (i in 1..count) trails.add(LyricsMotion.frame(track, timeMs - (gap * i).toLong(), aspect, measure, clock) to
+                .6f * a * Math.pow(.65, i.toDouble()).toFloat())
+        }
+        val look = FxLook(
+            split = amt(fx(LyricFxType.RGB_SPLIT)),
+            glow = amt(fx(LyricFxType.DEEP_GLOW)), glowReach = fx(LyricFxType.DEEP_GLOW)?.p1 ?: .5f,
+            sweep = amt(fx(LyricFxType.LIGHT_SWEEP)),
+            sweepPos = fx(LyricFxType.LIGHT_SWEEP)?.let { ((timeMs / 1000f) * (.2f + f2(it.p1) * 1.2f)) % 1.8f - .4f } ?: 0f,
+            sweepWidth = fx(LyricFxType.LIGHT_SWEEP)?.let { .05f + it.p2 * .3f } ?: .1f,
+            warp = amt(fx(LyricFxType.LIQUID_WARP)),
+            warpFreq = fx(LyricFxType.LIQUID_WARP)?.let { 4f + it.p1 * 18f } ?: 8f,
+            warpPhase = fx(LyricFxType.LIQUID_WARP)?.let { timeMs / 1000f * (1f + it.p2 * 8f) } ?: 0f)
+        drawText(track.style, frame, trails, look)
     }
+
+    private fun f2(x: Float) = x * x
+
+    private class FxLook(val split: Float, val glow: Float, val glowReach: Float, val sweep: Float,
+                         val sweepPos: Float, val sweepWidth: Float, val warp: Float, val warpFreq: Float, val warpPhase: Float)
 
     /* ------------------------------------------------------------ background */
 
@@ -206,7 +237,7 @@ internal class LyricsRenderer(private val context: Context?) {
         atlasTex = ids[0]
     }
 
-    private fun drawText(style: LyricTextStyle, frame: LyricsFrame) {
+    private fun drawText(style: LyricTextStyle, frame: LyricsFrame, trails: List<Pair<LyricsFrame, Float>>, look: FxLook) {
         if (vao == 0) {
             val ids = IntArray(1)
             GLES30.glGenVertexArrays(1, ids, 0); vao = ids[0]
@@ -231,6 +262,16 @@ internal class LyricsRenderer(private val context: Context?) {
         color4(u("uHighlight"), style.highlight)
         color4(u("uBox"), style.boxColor)
         GLES30.glUniform1f(u("uBoxOpacity"), style.boxOpacity)
+        GLES30.glUniform1f(u("uAlphaMul"), 1f)
+        GLES30.glUniform1f(u("uSplit"), look.split * .8f)
+        GLES30.glUniform1f(u("uSweepAmt"), look.sweep)
+        GLES30.glUniform1f(u("uSweepPos"), look.sweepPos)
+        GLES30.glUniform1f(u("uSweepWidth"), look.sweepWidth)
+        GLES30.glUniform1f(u("uWarpAmt"), look.warp)
+        GLES30.glUniform1f(u("uWarpFreq"), look.warpFreq)
+        GLES30.glUniform1f(u("uWarpPhase"), look.warpPhase)
+        GLES30.glUniform1f(u("uGlowAmt"), look.glow)
+        GLES30.glUniform1f(u("uGlowLod"), 1.5f + 2.5f * look.glowReach)
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
         val boxCell = (COLS * COLS - 1).toFloat()
@@ -243,6 +284,19 @@ internal class LyricsRenderer(private val context: Context?) {
             flush(p, 2)
         }
         val half = LyricsMotion.CELL_EM / 2
+        // Motion Blur / Eco samples, behind everything else.
+        for ((f, w) in trails) {
+            if (w <= .003f) continue
+            begin(f.glyphs.size)
+            f.glyphs.forEach { g ->
+                val cell = cells[g.ch] ?: return@forEach
+                put(g.x, g.y, half * g.em * g.sx, half * g.em * g.sy, g.rot, g.alpha, g.blur, g.glitch,
+                    g.highlight, g.glow, g.u, g.v, cell.toFloat(), g.tint)
+            }
+            GLES30.glUniform1f(u("uAlphaMul"), w.coerceIn(0f, 1f))
+            flush(p, 1)
+        }
+        GLES30.glUniform1f(u("uAlphaMul"), 1f)
         if (style.shadowOpacity > .001f) {
             begin(frame.glyphs.size)
             frame.glyphs.forEach { g ->
@@ -251,6 +305,17 @@ internal class LyricsRenderer(private val context: Context?) {
                     g.rot, g.alpha, g.blur, 0f, 0f, 0f, g.u, g.v, cell.toFloat(), 0)
             }
             flush(p, 0)
+        }
+        if (look.glow > .001f) {
+            // Deep Glow: a wider, softer copy (lower mip of the soft channel on a larger quad).
+            val grow = 1.2f + .5f * look.glowReach
+            begin(frame.glyphs.size)
+            frame.glyphs.forEach { g ->
+                val cell = cells[g.ch] ?: return@forEach
+                put(g.x, g.y, half * g.em * g.sx * grow, half * g.em * g.sy * grow, g.rot, g.alpha, 0f, 0f,
+                    0f, 0f, g.u, g.v, cell.toFloat(), 0)
+            }
+            flush(p, 3)
         }
         begin(frame.glyphs.size)
         frame.glyphs.forEach { g ->
@@ -449,10 +514,30 @@ uniform float uGlow;
 uniform vec4 uHighlight;
 uniform vec4 uBox;
 uniform float uBoxOpacity;
+uniform float uAlphaMul;
+uniform float uSplit;
+uniform float uSweepAmt;
+uniform float uSweepPos;
+uniform float uSweepWidth;
+uniform float uWarpAmt;
+uniform float uWarpFreq;
+uniform float uWarpPhase;
+uniform float uGlowAmt;
+uniform float uGlowLod;
 void main() {
-    float alpha = vMotion.y;
+    float alpha = vMotion.y * uAlphaMul;
     float blur = vMotion.z;
-    vec4 t = texture(uAtlas, vUv);
+    vec2 uv = vUv;
+    if (uWarpAmt > 0.001) {
+        vec2 l = vLocal;
+        uv += vec2(sin(l.y * uWarpFreq + uWarpPhase), cos(l.x * uWarpFreq * 0.8 + uWarpPhase * 1.3)) * (uWarpAmt * 0.035 / uCols);
+    }
+    if (uPass == 3) {
+        float ga = textureLod(uAtlas, uv, uGlowLod).b * uGlowAmt * 0.8 * uGlowColor.a * alpha;
+        frag = vec4(uGlowColor.rgb * ga, ga * 0.7);
+        return;
+    }
+    vec4 t = texture(uAtlas, uv);
     if (uPass == 2) {
         float a = t.r * uBoxOpacity * uBox.a * alpha;
         frag = vec4(uBox.rgb * a, a);
@@ -463,13 +548,13 @@ void main() {
         frag = vec4(uShadow.rgb * a, a);
         return;
     }
-    float glitch = vMotion.w;
+    float glitch = max(vMotion.w, uSplit);
     float fillCov = mix(t.r, t.b, blur);
     vec3 fringe = vec3(0.0);
     if (glitch > 0.001) {
         float off = 0.06 * glitch / uCols;
-        float rr = texture(uAtlas, vUv + vec2(off, 0.0)).r;
-        float bb = texture(uAtlas, vUv - vec2(off, 0.0)).r;
+        float rr = texture(uAtlas, uv + vec2(off, 0.0)).r;
+        float bb = texture(uAtlas, uv - vec2(off, 0.0)).r;
         fringe = vec3(rr, 0.0, bb) * glitch;
         fillCov = max(fillCov, max(rr, bb) * glitch * 0.6);
     }
@@ -486,6 +571,10 @@ void main() {
     a = sa + a * (1.0 - sa);
     float fa = fillCov * fill.a;
     c = fill.rgb * fa + c * (1.0 - fa) + fringe * 0.6;
+    if (uSweepAmt > 0.001) {
+        float d = (vLook.z + vLook.w * 0.35) - uSweepPos;
+        c += vec3(1.0) * exp(-d * d / max(uSweepWidth * uSweepWidth, 1e-4)) * uSweepAmt * fa * 0.85;
+    }
     a = fa + a * (1.0 - fa);
     frag = vec4(min(c, vec3(1.0)), clamp(a, 0.0, 1.0)) * alpha;
 }

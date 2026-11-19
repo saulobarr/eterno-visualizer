@@ -166,4 +166,13 @@ class LyricsMotionTest {
         assertEquals(LyricMoveFamily.values().toSet(), counts.keys)
         assertTrue(counts.values.all { it >= 3 })
     }
+
+    @Test fun effectStackRoundTripsAndIsBounded() {
+        val fx = LyricFxType.values().map { LyricFx(it, amount = 2f, beat = .5f) }
+        val t = LyricsTrack(true, fx = fx + fx + fx)
+        val back = LyricsTrack.fromJson(t.sanitized().toJson())
+        assertEquals(LyricFx.MAX, back.fx.size)
+        assertTrue(back.fx.all { it.amount <= 1f })
+        assertEquals(LyricFxType.DEEP_GLOW, back.fx[0].type)
+    }
 }

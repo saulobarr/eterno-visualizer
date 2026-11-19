@@ -159,7 +159,8 @@ object LyricsTools {
     /** Shift every timed line by [deltaMs] (global sync fix). */
     fun shiftAll(lines: List<LyricLine>, deltaMs: Long): List<LyricLine> = lines.map {
         if (!it.timed) it else {
-            val s = (it.startMs + deltaMs).coerceAtLeast(0); it.copy(startMs = s, endMs = s + (it.endMs - it.startMs))
+            val s = (it.startMs + deltaMs).coerceAtLeast(0)
+            it.copy(startMs = s, endMs = s + (it.endMs - it.startMs), words = it.words?.map { w -> w + (s - it.startMs) })
         }
     }
 
@@ -179,6 +180,7 @@ object LyricsTools {
      * word length, so karaoke and word-by-word entries follow the voice roughly.
      */
     fun wordStarts(line: LyricLine): LongArray {
+        if (line.hasWordTimes) return line.words!!.toLongArray()
         val ws = words(line.text)
         if (ws.isEmpty() || !line.timed) return LongArray(ws.size) { line.startMs }
         val window = ((line.endMs - line.startMs) * .85f).coerceAtMost(ws.size * 650f)
@@ -194,6 +196,8 @@ object LyricsMotion {
     const val CELL_EM = 1.7f
     /** Size of 1 em at style size 1 on a 1080-px-wide frame. */
     const val BASE_EM_PX = 74f
+    const val ADLIB_SCALE = .72f
+    const val ADLIB_ALPHA = .62f
     const val SCRAMBLE_SET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&@$"
 
     fun hash(i: Int): Float {
@@ -321,20 +325,37 @@ object LyricsMotion {
         }
     }
 
-    private class Piece(val ch: Char, val x: Float, val line: Int, val word: Int, val emph: Boolean)
+    private class Piece(val ch: Char, val x: Float, val line: Int, val word: Int, val emph: Boolean, val adlib: Boolean)
+
+    /** Which words sit inside (parentheses) — backing vocals / ad-libs. */
+    fun adlibFlags(raw: List<String>): BooleanArray {
+        val out = BooleanArray(raw.size); var inside = false
+        raw.forEachIndexed { i, w ->
+            if (w.startsWith("(")) inside = true
+            out[i] = inside
+            if (w.endsWith(")") || w.endsWith("),") || w.endsWith(").")) inside = false
+        }
+        return out
+    }
 
     /** Wraps [text] into lines no wider than [maxEm]; returns glyph pieces (x = glyph centre, em). */
     private fun layout(text: String, style: LyricTextStyle, measure: GlyphMeasure, maxEm: Float,
-                       emphasisOn: Boolean): Pair<List<Piece>, List<Float>> {
+                       emphasisOn: Boolean, adlibsOn: Boolean = false): Pair<List<Piece>, List<Float>> {
         val raw = LyricsTools.words(text)
+        val adlib = if (adlibsOn) adlibFlags(raw) else BooleanArray(raw.size)
         val hasLower = text.any { it.isLowerCase() }
         val space = measure.advance(' ') + style.letterSpacing
-        fun wordWidth(w: String) = w.sumOf { (measure.advance(it) + style.letterSpacing).toDouble() }.toFloat()
+        fun wordWidth(w: String, k: Float = 1f) = w.sumOf { (measure.advance(it) + style.letterSpacing).toDouble() }.toFloat() * k
         val rows = ArrayList<MutableList<Int>>()
         var cur = ArrayList<Int>(); var curW = 0f
-        val shown = raw.map { w -> LyricsTools.clean(w).let { if (style.uppercase) it.uppercase() else it } }
+        val shown = raw.mapIndexed { i, w ->
+            var c = LyricsTools.clean(w)
+            if (adlibsOn) c = c.replace("(", "").replace(")", "")
+            if (style.uppercase) c.uppercase() else c
+        }
+        val scaleOf = { i: Int -> if (adlib[i]) ADLIB_SCALE else 1f }
         shown.forEachIndexed { wi, w ->
-            val ww = wordWidth(w)
+            val ww = wordWidth(w, scaleOf(wi))
             if (cur.isNotEmpty() && curW + space + ww > maxEm) { rows.add(cur); cur = ArrayList(); curW = 0f }
             curW += (if (cur.isEmpty()) 0f else space) + ww; cur.add(wi)
         }
@@ -342,7 +363,7 @@ object LyricsMotion {
         val pieces = ArrayList<Piece>()
         val widths = ArrayList<Float>()
         rows.forEachIndexed { li, row ->
-            val width = row.sumOf { wordWidth(shown[it]).toDouble() }.toFloat() + space * (row.size - 1)
+            val width = row.sumOf { wordWidth(shown[it], scaleOf(it)).toDouble() }.toFloat() + space * (row.size - 1)
             widths.add(width)
             var pen = when (style.align) {
                 LyricAlign.LEFT -> -maxEm / 2; LyricAlign.CENTER -> -width / 2; LyricAlign.RIGHT -> maxEm / 2 - width
@@ -350,9 +371,10 @@ object LyricsMotion {
             row.forEachIndexed { k, wi ->
                 if (k > 0) pen += space
                 val emph = emphasisOn && LyricsTools.isEmphasis(raw[wi], hasLower)
+                val k = scaleOf(wi)
                 for (c in shown[wi]) {
-                    val adv = measure.advance(c) + style.letterSpacing
-                    pieces.add(Piece(c, pen + (adv - style.letterSpacing) / 2, li, wi, emph)); pen += adv
+                    val adv = (measure.advance(c) + style.letterSpacing) * k
+                    pieces.add(Piece(c, pen + (adv - style.letterSpacing * k) / 2, li, wi, emph, adlib[wi])); pen += adv
                 }
             }
         }
@@ -399,7 +421,7 @@ object LyricsMotion {
             val typewriter = move == LyricMove.TYPEWRITER
             val emPx = BASE_EM_PX * st.size * (look?.sizeMul ?: 1f) * (w / 1080f)
             val maxEm = st.maxWidth * w / emPx
-            val (pieces, widths) = layout(line.text, st, measure, maxEm, track.emphasis)
+            val (pieces, widths) = layout(line.text, st, measure, maxEm, track.emphasis, track.adlibs)
             if (pieces.isEmpty()) continue
             val rows = widths.size
             val blockW = widths.maxOrNull() ?: 1f
@@ -466,6 +488,7 @@ object LyricsMotion {
                 val sungHl = ((timeMs - glyphSung) / 90f).coerceIn(0f, 1f)
                 loop(an.loop, tau, lineS, an.loopAmount, (gx + blockW / 2) / blockW.coerceAtLeast(.01f), gi, o, sungHl)
                 if (p.emph) { o.sx *= 1.12f; o.sy *= 1.12f; o.highlight = maxOf(o.highlight, .9f) }
+                if (p.adlib) { o.sx *= ADLIB_SCALE; o.sy *= ADLIB_SCALE; o.alpha *= ADLIB_ALPHA }
                 if (beatOn) {
                     o.glow += bt.glow * env * 1.2f
                     if (bt.emphasis > 0f && timeMs in wStart until wEnd) {

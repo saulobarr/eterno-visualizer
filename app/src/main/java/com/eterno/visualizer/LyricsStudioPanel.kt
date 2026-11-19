@@ -246,6 +246,7 @@ private fun StyleTab(track: LyricsTrack, advanced: Boolean, set: (LyricsTrack) -
         if (st.gradient != LyricGradient.NONE) ColorSetting("Segunda cor", st.fill2) { s(st.copy(fill2 = it)) }
         ColorSetting("Cor de destaque (karaokê e ênfase)", st.highlight) { s(st.copy(highlight = it)) }
         Toggle("Ênfase em *palavra* e PALAVRAS EM CAIXA ALTA", track.emphasis) { set(track.copy(emphasis = it)) }
+        Toggle("Ad-libs (entre parênteses) menores e suaves", track.adlibs) { set(track.copy(adlibs = it)) }
         Level("Opacidade", st.opacity, 0f..1f, default = 1f) { s(st.copy(opacity = it)) }
     }
     Group("04", "Contorno", if (st.strokeWidth > 0f) "Ligado" else "Sem contorno", advanced) {
@@ -303,7 +304,7 @@ private fun MotionTab(track: LyricsTrack, advanced: Boolean, set: (LyricsTrack) 
     val an = track.animation
     fun a(v: LyricAnimation) = set(track.copy(animation = v))
     Group("01", "Entrada", an.move.label, true) {
-        Grid(LyricMove.values().toList(), { it.label }, { it == an.move }) { a(an.copy(move = it)) }
+        MovePicker(an.move) { a(an.copy(move = it)) }
         Level("Duração", an.inMs / 1000f, 0f..3f, default = .42f, display = "%.2f s".format(an.inMs / 1000f)) { a(an.copy(inMs = (it * 1000).roundToInt())) }
         Level("Intensidade", an.amount, 0f..3f, default = 1f) { a(an.copy(amount = it)) }
         if (advanced) {
@@ -328,9 +329,39 @@ private fun MotionTab(track: LyricsTrack, advanced: Boolean, set: (LyricsTrack) 
         }
     }
     Group("03", "Saída", an.outMove.label, true) {
-        Grid(LyricMove.values().toList(), { it.label }, { it == an.outMove }) { a(an.copy(outMove = it)) }
+        MovePicker(an.outMove) { a(an.copy(outMove = it)) }
         Level("Duração", an.outMs / 1000f, 0f..3f, default = .26f, display = "%.2f s".format(an.outMs / 1000f)) { a(an.copy(outMs = (it * 1000).roundToInt())) }
         Toggle("Transição fluida (a próxima entra enquanto esta sai)", an.fluid) { a(an.copy(fluid = it)) }
+    }
+}
+
+/**
+ * Effects by family, plus favourites (kept on this phone, not in the project), so 40
+ * moves stay easy to browse.
+ */
+@Composable
+private fun MovePicker(current: LyricMove, onPick: (LyricMove) -> Unit) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("lyrics_studio", android.content.Context.MODE_PRIVATE) }
+    var favs by remember { mutableStateOf(prefs.getStringSet("favMoves", emptySet())!!.toSet()) }
+    // -2 = all, -1 = favourites, else a family ordinal.
+    var filter by rememberSaveable { mutableIntStateOf(-2) }
+    ScrollRow {
+        Chip("Todos", filter == -2) { filter = -2 }
+        Chip("★ Favoritos", filter == -1) { filter = -1 }
+        LyricMoveFamily.values().forEach { f -> Chip(f.label, filter == f.ordinal) { filter = f.ordinal } }
+    }
+    val list = LyricMove.values().filter { m ->
+        when (filter) { -2 -> true; -1 -> m.name in favs; else -> LyricMoveFamily.of(m).ordinal == filter && m != LyricMove.NONE }
+    }
+    if (list.isEmpty()) Text("Nenhum favorito ainda: escolha um efeito e toque em ☆.", color = LMuted, fontSize = 11.sp)
+    else Grid(list, { (if (it.name in favs) "★ " else "") + it.label }, { it == current }, onPick)
+    if (current != LyricMove.NONE) {
+        val fav = current.name in favs
+        Chip(if (fav) "★ ${current.label} nos favoritos" else "☆ Favoritar ${current.label}", fav) {
+            favs = if (fav) favs - current.name else favs + current.name
+            prefs.edit().putStringSet("favMoves", favs).apply()
+        }
     }
 }
 

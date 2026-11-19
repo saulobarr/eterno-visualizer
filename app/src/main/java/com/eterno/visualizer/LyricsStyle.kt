@@ -153,6 +153,26 @@ enum class LyricMove(val label: String) {
     ZIGZAG("Zigue-zague"), PENDULUM("Pêndulo"), GROW("Crescer de baixo"), CASCADE("Cascata"),
 }
 
+/** Families of moves (GPT blueprint: group variations instead of a long flat list). */
+enum class LyricMoveFamily(val label: String) {
+    SMOOTH("Suave"), CINEMATIC("Cinematográfico"), AGGRESSIVE("Agressivo"), GLITCH("Glitch"), FUN("Divertido");
+
+    companion object {
+        fun of(m: LyricMove): LyricMoveFamily = when (m) {
+            LyricMove.NONE, LyricMove.FADE, LyricMove.RISE, LyricMove.DROP, LyricMove.SLIDE_LEFT, LyricMove.SLIDE_RIGHT,
+            LyricMove.ZOOM_OUT, LyricMove.BLUR, LyricMove.BLUR_RISE, LyricMove.UNFOLD, LyricMove.GROW, LyricMove.SWEEP,
+            LyricMove.TYPEWRITER -> SMOOTH
+            LyricMove.ZOOM_IN, LyricMove.FLIP_X, LyricMove.FLIP_Y, LyricMove.SPIN, LyricMove.TILT, LyricMove.ORBIT,
+            LyricMove.SPIRAL, LyricMove.CASCADE, LyricMove.IMPLODE, LyricMove.STRETCH -> CINEMATIC
+            LyricMove.SLAM, LyricMove.STAMP, LyricMove.POP, LyricMove.SQUASH, LyricMove.SHAKE, LyricMove.SPLIT,
+            LyricMove.ZIGZAG -> AGGRESSIVE
+            LyricMove.GLITCH, LyricMove.SCRAMBLE, LyricMove.FLICKER -> GLITCH
+            LyricMove.BOUNCE_IN, LyricMove.ELASTIC_IN, LyricMove.WAVE, LyricMove.SWING, LyricMove.PENDULUM,
+            LyricMove.RAIN, LyricMove.SCATTER -> FUN
+        }
+    }
+}
+
 /** Movement while the line stays on screen. */
 enum class LyricLoop(val label: String) {
     NONE("Parado"), FLOAT("Flutuar"), WAVE("Onda"), PULSE("Pulsar"), BREATHE("Brilho respirando"),

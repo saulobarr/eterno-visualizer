@@ -170,6 +170,9 @@ internal fun VisualizerEditor(
         context.getSharedPreferences("eterno_creative_editor_ui_v1", Context.MODE_PRIVATE)
     }
     var fullscreen by remember { mutableStateOf(false) }
+    // L2.2 "Experimentar": temporary Lyrics settings (never saved, not in history) and the phrase loop.
+    var trialSettings by remember { mutableStateOf<VisualizerSettings?>(null) }
+    var trialLoop by remember { mutableStateOf<LongRange?>(null) }
     val editorHaptics = com.eterno.visualizer.ui.theme.rememberEternoHaptics()
     var savedMessage by remember { mutableStateOf("") }
     // Undo/redo and saved styles for Personalizar; survives switching editor tabs.
@@ -259,7 +262,8 @@ internal fun VisualizerEditor(
 
     if (fullscreen) {
         Box(Modifier.fillMaxSize().background(Ink)) {
-            StudioPreview(modifier = Modifier.fillMaxSize(), levelsFlow = levelsFlow, settings = settings, beatSync = beatSync, suspendPreview = exportStatus.running)
+            StudioPreview(modifier = Modifier.fillMaxSize(), levelsFlow = levelsFlow, settings = trialSettings ?: settings,
+                beatSync = beatSync, suspendPreview = exportStatus.running, loopMs = trialLoop)
             Row(
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -386,8 +390,8 @@ internal fun VisualizerEditor(
                 ) {
                     StudioPreview(
                         modifier = Modifier.fillMaxSize(), levelsFlow = levelsFlow,
-                        settings = settings, beatSync = beatSync,
-                        suspendPreview = exportStatus.running
+                        settings = trialSettings ?: settings, beatSync = beatSync,
+                        suspendPreview = exportStatus.running, loopMs = trialLoop
                     )
                     // In Tools focus, no metadata or buttons cover the tiny 9:16 preview.
                     // Fullscreen stays available in the editor's permanent toolbar.
@@ -1066,20 +1070,38 @@ internal fun VisualizerEditor(
                             }, onDismiss = { showStyles = false })
                         }
                         if (settings.scene == StudioScene.LYRICS) LyricsStudioPanel(
-                            settings = settings, timeMs = positionMs, songMs = durationMs,
+                            settings = trialSettings ?: settings, timeMs = positionMs, songMs = durationMs,
                             beatGridUs = { beatSync.beatGridUs() }, onSeekTo = onSeekTo,
                             advanced = advancedMode,
                             onAdvancedChange = { adv ->
                                 advancedMode = adv
                                 editorPreferences.edit().putBoolean("advanced", adv).apply()
                             },
-                            canUndo = history.canUndo, canRedo = history.canRedo,
+                            canUndo = history.canUndo && trialSettings == null,
+                            canRedo = history.canRedo && trialSettings == null,
                             onUndo = { history.undo(settings)?.let { historyTick++; onSettingsChange(it) } },
                             onRedo = { history.redo(settings)?.let { historyTick++; onSettingsChange(it) } },
                             onSettingsChange = { changed ->
-                                history.record(settings, System.currentTimeMillis()); historyTick++
-                                onSettingsChange(changed)
-                            }
+                                // L2.2: while trying, edits go to the temporary copy only.
+                                if (trialSettings != null) trialSettings = changed
+                                else {
+                                    history.record(settings, System.currentTimeMillis()); historyTick++
+                                    onSettingsChange(changed)
+                                }
+                            },
+                            trying = trialSettings != null,
+                            canTry = LyricsTrial.loopFor(settings.lyrics, positionMs) != null,
+                            onTryStart = {
+                                trialLoop = LyricsTrial.loopFor(settings.lyrics, positionMs)
+                                if (trialLoop != null) trialSettings = settings
+                            },
+                            onTryApply = {
+                                trialSettings?.let { tried ->
+                                    if (tried != settings) { history.checkpoint(settings); historyTick++; onSettingsChange(tried) }
+                                }
+                                trialSettings = null; trialLoop = null
+                            },
+                            onTryDiscard = { trialSettings = null; trialLoop = null },
                         ) else EternoPersonalizationPanel(
                             timeMs = positionMs,
                             songMs = durationMs,
@@ -1732,7 +1754,8 @@ private fun StudioPreview(
     levelsFlow: StateFlow<List<Float>>,
     settings: VisualizerSettings,
     beatSync: BeatSyncBridge,
-    suspendPreview: Boolean = false
+    suspendPreview: Boolean = false,
+    loopMs: LongRange? = null,
 ) {
     val context = LocalContext.current
     val gl3Available = remember(context) {
@@ -1743,7 +1766,7 @@ private fun StudioPreview(
     val lyrics = settings.scene == StudioScene.LYRICS
     if ((settings.gpuPreviewEnabled || lyrics) && gl3Available) {
         EternoGpuPreview(levelsFlow = levelsFlow, settings = settings, beatSync = beatSync,
-            modifier = modifier, suspendPreview = suspendPreview)
+            modifier = modifier, suspendPreview = suspendPreview, loopMs = loopMs)
     } else if (lyrics) {
         Box(modifier.background(androidx.compose.ui.graphics.Color.Black), contentAlignment = Alignment.Center) {
             Text("A prévia do Lyrics precisa de OpenGL ES 3.0, que este aparelho não oferece.",

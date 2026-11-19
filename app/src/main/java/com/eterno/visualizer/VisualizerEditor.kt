@@ -407,7 +407,7 @@ internal fun VisualizerEditor(
                                         Text("●  LIVE", color = EternoColors.Live,
                                             fontSize = 9.sp, fontWeight = FontWeight.Bold,
                                             letterSpacing = 1.sp)
-                                        Text(if (settings.gpuPreviewEnabled) "GPU 3.0" else "CANVAS",
+                                        Text(if (settings.gpuPreviewEnabled || settings.scene == StudioScene.LYRICS) "GPU 3.0" else "CANVAS",
                                             color = Secondary, fontSize = 8.sp)
                                     }
                                 }
@@ -1737,9 +1737,16 @@ private fun StudioPreview(
         val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
         (manager?.deviceConfigurationInfo?.reqGlEsVersion ?: 0) >= 0x30000
     }
-    if (settings.gpuPreviewEnabled && gl3Available) {
+    // Lyrics projects only exist on the GPU renderer (the Canvas preview draws a spectrum).
+    val lyrics = settings.scene == StudioScene.LYRICS
+    if ((settings.gpuPreviewEnabled || lyrics) && gl3Available) {
         EternoGpuPreview(levelsFlow = levelsFlow, settings = settings, beatSync = beatSync,
             modifier = modifier, suspendPreview = suspendPreview)
+    } else if (lyrics) {
+        Box(modifier.background(androidx.compose.ui.graphics.Color.Black), contentAlignment = Alignment.Center) {
+            Text("A prévia do Lyrics precisa de OpenGL ES 3.0, que este aparelho não oferece.",
+                color = EternoColors.Muted, fontSize = 13.sp, modifier = Modifier.padding(24.dp))
+        }
     } else {
         AudioVisualizer(modifier = modifier, levelsFlow = levelsFlow, settings = settings)
     }

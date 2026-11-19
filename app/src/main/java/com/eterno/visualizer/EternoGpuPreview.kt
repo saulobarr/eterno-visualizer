@@ -435,7 +435,8 @@ internal class EternoGpuRenderer(
         s = s.atTime(mediaTimeMs)
         // Lyrics Studio projects are their own world: background + text, nothing of the spectrum.
         if (s.scene == StudioScene.LYRICS) {
-            previewTargetFps = if (s.quality == RenderQuality.HIGH) 60 else 30
+            // Text motion needs 60 fps to look smooth; the lyrics scene is light enough.
+            previewTargetFps = 60
             lyricsRenderer.draw(s.lyrics, mediaTimeMs, width, height, beatSync.lyricClock(s.lyrics.beat.threshold))
             updateStats(started, System.nanoTime(), false)
             if (thumbnailsEnabled) ProjectThumbnails.captureIfRequested(width, height)

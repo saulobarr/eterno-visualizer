@@ -60,6 +60,7 @@ def main():
     out = keep or tempfile.mkdtemp(prefix="eterno-shaders-")
     os.makedirs(out, exist_ok=True)
     total, failed, skipped = 0, [], []
+    stages = {}  # (file, name) -> path, for the link check below
     for dirpath, _, files in os.walk(root):
         for f in sorted(files):
             if not f.endswith(".kt"):
@@ -75,11 +76,36 @@ def main():
                 with open(target, "w", encoding="utf-8") as fh:
                     fh.write(src.lstrip())
                 total += 1
+                stages[(f, name)] = target
                 r = subprocess.run(["glslangValidator", target],
                                    capture_output=True, text=True)
                 if r.returncode != 0:
                     failed.append((label, (r.stdout + r.stderr).strip()))
-    print(f"Shaders compilados: {total - len(failed)} de {total}")
+    # Link check: a vertex/fragment pair named X_VS / X_FS (or ...VS/...FS) in the same
+    # file must also link. Compiling each stage alone misses mismatches such as a
+    # uniform declared with different precision in both stages (the Android driver
+    # then refuses the program and nothing is drawn).
+    linked, link_failed = 0, []
+    for (f, name), frag in sorted(stages.items()):
+        if not frag.endswith(".frag") or "FS" not in name:
+            continue
+        i = name.rfind("FS")
+        vs_name = name[:i] + "VS" + name[i + 2:]
+        vert = stages.get((f, vs_name))
+        if vert is None or not vert.endswith(".vert"):
+            # Shared vertex stage: FULLSCREEN_VS / VS, or the file's only vertex shader.
+            verts = [p for (ff, n), p in stages.items() if ff == f and p.endswith(".vert")]
+            vert = stages.get((f, "FULLSCREEN_VS")) or stages.get((f, "VS")) or (verts[0] if len(verts) == 1 else None)
+            vs_name = os.path.basename(vert).split(".")[1] if vert else vs_name
+        if vert is None:
+            continue
+        r = subprocess.run(["glslangValidator", "-l", vert, frag], capture_output=True, text=True)
+        linked += 1
+        if r.returncode != 0:
+            link_failed.append((f"{f}:{vs_name}+{name}", (r.stdout + r.stderr).strip()))
+    failed.extend(link_failed)
+    print(f"Shaders compilados: {total - len(failed) + len(link_failed)} de {total}")
+    print(f"Pares VS+FS ligados: {linked - len(link_failed)} de {linked}")
     for label in skipped:
         print(f"  ignorado (string montada em tempo de execução): {label}")
     for label, log in failed:

@@ -17,5 +17,5 @@ Regra de passagem (dos dois): só avançar quando abrir/salvar, prévia = MP4, s
 | 5 | Eterno Flow local | Fase 5 (direção assistida, regras locais) | — |
 | 6 | Comunidade | Fase 5 (presets locais → galeria → social) | longo prazo |
 
-Restam da interface (Fase 3, pequenos, encaixados entre etapas): 544 ícones próprios, 547 tema OLED, 548 UI que respira, 555 estados vazios, 559 tela de exportação com estimativa, 563 acessibilidade, 564 ícone/splash.
+Restam da interface (Fase 3, pequenos, encaixados entre etapas): 544 ícones próprios, 547 tema OLED, 559 tela de exportação com estimativa, 563 acessibilidade, 564 ícone (o splash entrou na 0.9.9.0). 548 UI que respira e 555 estados vazios entraram na 0.9.9.0 ("App com vida"), aguardando o teste no Redmi.
 Itens de "backlog do fundador": personalização avançada (ponto de emissão, controles finos por elemento) — junto com camadas (etapa 2).

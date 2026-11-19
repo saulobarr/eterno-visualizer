@@ -1260,7 +1260,7 @@ private fun CompactLayerRow(
                 color = Secondary, fontSize = 9.sp,
                 modifier = Modifier.clickable(onClick = onSelect).padding(horizontal = 5.dp))
             Switch(checked = layer.visible, onCheckedChange = onToggle,
-                colors = SwitchDefaults.colors(checkedTrackColor = Accent, checkedThumbColor = Ink))
+                colors = com.eterno.visualizer.ui.components.eternoSwitchColors())
         }
     }
 }
@@ -1293,7 +1293,7 @@ private fun StudioLayerCard(
                 Text(subtitle, color = Secondary, fontSize = 10.sp)
             }
             Switch(checked = layer.visible, onCheckedChange = { onChange(layer.copy(visible = it)) },
-                colors = SwitchDefaults.colors(checkedTrackColor = Accent, checkedThumbColor = Ink))
+                colors = com.eterno.visualizer.ui.components.eternoSwitchColors())
         }
         if (advanced && selected) {
             Spacer(Modifier.height(8.dp))
@@ -1376,11 +1376,14 @@ private fun StudioHeaderAction(
     icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     onClick: () -> Unit
 ) {
+    val shape = RoundedCornerShape(12.dp)
     Surface(
-        modifier = Modifier.height(40.dp).clickable(onClick = onClick),
-        shape = RoundedCornerShape(12.dp),
-        color = if (highlighted) Accent else EternoColors.Card,
-        border = BorderStroke(1.dp, if (highlighted) Accent else Line)
+        modifier = Modifier.height(40.dp)
+            .then(if (highlighted) Modifier.background(com.eterno.visualizer.ui.components.EternoBrush.Signature, shape) else Modifier)
+            .clip(shape).clickable(onClick = onClick),
+        shape = shape,
+        color = if (highlighted) Color.Transparent else EternoColors.Card,
+        border = if (highlighted) null else BorderStroke(1.dp, Line)
     ) {
         Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
@@ -1399,20 +1402,21 @@ private fun StudioHeaderAction(
 private fun StudioToolTab(
     symbol: String, title: String, selected: Boolean, onClick: () -> Unit
 ) {
+    val haptics = com.eterno.visualizer.ui.theme.rememberEternoHaptics()
     Surface(
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { haptics.tick(); onClick() },
         shape = RoundedCornerShape(12.dp),
         color = if (selected) EternoColors.Selected else EternoColors.Card,
-        border = BorderStroke(1.dp, if (selected) Accent else Line)
+        border = BorderStroke(1.dp, if (selected) com.eterno.visualizer.ui.components.EternoBrush.Signature else androidx.compose.ui.graphics.SolidColor(Line))
     ) {
         Row(
             Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            Text(symbol, fontSize = 15.sp, color = if (selected) Accent else Secondary)
+            Text(symbol, fontSize = 15.sp, color = if (selected) EternoColors.AccentSoft else Secondary)
             Text(title, fontSize = 12.sp,
-                color = if (selected) TextColor else Secondary,
+                color = if (selected) EternoColors.AccentSoft else Secondary,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
         }
     }
@@ -1594,11 +1598,13 @@ private fun TimelineStrip(o: TimelineOverview, progress: Float, keyFractions: Li
 
 @Composable
 private fun StudioTab(label: String, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(11.dp)
     Surface(
-        modifier = Modifier.clickable(onClick = onClick),
-        shape = RoundedCornerShape(11.dp),
-        color = if (selected) Accent else Panel,
-        border = BorderStroke(1.dp, if (selected) Accent else Line)
+        modifier = Modifier.clip(shape).then(if (selected) Modifier.background(com.eterno.visualizer.ui.components.EternoBrush.Signature, shape) else Modifier)
+            .clickable(onClick = onClick),
+        shape = shape,
+        color = if (selected) Color.Transparent else Panel,
+        border = if (selected) null else BorderStroke(1.dp, Line)
     ) {
         Text(label, modifier = Modifier.defaultMinSize(minHeight = EternoSpacing.TouchTarget)
             .padding(horizontal = 11.dp, vertical = 8.dp),
@@ -1665,7 +1671,7 @@ private fun ChoiceTile(
         modifier = modifier.clickable(onClick = onClick),
         color = if (selected) EternoColors.Selected else EternoColors.Card,
         shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, if (selected) Accent else Line)
+        border = BorderStroke(1.dp, if (selected) com.eterno.visualizer.ui.components.EternoBrush.Signature else androidx.compose.ui.graphics.SolidColor(Line))
     ) {
         Column(Modifier.padding(horizontal = 11.dp, vertical = 12.dp)) {
             Text(label, color = TextColor, fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -1690,10 +1696,7 @@ private fun StudioSlider(
         value = value.coerceIn(range.start, range.endInclusive),
         onValueChange = onChange, valueRange = range,
         modifier = Modifier.fillMaxWidth().height(38.dp),
-        colors = SliderDefaults.colors(
-            thumbColor = Accent, activeTrackColor = Accent,
-            inactiveTrackColor = EternoColors.Track
-        )
+        colors = com.eterno.visualizer.ui.components.eternoSliderColors()
     )
 }
 
@@ -1711,8 +1714,7 @@ private fun StudioSwitch(
             Text(description, color = Secondary, fontSize = 10.sp)
         }
         Switch(checked = checked, onCheckedChange = onChange,
-            colors = SwitchDefaults.colors(checkedTrackColor = Accent,
-                checkedThumbColor = Ink))
+            colors = com.eterno.visualizer.ui.components.eternoSwitchColors())
     }
 }
 

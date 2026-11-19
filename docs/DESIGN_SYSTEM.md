@@ -16,6 +16,22 @@ não as telas. Código: `app/src/main/java/com/eterno/visualizer/ui/theme/`.
 | Ícones | `Icons.kt` (`EternoIcons`) | família vetorial própria, grade 24 dp, traço 1,8, pontas redondas: Home, Music, Create, Projects, Export, Play, Pause, Search, More, Back, Chevron, Save, Share, Infinity, Waveform, Visual, Rhythm, Effects, Content, Image, Check |
 | Haptics | `Haptics.kt` (`EternoHaptics`) | tick (snap, chips) · confirm (ação concluída) · reject (erro) |
 
+## Componentes vivos (itens 548 e 555, 0.9.9.0)
+
+`ui/components/EternoAlive.kt` traz a identidade do Lyrics Studio para o app inteiro. Use estes componentes em vez de recriar o visual na tela:
+
+| Componente | Uso |
+|---|---|
+| `EternoBrush.Signature` / `Edge` / `Hairline` | degradê íris→ciano (ação principal, seleção), borda de cartão ativo, linha fina sobre barras |
+| `Modifier.pressable` | todo toque em cartão/botão: encolhe e volta com mola; `haptic = true` só em chips e abas |
+| `Modifier.enterStagger(i)` | entrada escalonada; só os 8 primeiros itens animam |
+| `GlowCard`, `SignatureButton`, `GhostButton`, `EternoChip`, `SignatureBadge` | cartão, ação principal, ação secundária, filtro, selo com ícone |
+| `LiveBars`, `SignatureProgress` | algo tocando (ciano = áudio), progresso de exportação |
+| `EternoEmptyState(EmptyArt.…)` | toda tela vazia (projetos, busca, exportações, músicas) |
+| `eternoSliderColors()`, `eternoSwitchColors()` | sliders e switches de todos os editores |
+
+Animação sempre com `rememberReducedMotion()` respeitado: com as animações do Android desligadas, tudo fica estático.
+
 ## Regras (guia de estilo, item 565)
 
 **Certo**

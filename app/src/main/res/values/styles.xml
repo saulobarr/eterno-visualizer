@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Window and system bars use EternoColors.Background (#090C13), so opening the app
+         goes straight from the splash to the first screen with no colour flash (item 564). -->
     <style name="EternoTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/eterno_window_background</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:statusBarColor">#0C1012</item>
-        <item name="android:navigationBarColor">#0C1012</item>
+        <item name="android:statusBarColor">@color/eterno_window_background</item>
+        <item name="android:navigationBarColor">@color/eterno_window_background</item>
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:windowLightNavigationBar">false</item>
     </style>

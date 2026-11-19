@@ -69,6 +69,8 @@ internal fun LyricsStudioPanel(
     onTryStart: () -> Unit = {},
     onTryApply: () -> Unit = {},
     onTryDiscard: () -> Unit = {},
+    /** L2.3: the song's file name (export title and the per-song lyrics cache). */
+    songName: String = "",
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val track = settings.lyrics
@@ -117,7 +119,7 @@ internal fun LyricsStudioPanel(
         }
         TryBar(trying, canTry, LyricsTab.values()[tab] != LyricsTab.TEXT, onTryStart, onTryApply, onTryDiscard)
         when (LyricsTab.values()[tab]) {
-            LyricsTab.TEXT -> TextTab(track, timeMs, songMs, beatGridUs, onSeekTo, advanced, ::set)
+            LyricsTab.TEXT -> TextTab(track, timeMs, songMs, beatGridUs, onSeekTo, advanced, ::set, songName)
             LyricsTab.STYLE -> StyleTab(track, advanced, ::set,
                 KeyCtx(settings, timeMs, onSettingsChange))
             LyricsTab.MOTION -> MotionTab(track, advanced, ::set)
@@ -178,9 +180,48 @@ private fun TryBar(trying: Boolean, canTry: Boolean, show: Boolean,
 
 @Composable
 private fun TextTab(track: LyricsTrack, timeMs: Long, songMs: Long, beatGridUs: () -> LongArray,
-                    onSeekTo: (Long) -> Unit, advanced: Boolean, set: (LyricsTrack) -> Unit) {
+                    onSeekTo: (Long) -> Unit, advanced: Boolean, set: (LyricsTrack) -> Unit, songName: String = "") {
     val context = LocalContext.current
     var pasting by remember { mutableStateOf(false) }
+    // L2.3: per-song cache (keep the synced lines; offer them to a new project with this song).
+    val songKey = remember(songName, songMs) { LyricsSongCache.key(songName, songMs) }
+    val cached by produceState(emptyList<LyricLine>(), songKey, track.lines.isEmpty()) {
+        value = if (songKey == null || track.lines.isNotEmpty()) emptyList()
+            else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { LyricsSongCache.load(context.filesDir, songKey) }
+    }
+    LaunchedEffect(songKey, track.lines) {
+        if (songKey != null && track.timedCount > 0) {
+            kotlinx.coroutines.delay(1500)
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { LyricsSongCache.save(context.filesDir, songKey, track.lines) }
+        }
+    }
+    var exportFormat by remember { mutableStateOf<LyricsExport.Format?>(null) }
+    var choosingExport by remember { mutableStateOf(false) }
+    var exportMessage by remember { mutableStateOf("") }
+    val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri: Uri? ->
+        val f = exportFormat
+        if (uri != null && f != null) exportMessage = runCatching {
+            context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(LyricsExport.export(track, f, songName).toByteArray(Charsets.UTF_8)) }
+            "Letra exportada em " + f.label + "."
+        }.getOrElse { "Não foi possível salvar o arquivo." }
+        exportFormat = null
+    }
+    if (choosingExport) AlertDialog(onDismissRequest = { choosingExport = false },
+        title = { Text("Exportar letra") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Só as linhas com tempo (${track.timedCount} de ${track.lines.size}) entram no arquivo.", fontSize = 12.sp)
+                LyricsExport.Format.values().forEach { f ->
+                    OutlinedButton(onClick = {
+                        choosingExport = false; exportFormat = f
+                        saver.launch(LyricsExport.fileName(songName, f))
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        Text(f.label + "  ·  ." + f.extension)
+                    }
+                }
+            }
+        },
+        confirmButton = {}, dismissButton = { TextButton(onClick = { choosingExport = false }) { Text("Cancelar") } })
     var lastMarked by remember { mutableIntStateOf(-1) }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) runCatching {
@@ -196,6 +237,19 @@ private fun TextTab(track: LyricsTrack, timeMs: Long, songMs: Long, beatGridUs: 
         pasting = false
     }
     if (track.lines.isEmpty()) {
+        if (cached.isNotEmpty()) {
+            Surface(shape = RoundedCornerShape(16.dp), color = EternoColors.Selected, border = BorderStroke(1.dp, LGlow)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Esta música já tem letra sincronizada", color = LText, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text("${cached.count { it.timed }} linhas no tempo, de outro projeto com a mesma música. Só a letra e os tempos vêm junto; o visual continua o deste projeto.",
+                        color = LMuted, fontSize = 12.sp, lineHeight = 16.sp)
+                    Button(onClick = { set(track.copy(enabled = true, lines = cached)) }, modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = LAccent, contentColor = EternoColors.OnAccent)) {
+                        Text("Usar esta letra", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
         Group("01", "Sua letra", "Cole o texto ou importe .lrc, .srt ou .txt", true) {
             Text("Uma frase por linha. Com LRC/SRT a letra já entra sincronizada. Use *palavra* para dar ênfase.",
                 color = LMuted, fontSize = 12.sp)
@@ -256,10 +310,14 @@ private fun TextTab(track: LyricsTrack, timeMs: Long, songMs: Long, beatGridUs: 
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TextButton(onClick = { pasting = true }) { Text("Substituir letra", color = LAccent, fontSize = 12.sp) }
         TextButton(onClick = { importer.launch(arrayOf("*/*")) }) { Text("Importar", color = LAccent, fontSize = 12.sp) }
+        TextButton(onClick = { choosingExport = true; exportMessage = "" }, enabled = track.timedCount > 0) {
+            Text("Exportar", color = if (track.timedCount > 0) LAccent else LMuted, fontSize = 12.sp)
+        }
         TextButton(onClick = { set(track.copy(lines = emptyList())); lastMarked = -1 }) {
             Text("Apagar letra", color = EternoColors.Error, fontSize = 12.sp)
         }
     }
+    if (exportMessage.isNotBlank()) Text(exportMessage, color = EternoColors.Success, fontSize = 12.sp)
 }
 
 @Composable

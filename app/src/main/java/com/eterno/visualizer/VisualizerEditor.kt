@@ -1102,6 +1102,7 @@ internal fun VisualizerEditor(
                                 trialSettings = null; trialLoop = null
                             },
                             onTryDiscard = { trialSettings = null; trialLoop = null },
+                            songName = musicName,
                         ) else EternoPersonalizationPanel(
                             timeMs = positionMs,
                             songMs = durationMs,

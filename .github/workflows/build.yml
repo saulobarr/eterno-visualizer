@@ -11,6 +11,9 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # contents: write lets the main build publish the APK as a release asset.
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v6
@@ -93,8 +96,29 @@ jobs:
               sys.exit(1)
           PYTEST
 
+      # Release assets do not count against the Actions artifact storage
+      # (the 500 MB free quota is measured in GB-hours per month and stays
+      # "full" after deleting artifacts). The latest main build always lands on
+      # the "beta" pre-release, same file name every time.
+      - name: Publish APK on the "beta" release (main only)
+        if: env.ETERNO_SIGNED_APK == 'true' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          cp app/build/outputs/apk/debug/app-debug.apk "Eterno-Studio-Beta.apk"
+          NOTES="Versão $VERSION · commit ${GITHUB_SHA::7} · $(date -u +'%Y-%m-%d %H:%M') UTC"
+          if gh release view beta >/dev/null 2>&1; then
+            gh release edit beta --title "Eterno Studio Beta $VERSION" --notes "$NOTES" --prerelease
+          else
+            gh release create beta --title "Eterno Studio Beta $VERSION" --notes "$NOTES" --prerelease --target "$GITHUB_SHA"
+          fi
+          gh release upload beta "Eterno-Studio-Beta.apk" --clobber
+
       - name: Upload Eterno Studio Beta (persistently signed)
         if: env.ETERNO_SIGNED_APK == 'true'
+        # Extra copy; may fail while the artifact quota is full (the release above is the main channel).
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: Eterno-Studio-Beta-Persistent-Signature

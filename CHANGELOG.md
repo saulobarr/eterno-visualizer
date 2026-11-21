@@ -2,6 +2,15 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [Lyrics Studio · a letra sai do app: .lrc e .srt] — 2026-11-21
+
+- **Item 515 (parte 1)**: o Lyrics Studio guardava o tempo das linhas só no projeto. Agora `LyricsWriter` (Kotlin puro, sem Android e sem GL) escreve **LRC** e **SRT** a partir do `LyricsTrack` — o mesmo texto na prévia e no arquivo.
+- **LRC**: `[mm:ss.cc]texto`, só linhas com tempo e em ordem de tempo (a ordem de edição não é a ordem de leitura). Quando as palavras foram marcadas, vira **Enhanced LRC** (`[00:05.00]<00:05.00>oi <00:05.40>mundo`), exatamente o formato que o importador já lê — exportar e reimportar devolve os mesmos tempos.
+- **SRT**: blocos numerados `HH:MM:SS,mmm --> HH:MM:SS,mmm`, com o início e o fim reais da linha. Marcação de ênfase (`*palavra*`) é nossa, então os asteriscos saem do texto exportado; parênteses (ad-libs) ficam, porque são letra de verdade.
+- Lista de palavras desatualizada (texto editado depois do Tap-Sync) é ignorada em vez de partir a linha em pedaços errados.
+- UI na aba **Letra**, grupo "Levar a letra para fora": dois botões que abrem o seletor do sistema (`CreateDocument`) e gravam `letra.lrc` / `letra.srt` onde o criador escolher — nada é escrito sem escolha dele, sem permissão de armazenamento.
+- Versão 0.9.16.0 (111). Verificado: shaders 53/53; build e testes verdes com 8 testes novos em `LyricsWriterTest` (formato LRC/SRT, ordem, palavras, ênfase, bloco curto, round-trip pelo importador). **Não verificado no aparelho**: o seletor de arquivos e o arquivo aberto num player externo.
+
 ## [Feline Reborn · Rodada C: auto-preset por música e sequência de cenas] — 2026-11-21
 
 - **Auto-preset por música** (`autoPresetOnImport`, desligado por padrão): ao carregar uma faixa num projeto aberto, o timeline que o analisador já produz é resumido uma vez em `MusicProfile` (BPM, intensidade média, graves médios, kicks/segundo, drops, duração) e `AutoPreset.choose` decide o template — Aura em faixas calmas e lentas, Phonk Pulse em graves fortes e intensos, Feline Reborn em muitas batidas ou drops (com contraste Magenta em 35%) e Feline no resto. A decisão é função pura do perfil: o mesmo áudio sempre cai no mesmo look, e nada roda por quadro.

@@ -281,4 +281,21 @@ Em aberto:
 - Rotação reinicia o editor (estado em `remember`). → corrigido em 0.6.7.2 (configChanges); morte do processo ainda perde o estado não salvo.
 - Exportação sem wake lock (→ corrigido em 0.6.7.2); validador aceita 10% de erro de duração.
 
+### Décima segunda rodada (21/11, Lyrics Studio: exportar letra em .lrc e .srt)
+
+Pedido do fundador ("o Lyrics Studio provavelmente precisa de um upgrade", limite diário curto). Escolhido o buraco mais concreto e de menor risco: **item 515 — levar a letra para fora**.
+
+Feito:
+- [x] `LyricsWriter.kt` (Kotlin puro): `toLrc` (com Enhanced LRC quando as palavras foram marcadas) e `toSrt`; `LyricFormat` para a UI. Só linhas com tempo, ordenadas pelo tempo, tempos negativos presos em zero.
+- [x] Round-trip: o LRC exportado passa de volta pelo `LyricsParser` com os mesmos inícios e textos (testado).
+- [x] Ênfase `*palavra*` sai sem asteriscos; ad-libs entre parênteses ficam.
+- [x] UI: aba Letra → grupo "Levar a letra para fora" com "Salvar .lrc" e "Salvar .srt" via seletor do sistema (`CreateDocument`), sem permissão de armazenamento.
+- [x] Versão 0.9.16.0 (111); docs em `CHANGELOG.md` e neste arquivo; 8 testes novos em `LyricsWriterTest`.
+
+Em aberto:
+- [ ] Testar no Redmi: abrir o `.lrc` num player (Musicolet, Poweramp) e o `.srt` num editor de vídeo, e ver se as palavras do Enhanced LRC aparecem no karaokê de algum player.
+- [ ] Item 515 restante: `.ass` (karaokê com estilos por sílaba) e cache por música. `.ass` exige mapear estilos do Lyrics Studio para tags ASS: só vale se o fundador usar esse formato.
+- [ ] Sobre "efeitos do Nova editor": nenhum app desse nome existe no repositório nem nas referências do projeto, então nada foi copiado. Para trazer efeitos de um editor externo, mandar o nome do efeito (ou um print) e ele entra como chave nova no Reborn ou no Lyrics.
+- [ ] Nada pendente de commit: esta rodada foi commitada e enviada junto do commit das Rodadas A–D (ver "Em aberto" da décima primeira rodada).
+
 Relatório completo: documento "Eterno Studio — mapa, auditoria e plano das Fases 0 e 1".

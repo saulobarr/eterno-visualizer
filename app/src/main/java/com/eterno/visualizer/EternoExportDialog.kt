@@ -47,7 +47,7 @@ private val ExportOk = EternoColors.Success
 private val ExportWarn = EternoColors.Warning
 private val ExportBad = EternoColors.Error
 
-private enum class ExportTab(val label: String) { PRESETS("Presets"), CUSTOM("Personalizado") }
+private enum class ExportTab(val label: String) { PRESETS("Modelos"), CUSTOM("Avançado") }
 
 @Composable
 internal fun EternoExportScreen(

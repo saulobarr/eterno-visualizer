@@ -84,7 +84,7 @@ internal fun KickEditorCard(
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Kicks", color = EternoColors.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Kicks", color = EternoColors.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold, lineHeight = 28.sp)
                     Text(if (!ready || detected == null) "Escolha uma música e espere a análise"
                         else "${played?.kickTimesUs?.size ?: 0} kicks" +
                             (if (edits.isEmpty) " · detectados" else " · ${edits.count} ajuste(s) seus"),
@@ -93,7 +93,7 @@ internal fun KickEditorCard(
                 KickEditorLogic.SPANS_MS.forEachIndexed { i, ms ->
                     FilterChip(selected = spanIndex == i, onClick = { spanIndex = i },
                         label = { Text("${ms / 1000} s", fontSize = 11.sp) },
-                        modifier = Modifier.padding(start = 4.dp))
+                        modifier = Modifier.padding(start = 8.dp))
                 }
             }
             if (!ready || detected == null || durationMs <= 0L) return@Column
@@ -110,7 +110,7 @@ internal fun KickEditorCard(
                 .semantics { contentDescription = "Editor de kicks. Toque num kick para selecionar, arraste para mover, toque duas vezes para adicionar." }
                 .pointerInput(win.first, spanUs, kicks.size, editsRaw) {
                     fun usAt(x: Float) = win.first + (x / size.width * spanUs).toLong()
-                    val tol = (18.dp.toPx() / size.width * spanUs).toLong()
+                    val tol = (24.dp.toPx() / size.width * spanUs).toLong()
                     detectTapGestures(
                         onTap = { p ->
                             val hit = KickEditorLogic.nearest(kicks, usAt(p.x), tol)
@@ -125,7 +125,7 @@ internal fun KickEditorCard(
                 }
                 .pointerInput(win.first, spanUs, kicks.size, editsRaw, snap) {
                     fun usAt(x: Float) = win.first + (x / size.width * spanUs).toLong()
-                    val tol = (18.dp.toPx() / size.width * spanUs).toLong()
+                    val tol = (24.dp.toPx() / size.width * spanUs).toLong()
                     var from: Long? = null
                     detectDragGestures(
                         onDragStart = { p ->
@@ -149,18 +149,23 @@ internal fun KickEditorCard(
                 }) {
                 val w = size.width; val h = size.height
                 fun x(us: Long) = ((us - win.first).toFloat() / spanUs) * w
-                // Energy as a soft mirrored waveform.
-                val cols = 120; val cw = w / cols
+                // Subtle rhythm guide: thin lines at bar positions (every 4 beats).
+                grid.forEachIndexed { i, g ->
+                    if (g in win && i % 4 == 0) drawLine(head.copy(alpha = .05f),
+                        Offset(x(g), 0f), Offset(x(g), h), 0.5.dp.toPx())
+                }
+                // Energy as taller mirrored waveform (60 columns, 2× height).
+                val cols = 60; val cw = w / cols
                 for (c in 0 until cols) {
                     val us = win.first + spanUs * c / cols
                     val i = BeatSyncTimelineIndex.floor(detected.timesUs, us)
                     val v = if (i >= 0) energy.getOrElse(i) { 0f }.coerceIn(0f, 1f) else 0f
-                    val amp = (.06f + .9f * v) * h * .32f
-                    drawRect(dim, Offset(c * cw + cw * .2f, h * .55f - amp), Size(cw * .6f, amp * 2f))
+                    val amp = (.08f + .92f * v) * h * .36f
+                    drawRect(dim, Offset(c * cw + cw * .15f, h * .5f - amp), Size(cw * .7f, amp * 2f))
                 }
-                // Beat grid: bars brighter than beats.
+                // Beat grid overlay: bars brighter than beats.
                 grid.forEachIndexed { i, g ->
-                    if (g in win) drawLine(head.copy(alpha = if (i % 4 == 0) .22f else .08f),
+                    if (g in win) drawLine(head.copy(alpha = if (i % 4 == 0) .18f else .05f),
                         Offset(x(g), 0f), Offset(x(g), h), 1.dp.toPx())
                 }
                 // Hidden detected kicks.
@@ -187,7 +192,7 @@ internal fun KickEditorCard(
                 drawLine(head, Offset(px, 0f), Offset(px, h), 2.dp.toPx())
             }
             Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedButton(onClick = {
                     var at = positionMs * 1000L
                     if (snap) at = KickEditorLogic.snap(at, grid)
@@ -202,15 +207,17 @@ internal fun KickEditorCard(
                 }, contentPadding = PaddingValues(horizontal = 10.dp)) { Text("Desfazer", fontSize = 12.sp) }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = {
+                val hasPrev = kicks.any { it < positionMs * 1000L - 20_000L }
+                val hasNext = kicks.any { it > positionMs * 1000L + 20_000L }
+                TextButton(enabled = hasPrev, onClick = {
                     kicks.lastOrNull { it < positionMs * 1000L - 20_000L }?.let { selected = it; onSeekTo(it / 1000L) }
-                }) { Text("◀ Kick", fontSize = 12.sp) }
-                TextButton(onClick = {
+                }) { Text("◀ Kick", fontSize = 12.sp, color = if (hasPrev) EternoColors.Text else EternoColors.Muted) }
+                TextButton(enabled = hasNext, onClick = {
                     kicks.firstOrNull { it > positionMs * 1000L + 20_000L }?.let { selected = it; onSeekTo(it / 1000L) }
-                }) { Text("Kick ▶", fontSize = 12.sp) }
+                }) { Text("Kick ▶", fontSize = 12.sp, color = if (hasNext) EternoColors.Text else EternoColors.Muted) }
                 Spacer(Modifier.weight(1f))
-                Text("Encaixar no tempo", color = EternoColors.Muted, fontSize = 11.sp)
-                Switch(checked = snap, onCheckedChange = { snap = it }, modifier = Modifier.padding(start = 6.dp))
+                Text(if (snap) "⊧ Encaixado" else "○ Livre", color = EternoColors.AccentSoft, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Switch(checked = snap, onCheckedChange = { snap = it }, modifier = Modifier.padding(start = 8.dp))
             }
             if (!edits.isEmpty) TextButton(onClick = { commit(KickEdits.NONE); selected = null }) {
                 Text("Voltar aos kicks detectados", fontSize = 12.sp, color = EternoColors.Error)

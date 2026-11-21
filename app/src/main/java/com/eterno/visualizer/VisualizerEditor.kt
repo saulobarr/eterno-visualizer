@@ -592,19 +592,19 @@ internal fun VisualizerEditor(
                                     else percent(settings.rebornEmbers)) {
                                     onSettingsChange(settings.copy(rebornEmbers = it))
                                 }
-                                Hint("Camada de cima, no mesmo passe: espelho em seis fatias, luz " +
-                                    "varrendo o quadro e linhas de fita. Tudo em zero não custa nada.")
-                                StudioSlider("Espelho (caleidoscópio)", settings.rebornMirror, 0f..1f,
+                                Hint("Cada efeito numa camada só: o espelho e o VHS mexem só no fundo " +
+                                    "(o spectrum fica limpo) e a luz passa só sobre a logo e o nome.")
+                                StudioSlider("Espelho no fundo (caleidoscópio)", settings.rebornMirror, 0f..1f,
                                     if (settings.rebornMirror <= 0f) "Desligado"
                                     else percent(settings.rebornMirror)) {
                                     onSettingsChange(settings.copy(rebornMirror = it))
                                 }
-                                StudioSlider("Luz varrendo", settings.rebornSweep, 0f..1f,
+                                StudioSlider("Luz varrendo na logo e no nome", settings.rebornSweep, 0f..1f,
                                     if (settings.rebornSweep <= 0f) "Desligada"
                                     else percent(settings.rebornSweep)) {
                                     onSettingsChange(settings.copy(rebornSweep = it))
                                 }
-                                StudioSlider("Linhas de fita (VHS)", settings.rebornScan, 0f..1f,
+                                StudioSlider("VHS no fundo", settings.rebornScan, 0f..1f,
                                     if (settings.rebornScan <= 0f) "Desligadas"
                                     else percent(settings.rebornScan)) {
                                     onSettingsChange(settings.copy(rebornScan = it))

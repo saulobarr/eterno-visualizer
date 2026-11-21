@@ -118,6 +118,10 @@ data class VisualizerSettings(
     val logoPeriodSeconds: Float = 6f,
     val showTimecode: Boolean = true,
     val timerStyle: TimerStyle = TimerStyle.ELAPSED,
+    /** 0.9.22.0: effect on the timer under the spectrum (CLASSIC = approved look). */
+    val timerFx: TimerFx = TimerFx.CLASSIC,
+    /** 0.9.22.0: thin song-progress bar under the timer. */
+    val timerProgress: Boolean = false,
     /** Song title card (name + artist) with an animated entrance. */
     val songCardEnabled: Boolean = false,
     val songTitle: String = "",

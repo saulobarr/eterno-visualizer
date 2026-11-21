@@ -180,10 +180,6 @@ uniform float uGlitch;
 uniform float uEmbers;
 uniform vec3 uEmberColor;
 // Nova-style layer (opt-in): six-fold mirror, travelling light and tape lines.
-uniform float uMirror;
-uniform float uSweep;
-uniform float uScan;
-uniform vec3 uSweepColor;
 
 """ + COMMON + """
 void main() {
@@ -198,19 +194,6 @@ void main() {
         c *= 1.0 + uDistort * (0.12 * r2 - 0.04);
         c += vec2(streak * 0.0025, streak * 0.0018) * uDistort * (0.6 + 0.6 * uBeat);
         uv = clamp(c + 0.5, 0.001, 0.999);
-    }
-
-    // ---------- 1b. Mirror: six-fold kaleidoscope around the centre ----------
-    // Folds the angle into one wedge and rebuilds the position from it, then
-    // blends with the original frame so the slider can be gentle.
-    if (uMirror > 0.001) {
-        vec2 c = (uv - 0.5) * vec2(aspect, 1.0);
-        float r = length(c);
-        float a = atan(c.y, c.x);
-        float wedge = 1.0471976;                 // 2π / 6
-        float folded = abs(mod(a + wedge * 0.5, wedge) - wedge * 0.5);
-        vec2 k = vec2(cos(folded), sin(folded)) * r;
-        uv = mix(uv, clamp(k / vec2(aspect, 1.0) + 0.5, 0.001, 0.999), uMirror);
     }
 
     // ---------- 2. Glitch: sliced displacement plus RGB split ----------
@@ -256,24 +239,6 @@ void main() {
         // Fade in as they rise, so nothing appears at the bottom edge.
         float rise = smoothstep(-1.0, 0.6, screen.y);
         col += uEmberColor * ember * uEmbers * rise * (0.55 + 0.45 * uKick) * 1.4;
-    }
-
-    // ---------- 4. Light sweep: a narrow band crossing on media time ----------
-    if (uSweep > 0.001) {
-        float travel = fract(uMediaSec * 0.16) * 1.6 - 0.35;
-        float axis = uv.x * 0.78 + uv.y * 0.44;
-        float d = axis - travel;
-        float band = exp(-d * d * 110.0) + 0.30 * exp(-d * d * 7.0);
-        float edge = smoothstep(0.0, 0.15, d) * (1.0 - smoothstep(0.35, 0.70, d));
-        col += uSweepColor * band * uSweep * (0.30 + 0.45 * edge) * (0.55 + 0.45 * uKick);
-    }
-
-    // ---------- 5. Tape lines: soft scanlines rolling upwards ----------
-    if (uScan > 0.001) {
-        float roll = fract(uv.y + uMediaSec * 0.05);
-        float lines = 0.5 + 0.5 * sin(roll * 940.0);
-        col *= 1.0 - uScan * 0.34 * lines;
-        col *= 1.0 - uScan * 0.06 * (0.5 + 0.5 * sin(uv.y * 7.0 + uMediaSec * 2.3));
     }
 
     frag = vec4(col, 1.0);
@@ -524,6 +489,11 @@ uniform float uFloor;   // Rodada B: 1 = reflect the visual on the floor
 uniform vec3 uAccentColor; // Rodada C: fourth stop, mixed over the palette
 uniform float uAccent;     // 0 = approved palette untouched
 uniform float uHue;        // 0 = no hue drift
+// 0.9.22.0: layer effects (founder 21/11) — each one touches a single layer.
+uniform float uMirror;     // background-only kaleidoscope (the spectrum stays clean)
+uniform float uScan;       // VHS on the background only
+uniform float uSweep;      // light sweep over the logos/name only
+uniform vec3 uSweepColor;
 
 """ + COMMON + ATMOS_FN + """
 float hashFast(vec2 p) {
@@ -552,8 +522,31 @@ void main() {
     float drive = clamp(uIntensity, 0.0, 1.0);
 
     // ---------- Background + fog ----------
-    vec2 atm = uHasAtmos > 0.5 ? texture(uAtmos, vUv).rg
+    // VHS wobble and tracking band move only the background lookup.
+    vec2 bgUv = vUv;
+    float track = 0.0;
+    if (uScan > 0.001) {
+        float line = floor(vUv.y * uAspect.y * 0.5);
+        bgUv.x += (hashFast(vec2(line, floor(uMediaSec * 30.0))) - 0.5) * 0.004 * uScan;
+        float trackY = 1.0 - fract(uMediaSec * 0.11);
+        track = exp(-pow((vUv.y - trackY) * 38.0, 2.0));
+        bgUv.x += track * 0.014 * uScan * (hashFast(vec2(floor(vUv.y * 160.0), floor(uMediaSec * 24.0))) - 0.3);
+    }
+    vec2 atm = uHasAtmos > 0.5 ? texture(uAtmos, clamp(bgUv, 0.001, 0.999)).rg
                                : vec2(atmosBg(screen, aspect, t), atmosFog(screen, t));
+    // Background-only kaleidoscope, centred on the disc and turning slowly in media
+    // time: the scene behind becomes a mandala while the spectrum and logos stay clean.
+    if (uMirror > 0.001 && uHasAtmos > 0.5) {
+        vec2 centre = vec2(0.5) + vec2(uOffset.x, uOffset.y) * 0.5;
+        vec2 c = (bgUv - centre) * vec2(aspect, 1.0);
+        float kr = length(c);
+        float ka = atan(c.y, c.x) + uMediaSec * 0.06;
+        float wedge = 1.0471976;                       // 2π / 6
+        float folded = abs(mod(ka, wedge) - wedge * 0.5);
+        vec2 k = vec2(cos(folded), sin(folded)) * kr;
+        vec2 kuv = clamp(k / vec2(aspect, 1.0) + centre, 0.001, 0.999);
+        atm = mix(atm, texture(uAtmos, kuv).rg, uMirror);
+    }
     float g = atm.x * (0.75 + 0.35 * drive);
     g += uSmokeLevel * atm.y * (0.07 + 0.08 * drive + 0.08 * beat);
 
@@ -590,6 +583,15 @@ void main() {
         rain += lane * drop * step(0.74, rnd) * (0.50 - fi * 0.13);
     }
     g += uRainLevel * rain * (0.5 + 0.5 * drive);
+
+    // ---------- VHS on the background only (before the spectrum goes on top) ----------
+    if (uScan > 0.001) {
+        float roll = fract(vUv.y + uMediaSec * 0.05);
+        float lines = 0.5 + 0.5 * sin(roll * 940.0);
+        g *= 1.0 - uScan * 0.38 * lines;
+        g *= 1.0 - uScan * 0.08 * (0.5 + 0.5 * sin(vUv.y * 7.0 + uMediaSec * 2.3));
+        g += track * uScan * (0.10 + 0.12 * hashFast(vec2(floor(vUv.x * 220.0), floor(uMediaSec * 30.0))));
+    }
 
     // ---------- Silhouette, edge, two-level halo ----------
     vec4 maskAll = texture(uMask, vUv);
@@ -661,6 +663,14 @@ void main() {
     if (uHasLogoB < 0.5) { cur = aTex; prev = aTex; }
     vec4 logo = mix(cur, prev, reveal * (1.0 - step(0.999, trans)));
     g = mix(g, 0.85 + 0.35 * beat, logo.a * disc);
+    // Light sweep across the logo/name only: a narrow band with a soft halo.
+    float logoSweep = 0.0;
+    if (uSweep > 0.001) {
+        float travel = fract(uMediaSec * 0.22) * 1.7 - 0.35;
+        float axis = (p.x * 0.78 + p.y * 0.44) / (R * 2.3) + 0.5;
+        float d = axis - travel;
+        logoSweep = (exp(-d * d * 140.0) + 0.28 * exp(-d * d * 9.0)) * logo.a * disc * uSweep;
+    }
 
     // ---------- Rim ----------
     float rim = exp(-pow((r - R) / 0.0045, 2.0)) * so;
@@ -713,6 +723,8 @@ void main() {
     vec3 rimColor = mix(uColor0, vec3(1.0), 0.55);
     col = mix(col, rimColor, clamp(rim * (0.95 + 0.3 * beat), 0.0, 1.0));
     col += rimColor * rimGlow * (0.6 + 0.6 * beat);
+
+    col += uSweepColor * logoSweep * (0.85 + 0.55 * uKick);
 
     // ---------- Fine film grain (midtones only) ----------
     float grain = hashFast(floor(screen * uAspect.y * 0.9) + floor(t * 24.0)) - 0.5;

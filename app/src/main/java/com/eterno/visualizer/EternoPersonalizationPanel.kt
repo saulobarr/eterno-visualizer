@@ -494,6 +494,19 @@ internal fun EternoPersonalizationPanel(
                                         label = { Text(style.label, fontSize = 11.sp) })
                                 }
                             }
+                            // 0.9.22.0: effect on the timer (Clássico = the approved look).
+                            Text("Efeito do contador", color = PanelText, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                TimerFx.values().forEach { fx ->
+                                    com.eterno.visualizer.ui.components.EternoChip(fx.label, settings.timerFx == fx,
+                                        { onSettingsChange(settings.copy(timerFx = fx)) })
+                                }
+                            }
+                            Text(settings.timerFx.subtitle + ".", color = PanelSecondary, fontSize = 11.sp)
+                            CompactToggle("Barra de progresso da música", settings.timerProgress) {
+                                onSettingsChange(settings.copy(timerProgress = it))
+                            }
                         }
                     }
                     CompactToggle("Nome da música na tela", settings.songCardEnabled) { on ->

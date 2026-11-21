@@ -2,6 +2,16 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [Reborn · efeitos por camada e contador com efeitos] — 2026-11-21
+
+- Pedido do fundador depois do teste: **VHS só no fundo**, **luz varrendo só na logo e no nome**, **espelho refeito**. Os três saíram do passe `FX` (que trabalha sobre o quadro já composto, por isso pegavam o spectrum) e entraram no `COMPOSE`, onde as camadas ainda estão separadas.
+- **VHS** (`uScan`): tremida por linha e faixa de tracking deslocam só a coordenada da amostra do fundo; linhas e escurecimento aplicados ao termo do fundo antes da silhueta. O spectrum, o halo e a logo ficam limpos.
+- **Espelho** (`uMirror`): caleidoscópio de seis fatias da textura de atmosfera (fumaça, feixes, foto de fundo), centrado no disco (`uOffset`) e girando a 0,06 rad/s no tempo de mídia; mistura com o fundo original pela força do slider.
+- **Luz varrendo** (`uSweep`, `uSweepColor`): banda estreita com halo, pesada por `logo.a * disc`, somada em cor depois da grade.
+- O passe `FX` agora só roda com vidro, glitch ou brasas.
+- **Contador com efeito** (`timerFx`, `timerProgress`, padrão Clássico e sem barra): shader `TIMER_FX_FS` com o mesmo enquadramento do `TITLE_FS`; Neon, Glitch e Cinema mais barra de progresso. `TimerMotion` (puro) calcula tique do segundo, subida do Cinema, progresso e envelope do kick. Fallback para o contador clássico se o programa não ligar.
+- Versão 0.9.22.0 (117). Verificado: shaders 54/54 e 13/13 pares; 445 testes verdes (`TimerFxTest` novo; `FelineRebornTest` exige os três efeitos no COMPOSE e fora do FX). Visual do contador conferido numa réplica Python do shader. **Não verificado no aparelho**: caleidoscópio e VHS no fundo, efeitos do contador.
+
 ## [Reborn · camada de efeitos estilo Nova (espelho, luz varrendo, linhas de fita)] — 2026-11-21
 
 - Pedido do fundador: aproveitar efeitos do **Nova Editor** (NovaVision, editor estilo After Effects no celular). Escolhidos três do vocabulário dele que fazem sentido num visualizer e cabem no passe que já existe — **sem passe novo**, sem alvo novo, sem custo quando desligados (`rebornMirror`, `rebornSweep`, `rebornScan` em zero = o passe FX nem roda).

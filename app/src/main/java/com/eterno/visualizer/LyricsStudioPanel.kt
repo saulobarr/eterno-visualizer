@@ -69,6 +69,8 @@ internal fun LyricsStudioPanel(
     onTryStart: () -> Unit = {},
     onTryApply: () -> Unit = {},
     onTryDiscard: () -> Unit = {},
+    /** L2.3: the song's file name (export title and the per-song lyrics cache). */
+    songName: String = "",
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val track = settings.lyrics
@@ -117,7 +119,7 @@ internal fun LyricsStudioPanel(
         }
         TryBar(trying, canTry, LyricsTab.values()[tab] != LyricsTab.TEXT, onTryStart, onTryApply, onTryDiscard)
         when (LyricsTab.values()[tab]) {
-            LyricsTab.TEXT -> TextTab(track, timeMs, songMs, beatGridUs, onSeekTo, advanced, ::set)
+            LyricsTab.TEXT -> TextTab(track, timeMs, songMs, beatGridUs, onSeekTo, advanced, ::set, songName)
             LyricsTab.STYLE -> StyleTab(track, advanced, ::set,
                 KeyCtx(settings, timeMs, onSettingsChange))
             LyricsTab.MOTION -> MotionTab(track, advanced, ::set)
@@ -178,7 +180,7 @@ private fun TryBar(trying: Boolean, canTry: Boolean, show: Boolean,
 
 @Composable
 private fun TextTab(track: LyricsTrack, timeMs: Long, songMs: Long, beatGridUs: () -> LongArray,
-                    onSeekTo: (Long) -> Unit, advanced: Boolean, set: (LyricsTrack) -> Unit) {
+                    onSeekTo: (Long) -> Unit, advanced: Boolean, set: (LyricsTrack) -> Unit, songName: String = "") {
     val context = LocalContext.current
     // Item 515: what was synced here can leave the app as LRC or SRT.
     var saving by remember { mutableStateOf<LyricFormat?>(null) }
@@ -191,6 +193,18 @@ private fun TextTab(track: LyricsTrack, timeMs: Long, songMs: Long, beatGridUs: 
         saving = null
     }
     var pasting by remember { mutableStateOf(false) }
+    // L2.3: per-song cache (keep the synced lines; offer them to a new project with this song).
+    val songKey = remember(songName, songMs) { LyricsSongCache.key(songName, songMs) }
+    val cached by produceState(emptyList<LyricLine>(), songKey, track.lines.isEmpty()) {
+        value = if (songKey == null || track.lines.isNotEmpty()) emptyList()
+            else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { LyricsSongCache.load(context.filesDir, songKey) }
+    }
+    LaunchedEffect(songKey, track.lines) {
+        if (songKey != null && track.timedCount > 0) {
+            kotlinx.coroutines.delay(1500)
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { LyricsSongCache.save(context.filesDir, songKey, track.lines) }
+        }
+    }
     var lastMarked by remember { mutableIntStateOf(-1) }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) runCatching {
@@ -206,6 +220,19 @@ private fun TextTab(track: LyricsTrack, timeMs: Long, songMs: Long, beatGridUs: 
         pasting = false
     }
     if (track.lines.isEmpty()) {
+        if (cached.isNotEmpty()) {
+            Surface(shape = RoundedCornerShape(16.dp), color = EternoColors.Selected, border = BorderStroke(1.dp, LGlow)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Esta música já tem letra sincronizada", color = LText, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text("${cached.count { it.timed }} linhas no tempo, de outro projeto com a mesma música. Só a letra e os tempos vêm junto; o visual continua o deste projeto.",
+                        color = LMuted, fontSize = 12.sp, lineHeight = 16.sp)
+                    Button(onClick = { set(track.copy(enabled = true, lines = cached)) }, modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = LAccent, contentColor = EternoColors.OnAccent)) {
+                        Text("Usar esta letra", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
         Group("01", "Sua letra", "Cole o texto ou importe .lrc, .srt ou .txt", true) {
             Text("Uma frase por linha. Com LRC/SRT a letra já entra sincronizada. Use *palavra* para dar ênfase.",
                 color = LMuted, fontSize = 12.sp)
@@ -265,7 +292,7 @@ private fun TextTab(track: LyricsTrack, timeMs: Long, songMs: Long, beatGridUs: 
     }
     if (track.timedCount > 0) {
         Group("05", "Levar a letra para fora", "${track.timedCount} linhas no tempo", advanced) {
-            Text("Salva só as linhas sincronizadas. O .lrc leva também as palavras marcadas; o .srt serve de legenda.",
+            Text("Salva só as linhas sincronizadas. O .lrc leva também as palavras marcadas; o .srt serve de legenda; o .ass é a legenda com o estilo do texto (cor, contorno, posição e karaokê).",
                 color = LMuted, fontSize = 12.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 LyricFormat.values().forEach { format ->

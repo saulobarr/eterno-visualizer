@@ -10,6 +10,8 @@ package com.eterno.visualizer
 enum class LyricFormat(val label: String, val extension: String) {
     LRC("LRC (letra sincronizada)", "lrc"),
     SRT("SRT (legenda)", "srt"),
+    /** L2.3: subtitle with the main text style and \k karaoke (see [LyricsExport.ass]). */
+    ASS("ASS (legenda com estilo)", "ass"),
 }
 
 object LyricsWriter {
@@ -20,6 +22,7 @@ object LyricsWriter {
     fun write(track: LyricsTrack, format: LyricFormat): String = when (format) {
         LyricFormat.LRC -> toLrc(track)
         LyricFormat.SRT -> toSrt(track)
+        LyricFormat.ASS -> LyricsExport.ass(track)
     }
 
     /**

@@ -13,8 +13,8 @@ android {
         applicationId = "com.eterno.visualizer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 113
-        versionName = "0.9.18.0-lyrics-try"
+        versionCode = 114
+        versionName = "0.9.19.0-lyrics-ass-cache"
     }
 
     // A stable signature must be injected by GitHub Actions Secrets.

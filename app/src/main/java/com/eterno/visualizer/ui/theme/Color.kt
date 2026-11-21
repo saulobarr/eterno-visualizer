@@ -4,36 +4,38 @@ import androidx.compose.ui.graphics.Color
 
 /**
  * Item 541 — Eterno Design System, colour tokens.
- * Redesign "Nocturne / Iris" (art direction approved by the founder, 15/11):
- * graphite and dark petrol surfaces, violet reserved for the ∞ brand and the
- * primary action, cyan only for audio/beat data. Gold is retired as the UI
- * colour. Template colours belong to the visuals, never to the chrome.
- * Restyling the app = changing values here (docs/DESIGN_SYSTEM.md).
+ * Design 1 (founder 21/11, "parece genérico"): **Estúdio noturno**. Warm graphite
+ * surfaces (a trace of amber in the black instead of cold blue-grey), one signal
+ * colour — sodium amber — for the ∞, selection and the main action, cyan kept only
+ * for audio/beat data. No gradients, glows or gradient text in the chrome: colour and
+ * light belong to the video. OKLCH values in docs/DESIGN_SYSTEM.md (all text pairs
+ * pass WCAG AA). Restyling the app = changing values here.
  */
 object EternoColors {
-    // Surfaces, darkest to lightest
-    val Background = Color(0xFF090C13)
-    val Surface = Color(0xFF111722)
-    val Card = Color(0xFF151C28)
-    val Elevated = Color(0xFF1B2431)
-    val Selected = Color(0xFF241F3D)
-    val SuccessSurface = Color(0xFF10302C)
-    val Overlay = Color(0xC30E1220)
-    val Scrim = Color(0xCC070910)
+    // Surfaces, darkest to lightest (warm graphite, OKLCH hue 60)
+    val Background = Color(0xFF100B07)   // neutral-950
+    val Surface = Color(0xFF1A1511)      // neutral-900
+    val Card = Color(0xFF221D18)         // neutral-850
+    val Elevated = Color(0xFF2D2823)     // neutral-800
+    val Selected = Color(0xFF2B1E12)     // amber-tinted surface for the chosen item
+    val SuccessSurface = Color(0xFF14261D)
+    val Overlay = Color(0xD9100B07)
+    val Scrim = Color(0xCC0A0704)
     // Lines
-    val Divider = Color(0xFF262F3D)
-    val Border = Color(0xFF303949)
-    val Track = Color(0xFF303949)
+    val Divider = Color(0xFF2D2823)
+    val Border = Color(0xFF423C37)       // neutral-700
+    val Track = Color(0xFF423C37)
     // Brand and content
-    val Accent = Color(0xFFAC94FF)       // ∞, selection, primary action
-    val AccentSoft = Color(0xFFD2C7FF)   // focus, logo glow
-    val OnAccent = Color(0xFF110D22)
-    val Text = Color(0xFFF1F4FA)
-    val Muted = Color(0xFF9BA8B8)
+    val Accent = Color(0xFFF8910E)       // amber-500: ∞, selection, main action
+    val AccentSoft = Color(0xFFFFBA70)   // amber-300: selected text, focus
+    val AccentPressed = Color(0xFFE07B00) // amber-600
+    val OnAccent = Color(0xFF100B07)
+    val Text = Color(0xFFF9F4F0)         // neutral-50 (off-white)
+    val Muted = Color(0xFF96918D)        // neutral-400
     // Status
-    val Success = Color(0xFF7FDDB8)
-    val Live = Color(0xFF70E7EC)         // audio, beat, live
-    val Warning = Color(0xFFFFC978)
+    val Success = Color(0xFF68D7A1)
+    val Live = Color(0xFF58E5ED)         // audio, beat, live — never decoration
+    val Warning = Color(0xFFEACC56)      // close to amber: always icon + text
     val Caution = Color(0xFFFFC59C)
-    val Error = Color(0xFFF4A89F)
+    val Error = Color(0xFFF2716A)
 }

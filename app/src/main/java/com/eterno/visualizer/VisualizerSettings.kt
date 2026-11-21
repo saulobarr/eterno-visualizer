@@ -59,6 +59,10 @@ data class VisualizerSettings(
     val beatSyncStrictness: Float = .70f,
     val centerText: String = "ETERNO",
     val centerTextEnabled: Boolean = true,
+    // Identity is split: the logo image and the name/text can be turned off
+    // separately. With both on they alternate in the same slot.
+    val centerLogoEnabled: Boolean = true,
+    val centerNameTextEnabled: Boolean = true,
     // Optional image stays as a persisted document URI: no hidden asset copies.
     val centerLogoUri: String = "",
     val profileNameImageUri: String = "",
@@ -68,6 +72,36 @@ data class VisualizerSettings(
     val backgroundMirrored: Boolean = false,
     // P0 (0.9.9.1): Feline ears motion. Classic stays the default until approved on the Redmi.
     val felineEarStyle: FelineEarStyle = FelineEarStyle.CLASSIC,
+    // Feline Reborn · Rodada A: same 64 bands, three readings of them.
+    val rebornShape: RebornShape = RebornShape.BARS,
+    // Held peak line above the bars (uses the 131 ms history row).
+    val rebornPeakHold: Boolean = true,
+    // Spectrum collapses into the disc on an analyzed drop (MusicEventBus).
+    val rebornDropCollapse: Boolean = true,
+    // Feline Reborn · Rodada B: background, floor reflection and slow dolly.
+    val rebornBackground: RebornBackground = RebornBackground.ATMOS,
+    val rebornFloorReflection: Boolean = false,
+    /** 0 = still camera, 1 = widest dolly. */
+    val rebornDolly: Float = 0f,
+    // Feline Reborn · Rodada D: effects over the composed frame (0 = off).
+    val rebornDistortion: Float = 0f,
+    val rebornGlitch: Float = 0f,
+    val rebornEmbers: Float = 0f,
+    // Nova-style layer (same FX pass): six-fold mirror, light sweep and tape lines.
+    val rebornMirror: Float = 0f,
+    val rebornSweep: Float = 0f,
+    val rebornScan: Float = 0f,
+    // Feline Reborn · Rodada C: living palette — a fourth stop on the peaks and
+    // a slow hue drift. Both at zero leave the approved palette untouched.
+    val rebornAccent: RebornAccent = RebornAccent.MAGENTA,
+    val rebornAccentMix: Float = 0f,
+    val rebornHueDrift: Float = 0f,
+    // Rodada C: automatic shot list for long takes (cuts in media time).
+    val rebornSequence: Boolean = false,
+    val rebornSequenceSeconds: Float = 8f,
+    // Rodada C: when a track is imported into a project, its analysis chooses
+    // the template. Off by default: nothing changes until the creator asks.
+    val autoPresetOnImport: Boolean = false,
     // Complete imported v10 scene, retained for future per-element rendering.
     // App-private path; never load from arbitrary external file paths.
     val referenceScenePath: String = "",
@@ -115,9 +149,34 @@ enum class CameraShakePreset(val label: String, val subtitle: String,
     OFF("Desligado", "Câmera parada; só os bars reagem", 0f, 0f, 0f, 0f)
 }
 
+/** Feline Reborn · Rodada A: how the 64 mirrored bands are drawn. */
+enum class RebornShape(val label: String, val subtitle: String) {
+    BARS("Barras", "As 64 bandas espelhadas do Reborn"),
+    WAVE("Onda", "Contorno contínuo, sem degraus entre bandas"),
+    DOTS("Pontos", "Nós de energia no topo de cada banda")
+}
+
+/** Feline Reborn · Rodada C: the extra color stop mixed over the palette. */
+enum class RebornAccent(val label: String, val subtitle: String, val color: Color) {
+    MAGENTA("Magenta", "Rosa quente nos picos", Color(0xFFFF3FA4)),
+    GOLD("Ouro", "Âmbar nos picos", Color(0xFFFFC24B)),
+    CYAN("Ciano", "Azul-gelo nos picos", Color(0xFF4BE8FF)),
+    BLOOD("Sangue", "Vermelho profundo no grave", Color(0xFFFF3344)),
+    SILVER("Prata", "Branco frio, quase neutro", Color(0xFFE8F1FF))
+}
+
+/** Feline Reborn · Rodada B: what lives behind the spectrum. */
+enum class RebornBackground(val label: String, val subtitle: String) {
+    ATMOS("Atmosfera", "Fumaça e feixes do Feline"),
+    GRID("Grade", "Piso em perspectiva e túnel de anéis"),
+    STARS("Estrelas", "Campo de estrelas em paralaxe")
+}
+
 enum class StudioScene {
     CLASSIC, CHROME_PULSE, FLAME_REACTOR, TIDAL_FLOW, AURORA_DREAM, PRISM_ORB, AURA, CRIMSON, REFERENCE,
     FELINE, PHONK_PULSE,
+    /** Feline Reborn (item 636): the Feline pipeline with a dense radial spectrum. */
+    FELINE_REBORN,
     /** Lyrics Studio project: background + animated text only (no spectrum). */
     LYRICS
 }
@@ -157,6 +216,7 @@ enum class RenderQuality(val label: String) {
 enum class StudioPreset(val label: String, val subtitle: String) {
     PHONK_PULSE("Phonk Pulse", "Espectro líquido, halo de luz e impacto de edit no beat"),
     FELINE("Feline · Avee Style", "Orelhas reativas, chuva, fumaça e dois logos alternando"),
+    FELINE_REBORN("Feline Reborn", "Espectro radial espelhado, orelhas, raios, ondas de choque e granulado"),
     NIGHTDRIVE("Nightdrive", "Neon limpo e espacial"),
     IMPACT("Impact", "Graves fortes e movimento"),
     SILK("Silk", "Ondas suaves e elegantes"),
@@ -178,14 +238,14 @@ enum class StudioPreset(val label: String, val subtitle: String) {
     fun curatedFor(current: VisualizerSettings): VisualizerSettings {
         val fresh = apply()
         val clean = CompositionProject()
-        val keepsIdentity = this == FELINE || this == PHONK_PULSE
+        val keepsIdentity = this == FELINE || this == PHONK_PULSE || this == FELINE_REBORN
         fun noTitle(project: CompositionProject) = project.withLayer(
             project.layer(LayerId.TITLE).copy(visible = false))
         fun subduedSpectrum(project: CompositionProject, opacity: Float) = project.withLayer(
             project.layer(LayerId.SPECTRUM).copy(opacity = opacity,
                 audioRoute = AudioRoute.KICK, reactivity = .55f))
         val composition = when (this) {
-            FELINE, PHONK_PULSE -> clean // The shaders own spectrum, rain, fog and identity.
+            FELINE, PHONK_PULSE, FELINE_REBORN -> clean // The shaders own spectrum, rain, fog and identity.
             NIGHTDRIVE, IMPACT, SILK -> clean // preserve the familiar original looks
             MINIMAL -> noTitle(clean).withLayer(clean.layer(LayerId.PARTICLES).copy(visible = false))
             CHROME_PULSE -> noTitle(clean).withLayer(clean.layer(LayerId.PARTICLES).copy(opacity = .45f))
@@ -216,7 +276,12 @@ enum class StudioPreset(val label: String, val subtitle: String) {
             templateTransition = fresh.templateTransition,
             composition = composition,
             exportSize = current.exportSize,
-            exportFps = current.exportFps
+            exportFps = current.exportFps,
+            // The auto-preset switch and the Reborn sequence belong to the
+            // creator, not to the template: applying a template keeps them.
+            autoPresetOnImport = current.autoPresetOnImport,
+            rebornSequence = current.rebornSequence,
+            rebornSequenceSeconds = current.rebornSequenceSeconds
         )
     }
 
@@ -234,6 +299,22 @@ enum class StudioPreset(val label: String, val subtitle: String) {
             shakeStrength = .45f, shakeMode = ShakeMode.IMPACT,
             zoomStrength = .10f, chromaticStrength = .05f,
             vignetteStrength = .20f, particlesEnabled = true,
+            showPerformanceHud = false, centerText = "SAULO SONGS",
+            centerTextEnabled = true, logoPeriodSeconds = 4f, showTimecode = true
+        )
+        FELINE_REBORN -> FELINE.apply().copy(
+            scene = StudioScene.FELINE_REBORN,
+            colorMode = StudioColorMode.GRADIENT,
+            customColorTop = "#DFF6FF", customColorMiddle = "#8B7BFF",
+            customColorBottom = "#2A0B3D",
+            radius = .38f, glowStrength = .70f, bassStrength = .84f,
+            thickness = .52f, barCount = 96,
+            beatSyncImpact = 1.45f, spectrumPunch = 1.10f,
+            shakeStrength = .55f, shakeMode = ShakeMode.IMPACT,
+            cameraPreset = CameraShakePreset.PHONK,
+            zoomStrength = .16f, chromaticStrength = .10f, trailStrength = .28f,
+            vignetteStrength = .30f, particlesEnabled = true, particleCount = 46,
+            felineEarStyle = FelineEarStyle.CLASSIC,
             showPerformanceHud = false, centerText = "SAULO SONGS",
             centerTextEnabled = true, logoPeriodSeconds = 4f, showTimecode = true
         )

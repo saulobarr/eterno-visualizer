@@ -63,6 +63,12 @@ internal fun LyricsStudioPanel(
     onAdvancedChange: (Boolean) -> Unit,
     canUndo: Boolean, canRedo: Boolean, onUndo: () -> Unit, onRedo: () -> Unit,
     onSettingsChange: (VisualizerSettings) -> Unit,
+    // L2.2 "Experimentar": edits go to a temporary copy while the preview repeats a phrase.
+    trying: Boolean = false,
+    canTry: Boolean = false,
+    onTryStart: () -> Unit = {},
+    onTryApply: () -> Unit = {},
+    onTryDiscard: () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val track = settings.lyrics
@@ -109,6 +115,7 @@ internal fun LyricsStudioPanel(
                 }
             }
         }
+        TryBar(trying, canTry, LyricsTab.values()[tab] != LyricsTab.TEXT, onTryStart, onTryApply, onTryDiscard)
         when (LyricsTab.values()[tab]) {
             LyricsTab.TEXT -> TextTab(track, timeMs, songMs, beatGridUs, onSeekTo, advanced, ::set)
             LyricsTab.STYLE -> StyleTab(track, advanced, ::set,
@@ -119,6 +126,51 @@ internal fun LyricsStudioPanel(
             LyricsTab.BACKGROUND -> BackgroundTab(track, advanced, ::set, KeyCtx(settings, timeMs, onSettingsChange))
         }
         Spacer(Modifier.height(12.dp))
+    }
+}
+
+/**
+ * L2.2: "Experimentar" bar. Off: one button to start trying (hidden on the Letra tab,
+ * where timing edits are not a matter of taste). On: a glowing bar with Descartar/Aplicar.
+ */
+@Composable
+private fun TryBar(trying: Boolean, canTry: Boolean, show: Boolean,
+                   onStart: () -> Unit, onApply: () -> Unit, onDiscard: () -> Unit) {
+    val haptics = com.eterno.visualizer.ui.theme.rememberEternoHaptics()
+    if (trying) {
+        Surface(shape = RoundedCornerShape(16.dp), color = EternoColors.Selected, border = BorderStroke(1.dp, LGlow)) {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    com.eterno.visualizer.ui.components.LiveBars(active = true)
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Experimentando", color = LText, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text("A frase repete na prévia. Mude o que quiser: nada é salvo até Aplicar.",
+                            color = LMuted, fontSize = 11.sp, lineHeight = 15.sp)
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { haptics.tick(); onDiscard() }, modifier = Modifier.weight(1f),
+                        border = BorderStroke(1.dp, LEdge)) { Text("Descartar", color = LText) }
+                    Button(onClick = { haptics.confirm(); onApply() }, modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = LAccent, contentColor = EternoColors.OnAccent)) {
+                        Text("Aplicar", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    } else if (show) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(EternoColors.Surface)
+            .border(1.dp, LEdge, RoundedCornerShape(14.dp)).clickable(enabled = canTry) { haptics.tick(); onStart() }
+            .padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(EternoIcons.Play, null, tint = if (canTry) LAccent else LMuted, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Experimentar sem aplicar", color = if (canTry) LText else LMuted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(if (canTry) "Teste estilos e efeitos com a frase repetindo; aplique só se gostar."
+                    else "Sincronize pelo menos uma linha para experimentar.", color = LMuted, fontSize = 11.sp)
+            }
+        }
     }
 }
 

@@ -69,9 +69,12 @@ internal fun EternoGpuPreview(
     settings: VisualizerSettings,
     beatSync: BeatSyncBridge,
     modifier: Modifier = Modifier,
-    suspendPreview: Boolean = false
+    suspendPreview: Boolean = false,
+    /** L2.2: repeat this media-time window (ms) instead of following playback; null = normal. */
+    loopMs: LongRange? = null,
 ) {
     val context = LocalContext.current
+    val currentLoop by rememberUpdatedState(loopMs)
     val renderer = remember(levelsFlow, beatSync, context) {
         EternoGpuRenderer(levelsFlow, beatSync, context.applicationContext).also { it.thumbnailsEnabled = true }
     }
@@ -91,8 +94,13 @@ internal fun EternoGpuPreview(
         }
         view.onResume()
         var lastRequest = 0L
+        var loopStartNs = 0L
+        var loopKey: LongRange? = null
         while (coroutineContext.isActive) {
             withFrameNanos { now ->
+                val loop = currentLoop
+                if (loop != loopKey) { loopKey = loop; loopStartNs = now }
+                renderer.fixedMediaTimeUs = loop?.let { LyricsTrial.timeAt(it, (now - loopStartNs) / 1_000_000L) * 1000L }
                 // Lyrics projects always run at 60 fps (text motion stutters at 30; the scene is light).
                 val fps = if (currentSettings.quality == RenderQuality.HIGH || currentSettings.scene == StudioScene.LYRICS) 60 else 30
                 val interval = 1_000_000_000L / fps
@@ -105,7 +113,7 @@ internal fun EternoGpuPreview(
         }
     }
     DisposableEffect(view) {
-        onDispose { view.onPause() }
+        onDispose { renderer.fixedMediaTimeUs = null; view.onPause() }
     }
     Box(modifier) {
         AndroidView(factory = { view }, modifier = Modifier.fillMaxSize())
@@ -452,7 +460,10 @@ internal class EternoGpuRenderer(
             }
             AuraFeatureSampler.sample(spectrumFrame, auraAudio)
         }
-        mediaTimeMs = if (offlineReady) beatFrame.mediaTimeUs / 1000L else (engine.time * 1000f).toLong()
+        // A host-requested time (export, L2.2 loop) wins over the free-running clock
+        // even when there is no beat analysis (a Lyrics project without one).
+        mediaTimeMs = if (offlineReady) beatFrame.mediaTimeUs / 1000L
+            else requestedUs?.let { it / 1000L } ?: (engine.time * 1000f).toLong()
         // Etapa 1: animated parameters at this frame's media time (same in preview and export).
         s = s.atTime(mediaTimeMs)
         // Lyrics Studio projects are their own world: background + text, nothing of the spectrum.
@@ -461,7 +472,8 @@ internal class EternoGpuRenderer(
             previewTargetFps = 60
             lyricsRenderer.draw(s.lyrics, mediaTimeMs, width, height) { threshold -> beatSync.lyricClock(threshold) }
             updateStats(started, System.nanoTime(), false)
-            if (thumbnailsEnabled) ProjectThumbnails.captureIfRequested(width, height)
+            // Never capture a thumbnail of a style that is only being tried (L2.2).
+            if (thumbnailsEnabled && requestedUs == null) ProjectThumbnails.captureIfRequested(width, height)
             return
         }
         val liteKey = "${s.scene}:${s.quality}"

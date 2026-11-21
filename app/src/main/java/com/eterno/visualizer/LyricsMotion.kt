@@ -156,9 +156,13 @@ object LyricsTools {
         val mid = l.text.length / 2
         val cut = l.text.indices.filter { l.text[it] == ' ' }.minByOrNull { abs(it - mid) } ?: mid
         val a = l.text.substring(0, cut).trim(); val b = l.text.substring(cut).trim()
-        if (!l.timed) return@flatMap listOf(l.copy(text = a), l.copy(text = b))
+        // Per-word looks follow their words (word numbers restart in the second half).
+        val n = a.split(' ').count { it.isNotEmpty() }
+        val lookA = l.looks?.filterKeys { it < n }?.takeIf { it.isNotEmpty() }
+        val lookB = l.looks?.filterKeys { it >= n }?.mapKeys { it.key - n }?.takeIf { it.isNotEmpty() }
+        if (!l.timed) return@flatMap listOf(l.copy(text = a, looks = lookA), l.copy(text = b, looks = lookB))
         val at = l.startMs + (l.endMs - l.startMs) * a.length / (a.length + b.length).coerceAtLeast(1)
-        listOf(l.copy(endMs = at, text = a), l.copy(startMs = at, text = b))
+        listOf(l.copy(endMs = at, text = a, looks = lookA), l.copy(startMs = at, text = b, looks = lookB))
     }
 
     /** Shift every timed line by [deltaMs] (global sync fix). */

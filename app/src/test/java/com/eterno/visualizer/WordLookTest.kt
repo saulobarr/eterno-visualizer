@@ -59,6 +59,18 @@ class WordLookTest {
         assertEquals(mapOf(1 to WordLook(size = 1.5f)), s[1].looks)
     }
 
+    @Test fun splitLongKeepsEachWordsLook() {
+        val l = listOf(LyricLine(0, 4_000, "every single night I hear the sound again",
+            looks = mapOf(1 to WordLook(red), 6 to WordLook(size = 1.5f))))
+        val out = LyricsTools.splitLong(l, maxChars = 20)
+        assertEquals(2, out.size)
+        val n = out[0].wordCount
+        assertEquals(WordLook(red), out[0].looks!![1])
+        // "the" (word 6 overall) is word 6 - n of the second half.
+        assertEquals(WordLook(size = 1.5f), out[1].looks!![6 - n])
+        assertEquals(1, out[1].looks!!.size)
+    }
+
     @Test fun wordUnderTheCursor() {
         val l = LyricLine(0, 3_000, "a b c", words = listOf(0L, 1_000L, 2_000L))
         assertEquals(0, LyricsTimeline.wordAt(l, 500))

@@ -40,7 +40,12 @@ internal fun LyricsLineEditor(
     }
     OutlinedTextField(
         value = line.text,
-        onValueChange = { update(line.copy(text = it.take(LyricsTrack.MAX_CHARS))) },
+        onValueChange = { typed ->
+            val edited = line.copy(text = typed.take(LyricsTrack.MAX_CHARS))
+            // Per-word looks are kept by word number: when words are added or removed
+            // they would land on a neighbour, so they are dropped (like word times).
+            update(if (edited.wordCount != line.wordCount) edited.copy(looks = null) else edited)
+        },
         label = { Text("Frase ${index + 1}") },
         modifier = Modifier.fillMaxWidth()
     )

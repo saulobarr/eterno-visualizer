@@ -167,11 +167,31 @@ internal object VisualizerProjectStore {
             put("beatSyncStrictness", s.beatSyncStrictness.toDouble())
             put("centerText", s.centerText)
             put("centerTextEnabled", s.centerTextEnabled)
+            put("centerLogoEnabled", s.centerLogoEnabled)
+            put("centerNameTextEnabled", s.centerNameTextEnabled)
             put("centerLogoUri", s.centerLogoUri)
             put("profileNameImageUri", s.profileNameImageUri)
             put("backgroundImageUri", s.backgroundImageUri)
             put("backgroundMirrored", s.backgroundMirrored)
             put("felineEarStyle", s.felineEarStyle.name)
+            put("rebornShape", s.rebornShape.name)
+            put("rebornPeakHold", s.rebornPeakHold)
+            put("rebornDropCollapse", s.rebornDropCollapse)
+            put("rebornBackground", s.rebornBackground.name)
+            put("rebornFloorReflection", s.rebornFloorReflection)
+            put("rebornDolly", s.rebornDolly.toDouble())
+            put("rebornDistortion", s.rebornDistortion.toDouble())
+            put("rebornGlitch", s.rebornGlitch.toDouble())
+            put("rebornEmbers", s.rebornEmbers.toDouble())
+            put("rebornMirror", s.rebornMirror.toDouble())
+            put("rebornSweep", s.rebornSweep.toDouble())
+            put("rebornScan", s.rebornScan.toDouble())
+            put("rebornAccent", s.rebornAccent.name)
+            put("rebornAccentMix", s.rebornAccentMix.toDouble())
+            put("rebornHueDrift", s.rebornHueDrift.toDouble())
+            put("rebornSequence", s.rebornSequence)
+            put("rebornSequenceSeconds", s.rebornSequenceSeconds.toDouble())
+            put("autoPresetOnImport", s.autoPresetOnImport)
             put("referenceScenePath", s.referenceScenePath)
             put("referenceSceneEditsPath", s.referenceSceneEditsPath)
             put("nativeVizPreviewEnabled", s.nativeVizPreviewEnabled)
@@ -315,6 +335,8 @@ internal object VisualizerProjectStore {
                 beatSyncStrictness = number("beatSyncStrictness", d.beatSyncStrictness).coerceIn(0f, 1f),
                 centerText = json.optString("centerText", d.centerText).take(24),
                 centerTextEnabled = json.optBoolean("centerTextEnabled", d.centerTextEnabled),
+                centerLogoEnabled = json.optBoolean("centerLogoEnabled", d.centerLogoEnabled),
+                centerNameTextEnabled = json.optBoolean("centerNameTextEnabled", d.centerNameTextEnabled),
                 centerLogoUri = json.optString("centerLogoUri", "").take(1024)
                     .takeIf { it.isEmpty() || it.startsWith("content://") ||
                         it.startsWith("file://") } ?: "",
@@ -326,6 +348,28 @@ internal object VisualizerProjectStore {
                 backgroundMirrored = json.optBoolean("backgroundMirrored", false),
                 felineEarStyle = enumOr(json.optString("felineEarStyle", FelineEarStyle.CLASSIC.name),
                     FelineEarStyle.values(), FelineEarStyle.CLASSIC),
+                rebornShape = enumOr(json.optString("rebornShape", d.rebornShape.name),
+                    RebornShape.values(), d.rebornShape),
+                rebornPeakHold = json.optBoolean("rebornPeakHold", d.rebornPeakHold),
+                rebornDropCollapse = json.optBoolean("rebornDropCollapse", d.rebornDropCollapse),
+                rebornBackground = enumOr(json.optString("rebornBackground", d.rebornBackground.name),
+                    RebornBackground.values(), d.rebornBackground),
+                rebornFloorReflection = json.optBoolean("rebornFloorReflection", d.rebornFloorReflection),
+                rebornDolly = number("rebornDolly", d.rebornDolly).coerceIn(0f, 1f),
+                rebornDistortion = number("rebornDistortion", d.rebornDistortion).coerceIn(0f, 1f),
+                rebornGlitch = number("rebornGlitch", d.rebornGlitch).coerceIn(0f, 1f),
+                rebornEmbers = number("rebornEmbers", d.rebornEmbers).coerceIn(0f, 1f),
+                rebornMirror = number("rebornMirror", d.rebornMirror).coerceIn(0f, 1f),
+                rebornSweep = number("rebornSweep", d.rebornSweep).coerceIn(0f, 1f),
+                rebornScan = number("rebornScan", d.rebornScan).coerceIn(0f, 1f),
+                rebornAccent = enumOr(json.optString("rebornAccent", d.rebornAccent.name),
+                    RebornAccent.values(), d.rebornAccent),
+                rebornAccentMix = number("rebornAccentMix", d.rebornAccentMix).coerceIn(0f, 1f),
+                rebornHueDrift = number("rebornHueDrift", d.rebornHueDrift).coerceIn(0f, 1f),
+                rebornSequence = json.optBoolean("rebornSequence", d.rebornSequence),
+                rebornSequenceSeconds = number("rebornSequenceSeconds", d.rebornSequenceSeconds)
+                    .coerceIn(RebornSequence.MIN_SECONDS, RebornSequence.MAX_SECONDS),
+                autoPresetOnImport = json.optBoolean("autoPresetOnImport", d.autoPresetOnImport),
                 referenceScenePath = json.optString("referenceScenePath", "").take(1024)
                     .takeIf { it.isEmpty() ||
                         it.contains("/avee_scene_archives/") && it.endsWith("/scene.json") }

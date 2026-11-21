@@ -204,7 +204,7 @@ Legenda: ✅ feito e testado · 🟡 parcial · ⏳ não iniciado · 🧊 congel
 | Templates (71–82) | 🟡 | Feline, Phonk Pulse e Aura. 🧊 templates estéticos novos (636–646). |
 | Editor profissional (83–98, 271–300) | 🟡 | Existem keyframes, timeline com kicks, Simples/Avançado e desfazer/refazer. Faltam camadas, timeline de blocos e editor de curvas. |
 | Interface (99–108, 401–425, 541–575) | ✅/🟡 | Redesign Nocturne/Iris completo; Lyrics com identidade própria. Faltam ícone/splash (564), tema OLED (547), acessibilidade (563) e onboarding. |
-| Lyrics Studio (301–325, 501–515) | ✅/🟡 | Ver 0.2. Faltam alinhamento automático/transcrição (502–506), timeline de blocos (301/513), sílabas (303), exportar LRC/SRT/ASS (515), cache por música e texto em arco ou caminho (318). |
+| Lyrics Studio (301–325, 501–515) | ✅/🟡 | Ver 0.2. Faltam alinhamento automático/transcrição (502–506), timeline de blocos (301/513), sílabas (303), exportar LRC/SRT (515, feito em 0.9.16.0; falta ASS), cache por música e texto em arco ou caminho (318). |
 | Exportação (117–129, 376–400, 576–590) | 🟡 | MP4 determinístico, presets e estimativa de tamanho. Faltam fila, prévia curta, perfis por plataforma e verificação de integridade. |
 | Desempenho e arquitetura (130–140) | 🟡 | HUD de quadro, custo por passe e modo leve. Faltam testes de imagem "golden" e matriz de aparelhos. |
 | `.viz` / ProjectM (141–150, 426–450) | 🟡/🧊 | Importação e renderização de `.viz` existem; uma importação nova está adiada. |

@@ -354,9 +354,11 @@ class FelineRebornTest {
         assertEquals(0f, defaults.rebornMirror, 0f)
         assertEquals(0f, defaults.rebornSweep, 0f)
         assertEquals(0f, defaults.rebornScan, 0f)
-        // The FX pass carries every uniform the renderer sets (a missing one is silently ignored).
+        // 0.9.22.0: each effect lives on its own layer in COMPOSE (background / logos), not in
+        // the full-frame FX pass, so the spectrum is never mirrored, scanned or swept.
         listOf("uMirror", "uSweep", "uScan", "uSweepColor").forEach { name ->
-            assertTrue("FX sem $name", FelineRebornShader.FX.contains(name))
+            assertTrue("COMPOSE sem $name", Regex("uniform \\w+ $name;").containsMatchIn(FelineRebornShader.COMPOSE))
+            assertTrue("FX ainda tem $name", !FelineRebornShader.FX.contains(name))
         }
 
         val restored = VisualizerProjectStore.deserialize(VisualizerProjectStore.serialize(

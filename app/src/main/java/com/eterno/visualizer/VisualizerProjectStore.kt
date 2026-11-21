@@ -201,6 +201,8 @@ internal object VisualizerProjectStore {
             put("logoPeriodSeconds", s.logoPeriodSeconds.toDouble())
             put("showTimecode", s.showTimecode)
             put("timerStyle", s.timerStyle.name)
+            put("timerFx", s.timerFx.name)
+            put("timerProgress", s.timerProgress)
             put("songCardEnabled", s.songCardEnabled)
             put("songTitle", s.songTitle)
             put("songArtist", s.songArtist)
@@ -388,6 +390,8 @@ internal object VisualizerProjectStore {
                 showTimecode = json.optBoolean("showTimecode", d.showTimecode),
                 timerStyle = enumOr(json.optString("timerStyle", d.timerStyle.name),
                     TimerStyle.values(), d.timerStyle),
+                timerFx = enumOr(json.optString("timerFx", d.timerFx.name), TimerFx.values(), d.timerFx),
+                timerProgress = json.optBoolean("timerProgress", d.timerProgress),
                 songCardEnabled = json.optBoolean("songCardEnabled", d.songCardEnabled),
                 songTitle = json.optString("songTitle", "").take(40),
                 songArtist = json.optString("songArtist", "").take(40),

@@ -280,6 +280,7 @@ internal class EternoGpuRenderer(
     private var cachedLogoTitle = ""
     private var barsProgram = 0
     private var titleProgram = 0
+    private var timerFxProgram = 0
     private var blurProgram = 0
     private var compositeProgram = 0
     private var vbo = 0
@@ -352,6 +353,8 @@ internal class EternoGpuRenderer(
         cachedLogoTitle = settings.centerText
         barsProgram = link(BARS_VS, BARS_FS)
         titleProgram = link(FULLSCREEN_VS, TITLE_FS)
+        // 0.9.22.0: timer effects; if the driver refuses it, the classic timer is used.
+        timerFxProgram = runCatching { link(FULLSCREEN_VS, TIMER_FX_FS) }.getOrDefault(0)
         blurProgram = link(FULLSCREEN_VS, BLUR_FS)
         compositeProgram = link(FULLSCREEN_VS, COMPOSITE_FS)
         val ids = IntArray(1)
@@ -895,8 +898,8 @@ internal class EternoGpuRenderer(
         val compose = felineCompose
         // Rodada D: the FX layer only allocates its full-res target when used.
         val fxOn = s.scene == StudioScene.FELINE_REBORN && rebornFxProgram != 0 &&
-            (s.rebornDistortion > 0f || s.rebornGlitch > 0f || s.rebornEmbers > 0f ||
-                s.rebornMirror > 0f || s.rebornSweep > 0f || s.rebornScan > 0f)
+            // Mirror, VHS and sweep now live in COMPOSE, each on its own layer (0.9.22.0).
+            (s.rebornDistortion > 0f || s.rebornGlitch > 0f || s.rebornEmbers > 0f)
         if (fxOn && (rebornFx?.w != fullW || rebornFx?.h != fullH)) {
             rebornFx?.destroy()
             rebornFx = GpuTarget.create(fullW, fullH)
@@ -1095,6 +1098,14 @@ internal class EternoGpuRenderer(
         uniform1i(p, "uAtmos", 2)
         uniform1i(p, "uGlowWide", 8)
         uniform1f(p, "uHasAtmos", if (atmosOn) 1f else 0f)
+        if (p == rebornComposeProgram) {
+            // 0.9.22.0: background-only kaleidoscope and VHS, sweep on the logos only.
+            uniform1f(p, "uMirror", s.rebornMirror)
+            uniform1f(p, "uScan", s.rebornScan)
+            uniform1f(p, "uSweep", s.rebornSweep)
+            val top = s.artPalette().top
+            uniform3f(p, "uSweepColor", top.red, top.green, top.blue)
+        }
         uniform1f(p, "uFlash", if (s.beatFlash > 0f)
             (beatSync.flashAt(beatFrame.mediaTimeUs) * s.beatFlash * FlashPlan.COMFORT_MAX *
                 s.effectStack.gain(StackEffect.FLASH))
@@ -1188,10 +1199,6 @@ internal class EternoGpuRenderer(
             uniform1f(p, "uEmbers", s.rebornEmbers)
             uniform3f(p, "uEmberColor", palette.middle.red, palette.middle.green,
                 palette.middle.blue)
-            uniform1f(p, "uMirror", s.rebornMirror)
-            uniform1f(p, "uSweep", s.rebornSweep)
-            uniform1f(p, "uScan", s.rebornScan)
-            uniform3f(p, "uSweepColor", palette.top.red, palette.top.green, palette.top.blue)
             GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         }
 
@@ -1561,6 +1568,9 @@ internal class EternoGpuRenderer(
         }
         if (crimsonTimeTexture == 0) return
         val layer = s.composition.layer(LayerId.SPECTRUM).at(mediaTimeMs)
+        if ((s.timerFx != TimerFx.CLASSIC || s.timerProgress) && timerFxProgram != 0) {
+            drawTimerFx(s, layer); return
+        }
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
         GLES30.glUseProgram(titleProgram)
@@ -1584,6 +1594,38 @@ internal class EternoGpuRenderer(
         uniform3f(titleProgram, "uTint", identity.red, identity.green, identity.blue)
         uniform1f(titleProgram, "uRecolor", 1f)
         uniform1f(titleProgram, "uIdentityGlow", s.glowStrength)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        GLES30.glDisable(GLES30.GL_BLEND)
+    }
+
+    /** 0.9.22.0: the timer with its effect (same place and size as the classic one). */
+    private fun drawTimerFx(s: VisualizerSettings, layer: LayerConfig) {
+        val p = timerFxProgram
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        GLES30.glUseProgram(p)
+        texture(2, crimsonTimeTexture)
+        uniform1i(p, "uLogo", 2)
+        uniform2f(p, "uAspect", width.toFloat(), height.toFloat())
+        val kick = TimerMotion.kick(engine.kickAgeMs, engine.kickConfidence) * s.beatSyncImpact.coerceIn(0f, 1.6f)
+        val breath = BottomElementMotion.response(engine.kickConfidence, engine.kickAgeMs) *
+            s.beatSyncImpact.coerceIn(0f, 1.6f)
+        val pulse = if (s.timerFx == TimerFx.NEON || s.timerFx == TimerFx.GLITCH) .10f * kick else 0f
+        uniform1f(p, "uOpacity", (layer.opacity * (.85f + .15f * breath)).coerceAtMost(1f))
+        uniform2f(p, "uOffset", layer.x,
+            layer.y - (if (s.scene == StudioScene.REFERENCE) .68f else .88f) * s.radius / .39f + .012f * breath)
+        uniform1f(p, "uScale", (if (s.scene == StudioScene.REFERENCE) .40f else .57f) * (1f + .07f * breath + pulse))
+        val pal = s.artPalette()
+        uniform3f(p, "uTint", pal.middle.red, pal.middle.green, pal.middle.blue)
+        uniform3f(p, "uTint2", pal.top.red, pal.top.green, pal.top.blue)
+        uniform1f(p, "uGlow", s.glowStrength)
+        uniform1f(p, "uMode", when (s.timerFx) { TimerFx.CLASSIC -> 0f; TimerFx.NEON -> 1f; TimerFx.GLITCH -> 2f; TimerFx.CINEMA -> 3f })
+        uniform1f(p, "uKick", kick.coerceIn(0f, 1f))
+        uniform1f(p, "uTick", TimerMotion.tick(mediaTimeMs))
+        uniform1f(p, "uRise", TimerMotion.rise(mediaTimeMs))
+        uniform1f(p, "uProgress", TimerMotion.progress(mediaTimeMs, trackDurationMs()))
+        uniform1f(p, "uShowBar", if (s.timerProgress) 1f else 0f)
+        uniform1f(p, "uMediaSec", mediaTimeMs / 1000f)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         GLES30.glDisable(GLES30.GL_BLEND)
     }
@@ -2542,6 +2584,109 @@ layout(location=0) in vec2 aPosition;
 layout(location=1) in vec4 aColor;
 out vec4 vColor;
 void main() { vColor = aColor; gl_Position = vec4(aPosition, 0.0, 1.0); }
+"""
+/**
+ * 0.9.22.0 — timer effects. Same quad and mapping as TITLE_FS (the approved layout),
+ * plus: NEON halo, GLITCH slices/RGB split, CINEMA digit rise + light sweep, and an
+ * optional progress bar under the digits. All inputs come from media time and the
+ * analysed kicks (TimerMotion), so preview and MP4 match.
+ */
+internal const val TIMER_FX_FS = """#version 300 es
+precision highp float;
+in vec2 vUv;
+uniform vec2 uAspect;
+uniform sampler2D uLogo;
+uniform float uOpacity;
+uniform vec2 uOffset;
+uniform float uScale;
+uniform vec3 uTint;
+uniform vec3 uTint2;
+uniform float uGlow;
+uniform float uMode;      // 1 neon, 2 glitch, 3 cinema (0 = classic look, bar only)
+uniform float uKick;      // 0..1 kick envelope
+uniform float uTick;      // 0..1 flash right after the second changes
+uniform float uRise;      // cinema: 1 = digits just changed, 0 = settled
+uniform float uProgress;  // 0..1 song progress
+uniform float uShowBar;
+uniform float uMediaSec;
+out vec4 frag;
+float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float ink(vec2 uv) {
+    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;
+    return texture(uLogo, uv).a;
+}
+void main() {
+    vec2 p = (vUv - .5) * uAspect / max(1., min(uAspect.x, uAspect.y));
+    p -= uOffset * .5;
+    p /= max(.2, uScale);
+    vec2 uv = vec2(p.x / .64 + .5, .5 - p.y / .32);
+    if (uv.x < -0.2 || uv.x > 1.2 || uv.y < -0.1 || uv.y > 1.1) { frag = vec4(0.); return; }
+    vec2 tuv = uv;
+    float alphaMul = 1.0;
+    // Cinema: the new digits rise into place and fade in at each second.
+    if (uMode > 2.5) { tuv.y += uRise * 0.16; alphaMul = 1.0 - uRise * 0.85; }
+    // Glitch: horizontal slices jump on the kick and at the second change.
+    float split = 0.0;
+    if (uMode > 1.5 && uMode < 2.5) {
+        float k = clamp(uKick * 1.2 + uTick * 0.45, 0.0, 1.0);
+        float lane = floor(tuv.y * 14.0);
+        float rnd = h21(vec2(lane, floor(uMediaSec * 18.0)));
+        tuv.x += (rnd - 0.5) * 0.10 * k * step(0.55, rnd);
+        split = 0.018 * k;
+    }
+    float a = ink(tuv);
+    vec3 col = uTint * (0.85 + 0.35 * uTick);
+    if (split > 0.0001) {
+        float ar = ink(tuv + vec2(split, 0.0));
+        float ab = ink(tuv - vec2(split, 0.0));
+        // Channels tinted by the palette (not raw RGB primaries).
+        vec3 rgb = vec3(ar, a, ab) / max(max(ar, max(a, ab)), 0.001);
+        col = mix(uTint, mix(uTint, vec3(1.0), 0.35) * rgb + uTint2 * (1.0 - rgb) * 0.6, 0.65);
+        a = max(a, max(ar, ab));
+    }
+    a *= alphaMul;
+    // Neon: soft 8-tap halo in the second palette colour, brighter on kick and tick.
+    float halo = 0.0;
+    if (uMode > 0.5 && uMode < 1.5) {
+        // Two close rings of taps: a soft glow, not visible copies of the digits.
+        float r = 0.010 + 0.004 * uKick;
+        for (int i = 0; i < 8; i++) {
+            float ang = float(i) * 0.7853982 + 0.39;
+            vec2 dir = vec2(cos(ang), sin(ang) * 2.0);
+            halo += ink(tuv + dir * r) * 0.6 + ink(tuv + dir * r * 2.2) * 0.4;
+        }
+        halo = clamp(halo / 8.0, 0.0, 1.0) * (1.0 - a) * (0.8 + 0.7 * uKick + 0.5 * uTick) * (0.6 + uGlow);
+        col = mix(col, vec3(1.0), 0.25 * uTick);
+    }
+    // Cinema: a light band crossing the digits.
+    float sweep = 0.0;
+    if (uMode > 2.5) {
+        float travel = fract(uMediaSec * 0.30) * 1.8 - 0.4;
+        float d = (tuv.x * 0.8 + tuv.y * 0.35) - travel;
+        sweep = exp(-d * d * 90.0) * a;
+    }
+    // Premultiplied mix: the halo keeps the palette colour instead of washing to white.
+    float hA = clamp(halo, 0.0, 1.0);
+    vec3 outCol = col * a + uTint2 * hA + vec3(1.0) * sweep * 0.9;
+    float outA = clamp(a + hA, 0.0, 1.0);
+    // Progress bar under the digits: track, fill in the palette, glowing head.
+    if (uShowBar > 0.5) {
+        float by = 0.80;
+        float bx0 = 0.22, bx1 = 0.78;
+        float inX = step(bx0, uv.x) * step(uv.x, bx1);
+        float dy = abs(uv.y - by);
+        float track = inX * (1.0 - smoothstep(0.006, 0.012, dy));
+        float fx = (uv.x - bx0) / (bx1 - bx0);
+        float filled = track * step(fx, uProgress);
+        vec2 head = vec2(bx0 + (bx1 - bx0) * uProgress, by);
+        float hd = length((uv - head) * vec2(2.0, 1.0));
+        float headGlow = exp(-hd * hd * 1800.0) * (1.0 + 0.8 * uKick);
+        vec3 fill = mix(uTint, uTint2, fx);
+        outCol += track * vec3(0.18) * (1.0 - filled) + filled * fill + headGlow * mix(uTint2, vec3(1.0), 0.5);
+        outA = max(outA, max(track * (0.35 + 0.65 * filled), clamp(headGlow, 0.0, 1.0)));
+    }
+    frag = vec4(outCol / max(outA, 0.001), outA * uOpacity);
+}
 """
 private const val TITLE_FS = """#version 300 es
 precision mediump float;

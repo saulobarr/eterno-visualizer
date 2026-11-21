@@ -185,6 +185,16 @@ private fun TryBar(trying: Boolean, canTry: Boolean, show: Boolean,
 private fun TextTab(track: LyricsTrack, timeMs: Long, songMs: Long, beatGridUs: () -> LongArray,
                     onSeekTo: (Long) -> Unit, advanced: Boolean, set: (LyricsTrack) -> Unit, songName: String = "") {
     val context = LocalContext.current
+    // Item 515: what was synced here can leave the app as LRC or SRT.
+    var saving by remember { mutableStateOf<LyricFormat?>(null) }
+    val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri: Uri? ->
+        val format = saving
+        if (uri != null && format != null) runCatching {
+            val text = LyricsWriter.write(track, format)
+            context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+        }
+        saving = null
+    }
     var pasting by remember { mutableStateOf(false) }
     // L2.3: per-song cache (keep the synced lines; offer them to a new project with this song).
     val songKey = remember(songName, songMs) { LyricsSongCache.key(songName, songMs) }
@@ -198,33 +208,6 @@ private fun TextTab(track: LyricsTrack, timeMs: Long, songMs: Long, beatGridUs: 
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { LyricsSongCache.save(context.filesDir, songKey, track.lines) }
         }
     }
-    var exportFormat by remember { mutableStateOf<LyricsExport.Format?>(null) }
-    var choosingExport by remember { mutableStateOf(false) }
-    var exportMessage by remember { mutableStateOf("") }
-    val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri: Uri? ->
-        val f = exportFormat
-        if (uri != null && f != null) exportMessage = runCatching {
-            context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(LyricsExport.export(track, f, songName).toByteArray(Charsets.UTF_8)) }
-            "Letra exportada em " + f.label + "."
-        }.getOrElse { "Não foi possível salvar o arquivo." }
-        exportFormat = null
-    }
-    if (choosingExport) AlertDialog(onDismissRequest = { choosingExport = false },
-        title = { Text("Exportar letra") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Só as linhas com tempo (${track.timedCount} de ${track.lines.size}) entram no arquivo.", fontSize = 12.sp)
-                LyricsExport.Format.values().forEach { f ->
-                    OutlinedButton(onClick = {
-                        choosingExport = false; exportFormat = f
-                        saver.launch(LyricsExport.fileName(songName, f))
-                    }, modifier = Modifier.fillMaxWidth()) {
-                        Text(f.label + "  ·  ." + f.extension)
-                    }
-                }
-            }
-        },
-        confirmButton = {}, dismissButton = { TextButton(onClick = { choosingExport = false }) { Text("Cancelar") } })
     var lastMarked by remember { mutableIntStateOf(-1) }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) runCatching {
@@ -310,17 +293,27 @@ private fun TextTab(track: LyricsTrack, timeMs: Long, songMs: Long, beatGridUs: 
     Group("04", "Editar frases", "Texto, entrada, saída, parte e efeito de cada linha", advanced) {
         LyricsLineEditor(track, timeMs, songMs, onSeekTo, set)
     }
+    if (track.timedCount > 0) {
+        Group("05", "Levar a letra para fora", "${track.timedCount} linhas no tempo", advanced) {
+            Text("Salva só as linhas sincronizadas. O .lrc leva também as palavras marcadas; o .srt serve de legenda; o .ass é a legenda com o estilo do texto (cor, contorno, posição e karaokê).",
+                color = LMuted, fontSize = 12.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LyricFormat.values().forEach { format ->
+                    OutlinedButton(onClick = { saving = format; saver.launch("letra." + format.extension) },
+                        border = BorderStroke(1.dp, LEdge), modifier = Modifier.weight(1f)) {
+                        Text("Salvar ." + format.extension, color = LText, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TextButton(onClick = { pasting = true }) { Text("Substituir letra", color = LAccent, fontSize = 12.sp) }
         TextButton(onClick = { importer.launch(arrayOf("*/*")) }) { Text("Importar", color = LAccent, fontSize = 12.sp) }
-        TextButton(onClick = { choosingExport = true; exportMessage = "" }, enabled = track.timedCount > 0) {
-            Text("Exportar", color = if (track.timedCount > 0) LAccent else LMuted, fontSize = 12.sp)
-        }
         TextButton(onClick = { set(track.copy(lines = emptyList())); lastMarked = -1 }) {
             Text("Apagar letra", color = EternoColors.Error, fontSize = 12.sp)
         }
     }
-    if (exportMessage.isNotBlank()) Text(exportMessage, color = EternoColors.Success, fontSize = 12.sp)
 }
 
 @Composable

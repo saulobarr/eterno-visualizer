@@ -113,14 +113,169 @@
 - [x] 0.9.9.1 P0 Orelhas orgânicas (aprovadas no Redmi em 19/11: Prévia 56 FPS, quadro p50/p95 16,9/24,9 ms, heap 17 MB, CPU p50 6,2 ms) do Feline (documento-mestre v3.1, seção "Reconstrução definitiva"; escolhida pelo fundador em 19/11). Atrás de chave: Ritmo → Orelhas → Clássicas (padrão, inalteradas) / Orgânicas. Modelo `OrganicEars.kt` (CPU, uma vez por quadro, como a PostCamera): a orelha nasce baixa na lateral e estreita, sobe pelo círculo com mola subamortecida (passa ~10% e assenta), alarga ao crescer em gota (borda de cima mais firme, de baixo mais suave), se curva para o topo como chifre conforme se estende, a ponta chicoteia depois do golpe, fica mais pontuda no kick forte; altura proporcional à força (portão suave, nada abaixo de ~0,2); volta amortecida com um rebote leve. Kicks sobrepostos se misturam (soma suave + forma ponderada), sem pulo quando um kick chega na volta do anterior: o quadro de BeatSync agora lista os 4 kicks recentes (janela 1,6 s). Para nos ombros (~52–60° do topo), nunca no topo, onde o par espelhado viraria uma ponta só. Prévia = MP4 (função pura do tempo de mídia). Shader: só um ramo `uEarMode` no MASK; 49/49 shaders, 12/12 pares. Testes: 374 (OrganicEarsTest com 11). Ajuste visual feito numa réplica em Python do shader; falta medir custo e aprovar no Redmi. O documento termina cortado no item 2.2 ("parâmetros independentes para:"): se houver mais texto, revisar.
 - [x] 0.9.9.2 Pedido do fundador após o teste da 0.9.9.1 (print antes do beat): orelhas orgânicas mais grossas e com mais curva, "sem exagerar". Nascem cheias (largura de nascimento ~2x: soma dos lados 0,21 → 0,43 rad), crescem menos no pico (para não virar "balde"), ponta mais arredondada (expoente mínimo 1,38 → 1,58), curva de chifre um pouco maior (0,22+0,22s → 0,30+0,26s) e chicote 0,10 → 0,12. Comparado na réplica Python antes/depois.
 - [x] 0.9.10.0 L2.1 Timeline de blocos do Lyrics (Parte B do documento-mestre v3.1; escolhida pelo fundador em 19/11). Aba Letra → "Linha do tempo" (grupo 01): cada linha com tempo é um bloco; arrastar move (seleção múltipla move junto), arrastar a borda do bloco selecionado apara, encaixe Livre/Batida/½ batida/Compasso (compasso = 4 batidas da grade rastreada, estimado: ainda sem detecção de downbeat) com tique háptico ao encaixar; pinça e botões ± para zoom, arrastar o fundo rola, a timeline segue a reprodução. Tocar seleciona e leva o cursor ao início do bloco; tocar de novo abre a frase em palavras (zoom automático para caber) e as marcas ciano arrastam cada palavra; toque longo ou "Selecionar vários" junta blocos. Ações: ±10/±50 ms, Dividir no cursor (por palavras), Duplicar (logo depois da seleção), Apagar; início/fim/duração em ms. Ad-libs sobrepostos ficam numa segunda faixa. Índices das linhas não mudam ao mover/aparar (editor de frases e MARCAR continuam apontando para as mesmas linhas). Modelo puro `LyricsTimeline.kt` + UI `LyricsBlockTimeline.kt`. Testes: 389 (LyricsTimelineTest com 15). Gestos verificados com toques simulados (Robolectric, temporário): selecionar, mover com encaixe, aparar, abrir palavras e arrastar palavra, faixa de ad-lib, tocar no vazio, pinça. Achados e corrigidos nessa verificação: (1) o início já na batida era puxado pelo fim; (2) a margem de toque do bloco vizinho ganhava do bloco sob o dedo (agarrar a borda movia o vizinho). Aprovado no Redmi pelo fundador em 19/11 ("Parabéns aprovado"); mesclado no #101.
-- [x] 0.9.11.0 L2.2 (aprovado no Redmi pelo fundador em 19/11: "ficou excelente") "Experimentar sem aplicar" no Lyrics Studio (aceite do documento-mestre: escolher um efeito sem aplicar e voltar atrás). Barra no topo das abas Estilo/Animação/Efeitos/Ritmo/Fundo: com ela ligada, qualquer mudança (estilo pronto, entrada, enquanto aparece, saída, efeitos, ritmo, fundo, keyframes) vai para uma cópia temporária, nunca salva e fora do histórico; a prévia repete a frase em tela (ou a próxima) com entrada e saída, pelo mesmo gancho de tempo de mídia da exportação (o que aparece é o que o MP4 terá). Aplicar = um passo de desfazer; Descartar = projeto intacto. Desfazer/refazer desligados enquanto experimenta; miniatura do projeto não é capturada no loop. Correção junto: com tempo pedido pelo host e sem análise de beat, o renderer agora usa o tempo pedido (antes caía no relógio livre). `LyricsTrial.kt`. Testes: 394 (LyricsTrialTest com 5). Fluxo verificado com toques simulados no painel (temporário): experimentar não toca o projeto, Descartar volta, Aplicar salva uma vez. Fica para depois: miniaturas animadas por efeito na grade (decidido assim por custo de GPU com 40 entradas; reavaliar após o teste).
-- [ ] 0.9.12.0 L2.3 Exportar letra + cache por música. Aba Letra → Exportar: LRC, LRC por palavra (Enhanced), SRT e ASS (estilo principal: fonte aproximada, tamanho, cores, contorno, sombra, alinhamento/posição, MAIÚSCULAS, karaokê \k quando há tempo por palavra), salvo pelo seletor de arquivos do Android; só linhas com tempo entram (o diálogo diz quantas). LRC fecha a linha com marca vazia antes de pausa, então reimportar não estica a linha pelo instrumental. Cache por música: as linhas sincronizadas ficam no aparelho (files/lyrics_by_song, chave = nome normalizado sem acento/caixa/extensão + duração em segundos); projeto Lyrics novo com a mesma música e sem letra mostra "Esta música já tem letra sincronizada → Usar esta letra" (só texto e tempos, não o visual). `LyricsExport.kt`. Testes: 402 (LyricsExportTest com 8, inclusive ida e volta LRC/ELRC/SRT pelo próprio leitor do app). Achado no teste e corrigido: com MAIÚSCULAS o ASS virava \K (outro efeito do ASS).
-- [ ] 0.9.13.0 L2.5 Áreas seguras por plataforma. Estilo → Posição → "Guia de área segura na prévia (não sai no vídeo)": Nenhum/TikTok/Reels/Shorts. Faixas cobertas hachuradas em vermelho sobre a prévia (só Compose, nunca no renderer/MP4), escolha guardada no aparelho. Aviso quando a letra cai sob uma faixa ("A letra fica sob “Legenda e música” do TikTok") e "Mover para a área segura" (posição vertical mais próxima livre das faixas). Largura do texto estimada pela linha mais longa (limitada à largura máxima), para não acusar a coluna de botões à toa. Proporções aproximadas (o app avisa). O preset “Embaixo” (y 0,70) fica livre no TikTok e Shorts, mas não no Reels (faixa de baixo maior). `SafeZones.kt`, `SafeZoneOverlay.kt`. Testes: 408 (SafeZonesTest com 6). Desenho conferido em renderização JVM.
+- [x] 0.9.18.0 (antes 0.9.11.0) L2.2 (aprovado no Redmi pelo fundador: "ficou excelente") "Experimentar sem aplicar" no Lyrics Studio (aceite do documento-mestre: escolher um efeito sem aplicar e voltar atrás). Barra no topo das abas Estilo/Animação/Efeitos/Ritmo/Fundo: com ela ligada, qualquer mudança (estilo pronto, entrada, enquanto aparece, saída, efeitos, ritmo, fundo, keyframes) vai para uma cópia temporária, nunca salva e fora do histórico; a prévia repete a frase em tela (ou a próxima) com entrada e saída, pelo mesmo gancho de tempo de mídia da exportação (o que aparece é o que o MP4 terá). Aplicar = um passo de desfazer; Descartar = projeto intacto. Desfazer/refazer desligados enquanto experimenta; miniatura do projeto não é capturada no loop. Correção junto: com tempo pedido pelo host e sem análise de beat, o renderer agora usa o tempo pedido (antes caía no relógio livre). `LyricsTrial.kt`. Testes: 394 (LyricsTrialTest com 5). Fluxo verificado com toques simulados no painel (temporário): experimentar não toca o projeto, Descartar volta, Aplicar salva uma vez. Fica para depois: miniaturas animadas por efeito na grade (decidido assim por custo de GPU com 40 entradas; reavaliar após o teste).
+- [ ] 0.9.19.0 (antes 0.9.12.0) L2.3 ASS + letra reaproveitada por música. Reconciliado com o 0.9.16.0 (`LyricsWriter`, LRC/SRT já na main): o LyricsWriter continua sendo o único exportador de LRC/SRT; este bloco soma (1) **ASS** no mesmo grupo "Levar a letra para fora" (estilo principal: fonte aproximada, tamanho, cores, contorno, sombra, alinhamento/posição, MAIÚSCULAS, karaokê \\k quando há tempo por palavra; sem os asteriscos de ênfase, como no LRC/SRT) e (2) **cache por música**: as linhas sincronizadas ficam no aparelho (files/lyrics_by_song, chave = nome normalizado sem acento/caixa/extensão + duração em segundos); projeto Lyrics novo com a mesma música e sem letra mostra "Esta música já tem letra sincronizada → Usar esta letra" (só texto e tempos). Achado no teste e corrigido: com MAIÚSCULAS o ASS virava \\K (outro efeito).
+- [ ] 0.9.20.0 (antes 0.9.13.0) L2.5 Áreas seguras por plataforma. Estilo → Posição → "Guia de área segura na prévia (não sai no vídeo)": Nenhum/TikTok/Reels/Shorts. Faixas cobertas hachuradas em vermelho sobre a prévia (só Compose, nunca no renderer/MP4), escolha guardada no aparelho. Aviso quando a letra cai sob uma faixa ("A letra fica sob “Legenda e música” do TikTok") e "Mover para a área segura" (posição vertical mais próxima livre das faixas). Largura do texto estimada pela linha mais longa (limitada à largura máxima), para não acusar a coluna de botões à toa. Proporções aproximadas (o app avisa). O preset “Embaixo” (y 0,70) fica livre no TikTok e Shorts, mas não no Reels (faixa de baixo maior). `SafeZones.kt`, `SafeZoneOverlay.kt`. Testes: 408 (SafeZonesTest com 6). Desenho conferido em renderização JVM.
 - BACKLOG (fundador 15/11, para depois, sem pressa): personalização avançada em todos os elementos — partículas (quantidade, ponto de emissão escolhido na tela, etc.), bars e demais camadas com controles finos ("mexer em um ponto específico"). Fazer com calma depois do 540 (pilha de efeitos).
 - Frente adiantada antes (15/11): Exportação 2.0. Já existiam: perfis, lote, serviço em 1º plano, compartilhar, melhor trecho (583/607).
 - [ ] Export 2.0 · recorte do melhor trecho começa exatamente 1 compasso (4 batidas da grade rastreada) antes do drop, para o vídeo abrir no pulso e o drop cair no tempo forte.
 - Teste geral 15/11 (v0.6.7.6, PRs #39–#43): aprovado pelo fundador, "tudo normal".
 - Modo de trabalho (15/11): o fundador testa em lote; avisar quando for hora de um teste geral.
+
+## Auditoria externa (21/11)
+
+Verificado em máquina Linux (JDK 17 + SDK 36), sem aparelho: `:app:testDebugUnitTest` = 81 classes / 389 testes verdes (0 falhas, 0 erros), `:app:assembleDebug` OK, nenhum `TODO/FIXME/HACK` no código de produção, árvore limpa. Não executado: `tools/shaders/check_shaders.py` (falta `glslang`) e qualquer coisa em aparelho (GLES, MediaCodec, MediaStore, renderização visual).
+
+Feito nesta rodada:
+- [x] `RECORD_AUDIO` pedido no primeiro playback (player/editor com sessão de áudio), uma vez por processo, em vez de na abertura; análise PCM e exportação seguem sem ele.
+- [x] `rememberReducedMotion()` observa a escala de animação: desligar as animações do Android vale na hora.
+
+Em aberto, em ordem sugerida:
+- [ ] Estado do app inteiro em `remember` dentro de `EternoApp()` (18 `remember`, ~600 linhas, sem ViewModel): morte de processo perde o estado não salvo. Extrair para ViewModel/estado próprio antes de qualquer mudança grande de interface.
+- [ ] `EternoGpuPreview.kt` (2803 linhas, um `EternoGpuRenderer` com as 5 famílias de desenho) e `VisualizerEditor.kt` (1755): fatiar por template em PRs move-only, sem mudança de comportamento.
+- [ ] Decidir i18n: ~500 textos em português no código (157 em `VisualizerEditor.kt`, 115 em `LyricsStudioPanel.kt`) contra 35 em `strings.xml`. Ou assumir pt-BR only e limpar a meia-migração, ou mover os textos.
+- [ ] Migração de pacotes parada: 112 `.kt` na raiz do pacote contra 3 em `render/`, 1 em `ui/components`, 8 em `ui/theme`.
+- [ ] STATE e documento-mestre longos (2059 linhas): separar "itens abertos" (o que o agente lê) de um arquivo de histórico.
+
+### Segunda rodada (21/11, código lido a fundo)
+
+Feito:
+- [x] Removidos `EternoHome()`/`HomeFeature()` (127 linhas mortas) que mostravam "v0.4.1", "GPU LAB 05.0" e Lyrics/Export como "planejados".
+- [x] Voltar do sistema no editor: sai da tela cheia ou chama `onBack` (salva o projeto); antes fechava o app.
+- [x] Autosave grava em `Dispatchers.IO`; `StudioProjectLibrary.save()` marcado como bloqueante na KDoc.
+- [x] `StrictMode` de disco em debug/Beta (`adb logcat -s StrictMode`); release inalterado.
+
+Em aberto (novos achados, em ordem sugerida):
+- [ ] Autosaves restantes ainda são síncronos na main: `saveActiveProject()` (botão Salvar, ON_STOP, voltar), `rename`, `duplicate`, `delete` e `StudioProjectLibrary.list()` (refaz o parse do índice JSON de até 60 projetos; ~17 chamadas em `MainActivity`). Próximo passo: índice em memória + `apply()` no caminho de UI, `commit()` só no ON_STOP.
+- [ ] Release sem R8: `isMinifyEnabled = false`, sem `proguard-rules.pro` e sem `shrinkResources`; o APK debug (17 MB) é o que o CI publica. Medir `assembleRelease` antes de ligar.
+- [ ] Sem gate de lint no CI: `lint { abortOnError = true }` ou `lintRelease`.
+- [ ] `compileSdk 36` com `targetSdk 35`: revisar antes de o alvo 36 ser exigido; o app mexe em insets na mão.
+- [ ] `tools/shaders/check_shaders.py` só roda no CI (falta `glslang-tools` local): expor como task Gradle para pegar shader quebrado antes do push.
+- [ ] `allowBackup="false"` sem `dataExtractionRules`: trocar de celular perde os 60 projetos, exceto pelo backup JSON manual. Decisão de produto.
+- [ ] Nenhum teste cobre GLES, MediaCodec, MediaStore ou permissão: um `androidTest` de fumaça (criar projeto → editor → exportação) no Redmi seria o primeiro teste do caminho crítico.
+
+### Quarta rodada (21/11, Feline Reborn e remoção do Avee)
+
+Decisão do fundador: o `SpectrumStyle.AVEE` da rodada anterior ficou simples demais. Remover o estilo e construir o novo visual **em cima do Feline**, sem apagar o Feline original.
+
+Feito:
+- [x] **Removido** `SpectrumStyle.AVEE` (enum, `AudioVisualizer.drawAvee` e os dois ramos em `EternoGpuPreview.drawGeometry`). Os seis estilos originais e todos os templates continuam como estavam; o teste `FelineRebornTest` trava a lista de estilos em 6 nomes.
+- [x] **Novo `StudioScene.FELINE_REBORN` + `StudioPreset.FELINE_REBORN`** ("Feline Reborn", item 636 do documento-mestre), ao lado do Feline — o original não foi alterado em nenhuma linha do shader nem do preset.
+- [x] `FelineRebornShader.kt` com MASK e COMPOSE próprios, reaproveitando `ATMOS` e `POST` do Feline. Máscara: 64 bandas espelhadas por 180°, pontas luminosas, eco do espectro 131 ms atrás, orelhas clássicas/orgânicas no kick, onda de choque e raios (canais R=silhueta, G=barras, B=choque, A=energia). Compose: barras coloridas por energia/ângulo, choque tingido, raios, brilho girando no disco, granulado, chuva/poeira/fumaça/logos/aro/vinheta do Feline.
+- [x] Renderer: programas novos ligados em `runCatching` separado, com fallback para o mask/compose do Feline se o driver recusar o shader novo; `uThickness` (Espessura) controla a largura das barras. Prévia GPU e MP4 usam o mesmo caminho.
+- [x] UI: seletor de cenas em Geometria ("Feline Reborn" / "Espectro radial, raios e grão"), destaque no catálogo e na Início, lista de Criar, `presetFor` e miniatura própria; o painel Personalizar trata o Reborn como Feline (logos, fundo, orelhas, câmera).
+- [x] Gate de shader rodando local: `glslangValidator` obtido sem sudo (pacote npm `glslang-validator-prebuilt-predownloaded`, binário em `~/tools/bin/glslangValidator`) → `python3 tools/shaders/check_shaders.py app/src/main/java` = **51/51 shaders** e **12/12 pares**.
+- [x] `./gradlew :app:testDebugUnitTest :app:assembleDebug` verde.
+
+Em aberto:
+- [ ] Aprovar o Reborn no Redmi: prévia Equilibrado e Máximo, um MP4 exportado e o custo por quadro (a máscara nova faz mais trabalho que o Feline: 64 bandas + 4 orelhas).
+- [ ] Se o custo passar do orçamento em Máximo, reduzir para 32 bandas em `RenderQuality.ECO` (hoje a qualidade só muda o tamanho dos FBOs).
+- [ ] Decidir se o Reborn ganha paleta própria por padrão (hoje usa o gradiente frio definido no preset) e se o Feline antigo fica como legado oculto ou não.
+- [ ] `glslangValidator` não fica instalado no CI desta máquina: repetir o download se o workspace for recriado (o CI do GitHub já instala `glslang-tools`).
+
+### Quinta rodada (21/11, texto sobre a logo no Reborn)
+
+Aprovação do fundador: o Reborn foi "o melhor spectrum que o app já teve". Correção pedida: na aba de logo e texto, o nome aparecia desenhado por cima da logo; logo e texto devem poder ser desligados separadamente.
+
+Feito:
+- [x] **Causa raiz**: `drawTitle` desviava a identidade para o shader só em `FELINE` e `PHONK_PULSE`. `FELINE_REBORN` caía no passe de texto genérico, que desenhava o nome **por cima** da composição inteira. O Reborn entrou na mesma lista; agora a identidade sai uma única vez, dentro do shader.
+- [x] Duas chaves novas em `VisualizerSettings`, ambas `true` por padrão (projetos antigos abrem iguais): `centerLogoEnabled` (imagem do Logo 1) e `centerNameTextEnabled` (nome/texto, inclusive a arte vinda do `.viz`). `centerTextEnabled` continua sendo o master da camada de título.
+- [x] Renderer: `drawFelin` passa `uHasLogoA`/`uHasLogoB` conforme as chaves; `drawCrimsonIdentity` e `drawReferenceIdentity` desligam logo ou nome separadamente; o passe genérico de título sai quando o texto está desligado; a transição de templates só alterna logo↔texto se a logo estiver ligada.
+- [x] Persistência em `VisualizerProjectStore` (save/load) e UI em Personalizar → Conteúdo: "Mostrar texto / nome" (Textos) e "Mostrar logo (imagem)" (Imagens), com aviso do que está oculto.
+- [x] Teste novo em `FelineRebornTest`: default ligado e round-trip independente das duas chaves.
+- [x] `./gradlew :app:testDebugUnitTest :app:assembleDebug` verde.
+
+Em aberto:
+- [ ] Ver no Redmi: Reborn com só logo, só texto e os dois (alternando), na prévia e num MP4.
+- [ ] Os controles de tamanho ("Tamanho do Logo 1", "Tamanho do Logo 2 / nome") continuam separados por arte; se o fundador quiser, dá para expor escala também no modo Simples.
+
+### Sexta rodada (21/11, Reborn Rodada A: formas, pico e colapso no drop)
+
+Aprovação do fundador para seguir com a Rodada A em cima do Reborn (sem criar outra cena).
+
+Feito:
+- [x] `RebornShape` (BARS/WAVE/DOTS) lido pela `MASK` via `uShape`: barras fatiadas, contorno espelhado contínuo ou nós por banda. `COMPOSE` e `POST` inalterados.
+- [x] `uPeak` + `rebornPeakHold`: linha de pico acima das bandas usando a linha de histórico de 131 ms (`uLowHist`), sem estado entre quadros.
+- [x] `uDrop` + `rebornDropCollapse`: `MusicEventBus.envelope(DROP, ...)` alimenta o colapso do espectro e um anel de choque; `DROP_RESPONSE` (20 ms / 850 ms) vive em `FelineRebornShader`. É o primeiro template a consumir o barramento.
+- [x] Persistência (`VisualizerProjectStore`), UI em Geometria (chips de forma + duas chaves) e dois testes novos em `FelineRebornTest` (defaults/round-trip e uniformes).
+- [x] Documentação em `CHANGELOG.md` e neste arquivo.
+
+Em aberto:
+- [ ] Ver no Redmi as três formas, o pico e o colapso no drop (prévia e MP4) e medir o custo por quadro; os chips ficam em Geometria → "Espectro Reborn".
+- [ ] Se o custo apertar em ECO, reduzir bandas (32) antes de mexer nas formas.
+- [ ] Rodadas B (fundo/túnel, reflexo) e C (paleta multi-stop, auto-preset, sequência de cenas) continuam não iniciadas.
+
+### Oitava rodada (21/11, Reborn Rodada D: distorção, glitch e brasas)
+
+Feito:
+- [x] `FelineRebornShader.FX` em resolução cheia, entre compose e post; só roda quando algum dos três controles é maior que zero (alvo full-res alocado sob demanda).
+- [x] Distorção vítrea (barril + onda), glitch (fatias + tear + RGB split) e brasas (duas camadas em cell space), todos pelo tempo de mídia → mesma coisa na prévia e no MP4.
+- [x] Persistência com clamp, UI em Geometria → "Efeitos Reborn" e dois testes novos em `FelineRebornTest`.
+
+Em aberto:
+- [ ] Testar no Redmi: aparência e custo dos três efeitos (o glitch é o mais barato; a distorção reamostra o quadro inteiro).
+- [ ] Se o custo apertar, limitar o passe FX a `RenderQuality.ECO` desligado por padrão ou rodar em meia resolução.
+- [ ] Rodada C (paleta multi-stop, auto-preset por música, sequência de cenas) continua não iniciada.
+
+### Sétima rodada (21/11, Reborn Rodada B: fundo, reflexo e dolly)
+
+Continuação autorizada pelo fundador depois da Rodada A.
+
+Feito:
+- [x] `RebornBackground` (ATMOS/GRID/STARS) com passe próprio `FelineRebornShader.ATMOS` em 1/4 de resolução: atmosfera aprovada, piso em perspectiva + túnel de anéis, ou estrelas em paralaxe com nebulosa. Fallback para o ATMOS do Feline se o link falhar.
+- [x] `rebornFloorReflection`: espelho no `COMPOSE` (silhueta + halo abaixo do horizonte, comprimidos e com ondulação), sem passe extra.
+- [x] `rebornDolly`: zoom lento determinístico pelo tempo de mídia (0..1, 0 = parado), aplicado ao `uScale` só no Reborn.
+- [x] Persistência com clamp, UI em Geometria → "Fundo Reborn" (chips + chave + slider) e dois testes novos em `FelineRebornTest`.
+
+Em aberto:
+- [ ] Ver no Redmi: grade, estrelas, reflexo e dolly na prévia e num MP4; medir custo por quadro (o ATMOS novo continua em 1/4 de resolução; o reflexo só custa na metade inferior).
+- [ ] Decidir padrões de fábrica do Reborn (hoje: atmosfera, sem reflexo, dolly parado) depois do teste visual.
+- [ ] Rodada C (paleta multi-stop, auto-preset por música, sequência de cenas) continua não iniciada.
+
+### Nona rodada (21/11, Reborn Rodada C: paleta viva)
+
+Fechamento da Rodada C na parte de cor (auto-preset por música e sequência de cenas ficam para depois).
+
+Feito:
+- [x] Quarto stop de cor (`RebornAccent`: Magenta, Ouro, Ciano, Sangue, Prata) misturado nos picos e no crest da onda de choque, limitado a 85% para não apagar a paleta base.
+- [x] Deriva de matiz (`hueRotate` por Rodrigues, eixo cinza) na grade e no stop de contraste, com duas senoides no tempo de mídia; determinística e sem estado entre quadros.
+- [x] Defaults em zero mantêm o look aprovado pixel a pixel; o shader do Feline não recebe os uniformes novos.
+- [x] Persistência com clamp, UI em Geometria → "Paleta Reborn" e dois testes novos em `FelineRebornTest` (uniformes/blend e defaults/round-trip/clamp).
+- [x] Documentação em `CHANGELOG.md` e neste arquivo; versão 0.9.14.0 (109).
+
+Em aberto:
+- [ ] Ver no Redmi o contraste nos cinco stops e a deriva em clipes longos (prévia e MP4); se a deriva enjoar, o slider já permite voltar a zero.
+- [ ] Rodada C restante: auto-preset por música e sequência de cenas (mais invasivos; precisam de decisão do fundador).
+
+### Décima rodada (21/11, Reborn Rodada C: auto-preset e sequência)
+
+Fechamento da Rodada C. Ambas as partes são opcionais e desligadas por padrão.
+
+Feito:
+- [x] `MusicProfile.from(timeline)`: BPM, intensidade média, graves médios, kicks/segundo, drops e duração, calculados uma vez por importação (nunca por quadro).
+- [x] `AutoPreset.choose`: Aura (calma), Phonk Pulse (graves fortes), Feline Reborn (muitos kicks/drops, contraste Magenta 35%) ou Feline. `AutoPreset.apply` mantém identidade e interruptores.
+- [x] Sequência de cenas em `RebornSequence`: cortes determinísticos de 3–24 s que trocam forma, fundo e contraste; o primeiro bloco é o look do criador; nenhum uniforme novo e nenhum passe extra.
+- [x] Persistência com clamp, UI (auto-preset acima dos tamanhos; sequência em "Paleta Reborn") e quatro testes novos.
+- [x] Documentação em `CHANGELOG.md` e neste arquivo; versão 0.9.15.0 (110).
+
+Em aberto:
+- [x] Teste no Redmi: aprovado pelo fundador em 21/11 (APK `0.9.15.0-reborn-c`, `x8wwod.apk`).
+- [ ] Calibrar os limites em `AutoPreset.choose` só se aparecer escolha errada em uso real.
+- [ ] Rodada C encerrada; próximas frentes ficam a critério do fundador (padrões de fábrica, custo do FX em ECO, ou nova rodada de conteúdo).
+
+### Décima primeira rodada (21/11, aprovação do teste e fecho das rodadas A/B/C/D)
+
+O fundador testou o APK no Redmi e aprovou o conjunto das Rodadas A, B, C e D (formas/pico/drop, fundo/reflexo/dolly, paleta viva, auto-preset por música, sequência de cenas, efeitos em shader).
+
+Estado:
+- [x] APK de referência aprovado: `0.9.15.0-reborn-c`, versionCode 110, 15.779.555 bytes, sha256 `94a32f80e881e3212886d19201c60f3953c91070bd13c32ecd14a3536b20cbf0`, link https://files.catbox.moe/x8wwod.apk (conferido no download: mesmo hash do build local).
+- [x] Sem mudança de código nesta rodada: só o registro da aprovação.
+- [ ] Nada commitado nem enviado ao GitHub; as Rodadas A/B/C/D seguem como alterações locais aguardando ordem do fundador.
+- [ ] `artifacts/` continua fora do controle de versão.
+
+Em aberto:
+- [ ] Quando o fundador pedir: commit (mensagem `feat(...)` em pt-BR) e push para `main`.
+- [ ] Opcional: promover os padrões do Reborn (paleta, sequência, auto-preset) de "desligado" para "ligado" se o teste de uso real confirmar que valem como fábrica.
 
 ## Achados da auditoria (14–15/11)
 - Áudio do MP4 começa 45–55 ms depois da imagem (atraso inicial do encoder AAC não compensado).
@@ -128,5 +283,37 @@
 - Cortina preta de introdução do template de referência cobre a tela por 7–9% da música.
 - Rotação reinicia o editor (estado em `remember`). → corrigido em 0.6.7.2 (configChanges); morte do processo ainda perde o estado não salvo.
 - Exportação sem wake lock (→ corrigido em 0.6.7.2); validador aceita 10% de erro de duração.
+
+### Décima segunda rodada (21/11, Lyrics Studio: exportar letra em .lrc e .srt)
+
+Pedido do fundador ("o Lyrics Studio provavelmente precisa de um upgrade", limite diário curto). Escolhido o buraco mais concreto e de menor risco: **item 515 — levar a letra para fora**.
+
+Feito:
+- [x] `LyricsWriter.kt` (Kotlin puro): `toLrc` (com Enhanced LRC quando as palavras foram marcadas) e `toSrt`; `LyricFormat` para a UI. Só linhas com tempo, ordenadas pelo tempo, tempos negativos presos em zero.
+- [x] Round-trip: o LRC exportado passa de volta pelo `LyricsParser` com os mesmos inícios e textos (testado).
+- [x] Ênfase `*palavra*` sai sem asteriscos; ad-libs entre parênteses ficam.
+- [x] UI: aba Letra → grupo "Levar a letra para fora" com "Salvar .lrc" e "Salvar .srt" via seletor do sistema (`CreateDocument`), sem permissão de armazenamento.
+- [x] Versão 0.9.16.0 (111); docs em `CHANGELOG.md` e neste arquivo; 8 testes novos em `LyricsWriterTest`.
+
+Em aberto:
+- [ ] Testar no Redmi: abrir o `.lrc` num player (Musicolet, Poweramp) e o `.srt` num editor de vídeo, e ver se as palavras do Enhanced LRC aparecem no karaokê de algum player.
+- [ ] Item 515 restante: `.ass` (karaokê com estilos por sílaba) e cache por música. `.ass` exige mapear estilos do Lyrics Studio para tags ASS: só vale se o fundador usar esse formato.
+- [ ] Sobre "efeitos do Nova editor": nenhum app desse nome existe no repositório nem nas referências do projeto, então nada foi copiado. Para trazer efeitos de um editor externo, mandar o nome do efeito (ou um print) e ele entra como chave nova no Reborn ou no Lyrics.
+- [ ] Nada pendente de commit: esta rodada foi commitada e enviada junto do commit das Rodadas A–D (ver "Em aberto" da décima primeira rodada).
+
+### Décima terceira rodada (21/11, efeitos estilo Nova Editor)
+
+O fundador esclareceu que **Nova Editor é o app da NovaVision** (editor de vídeo estilo After Effects no celular: camadas, keyframes, 1.400+ efeitos, presets, máscaras/tiles, efeitos de tempo e twixtor).
+
+Feito:
+- [x] Três efeitos do vocabulário dele no passe FX do Reborn, desligados por padrão: **espelho em seis fatias** (`rebornMirror`), **luz varrendo** (`rebornSweep`) e **linhas de fita/VHS** (`rebornScan`).
+- [x] Sem passe novo: entram no `FelineRebornShader.FX` que já existia; com os seis controles do passe em zero ele não roda e o alvo full-res nem é alocado.
+- [x] Espelho por dobra de ângulo (cunha de 60°) com correção de aspecto e mistura pela força; luz com posição em tempo de mídia e cor do topo da paleta; linhas com rolagem em tempo de mídia e escurecimento suave.
+- [x] Persistência com clamp, UI em Geometria → "Efeitos Reborn", versão 0.9.17.0 (112), docs em `CHANGELOG.md` e neste arquivo, teste novo em `FelineRebornTest`.
+
+Em aberto:
+- [ ] Testar no Redmi: aparência dos três e custo com todos ligados (o passe FX é o único full-res do Reborn).
+- [ ] Se o espelho cortar o logo/texto central de forma estranha, mover a dobra para antes da composição ou limitar a força a 60%.
+- [ ] Do catálogo do Nova, ficam para uma próxima rodada os que exigem estrutura nova: **efeitos de tempo** (`CC Wide Time`, `S_TimeSlice`) precisam de histórico de quadros; **twixtor/optical flow** precisa de estimativa de movimento; **máscaras/tiles** precisam de uma máscara no pipeline — nenhum cabe num passe de fragment único.
 
 Relatório completo: documento "Eterno Studio — mapa, auditoria e plano das Fases 0 e 1".

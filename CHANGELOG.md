@@ -2,6 +2,105 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [Reborn · camada de efeitos estilo Nova (espelho, luz varrendo, linhas de fita)] — 2026-11-21
+
+- Pedido do fundador: aproveitar efeitos do **Nova Editor** (NovaVision, editor estilo After Effects no celular). Escolhidos três do vocabulário dele que fazem sentido num visualizer e cabem no passe que já existe — **sem passe novo**, sem alvo novo, sem custo quando desligados (`rebornMirror`, `rebornSweep`, `rebornScan` em zero = o passe FX nem roda).
+- **Espelho em seis fatias** (`uMirror`): caleidoscópio por dobra de ângulo — o ângulo é reduzido a uma cunha de 60° e a posição é reconstruída a partir dela, com correção de aspecto; a força mistura o quadro dobrado com o original, então o slider vai de sutil a total.
+- **Luz varrendo** (`uSweep`): banda estreita com halo largo atravessando o quadro na diagonal, posição em **tempo de mídia** (prévia = MP4), intensidade modulada pelo kick; cor vem do topo da paleta (`uSweepColor`).
+- **Linhas de fita / VHS** (`uScan`): scanlines rolando para cima em tempo de mídia, com escurecimento suave e uma variação lenta de brilho — sem reamostrar o quadro, então não custa uma segunda leitura de textura.
+- Ordem no passe: vidro → espelho → glitch → brasas → luz → linhas, tudo dentro do mesmo fragment shader determinístico.
+- Persistência em `VisualizerProjectStore` com clamp 0..1; projetos antigos (sem as chaves) abrem com os três desligados.
+- UI em Geometria → "Efeitos Reborn", com uma linha de ajuda; versão 0.9.17.0 (112).
+- Verificado: shaders 53/53 e 12/12 pares; build e testes verdes, com um teste novo em `FelineRebornTest` (defaults, uniforms presentes no FX, round-trip e clamp). **Não verificado no aparelho**: aparência do espelho, da luz e das linhas, e o custo do passe com os três ligados ao mesmo tempo.
+
+## [Lyrics Studio · a letra sai do app: .lrc e .srt] — 2026-11-21
+
+- **Item 515 (parte 1)**: o Lyrics Studio guardava o tempo das linhas só no projeto. Agora `LyricsWriter` (Kotlin puro, sem Android e sem GL) escreve **LRC** e **SRT** a partir do `LyricsTrack` — o mesmo texto na prévia e no arquivo.
+- **LRC**: `[mm:ss.cc]texto`, só linhas com tempo e em ordem de tempo (a ordem de edição não é a ordem de leitura). Quando as palavras foram marcadas, vira **Enhanced LRC** (`[00:05.00]<00:05.00>oi <00:05.40>mundo`), exatamente o formato que o importador já lê — exportar e reimportar devolve os mesmos tempos.
+- **SRT**: blocos numerados `HH:MM:SS,mmm --> HH:MM:SS,mmm`, com o início e o fim reais da linha. Marcação de ênfase (`*palavra*`) é nossa, então os asteriscos saem do texto exportado; parênteses (ad-libs) ficam, porque são letra de verdade.
+- Lista de palavras desatualizada (texto editado depois do Tap-Sync) é ignorada em vez de partir a linha em pedaços errados.
+- UI na aba **Letra**, grupo "Levar a letra para fora": dois botões que abrem o seletor do sistema (`CreateDocument`) e gravam `letra.lrc` / `letra.srt` onde o criador escolher — nada é escrito sem escolha dele, sem permissão de armazenamento.
+- Versão 0.9.16.0 (111). Verificado: shaders 53/53; build e testes verdes com 8 testes novos em `LyricsWriterTest` (formato LRC/SRT, ordem, palavras, ênfase, bloco curto, round-trip pelo importador). **Não verificado no aparelho**: o seletor de arquivos e o arquivo aberto num player externo.
+
+## [Feline Reborn · Rodada C: auto-preset por música e sequência de cenas] — 2026-11-21
+
+- **Auto-preset por música** (`autoPresetOnImport`, desligado por padrão): ao carregar uma faixa num projeto aberto, o timeline que o analisador já produz é resumido uma vez em `MusicProfile` (BPM, intensidade média, graves médios, kicks/segundo, drops, duração) e `AutoPreset.choose` decide o template — Aura em faixas calmas e lentas, Phonk Pulse em graves fortes e intensos, Feline Reborn em muitas batidas ou drops (com contraste Magenta em 35%) e Feline no resto. A decisão é função pura do perfil: o mesmo áudio sempre cai no mesmo look, e nada roda por quadro.
+- A faixa é aplicada por `AutoPreset.apply`, que usa o `curatedFor` de sempre: identidade do criador (texto, logo, fundo) preservada, e o interruptor da sequência/auto-preset mantido ao trocar de template.
+- **Sequência de cenas** (`rebornSequence`, `rebornSequenceSeconds` 3–24 s, padrão 8 s, desligada): lista de planos determinística em `RebornSequence` — a cada bloco de tempo de mídia troca forma (`RebornShape`), fundo (`RebornBackground`) e cor de contraste (`RebornAccent`); o primeiro bloco é sempre o look do criador. Custo zero de GPU: só muda os valores que já eram enviados como uniformes, sem passe novo e sem troca de cena. Hash estável (sem `Random`) → prévia e MP4 cortam no mesmo quadro.
+- Persistência em `VisualizerProjectStore` (`autoPresetOnImport`, `rebornSequence`, `rebornSequenceSeconds` com clamp 3–24); projetos antigos abrem com tudo desligado.
+- UI em Geometria: chave "Auto-preset por música" acima dos tamanhos; em "Paleta Reborn", bloco "Sequência Reborn" com chave e slider de duração.
+- Verificado: shaders 53/53 e 12/12 pares; `:app:testDebugUnitTest :app:assembleDebug` verde, com quatro testes novos em `FelineRebornTest` (perfil musical, decisão/preservação do auto-preset, determinismo da sequência e round-trip/clamp/defaults). **Não verificado no aparelho**: qualidade das escolhas automáticas em faixas reais e o ritmo dos cortes da sequência.
+
+## [Feline Reborn · Rodada C: paleta viva] — 2026-11-21
+
+- **Quarto stop de cor** (`rebornAccent`, `rebornAccentMix`): o `COMPOSE` ganhou `uAccentColor`/`uAccent`. O stop entra só na geometria mais quente — `smoothstep(0.30, 1.0, max(energy, barLight))` — e no crest da onda de choque, limitado a 85% para a paleta base continuar legível. Cinco stops curados: Magenta, Ouro, Ciano, Sangue e Prata.
+- **Deriva de matiz** (`rebornHueDrift`): `hueRotate` por Rodrigues em torno do eixo cinza, aplicada à grade e ao stop de contraste com duas senoides incomensuráveis no tempo de mídia (0,13 e 0,041 rad/s). É rotação de cor, não animação de geometria: prévia e MP4 continuam idênticos e não há estado entre quadros.
+- **Defaults preservam o look aprovado**: contraste 0 e deriva 0 não alteram nenhum pixel; o shader do Feline original não tem esses uniformes, então ele segue intocado.
+- Persistência em `VisualizerProjectStore` (`rebornAccent`, `rebornAccentMix`, `rebornHueDrift` com clamp 0..1); projetos antigos abrem na paleta aprovada, sem contraste e sem deriva.
+- UI em Geometria → "Paleta Reborn": chips de contraste, slider "Contraste da paleta" e slider "Deriva de matiz".
+- Verificado: shaders 53/53 e 12/12 pares; `:app:testDebugUnitTest :app:assembleDebug` verde, com dois testes novos em `FelineRebornTest`. **Não verificado no aparelho**: aparência do contraste e da deriva, e se a deriva incomoda em clipes longos.
+
+## [Feline Reborn · Rodada D: distorção, glitch e brasas] — 2026-11-21
+
+- Novo passe `FelineRebornShader.FX` (resolução cheia), entre o compose/sparks e o post: lê o quadro composto, aplica os efeitos e devolve o resultado para o mesmo caminho de câmera/grade. Com os três controles em zero o passe **não roda** (e o alvo full-res nem é alocado), então o visual aprovado e o custo das rodadas A/B ficam intactos.
+- **Distorção vítrea** (`rebornDistortion`): barril suave + onda viajante no UV, modulada pelo beat; o UV é preso na borda para não puxar lixo de fora. **Glitch** (`rebornGlitch`): 46 fatias horizontais deslocadas por hash no tempo, blocos de tear e separação RGB de até 4 px relativos. **Brasas** (`rebornEmbers`): duas camadas de partículas em cell space subindo com deriva, cintilação e cor da paleta (stop do meio), somando luz com o kick.
+- Determinístico: hash e `sin` sobre `uTime`/`uMediaSec` (tempo de mídia), sem estado entre quadros — prévia e MP4 batem. Sem alocação por quadro (arrays de uniforms fixos; o alvo FX é criado uma vez por tamanho).
+- Persistência com clamp 0..1 em `VisualizerProjectStore`; projetos antigos abrem com os três em zero.
+- UI em Geometria → "Efeitos Reborn": sliders Distorção vítrea, Glitch e Brasas.
+- Verificado: shaders 53/53 e 13/13 pares; `:app:testDebugUnitTest :app:assembleDebug` verde, com dois testes novos em `FelineRebornTest`. **Não verificado no aparelho**: aparência e custo dos três efeitos; o passe extra é o primeiro desde o Reborn que custa uma passagem full-res quando ligado.
+
+## [Feline Reborn · Rodada B: fundo, reflexo no chão e dolly] — 2026-11-21
+
+- **Fundo selecionável** (`RebornBackground`) sem tocar no Feline: o Reborn ganhou um passe de atmosfera próprio (`FelineRebornShader.ATMOS`), com o mesmo contrato do ATMOS compartilhado (R = luminância do fundo, G = névoa) e desenhado em 1/4 de resolução como antes. `ATMOS` é o visual já aprovado (fumaça e feixes do Feline, inclusive a foto de fundo); `GRID` desenha piso em perspectiva com linhas convergindo no horizonte e anéis de túnel afastando-se do núcleo; `STARS` desenha três camadas de estrelas em paralaxe com cintilação e nebulosa de `fbm`. Se o shader novo não ligar no driver, a cena cai no ATMOS do Feline automaticamente.
+- **Reflexo no chão** (`rebornFloorReflection`, desligado por padrão): espelho barato dentro do `COMPOSE` — a silhueta e o halo logo acima do horizonte são amostrados de novo abaixo dele, comprimidos e desvanecendo, com ondulação de piso molhado. Nenhum passe ou alvo novo, custo de duas leituras de textura por pixel da metade inferior.
+- **Câmera dolly** (`rebornDolly`, 0 = parada por padrão): zoom lento em função do tempo de mídia (`sin` de 0,45 rad/s, até ±7%), então prévia e MP4 continuam idênticos. Entra no mesmo `uScale` do raio, junto com o tamanho do núcleo.
+- Persistência em `VisualizerProjectStore` (`rebornBackground`, `rebornFloorReflection`, `rebornDolly` com clamp 0..1); projetos sem essas chaves abrem na atmosfera aprovada, sem reflexo e sem dolly.
+- UI em Geometria → "Fundo Reborn": chips Atmosfera/Grade/Estrelas, chave "Reflexo no chão" e slider "Câmera dolly".
+- Verificado: shaders 52/52 e 13/13 pares; `:app:testDebugUnitTest :app:assembleDebug` verde, com dois testes novos em `FelineRebornTest` (uniformes do ATMOS/reflexo e round-trip/clamp/defaults). **Não verificado no aparelho**: aparência da grade, das estrelas, do reflexo e do dolly, e o custo por quadro.
+
+## [Feline Reborn · Rodada A: formas, pico e colapso no drop] — 2026-11-21
+
+- **Mesmo Reborn, três leituras das mesmas 64 bandas** (`RebornShape`): `BARS` (o aprovado, com fatias e topo luminoso), `WAVE` (contorno espelhado contínuo, sem degraus entre bandas) e `DOTS` (um nó redondo por banda, no lugar da barra). A geometria continua na `MASK`; `COMPOSE` e `POST` não mudaram.
+- **Linha de pico** (`rebornPeakHold`, ligada por padrão): usa a linha de histórico de 131 ms que o Feline já envia para a GPU como peak-hold barato — a linha fica no mais alto entre agora e um instante atrás, um pouco acima do topo das bandas, e desce junto com elas. Não guarda estado entre quadros.
+- **Colapso no drop** (`rebornDropCollapse`, ligado por padrão): `MusicEventBus` (até agora sem nenhum template consumindo) passa a alimentar o Reborn. O envelope dos eventos `DROP` da análise encolhe o espectro para dentro do disco e acende um anel de choque; como o envelope é função pura do tempo de mídia, prévia e MP4 caem no mesmo quadro.
+- Resposta do drop em `FelineRebornShader.DROP_RESPONSE` (ataque 20 ms, saída 850 ms), compartilhada pelo renderer.
+- Persistência em `VisualizerProjectStore` (`rebornShape`, `rebornPeakHold`, `rebornDropCollapse`); projetos antigos, sem essas chaves, abrem no Reborn aprovado (barras, pico e colapso ligados).
+- UI em Geometria, só quando a cena é o Reborn: chips Barras/Onda/Pontos e duas chaves ("Linha de pico", "Colapso no drop").
+- O Feline original continua intocado: os uniformes novos simplesmente não existem no shader dele.
+- Verificado: shaders 51/51 e 12/12 pares; `:app:testDebugUnitTest :app:assembleDebug` verde, com dois testes novos (round-trip/defaults e uniformes da Rodada A). **Não verificado no aparelho**: aparência das três formas, do pico e do colapso, e custo por quadro.
+
+## [Feline Reborn · correção do texto sobre a logo e identidade separada] — 2026-11-21
+
+- **Corrigido** o texto que aparecia em cima da logo no Feline Reborn: o passe de título (`drawTitle`) não incluía `FELINE_REBORN` na lista de cenas que desenham a identidade dentro do próprio shader, então ele desenhava o nome gerado por cima da composição. O Reborn agora segue a mesma regra do Feline e do Phonk Pulse: a identidade (logo e nome) sai só do shader, uma vez.
+- **Logo e texto agora são interruptores separados**: `centerLogoEnabled` e `centerNameTextEnabled` (ambos ligados por padrão, então projetos antigos abrem idênticos). "Mostrar nome ou logo" continua sendo o master. Com os dois ligados, logo e nome alternam no mesmo corte diagonal; desligando um, o outro aparece sempre, sem alternância.
+- Funciona nas cenas que alternam identidade: Feline, Feline Reborn, Phonk Pulse, Crimson e Referência (prévia GPU e MP4, mesmo caminho); templates também respeitam as duas chaves.
+- UI em Personalizar → Conteúdo: "Mostrar texto / nome" no grupo Textos e "Mostrar logo (imagem)" no grupo Imagens, com aviso quando um dos dois está desligado.
+- Verificado: `:app:testDebugUnitTest :app:assembleDebug` verde, incluindo um teste novo que trava o round-trip das duas chaves. Aparência não vista em aparelho.
+
+## [Feline Reborn · novo template sobre o pipeline do Feline] — 2026-11-21
+
+- **Removido** o `SpectrumStyle.AVEE` criado na rodada anterior (enum, `AudioVisualizer.drawAvee` e o ramo na geometria GPU), por decisão do fundador: o estilo ficou simples demais. Nenhum dos seis estilos originais (LINEAR, MIRROR, CIRCULAR, RING, WAVE, ORBIT) foi tocado, e `StudioScene`/`StudioPreset` existentes seguem intactos.
+- **Novo template `FELINE_REBORN`** ("Feline Reborn"), o item 636 já previsto no documento-mestre. O **Feline original continua sendo o mesmo** — mesmo shader (`FelineAveeShader`), mesmo preset, mesmos projetos salvos; o Reborn é uma cena nova ao lado dele.
+- Pipeline próprio em `FelineRebornShader.kt`, com os mesmos quatro passes do Feline (máscara → halo → compose → beat post), mas máscara densa: 64 bandas do espectro por 180° espelhadas, barras com topo suave e ponta luminosa, eco interno do espectro 131 ms atrás, orelhas reativas por cima (clássicas ou orgânicas) e onda de choque + raios no kick. A máscara carrega quatro canais: silhueta (R), luz das barras (G), choque (B) e energia (A).
+- `COMPOSE` do Reborn colore as barras pela paleta conforme energia e ângulo, tinge o choque, desenha raios no kick, põe um brilho girando dentro do disco, granulado de filme nos meios-tons e mantém chuva, poeira, fumaça, logos com corte diagonal, aro, vinheta e grade do Feline. O passe `POST` (zoom, borrão radial, shake, RGB split, impact frames) é compartilhado — uma câmera só para as duas cenas.
+- Ligado na prévia GPU e na exportação MP4 (mesmo `EternoGpuRenderer`), com fallback: se o shader novo falhar no driver, a cena cai no mask/compose do Feline em vez de preto.
+- Entra no seletor de cenas (Geometria), no catálogo/Criar, nos cards da Início e na miniatura própria; usa os controles já existentes (Raio, Espessura, Glow, paleta, câmera, partículas, orelhas).
+- Verificado: `glslangValidator` (baixado localmente) compilou **51 de 51 shaders** e ligou **12 de 12 pares VS+FS**; `:app:testDebugUnitTest :app:assembleDebug` verde. **Não verificado visualmente**: sem Redmi/emulador aqui, a aparência e o custo por quadro do Reborn precisam de aprovação no aparelho.
+
+## [Auditoria 21/11 · legado, voltar do sistema e I/O de disco] — 2026-11-21
+
+- Removidos `EternoHome()` e `HomeFeature()` de `MainActivity.kt` (127 linhas nunca chamadas). A tela legada não é usada por nada e ainda exibia "ETERNO VISUALIZER / v0.4.1", "GPU LAB 05.0" e dizia que Lyrics Studio e Video Export estavam "planejados"/"em desenvolvimento". Nenhuma mudança de comportamento: não havia chamada.
+- `VisualizerEditor` trata o voltar do sistema: sai da prévia em tela cheia quando ela está aberta e, fora dela, chama o mesmo `onBack` do cabeçalho (que salva o projeto). Antes o gesto fechava o app. A tela de exportação mantém o seu próprio `BackHandler`.
+- Autosave de 900 ms passou a serializar e gravar o projeto em `Dispatchers.IO` — o `SharedPreferences.commit()` é bloqueante e rodava na thread principal a cada edição. Só a lista de projetos volta para o estado da UI. `StudioProjectLibrary.save()` agora está documentado como bloqueante, para ninguém chamá-lo na main thread sem intenção.
+- `StrictMode` (leitura/escrita de disco, `penaltyLog`) ligado em builds debug/Beta para expor I/O acidental na thread principal; release não muda. Filtrar com `adb logcat -s StrictMode`.
+- Verificado: `:app:testDebugUnitTest` = 81 classes / 389 testes verdes (0 falhas, 0 erros) e `:app:assembleDebug` OK. Não verificado em aparelho: voltar no editor, autosave em uso e os avisos do StrictMode.
+
+## [Auditoria 21/11 · permissão de áudio e acessibilidade] — 2026-11-21
+
+- `RECORD_AUDIO` passa a ser pedido no primeiro playback (player/editor com sessão de áudio), uma vez por processo, em vez de na abertura do app: o visualizador e a exportação usam a análise PCM do arquivo e não dependem dele.
+- `rememberReducedMotion()` observa a escala de animação (`ContentObserver`): desligar "Remover animações" no Android vale na hora, sem reiniciar o app.
+- Auditoria externa do código: `:app:testDebugUnitTest` com 81 classes / 389 testes verdes e `:app:assembleDebug` OK (JDK 17 + SDK 36, sem aparelho); gate de shaders e teste no Redmi não executados nessa máquina.
+
 ## [Fase 7 · release candidate e regressão] — 2026-11-13
 
 - AAC recodificado agora é gravado em spool temporário até 64 MiB: o encoder não conserva o conteúdo das amostras na RAM. Metadata da amostra é mantida separadamente, com buffer de leitura reutilizável.

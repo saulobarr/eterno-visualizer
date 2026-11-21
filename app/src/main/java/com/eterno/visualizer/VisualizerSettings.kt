@@ -35,6 +35,8 @@ data class VisualizerSettings(
     val automation: Map<String, List<ParamKey>> = emptyMap(),
     /** B2.1: hand edits over the detected kicks ([KickEdits.encode]). */
     val kickEdits: String = "",
+    /** B2.2: spectrum particle effect (pixelfx). */
+    val particleEffect: String = SpectrumParticleEffect.NONE.id,
     // Lyrics Studio etapa 1.
     val lyrics: LyricsTrack = LyricsTrack(),
     val scene: StudioScene = StudioScene.CLASSIC,

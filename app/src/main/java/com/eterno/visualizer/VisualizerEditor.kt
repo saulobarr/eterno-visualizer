@@ -1277,13 +1277,21 @@ internal fun VisualizerEditor(
                         }
                     }
                     5 -> {
+                        // B2.2: Partículas & Efeitos (pixelfx)
+                        StudioTitle("Partículas & Efeitos", "Visuais dinâmicos sincronizados com o beat")
+                        val currentEffect = SpectrumParticleEffect.byId(settings.particleEffect) ?: SpectrumParticleEffect.NONE
+                        SpectrumParticlePanel(currentEffect) { effect ->
+                            onSettingsChange(settings.copy(particleEffect = effect.id))
+                        }
+                    }
+                    6 -> {
                         StudioTitle("Projeto", "Salvar, desempenho e ajustes de renderização.")
                         StudioLabel("ÁREA DE TRABALHO")
                         Hint("Cores, identidade, imagens e efeitos ficam em Personalizar. " +
                             "Os templates estão em Criar. Aqui permanecem somente as " +
                             "preferências técnicas e as opções do projeto.")
                         Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                            OutlinedButton(onClick = { selectedTab = 6 }) {
+                            OutlinedButton(onClick = { selectedTab = 7 }) {
                                 Text("Personalizar", fontSize = 12.sp)
                             }
                             OutlinedButton(onClick = { selectedTab = 0 }) {
@@ -1368,10 +1376,10 @@ internal fun VisualizerEditor(
             ) {
                 listOf(
                     Triple(0,"Criar",EternoTabIcon.CREATE),
-                    Triple(6,"Personalizar",EternoTabIcon.CUSTOMIZE),
+                    Triple(7,"Personalizar",EternoTabIcon.CUSTOMIZE),
                     Triple(1,"Áudio",EternoTabIcon.AUDIO),
-                    Triple(7,"Composições",EternoTabIcon.LAYERS),
-                    Triple(5,"Projeto",EternoTabIcon.PROJECT)
+                    Triple(5,"Partículas",EternoTabIcon.PARTICLES),
+                    Triple(6,"Projeto",EternoTabIcon.PROJECT)
                 ).forEach { (tab,name,symbol) ->
                     NavigationBarItem(
                         selected = selectedTab == tab,

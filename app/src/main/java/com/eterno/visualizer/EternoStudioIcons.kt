@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.dp
  * Small original vector icons for the five primary destinations.
  * Uniform 24dp stroke system; no bitmaps, fonts, emoji or external dependency.
  */
-internal enum class EternoTabIcon { CREATE, CUSTOMIZE, AUDIO, LAYERS, PROJECT }
+internal enum class EternoTabIcon { CREATE, CUSTOMIZE, AUDIO, LAYERS, PROJECT, PARTICLES }
 
 @Composable
 internal fun EternoStudioIcon(kind: EternoTabIcon, tint: Color) {
@@ -84,6 +84,20 @@ internal fun EternoStudioIcon(kind: EternoTabIcon, tint: Color) {
                     close()
                 }
                 drawPath(folder,tint,style=Stroke(width=line,cap=StrokeCap.Round))
+            }
+            EternoTabIcon.PARTICLES -> {
+                // Sparkles: 4 stars radiating from center
+                fun star(cx:Float,cy:Float,r:Float){
+                    stroke(p(cx,cy-r),p(cx,cy+r))
+                    stroke(p(cx-r,cy),p(cx+r,cy))
+                    stroke(p(cx-r*0.7f,cy-r*0.7f),p(cx+r*0.7f,cy+r*0.7f))
+                    stroke(p(cx+r*0.7f,cy-r*0.7f),p(cx-r*0.7f,cy+r*0.7f))
+                }
+                star(12f,12f,3.5f)
+                drawCircle(tint,radius=0.9f*sx,center=p(5f,6f))
+                drawCircle(tint,radius=0.9f*sx,center=p(19f,8f))
+                drawCircle(tint,radius=1.2f*sx,center=p(7f,18f))
+                drawCircle(tint,radius=0.8f*sx,center=p(18f,17f))
             }
         }
     }

@@ -87,6 +87,10 @@ data class VisualizerSettings(
     val rebornDistortion: Float = 0f,
     val rebornGlitch: Float = 0f,
     val rebornEmbers: Float = 0f,
+    // Nova-style layer (same FX pass): six-fold mirror, light sweep and tape lines.
+    val rebornMirror: Float = 0f,
+    val rebornSweep: Float = 0f,
+    val rebornScan: Float = 0f,
     // Feline Reborn · Rodada C: living palette — a fourth stop on the peaks and
     // a slow hue drift. Both at zero leave the approved palette untouched.
     val rebornAccent: RebornAccent = RebornAccent.MAGENTA,

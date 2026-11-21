@@ -179,6 +179,11 @@ uniform float uDistort;
 uniform float uGlitch;
 uniform float uEmbers;
 uniform vec3 uEmberColor;
+// Nova-style layer (opt-in): six-fold mirror, travelling light and tape lines.
+uniform float uMirror;
+uniform float uSweep;
+uniform float uScan;
+uniform vec3 uSweepColor;
 
 """ + COMMON + """
 void main() {
@@ -193,6 +198,19 @@ void main() {
         c *= 1.0 + uDistort * (0.12 * r2 - 0.04);
         c += vec2(streak * 0.0025, streak * 0.0018) * uDistort * (0.6 + 0.6 * uBeat);
         uv = clamp(c + 0.5, 0.001, 0.999);
+    }
+
+    // ---------- 1b. Mirror: six-fold kaleidoscope around the centre ----------
+    // Folds the angle into one wedge and rebuilds the position from it, then
+    // blends with the original frame so the slider can be gentle.
+    if (uMirror > 0.001) {
+        vec2 c = (uv - 0.5) * vec2(aspect, 1.0);
+        float r = length(c);
+        float a = atan(c.y, c.x);
+        float wedge = 1.0471976;                 // 2π / 6
+        float folded = abs(mod(a + wedge * 0.5, wedge) - wedge * 0.5);
+        vec2 k = vec2(cos(folded), sin(folded)) * r;
+        uv = mix(uv, clamp(k / vec2(aspect, 1.0) + 0.5, 0.001, 0.999), uMirror);
     }
 
     // ---------- 2. Glitch: sliced displacement plus RGB split ----------
@@ -238,6 +256,24 @@ void main() {
         // Fade in as they rise, so nothing appears at the bottom edge.
         float rise = smoothstep(-1.0, 0.6, screen.y);
         col += uEmberColor * ember * uEmbers * rise * (0.55 + 0.45 * uKick) * 1.4;
+    }
+
+    // ---------- 4. Light sweep: a narrow band crossing on media time ----------
+    if (uSweep > 0.001) {
+        float travel = fract(uMediaSec * 0.16) * 1.6 - 0.35;
+        float axis = uv.x * 0.78 + uv.y * 0.44;
+        float d = axis - travel;
+        float band = exp(-d * d * 110.0) + 0.30 * exp(-d * d * 7.0);
+        float edge = smoothstep(0.0, 0.15, d) * (1.0 - smoothstep(0.35, 0.70, d));
+        col += uSweepColor * band * uSweep * (0.30 + 0.45 * edge) * (0.55 + 0.45 * uKick);
+    }
+
+    // ---------- 5. Tape lines: soft scanlines rolling upwards ----------
+    if (uScan > 0.001) {
+        float roll = fract(uv.y + uMediaSec * 0.05);
+        float lines = 0.5 + 0.5 * sin(roll * 940.0);
+        col *= 1.0 - uScan * 0.34 * lines;
+        col *= 1.0 - uScan * 0.06 * (0.5 + 0.5 * sin(uv.y * 7.0 + uMediaSec * 2.3));
     }
 
     frag = vec4(col, 1.0);

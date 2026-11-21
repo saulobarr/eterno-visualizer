@@ -298,4 +298,19 @@ Em aberto:
 - [ ] Sobre "efeitos do Nova editor": nenhum app desse nome existe no repositório nem nas referências do projeto, então nada foi copiado. Para trazer efeitos de um editor externo, mandar o nome do efeito (ou um print) e ele entra como chave nova no Reborn ou no Lyrics.
 - [ ] Nada pendente de commit: esta rodada foi commitada e enviada junto do commit das Rodadas A–D (ver "Em aberto" da décima primeira rodada).
 
+### Décima terceira rodada (21/11, efeitos estilo Nova Editor)
+
+O fundador esclareceu que **Nova Editor é o app da NovaVision** (editor de vídeo estilo After Effects no celular: camadas, keyframes, 1.400+ efeitos, presets, máscaras/tiles, efeitos de tempo e twixtor).
+
+Feito:
+- [x] Três efeitos do vocabulário dele no passe FX do Reborn, desligados por padrão: **espelho em seis fatias** (`rebornMirror`), **luz varrendo** (`rebornSweep`) e **linhas de fita/VHS** (`rebornScan`).
+- [x] Sem passe novo: entram no `FelineRebornShader.FX` que já existia; com os seis controles do passe em zero ele não roda e o alvo full-res nem é alocado.
+- [x] Espelho por dobra de ângulo (cunha de 60°) com correção de aspecto e mistura pela força; luz com posição em tempo de mídia e cor do topo da paleta; linhas com rolagem em tempo de mídia e escurecimento suave.
+- [x] Persistência com clamp, UI em Geometria → "Efeitos Reborn", versão 0.9.17.0 (112), docs em `CHANGELOG.md` e neste arquivo, teste novo em `FelineRebornTest`.
+
+Em aberto:
+- [ ] Testar no Redmi: aparência dos três e custo com todos ligados (o passe FX é o único full-res do Reborn).
+- [ ] Se o espelho cortar o logo/texto central de forma estranha, mover a dobra para antes da composição ou limitar a força a 60%.
+- [ ] Do catálogo do Nova, ficam para uma próxima rodada os que exigem estrutura nova: **efeitos de tempo** (`CC Wide Time`, `S_TimeSlice`) precisam de histórico de quadros; **twixtor/optical flow** precisa de estimativa de movimento; **máscaras/tiles** precisam de uma máscara no pipeline — nenhum cabe num passe de fragment único.
+
 Relatório completo: documento "Eterno Studio — mapa, auditoria e plano das Fases 0 e 1".

@@ -349,6 +349,43 @@ class FelineRebornTest {
         assertFalse(loaded.autoPresetOnImport)
     }
 
+    @Test fun novaStyleLayerIsOffByDefaultAndStaysInRange() {
+        val defaults = VisualizerSettings()
+        assertEquals(0f, defaults.rebornMirror, 0f)
+        assertEquals(0f, defaults.rebornSweep, 0f)
+        assertEquals(0f, defaults.rebornScan, 0f)
+        // The FX pass carries every uniform the renderer sets (a missing one is silently ignored).
+        listOf("uMirror", "uSweep", "uScan", "uSweepColor").forEach { name ->
+            assertTrue("FX sem $name", FelineRebornShader.FX.contains(name))
+        }
+
+        val restored = VisualizerProjectStore.deserialize(VisualizerProjectStore.serialize(
+            defaults.copy(rebornMirror = .5f, rebornSweep = .25f, rebornScan = .8f)))
+        assertEquals(.5f, restored.rebornMirror, 1e-4f)
+        assertEquals(.25f, restored.rebornSweep, 1e-4f)
+        assertEquals(.8f, restored.rebornScan, 1e-4f)
+
+        val json = org.json.JSONObject(VisualizerProjectStore.serialize(defaults))
+        json.put("rebornMirror", 4.0)
+        json.put("rebornSweep", -2.0)
+        json.put("rebornScan", 9.0)
+        val clamped = VisualizerProjectStore.deserialize(json.toString())
+        assertEquals(1f, clamped.rebornMirror, 1e-4f)
+        assertEquals(0f, clamped.rebornSweep, 1e-4f)
+        assertEquals(1f, clamped.rebornScan, 1e-4f)
+
+        // Older projects have no keys: the approved frame is untouched.
+        val old = org.json.JSONObject(VisualizerProjectStore.serialize(
+            defaults.copy(rebornMirror = .7f, rebornSweep = .7f, rebornScan = .7f)))
+        old.remove("rebornMirror")
+        old.remove("rebornSweep")
+        old.remove("rebornScan")
+        val loaded = VisualizerProjectStore.deserialize(old.toString())
+        assertEquals(0f, loaded.rebornMirror, 0f)
+        assertEquals(0f, loaded.rebornSweep, 0f)
+        assertEquals(0f, loaded.rebornScan, 0f)
+    }
+
     @Test fun spectrumStylesNoLongerOfferTheRemovedAveeStyle() {
         assertTrue(SpectrumStyle.values().none { it.name == "AVEE" })
         assertEquals(listOf("LINEAR", "MIRROR", "CIRCULAR", "RING", "WAVE", "ORBIT"),

@@ -883,7 +883,8 @@ internal class EternoGpuRenderer(
         val compose = felineCompose
         // Rodada D: the FX layer only allocates its full-res target when used.
         val fxOn = s.scene == StudioScene.FELINE_REBORN && rebornFxProgram != 0 &&
-            (s.rebornDistortion > 0f || s.rebornGlitch > 0f || s.rebornEmbers > 0f)
+            (s.rebornDistortion > 0f || s.rebornGlitch > 0f || s.rebornEmbers > 0f ||
+                s.rebornMirror > 0f || s.rebornSweep > 0f || s.rebornScan > 0f)
         if (fxOn && (rebornFx?.w != fullW || rebornFx?.h != fullH)) {
             rebornFx?.destroy()
             rebornFx = GpuTarget.create(fullW, fullH)
@@ -1175,6 +1176,10 @@ internal class EternoGpuRenderer(
             uniform1f(p, "uEmbers", s.rebornEmbers)
             uniform3f(p, "uEmberColor", palette.middle.red, palette.middle.green,
                 palette.middle.blue)
+            uniform1f(p, "uMirror", s.rebornMirror)
+            uniform1f(p, "uSweep", s.rebornSweep)
+            uniform1f(p, "uScan", s.rebornScan)
+            uniform3f(p, "uSweepColor", palette.top.red, palette.top.green, palette.top.blue)
             GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         }
 

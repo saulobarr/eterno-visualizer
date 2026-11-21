@@ -183,6 +183,9 @@ internal object VisualizerProjectStore {
             put("rebornDistortion", s.rebornDistortion.toDouble())
             put("rebornGlitch", s.rebornGlitch.toDouble())
             put("rebornEmbers", s.rebornEmbers.toDouble())
+            put("rebornMirror", s.rebornMirror.toDouble())
+            put("rebornSweep", s.rebornSweep.toDouble())
+            put("rebornScan", s.rebornScan.toDouble())
             put("rebornAccent", s.rebornAccent.name)
             put("rebornAccentMix", s.rebornAccentMix.toDouble())
             put("rebornHueDrift", s.rebornHueDrift.toDouble())
@@ -356,6 +359,9 @@ internal object VisualizerProjectStore {
                 rebornDistortion = number("rebornDistortion", d.rebornDistortion).coerceIn(0f, 1f),
                 rebornGlitch = number("rebornGlitch", d.rebornGlitch).coerceIn(0f, 1f),
                 rebornEmbers = number("rebornEmbers", d.rebornEmbers).coerceIn(0f, 1f),
+                rebornMirror = number("rebornMirror", d.rebornMirror).coerceIn(0f, 1f),
+                rebornSweep = number("rebornSweep", d.rebornSweep).coerceIn(0f, 1f),
+                rebornScan = number("rebornScan", d.rebornScan).coerceIn(0f, 1f),
                 rebornAccent = enumOr(json.optString("rebornAccent", d.rebornAccent.name),
                     RebornAccent.values(), d.rebornAccent),
                 rebornAccentMix = number("rebornAccentMix", d.rebornAccentMix).coerceIn(0f, 1f),

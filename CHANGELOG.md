@@ -2,6 +2,17 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [Reborn · camada de efeitos estilo Nova (espelho, luz varrendo, linhas de fita)] — 2026-11-21
+
+- Pedido do fundador: aproveitar efeitos do **Nova Editor** (NovaVision, editor estilo After Effects no celular). Escolhidos três do vocabulário dele que fazem sentido num visualizer e cabem no passe que já existe — **sem passe novo**, sem alvo novo, sem custo quando desligados (`rebornMirror`, `rebornSweep`, `rebornScan` em zero = o passe FX nem roda).
+- **Espelho em seis fatias** (`uMirror`): caleidoscópio por dobra de ângulo — o ângulo é reduzido a uma cunha de 60° e a posição é reconstruída a partir dela, com correção de aspecto; a força mistura o quadro dobrado com o original, então o slider vai de sutil a total.
+- **Luz varrendo** (`uSweep`): banda estreita com halo largo atravessando o quadro na diagonal, posição em **tempo de mídia** (prévia = MP4), intensidade modulada pelo kick; cor vem do topo da paleta (`uSweepColor`).
+- **Linhas de fita / VHS** (`uScan`): scanlines rolando para cima em tempo de mídia, com escurecimento suave e uma variação lenta de brilho — sem reamostrar o quadro, então não custa uma segunda leitura de textura.
+- Ordem no passe: vidro → espelho → glitch → brasas → luz → linhas, tudo dentro do mesmo fragment shader determinístico.
+- Persistência em `VisualizerProjectStore` com clamp 0..1; projetos antigos (sem as chaves) abrem com os três desligados.
+- UI em Geometria → "Efeitos Reborn", com uma linha de ajuda; versão 0.9.17.0 (112).
+- Verificado: shaders 53/53 e 12/12 pares; build e testes verdes, com um teste novo em `FelineRebornTest` (defaults, uniforms presentes no FX, round-trip e clamp). **Não verificado no aparelho**: aparência do espelho, da luz e das linhas, e o custo do passe com os três ligados ao mesmo tempo.
+
 ## [Lyrics Studio · a letra sai do app: .lrc e .srt] — 2026-11-21
 
 - **Item 515 (parte 1)**: o Lyrics Studio guardava o tempo das linhas só no projeto. Agora `LyricsWriter` (Kotlin puro, sem Android e sem GL) escreve **LRC** e **SRT** a partir do `LyricsTrack` — o mesmo texto na prévia e no arquivo.

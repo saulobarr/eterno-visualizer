@@ -277,8 +277,8 @@ internal fun VisualizerEditor(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
-                    Text("ETERNO  /  LIVE", color = TextColor, fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold, letterSpacing = 1.7.sp)
+                    Text("Tela cheia", color = TextColor, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                        fontFamily = com.eterno.visualizer.ui.theme.EternoFonts.Display)
                     Text("Prévia sem controles", color = Secondary, fontSize = 11.sp)
                 }
                 OutlinedButton(onClick = { fullscreen = false },
@@ -415,9 +415,8 @@ internal fun VisualizerEditor(
                                     shape = RoundedCornerShape(8.dp)
                                 ) {
                                     Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
-                                        Text("●  LIVE", color = EternoColors.Live,
-                                            fontSize = 9.sp, fontWeight = FontWeight.Bold,
-                                            letterSpacing = 1.sp)
+                                        Text("Ao vivo", color = EternoColors.Live,
+                                            fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                                         Text(if (settings.gpuPreviewEnabled || settings.scene == StudioScene.LYRICS) "GPU 3.0" else "CANVAS",
                                             color = Secondary, fontSize = 8.sp)
                                     }
@@ -1695,7 +1694,7 @@ private fun PanelHandle(height: EditorPanelHeight, onHeightRaw: (EditorPanelHeig
         Spacer(Modifier.height(5.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             EditorPanelHeight.values().forEach { h ->
-                Text(h.label.uppercase(), fontSize = 9.sp, letterSpacing = 1.sp, fontWeight = FontWeight.SemiBold,
+                Text(h.label.lowercase().replaceFirstChar { it.uppercase() }, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
                     color = if (h == height) Accent else Secondary)
             }
         }
@@ -1809,7 +1808,9 @@ private fun StudioTitle(title: String, detail: String) {
 
 @Composable
 private fun StudioLabel(label: String) {
-    Text(label, color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+    // Design 2: section titles in sentence case and the text colour (amber is for selection/actions).
+    Text(label.lowercase().replaceFirstChar { it.uppercase() }.replace("Vhs", "VHS").replace("Gpu", "GPU").replace("reborn", "Reborn"),
+        color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     Spacer(Modifier.height(10.dp))
 }
 

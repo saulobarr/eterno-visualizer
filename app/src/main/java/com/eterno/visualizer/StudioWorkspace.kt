@@ -36,6 +36,7 @@ private val Secondary = EternoColors.Muted
 private val Mint = EternoColors.Success
 
 @Composable
+// Legacy (pre-redesign) workspace, not called by any screen; kept out of Design 2 on purpose.
 internal fun StudioWorkspace(
     projects: List<StudioProject>, hasSession: Boolean,
     onNew: () -> Unit, onImport: () -> Unit,

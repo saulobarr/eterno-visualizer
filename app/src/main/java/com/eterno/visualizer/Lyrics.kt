@@ -10,11 +10,36 @@ data class LyricLine(
     val move: LyricMove? = null,
     /** Start of each word (ms), from Enhanced LRC or word Tap-Sync; null = estimated. */
     val words: List<Long>? = null,
+    /** L2.4: per-word overrides by word index (colour, size); null = none. */
+    val looks: Map<Int, WordLook>? = null,
 ) {
     val timed: Boolean get() = startMs >= 0 && endMs > startMs
     val wordCount: Int get() = text.split(' ').count { it.isNotEmpty() }
     /** Word times are used only when they match the words of the current text. */
     val hasWordTimes: Boolean get() = words != null && words.size == wordCount && words.isNotEmpty()
+}
+
+/** L2.4: one word's own look. [color] 0 = keep the line's colour; [size] multiplies the text size. */
+data class WordLook(val color: Int = 0, val size: Float = 1f) {
+    val isDefault: Boolean get() = color == 0 && kotlin.math.abs(size - 1f) < 1e-3f
+    fun sanitized() = copy(size = size.coerceIn(.5f, 2f))
+
+    companion object {
+        fun toJson(looks: Map<Int, WordLook>?): JSONObject = JSONObject().apply {
+            looks?.forEach { (i, l) -> if (!l.isDefault) put(i.toString(), JSONObject().put("c", l.color).put("s", l.size.toDouble())) }
+        }
+        fun fromJson(json: JSONObject?): Map<Int, WordLook>? {
+            if (json == null || json.length() == 0) return null
+            val out = HashMap<Int, WordLook>()
+            json.keys().forEach { k ->
+                val i = k.toIntOrNull() ?: return@forEach
+                val o = json.optJSONObject(k) ?: return@forEach
+                val l = WordLook(o.optInt("c", 0), o.optDouble("s", 1.0).toFloat()).sanitized()
+                if (i in 0..200 && !l.isDefault) out[i] = l
+            }
+            return out.takeIf { it.isNotEmpty() }
+        }
+    }
 }
 
 /** Etapa 1 effects, kept only to read old projects (mapped to [LyricMove]). */
@@ -70,7 +95,8 @@ data class LyricsTrack(
         put("roles", JSONObject().apply { roles.forEach { (r, l) -> put(r.name, l.toJson()) } })
         put("lines", JSONArray().apply { lines.forEach {
             put(JSONArray().put(it.startMs).put(it.endMs).put(it.text).put(it.role?.name ?: "").put(it.move?.name ?: "")
-                .put(JSONArray().apply { it.words?.forEach { w -> put(w) } }))
+                .put(JSONArray().apply { it.words?.forEach { w -> put(w) } })
+                .put(WordLook.toJson(it.looks)))
         } })
     }
 
@@ -87,7 +113,8 @@ data class LyricsTrack(
                 LyricLine(l.optLong(0, -1), l.optLong(1, -1), l.optString(2),
                     enumValues<LyricRole>().firstOrNull { it.name == l.optString(3) },
                     enumValues<LyricMove>().firstOrNull { it.name == l.optString(4) },
-                    if (w == null || w.length() == 0) null else (0 until w.length()).map { w.optLong(it, 0L) })
+                    if (w == null || w.length() == 0) null else (0 until w.length()).map { w.optLong(it, 0L) },
+                    WordLook.fromJson(l.optJSONObject(6)))
             }
             val effect = LyricEffect.values().firstOrNull { it.name == json.optString("effect") } ?: LyricEffect.POP
             val position = LyricPosition.values().firstOrNull { it.name == json.optString("position") } ?: LyricPosition.LOW

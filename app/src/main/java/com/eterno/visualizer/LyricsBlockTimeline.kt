@@ -79,6 +79,8 @@ internal fun LyricsBlockTimeline(
     var view by remember(songMs) { mutableStateOf(LyricsTimeline.initialView(timeMs, songMs)) }
     var selected by remember { mutableStateOf(emptySet<Int>()) }
     var open by remember { mutableIntStateOf(-1) }
+    // L2.4: the word picked inside the open phrase (its own colour/size).
+    var pickedWord by remember { mutableIntStateOf(-1) }
     var snap by remember { mutableStateOf(Snap.BEAT) }
     var multi by remember { mutableStateOf(false) }
     var interacting by remember { mutableStateOf(false) }
@@ -88,6 +90,7 @@ internal fun LyricsBlockTimeline(
     val lines = track.lines
     if (selected.any { it !in lines.indices }) selected = selected.filter { it in lines.indices }.toSet()
     if (open !in lines.indices) open = -1
+    if (open < 0 || pickedWord >= (lines.getOrNull(open)?.wordCount ?: 0)) pickedWord = -1
 
     // Follow the playhead while playing and not touching.
     LaunchedEffect(timeMs) { if (!interacting) view = LyricsTimeline.follow(view, timeMs, songMs) }
@@ -206,8 +209,11 @@ internal fun LyricsBlockTimeline(
                             }
                             curSelected == setOf(hit) -> {
                                 haptics.tick()
-                                if (curOpen == hit) { open = -1; view = LyricsTimeline.zoom(view, snapshot[hit].startMs, .5f, songMs) }
-                                else { open = hit; view = LyricsTimeline.fit(snapshot[hit], songMs) }
+                                if (curOpen == hit) {
+                                    // Open phrase: a tap picks the word under the finger (L2.4).
+                                    val w = LyricsTimeline.wordAt(snapshot[hit], downMs)
+                                    pickedWord = if (w == pickedWord) -1 else w
+                                } else { open = hit; pickedWord = -1; view = LyricsTimeline.fit(snapshot[hit], songMs) }
                             }
                             else -> { selected = setOf(hit); open = -1; onSeekTo(snapshot[hit].startMs) }
                         }
@@ -274,11 +280,15 @@ internal fun LyricsBlockTimeline(
                             val starts = LyricsTools.wordStarts(l)
                             for (k in ws.indices) {
                                 val wx = v.xOf(starts.getOrElse(k) { l.startMs }, w)
-                                if (k > 0) drawLine(live, Offset(wx, top + 3.dp.toPx()), Offset(wx, top + h - 3.dp.toPx()), 2.dp.toPx())
                                 val next = if (k + 1 < ws.size) v.xOf(starts.getOrElse(k + 1) { l.endMs }, w) else x1
+                                if (k == pickedWord) drawRoundRect(accent.copy(alpha = .35f), Offset(wx + 1.dp.toPx(), top + 4.dp.toPx()),
+                                    Size((next - wx - 2.dp.toPx()).coerceAtLeast(2f), h - 8.dp.toPx()), CornerRadius(5.dp.toPx()))
+                                if (k > 0) drawLine(live, Offset(wx, top + 3.dp.toPx()), Offset(wx, top + h - 3.dp.toPx()), 2.dp.toPx())
                                 val tx = maxOf(wx + 4.dp.toPx(), x0 + 8.dp.toPx())   // first word clears the block edge
                                 val maxW = (next - tx - 2.dp.toPx()).roundToInt()
-                                if (maxW > 8) drawText(measurer.measure(ws[k], TextStyle(color = textColor, fontSize = 11.sp),
+                                val own = l.looks?.get(k)?.takeIf { it.color != 0 }?.let { Color(it.color) } ?: textColor
+                                if (maxW > 8) drawText(measurer.measure(ws[k], TextStyle(color = own, fontSize = 11.sp,
+                                    fontWeight = if (l.looks?.containsKey(k) == true) FontWeight.Bold else FontWeight.Normal),
                                     overflow = TextOverflow.Clip, maxLines = 1, constraints = Constraints(maxWidth = maxW)),
                                     topLeft = Offset(tx, top + h / 2 - 7.dp.toPx()))
                             }
@@ -310,9 +320,38 @@ internal fun LyricsBlockTimeline(
         } else {
             if (single != null) Text("Início " + clock(single.startMs) + " · Fim " + clock(single.endMs) +
                 " · " + "%.2f s".format((single.endMs - single.startMs) / 1000f) +
-                if (open >= 0) " · arraste as marcas ciano para ajustar cada palavra" else "",
+                if (open >= 0) " · arraste as marcas ciano para o tempo, toque numa palavra para a cor e o tamanho" else "",
                 color = soft, fontSize = 11.sp)
             else Text("${selected.size} blocos selecionados: movem juntos", color = soft, fontSize = 11.sp)
+            val wordLine = lines.getOrNull(open)
+            if (wordLine != null && pickedWord >= 0) {
+                val words = wordLine.text.split(' ').filter { it.isNotEmpty() }
+                val current = wordLine.looks?.get(pickedWord) ?: WordLook()
+                fun setLook(l: WordLook) = set(track.copy(lines = LyricsTimeline.setWordLook(lines, open, pickedWord, l)))
+                Text("Palavra “" + words.getOrElse(pickedWord) { "" } + "”: cor e tamanho só dela", color = textColor, fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    WORD_COLORS.forEach { c ->
+                        val on = current.color == c
+                        Box(Modifier.size(30.dp).clip(RoundedCornerShape(15.dp))
+                            .background(if (c == 0) EternoColors.Surface else Color(c))
+                            .border(if (on) 2.dp else 1.dp, if (on) live else EternoColors.Border, RoundedCornerShape(15.dp))
+                            .clickable { haptics.tick(); setLook(current.copy(color = c)) }
+                            .semantics { contentDescription = if (c == 0) "Cor da linha" else "Cor da palavra" },
+                            contentAlignment = Alignment.Center) {
+                            if (c == 0) Text("—", color = muted, fontSize = 12.sp)
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(.8f, 1f, 1.25f, 1.5f).forEach { z ->
+                        EternoChip("×" + (if (z == 1f) "1" else z.toString().replace('.', ',')), kotlin.math.abs(current.size - z) < .01f,
+                            { setLook(current.copy(size = z)) })
+                    }
+                    if (!current.isDefault) EternoChip("Limpar", false, { setLook(WordLook()) })
+                }
+            }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 fun apply(newLines: List<LyricLine>) { set(track.copy(lines = newLines)) }
                 listOf(-50L, -10L, 10L, 50L).forEach { d ->
@@ -324,6 +363,9 @@ internal fun LyricsBlockTimeline(
                     ActionChip("Dividir no cursor", canSplit) {
                         apply(LyricsTimeline.split(lines, i, timeMs)); selected = setOf(i); open = -1
                     }
+                }
+                if (open >= 0) ActionChip("Fechar palavras") {
+                    view = LyricsTimeline.zoom(view, lines.getOrNull(open)?.startMs ?: timeMs, .5f, songMs); open = -1; pickedWord = -1
                 }
                 ActionChip("Duplicar") {
                     val (out, copies) = LyricsTimeline.duplicate(lines, selected, songMs)
@@ -343,6 +385,10 @@ internal fun LyricsBlockTimeline(
         }
     }
 }
+
+/** L2.4 palette: 0 = the line's own colour, then white, iris, cyan, gold, coral, lime. */
+private val WORD_COLORS = listOf(0, 0xFFFFFFFF.toInt(), 0xFFAC94FF.toInt(), 0xFF70E7EC.toInt(), 0xFFFFC978.toInt(),
+    0xFFFF7A7A.toInt(), 0xFFB8F27C.toInt())
 
 private fun clock(ms: Long) = "%d:%02d.%03d".format(ms / 60_000, (ms / 1000) % 60, ms % 1000)
 

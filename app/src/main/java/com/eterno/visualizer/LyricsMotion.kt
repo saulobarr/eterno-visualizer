@@ -156,9 +156,13 @@ object LyricsTools {
         val mid = l.text.length / 2
         val cut = l.text.indices.filter { l.text[it] == ' ' }.minByOrNull { abs(it - mid) } ?: mid
         val a = l.text.substring(0, cut).trim(); val b = l.text.substring(cut).trim()
-        if (!l.timed) return@flatMap listOf(l.copy(text = a), l.copy(text = b))
+        // Per-word looks follow their words (word numbers restart in the second half).
+        val n = a.split(' ').count { it.isNotEmpty() }
+        val lookA = l.looks?.filterKeys { it < n }?.takeIf { it.isNotEmpty() }
+        val lookB = l.looks?.filterKeys { it >= n }?.mapKeys { it.key - n }?.takeIf { it.isNotEmpty() }
+        if (!l.timed) return@flatMap listOf(l.copy(text = a, looks = lookA), l.copy(text = b, looks = lookB))
         val at = l.startMs + (l.endMs - l.startMs) * a.length / (a.length + b.length).coerceAtLeast(1)
-        listOf(l.copy(endMs = at, text = a), l.copy(startMs = at, text = b))
+        listOf(l.copy(endMs = at, text = a, looks = lookA), l.copy(startMs = at, text = b, looks = lookB))
     }
 
     /** Shift every timed line by [deltaMs] (global sync fix). */
@@ -345,7 +349,8 @@ object LyricsMotion {
 
     /** Wraps [text] into lines no wider than [maxEm]; returns glyph pieces (x = glyph centre, em). */
     private fun layout(text: String, style: LyricTextStyle, measure: GlyphMeasure, maxEm: Float,
-                       emphasisOn: Boolean, adlibsOn: Boolean = false): Pair<List<Piece>, List<Float>> {
+                       emphasisOn: Boolean, adlibsOn: Boolean = false,
+                       looks: Map<Int, WordLook>? = null): Pair<List<Piece>, List<Float>> {
         val raw = LyricsTools.words(text)
         val adlib = if (adlibsOn) adlibFlags(raw) else BooleanArray(raw.size)
         val hasLower = text.any { it.isLowerCase() }
@@ -358,7 +363,8 @@ object LyricsMotion {
             if (adlibsOn) c = c.replace("(", "").replace(")", "")
             if (style.uppercase) c.uppercase() else c
         }
-        val scaleOf = { i: Int -> if (adlib[i]) ADLIB_SCALE else 1f }
+        // L2.4: a word with its own size takes that room in the line (wrapping included).
+        val scaleOf = { i: Int -> (if (adlib[i]) ADLIB_SCALE else 1f) * (looks?.get(i)?.size ?: 1f) }
         shown.forEachIndexed { wi, w ->
             val ww = wordWidth(w, scaleOf(wi))
             if (cur.isNotEmpty() && curW + space + ww > maxEm) { rows.add(cur); cur = ArrayList(); curW = 0f }
@@ -426,7 +432,7 @@ object LyricsMotion {
             val typewriter = move == LyricMove.TYPEWRITER
             val emPx = BASE_EM_PX * st.size * (look?.sizeMul ?: 1f) * (w / 1080f)
             val maxEm = st.maxWidth * w / emPx
-            val (pieces, widths) = layout(line.text, st, measure, maxEm, track.emphasis, track.adlibs)
+            val (pieces, widths) = layout(line.text, st, measure, maxEm, track.emphasis, track.adlibs, line.looks)
             if (pieces.isEmpty()) continue
             val rows = widths.size
             val blockW = widths.maxOrNull() ?: 1f
@@ -503,6 +509,8 @@ object LyricsMotion {
                 loop(an.loop, tau, lineS, an.loopAmount, (gx + blockW / 2) / blockW.coerceAtLeast(.01f), gi, o, sungHl)
                 if (p.emph) { o.sx *= 1.12f; o.sy *= 1.12f; o.highlight = maxOf(o.highlight, .9f) }
                 if (p.adlib) { o.sx *= ADLIB_SCALE; o.sy *= ADLIB_SCALE; o.alpha *= ADLIB_ALPHA }
+                val wordLook = line.looks?.get(p.word)
+                if (wordLook != null) { o.sx *= wordLook.size; o.sy *= wordLook.size }
                 if (beatOn) {
                     o.glow += bt.glow * env * 1.2f
                     if (bt.emphasis > 0f && timeMs in wStart until wEnd) {
@@ -521,7 +529,9 @@ object LyricsMotion {
                     (o.alpha * st.opacity).coerceIn(0f, 1f), o.blur.coerceIn(0f, 1f), o.glitch.coerceIn(0f, 1f),
                     o.highlight.coerceIn(0f, 1f), o.glow,
                     ((gx + blockW / 2) / blockW.coerceAtLeast(.01f)).coerceIn(0f, 1f),
-                    ((gy + blockH / 2) / blockH.coerceAtLeast(.01f)).coerceIn(0f, 1f), tint))
+                    ((gy + blockH / 2) / blockH.coerceAtLeast(.01f)).coerceIn(0f, 1f),
+                    // L2.4: the word's own colour replaces the fill (and the song-part tint).
+                    if (wordLook != null && wordLook.color != 0) (wordLook.color and 0x00FFFFFF) or (0xFF shl 24) else tint))
             }
             if (st.boxOpacity > .001f) {
                 val lineAlpha = minOf((ageMs / 160f).coerceIn(0f, 1f), 1 - exitR) * st.opacity

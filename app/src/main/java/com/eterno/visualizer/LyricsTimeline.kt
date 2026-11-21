@@ -173,10 +173,13 @@ internal object LyricsTimeline {
         var cut = starts.indexOfFirst { it >= atMs }
         if (cut < 0) cut = words.size - 1
         cut = cut.coerceIn(1, words.size - 1)
+        // Per-word looks follow their words to each side.
+        val leftLooks = l.looks?.filterKeys { it < cut }?.takeIf { it.isNotEmpty() }
+        val rightLooks = l.looks?.filterKeys { it >= cut }?.mapKeys { it.key - cut }?.takeIf { it.isNotEmpty() }
         val left = l.copy(endMs = atMs, text = words.take(cut).joinToString(" "),
-            words = if (l.hasWordTimes) starts.take(cut).map { min(it, atMs) } else null)
+            words = if (l.hasWordTimes) starts.take(cut).map { min(it, atMs) } else null, looks = leftLooks)
         val right = l.copy(startMs = atMs, text = words.drop(cut).joinToString(" "),
-            words = if (l.hasWordTimes) starts.drop(cut).map { max(it, atMs) } else null)
+            words = if (l.hasWordTimes) starts.drop(cut).map { max(it, atMs) } else null, looks = rightLooks)
         return lines.toMutableList().also { it[index] = left; it.add(index + 1, right) }
     }
 
@@ -211,6 +214,25 @@ internal object LyricsTimeline {
         if (hi < lo) return lines
         starts[wordIndex] = timeMs.coerceIn(lo, hi)
         return lines.toMutableList().also { it[index] = l.copy(words = starts) }
+    }
+
+    /** L2.4: give word [wordIndex] of line [index] its own look (a default look removes it). */
+    fun setWordLook(lines: List<LyricLine>, index: Int, wordIndex: Int, look: WordLook): List<LyricLine> {
+        val l = lines.getOrNull(index) ?: return lines
+        if (wordIndex !in 0 until l.wordCount) return lines
+        val map = (l.looks ?: emptyMap()).toMutableMap()
+        val clean = look.sanitized()
+        if (clean.isDefault) map.remove(wordIndex) else map[wordIndex] = clean
+        return lines.toMutableList().also { it[index] = l.copy(looks = map.takeIf { m -> m.isNotEmpty() }) }
+    }
+
+    /** Index of the word being sung at [timeMs] inside line [l] (by word starts), or -1. */
+    fun wordAt(l: LyricLine, timeMs: Long): Int {
+        if (!l.timed || timeMs < l.startMs || timeMs > l.endMs) return -1
+        val starts = LyricsTools.wordStarts(l)
+        var k = -1
+        for (i in starts.indices) if (starts[i] <= timeMs) k = i
+        return k.coerceAtLeast(0)
     }
 
     /**

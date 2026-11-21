@@ -70,7 +70,8 @@ internal fun EternoPersonalizationPanel(
     val isSource = settings.scene == StudioScene.REFERENCE
     val isCrimson = settings.scene == StudioScene.CRIMSON
     val isPremium = settings.templateId.isNotBlank()
-    val isFeline = settings.scene == StudioScene.FELINE || settings.scene == StudioScene.PHONK_PULSE
+    val isFeline = settings.scene == StudioScene.FELINE || settings.scene == StudioScene.PHONK_PULSE ||
+        settings.scene == StudioScene.FELINE_REBORN
     val c = settings.crimson
     val haptics = com.eterno.visualizer.ui.theme.rememberEternoHaptics()
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -463,6 +464,9 @@ internal fun EternoPersonalizationPanel(
                             composition = project.withLayer(project.layer(LayerId.TITLE).copy(visible = it))))
                     }
                     if (settings.centerTextEnabled) {
+                        CompactToggle("Mostrar texto / nome", settings.centerNameTextEnabled) {
+                            onSettingsChange(settings.copy(centerNameTextEnabled = it))
+                        }
                         OutlinedTextField(
                             value = settings.centerText,
                             onValueChange = {
@@ -473,6 +477,9 @@ internal fun EternoPersonalizationPanel(
                             label = { Text("Nome artístico / texto") },
                             singleLine = true, modifier = Modifier.fillMaxWidth()
                         )
+                        if (!settings.centerNameTextEnabled)
+                            Text("Texto desligado: só a imagem de logo aparece (se houver).",
+                                color = PanelSecondary, fontSize = 11.sp)
                     }
                     if (isSource || isCrimson || isPremium || isFeline) {
                         CompactToggle("Contador de tempo",settings.showTimecode) {
@@ -532,6 +539,12 @@ internal fun EternoPersonalizationPanel(
                             color = PanelSecondary, fontSize = 11.sp)
                     }
                     if (isFeline) {
+                        CompactToggle("Mostrar logo (imagem)", settings.centerLogoEnabled) {
+                            onSettingsChange(settings.copy(centerLogoEnabled = it))
+                        }
+                        if (!settings.centerLogoEnabled && settings.centerTextEnabled)
+                            Text("Logo desligada: só o nome/texto aparece.",
+                                color = PanelSecondary, fontSize = 11.sp)
                         FelineImageRow("Logo 1", settings.centerLogoUri, onPickLogo) {
                             onSettingsChange(settings.copy(centerLogoUri = ""))
                         }
@@ -539,7 +552,8 @@ internal fun EternoPersonalizationPanel(
                             onSettingsChange(settings.copy(profileNameImageUri = ""))
                         }
                         Text("Os dois logos alternam com um corte diagonal. Sem o Logo 2, " +
-                            "o nome digitado abaixo entra no lugar. PNG com fundo transparente fica melhor.",
+                            "o nome digitado entra no lugar. Logo e texto podem ser desligados " +
+                            "separadamente nos controles acima e em Textos. PNG com fundo transparente fica melhor.",
                             color = PanelSecondary, fontSize = 11.sp)
                         FelineImageRow("Imagem de fundo", settings.backgroundImageUri, onPickBackground) {
                             onSettingsChange(settings.copy(backgroundImageUri = ""))
@@ -561,6 +575,11 @@ internal fun EternoPersonalizationPanel(
                         }
                     }
                     if (isSource || isCrimson || isPremium) {
+                        if (!isFeline) {
+                            CompactToggle("Mostrar logo (imagem)", settings.centerLogoEnabled) {
+                                onSettingsChange(settings.copy(centerLogoEnabled = it))
+                            }
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = onPickLogo) {
                                 Text(if (settings.centerLogoUri.isEmpty()) "Escolher imagem" else "Trocar imagem",

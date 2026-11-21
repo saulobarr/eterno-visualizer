@@ -7,74 +7,13 @@ import java.text.Normalizer
 import java.util.Locale
 
 /**
- * L2.3 — the synced lyrics leave the app as standard files: LRC, Enhanced LRC (a time
- * per word), SRT and ASS (with the main style: font, size, colours, outline, position,
- * and karaoke \k timing when words have times). Pure text functions, unit-tested.
- * Lines without a time are skipped (they cannot be placed in any of these formats).
+ * L2.3 — ASS subtitle with the main text style (font, size, colours, outline, shadow,
+ * position, CAPITALS) and \k karaoke when words have times. LRC and SRT stay in
+ * [LyricsWriter] (0.9.16.0); this adds the styled format to the same "Levar a letra
+ * para fora" group. Pure text, unit-tested. Lines without a time are skipped.
  */
 internal object LyricsExport {
-    enum class Format(val label: String, val extension: String, val mime: String) {
-        LRC("LRC", "lrc", "text/plain"),
-        ELRC("LRC por palavra", "lrc", "text/plain"),
-        SRT("SRT", "srt", "application/x-subrip"),
-        ASS("ASS (com estilo)", "ass", "text/plain"),
-    }
-
-    fun export(track: LyricsTrack, format: Format, title: String = ""): String = when (format) {
-        Format.LRC -> lrc(track, enhanced = false, title)
-        Format.ELRC -> lrc(track, enhanced = true, title)
-        Format.SRT -> srt(track)
-        Format.ASS -> ass(track, title)
-    }
-
-    fun fileName(title: String, format: Format): String {
-        val base = title.substringBeforeLast('.').ifBlank { "letra" }
-            .replace(Regex("[\\\\/:*?\"<>|]"), " ").trim().take(60).ifBlank { "letra" }
-        return "$base.${format.extension}"
-    }
-
-    private fun timed(track: LyricsTrack) = track.lines.filter { it.timed }.sortedBy { it.startMs }
-
-    /** [mm:ss.xx] (LRC centiseconds). */
-    fun lrcTime(ms: Long): String {
-        val cs = (ms.coerceAtLeast(0L) + 5) / 10
-        return "%02d:%02d.%02d".format(Locale.US, cs / 6000, (cs / 100) % 60, cs % 100)
-    }
-
-    private fun lrc(track: LyricsTrack, enhanced: Boolean, title: String): String = buildString {
-        if (title.isNotBlank()) append("[ti:").append(title.substringBeforeLast('.')).append("]\n")
-        append("[re:Eterno Studio]\n")
-        val lines = timed(track)
-        lines.forEachIndexed { i, l ->
-            append('[').append(lrcTime(l.startMs)).append(']')
-            if (enhanced) {
-                val words = l.text.split(' ').filter { it.isNotEmpty() }
-                val starts = LyricsTools.wordStarts(l)
-                words.forEachIndexed { k, w ->
-                    if (k > 0) append(' ')
-                    append('<').append(lrcTime(starts.getOrElse(k) { l.startMs })).append('>').append(w)
-                }
-            } else append(l.text)
-            append('\n')
-            // LRC only stores starts: close the line with an empty stamp when a gap follows.
-            val next = lines.getOrNull(i + 1)
-            if (next == null || next.startMs > l.endMs + 50) append('[').append(lrcTime(l.endMs)).append("]\n")
-        }
-    }
-
-    /** 00:00:01,234 */
-    fun srtTime(ms: Long): String {
-        val t = ms.coerceAtLeast(0L)
-        return "%02d:%02d:%02d,%03d".format(Locale.US, t / 3_600_000, (t / 60_000) % 60, (t / 1000) % 60, t % 1000)
-    }
-
-    private fun srt(track: LyricsTrack): String = buildString {
-        timed(track).forEachIndexed { i, l ->
-            append(i + 1).append('\n')
-            append(srtTime(l.startMs)).append(" --> ").append(srtTime(l.endMs)).append('\n')
-            append(l.text).append("\n\n")
-        }
-    }
+    private fun timed(track: LyricsTrack) = LyricsWriter.timed(track)
 
     /** 0:00:01.23 (ASS centiseconds). */
     fun assTime(ms: Long): String {
@@ -89,7 +28,7 @@ internal object LyricsExport {
         return "&H%02X%02X%02X%02X".format(Locale.US, a, b, g, r)
     }
 
-    private fun ass(track: LyricsTrack, title: String): String = buildString {
+    fun ass(track: LyricsTrack, title: String = ""): String = buildString {
         val st = track.style
         val w = 1080; val h = 1920
         val font = when (st.font) {
@@ -133,7 +72,8 @@ internal object LyricsExport {
         }
     }
 
-    private fun escapeAss(s: String) = s.replace("\\", "\\\\").replace("{", "(").replace("}", ")")
+    /** *ênfase* is our own markup (as in [LyricsWriter]); braces would start an ASS override. */
+    private fun escapeAss(s: String) = s.replace("*", "").replace("\\", "\\\\").replace("{", "(").replace("}", ")")
 }
 
 /**

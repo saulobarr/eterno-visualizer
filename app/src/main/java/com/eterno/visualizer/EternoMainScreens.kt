@@ -69,6 +69,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.eterno.visualizer.ui.components.EmptyArt
 import com.eterno.visualizer.ui.components.EternoAliveLogic
@@ -243,8 +244,8 @@ private fun NavItem(t: MainTab, on: Boolean, badge: Boolean, modifier: Modifier,
 @Composable
 private fun SectionTitle(text: String, action: String? = null, onAction: (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(text.uppercase(Locale.getDefault()), color = Dim, fontSize = 11.sp, letterSpacing = 1.5.sp,
-            fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        // Design 1: sentence case, no tracked-out caps label.
+        Text(text, color = TextC, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         if (action != null && onAction != null)
             TextButton(onClick = onAction) { Text(action, color = Brand, fontSize = 13.sp) }
     }
@@ -254,7 +255,8 @@ private fun SectionTitle(text: String, action: String? = null, onAction: (() -> 
 @Composable
 private fun ScreenHeader(title: String, subtitle: String? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(title, color = TextC, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+        Text(title, color = TextC, fontSize = 26.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.02).em,
+            fontFamily = com.eterno.visualizer.ui.theme.EternoFonts.Display)
         if (subtitle != null) Text(subtitle, color = Dim, fontSize = 13.sp)
     }
 }
@@ -330,35 +332,35 @@ internal fun HomeTab(
     val hour = remember { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
         .padding(horizontal = 24.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Row(Modifier.enterStagger(0), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier, verticalAlignment = Alignment.CenterVertically) {
             Icon(EternoIcons.Infinity, contentDescription = null, tint = Brand, modifier = Modifier.size(34.dp))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text("ETERNO", color = TextC, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 3.sp)
+                Text("ETERNO", color = TextC, fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp,
+                    fontFamily = com.eterno.visualizer.ui.theme.EternoFonts.Display)
                 Text("STUDIO", color = Dim, fontSize = 10.sp, letterSpacing = 4.sp)
             }
             Text(MainScreensLogic.greeting(hour), color = Dim, fontSize = 12.sp)
         }
-        Column(Modifier.enterStagger(1), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(buildAnnotatedString {
-                append("O som ganha\n")
-                withStyle(SpanStyle(brush = EternoBrush.Signature)) { append("forma.") }
-            }, color = TextC, fontSize = 38.sp, lineHeight = 42.sp, fontWeight = FontWeight.Bold)
+        Column(Modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // Design 1: the headline is set in the display face itself, no accented word.
+            Text("O som ganha forma.", color = TextC, fontSize = 40.sp, lineHeight = 42.sp, fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.03).em, fontFamily = com.eterno.visualizer.ui.theme.EternoFonts.Display)
             Text("Crie visuais que se movem com a sua música.", color = Dim, fontSize = 15.sp)
         }
-        HomeHero(Modifier.fillMaxWidth().height(250.dp).enterStagger(2))
+        HomeHero(Modifier.fillMaxWidth().height(250.dp))
         // Two separate studios: the spectrum visualizer and the animated lyrics.
-        Row(Modifier.enterStagger(3).height(androidx.compose.foundation.layout.IntrinsicSize.Min),
+        Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min),
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             CreateKindCard("Spectrum", "Visual que reage à música", EternoIcons.Waveform, true, onNew,
                 Modifier.weight(1f).fillMaxHeight())
             CreateKindCard("Lyrics", "Letra animada no tempo", EternoIcons.Content, false, onNewLyrics,
                 Modifier.weight(1f).fillMaxHeight())
         }
-        GhostButton("Minhas músicas", { onGo(MainTab.MUSIC) }, Modifier.fillMaxWidth().enterStagger(4),
+        GhostButton("Minhas músicas", { onGo(MainTab.MUSIC) }, Modifier.fillMaxWidth(),
             icon = EternoIcons.Music)
         if (last != null) {
-            Column(Modifier.enterStagger(5), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionTitle("Continuar criando",
                     action = if (projects.size > 1) "Ver todos (" + projects.size + ")" else null,
                     onAction = { onGo(MainTab.LIBRARY) })
@@ -411,8 +413,7 @@ private fun HomeHero(modifier: Modifier) {
         val c = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
         val r = size.minDimension * .30f * (1f + .025f * kick)
         // Halo that breathes with the kick.
-        drawCircle(Brush.radialGradient(listOf(brand.copy(alpha = .20f + .18f * kick), cyan.copy(alpha = .05f),
-            Color.Transparent), c, r * 2.1f), r * 2.1f, c)
+        drawCircle(Brush.radialGradient(listOf(brand.copy(alpha = .10f + .12f * kick), Color.Transparent), c, r * 2.0f), r * 2.0f, c)
         val bars = 120
         val gap = 4.dp.toPx()
         for (i in 0 until bars) {
@@ -421,7 +422,8 @@ private fun HomeHero(modifier: Modifier) {
             val len = r * (.08f + .42f * wave * wave) * (1f + .45f * kick)
             val dx = kotlin.math.sin(a); val dy = -kotlin.math.cos(a)
             val mix = (.5f + .5f * kotlin.math.sin(a + phase * .5f))
-            val color = androidx.compose.ui.graphics.lerp(brand, cyan, mix * mix).copy(alpha = .55f + .45f * wave)
+            // Design 1: bars in warm neutrals (the colour lives in the video, not the chrome).
+            val color = androidx.compose.ui.graphics.lerp(EternoColors.Border, soft, mix * mix * .55f).copy(alpha = .45f + .55f * wave)
             drawLine(color, androidx.compose.ui.geometry.Offset(c.x + dx * (r + gap), c.y + dy * (r + gap)),
                 androidx.compose.ui.geometry.Offset(c.x + dx * (r + gap + len), c.y + dy * (r + gap + len)),
                 strokeWidth = 2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
@@ -435,9 +437,9 @@ private fun HomeHero(modifier: Modifier) {
             drawCircle(sc.copy(alpha = .35f + .5f * kick * ((i % 4) / 3f)), (1.4f + (i % 3) * .7f).dp.toPx(),
                 androidx.compose.ui.geometry.Offset(c.x + kotlin.math.cos(a) * rr, c.y + kotlin.math.sin(a) * rr))
         }
-        drawCircle(brand.copy(alpha = .18f + .2f * kick), r * 1.02f, c)
+        drawCircle(brand.copy(alpha = .08f + .14f * kick), r * 1.02f, c)
         drawCircle(disc, r, c)
-        drawCircle(soft.copy(alpha = .75f + .25f * kick), r, c, style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
+        drawCircle(EternoColors.Border.copy(alpha = .9f), r, c, style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
         // ∞ drawn with the same curve as the icon
         val s = r * .055f
         val path = androidx.compose.ui.graphics.Path().apply {
@@ -508,15 +510,15 @@ internal fun CreateTab(onNew: () -> Unit, onImport: () -> Unit, onTemplate: (Stu
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item(span = { GridItemSpan(2) }) {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Box(Modifier.enterStagger(0)) { ScreenHeader("Criar", "Escolha por onde começar") }
+                ScreenHeader("Criar", "Escolha por onde começar")
                 CreateKindCard("Lyrics", "Letra animada: estilos, efeitos, sincronia e ritmo", EternoIcons.Content,
-                    false, onNewLyrics, Modifier.fillMaxWidth().enterStagger(1))
-                Column(Modifier.enterStagger(2), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    false, onNewLyrics, Modifier.fillMaxWidth())
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SectionTitle("Spectrum")
                     SignatureButton("Spectrum em branco", onNew, Modifier.fillMaxWidth(), icon = EternoIcons.Waveform)
                     GhostButton("Começar por uma música", onImport, Modifier.fillMaxWidth(), icon = EternoIcons.Music)
                 }
-                Text("Ou escolha um template", color = Dim, fontSize = 13.sp, modifier = Modifier.enterStagger(3))
+                Text("Ou escolha um template", color = Dim, fontSize = 13.sp)
             }
         }
         itemsIndexed(MainScreensLogic.gallery) { i, preset ->

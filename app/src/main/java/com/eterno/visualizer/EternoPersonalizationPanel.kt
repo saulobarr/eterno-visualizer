@@ -680,12 +680,7 @@ private fun PersonalizationGroup(
             Row(Modifier.fillMaxWidth().clickable{ haptics.tick(); expanded=!expanded }.padding(14.dp),
                 verticalAlignment=Alignment.CenterVertically,
                 horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                Box(Modifier.size(30.dp).clip(androidx.compose.foundation.shape.CircleShape)
-                    .background(if (expanded) com.eterno.visualizer.ui.components.EternoBrush.Signature
-                        else androidx.compose.ui.graphics.SolidColor(EternoColors.Surface)),
-                    contentAlignment = Alignment.Center) {
-                    Text(number,color=if (expanded) EternoColors.OnAccent else PanelAccent,fontSize=11.sp,fontWeight=FontWeight.Bold)
-                }
+                // Design 1: no "01/02" badge (groups are not a sequence).
                 Column(Modifier.weight(1f)){
                     Text(title,color=PanelText,fontWeight=FontWeight.SemiBold,fontSize=15.sp)
                     Text(description,color=PanelSecondary,fontSize=11.sp)

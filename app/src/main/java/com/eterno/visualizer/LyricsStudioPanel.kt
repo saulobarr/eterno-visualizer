@@ -37,7 +37,8 @@ private val LCard = EternoColors.Card
 private val LEdge = EternoColors.Border
 private val LAccentSoft = EternoColors.AccentSoft
 /** Lyrics Studio signature: iris → cyan. */
-private val LGlow = Brush.linearGradient(listOf(EternoColors.Accent, EternoColors.Live))
+// Design 1: solid amber (no iris → cyan gradient); the name stays so every use switches at once.
+private val LGlow: Brush = androidx.compose.ui.graphics.SolidColor(EternoColors.Accent)
 
 internal enum class LyricsTab(val label: String, val icon: ImageVector) {
     TEXT("Letra", EternoIcons.Content),
@@ -82,13 +83,14 @@ internal fun LyricsStudioPanel(
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         // Header: the Lyrics Studio has its own identity (iris → cyan), not the spectrum chrome.
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(LGlow), contentAlignment = Alignment.Center) {
-                Icon(EternoIcons.Content, null, tint = EternoColors.OnAccent, modifier = Modifier.size(22.dp))
+            // Design 1: solid amber is for the main action and selection only; the badge is quiet.
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(EternoColors.Elevated), contentAlignment = Alignment.Center) {
+                Icon(EternoIcons.Content, null, tint = EternoColors.AccentSoft, modifier = Modifier.size(22.dp))
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("Lyrics Studio", fontSize = 22.sp, fontWeight = FontWeight.Bold,
-                    style = androidx.compose.ui.text.TextStyle(brush = LGlow))
+                Text("Lyrics Studio", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = LText,
+                    fontFamily = com.eterno.visualizer.ui.theme.EternoFonts.Display)
                 Text(if (track.lines.isEmpty()) "Comece pela letra" else "${track.timedCount}/${track.lines.size} linhas no tempo",
                     color = LMuted, fontSize = 11.sp)
             }
@@ -736,16 +738,12 @@ private fun KeyLevel(k: KeyCtx, param: AnimatableParam, default: Float? = null,
 private fun Group(number: String, title: String, subtitle: String, initiallyExpanded: Boolean,
                   content: @Composable ColumnScope.() -> Unit) {
     var expanded by rememberSaveable(title) { mutableStateOf(initiallyExpanded) }
-    val edge = if (expanded) Brush.linearGradient(listOf(LAccent.copy(alpha = .55f), LEdge, EternoColors.Live.copy(alpha = .35f)))
-        else Brush.linearGradient(listOf(LEdge, LEdge))
+    // Design 1: groups are not a sequence, so no "01/02" badges; an open group gets a quiet amber edge.
+    val edge = androidx.compose.ui.graphics.SolidColor(if (expanded) LAccent.copy(alpha = .40f) else LEdge)
     Surface(shape = RoundedCornerShape(20.dp), color = LCard, border = BorderStroke(1.dp, edge)) {
         Column(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.size(30.dp).clip(CircleShape).then(if (expanded) Modifier.background(LGlow) else Modifier.background(EternoColors.Surface)),
-                    contentAlignment = Alignment.Center) {
-                    Text(number, color = if (expanded) EternoColors.OnAccent else LAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                }
                 Column(Modifier.weight(1f)) {
                     Text(title, color = LText, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                     Text(subtitle, color = LMuted, fontSize = 11.sp, maxLines = 1)

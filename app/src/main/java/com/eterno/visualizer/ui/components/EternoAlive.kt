@@ -83,14 +83,15 @@ import kotlin.math.sin
  * Every animation goes static when Android's animator scale is 0 (accessibility).
  */
 object EternoBrush {
-    /** Brand signature: iris (∞, selection) → cyan (audio). */
-    val Signature: Brush = Brush.linearGradient(listOf(EternoColors.Accent, EternoColors.Live))
-    /** Card edge when the card is active or featured. */
-    val Edge: Brush = Brush.linearGradient(listOf(EternoColors.Accent.copy(alpha = .55f), EternoColors.Border,
-        EternoColors.Live.copy(alpha = .35f)))
-    /** Thin top line over bars and docks. */
-    val Hairline: Brush = Brush.horizontalGradient(listOf(Color.Transparent, EternoColors.Accent.copy(alpha = .45f),
-        EternoColors.Live.copy(alpha = .45f), Color.Transparent))
+    /**
+     * Design 1: the "signature" is now plain amber (solid), no iris → cyan gradient.
+     * Kept as a Brush so every component that used it switches in one place.
+     */
+    val Signature: Brush = SolidColor(EternoColors.Accent)
+    /** Card edge when the card is active: a quiet amber line, not a gradient. */
+    val Edge: Brush = SolidColor(EternoColors.Accent.copy(alpha = .55f))
+    /** Thin top line over bars and docks: plain divider tone. */
+    val Hairline: Brush = SolidColor(EternoColors.Divider)
 }
 
 /** Pure timing helpers (unit-tested): beat envelope and entrance delays. */
@@ -217,7 +218,7 @@ fun GlowCard(
 fun SignatureText(text: String, fontSize: androidx.compose.ui.unit.TextUnit, modifier: Modifier = Modifier,
                   fontWeight: FontWeight = FontWeight.Bold, lineHeight: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified) {
     Text(text, modifier, fontSize = fontSize, fontWeight = fontWeight, lineHeight = lineHeight,
-        style = TextStyle(brush = EternoBrush.Signature))
+        color = EternoColors.Accent)
 }
 
 /** The main action: iris → cyan fill, dark ink, springy press. */
@@ -270,7 +271,7 @@ fun EternoChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: 
 
 /** Rounded square with the gradient and an icon (studio badges, card headers). */
 @Composable
-fun SignatureBadge(icon: ImageVector, size: Dp = 40.dp, filled: Boolean = true) {
+fun SignatureBadge(icon: ImageVector, size: Dp = 40.dp, filled: Boolean = false) {
     val shape = RoundedCornerShape(size * .3f)
     Box(Modifier.size(size).clip(shape)
         .then(if (filled) Modifier.background(EternoBrush.Signature) else Modifier.background(EternoColors.Selected)),

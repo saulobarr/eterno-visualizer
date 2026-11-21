@@ -2,6 +2,14 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [Design 1 · "Estúdio noturno"] — 2026-11-21
+
+- Refresh pedido pelo fundador ("parece genérico"), profundidade Evolução, só o ∞ intocável, cor de sinal âmbar/sódio.
+- Tokens: grafite quente (OKLCH hue 60) + âmbar `#F8910E` como única cor de sinal + ciano só para áudio; todos os pares de texto passam WCAG AA (tabela em docs/DESIGN_SYSTEM.md).
+- Tipografia: Space Grotesk (títulos, wordmark) + Inter (interface) com `tnum`; fontes SIL OFL em `res/font`, licenças em `docs/licenses`.
+- Gramática: `EternoBrush` sólido, sem texto em degradê, sem grupos numerados, títulos de seção em caixa normal, selos discretos, um momento animado por tela (hero do Início).
+- Versão 0.9.23.0 (118). Verificado: 445 testes; telas renderizadas na JVM (Robolectric). **Não verificado no aparelho**: renderização das fontes e da paleta no Redmi.
+
 ## [Reborn · efeitos por camada e contador com efeitos] — 2026-11-21
 
 - Pedido do fundador depois do teste: **VHS só no fundo**, **luz varrendo só na logo e no nome**, **espelho refeito**. Os três saíram do passe `FX` (que trabalha sobre o quadro já composto, por isso pegavam o spectrum) e entraram no `COMPOSE`, onde as camadas ainda estão separadas.

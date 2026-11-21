@@ -124,6 +124,7 @@ class EternoExportForegroundService:Service() {
 
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int {
         if(intent?.action==ACTION_CANCEL) {
+            synchronized(pending) { pending.clear() }
             job?.cancel()
             releaseWakeLock()
             EternoExportMonitor.status.value=EternoExportStatus(
@@ -133,8 +134,16 @@ class EternoExportForegroundService:Service() {
             return START_NOT_STICKY
         }
         val batch=intent?.action==ACTION_START_BATCH
-        if((intent?.action!=ACTION_START && !batch) || job?.isActive==true) {
+        if(intent?.action!=ACTION_START && !batch) {
             if(job?.isActive!=true)stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        // E2.1: a single video asked for while another renders waits in the queue.
+        if(job?.isActive==true) {
+            if(batch || !singleRunning) return START_NOT_STICKY
+            val waiting=synchronized(pending) { pending.addLast(intent!!); pending.size }
+            val now=EternoExportMonitor.status.value
+            EternoExportMonitor.status.value=now.copy(queued=waiting)
             return START_NOT_STICKY
         }
         // mediaProcessing only exists on Android 15 (API 35). On Android 14 an
@@ -169,8 +178,35 @@ class EternoExportForegroundService:Service() {
             }
             return START_NOT_STICKY
         }
+        singleRunning=true
         job=scope.launch {
+            var next:Intent?=intent
+            var done=0
+            try {
+                while(next!=null) {
+                    runSingle(next,done)
+                    done++
+                    next=synchronized(pending) { pending.removeFirstOrNull() }
+                }
+            } finally {
+                singleRunning=false
+                synchronized(pending) { pending.clear() }
+                releaseWakeLock()
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf() // queued requests have newer start ids
+            }
+        }
+        return START_NOT_STICKY
+    }
+
+    private val pending=ArrayDeque<Intent>()
+    @Volatile private var singleRunning=false
+    private fun waiting()=synchronized(pending) { pending.size }
+
+    /** One video of the queue; errors end this item only, the next one still renders. */
+    private suspend fun runSingle(intent:Intent,doneBefore:Int) {
             val monitor=EternoExportMonitor.status
+            val prefix=if(doneBefore>0 || waiting()>0) "Vídeo ${doneBefore+1} de ${doneBefore+1+waiting()} · " else ""
             try {
                 val source=requireNotNull(intent.getStringExtra("source")) {
                     "A música de origem não foi informada"
@@ -187,33 +223,31 @@ class EternoExportForegroundService:Service() {
                     requireNotNull(intent.getStringExtra("options")))
                 fun update(progress:Int,detail:String) {
                     val percent=progress.coerceIn(0,100)
+                    val left=waiting()
+                    val last=percent==100 && left==0
                     monitor.value=EternoExportStatus(
-                        running=percent<100,percent=percent,
-                        message=detail,completed=percent==100)
+                        running=!last,percent=percent,
+                        message=prefix+detail,completed=last,queued=left)
                     notificationManager?.notify(NOTIFICATION_ID,
-                        notification(percent,detail))
+                        notification(percent,prefix+detail))
                 }
                 update(0,"Preparando análise musical…")
                 AlbumArtStore.loadFrom(applicationContext, source)
                 val timeline=analyze(source) { p -> update((p*7f).toInt(),"Analisando música…") }
-                render(source,destination,settings,options,timeline) { progress ->
+                render(source,destination,settings,options,
+                    timeline.withKickEdits(KickEdits.decode(settings.kickEdits))) { progress ->
                     update(progress,"Renderizando vídeo — "+progress+"%")
                 }
                 update(100,"Vídeo salvo e validado")
             } catch(cancelled:CancellationException) {
                 monitor.value=EternoExportStatus(message="Exportação cancelada")
+                throw cancelled
             } catch(error:Exception) {
                 Log.e("EternoExportService","Falha durante exportação",error)
-                val message="Exportação não concluída: "+(error.message ?: "erro desconhecido")
-                monitor.value=EternoExportStatus(message=message)
+                val message=prefix+"Exportação não concluída: "+(error.message ?: "erro desconhecido")
+                monitor.value=EternoExportStatus(message=message,queued=waiting())
                 notificationManager?.notify(NOTIFICATION_ID,notification(0,message))
-            } finally {
-                releaseWakeLock()
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                stopSelf(startId)
             }
-        }
-        return START_NOT_STICKY
     }
 
     /** Service cannot borrow the Activity's BeatSyncSession: use the cache or decode again. */

@@ -142,6 +142,7 @@ internal object VisualizerProjectStore {
             put("sparkDensity", s.sparkDensity.toDouble())
             put("effectStack", s.effectStack.toJson())
             put("automation", Automation.toJson(s.automation))
+            put("kickEdits", s.kickEdits)
             put("lyrics", s.lyrics.toJson())
             put("scene", s.scene.name)
             put("zoomStrength", s.zoomStrength.toDouble())
@@ -312,6 +313,7 @@ internal object VisualizerProjectStore {
                 sparkDensity = number("sparkDensity", 1f).coerceIn(0f, 2f),
                 effectStack = EffectStack.fromJson(json.optJSONObject("effectStack")),
                 automation = Automation.fromJson(json.optJSONObject("automation")),
+                kickEdits = KickEdits.decode(json.optString("kickEdits")).encode(),
                 lyrics = LyricsTrack.fromJson(json.optJSONObject("lyrics")),
                 scene = restoredScene,
                 zoomStrength = number("zoomStrength", d.zoomStrength).coerceIn(0f, 1f),

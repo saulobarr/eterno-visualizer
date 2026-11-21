@@ -185,6 +185,8 @@ fun EternoApp() {
             musicNowPlaying = null
             player.pause()
             player.clearMediaItems()
+            // B2.1: hand-edited kicks belong to the old song.
+            if (uri != selectedMusicUri && settings.kickEdits.isNotEmpty()) settings = settings.copy(kickEdits = "")
             selectedMusicUri = uri
             musicName = displayName
             beatSyncSession.open(uri)
@@ -215,6 +217,9 @@ fun EternoApp() {
             BeatSyncPhase.FALLBACK -> pendingAutoPreset = null
             else -> Unit
         }
+    }
+    LaunchedEffect(settings.kickEdits) {
+        beatSyncSession.bridge.setKickEdits(KickEdits.decode(settings.kickEdits))
     }
     val pickMusic = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
@@ -335,8 +340,10 @@ fun EternoApp() {
             exportingProjectId = activeProjectId
             val exportSettings = if (options.hideTimecode) settings.copy(showTimecode = false)
                 else settings
-            exportStatus = EternoExportStatus(true,0,"Preparando exportação…")
-            EternoExportMonitor.status.value=exportStatus
+            if (!exportStatus.running) { // E2.1: a queued video keeps the current progress on screen
+                exportStatus = EternoExportStatus(true,0,"Preparando exportação…")
+                EternoExportMonitor.status.value=exportStatus
+            }
             // The service owns the encoder; it survives navigating away from this screen.
             runCatching {
                 runCatching {
@@ -556,13 +563,14 @@ fun EternoApp() {
                 exportStatus = exportStatus,
                 exportedUri = lastExportUri,
                 onBatchExport = { songs, folder, options -> exportBatch(songs, folder, options) },
+                musicUri = selectedMusicUri,
                 onExport = { options ->
                     if (selectedMusicUri == null) {
                         exportStatus = EternoExportStatus(message = "Selecione uma música antes de exportar")
                     } else if (!beatSyncSession.bridge.hasTimeline()) {
                         exportStatus = EternoExportStatus(message = "Aguarde a análise PCM terminar")
                     } else {
-                        exportStatus = EternoExportStatus()
+                        if (!exportStatus.running) exportStatus = EternoExportStatus()
                         pendingExport = options
                         if(options.codec.container == "webm") saveWebm.launch(options.fileName)
                         else saveMp4.launch(options.fileName)

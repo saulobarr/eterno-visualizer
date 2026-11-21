@@ -321,3 +321,4 @@ Em aberto:
 - [ ] Do catálogo do Nova, ficam para uma próxima rodada os que exigem estrutura nova: **efeitos de tempo** (`CC Wide Time`, `S_TimeSlice`) precisam de histórico de quadros; **twixtor/optical flow** precisa de estimativa de movimento; **máscaras/tiles** precisam de uma máscara no pipeline — nenhum cabe num passe de fragment único.
 
 Relatório completo: documento "Eterno Studio — mapa, auditoria e plano das Fases 0 e 1".
+- [ ] 0.9.25.0 — B2.1 editor de kicks na aba Áudio (ver, criar, mover, apagar; salvo no projeto e usado no MP4) + E2 fila de exportação e prévia rápida de 5 s no app.

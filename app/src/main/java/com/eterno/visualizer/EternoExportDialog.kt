@@ -14,6 +14,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -32,7 +33,9 @@ internal data class EternoExportStatus(
     val running: Boolean = false,
     val percent: Int = 0,
     val message: String = "",
-    val completed: Boolean = false
+    val completed: Boolean = false,
+    /** E2.1: videos waiting behind this one in the export queue. */
+    val queued: Int = 0
 )
 
 private val ExportBg = EternoColors.Background
@@ -60,10 +63,18 @@ internal fun EternoExportScreen(
     exportedUri: android.net.Uri? = null,
     onBatchExport: ((List<android.net.Uri>, android.net.Uri, EternoExportOptions) -> Unit)? = null,
     /** Drop window (ms) for a clip length; null when the analysis is not ready. */
-    dropWindow: (Long) -> LongRange? = { null }
+    dropWindow: (Long) -> LongRange? = { null },
+    /** E2.2: in-app 5 s preview (null hides it: no song or no analysis). */
+    quickPreview: (suspend (EternoExportOptions, (Int) -> Unit) -> android.net.Uri)? = null
 ) {
     val context = LocalContext.current
-    val idle = !status.running
+    val scope = rememberCoroutineScope()
+    var previewPercent by remember { mutableStateOf<Int?>(null) }
+    var previewUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    var previewError by remember { mutableStateOf<String?>(null) }
+    // E2.1: the settings stay editable while a video renders, so the next one can be queued.
+    val idle = true
+    val busy = status.running
 
     // ---- Presets ----
     val recommended = remember { EternoExportPresets.recommended() }
@@ -205,7 +216,7 @@ internal fun EternoExportScreen(
                     TikTokOneTapCard(tiktok,
                         shareInstead = status.completed && exportedUri != null,
                         onShare = { exportedUri?.let { shareVideo(context, it) } },
-                        enabled = idle && beatSyncReady && !status.completed &&
+                        enabled = !busy && beatSyncReady && !status.completed &&
                             (builtInFits[tiktok.id] ?: EncoderFit.NONE) != EncoderFit.NONE) {
                         val window = dropWindow(EternoTikTokExport.DEFAULT_CLIP_MS)
                             ?: 0L..minOf(durationMs, EternoTikTokExport.DEFAULT_CLIP_MS)
@@ -240,7 +251,7 @@ internal fun EternoExportScreen(
                             batchSongs = picked.take(EternoBatchExport.MAX_SONGS)
                             if (batchSongs.isNotEmpty()) folderPicker.launch(null)
                         }
-                        BatchExportCard(enabled = idle &&
+                        BatchExportCard(enabled = !busy &&
                             (builtInFits[tiktok.id] ?: EncoderFit.NONE) != EncoderFit.NONE) {
                             songsPicker.launch(arrayOf("audio/*"))
                         }
@@ -521,15 +532,26 @@ internal fun EternoExportScreen(
             ExportSizeEstimate.label(effectiveMbps ?: bitrate.toDouble(), startSec, endSec),
             color = ExportDim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 10.dp))
-        if (canExport) {
-            TextButton(onClick = {
+        if (canExport && !busy && quickPreview != null) {
+            val p = previewPercent
+            TextButton(enabled = p == null, onClick = {
                 val startMs = requireNotNull(startSec) * 1000L
-                val clipEndMs = minOf(requireNotNull(endSec) * 1000L, startMs + 5_000L)
-                onExport(options(startMs, clipEndMs, "Eterno_Preview_5s" + codec.extension))
+                val opts = QuickPreview.options(options(startMs, requireNotNull(endSec) * 1000L, outputName),
+                    startMs, minOf(requireNotNull(endSec) * 1000L, durationMs))
+                previewPercent = 0; previewError = null
+                scope.launch {
+                    runCatching { quickPreview(opts) { previewPercent = it } }
+                        .onSuccess { previewUri = it }
+                        .onFailure { previewError = "Prévia não gerada: " + (it.message ?: "erro") }
+                    previewPercent = null
+                }
             }, modifier = Modifier.fillMaxWidth()) {
-                Text("Testar com prévia de 5 s", color = ExportAccent, fontSize = 13.sp)
+                Text(if (p != null) "Gerando prévia… $p%" else "Ver prévia rápida de 5 s (baixa resolução)",
+                    color = ExportAccent, fontSize = 13.sp)
             }
+            previewError?.let { Text(it, color = ExportWarn, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 18.dp)) }
         }
+        previewUri?.let { QuickPreviewDialog(it) { previewUri = null } }
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             val done = status.completed && exportedUri != null
@@ -557,7 +579,11 @@ internal fun EternoExportScreen(
                 modifier = Modifier.weight(1.4f).defaultMinSize(minHeight = 52.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = ExportAccent)
             ) {
-                Text(if (status.completed) "Concluído" else "Exportar ${codec.container.uppercase()}",
+                Text(when {
+                    status.completed -> "Concluído"
+                    busy -> "Pôr na fila"
+                    else -> "Exportar ${codec.container.uppercase()}"
+                },
                     color = ExportBg, fontWeight = FontWeight.Bold)
             }
         }
@@ -610,7 +636,8 @@ private fun StatusCard(status: EternoExportStatus) {
                 Spacer(Modifier.height(8.dp))
                 LinearProgressIndicator(progress = { status.percent / 100f },
                     modifier = Modifier.fillMaxWidth(), color = ExportAccent)
-                Text("${status.percent}%", color = ExportDim, fontSize = 11.sp)
+                Text("${status.percent}%" + (if (status.queued > 0)
+                    " · ${status.queued} na fila" else ""), color = ExportDim, fontSize = 11.sp)
             }
         }
     }

@@ -66,8 +66,19 @@ internal class BeatSyncBridge {
         }
         return plan.held(timeUs, FlashPlan.IMPACT_HOLD_MS)
     }
+    private val rawTimeline = AtomicReference<BeatSyncTimeline?>(null)
+    private val kickEdits = AtomicReference(KickEdits.NONE)
+    /** B2.1: the analysis before the hand edits (for the kick editor). */
+    fun detectedTimeline(): BeatSyncTimeline? = rawTimeline.get()
+    /** B2.1: the kicks as they play (after the hand edits). */
+    fun editedTimeline(): BeatSyncTimeline? = timeline.get()
+    fun setKickEdits(edits: KickEdits) {
+        if (kickEdits.getAndSet(edits) == edits) return
+        replaceTimeline(rawTimeline.get())
+    }
     fun replaceTimeline(value: BeatSyncTimeline?) {
-        timeline.set(value)
+        rawTimeline.set(value)
+        timeline.set(value?.withKickEdits(kickEdits.get()))
         lyricClock.set(null)
         bus.set(null)
         flash.set(null)

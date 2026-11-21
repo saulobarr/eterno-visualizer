@@ -75,7 +75,8 @@ internal fun VisualizerEditor(
     onDismissExport: () -> Unit,
     onSave: () -> Boolean = { false },
     exportedUri: android.net.Uri? = null,
-    onBatchExport: ((List<android.net.Uri>, android.net.Uri, EternoExportOptions) -> Unit)? = null
+    onBatchExport: ((List<android.net.Uri>, android.net.Uri, EternoExportOptions) -> Unit)? = null,
+    musicUri: android.net.Uri? = null
 ) {
     val context = LocalContext.current
     val crimsonLogoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -263,7 +264,9 @@ internal fun VisualizerEditor(
             musicName=musicName,
             exportedUri=exportedUri,
             onBatchExport=onBatchExport,
-            dropWindow={ clip -> beatSync.dropWindowMs(durationMs, clip) })
+            dropWindow={ clip -> beatSync.dropWindowMs(durationMs, clip) },
+            quickPreview=musicUri?.takeIf { beatSync.hasTimeline() }?.let { music ->
+                { opts, progress -> QuickPreview.render(context, music, settings, beatSync, opts, progress) } })
         return
     }
 
@@ -439,7 +442,7 @@ internal fun VisualizerEditor(
                 }
             }
 
-            val overview = remember(beatSyncStatus.phase, beatSyncStatus.detail) { beatSync.overview() }
+            val overview = remember(beatSyncStatus.phase, beatSyncStatus.detail, settings.kickEdits) { beatSync.overview() }
             StudioTransportDock(
                 musicName = musicName, positionMs = positionMs, durationMs = durationMs,
                 isPlaying = isPlaying, onPickAudio = onPickAudio,
@@ -691,6 +694,9 @@ internal fun VisualizerEditor(
                     }
                     1 -> {
                         StudioTitle("Resposta sonora", "Ajuste o comportamento da energia")
+                        KickEditorCard(bridge = beatSync, ready = beatSyncStatus.phase == BeatSyncPhase.READY,
+                            positionMs = positionMs, durationMs = durationMs, editsRaw = settings.kickEdits,
+                            onEdits = { onSettingsChange(settings.copy(kickEdits = it)) }, onSeekTo = onSeekTo)
                         StudioSlider("Sensibilidade", settings.sensitivity, .25f..2.5f,
                             "${(settings.sensitivity * 100f).roundToInt()}%") {
                             onSettingsChange(settings.copy(sensitivity = it))

@@ -2,6 +2,15 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [B2.1 editor de kicks · E2 Exportação 2.0] — 2026-11-21
+
+- **Editor de kicks** (aba Áudio): faixa com zoom de 2/4/8 s em volta do cursor, energia, grade de batidas e os kicks (ciano = detectado, âmbar = seu, anel vermelho = apagado). Tocar seleciona, arrastar move, dois toques criam, "+ No cursor", Apagar, Desfazer e "Voltar aos kicks detectados"; "Encaixar no tempo" prende em semicolcheias da grade.
+- `KickEdits` (puro) guarda adicionados e apagados no projeto (`kickEdits`) e passa por cima da análise no `BeatSyncBridge` (prévia) e no serviço de exportação: o MP4 reage aos mesmos kicks da tela. Trocar de música limpa os ajustes.
+- **Fila de exportação**: pedir outro vídeo durante um render coloca na fila (botão "Pôr na fila"); o serviço renderiza um após o outro com "Vídeo N de M" na notificação; um erro encerra só aquele item; cancelar limpa a fila.
+- **Prévia rápida de 5 s**: o motor real renderiza 5 s em baixa resolução (mesmo formato, 4 Mbps) no cache do app, sem escolher arquivo, e toca na própria tela de exportação.
+- Perfis por plataforma e verificação do arquivo final já existiam (presets + `EternoOutputValidator`).
+- Versão 0.9.25.0 (120). Verificado: testes unitários e compilação. **Não verificado no aparelho**: gestos do editor de kicks, fila e prévia no Redmi.
+
 ## [Design 1 · "Estúdio noturno"] — 2026-11-21
 
 - Refresh pedido pelo fundador ("parece genérico"), profundidade Evolução, só o ∞ intocável, cor de sinal âmbar/sódio.

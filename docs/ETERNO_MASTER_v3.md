@@ -500,7 +500,7 @@ Resumo dos 5 documentos de produto que o ChatGPT escreveu entre 15 e 19/11/2026.
 - [ ] BeatSync 2.0 com edição manual de eventos e eventos de snare/hi-hat (Fase B2).
 - [ ] Camadas com Solo, bloqueio, grupos e os modos de mistura mais úteis (Fase S2).
 - [ ] Perfis de qualidade e efeito orgânico exemplar 2.5D.
-- [ ] Render de teste de 5–10 s; fila de exportação (Fase E2).
+- [x] Render de teste de 5–10 s; fila de exportação (Fase E2).
 - [ ] Eterno Flow (direção sugerida por regras locais) e Community: só com aprovação do fundador.
 
 ### E4. "Direção de Arte / Reformulação Total" (15/11)

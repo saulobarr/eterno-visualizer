@@ -131,7 +131,11 @@ internal object StudioProjectLibrary {
         return StudioProjectDocument(item, restored)
     }
 
-    /** Updates snapshot and metadata as a single preferences transaction. */
+    /**
+     * Updates snapshot and metadata as a single preferences transaction.
+     * Blocking: serializes the whole project JSON and calls SharedPreferences.commit().
+     * Call it off the main thread (the editor autosave already runs it on Dispatchers.IO).
+     */
     fun save(
         context: Context,
         id: String,

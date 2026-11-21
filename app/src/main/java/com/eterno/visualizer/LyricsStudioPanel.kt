@@ -128,6 +128,16 @@ internal fun LyricsStudioPanel(
 private fun TextTab(track: LyricsTrack, timeMs: Long, songMs: Long, beatGridUs: () -> LongArray,
                     onSeekTo: (Long) -> Unit, advanced: Boolean, set: (LyricsTrack) -> Unit) {
     val context = LocalContext.current
+    // Item 515: what was synced here can leave the app as LRC or SRT.
+    var saving by remember { mutableStateOf<LyricFormat?>(null) }
+    val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri: Uri? ->
+        val format = saving
+        if (uri != null && format != null) runCatching {
+            val text = LyricsWriter.write(track, format)
+            context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+        }
+        saving = null
+    }
     var pasting by remember { mutableStateOf(false) }
     var lastMarked by remember { mutableIntStateOf(-1) }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -200,6 +210,20 @@ private fun TextTab(track: LyricsTrack, timeMs: Long, songMs: Long, beatGridUs: 
     }
     Group("04", "Editar frases", "Texto, entrada, saída, parte e efeito de cada linha", advanced) {
         LyricsLineEditor(track, timeMs, songMs, onSeekTo, set)
+    }
+    if (track.timedCount > 0) {
+        Group("05", "Levar a letra para fora", "${track.timedCount} linhas no tempo", advanced) {
+            Text("Salva só as linhas sincronizadas. O .lrc leva também as palavras marcadas; o .srt serve de legenda.",
+                color = LMuted, fontSize = 12.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LyricFormat.values().forEach { format ->
+                    OutlinedButton(onClick = { saving = format; saver.launch("letra." + format.extension) },
+                        border = BorderStroke(1.dp, LEdge), modifier = Modifier.weight(1f)) {
+                        Text("Salvar ." + format.extension, color = LText, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TextButton(onClick = { pasting = true }) { Text("Substituir letra", color = LAccent, fontSize = 12.sp) }

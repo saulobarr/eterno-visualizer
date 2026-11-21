@@ -13,8 +13,8 @@ android {
         applicationId = "com.eterno.visualizer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 105
-        versionName = "0.9.10.0-lyrics-timeline"
+        versionCode = 112
+        versionName = "0.9.17.0-nova-fx"
     }
 
     // A stable signature must be injected by GitHub Actions Secrets.

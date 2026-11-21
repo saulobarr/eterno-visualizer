@@ -33,6 +33,35 @@ internal fun StudioTemplateThumbnail(
             Color(0xFF070A13),tones.bottom.copy(alpha=.38f),Color(0xFF0C1120))))
         val center=Offset(w*.5f,h*.52f)
         when(preset) {
+            // Feline Reborn: dense mirrored spectrum, kick rays and shockwave.
+            StudioPreset.FELINE_REBORN -> {
+                drawRect(Color(0xFF07080C))
+                val r=unit*.20f
+                val bars=56
+                for(k in 0 until bars) {
+                    val a=PI*k/bars
+                    val section=((k*5)%11)/11.0
+                    val top=kotlin.math.max(0.0,-cos(a))
+                    val len=r*(.08+.75*section+.35*top).toFloat()
+                    val dx=sin(a).toFloat(); val dy=-cos(a).toFloat()
+                    val tone=if(section>.6) tones.top else tones.middle
+                    drawLine(tone.copy(alpha=.9f),Offset(center.x+dx*r,center.y+dy*r),
+                        Offset(center.x+dx*(r+len),center.y+dy*(r+len)),1.3.dp.toPx())
+                    drawLine(tone.copy(alpha=.9f),Offset(center.x-dx*r,center.y-dy*r),
+                        Offset(center.x-dx*(r+len),center.y-dy*(r+len)),1.3.dp.toPx())
+                }
+                for(i in 0 until 12) {
+                    val a=2*PI*i/12
+                    drawLine(tones.top.copy(alpha=.20f),center,
+                        Offset(center.x+sin(a).toFloat()*r*2.1f,
+                            center.y-cos(a).toFloat()*r*2.1f),.7.dp.toPx())
+                }
+                drawCircle(Color.Black,r,center)
+                drawCircle(tones.top.copy(alpha=.6f),r*1.35f,center,
+                    style=Stroke(width=.7.dp.toPx()))
+                drawCircle(tones.top.copy(alpha=.75f),r,center,
+                    style=Stroke(width=1.dp.toPx()))
+            }
             // Feline: Avee-style bars around the disc (sharp, white), rain.
             StudioPreset.FELINE -> {
                 drawRect(Color(0xFF07080C))

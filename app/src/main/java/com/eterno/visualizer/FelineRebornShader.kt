@@ -19,6 +19,12 @@ package com.eterno.visualizer
  * exported MP4 build identical frames. No state is allocated per frame.
  */
 internal object FelineRebornShader {
+    /**
+     * Drop envelope shared by the renderer: a fast hit and a long exhale, so
+     * the collapse reads on the drop and the release is visible.
+     */
+    val DROP_RESPONSE = MusicEventBus.Response(attackMs = 20f, releaseMs = 850f)
+
     private const val COMMON = """
 const float PI = 3.14159265359;
 uint hashU(uvec2 v) {
@@ -82,6 +88,163 @@ float atmosFog(vec2 screen, float t) {
 """
 
     /**
+     * Pass 2b for the Reborn (Rodada B): same contract as Feline's ATMOS
+     * (R = background luminance, G = fog) but with selectable scenery —
+     * the shared atmosphere, a perspective floor grid with tunnel rings, or
+     * a parallax starfield. Drawn at quarter resolution like the original.
+     */
+    const val ATMOS = """#version 300 es
+precision highp float;
+precision highp int;
+in vec2 vUv;
+out vec4 frag;
+uniform sampler2D uBg;
+uniform float uHasBg;
+uniform float uBgMirror;
+uniform vec2 uAspect;
+uniform float uTime;
+uniform float uMotion;
+uniform float uBgMode;   // 0 = atmosphere, 1 = grid, 2 = stars
+uniform float uBeat;
+
+""" + COMMON + ATMOS_FN + """
+void main() {
+    float aspect = uAspect.x / max(uAspect.y, 1.0);
+    vec2 screen = (vUv - 0.5) * 2.0;
+    screen.x *= aspect;
+    float t = uTime;
+    vec2 mirrored = vec2(abs(screen.x), screen.y);
+    // A chosen photo is kept underneath, dimmed, so the scenery reads on top.
+    float field = atmosBg(screen, aspect, t) * (uBgMode > 0.5 ? 0.45 : 1.0);
+    float haze = atmosFog(screen, t) * (uBgMode > 0.5 ? 0.55 : 1.0);
+
+    if (uBgMode > 0.5 && uBgMode < 1.5) {
+        // ---------- Perspective floor grid + tunnel rings ----------
+        float horizon = -0.08;
+        float yy = mirrored.y - horizon;
+        if (yy < 0.0) {
+            float d = 1.0 / max(-yy, 1e-3);
+            vec2 gp = vec2(mirrored.x * d * 0.55, d * 0.90 + t * 0.30 * uMotion);
+            vec2 gf = abs(fract(gp) - 0.5);
+            float grid = smoothstep(0.46, 0.50, max(gf.x, gf.y));
+            float reach = exp(-max(-yy, 0.0) * 2.6);
+            field += grid * reach * (0.30 + 0.35 * uBeat);
+        }
+        field += exp(-pow((mirrored.y - horizon) / 0.05, 2.0)) * 0.16;
+        // Rings expanding away from the disc, like a receding tunnel.
+        float rr = length(vec2(mirrored.x, mirrored.y + 0.04));
+        float ring = pow(0.5 + 0.5 * cos(rr * 16.0 - t * 1.5 * uMotion), 12.0);
+        field += ring * smoothstep(0.18, 0.40, rr) * (1.0 - smoothstep(1.15, 1.65, rr))
+                 * (0.22 + 0.20 * uBeat);
+        haze += 0.05;
+    } else if (uBgMode > 1.5) {
+        // ---------- Parallax starfield ----------
+        float stars = 0.0;
+        for (int i = 0; i < 3; i++) {
+            float fi = float(i);
+            float zoom = 26.0 - fi * 7.0;
+            vec2 sp = mirrored * zoom + vec2(t * (0.05 + fi * 0.04) * uMotion, 0.0);
+            vec2 cell = floor(sp);
+            float rnd = hash21(cell + fi * 41.0);
+            vec2 f = fract(sp) - 0.5;
+            float twinkle = 0.55 + 0.45 * sin(t * (1.5 + rnd * 2.5) + rnd * 30.0);
+            stars += step(0.935, rnd) * exp(-dot(f, f) * 48.0) * twinkle * (1.0 - fi * 0.20);
+        }
+        float nebula = fbm(mirrored * 1.6 + vec2(t * 0.02, -t * 0.015));
+        field += stars * (0.25 + 0.20 * uBeat) + nebula * 0.10;
+        haze += nebula * 0.10;
+    }
+    frag = vec4(field, haze, 0.0, 1.0);
+}
+"""
+
+    /**
+     * Pass 3b (Rodada D): a full-resolution effects layer over the composed
+     * Reborn — glass distortion, sliced RGB glitch and rising embers. It reads
+     * the composed frame and copies it forward, so the pipeline stays the same
+     * four passes when every amount is zero (the renderer skips the pass).
+     */
+    const val FX = """#version 300 es
+precision highp float;
+precision highp int;
+in vec2 vUv;
+out vec4 frag;
+uniform sampler2D uSrc;
+uniform vec2 uAspect;
+uniform float uTime;
+uniform float uMediaSec;
+uniform float uBeat;
+uniform float uKick;
+uniform float uDistort;
+uniform float uGlitch;
+uniform float uEmbers;
+uniform vec3 uEmberColor;
+
+""" + COMMON + """
+void main() {
+    float aspect = uAspect.x / max(uAspect.y, 1.0);
+    vec2 uv = vUv;
+
+    // ---------- 1. Glass: gentle barrel plus a travelling wave ----------
+    if (uDistort > 0.001) {
+        vec2 c = uv - 0.5;
+        float r2 = dot(c, c);
+        float streak = sin(uv.y * 21.99 + uTime * 2.2) * sin(uv.x * 15.7 - uTime * 1.5);
+        c *= 1.0 + uDistort * (0.12 * r2 - 0.04);
+        c += vec2(streak * 0.0025, streak * 0.0018) * uDistort * (0.6 + 0.6 * uBeat);
+        uv = clamp(c + 0.5, 0.001, 0.999);
+    }
+
+    // ---------- 2. Glitch: sliced displacement plus RGB split ----------
+    vec2 split = vec2(0.0);
+    if (uGlitch > 0.001) {
+        float lane = floor(uv.y * 46.0);
+        float rnd = hash21(vec2(lane, floor(uTime * 14.0)));
+        float gate = step(1.0 - 0.10 * uGlitch - 0.22 * uGlitch * uKick, rnd);
+        uv.x += (rnd - 0.5) * 0.06 * uGlitch * gate;
+        vec2 block = floor(uv * vec2(12.0, 22.0));
+        float brnd = hash21(block + floor(uMediaSec * 6.0));
+        uv.x += (brnd - 0.5) * 0.02 * uGlitch * step(0.86, brnd);
+        split = vec2(0.004 * uGlitch * (0.4 + gate), 0.0);
+    }
+    vec3 col;
+    if (split.x > 0.0001) {
+        col.r = texture(uSrc, clamp(vec2(uv.x + split.x, uv.y), 0.0, 1.0)).r;
+        col.g = texture(uSrc, clamp(uv, 0.0, 1.0)).g;
+        col.b = texture(uSrc, clamp(vec2(uv.x - split.x, uv.y), 0.0, 1.0)).b;
+    } else {
+        col = texture(uSrc, clamp(uv, 0.0, 1.0)).rgb;
+    }
+
+    // ---------- 3. Embers: two rising layers in cell space ----------
+    if (uEmbers > 0.001) {
+        vec2 screen = (vUv - 0.5) * 2.0;
+        screen.x *= aspect;
+        float ember = 0.0;
+        for (int i = 0; i < 2; i++) {
+            float fi = float(i);
+            float zoom = 9.0 + fi * 5.0;
+            vec2 sp = screen * zoom;
+            sp.y += uTime * (0.55 + fi * 0.35);
+            vec2 cell = floor(sp);
+            float rnd = hash21(cell + fi * 17.0);
+            vec2 f = fract(sp) - 0.5;
+            float drift = 0.35 * sin(uTime * (0.8 + rnd) + rnd * 20.0);
+            float d = length(vec2(f.x - drift * 0.4, f.y * 0.65));
+            float spark = step(0.90, rnd) * exp(-d * d * 90.0);
+            float tw = 0.55 + 0.45 * sin(uTime * (2.5 + rnd * 4.0) + rnd * 33.0);
+            ember += spark * tw * (1.0 - fi * 0.35);
+        }
+        // Fade in as they rise, so nothing appears at the bottom edge.
+        float rise = smoothstep(-1.0, 0.6, screen.y);
+        col += uEmberColor * ember * uEmbers * rise * (0.55 + 0.45 * uKick) * 1.4;
+    }
+
+    frag = vec4(col, 1.0);
+}
+"""
+
+    /**
      * Pass 1. Feline's silhouette (disc + ears, both ear modes) with a dense
      * mirrored spectrum drawn on top of it, plus the kick shockwave.
      */
@@ -106,6 +269,9 @@ uniform float uThickness;     // bar width, from the editor's Espessura control
 uniform float uEarMode;       // 0 = classic ears, 1 = organic ears
 uniform vec4 uEarA[4];
 uniform vec2 uEarB[4];
+uniform float uShape;         // 0 = bars, 1 = continuous wave, 2 = dots
+uniform float uPeak;          // 1 = held peak line above the bands
+uniform float uDrop;          // 0..1 collapse on an analyzed drop
 
 """ + COMMON + """
 // Soft ceiling shared with Feline: bars ease into a round limit near the frame.
@@ -161,6 +327,10 @@ void main() {
     float energy = 0.0;
 
     // ---------- Dense mirrored radial spectrum (64 bins over 180°) ----------
+    // One spectrum, three readings (uShape): sliced bars (default), a
+    // continuous mirrored wave, or one energy node per band.
+    float barShape = step(uShape, 0.5);
+    float dotShape = step(1.5, uShape);
     float bu = u * 64.0;
     float bi = floor(bu);
     float bf = fract(bu) - 0.5;
@@ -168,18 +338,48 @@ void main() {
     float barMask = 1.0 - smoothstep(bw, bw + 0.16, abs(bf));
     float uc = clamp((bi + 0.5) / 64.0, 0.0, 1.0);
     float v = bandSmooth(uc);
+    // Same bands sampled without steps: the wave and the dots use this curve.
+    float vc = bandSmooth(u);
     float h = pow(clamp(v - 0.035, 0.0, 1.0), 1.25);
+    float hc = pow(clamp(vc - 0.035, 0.0, 1.0), 1.25);
+    float bandH = mix(hc, h, barShape);
+    float shapeMask = mix(1.0, barMask, barShape);
     // Shoulders carry more height than the very top and bottom: Feline's shape.
     float shoulder = 0.55 + 0.45 * smoothstep(0.25, 1.0, abs(sin(phi)));
     // Slow travelling ripple so quiet passages keep breathing.
     float ripple = 0.020 * sin(phi * 5.0 - uMediaSec * 1.4) * (0.25 + 0.75 * uBeat);
-    float ext = (0.030 + 2.15 * uEarLevel * h * shoulder + ripple) * R;
+    // Drop: the whole spectrum pulls into the disc, then springs back out.
+    float dropPull = 1.0 - 0.82 * clamp(uDrop, 0.0, 1.0);
+    float ext = (0.030 + 2.15 * uEarLevel * bandH * shoulder + ripple) * R * dropPull;
     float top = R + max(ext, 0.0);
     top = capTop(R, top, p / max(r, 1e-4), vec2(uOffset.x * aspect, uOffset.y), aspect);
-    body = max(body, smoothstep(top + aa, top - aa, r) * barMask);
+    float cover = smoothstep(top + aa, top - aa, r) * shapeMask;
+    // Nodes: round dots centred on each band at its own height.
+    float slot = PI / 64.0 * max(top, R);
+    vec2 node = vec2(abs(bf) * slot, r - top);
+    float dotR = (0.30 + 0.16 * clamp(uThickness, 0.0, 1.0)) * slot;
+    float dotMask = 1.0 - smoothstep(dotR, dotR + aa * 2.0, length(node));
+    cover = mix(cover, dotMask, dotShape);
+    body = max(body, cover);
     float capW = 0.010 + 0.012 * clamp(uThickness, 0.0, 1.0);
-    tips = max(tips, exp(-pow((r - top) / capW, 2.0)) * barMask);
-    energy = max(energy, h * barMask);
+    tips = max(tips, exp(-pow((r - top) / capW, 2.0)) * shapeMask * (1.0 - dotShape));
+    tips = max(tips, dotMask * dotShape * 0.60);
+    energy = max(energy, bandH * mix(shapeMask, dotMask, dotShape));
+
+    // ---------- Held peak line (uPeak) ----------
+    // The 131 ms history row is a free peak-hold: the line sits at the loudest
+    // of now and a moment ago, just above the bars, and glides back down.
+    if (uPeak > 0.5 && dotShape < 0.5) {
+        float pv = uHasLow > 0.5 ? texture(uLowHist, vec2(uc, 1.5 / 4.0)).r : v;
+        float pc = uHasLow > 0.5 ? texture(uLowHist, vec2(u, 1.5 / 4.0)).r : vc;
+        float peakRaw = barShape > 0.5 ? max(v, pv) : max(vc, pc);
+        float peakH = pow(clamp(peakRaw - 0.035, 0.0, 1.0), 1.25);
+        float pTop = R + (0.030 + 2.15 * uEarLevel * peakH * shoulder + 0.030) * R * dropPull;
+        pTop = capTop(R, pTop, p / max(r, 1e-4), vec2(uOffset.x * aspect, uOffset.y), aspect);
+        float peakMask = mix(1.0, barMask, barShape);
+        tips = max(tips, exp(-pow((r - pTop) / (capW * 1.5), 2.0)) * peakMask * 0.75);
+        energy = max(energy, peakH * peakMask * 0.60);
+    }
 
     // ---------- Inner echo: the same spectrum 131 ms earlier ----------
     float v2 = uHasLow > 0.5 ? texture(uLowHist, vec2(uc, 1.5 / 4.0)).r : v;
@@ -224,6 +424,11 @@ void main() {
                 (1.0 - uKickAge / 0.55) * uKick;
         float rays = pow(max(cos(phi * 4.0 - uKickAge * 3.0), 0.0), 18.0);
         shock += rays * exp(-r * 4.5) * (1.0 - uKickAge / 0.55) * uKick * 0.75;
+    }
+    // Drop: a clean ring leaves the disc while the bands are pulled in.
+    if (uDrop > 0.01) {
+        float dr = R * (1.02 + 0.45 * uDrop);
+        shock = max(shock, exp(-pow((r - dr) / (0.006 + 0.014 * uDrop), 2.0)) * uDrop);
     }
     frag = vec4(body, clamp(tips, 0.0, 1.0), clamp(shock, 0.0, 1.0),
         clamp(energy, 0.0, 1.0));
@@ -279,6 +484,10 @@ uniform vec3 uColor0;
 uniform vec3 uColor1;
 uniform vec3 uColor2;
 uniform float uFlash;
+uniform float uFloor;   // Rodada B: 1 = reflect the visual on the floor
+uniform vec3 uAccentColor; // Rodada C: fourth stop, mixed over the palette
+uniform float uAccent;     // 0 = approved palette untouched
+uniform float uHue;        // 0 = no hue drift
 
 """ + COMMON + ATMOS_FN + """
 float hashFast(vec2 p) {
@@ -290,6 +499,13 @@ vec4 logoSample(sampler2D tex, vec2 p, float halfWidth) {
     vec2 uv = vec2(p.x / halfWidth, -p.y / (halfWidth * 0.5)) * 0.5 + 0.5;
     if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return vec4(0.0);
     return texture(tex, uv);
+}
+// Rodrigues rotation around the grey axis: a uniform, cheap hue shift.
+// Deterministic, so preview and MP4 still build the same frame.
+vec3 hueRotate(vec3 c, float a) {
+    const vec3 k = vec3(0.57735026919);
+    float ca = cos(a);
+    return c * ca + cross(k, c) * sin(a) + k * dot(k, c) * (1.0 - ca);
 }
 void main() {
     float aspect = uAspect.x / max(uAspect.y, 1.0);
@@ -360,6 +576,24 @@ void main() {
     g += halo * halo * (1.0 - m) * (1.00 + 0.70 * beat + 1.20 * glowHit * uImpact) * so;
     g += edge * (0.65 + 0.35 * beat) * so;
 
+    // ---------- Floor reflection (Reborn, Rodada B) ----------
+    // Cheap mirror: silhouette and halo just above the horizon are sampled
+    // again below it, squashed and fading. No extra pass, no extra target.
+    if (uFloor > 0.001) {
+        float horizon = 0.5 + uOffset.y * 0.5 - 0.13 * uScale;
+        if (vUv.y < horizon) {
+            float depth = horizon - vUv.y;
+            float mirrorY = horizon - depth * 0.85;
+            vec2 ruv = vec2(vUv.x, mirrorY);
+            float rm = texture(uMask, ruv).r;
+            float rg = texture(uGlow, ruv).r;
+            float fade = exp(-depth * 6.5) * smoothstep(0.0, 0.015, depth);
+            float wet = 0.78 + 0.22 * noise(vec2(vUv.x * 55.0, vUv.y * 16.0 + t * 0.4));
+            float refl = (rm * 0.45 + rg * 0.85) * fade * wet * uFloor;
+            g += refl * (0.60 + 0.40 * beat) * so;
+        }
+    }
+
     vec2 p = screen - vec2(uOffset.x * aspect, uOffset.y);
     float R = 0.25 * uScale;
     float r = length(p);
@@ -406,6 +640,13 @@ void main() {
     col = mix(col, uColor1, smoothstep(0.28, 0.70, g));
     col = mix(col, uColor0, smoothstep(0.90, 1.40, g));
 
+    // ---------- Slow hue drift (Rodada C) ----------
+    // Two incommensurate sines, both in media time: long takes keep moving
+    // without ever touching the geometry.
+    if (uHue > 0.001) {
+        col = hueRotate(col, uHue * (0.55 * sin(t * 0.13) + 0.25 * sin(t * 0.041 + 2.1)));
+    }
+
     // ---------- Colored geometry on top of the grade ----------
     // Bars take the palette by energy and drift by angle, so the ring reads as
     // one flowing object instead of a single flat color.
@@ -413,10 +654,20 @@ void main() {
     barCol = mix(barCol, uColor0, smoothstep(0.55, 1.0, barLight));
     float drift = 0.5 + 0.5 * cos(ang * 2.0 + t * 0.35);
     barCol = mix(barCol, mix(uColor1, uColor0, 0.5), 0.25 * drift);
+    // Rodada C: the accent stop lands on the loudest geometry only, so the
+    // base palette stays readable underneath.
+    if (uAccent > 0.001) {
+        vec3 accent = uHue > 0.001
+            ? hueRotate(uAccentColor, uHue * 0.6 * sin(t * 0.09 + 0.7))
+            : uAccentColor;
+        float hot = smoothstep(0.30, 1.0, max(energy, barLight));
+        barCol = mix(barCol, accent, clamp(uAccent * hot, 0.0, 0.85));
+    }
     col += barCol * barLight * (0.85 + 0.55 * beat) * so;
 
     // Shockwave and rays in the light color, white-hot at the crest.
     vec3 shockCol = mix(uColor1, vec3(1.0), 0.35 + 0.45 * shock);
+    if (uAccent > 0.001) shockCol = mix(shockCol, uAccentColor, uAccent * 0.55 * shock);
     col += shockCol * shock * (0.35 + 0.55 * beat) * so;
 
     // Rust-colored sheen inside the disc, kept subtle so logos stay readable.

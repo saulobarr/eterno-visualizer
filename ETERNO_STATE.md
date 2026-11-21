@@ -186,6 +186,94 @@ Em aberto:
 - [ ] Ver no Redmi: Reborn com só logo, só texto e os dois (alternando), na prévia e num MP4.
 - [ ] Os controles de tamanho ("Tamanho do Logo 1", "Tamanho do Logo 2 / nome") continuam separados por arte; se o fundador quiser, dá para expor escala também no modo Simples.
 
+### Sexta rodada (21/11, Reborn Rodada A: formas, pico e colapso no drop)
+
+Aprovação do fundador para seguir com a Rodada A em cima do Reborn (sem criar outra cena).
+
+Feito:
+- [x] `RebornShape` (BARS/WAVE/DOTS) lido pela `MASK` via `uShape`: barras fatiadas, contorno espelhado contínuo ou nós por banda. `COMPOSE` e `POST` inalterados.
+- [x] `uPeak` + `rebornPeakHold`: linha de pico acima das bandas usando a linha de histórico de 131 ms (`uLowHist`), sem estado entre quadros.
+- [x] `uDrop` + `rebornDropCollapse`: `MusicEventBus.envelope(DROP, ...)` alimenta o colapso do espectro e um anel de choque; `DROP_RESPONSE` (20 ms / 850 ms) vive em `FelineRebornShader`. É o primeiro template a consumir o barramento.
+- [x] Persistência (`VisualizerProjectStore`), UI em Geometria (chips de forma + duas chaves) e dois testes novos em `FelineRebornTest` (defaults/round-trip e uniformes).
+- [x] Documentação em `CHANGELOG.md` e neste arquivo.
+
+Em aberto:
+- [ ] Ver no Redmi as três formas, o pico e o colapso no drop (prévia e MP4) e medir o custo por quadro; os chips ficam em Geometria → "Espectro Reborn".
+- [ ] Se o custo apertar em ECO, reduzir bandas (32) antes de mexer nas formas.
+- [ ] Rodadas B (fundo/túnel, reflexo) e C (paleta multi-stop, auto-preset, sequência de cenas) continuam não iniciadas.
+
+### Oitava rodada (21/11, Reborn Rodada D: distorção, glitch e brasas)
+
+Feito:
+- [x] `FelineRebornShader.FX` em resolução cheia, entre compose e post; só roda quando algum dos três controles é maior que zero (alvo full-res alocado sob demanda).
+- [x] Distorção vítrea (barril + onda), glitch (fatias + tear + RGB split) e brasas (duas camadas em cell space), todos pelo tempo de mídia → mesma coisa na prévia e no MP4.
+- [x] Persistência com clamp, UI em Geometria → "Efeitos Reborn" e dois testes novos em `FelineRebornTest`.
+
+Em aberto:
+- [ ] Testar no Redmi: aparência e custo dos três efeitos (o glitch é o mais barato; a distorção reamostra o quadro inteiro).
+- [ ] Se o custo apertar, limitar o passe FX a `RenderQuality.ECO` desligado por padrão ou rodar em meia resolução.
+- [ ] Rodada C (paleta multi-stop, auto-preset por música, sequência de cenas) continua não iniciada.
+
+### Sétima rodada (21/11, Reborn Rodada B: fundo, reflexo e dolly)
+
+Continuação autorizada pelo fundador depois da Rodada A.
+
+Feito:
+- [x] `RebornBackground` (ATMOS/GRID/STARS) com passe próprio `FelineRebornShader.ATMOS` em 1/4 de resolução: atmosfera aprovada, piso em perspectiva + túnel de anéis, ou estrelas em paralaxe com nebulosa. Fallback para o ATMOS do Feline se o link falhar.
+- [x] `rebornFloorReflection`: espelho no `COMPOSE` (silhueta + halo abaixo do horizonte, comprimidos e com ondulação), sem passe extra.
+- [x] `rebornDolly`: zoom lento determinístico pelo tempo de mídia (0..1, 0 = parado), aplicado ao `uScale` só no Reborn.
+- [x] Persistência com clamp, UI em Geometria → "Fundo Reborn" (chips + chave + slider) e dois testes novos em `FelineRebornTest`.
+
+Em aberto:
+- [ ] Ver no Redmi: grade, estrelas, reflexo e dolly na prévia e num MP4; medir custo por quadro (o ATMOS novo continua em 1/4 de resolução; o reflexo só custa na metade inferior).
+- [ ] Decidir padrões de fábrica do Reborn (hoje: atmosfera, sem reflexo, dolly parado) depois do teste visual.
+- [ ] Rodada C (paleta multi-stop, auto-preset por música, sequência de cenas) continua não iniciada.
+
+### Nona rodada (21/11, Reborn Rodada C: paleta viva)
+
+Fechamento da Rodada C na parte de cor (auto-preset por música e sequência de cenas ficam para depois).
+
+Feito:
+- [x] Quarto stop de cor (`RebornAccent`: Magenta, Ouro, Ciano, Sangue, Prata) misturado nos picos e no crest da onda de choque, limitado a 85% para não apagar a paleta base.
+- [x] Deriva de matiz (`hueRotate` por Rodrigues, eixo cinza) na grade e no stop de contraste, com duas senoides no tempo de mídia; determinística e sem estado entre quadros.
+- [x] Defaults em zero mantêm o look aprovado pixel a pixel; o shader do Feline não recebe os uniformes novos.
+- [x] Persistência com clamp, UI em Geometria → "Paleta Reborn" e dois testes novos em `FelineRebornTest` (uniformes/blend e defaults/round-trip/clamp).
+- [x] Documentação em `CHANGELOG.md` e neste arquivo; versão 0.9.14.0 (109).
+
+Em aberto:
+- [ ] Ver no Redmi o contraste nos cinco stops e a deriva em clipes longos (prévia e MP4); se a deriva enjoar, o slider já permite voltar a zero.
+- [ ] Rodada C restante: auto-preset por música e sequência de cenas (mais invasivos; precisam de decisão do fundador).
+
+### Décima rodada (21/11, Reborn Rodada C: auto-preset e sequência)
+
+Fechamento da Rodada C. Ambas as partes são opcionais e desligadas por padrão.
+
+Feito:
+- [x] `MusicProfile.from(timeline)`: BPM, intensidade média, graves médios, kicks/segundo, drops e duração, calculados uma vez por importação (nunca por quadro).
+- [x] `AutoPreset.choose`: Aura (calma), Phonk Pulse (graves fortes), Feline Reborn (muitos kicks/drops, contraste Magenta 35%) ou Feline. `AutoPreset.apply` mantém identidade e interruptores.
+- [x] Sequência de cenas em `RebornSequence`: cortes determinísticos de 3–24 s que trocam forma, fundo e contraste; o primeiro bloco é o look do criador; nenhum uniforme novo e nenhum passe extra.
+- [x] Persistência com clamp, UI (auto-preset acima dos tamanhos; sequência em "Paleta Reborn") e quatro testes novos.
+- [x] Documentação em `CHANGELOG.md` e neste arquivo; versão 0.9.15.0 (110).
+
+Em aberto:
+- [x] Teste no Redmi: aprovado pelo fundador em 21/11 (APK `0.9.15.0-reborn-c`, `x8wwod.apk`).
+- [ ] Calibrar os limites em `AutoPreset.choose` só se aparecer escolha errada em uso real.
+- [ ] Rodada C encerrada; próximas frentes ficam a critério do fundador (padrões de fábrica, custo do FX em ECO, ou nova rodada de conteúdo).
+
+### Décima primeira rodada (21/11, aprovação do teste e fecho das rodadas A/B/C/D)
+
+O fundador testou o APK no Redmi e aprovou o conjunto das Rodadas A, B, C e D (formas/pico/drop, fundo/reflexo/dolly, paleta viva, auto-preset por música, sequência de cenas, efeitos em shader).
+
+Estado:
+- [x] APK de referência aprovado: `0.9.15.0-reborn-c`, versionCode 110, 15.779.555 bytes, sha256 `94a32f80e881e3212886d19201c60f3953c91070bd13c32ecd14a3536b20cbf0`, link https://files.catbox.moe/x8wwod.apk (conferido no download: mesmo hash do build local).
+- [x] Sem mudança de código nesta rodada: só o registro da aprovação.
+- [ ] Nada commitado nem enviado ao GitHub; as Rodadas A/B/C/D seguem como alterações locais aguardando ordem do fundador.
+- [ ] `artifacts/` continua fora do controle de versão.
+
+Em aberto:
+- [ ] Quando o fundador pedir: commit (mensagem `feat(...)` em pt-BR) e push para `main`.
+- [ ] Opcional: promover os padrões do Reborn (paleta, sequência, auto-preset) de "desligado" para "ligado" se o teste de uso real confirmar que valem como fábrica.
+
 ## Achados da auditoria (14–15/11)
 - Áudio do MP4 começa 45–55 ms depois da imagem (atraso inicial do encoder AAC não compensado).
 - Blend "Alpha" do `.viz` multiplica o alpha por ele mesmo a cada composição. → chave de correção em 0.6.7.8.

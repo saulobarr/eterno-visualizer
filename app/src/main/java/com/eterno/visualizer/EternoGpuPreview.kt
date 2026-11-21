@@ -189,6 +189,8 @@ internal class EternoGpuRenderer(
     // atmosphere and beat post passes.
     private var rebornMaskProgram = 0
     private var rebornComposeProgram = 0
+    private var rebornAtmosProgram = 0
+    private var rebornFxProgram = 0
     private var felinePostProgram = 0
     private var sparkProgram = 0
     private val postCamera = FloatArray(PostCamera.SIZE)
@@ -210,6 +212,7 @@ internal class EternoGpuRenderer(
     private var felineGlowA: GpuTarget? = null
     private var felineGlowB: GpuTarget? = null
     private var felineCompose: GpuTarget? = null
+    private var rebornFx: GpuTarget? = null
     private var felineLowTexture = 0
     private val felineLowHist = FloatArray(LOW_FRAME)
     private val felineLowBytes: java.nio.ByteBuffer =
@@ -303,12 +306,15 @@ internal class EternoGpuRenderer(
         felineProgram = 0
         rebornMaskProgram = 0
         rebornComposeProgram = 0
+        rebornAtmosProgram = 0
+        rebornFxProgram = 0
         felineLowTexture = 0
         // GL objects died with the old context; just forget them.
         felineMask = null
         felineGlowA = null
         felineGlowB = null
         felineCompose = null
+        rebornFx = null
         felineAtmos = null
         felineAtmosProgram = 0
         felineGlowWideA = null
@@ -827,6 +833,14 @@ internal class EternoGpuRenderer(
                 rebornComposeProgram = runCatching { link(FULLSCREEN_VS, FelineRebornShader.COMPOSE) }
                     .onFailure { Log.e("EternoFeline", "Compose do Feline Reborn indisponível", it) }
                     .getOrDefault(0)
+                // Rodada B: the Reborn's own atmosphere (grid, stars).
+                rebornAtmosProgram = runCatching { link(FULLSCREEN_VS, FelineRebornShader.ATMOS) }
+                    .onFailure { Log.w("EternoFeline", "ATMOS do Reborn indisponível, fundo do Feline", it) }
+                    .getOrDefault(0)
+                // Rodada D: effects layer over the composed Reborn frame.
+                rebornFxProgram = runCatching { link(FULLSCREEN_VS, FelineRebornShader.FX) }
+                    .onFailure { Log.e("EternoFeline", "FX do Reborn indisponível", it) }
+                    .getOrDefault(0)
                 felinePostProgram = link(FULLSCREEN_VS, FelineAveeShader.POST)
                 // Optional: without it there are simply no sparks.
                 sparkProgram = runCatching { link(Particles2Shader.VS, Particles2Shader.FS) }
@@ -860,11 +874,20 @@ internal class EternoGpuRenderer(
             felineGlowA = GpuTarget.create(max(2, fullW / glowDiv), max(2, fullH / glowDiv))
             felineGlowB = GpuTarget.create(max(2, fullW / glowDiv), max(2, fullH / glowDiv))
             felineCompose = GpuTarget.create(fullW, fullH)
+            rebornFx?.destroy()
+            rebornFx = null
         }
         val mask = felineMask
         val glowA = felineGlowA
         val glowB = felineGlowB
         val compose = felineCompose
+        // Rodada D: the FX layer only allocates its full-res target when used.
+        val fxOn = s.scene == StudioScene.FELINE_REBORN && rebornFxProgram != 0 &&
+            (s.rebornDistortion > 0f || s.rebornGlitch > 0f || s.rebornEmbers > 0f)
+        if (fxOn && (rebornFx?.w != fullW || rebornFx?.h != fullH)) {
+            rebornFx?.destroy()
+            rebornFx = GpuTarget.create(fullW, fullH)
+        }
         if (felineProgram < 0 || mask == null || glowA == null || glowB == null || compose == null) {
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, previousFbo[0])
             GLES30.glViewport(viewport[0], viewport[1], viewport[2], viewport[3])
@@ -925,9 +948,24 @@ internal class EternoGpuRenderer(
         val beat = (if (hasLow || beatFrame.beat > 0f) beatFrame.beat else engine.beat * .6f)
             .coerceIn(0f, 1f)
         val impact = controls.kickRippleLevel * s.beatSyncImpact
-        val scale = (s.radius / .39f * spectrum.scale).coerceIn(.3f, 2.5f)
+        // Rodada B: slow dolly on media time, so preview and MP4 match exactly.
+        val dolly = if (s.scene == StudioScene.FELINE_REBORN && s.rebornDolly > 0f)
+            1f + s.rebornDolly * 0.07f * sin(now / 1_000_000f * 0.45f) else 1f
+        val scale = (s.radius / .39f * spectrum.scale * dolly).coerceIn(.3f, 2.5f)
+        // Rodada C: the shot list rewrites shape/background/accent at each cut,
+        // as a pure function of media time (same frame in preview and MP4).
+        val baseLook = RebornLook(s.rebornShape, s.rebornBackground, s.rebornAccent)
+        val look = if (s.scene == StudioScene.FELINE_REBORN && s.rebornSequence)
+            RebornSequence.lookAt(now / 1_000_000f, s.rebornSequenceSeconds, baseLook)
+        else baseLook
         val kickAge = if (engine.kickAgeMs >= 0f) engine.kickAgeMs * .001f else -1f
         val time = engine.time * s.sceneSpeed
+        // Rodada A: the drop collapse reads the shared event bus, so the same
+        // analyzed drop lands on the same frame in preview and in the MP4.
+        val dropEnv = if (s.rebornDropCollapse)
+            beatSync.events().envelope(MusicEventKind.DROP, now,
+                FelineRebornShader.DROP_RESPONSE).coerceIn(0f, 1f)
+        else 0f
         GLES30.glDisable(GLES30.GL_BLEND)
 
         EffectCostMeter.beginFrame()
@@ -955,6 +993,13 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uMediaSec", now / 1_000_000f)
         // Bar width for Feline Reborn; ignored by the other mask shaders.
         uniform1f(p, "uThickness", s.thickness)
+        uniform1f(p, "uShape", when (look.shape) {
+            RebornShape.BARS -> 0f
+            RebornShape.WAVE -> 1f
+            RebornShape.DOTS -> 2f
+        })
+        uniform1f(p, "uPeak", if (s.rebornPeakHold) 1f else 0f)
+        uniform1f(p, "uDrop", dropEnv)
         if (s.scene != StudioScene.PHONK_PULSE) uploadEars(p, s)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
 
@@ -986,12 +1031,16 @@ internal class EternoGpuRenderer(
         // They are low-frequency noise; drawing them at 1/16 of the pixels is
         // visually the same and removes most of COMPOSE's per-pixel noise work.
         val atmos = felineAtmos
-        val atmosOn = atmos != null && felineAtmosProgram != 0
+        // Reborn with Grid/Stars uses its own background pass (Rodada B).
+        val rebornAtmos = s.scene == StudioScene.FELINE_REBORN &&
+            look.background != RebornBackground.ATMOS && rebornAtmosProgram != 0
+        val atmosProgram = if (rebornAtmos) rebornAtmosProgram else felineAtmosProgram
+        val atmosOn = atmos != null && atmosProgram != 0
         if (atmosOn) {
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, atmos!!.fbo)
             GLES30.glViewport(0, 0, atmos.w, atmos.h)
             texture(4, if (felineBackgroundTexture != 0) felineBackgroundTexture else auraSpectrumTexture)
-            p = felineAtmosProgram
+            p = atmosProgram
             GLES30.glUseProgram(p)
             uniform1i(p, "uBg", 4)
             uniform1f(p, "uHasBg", if (felineBackgroundTexture != 0) 1f else 0f)
@@ -999,6 +1048,14 @@ internal class EternoGpuRenderer(
             uniform2f(p, "uAspect", fullW.toFloat(), fullH.toFloat())
             uniform1f(p, "uTime", time)
             uniform1f(p, "uMotion", controls.motionLevel)
+            if (rebornAtmos) {
+                uniform1f(p, "uBgMode", when (look.background) {
+                    RebornBackground.GRID -> 1f
+                    RebornBackground.STARS -> 2f
+                    else -> 0f
+                })
+                uniform1f(p, "uBeat", beat)
+            }
             GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         }
 
@@ -1059,6 +1116,14 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uMotion", controls.motionLevel)
         uniform1f(p, "uLayerOpacity", background.opacity)
         uniform1f(p, "uSpectrumOpacity", if (spectrum.visible) spectrum.opacity else 0f)
+        uniform1f(p, "uFloor", if (s.rebornFloorReflection) 1f else 0f)
+        // Rodada C: the palette stays the approved one unless the user asks for
+        // the accent stop or the hue drift (both Reborn-only).
+        val accent = look.accent.color
+        val reborn = s.scene == StudioScene.FELINE_REBORN
+        uniform1f(p, "uAccent", if (reborn) s.rebornAccentMix else 0f)
+        uniform1f(p, "uHue", if (reborn) s.rebornHueDrift else 0f)
+        uniform3f(p, "uAccentColor", accent.red, accent.green, accent.blue)
         uniform3f(p, "uColor0", palette.top.red, palette.top.green, palette.top.blue)
         uniform3f(p, "uColor1", palette.middle.red, palette.middle.green, palette.middle.blue)
         uniform3f(p, "uColor2", palette.bottom.red, palette.bottom.green, palette.bottom.blue)
@@ -1091,11 +1156,33 @@ internal class EternoGpuRenderer(
             }
         }
 
+        // ---- 3c. Reborn FX (Rodada D): glass, glitch and embers ----
+        val fxTarget = if (fxOn) rebornFx else null
+        if (fxTarget != null) {
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fxTarget.fbo)
+            GLES30.glViewport(0, 0, fxTarget.w, fxTarget.h)
+            texture(0, compose.texture)
+            p = rebornFxProgram
+            GLES30.glUseProgram(p)
+            uniform1i(p, "uSrc", 0)
+            uniform2f(p, "uAspect", fullW.toFloat(), fullH.toFloat())
+            uniform1f(p, "uTime", time)
+            uniform1f(p, "uMediaSec", mediaTimeMs / 1000f)
+            uniform1f(p, "uBeat", beat)
+            uniform1f(p, "uKick", audio.kick.coerceIn(0f, 1f))
+            uniform1f(p, "uDistort", s.rebornDistortion)
+            uniform1f(p, "uGlitch", s.rebornGlitch)
+            uniform1f(p, "uEmbers", s.rebornEmbers)
+            uniform3f(p, "uEmberColor", palette.middle.red, palette.middle.green,
+                palette.middle.blue)
+            GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        }
+
         EffectCostMeter.endPass(3)
         // ---- 4. Beat post (zoom, radial motion blur, shake, RGB split) ----
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, previousFbo[0])
         GLES30.glViewport(viewport[0], viewport[1], viewport[2], viewport[3])
-        texture(0, compose.texture)
+        texture(0, (fxTarget ?: compose).texture)
         p = felinePostProgram
         GLES30.glUseProgram(p)
         uniform1i(p, "uScene", 0)

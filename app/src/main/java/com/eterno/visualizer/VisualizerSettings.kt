@@ -72,6 +72,32 @@ data class VisualizerSettings(
     val backgroundMirrored: Boolean = false,
     // P0 (0.9.9.1): Feline ears motion. Classic stays the default until approved on the Redmi.
     val felineEarStyle: FelineEarStyle = FelineEarStyle.CLASSIC,
+    // Feline Reborn · Rodada A: same 64 bands, three readings of them.
+    val rebornShape: RebornShape = RebornShape.BARS,
+    // Held peak line above the bars (uses the 131 ms history row).
+    val rebornPeakHold: Boolean = true,
+    // Spectrum collapses into the disc on an analyzed drop (MusicEventBus).
+    val rebornDropCollapse: Boolean = true,
+    // Feline Reborn · Rodada B: background, floor reflection and slow dolly.
+    val rebornBackground: RebornBackground = RebornBackground.ATMOS,
+    val rebornFloorReflection: Boolean = false,
+    /** 0 = still camera, 1 = widest dolly. */
+    val rebornDolly: Float = 0f,
+    // Feline Reborn · Rodada D: effects over the composed frame (0 = off).
+    val rebornDistortion: Float = 0f,
+    val rebornGlitch: Float = 0f,
+    val rebornEmbers: Float = 0f,
+    // Feline Reborn · Rodada C: living palette — a fourth stop on the peaks and
+    // a slow hue drift. Both at zero leave the approved palette untouched.
+    val rebornAccent: RebornAccent = RebornAccent.MAGENTA,
+    val rebornAccentMix: Float = 0f,
+    val rebornHueDrift: Float = 0f,
+    // Rodada C: automatic shot list for long takes (cuts in media time).
+    val rebornSequence: Boolean = false,
+    val rebornSequenceSeconds: Float = 8f,
+    // Rodada C: when a track is imported into a project, its analysis chooses
+    // the template. Off by default: nothing changes until the creator asks.
+    val autoPresetOnImport: Boolean = false,
     // Complete imported v10 scene, retained for future per-element rendering.
     // App-private path; never load from arbitrary external file paths.
     val referenceScenePath: String = "",
@@ -117,6 +143,29 @@ enum class CameraShakePreset(val label: String, val subtitle: String,
     CINEMATIC("Cinemático", "Balanço suave e lento, sem trancos", .75f, .45f, 1f, .65f),
     SUBTLE("Sutil", "Movimento leve, para músicas calmas", .40f, .15f, .6f, .45f),
     OFF("Desligado", "Câmera parada; só os bars reagem", 0f, 0f, 0f, 0f)
+}
+
+/** Feline Reborn · Rodada A: how the 64 mirrored bands are drawn. */
+enum class RebornShape(val label: String, val subtitle: String) {
+    BARS("Barras", "As 64 bandas espelhadas do Reborn"),
+    WAVE("Onda", "Contorno contínuo, sem degraus entre bandas"),
+    DOTS("Pontos", "Nós de energia no topo de cada banda")
+}
+
+/** Feline Reborn · Rodada C: the extra color stop mixed over the palette. */
+enum class RebornAccent(val label: String, val subtitle: String, val color: Color) {
+    MAGENTA("Magenta", "Rosa quente nos picos", Color(0xFFFF3FA4)),
+    GOLD("Ouro", "Âmbar nos picos", Color(0xFFFFC24B)),
+    CYAN("Ciano", "Azul-gelo nos picos", Color(0xFF4BE8FF)),
+    BLOOD("Sangue", "Vermelho profundo no grave", Color(0xFFFF3344)),
+    SILVER("Prata", "Branco frio, quase neutro", Color(0xFFE8F1FF))
+}
+
+/** Feline Reborn · Rodada B: what lives behind the spectrum. */
+enum class RebornBackground(val label: String, val subtitle: String) {
+    ATMOS("Atmosfera", "Fumaça e feixes do Feline"),
+    GRID("Grade", "Piso em perspectiva e túnel de anéis"),
+    STARS("Estrelas", "Campo de estrelas em paralaxe")
 }
 
 enum class StudioScene {
@@ -223,7 +272,12 @@ enum class StudioPreset(val label: String, val subtitle: String) {
             templateTransition = fresh.templateTransition,
             composition = composition,
             exportSize = current.exportSize,
-            exportFps = current.exportFps
+            exportFps = current.exportFps,
+            // The auto-preset switch and the Reborn sequence belong to the
+            // creator, not to the template: applying a template keeps them.
+            autoPresetOnImport = current.autoPresetOnImport,
+            rebornSequence = current.rebornSequence,
+            rebornSequenceSeconds = current.rebornSequenceSeconds
         )
     }
 

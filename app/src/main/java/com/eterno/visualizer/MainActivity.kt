@@ -106,6 +106,9 @@ fun EternoApp() {
         workspaceProjects = StudioProjectLibrary.list(context)
     }
     var musicName by remember { mutableStateOf("Nenhuma música selecionada") }
+    // Rodada C: waiting for the analysis of a freshly imported track to choose
+    // the template. Cleared as soon as it is applied (or the analysis fails).
+    var pendingAutoPreset by remember { mutableStateOf<String?>(null) }
     var audioSessionId by remember { mutableIntStateOf(0) }
     var isPlaying by remember { mutableStateOf(false) }
     var position by remember { mutableLongStateOf(0L) }
@@ -185,6 +188,8 @@ fun EternoApp() {
             selectedMusicUri = uri
             musicName = displayName
             beatSyncSession.open(uri)
+            pendingAutoPreset = if (settings.autoPresetOnImport && activeProjectId != null)
+                uri.toString() else null
             player.setMediaItem(MediaItem.fromUri(uri))
             player.prepare()
             player.play()
@@ -193,6 +198,23 @@ fun EternoApp() {
                 workspaceProjects = StudioProjectLibrary.list(context)
             }
             currentScreen = "editor"
+    }
+    // Rodada C: the analyzed track picks the template once per import. The
+    // profile is built from the same timeline the preview/export already use.
+    LaunchedEffect(beatSyncStatus.phase, pendingAutoPreset) {
+        if (pendingAutoPreset == null) return@LaunchedEffect
+        when (beatSyncStatus.phase) {
+            BeatSyncPhase.READY -> {
+                val profile = beatSyncSession.bridge.profile() ?: return@LaunchedEffect
+                val choice = AutoPreset.choose(profile)
+                settings = AutoPreset.apply(settings, choice)
+                pendingAutoPreset = null
+                Toast.makeText(context, "Auto-preset: " + choice.preset.label +
+                    " (" + choice.reason + ")", Toast.LENGTH_SHORT).show()
+            }
+            BeatSyncPhase.FALLBACK -> pendingAutoPreset = null
+            else -> Unit
+        }
     }
     val pickMusic = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {

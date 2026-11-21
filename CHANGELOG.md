@@ -2,6 +2,53 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [Feline Reborn · Rodada C: auto-preset por música e sequência de cenas] — 2026-11-21
+
+- **Auto-preset por música** (`autoPresetOnImport`, desligado por padrão): ao carregar uma faixa num projeto aberto, o timeline que o analisador já produz é resumido uma vez em `MusicProfile` (BPM, intensidade média, graves médios, kicks/segundo, drops, duração) e `AutoPreset.choose` decide o template — Aura em faixas calmas e lentas, Phonk Pulse em graves fortes e intensos, Feline Reborn em muitas batidas ou drops (com contraste Magenta em 35%) e Feline no resto. A decisão é função pura do perfil: o mesmo áudio sempre cai no mesmo look, e nada roda por quadro.
+- A faixa é aplicada por `AutoPreset.apply`, que usa o `curatedFor` de sempre: identidade do criador (texto, logo, fundo) preservada, e o interruptor da sequência/auto-preset mantido ao trocar de template.
+- **Sequência de cenas** (`rebornSequence`, `rebornSequenceSeconds` 3–24 s, padrão 8 s, desligada): lista de planos determinística em `RebornSequence` — a cada bloco de tempo de mídia troca forma (`RebornShape`), fundo (`RebornBackground`) e cor de contraste (`RebornAccent`); o primeiro bloco é sempre o look do criador. Custo zero de GPU: só muda os valores que já eram enviados como uniformes, sem passe novo e sem troca de cena. Hash estável (sem `Random`) → prévia e MP4 cortam no mesmo quadro.
+- Persistência em `VisualizerProjectStore` (`autoPresetOnImport`, `rebornSequence`, `rebornSequenceSeconds` com clamp 3–24); projetos antigos abrem com tudo desligado.
+- UI em Geometria: chave "Auto-preset por música" acima dos tamanhos; em "Paleta Reborn", bloco "Sequência Reborn" com chave e slider de duração.
+- Verificado: shaders 53/53 e 12/12 pares; `:app:testDebugUnitTest :app:assembleDebug` verde, com quatro testes novos em `FelineRebornTest` (perfil musical, decisão/preservação do auto-preset, determinismo da sequência e round-trip/clamp/defaults). **Não verificado no aparelho**: qualidade das escolhas automáticas em faixas reais e o ritmo dos cortes da sequência.
+
+## [Feline Reborn · Rodada C: paleta viva] — 2026-11-21
+
+- **Quarto stop de cor** (`rebornAccent`, `rebornAccentMix`): o `COMPOSE` ganhou `uAccentColor`/`uAccent`. O stop entra só na geometria mais quente — `smoothstep(0.30, 1.0, max(energy, barLight))` — e no crest da onda de choque, limitado a 85% para a paleta base continuar legível. Cinco stops curados: Magenta, Ouro, Ciano, Sangue e Prata.
+- **Deriva de matiz** (`rebornHueDrift`): `hueRotate` por Rodrigues em torno do eixo cinza, aplicada à grade e ao stop de contraste com duas senoides incomensuráveis no tempo de mídia (0,13 e 0,041 rad/s). É rotação de cor, não animação de geometria: prévia e MP4 continuam idênticos e não há estado entre quadros.
+- **Defaults preservam o look aprovado**: contraste 0 e deriva 0 não alteram nenhum pixel; o shader do Feline original não tem esses uniformes, então ele segue intocado.
+- Persistência em `VisualizerProjectStore` (`rebornAccent`, `rebornAccentMix`, `rebornHueDrift` com clamp 0..1); projetos antigos abrem na paleta aprovada, sem contraste e sem deriva.
+- UI em Geometria → "Paleta Reborn": chips de contraste, slider "Contraste da paleta" e slider "Deriva de matiz".
+- Verificado: shaders 53/53 e 12/12 pares; `:app:testDebugUnitTest :app:assembleDebug` verde, com dois testes novos em `FelineRebornTest`. **Não verificado no aparelho**: aparência do contraste e da deriva, e se a deriva incomoda em clipes longos.
+
+## [Feline Reborn · Rodada D: distorção, glitch e brasas] — 2026-11-21
+
+- Novo passe `FelineRebornShader.FX` (resolução cheia), entre o compose/sparks e o post: lê o quadro composto, aplica os efeitos e devolve o resultado para o mesmo caminho de câmera/grade. Com os três controles em zero o passe **não roda** (e o alvo full-res nem é alocado), então o visual aprovado e o custo das rodadas A/B ficam intactos.
+- **Distorção vítrea** (`rebornDistortion`): barril suave + onda viajante no UV, modulada pelo beat; o UV é preso na borda para não puxar lixo de fora. **Glitch** (`rebornGlitch`): 46 fatias horizontais deslocadas por hash no tempo, blocos de tear e separação RGB de até 4 px relativos. **Brasas** (`rebornEmbers`): duas camadas de partículas em cell space subindo com deriva, cintilação e cor da paleta (stop do meio), somando luz com o kick.
+- Determinístico: hash e `sin` sobre `uTime`/`uMediaSec` (tempo de mídia), sem estado entre quadros — prévia e MP4 batem. Sem alocação por quadro (arrays de uniforms fixos; o alvo FX é criado uma vez por tamanho).
+- Persistência com clamp 0..1 em `VisualizerProjectStore`; projetos antigos abrem com os três em zero.
+- UI em Geometria → "Efeitos Reborn": sliders Distorção vítrea, Glitch e Brasas.
+- Verificado: shaders 53/53 e 13/13 pares; `:app:testDebugUnitTest :app:assembleDebug` verde, com dois testes novos em `FelineRebornTest`. **Não verificado no aparelho**: aparência e custo dos três efeitos; o passe extra é o primeiro desde o Reborn que custa uma passagem full-res quando ligado.
+
+## [Feline Reborn · Rodada B: fundo, reflexo no chão e dolly] — 2026-11-21
+
+- **Fundo selecionável** (`RebornBackground`) sem tocar no Feline: o Reborn ganhou um passe de atmosfera próprio (`FelineRebornShader.ATMOS`), com o mesmo contrato do ATMOS compartilhado (R = luminância do fundo, G = névoa) e desenhado em 1/4 de resolução como antes. `ATMOS` é o visual já aprovado (fumaça e feixes do Feline, inclusive a foto de fundo); `GRID` desenha piso em perspectiva com linhas convergindo no horizonte e anéis de túnel afastando-se do núcleo; `STARS` desenha três camadas de estrelas em paralaxe com cintilação e nebulosa de `fbm`. Se o shader novo não ligar no driver, a cena cai no ATMOS do Feline automaticamente.
+- **Reflexo no chão** (`rebornFloorReflection`, desligado por padrão): espelho barato dentro do `COMPOSE` — a silhueta e o halo logo acima do horizonte são amostrados de novo abaixo dele, comprimidos e desvanecendo, com ondulação de piso molhado. Nenhum passe ou alvo novo, custo de duas leituras de textura por pixel da metade inferior.
+- **Câmera dolly** (`rebornDolly`, 0 = parada por padrão): zoom lento em função do tempo de mídia (`sin` de 0,45 rad/s, até ±7%), então prévia e MP4 continuam idênticos. Entra no mesmo `uScale` do raio, junto com o tamanho do núcleo.
+- Persistência em `VisualizerProjectStore` (`rebornBackground`, `rebornFloorReflection`, `rebornDolly` com clamp 0..1); projetos sem essas chaves abrem na atmosfera aprovada, sem reflexo e sem dolly.
+- UI em Geometria → "Fundo Reborn": chips Atmosfera/Grade/Estrelas, chave "Reflexo no chão" e slider "Câmera dolly".
+- Verificado: shaders 52/52 e 13/13 pares; `:app:testDebugUnitTest :app:assembleDebug` verde, com dois testes novos em `FelineRebornTest` (uniformes do ATMOS/reflexo e round-trip/clamp/defaults). **Não verificado no aparelho**: aparência da grade, das estrelas, do reflexo e do dolly, e o custo por quadro.
+
+## [Feline Reborn · Rodada A: formas, pico e colapso no drop] — 2026-11-21
+
+- **Mesmo Reborn, três leituras das mesmas 64 bandas** (`RebornShape`): `BARS` (o aprovado, com fatias e topo luminoso), `WAVE` (contorno espelhado contínuo, sem degraus entre bandas) e `DOTS` (um nó redondo por banda, no lugar da barra). A geometria continua na `MASK`; `COMPOSE` e `POST` não mudaram.
+- **Linha de pico** (`rebornPeakHold`, ligada por padrão): usa a linha de histórico de 131 ms que o Feline já envia para a GPU como peak-hold barato — a linha fica no mais alto entre agora e um instante atrás, um pouco acima do topo das bandas, e desce junto com elas. Não guarda estado entre quadros.
+- **Colapso no drop** (`rebornDropCollapse`, ligado por padrão): `MusicEventBus` (até agora sem nenhum template consumindo) passa a alimentar o Reborn. O envelope dos eventos `DROP` da análise encolhe o espectro para dentro do disco e acende um anel de choque; como o envelope é função pura do tempo de mídia, prévia e MP4 caem no mesmo quadro.
+- Resposta do drop em `FelineRebornShader.DROP_RESPONSE` (ataque 20 ms, saída 850 ms), compartilhada pelo renderer.
+- Persistência em `VisualizerProjectStore` (`rebornShape`, `rebornPeakHold`, `rebornDropCollapse`); projetos antigos, sem essas chaves, abrem no Reborn aprovado (barras, pico e colapso ligados).
+- UI em Geometria, só quando a cena é o Reborn: chips Barras/Onda/Pontos e duas chaves ("Linha de pico", "Colapso no drop").
+- O Feline original continua intocado: os uniformes novos simplesmente não existem no shader dele.
+- Verificado: shaders 51/51 e 12/12 pares; `:app:testDebugUnitTest :app:assembleDebug` verde, com dois testes novos (round-trip/defaults e uniformes da Rodada A). **Não verificado no aparelho**: aparência das três formas, do pico e do colapso, e custo por quadro.
+
 ## [Feline Reborn · correção do texto sobre a logo e identidade separada] — 2026-11-21
 
 - **Corrigido** o texto que aparecia em cima da logo no Feline Reborn: o passe de título (`drawTitle`) não incluía `FELINE_REBORN` na lista de cenas que desenham a identidade dentro do próprio shader, então ele desenhava o nome gerado por cima da composição. O Reborn agora segue a mesma regra do Feline e do Phonk Pulse: a identidade (logo e nome) sai só do shader, uma vez.

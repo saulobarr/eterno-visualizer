@@ -89,6 +89,8 @@ internal class BeatSyncBridge {
         return MusicEventBus.from(current).also { bus.compareAndSet(null, it) }
     }
     fun hasTimeline(): Boolean = timeline.get() != null
+    /** Rodada C: one-shot fingerprint of the analyzed track, for the auto-preset. */
+    fun profile(): MusicProfile? = timeline.get()?.let { MusicProfile.from(it) }
     /** Same analyzed audio duration in preview and fixed-time MP4 rendering. */
     /** Loudest clip of [clipMs] that opens on the drop, for one-tap TikTok export. */
     fun dropWindowMs(durationMs: Long, clipMs: Long): LongRange? =

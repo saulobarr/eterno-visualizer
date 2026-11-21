@@ -514,6 +514,12 @@ internal fun VisualizerEditor(
                             }
                         }
                         Spacer(Modifier.height(10.dp))
+                        StudioSwitch("Auto-preset por música",
+                            "Ao carregar uma faixa num projeto, escolhe o template pela análise " +
+                                "(energia, graves, kicks e drops)",
+                            settings.autoPresetOnImport) {
+                            onSettingsChange(settings.copy(autoPresetOnImport = it))
+                        }
                         if (settings.scene == StudioScene.CRIMSON || settings.scene == StudioScene.AURA ||
                             settings.scene == StudioScene.REFERENCE || settings.scene == StudioScene.FELINE ||
                             settings.scene == StudioScene.PHONK_PULSE ||
@@ -525,6 +531,97 @@ internal fun VisualizerEditor(
                             }
                             Hint("O espectro orgânico usa as 64 bandas do Aura. " +
                                 "Os ajustes de tamanho, camadas e cor atuam sobre a cena GPU.")
+                            if (settings.scene == StudioScene.FELINE_REBORN) {
+                                StudioLabel("ESPECTRO REBORN")
+                                Row(Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    RebornShape.values().forEach { shape ->
+                                        com.eterno.visualizer.ui.components.EternoChip(
+                                            shape.label, settings.rebornShape == shape,
+                                            { onSettingsChange(settings.copy(rebornShape = shape)) })
+                                    }
+                                }
+                                StudioSwitch("Linha de pico",
+                                    "Segura o topo das bandas por um instante antes de descer",
+                                    settings.rebornPeakHold) {
+                                    onSettingsChange(settings.copy(rebornPeakHold = it))
+                                }
+                                StudioSwitch("Colapso no drop",
+                                    "O espectro recolhe no drop e volta com o impacto",
+                                    settings.rebornDropCollapse) {
+                                    onSettingsChange(settings.copy(rebornDropCollapse = it))
+                                }
+                                StudioLabel("FUNDO REBORN")
+                                Row(Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    RebornBackground.values().forEach { bg ->
+                                        com.eterno.visualizer.ui.components.EternoChip(
+                                            bg.label, settings.rebornBackground == bg,
+                                            { onSettingsChange(settings.copy(rebornBackground = bg)) })
+                                    }
+                                }
+                                StudioSwitch("Reflexo no chão",
+                                    "Espelha o visual abaixo do núcleo, como piso molhado",
+                                    settings.rebornFloorReflection) {
+                                    onSettingsChange(settings.copy(rebornFloorReflection = it))
+                                }
+                                StudioSlider("Câmera dolly", settings.rebornDolly, 0f..1f,
+                                    if (settings.rebornDolly <= 0f) "Desligada"
+                                    else percent(settings.rebornDolly)) {
+                                    onSettingsChange(settings.copy(rebornDolly = it))
+                                }
+                                StudioLabel("EFEITOS REBORN")
+                                StudioSlider("Distorção vítrea", settings.rebornDistortion, 0f..1f,
+                                    if (settings.rebornDistortion <= 0f) "Desligada"
+                                    else percent(settings.rebornDistortion)) {
+                                    onSettingsChange(settings.copy(rebornDistortion = it))
+                                }
+                                StudioSlider("Glitch", settings.rebornGlitch, 0f..1f,
+                                    if (settings.rebornGlitch <= 0f) "Desligado"
+                                    else percent(settings.rebornGlitch)) {
+                                    onSettingsChange(settings.copy(rebornGlitch = it))
+                                }
+                                StudioSlider("Brasas", settings.rebornEmbers, 0f..1f,
+                                    if (settings.rebornEmbers <= 0f) "Desligadas"
+                                    else percent(settings.rebornEmbers)) {
+                                    onSettingsChange(settings.copy(rebornEmbers = it))
+                                }
+                                StudioLabel("PALETA REBORN")
+                                Hint("Contraste põe um quarto stop de cor nos picos; a deriva gira a " +
+                                    "matiz devagar. Com os dois em zero, a paleta aprovada fica igual.")
+                                RebornAccent.values().toList().chunked(3).forEach { row ->
+                                    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        row.forEach { accent ->
+                                            com.eterno.visualizer.ui.components.EternoChip(
+                                                accent.label, settings.rebornAccent == accent,
+                                                { onSettingsChange(settings.copy(rebornAccent = accent)) })
+                                        }
+                                    }
+                                }
+                                StudioSlider("Contraste da paleta", settings.rebornAccentMix, 0f..1f,
+                                    if (settings.rebornAccentMix <= 0f) "Desligado"
+                                    else percent(settings.rebornAccentMix)) {
+                                    onSettingsChange(settings.copy(rebornAccentMix = it))
+                                }
+                                StudioSlider("Deriva de matiz", settings.rebornHueDrift, 0f..1f,
+                                    if (settings.rebornHueDrift <= 0f) "Desligada"
+                                    else percent(settings.rebornHueDrift)) {
+                                    onSettingsChange(settings.copy(rebornHueDrift = it))
+                                }
+                                StudioLabel("SEQUÊNCIA REBORN")
+                                Hint("A cada N segundos a cena troca forma, fundo e cor de " +
+                                    "contraste, como um corte de edição. A primeira cena é a sua.")
+                                StudioSwitch("Sequência de cenas",
+                                    "Cortes determinísticos no tempo da música, iguais na prévia e no MP4",
+                                    settings.rebornSequence) {
+                                    onSettingsChange(settings.copy(rebornSequence = it))
+                                }
+                                StudioSlider("Duração de cada cena", settings.rebornSequenceSeconds,
+                                    3f..24f, "${settings.rebornSequenceSeconds.roundToInt()} s") {
+                                    onSettingsChange(settings.copy(rebornSequenceSeconds = it))
+                                }
+                            }
                             if (settings.scene == StudioScene.CRIMSON || settings.scene == StudioScene.FELINE ||
                                 settings.scene == StudioScene.PHONK_PULSE ||
                                 settings.scene == StudioScene.FELINE_REBORN ||

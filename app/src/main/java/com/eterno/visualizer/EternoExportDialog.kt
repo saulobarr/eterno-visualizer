@@ -703,8 +703,8 @@ private fun Group(title: String?, content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 private fun SectionLabel(text: String) {
-    Text(text.uppercase(), fontSize = 11.sp, color = ExportDim,
-        fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp)
+    // Design 2: sentence case, no tracked caps.
+    Text(text, fontSize = 14.sp, color = EternoColors.Text, fontWeight = FontWeight.SemiBold)
 }
 
 @Composable

@@ -119,6 +119,73 @@
 - Teste geral 15/11 (v0.6.7.6, PRs #39–#43): aprovado pelo fundador, "tudo normal".
 - Modo de trabalho (15/11): o fundador testa em lote; avisar quando for hora de um teste geral.
 
+## Auditoria externa (21/11)
+
+Verificado em máquina Linux (JDK 17 + SDK 36), sem aparelho: `:app:testDebugUnitTest` = 81 classes / 389 testes verdes (0 falhas, 0 erros), `:app:assembleDebug` OK, nenhum `TODO/FIXME/HACK` no código de produção, árvore limpa. Não executado: `tools/shaders/check_shaders.py` (falta `glslang`) e qualquer coisa em aparelho (GLES, MediaCodec, MediaStore, renderização visual).
+
+Feito nesta rodada:
+- [x] `RECORD_AUDIO` pedido no primeiro playback (player/editor com sessão de áudio), uma vez por processo, em vez de na abertura; análise PCM e exportação seguem sem ele.
+- [x] `rememberReducedMotion()` observa a escala de animação: desligar as animações do Android vale na hora.
+
+Em aberto, em ordem sugerida:
+- [ ] Estado do app inteiro em `remember` dentro de `EternoApp()` (18 `remember`, ~600 linhas, sem ViewModel): morte de processo perde o estado não salvo. Extrair para ViewModel/estado próprio antes de qualquer mudança grande de interface.
+- [ ] `EternoGpuPreview.kt` (2803 linhas, um `EternoGpuRenderer` com as 5 famílias de desenho) e `VisualizerEditor.kt` (1755): fatiar por template em PRs move-only, sem mudança de comportamento.
+- [ ] Decidir i18n: ~500 textos em português no código (157 em `VisualizerEditor.kt`, 115 em `LyricsStudioPanel.kt`) contra 35 em `strings.xml`. Ou assumir pt-BR only e limpar a meia-migração, ou mover os textos.
+- [ ] Migração de pacotes parada: 112 `.kt` na raiz do pacote contra 3 em `render/`, 1 em `ui/components`, 8 em `ui/theme`.
+- [ ] STATE e documento-mestre longos (2059 linhas): separar "itens abertos" (o que o agente lê) de um arquivo de histórico.
+
+### Segunda rodada (21/11, código lido a fundo)
+
+Feito:
+- [x] Removidos `EternoHome()`/`HomeFeature()` (127 linhas mortas) que mostravam "v0.4.1", "GPU LAB 05.0" e Lyrics/Export como "planejados".
+- [x] Voltar do sistema no editor: sai da tela cheia ou chama `onBack` (salva o projeto); antes fechava o app.
+- [x] Autosave grava em `Dispatchers.IO`; `StudioProjectLibrary.save()` marcado como bloqueante na KDoc.
+- [x] `StrictMode` de disco em debug/Beta (`adb logcat -s StrictMode`); release inalterado.
+
+Em aberto (novos achados, em ordem sugerida):
+- [ ] Autosaves restantes ainda são síncronos na main: `saveActiveProject()` (botão Salvar, ON_STOP, voltar), `rename`, `duplicate`, `delete` e `StudioProjectLibrary.list()` (refaz o parse do índice JSON de até 60 projetos; ~17 chamadas em `MainActivity`). Próximo passo: índice em memória + `apply()` no caminho de UI, `commit()` só no ON_STOP.
+- [ ] Release sem R8: `isMinifyEnabled = false`, sem `proguard-rules.pro` e sem `shrinkResources`; o APK debug (17 MB) é o que o CI publica. Medir `assembleRelease` antes de ligar.
+- [ ] Sem gate de lint no CI: `lint { abortOnError = true }` ou `lintRelease`.
+- [ ] `compileSdk 36` com `targetSdk 35`: revisar antes de o alvo 36 ser exigido; o app mexe em insets na mão.
+- [ ] `tools/shaders/check_shaders.py` só roda no CI (falta `glslang-tools` local): expor como task Gradle para pegar shader quebrado antes do push.
+- [ ] `allowBackup="false"` sem `dataExtractionRules`: trocar de celular perde os 60 projetos, exceto pelo backup JSON manual. Decisão de produto.
+- [ ] Nenhum teste cobre GLES, MediaCodec, MediaStore ou permissão: um `androidTest` de fumaça (criar projeto → editor → exportação) no Redmi seria o primeiro teste do caminho crítico.
+
+### Quarta rodada (21/11, Feline Reborn e remoção do Avee)
+
+Decisão do fundador: o `SpectrumStyle.AVEE` da rodada anterior ficou simples demais. Remover o estilo e construir o novo visual **em cima do Feline**, sem apagar o Feline original.
+
+Feito:
+- [x] **Removido** `SpectrumStyle.AVEE` (enum, `AudioVisualizer.drawAvee` e os dois ramos em `EternoGpuPreview.drawGeometry`). Os seis estilos originais e todos os templates continuam como estavam; o teste `FelineRebornTest` trava a lista de estilos em 6 nomes.
+- [x] **Novo `StudioScene.FELINE_REBORN` + `StudioPreset.FELINE_REBORN`** ("Feline Reborn", item 636 do documento-mestre), ao lado do Feline — o original não foi alterado em nenhuma linha do shader nem do preset.
+- [x] `FelineRebornShader.kt` com MASK e COMPOSE próprios, reaproveitando `ATMOS` e `POST` do Feline. Máscara: 64 bandas espelhadas por 180°, pontas luminosas, eco do espectro 131 ms atrás, orelhas clássicas/orgânicas no kick, onda de choque e raios (canais R=silhueta, G=barras, B=choque, A=energia). Compose: barras coloridas por energia/ângulo, choque tingido, raios, brilho girando no disco, granulado, chuva/poeira/fumaça/logos/aro/vinheta do Feline.
+- [x] Renderer: programas novos ligados em `runCatching` separado, com fallback para o mask/compose do Feline se o driver recusar o shader novo; `uThickness` (Espessura) controla a largura das barras. Prévia GPU e MP4 usam o mesmo caminho.
+- [x] UI: seletor de cenas em Geometria ("Feline Reborn" / "Espectro radial, raios e grão"), destaque no catálogo e na Início, lista de Criar, `presetFor` e miniatura própria; o painel Personalizar trata o Reborn como Feline (logos, fundo, orelhas, câmera).
+- [x] Gate de shader rodando local: `glslangValidator` obtido sem sudo (pacote npm `glslang-validator-prebuilt-predownloaded`, binário em `~/tools/bin/glslangValidator`) → `python3 tools/shaders/check_shaders.py app/src/main/java` = **51/51 shaders** e **12/12 pares**.
+- [x] `./gradlew :app:testDebugUnitTest :app:assembleDebug` verde.
+
+Em aberto:
+- [ ] Aprovar o Reborn no Redmi: prévia Equilibrado e Máximo, um MP4 exportado e o custo por quadro (a máscara nova faz mais trabalho que o Feline: 64 bandas + 4 orelhas).
+- [ ] Se o custo passar do orçamento em Máximo, reduzir para 32 bandas em `RenderQuality.ECO` (hoje a qualidade só muda o tamanho dos FBOs).
+- [ ] Decidir se o Reborn ganha paleta própria por padrão (hoje usa o gradiente frio definido no preset) e se o Feline antigo fica como legado oculto ou não.
+- [ ] `glslangValidator` não fica instalado no CI desta máquina: repetir o download se o workspace for recriado (o CI do GitHub já instala `glslang-tools`).
+
+### Quinta rodada (21/11, texto sobre a logo no Reborn)
+
+Aprovação do fundador: o Reborn foi "o melhor spectrum que o app já teve". Correção pedida: na aba de logo e texto, o nome aparecia desenhado por cima da logo; logo e texto devem poder ser desligados separadamente.
+
+Feito:
+- [x] **Causa raiz**: `drawTitle` desviava a identidade para o shader só em `FELINE` e `PHONK_PULSE`. `FELINE_REBORN` caía no passe de texto genérico, que desenhava o nome **por cima** da composição inteira. O Reborn entrou na mesma lista; agora a identidade sai uma única vez, dentro do shader.
+- [x] Duas chaves novas em `VisualizerSettings`, ambas `true` por padrão (projetos antigos abrem iguais): `centerLogoEnabled` (imagem do Logo 1) e `centerNameTextEnabled` (nome/texto, inclusive a arte vinda do `.viz`). `centerTextEnabled` continua sendo o master da camada de título.
+- [x] Renderer: `drawFelin` passa `uHasLogoA`/`uHasLogoB` conforme as chaves; `drawCrimsonIdentity` e `drawReferenceIdentity` desligam logo ou nome separadamente; o passe genérico de título sai quando o texto está desligado; a transição de templates só alterna logo↔texto se a logo estiver ligada.
+- [x] Persistência em `VisualizerProjectStore` (save/load) e UI em Personalizar → Conteúdo: "Mostrar texto / nome" (Textos) e "Mostrar logo (imagem)" (Imagens), com aviso do que está oculto.
+- [x] Teste novo em `FelineRebornTest`: default ligado e round-trip independente das duas chaves.
+- [x] `./gradlew :app:testDebugUnitTest :app:assembleDebug` verde.
+
+Em aberto:
+- [ ] Ver no Redmi: Reborn com só logo, só texto e os dois (alternando), na prévia e num MP4.
+- [ ] Os controles de tamanho ("Tamanho do Logo 1", "Tamanho do Logo 2 / nome") continuam separados por arte; se o fundador quiser, dá para expor escala também no modo Simples.
+
 ## Achados da auditoria (14–15/11)
 - Áudio do MP4 começa 45–55 ms depois da imagem (atraso inicial do encoder AAC não compensado).
 - Blend "Alpha" do `.viz` multiplica o alpha por ele mesmo a cada composição. → chave de correção em 0.6.7.8.

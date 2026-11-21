@@ -185,6 +185,10 @@ internal class EternoGpuRenderer(
     private var felineMaskProgram = 0
     private var phonkMaskProgram = 0
     private var felineComposeProgram = 0
+    // Feline Reborn (636): own mask + compose, sharing Feline's blurred halo,
+    // atmosphere and beat post passes.
+    private var rebornMaskProgram = 0
+    private var rebornComposeProgram = 0
     private var felinePostProgram = 0
     private var sparkProgram = 0
     private val postCamera = FloatArray(PostCamera.SIZE)
@@ -297,6 +301,8 @@ internal class EternoGpuRenderer(
         auraProgram = 0
         crimsonProgram = 0
         felineProgram = 0
+        rebornMaskProgram = 0
+        rebornComposeProgram = 0
         felineLowTexture = 0
         // GL objects died with the old context; just forget them.
         felineMask = null
@@ -376,7 +382,8 @@ internal class EternoGpuRenderer(
             logoTexture = createChromeLogo(s.centerText)
             cachedLogoTitle = s.centerText
         }
-        val feline = s.scene == StudioScene.FELINE || s.scene == StudioScene.PHONK_PULSE
+        val feline = s.scene == StudioScene.FELINE || s.scene == StudioScene.PHONK_PULSE ||
+            s.scene == StudioScene.FELINE_REBORN
         if (s.scene == StudioScene.CRIMSON || s.scene == StudioScene.REFERENCE ||
             feline || s.templateId.isNotBlank()) {
             if (crimsonTitleTexture == 0 || s.centerText != cachedCrimsonTitle) {
@@ -669,7 +676,8 @@ internal class EternoGpuRenderer(
             drawCrimson(s)
             return
         }
-        if (s.scene == StudioScene.FELINE || s.scene == StudioScene.PHONK_PULSE) {
+        if (s.scene == StudioScene.FELINE || s.scene == StudioScene.PHONK_PULSE ||
+            s.scene == StudioScene.FELINE_REBORN) {
             drawFeline(s)
             return
         }
@@ -811,6 +819,14 @@ internal class EternoGpuRenderer(
                 felineMaskProgram = link(FULLSCREEN_VS, FelineAveeShader.MASK)
                 phonkMaskProgram = link(FULLSCREEN_VS, FelineAveeShader.MASK_LIQUID)
                 felineComposeProgram = link(FULLSCREEN_VS, FelineAveeShader.COMPOSE)
+                // Compiled separately: a driver problem here must never take the
+                // approved Feline down with it (the scene falls back to it).
+                rebornMaskProgram = runCatching { link(FULLSCREEN_VS, FelineRebornShader.MASK) }
+                    .onFailure { Log.e("EternoFeline", "Máscara do Feline Reborn indisponível", it) }
+                    .getOrDefault(0)
+                rebornComposeProgram = runCatching { link(FULLSCREEN_VS, FelineRebornShader.COMPOSE) }
+                    .onFailure { Log.e("EternoFeline", "Compose do Feline Reborn indisponível", it) }
+                    .getOrDefault(0)
                 felinePostProgram = link(FULLSCREEN_VS, FelineAveeShader.POST)
                 // Optional: without it there are simply no sparks.
                 sparkProgram = runCatching { link(Particles2Shader.VS, Particles2Shader.FS) }
@@ -900,9 +916,11 @@ internal class EternoGpuRenderer(
             beatFrame.snare, beatFrame.hat, beatFrame.drop)
         val controls = s.crimson.sanitized()
         val particles = s.composition.layer(LayerId.PARTICLES).at(mediaTimeMs)
+        // Logo image and name/text are separate switches: either one can be
+        // turned off without hiding the other (with both on they alternate).
         val identityOn = s.centerTextEnabled && title.visible
-        val logoA = if (identityOn) crimsonLogoTexture else 0
-        val logoB = if (!identityOn) 0 else
+        val logoA = if (identityOn && s.centerLogoEnabled) crimsonLogoTexture else 0
+        val logoB = if (!identityOn || !s.centerNameTextEnabled) 0 else
             if (referenceNameTexture != 0) referenceNameTexture else crimsonTitleTexture
         val beat = (if (hasLow || beatFrame.beat > 0f) beatFrame.beat else engine.beat * .6f)
             .coerceIn(0f, 1f)
@@ -916,7 +934,12 @@ internal class EternoGpuRenderer(
         // ---- 1. Mask: stacked mirrored circular bars + disc ----
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, mask.fbo)
         GLES30.glViewport(0, 0, mask.w, mask.h)
-        var p = if (s.scene == StudioScene.PHONK_PULSE) phonkMaskProgram else felineMaskProgram
+        var p = when (s.scene) {
+            StudioScene.PHONK_PULSE -> phonkMaskProgram
+            // Fallback keeps the scene usable if only the new shader failed to link.
+            StudioScene.FELINE_REBORN -> if (rebornMaskProgram > 0) rebornMaskProgram else felineMaskProgram
+            else -> felineMaskProgram
+        }
         GLES30.glUseProgram(p)
         uniform1f(p, "uKick", audio.kick.coerceIn(0f, 1f))
         uniform1f(p, "uKickAge", kickAge)
@@ -930,7 +953,9 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uEarLevel", controls.ringLevel)
         uniform1f(p, "uBeat", beat)
         uniform1f(p, "uMediaSec", now / 1_000_000f)
-        if (s.scene == StudioScene.FELINE) uploadEars(p, s)
+        // Bar width for Feline Reborn; ignored by the other mask shaders.
+        uniform1f(p, "uThickness", s.thickness)
+        if (s.scene != StudioScene.PHONK_PULSE) uploadEars(p, s)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
 
         EffectCostMeter.endPass(0)
@@ -989,7 +1014,8 @@ internal class EternoGpuRenderer(
         texture(2, if (atmosOn) atmos!!.texture else auraSpectrumTexture)
         texture(8, if (wideOn) wideB!!.texture else glowB.texture)
         val palette = s.artPalette()
-        p = felineComposeProgram
+        p = if (s.scene == StudioScene.FELINE_REBORN && rebornComposeProgram > 0)
+            rebornComposeProgram else felineComposeProgram
         GLES30.glUseProgram(p)
         uniform1i(p, "uMask", 0)
         uniform1i(p, "uGlow", 1)
@@ -1012,6 +1038,7 @@ internal class EternoGpuRenderer(
         uniform2f(p, "uOffset", spectrum.x, spectrum.y)
         uniform2f(p, "uMaskPixel", 1f / mask.w, 1f / mask.h)
         uniform1f(p, "uScale", scale)
+        uniform1f(p, "uThickness", s.thickness)
         uniform1f(p, "uTime", time)
         uniform1f(p, "uMediaSec", mediaTimeMs / 1000f)
         uniform1f(p, "uLogoPeriod", s.logoPeriodSeconds)
@@ -1277,7 +1304,7 @@ internal class EternoGpuRenderer(
     }
 
     private fun drawReferenceIdentity(s: VisualizerSettings, layer: LayerConfig, response: Float) {
-        val hasLogo = crimsonLogoTexture != 0
+        val hasLogo = s.centerLogoEnabled && crimsonLogoTexture != 0
         val logoOpacity = CrimsonFrameLogic.logoOpacity(mediaTimeMs, s.logoPeriodSeconds, hasLogo)
         val nameTex = if (referenceNameTexture != 0) referenceNameTexture else crimsonTitleTexture
         GLES30.glEnable(GLES30.GL_BLEND)
@@ -1295,7 +1322,7 @@ internal class EternoGpuRenderer(
         uniform3f(titleProgram, "uTint", tint.red, tint.green, tint.blue)
         uniform1f(titleProgram, "uRecolor", 1f)
         uniform1f(titleProgram, "uIdentityGlow", s.glowStrength*.6f)
-        if (nameTex != 0 && logoOpacity < .999f) {
+        if (nameTex != 0 && s.centerNameTextEnabled && logoOpacity < .999f) {
             texture(2, nameTex)
             uniform1f(titleProgram, "uOpacity", layer.opacity*(1f-logoOpacity))
             GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
@@ -1310,7 +1337,7 @@ internal class EternoGpuRenderer(
 
     private fun drawCrimsonIdentity(s: VisualizerSettings, layer: LayerConfig, response: Float) {
         val logoWeight = CrimsonFrameLogic.logoOpacity(
-            mediaTimeMs, s.logoPeriodSeconds, crimsonLogoTexture != 0)
+            mediaTimeMs, s.logoPeriodSeconds, s.centerLogoEnabled && crimsonLogoTexture != 0)
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
         GLES30.glUseProgram(titleProgram)
@@ -1326,7 +1353,7 @@ internal class EternoGpuRenderer(
         uniform3f(titleProgram, "uTint", identity.red, identity.green, identity.blue)
         uniform1f(titleProgram, "uRecolor", 1f)
         uniform1f(titleProgram, "uIdentityGlow", s.glowStrength)
-        if (crimsonTitleTexture != 0 && 1f-logoWeight > .001f) {
+        if (crimsonTitleTexture != 0 && s.centerNameTextEnabled && 1f-logoWeight > .001f) {
             texture(2, crimsonTitleTexture)
             uniform1f(titleProgram, "uOpacity", layer.opacity * (1f-logoWeight))
             GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
@@ -1562,8 +1589,12 @@ internal class EternoGpuRenderer(
             drawReferenceIdentity(s, layer, response.total)
             return
         }
-        // Feline draws both logos and their slash transition inside its shader.
-        if (s.scene == StudioScene.FELINE || s.scene == StudioScene.PHONK_PULSE) return
+        // Feline draws both logos and their slash transition inside its shader;
+        // Feline Reborn does the same, so it must not stack a title pass on top.
+        if (s.scene == StudioScene.FELINE || s.scene == StudioScene.FELINE_REBORN ||
+            s.scene == StudioScene.PHONK_PULSE) return
+        // Text identity off: the logo image (if any) is drawn by its own path.
+        if (!s.centerNameTextEnabled) return
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
         GLES30.glUseProgram(titleProgram)
@@ -1607,6 +1638,8 @@ internal class EternoGpuRenderer(
             return
         }
         if (s.templateId.isNotBlank() && item.kind == NativeElementKind.APPLOGO) return
+        if (item.kind == NativeElementKind.TEXT && !s.centerNameTextEnabled) return
+        if (item.kind == NativeElementKind.APPLOGO && !s.centerLogoEnabled) return
         when (item.kind) {
             NativeElementKind.COMPOSITION, NativeElementKind.AUDIOPROVIDER,
             NativeElementKind.DUMMYELEMENT, NativeElementKind.FOV, NativeElementKind.IMAGE -> return
@@ -1635,7 +1668,7 @@ internal class EternoGpuRenderer(
                 }
                 if (cached == 0) return
                 if (s.templateId.isNotBlank() && item.kind == NativeElementKind.TEXT &&
-                    crimsonLogoTexture > 0) {
+                    s.centerLogoEnabled && crimsonLogoTexture > 0) {
                     StudioTransitionClock.sampleInto(mediaTimeMs,
                         (s.logoPeriodSeconds * 1000f).toInt(),
                         s.templateTransitionDurationMs,

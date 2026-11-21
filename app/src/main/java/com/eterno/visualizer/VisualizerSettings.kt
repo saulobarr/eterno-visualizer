@@ -59,6 +59,10 @@ data class VisualizerSettings(
     val beatSyncStrictness: Float = .70f,
     val centerText: String = "ETERNO",
     val centerTextEnabled: Boolean = true,
+    // Identity is split: the logo image and the name/text can be turned off
+    // separately. With both on they alternate in the same slot.
+    val centerLogoEnabled: Boolean = true,
+    val centerNameTextEnabled: Boolean = true,
     // Optional image stays as a persisted document URI: no hidden asset copies.
     val centerLogoUri: String = "",
     val profileNameImageUri: String = "",
@@ -118,6 +122,8 @@ enum class CameraShakePreset(val label: String, val subtitle: String,
 enum class StudioScene {
     CLASSIC, CHROME_PULSE, FLAME_REACTOR, TIDAL_FLOW, AURORA_DREAM, PRISM_ORB, AURA, CRIMSON, REFERENCE,
     FELINE, PHONK_PULSE,
+    /** Feline Reborn (item 636): the Feline pipeline with a dense radial spectrum. */
+    FELINE_REBORN,
     /** Lyrics Studio project: background + animated text only (no spectrum). */
     LYRICS
 }
@@ -157,6 +163,7 @@ enum class RenderQuality(val label: String) {
 enum class StudioPreset(val label: String, val subtitle: String) {
     PHONK_PULSE("Phonk Pulse", "Espectro líquido, halo de luz e impacto de edit no beat"),
     FELINE("Feline · Avee Style", "Orelhas reativas, chuva, fumaça e dois logos alternando"),
+    FELINE_REBORN("Feline Reborn", "Espectro radial espelhado, orelhas, raios, ondas de choque e granulado"),
     NIGHTDRIVE("Nightdrive", "Neon limpo e espacial"),
     IMPACT("Impact", "Graves fortes e movimento"),
     SILK("Silk", "Ondas suaves e elegantes"),
@@ -178,14 +185,14 @@ enum class StudioPreset(val label: String, val subtitle: String) {
     fun curatedFor(current: VisualizerSettings): VisualizerSettings {
         val fresh = apply()
         val clean = CompositionProject()
-        val keepsIdentity = this == FELINE || this == PHONK_PULSE
+        val keepsIdentity = this == FELINE || this == PHONK_PULSE || this == FELINE_REBORN
         fun noTitle(project: CompositionProject) = project.withLayer(
             project.layer(LayerId.TITLE).copy(visible = false))
         fun subduedSpectrum(project: CompositionProject, opacity: Float) = project.withLayer(
             project.layer(LayerId.SPECTRUM).copy(opacity = opacity,
                 audioRoute = AudioRoute.KICK, reactivity = .55f))
         val composition = when (this) {
-            FELINE, PHONK_PULSE -> clean // The shaders own spectrum, rain, fog and identity.
+            FELINE, PHONK_PULSE, FELINE_REBORN -> clean // The shaders own spectrum, rain, fog and identity.
             NIGHTDRIVE, IMPACT, SILK -> clean // preserve the familiar original looks
             MINIMAL -> noTitle(clean).withLayer(clean.layer(LayerId.PARTICLES).copy(visible = false))
             CHROME_PULSE -> noTitle(clean).withLayer(clean.layer(LayerId.PARTICLES).copy(opacity = .45f))
@@ -234,6 +241,22 @@ enum class StudioPreset(val label: String, val subtitle: String) {
             shakeStrength = .45f, shakeMode = ShakeMode.IMPACT,
             zoomStrength = .10f, chromaticStrength = .05f,
             vignetteStrength = .20f, particlesEnabled = true,
+            showPerformanceHud = false, centerText = "SAULO SONGS",
+            centerTextEnabled = true, logoPeriodSeconds = 4f, showTimecode = true
+        )
+        FELINE_REBORN -> FELINE.apply().copy(
+            scene = StudioScene.FELINE_REBORN,
+            colorMode = StudioColorMode.GRADIENT,
+            customColorTop = "#DFF6FF", customColorMiddle = "#8B7BFF",
+            customColorBottom = "#2A0B3D",
+            radius = .38f, glowStrength = .70f, bassStrength = .84f,
+            thickness = .52f, barCount = 96,
+            beatSyncImpact = 1.45f, spectrumPunch = 1.10f,
+            shakeStrength = .55f, shakeMode = ShakeMode.IMPACT,
+            cameraPreset = CameraShakePreset.PHONK,
+            zoomStrength = .16f, chromaticStrength = .10f, trailStrength = .28f,
+            vignetteStrength = .30f, particlesEnabled = true, particleCount = 46,
+            felineEarStyle = FelineEarStyle.CLASSIC,
             showPerformanceHud = false, centerText = "SAULO SONGS",
             centerTextEnabled = true, logoPeriodSeconds = 4f, showTimecode = true
         )

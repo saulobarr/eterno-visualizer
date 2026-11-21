@@ -8,6 +8,8 @@ import android.database.Cursor
 import android.provider.OpenableColumns
 import android.widget.Toast
 import android.os.Bundle
+import android.os.StrictMode
+import android.content.pm.ApplicationInfo
 import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -23,22 +25,14 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -56,9 +50,6 @@ import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
 private val Night = EternoColors.Background
 private val SurfaceColor = EternoColors.Surface
@@ -69,6 +60,18 @@ private val Grey = EternoColors.Muted
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Debug/Beta builds: any accidental disk read/write on the main thread (SharedPreferences
+        // commit, project JSON) is logged with its stack trace instead of showing up only as
+        // jank on a slow phone. Log only: release builds are untouched.
+        if ((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            StrictMode.setThreadPolicy(
+                StrictMode.ThreadPolicy.Builder()
+                    .detectDiskReads()
+                    .detectDiskWrites()
+                    .penaltyLog()
+                    .build()
+            )
+        }
         setContent {
             EternoTheme { EternoApp() }
         }
@@ -161,8 +164,16 @@ fun EternoApp() {
     val exportNotificationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { /* Export continues even if notification permission is declined. */ }
-    LaunchedEffect(Unit) {
-        if (!permissionGranted) permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+    // RECORD_AUDIO is only for the live analyser on the player's audio session (AudioPlaybackCapture).
+    // The visualizer and the export work from the file's PCM analysis without it, so ask on the first
+    // playback instead of on app launch, and only once per process so a "no" is not repeated.
+    var askedForAudioCapture by remember { mutableStateOf(false) }
+    LaunchedEffect(currentScreen, audioSessionId, permissionGranted) {
+        val playingScreen = currentScreen == "player" || currentScreen == "editor"
+        if (playingScreen && !permissionGranted && !askedForAudioCapture && audioSessionId > 0) {
+            askedForAudioCapture = true
+            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
     }
 
     // Redesign "Músicas": what the library mini-player is playing (outside any project).
@@ -398,12 +409,19 @@ fun EternoApp() {
     }
 
     // Debounced snapshots: no per-frame writes, and no changes to the audio/GPU engines.
+    // Serializar o projeto e gravar no SharedPreferences é I/O de disco; roda em IO para
+    // não travar a prévia a cada 900 ms de edição. Só a lista volta para o estado da UI.
     LaunchedEffect(activeProjectId, settings, selectedMusicUri, musicName) {
         val id = activeProjectId ?: return@LaunchedEffect
         delay(900L)
-        if (StudioProjectLibrary.save(context, id, settings, selectedMusicUri,
-                musicName.takeIf { selectedMusicUri != null })) {
-            workspaceProjects = StudioProjectLibrary.list(context)
+        val snapshot = settings
+        val audioUri = selectedMusicUri
+        val audioName = musicName.takeIf { selectedMusicUri != null }
+        val saved = withContext(Dispatchers.IO) {
+            StudioProjectLibrary.save(context, id, snapshot, audioUri, audioName)
+        }
+        if (saved) workspaceProjects = withContext(Dispatchers.IO) {
+            StudioProjectLibrary.list(context)
         }
     }
 
@@ -685,133 +703,6 @@ private fun readLimitedBackup(input: InputStream): String {
         output.write(buffer, 0, length)
     }
     return output.toString(Charsets.UTF_8.name())
-}
-
-@Composable
-private fun EternoHome(
-    hasMusic: Boolean,
-    onNew: () -> Unit,
-    onContinue: () -> Unit
-) {
-    Column(
-        modifier = Modifier.fillMaxSize().navigationBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 23.dp)
-    ) {
-        Spacer(Modifier.height(25.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier.size(39.dp).clip(RoundedCornerShape(12.dp))
-                    .background(Brush.linearGradient(listOf(Purple, Color(0xFF60CDF8)))),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("∞", color = Night, fontSize = 26.sp, fontWeight = FontWeight.Black)
-            }
-            Spacer(Modifier.width(12.dp))
-            Column {
-                Text("ETERNO", color = White, fontSize = 19.sp, fontWeight = FontWeight.Black,
-                    letterSpacing = 3.sp)
-                Text("MUSIC VISUAL STUDIO", color = Grey, fontSize = 9.sp,
-                    letterSpacing = 1.6.sp)
-            }
-            Spacer(Modifier.weight(1f))
-            Text("GPU LAB 05.0", color = Purple, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-        }
-        Spacer(Modifier.height(40.dp))
-        Text("FAÇA O SOM", color = Grey, fontSize = 11.sp,
-            letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(9.dp))
-        Text("ganhar forma.", color = White, fontSize = 38.sp,
-            letterSpacing = (-1.1f).sp, fontWeight = FontWeight.Black)
-        Spacer(Modifier.height(12.dp))
-        Text("Seu som, seu movimento, sua identidade. Crie visuais que realmente acompanham a música.",
-            color = Grey, fontSize = 14.sp, lineHeight = 21.sp)
-        Spacer(Modifier.height(28.dp))
-
-        Box(
-            modifier = Modifier.fillMaxWidth().height(225.dp)
-                .clip(RoundedCornerShape(22.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF17142B), Color(0xFF0A1624))))
-        ) {
-            Canvas(Modifier.fillMaxSize()) {
-                val center = Offset(size.width / 2f, size.height / 2f)
-                val radius = size.height * .29f
-                for (i in 0 until 96) {
-                    val angle = 2f * PI.toFloat() * i / 96 - PI.toFloat() / 2f
-                    val wave = (sin(angle * 7f) + sin(angle * 13f)) * .5f
-                    val extent = 8f + (wave + 1f) * 22f
-                    val dx = cos(angle)
-                    val dy = sin(angle)
-                    drawLine(
-                        color = if (i % 3 == 0) Color(0xFF59D8FF) else Purple,
-                        start = Offset(center.x + dx * radius, center.y + dy * radius),
-                        end = Offset(center.x + dx * (radius + extent), center.y + dy * (radius + extent)),
-                        strokeWidth = 2.3f, cap = StrokeCap.Round
-                    )
-                }
-            }
-            Column(Modifier.align(Alignment.BottomStart).padding(18.dp)) {
-                Text("VISUAL ENGINE / 01", fontSize = 9.sp,
-                    color = Purple, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
-                Text("Som que vira imagem", color = White,
-                    fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            }
-        }
-        Spacer(Modifier.height(23.dp))
-        Button(
-            onClick = onNew, modifier = Modifier.fillMaxWidth().height(56.dp),
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Purple)
-        ) {
-            Text("+  Criar novo visual", fontWeight = FontWeight.Bold,
-                fontSize = 15.sp, color = Night)
-        }
-        if (hasMusic) {
-            Spacer(Modifier.height(10.dp))
-            OutlinedButton(onClick = onContinue, modifier = Modifier.fillMaxWidth(),
-                border = BorderStroke(1.dp, EternoColors.Border)) {
-                Text("Continuar sessão de áudio", color = White)
-            }
-        }
-        Spacer(Modifier.height(32.dp))
-        Text("FERRAMENTAS", color = Grey, fontSize = 11.sp,
-            letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(13.dp))
-        HomeFeature("01", "Visual Studio", "Espectros, presets e efeitos reativos", active = true, onClick = onNew)
-        HomeFeature("02", "Lyrics Studio", "Planejado para uma próxima fase", active = false)
-        HomeFeature("03", "Video Export", "Renderização MP4 em desenvolvimento", active = false)
-        Spacer(Modifier.height(22.dp))
-        Text("ETERNO VISUALIZER  /  v0.4.1", color = Grey.copy(alpha = .65f),
-            fontSize = 10.sp, letterSpacing = 1.3.sp)
-        Spacer(Modifier.height(22.dp))
-    }
-}
-
-@Composable
-private fun HomeFeature(
-    number: String, title: String, detail: String, active: Boolean,
-    onClick: (() -> Unit)? = null
-) {
-    val base = Modifier.fillMaxWidth().padding(bottom = 9.dp)
-    Surface(
-        modifier = if (onClick != null) base.clickable(onClick = onClick) else base,
-        shape = RoundedCornerShape(13.dp),
-        color = SurfaceColor,
-        border = BorderStroke(1.dp, EternoColors.Border)
-    ) {
-        Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(number, color = if (active) Purple else Grey, fontSize = 13.sp,
-                fontWeight = FontWeight.Bold)
-            Spacer(Modifier.width(16.dp))
-            Column {
-                Text(title, color = White, fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold)
-                Text(detail, color = Grey, fontSize = 11.sp)
-            }
-            Spacer(Modifier.weight(1f))
-            if (active) Text("ATIVO", fontSize = 9.sp, color = EternoColors.Success)
-        }
-    }
 }
 
 @Composable

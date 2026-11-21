@@ -244,6 +244,11 @@ internal fun VisualizerEditor(
         showExport=false
         onDismissExport()
     }
+    // O gesto/botão voltar do sistema sai do editor como o botão do cabeçalho
+    // (salvando o projeto); na prévia em tela cheia, primeiro sai da tela cheia.
+    BackHandler(enabled = !showExport) {
+        if (fullscreen) fullscreen = false else onBack()
+    }
     if(showExport) {
         EternoExportScreen(durationMs=durationMs,settings=settings,
             beatSyncReady=beatSyncStatus.phase==BeatSyncPhase.READY,
@@ -454,6 +459,7 @@ internal fun VisualizerEditor(
                         StudioScene.values().filter {
                             it == StudioScene.CLASSIC || it == StudioScene.AURA ||
                                 it == StudioScene.FELINE || it == StudioScene.PHONK_PULSE ||
+                                it == StudioScene.FELINE_REBORN ||
                                 it == StudioScene.REFERENCE || it == settings.scene
                         }.chunked(2).forEach { pair ->
                             Row(Modifier.fillMaxWidth().padding(bottom = 8.dp),
@@ -472,6 +478,7 @@ internal fun VisualizerEditor(
                                             StudioScene.CRIMSON -> "Crimson legado"
                                             StudioScene.REFERENCE -> "Avee · Reference"
                                             StudioScene.FELINE -> "Feline"
+                                            StudioScene.FELINE_REBORN -> "Feline Reborn"
                                             StudioScene.PHONK_PULSE -> "Phonk Pulse"
                                             StudioScene.LYRICS -> "Lyrics"
                                         },
@@ -486,6 +493,7 @@ internal fun VisualizerEditor(
                                             StudioScene.CRIMSON -> "Projeto legado 5.4.8"
                                             StudioScene.REFERENCE -> "Seis anéis e curvas do .viz"
                                             StudioScene.FELINE -> "Orelhas, chuva e fumaça"
+                                            StudioScene.FELINE_REBORN -> "Espectro radial, raios e grão"
                                             StudioScene.PHONK_PULSE -> "Espectro líquido e impacto"
                                             StudioScene.LYRICS -> "Letra animada"
                                         },
@@ -508,7 +516,8 @@ internal fun VisualizerEditor(
                         Spacer(Modifier.height(10.dp))
                         if (settings.scene == StudioScene.CRIMSON || settings.scene == StudioScene.AURA ||
                             settings.scene == StudioScene.REFERENCE || settings.scene == StudioScene.FELINE ||
-                            settings.scene == StudioScene.PHONK_PULSE) {
+                            settings.scene == StudioScene.PHONK_PULSE ||
+                            settings.scene == StudioScene.FELINE_REBORN) {
                             StudioLabel("TAMANHO DO NÚCLEO")
                             StudioSlider("Tamanho do visual", settings.radius, .22f..0.70f,
                                 "${(settings.radius / .39f * 100).roundToInt()}%") {
@@ -518,6 +527,7 @@ internal fun VisualizerEditor(
                                 "Os ajustes de tamanho, camadas e cor atuam sobre a cena GPU.")
                             if (settings.scene == StudioScene.CRIMSON || settings.scene == StudioScene.FELINE ||
                                 settings.scene == StudioScene.PHONK_PULSE ||
+                                settings.scene == StudioScene.FELINE_REBORN ||
                                 settings.scene == StudioScene.REFERENCE) {
                                 TextButton(onClick = { selectedTab = 6 }) {
                                     Text("Editar componentes na aba Personalizar")

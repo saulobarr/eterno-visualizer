@@ -167,6 +167,8 @@ internal object VisualizerProjectStore {
             put("beatSyncStrictness", s.beatSyncStrictness.toDouble())
             put("centerText", s.centerText)
             put("centerTextEnabled", s.centerTextEnabled)
+            put("centerLogoEnabled", s.centerLogoEnabled)
+            put("centerNameTextEnabled", s.centerNameTextEnabled)
             put("centerLogoUri", s.centerLogoUri)
             put("profileNameImageUri", s.profileNameImageUri)
             put("backgroundImageUri", s.backgroundImageUri)
@@ -315,6 +317,8 @@ internal object VisualizerProjectStore {
                 beatSyncStrictness = number("beatSyncStrictness", d.beatSyncStrictness).coerceIn(0f, 1f),
                 centerText = json.optString("centerText", d.centerText).take(24),
                 centerTextEnabled = json.optBoolean("centerTextEnabled", d.centerTextEnabled),
+                centerLogoEnabled = json.optBoolean("centerLogoEnabled", d.centerLogoEnabled),
+                centerNameTextEnabled = json.optBoolean("centerNameTextEnabled", d.centerNameTextEnabled),
                 centerLogoUri = json.optString("centerLogoUri", "").take(1024)
                     .takeIf { it.isEmpty() || it.startsWith("content://") ||
                         it.startsWith("file://") } ?: "",

@@ -259,12 +259,15 @@ fun GhostButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifie
 @Composable
 fun EternoChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(18.dp)
-    Surface(modifier.height(36.dp).pressable(onClick, shape = shape, haptic = true, role = Role.Tab), shape = shape,
-        color = if (selected) EternoColors.Selected else EternoColors.Surface,
-        border = BorderStroke(1.dp, if (selected) EternoBrush.Signature else SolidColor(EternoColors.Border))) {
-        Box(Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-            Text(label, color = if (selected) EternoColors.AccentSoft else EternoColors.Text, fontSize = 12.sp,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
+    // 36 dp to the eye, 48 dp to the finger (Material minimum touch target).
+    Box(modifier.height(48.dp).pressable(onClick, haptic = true, role = Role.Tab), contentAlignment = Alignment.Center) {
+        Surface(Modifier.height(36.dp), shape = shape,
+            color = if (selected) EternoColors.Selected else EternoColors.Surface,
+            border = BorderStroke(1.dp, if (selected) EternoBrush.Signature else SolidColor(EternoColors.Border))) {
+            Box(Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+                Text(label, color = if (selected) EternoColors.AccentSoft else EternoColors.Text, fontSize = 12.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
+            }
         }
     }
 }

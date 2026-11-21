@@ -74,6 +74,10 @@ internal fun LyricsBlockTimeline(
     onSeekTo: (Long) -> Unit, set: (LyricsTrack) -> Unit,
 ) {
     val haptics = rememberEternoHaptics()
+    // Interaction design: the gesture tip disappears after the first real drag (kept on this phone).
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember { ctx.getSharedPreferences("lyrics_studio", android.content.Context.MODE_PRIVATE) }
+    var tipSeen by remember { mutableStateOf(prefs.getBoolean("timelineTipSeen", false)) }
     val measurer = rememberTextMeasurer()
     val touchSlop = LocalViewConfiguration.current.touchSlop
     var view by remember(songMs) { mutableStateOf(LyricsTimeline.initialView(timeMs, songMs)) }
@@ -123,6 +127,8 @@ internal fun LyricsBlockTimeline(
             .pointerInput(songMs) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
+                    // The zoom icons own the top-right corner: leave those touches to them.
+                    if (down.position.x > size.width - 132 * density && down.position.y < 48 * density) return@awaitEachGesture
                     interacting = true
                     val w = size.width.toFloat()
                     val v0 = view
@@ -175,7 +181,10 @@ internal fun LyricsBlockTimeline(
                         if (pinch) { event.changes.forEach { it.consume() }; continue }
                         val ch = event.changes.firstOrNull { it.id == down.id } ?: break
                         val dx = ch.position.x - down.position.x
-                        if (!moved && abs(dx) > touchSlop) moved = true
+                        if (!moved && abs(dx) > touchSlop) {
+                            moved = true
+                            if (!tipSeen && mode != DragMode.PAN) { tipSeen = true; prefs.edit().putBoolean("timelineTipSeen", true).apply() }
+                        }
                         if (moved) {
                             val deltaMs = (dx / w * v0.spanMs).toLong()
                             val edited = when (mode) {
@@ -308,6 +317,14 @@ internal fun LyricsBlockTimeline(
                     drawPath(Path().apply { moveTo(x - 5.dp.toPx(), 0f); lineTo(x + 5.dp.toPx(), 0f); lineTo(x, 7.dp.toPx()); close() }, live)
                 }
             }
+            // Zoom close to the gesture (alternative to the pinch), top-right corner.
+            Row(Modifier.align(Alignment.TopEnd).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                TimelineIcon("−", "Afastar") { view = LyricsTimeline.zoom(view, timeMs, .6f, songMs) }
+                TimelineIcon("+", "Aproximar") { view = LyricsTimeline.zoom(view, timeMs, 1.6f, songMs) }
+                TimelineIcon("⌖", "Ir para o cursor") {
+                    view = LyricsTimeline.clampView(LyricsTimeline.View(timeMs - view.spanMs / 3, timeMs - view.spanMs / 3 + view.spanMs), songMs)
+                }
+            }
         }
         // Selection details and actions.
         val single = selected.singleOrNull()?.let { lines.getOrNull(it) }
@@ -315,8 +332,9 @@ internal fun LyricsBlockTimeline(
             val untimed = lines.count { !it.timed }
             Text((if (untimed == 1) "1 linha ainda sem tempo: marque com MARCAR abaixo. "
                 else if (untimed > 1) "$untimed linhas ainda sem tempo: marque com MARCAR abaixo. " else "") +
-                "Toque num bloco para selecionar · arraste para mover · arraste a borda para aparar · " +
-                "toque de novo para abrir as palavras · pinça para zoom.", color = muted, fontSize = 11.sp, lineHeight = 15.sp)
+                (if (tipSeen) "Toque num bloco para editar." else
+                "Arraste um bloco para mover, a borda para aparar. Toque duas vezes para abrir as palavras."),
+                color = muted, fontSize = 12.sp, lineHeight = 17.sp)
         } else {
             if (single != null) Text("Início " + clock(single.startMs) + " · Fim " + clock(single.endMs) +
                 " · " + "%.2f s".format((single.endMs - single.startMs) / 1000f) +
@@ -376,19 +394,21 @@ internal fun LyricsBlockTimeline(
                 }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            ActionChip("− Zoom") { view = LyricsTimeline.zoom(view, timeMs, .6f, songMs) }
-            ActionChip("+ Zoom") { view = LyricsTimeline.zoom(view, timeMs, 1.6f, songMs) }
-            ActionChip("Ir para o cursor") {
-                view = LyricsTimeline.clampView(LyricsTimeline.View(timeMs - view.spanMs / 3, timeMs - view.spanMs / 3 + view.spanMs), songMs)
-            }
-        }
     }
 }
 
 /** L2.4 palette: 0 = the line's own colour, then white, iris, cyan, gold, coral, lime. */
 private val WORD_COLORS = listOf(0, 0xFFFFFFFF.toInt(), 0xFFAC94FF.toInt(), 0xFF70E7EC.toInt(), 0xFFFFC978.toInt(),
     0xFFFF7A7A.toInt(), 0xFFB8F27C.toInt())
+
+@Composable
+private fun TimelineIcon(symbol: String, description: String, onClick: () -> Unit) {
+    Box(Modifier.size(40.dp).clickable(onClickLabel = description, onClick = onClick)
+        .semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(EternoColors.Elevated.copy(alpha = .92f)),
+            contentAlignment = Alignment.Center) { Text(symbol, color = EternoColors.Text, fontSize = 15.sp) }
+    }
+}
 
 private fun clock(ms: Long) = "%d:%02d.%03d".format(ms / 60_000, (ms / 1000) % 60, ms % 1000)
 

@@ -245,6 +245,18 @@ internal fun EternoPersonalizationPanel(
                     }
                 }
                 }
+                PersonalizationGroup("03", "Fundo REBORN", "VHS e espelho, só no fundo", true) {
+                    if (settings.scene != StudioScene.FELINE_REBORN) {
+                        Text("Ative o template Feline Reborn para usar estes efeitos.", color = PanelSecondary, fontSize = 12.sp)
+                    } else {
+                        CompactLevel("VHS no fundo", settings.rebornScan, 0f..1f) {
+                            onSettingsChange(settings.copy(rebornScan = it))
+                        }
+                        CompactLevel("Espelho no fundo (caleidoscópio)", settings.rebornMirror, 0f..1f) {
+                            onSettingsChange(settings.copy(rebornMirror = it))
+                        }
+                    }
+                }
             }
             // RITMO: how the visual reacts to the music and the kick.
             PanelTab.RHYTHM -> {
@@ -290,6 +302,26 @@ internal fun EternoPersonalizationPanel(
             }
             // EFEITOS: camera, atmosphere and post-processing.
             PanelTab.EFFECTS -> {
+                PersonalizationGroup("02", "Efeitos REBORN", "Glitch, distorção e brasas", true) {
+                    if (settings.scene != StudioScene.FELINE_REBORN) {
+                        Text("Ative o template Feline Reborn para usar estes efeitos.", color = PanelSecondary, fontSize = 12.sp)
+                    } else {
+                        CompactLevel("Glitch", settings.rebornGlitch, 0f..1f) {
+                            onSettingsChange(settings.copy(rebornGlitch = it))
+                        }
+                        CompactLevel("Distorção vítrea", settings.rebornDistortion, 0f..1f) {
+                            onSettingsChange(settings.copy(rebornDistortion = it))
+                        }
+                        CompactLevel("Brasas", settings.rebornEmbers, 0f..1f) {
+                            onSettingsChange(settings.copy(rebornEmbers = it))
+                        }
+                    }
+                }
+                PersonalizationGroup("03", "Efeitos avançados", "Partículas sincronizadas com o beat, por cima do spectrum", true) {
+                    SpectrumParticlePanel(SpectrumParticleEffect.byId(settings.particleEffect) ?: SpectrumParticleEffect.NONE) { effect ->
+                        onSettingsChange(settings.copy(particleEffect = effect.id))
+                    }
+                }
                 PersonalizationGroup("01","Câmera e atmosfera",
                     "Câmera, partículas, chuva, fumaça e luz",true){
                     CompactToggle("Partículas",settings.particlesEnabled) {
@@ -457,6 +489,15 @@ internal fun EternoPersonalizationPanel(
             }
             // CONTEÚDO: what appears inside the composition.
             PanelTab.CONTENT -> {
+                PersonalizationGroup("03", "Logo REBORN", "Luz que varre só a logo e o nome", true) {
+                    if (settings.scene != StudioScene.FELINE_REBORN) {
+                        Text("Ative o template Feline Reborn para usar estes efeitos.", color = PanelSecondary, fontSize = 12.sp)
+                    } else {
+                        CompactLevel("Luz varrendo na logo e no nome", settings.rebornSweep, 0f..1f) {
+                            onSettingsChange(settings.copy(rebornSweep = it))
+                        }
+                    }
+                }
                 PersonalizationGroup("01", "Textos", "Nome, contador e nome da música", true) {
                     CompactToggle("Mostrar nome ou logo", settings.centerTextEnabled) {
                         val project = settings.composition

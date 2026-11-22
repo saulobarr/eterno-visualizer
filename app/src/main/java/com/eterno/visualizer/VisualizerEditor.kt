@@ -746,9 +746,6 @@ internal fun VisualizerEditor(
                     }
                     2 -> {
                         StudioTitle("Efeitos", "Movimento e profundidade, sob seu controle")
-                        OutlinedButton(onClick = { selectedTab = 8 }) {
-                            Text("Efeitos avançados · partículas", fontSize = 12.sp)
-                        }
                         if (settings.scene == StudioScene.FELINE_REBORN) {
                                     StudioLabel("EFEITOS REBORN")
                                     StudioSlider("Distorção vítrea", settings.rebornDistortion, 0f..1f,
@@ -1140,16 +1137,6 @@ internal fun VisualizerEditor(
                         } else {
                             Hint("Toque em uma camada para selecioná-la. Ative Avançado para ajustar transformações, " +
                                 "adicionar efeitos e animar por keyframes.")
-                        }
-                    }
-                    8 -> {
-                        StudioTitle("Efeitos avançados", "Partículas por cima do spectrum, sincronizadas com o beat")
-                        val currentParticle = SpectrumParticleEffect.byId(settings.particleEffect) ?: SpectrumParticleEffect.NONE
-                        SpectrumParticlePanel(currentParticle) { effect ->
-                            onSettingsChange(settings.copy(particleEffect = effect.id))
-                        }
-                        OutlinedButton(onClick = { selectedTab = 2 }) {
-                            Text("Voltar para Efeitos", fontSize = 12.sp)
                         }
                     }
                     7 -> {

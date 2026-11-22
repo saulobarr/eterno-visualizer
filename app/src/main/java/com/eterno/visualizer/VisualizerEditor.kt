@@ -1045,7 +1045,7 @@ internal fun VisualizerEditor(
                             if (core != null || effect != null || element != null) {
                                 val layer = element?.config ?: effect?.config ?: project.layer(core!!)
                                 val order = project.orderedVisualKeys()
-                                val movable = key != "BACKGROUND" && key != "CAMERA"
+                                val movable = key != "BACKGROUND" && key != "CAMERA" && !layer.locked
                                 StudioLayerCard(
                                     title = element?.name ?: effect?.name ?: core!!.label,
                                     subtitle = element?.kind?.description ?:
@@ -1054,7 +1054,7 @@ internal fun VisualizerEditor(
                                     movable = movable,
                                     canMoveDown = movable && order.indexOf(key) > 0,
                                     canMoveUp = movable && order.indexOf(key) in 0 until order.lastIndex,
-                                    removable = effect != null || element != null,
+                                    removable = (effect != null || element != null) && !layer.locked,
                                     positionMs = positionMs,
                                     onSelect = {},
                                     onChange = { updated ->
@@ -1450,10 +1450,13 @@ private fun StudioLayerCard(
                 Text(title, color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Text(subtitle, color = Secondary, fontSize = 10.sp)
             }
+            TextButton(onClick = { onChange(layer.copy(locked = !layer.locked)) }) {
+                Text(if (layer.locked) "Destravar" else "Travar", color = if (layer.locked) Accent else Secondary, fontSize = 11.sp)
+            }
             Switch(checked = layer.visible, onCheckedChange = { onChange(layer.copy(visible = it)) },
                 colors = com.eterno.visualizer.ui.components.eternoSwitchColors())
         }
-        if (advanced && selected) {
+        if (advanced && selected && !layer.locked) {
             Spacer(Modifier.height(8.dp))
             if (movable) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

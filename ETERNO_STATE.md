@@ -463,3 +463,19 @@ Em aberto:
 - [ ] Ver no Redmi: se as duas orelhas leem como o exemplo (silhueta + halo), se a névoa está discreta o bastante e o custo de GPU (COMPOSE ganhou 3 puffs de 2 ruídos cada).
 - [ ] Ajuste fino em `SpectrumPremiumShader.MASK`: `room`, `lean`, `w0` (largura) e `2.15 * R` (alcance); a névoa fica em `mistPuff` (velocidade/opacidade).
 - [ ] Original e Aura continuam sem logo/imagem: usam outro passe de identidade; se o fundador quiser, é um bloco próprio.
+
+### Vigésima quarta rodada (22/11, Premium como círculo limpo)
+
+Terceira passada do Premium. O fundador testou as orelhas e disse que ficou pior; pediu círculo redondo como o do Feline, barras atrás dos círculos, sem barrinhas. Os dois `.viz` que ele citou não chegaram no workspace, então a geometria veio da descrição.
+
+Feito:
+- [x] `SpectrumPremiumShader.MASK` reescrito do zero: um disco limpo (mesma escala/posição do Feline) + anel de spectrum **contínuo**, espelhado nos 180°, lido com 5 taps (`bandSmooth`) para não mostrar degraus entre as 64 bandas. O anel começa na borda do disco com `smoothstep(R - 0.012R, R + 0.004R, r)` e `body = max(body, ring)`, então o disco fica na frente da base do anel. Sem `blade`, sem `uEarStyle`, sem `bu * 64.0`.
+- [x] Teto suave (`span * (1 - exp(-ext/span))`) com limite do frame, ombro `0.62 + 0.38 * smoothstep(...)` para o contorno ficar redondo, respiração lenta em tempo de mídia e `dropPull` no drop. Eco de 131 ms vira anel interno; kick com uma shockwave.
+- [x] `COMPOSE`: aro fino do círculo (`rim`, agora sim uma linha), paleta pelo raio do anel (`bandT`), ponta branca-quente, brilho de seda no disco, névoa (`mistPuff`/`uMist`) mantida.
+- [x] `PremiumEarStyle` removido de `VisualizerSettings`, `VisualizerProjectStore`, `EternoGpuPreview`, `VisualizerEditor` e testes; sobrou o slider de névoa. `SpectrumPremiumTest` reescrito (7 casos, agora com a promessa de círculo limpo + anel atrás).
+- [x] Miniatura do template e subtítulo do preset atualizados. Versão 0.9.33.0 (128). Shaders 56/56 e 13/13.
+
+Em aberto:
+- [ ] Ver no Redmi: se o anel lê como "barras atrás do círculo", se em música calma ele fica elegante (sem sumir) e o custo de GPU.
+- [ ] Ajuste fino em `MASK`: `1.15 * uEarLevel` (alcance), `shoulder` (redondeza), `0.035 * R` (base) e `crestW` (espessura da ponta). Névoa em `mistPuff`.
+- [ ] Reenviar os dois `.viz` do Avee Player para casar raio/quantidade de barras com a referência.

@@ -1,21 +1,22 @@
 package com.eterno.visualizer
 
 /**
- * Spectrum Premium — a new scene built on the Feline engine that was approved,
- * with its own mask and compose. The reference is a clean Avee Player portrait:
- * one head, two tall ears, no ring, no frame and no wall of bars.
+ * Spectrum Premium — a clean scene on the approved Feline pipeline.
  *
- *  1. MASK   (half res)  the head disc plus two ears (one per side, mirrored).
- *                        [PremiumEarStyle.CLEAN] one smooth blade per ear, the
- *                        silhouette the halo outlines. [PremiumEarStyle.BARS]
- *                        four slim blades per ear, each on its own band.
- *                        Inside the head: an echo ring of the spectrum 131 ms
- *                        earlier, and a soft kick shockwave.
- *                        R = silhouette, G = light, B = shock, A = heat.
+ * The founder's note after testing on the Redmi: the scene had too many bars and
+ * the ears read as thin blades. What he wants is the Feline circle, clean:
+ *
+ *  1. MASK   (half res)  one round disc, and the spectrum as a **continuous
+ *                        mirrored ring behind it** — no slivers, no 64 slices,
+ *                        no ears. The ring's outline is one smooth curve, so it
+ *                        reads as a soft round halo growing out of the circle.
+ *                        Inside the head: a soft echo ring 131 ms earlier and a
+ *                        single kick shockwave.
+ *                        R = silhouette, G = ring light, B = shock, A = heat.
  *  2. blur   (quarter)   the shared Gaussian halo, unchanged.
- *  3. COMPOSE (full)     background, smoke, silhouette, ear light graded by
- *                        height, shockwave, logos, mist clouds drifting in
- *                        front of everything, grain and vignette.
+ *  3. COMPOSE (full)     background, smoke, the disc, the ring colored by its
+ *                        own radius, the circle's rim, shockwave, logos, mist
+ *                        clouds drifting in front, grain and vignette.
  *  4. POST   (full)      shared beat camera: zoom, radial blur, shake, RGB
  *                        split, impact frames.
  *
@@ -86,10 +87,10 @@ float atmosFog(vec2 screen, float t) {
 """
 
     /**
-     * Pass 1: the silhouette. A head disc with two ears. Each ear grows from
-     * inside the head with an immediate hit (no smoothing on the way up) and
-     * tapers to a rounded point; the boundary is anti-aliased, so the edge is
-     * defined by the halo alone — nothing is drawn around it.
+     * Pass 1: the circle and the ring behind it. The spectrum is read as one
+     * continuous curve over 180 degrees (mirrored), never as 64 separate bars,
+     * so the ring has a single soft outline. It grows out of the disc edge, and
+     * the disc is drawn over its base: the ring sits behind the circle.
      */
     const val MASK = """#version 300 es
 precision highp float;
@@ -102,48 +103,36 @@ uniform float uHasLow;
 uniform vec2 uAspect;
 uniform vec2 uOffset;
 uniform float uScale;
-uniform float uEarLevel;      // ear reach, from the editor's ring level
+uniform float uEarLevel;      // ring reach, from the editor's ring level
 uniform float uBeat;
 uniform float uKick;
 uniform float uKickAge;
 uniform float uIntensity;
 uniform float uMediaSec;
-uniform float uThickness;     // ear width
+uniform float uThickness;     // crest softness
 uniform float uDrop;
-uniform float uEarStyle;      // 0 = one clean blade, 1 = slim bars
 
 """ + COMMON + """
 float bandAt(float u) {
     return texture(uBands, vec2(clamp(u, 0.0, 1.0) * (63.0 / 64.0) + 0.5 / 64.0, 0.5)).r;
 }
-// Three taps: hides the 64-bin steps without softening the attack.
+// Five taps: the ring is one smooth curve, so the 64 bins never show as steps.
 float bandSmooth(float u) {
     float s = 0.0;
     float w = 0.0;
-    for (int k = -1; k <= 1; k++) {
-        float g = exp(-float(k * k) / 1.8);
-        s += bandAt(u + float(k) * 0.0090) * g;
+    for (int k = -2; k <= 2; k++) {
+        float g = exp(-float(k * k) / 2.6);
+        s += bandAt(u + float(k) * 0.0075) * g;
         w += g;
     }
     return s / w;
 }
-// Average of a band range: one ear listens to the low end, the other to the top.
 float bandAvg(float lo, float hi) {
     float s = 0.0;
     for (int i = 0; i < 6; i++) {
         s += bandAt(mix(lo, hi, float(i) / 5.0));
     }
     return s / 6.0;
-}
-// One ear blade: rises from [by] with a gentle outward lean, tapers to a point.
-// x is mirrored by the caller (abs), so the left ear is the right one flipped.
-float blade(vec2 p, float bx, float lean, float by, float len, float w0, float aa) {
-    if (p.y < by || p.y > by + len) return 0.0;
-    float s = (p.y - by) / max(len, 1e-4);
-    float xc = bx + lean * s * s;
-    float taper = pow(max(1.0 - s, 0.0), 0.55);
-    float w = w0 * taper + 0.0035;
-    return 1.0 - smoothstep(w, w + aa, abs(p.x - xc));
 }
 void main() {
     float aspect = uAspect.x / max(uAspect.y, 1.0);
@@ -153,60 +142,43 @@ void main() {
     float R = 0.25 * uScale;
     float r = length(p);
     float aa = 1.5 / uAspect.y;
+    float phi = abs(atan(p.x, p.y));       // mirror: 0 top, PI bottom
+    float u = phi / PI;
 
-    // The head: a disc. No outline is ever drawn around it.
+    // The circle: one clean disc. No ears, no blades, no slivers.
     float body = smoothstep(R + aa, R - aa, r);
     float light = 0.0;
     float heat = 0.0;
     float energy = 0.0;
 
-    // ---------- Two ears ----------
-    float ax = abs(p.x);
-    float by = 0.55 * R;                     // bases start inside the head
-    float room = 0.995 - by;                 // never crosses the top of the frame
-    float lowE = bandAvg(0.04, 0.28);        // the head listens to the bass
-    float highE = bandAvg(0.44, 0.92);       // ...and to the top end
-    float pair = pow(clamp((0.62 * lowE + 0.58 * highE - 0.015) / 0.985, 0.0, 1.0), 0.74);
-    float dropPull = 1.0 - 0.82 * clamp(uDrop, 0.0, 1.0);
-    float sway = sin(uMediaSec * 0.62) * 0.010 * R;
-    float w0 = R * (0.082 + 0.070 * clamp(uThickness, 0.0, 1.0));
-    float len = (0.46 * R + 2.15 * R * uEarLevel * pair) * dropPull;
-    float lean = R * (0.16 + 0.14 * pair) + sway;
-    len = clamp(len, 0.05 * R, room);
+    // ---------- Spectrum ring, behind the circle ----------
+    float lowE = bandAvg(0.04, 0.30);
+    float highE = bandAvg(0.42, 0.92);
+    float pair = pow(clamp((0.58 * lowE + 0.52 * highE - 0.010) / 0.990, 0.0, 1.0), 0.80);
+    float dropPull = 1.0 - 0.72 * clamp(uDrop, 0.0, 1.0);
+    float v = bandSmooth(u);
+    float h = pow(clamp((v - 0.020) / 0.980, 0.0, 1.0), 1.05);
+    // Shoulders carry a little more than the poles, so the ring stays round.
+    float shoulder = 0.62 + 0.38 * smoothstep(0.20, 1.0, abs(sin(phi)));
+    // A slow breath in media time keeps quiet passages alive.
+    float breath = 0.010 * sin(phi * 3.0 - uMediaSec * 1.1) * (0.3 + 0.7 * uBeat);
+    float ext = R * (0.035 + 1.15 * uEarLevel * h * shoulder + breath) * dropPull;
+    // Soft ceiling: the ring never touches the frame edge or the corners.
+    float limit = max(min(aspect, 1.0) * 0.94 -
+        length(vec2(uOffset.x * aspect, uOffset.y)), R * 1.35);
+    float span = max(limit - R, 1e-4);
+    float top = R + span * (1.0 - exp(-max(ext, 0.0) / span));
+    float ring = smoothstep(top + aa, top - aa, r) *
+                 smoothstep(R - 0.012 * R, R + 0.004 * R, r);
+    body = max(body, ring);
+    // Crest: the ring's own outline, thin and bright, and its energy.
+    float crestW = 0.006 + 0.008 * clamp(uThickness, 0.0, 1.0);
+    float crest = exp(-pow((r - top) / (crestW + aa), 2.0)) * step(R, r);
+    light = max(light, crest);
+    energy = max(energy, h * crest * 1.35);
+    heat = max(heat, crest * (0.35 + 0.65 * h));
 
-    if (uEarStyle > 0.5) {
-        // Slim bars: four per ear, fanned across the head, each on its band.
-        for (int i = 0; i < 4; i++) {
-            float fi = float(i);
-            float v = bandSmooth(0.055 + fi * 0.075);
-            float h = pow(clamp((v - 0.020) / 0.980, 0.0, 1.0), 0.76);
-            float bl = (0.34 * R + 2.05 * R * uEarLevel * h) * dropPull;
-            bl = clamp(bl, 0.04 * R, room);
-            float bx = (0.30 + 0.085 * fi) * R;
-            float ln = lean * (0.55 + 0.20 * fi);
-            float b = blade(vec2(ax, p.y), bx, ln, by, bl, w0 * 0.34, aa);
-            light = max(light, b);
-            energy = max(energy, h * b);
-            vec2 tip = vec2(bx + ln, by + bl);
-            float tipGlow = exp(-dot(vec2(ax, p.y) - tip, vec2(ax, p.y) - tip) /
-                                (0.00022 * R * R + 1e-6));
-            heat = max(heat, tipGlow * (0.55 + 0.45 * h));
-        }
-    } else {
-        // Clean: one smooth blade per ear, no segmentation at all.
-        float ear = blade(vec2(ax, p.y), 0.40 * R, lean, by, len, w0, aa);
-        light = max(light, ear);
-        energy = max(energy, pair * ear);
-        vec2 tip = vec2(0.40 * R + lean, by + len);
-        float tipGlow = exp(-dot(vec2(ax, p.y) - tip, vec2(ax, p.y) - tip) /
-                            (0.00022 * R * R + 1e-6));
-        heat = max(heat, tipGlow * (0.45 + 0.55 * pair));
-    }
-    // Tip glow only lives inside the blade, so it never floats in the air.
-    heat *= step(0.001, light);
-    body = max(body, light);
-
-    // ---------- Echo inside the head (the spectrum 131 ms earlier) ----------
+    // ---------- Echo inside the circle (the spectrum 131 ms earlier) ----------
     float histAvg = 0.0;
     for (int i = 0; i < 6; i++) {
         histAvg += texture(uLowHist, vec2(0.06 + 0.88 * (float(i) / 5.0),
@@ -214,13 +186,14 @@ void main() {
     }
     histAvg /= 6.0;
     float echoH = uHasLow > 0.5
-        ? pow(clamp((histAvg - 0.015) / 0.985, 0.0, 1.0), 0.88)
+        ? pow(clamp((histAvg - 0.015) / 0.985, 0.0, 1.0), 0.90)
         : pair;
-    float inner = R * (0.92 - 0.38 * uEarLevel * echoH) * mix(1.0, 0.72, clamp(uDrop, 0.0, 1.0));
-    float echo = exp(-pow((r - inner) / (0.020 * R + aa), 2.0)) *
+    float inner = R * (0.90 - 0.34 * clamp(uEarLevel, 0.0, 1.0) * echoH) *
+                  mix(1.0, 0.74, clamp(uDrop, 0.0, 1.0));
+    float echo = exp(-pow((r - inner) / (0.016 * R + aa), 2.0)) *
                  smoothstep(R + aa, R - aa, r);
-    light = max(light, echo * 0.50);
-    energy = max(energy, echoH * echo * 0.55);
+    light = max(light, echo * 0.42);
+    energy = max(energy, echoH * echo * 0.50);
 
     // ---------- Kick: one soft shockwave ----------
     float shock = 0.0;
@@ -241,9 +214,9 @@ void main() {
 """
 
     /**
-     * Pass 3: background, smoke, the silhouette, the ear light graded by
-     * height, the shockwave, the logos, the mist clouds drifting in front and
-     * the grade.
+     * Pass 3: background, smoke, the circle, the ring colored by its own radius,
+     * the circle's rim, the shockwave, the logos, the mist clouds drifting in
+     * front and the grade.
      */
     const val COMPOSE = """#version 300 es
 precision highp float;
@@ -327,6 +300,7 @@ float mistPuff(vec2 screen, float t, float fi, out float density) {
 }
 void main() {
     float aspect = uAspect.x / max(uAspect.y, 1.0);
+    float aa = 1.5 / max(uAspect.y, 1.0);
     vec2 screen = (vUv - 0.5) * 2.0;
     screen.x *= aspect;
     float t = uTime;
@@ -392,7 +366,7 @@ void main() {
           (1.0 - exp(-uKickAge / 0.006)) * exp(-uKickAge / 0.26)
         : 0.0;
     g += halo * halo * (1.0 - m) * (1.05 + 0.75 * beat + 1.30 * glowHit * uImpact) * so;
-    // The silhouette's own edge: definition without any drawn ring or frame.
+    // The silhouette's own edge: definition without any drawn frame.
     g += edge * (0.34 + 0.28 * beat) * so;
     g += barLight * so;
     g += shock * (0.55 + 0.9 * heat) * so;
@@ -403,11 +377,11 @@ void main() {
     float ang = atan(p.x, p.y);
     float disc = smoothstep(R + 0.003, R - 0.003, r);
 
-    // ---------- Sheen inside the head ----------
+    // ---------- Sheen inside the circle ----------
     float sheen = pow(0.5 + 0.5 * cos(ang * 2.0 - t * 0.50), 5.0);
     g += disc * sheen * (0.030 + 0.045 * beat);
 
-    // ---------- Logos in the head (diagonal sliced wipe) ----------
+    // ---------- Logos in the circle (diagonal sliced wipe) ----------
     float period = max(uLogoPeriod, 1.0);
     float cycle = mod(uMediaSec, period * 2.0);
     float useB = step(period, cycle);
@@ -436,13 +410,18 @@ void main() {
     col = mix(col, uColor1, smoothstep(0.26, 0.68, g));
     col = mix(col, uColor0, smoothstep(0.88, 1.38, g));
 
-    // ---------- Ears: palette along the height, hottest at the tip ----------
-    float up = clamp((p.y - 0.55 * R) / max(1.9 * R, 1e-3), 0.0, 1.0);
-    vec3 barCol = mix(uColor2, uColor1, smoothstep(0.0, 0.55, up));
-    barCol = mix(barCol, uColor0, smoothstep(0.45, 1.0, up));
-    barCol = mix(barCol, uColor0, smoothstep(0.55, 1.0, heat) * 0.55);
-    col += barCol * barLight * (1.05 + 0.55 * beat) * so;
-    col += mix(uColor0, vec3(1.0), 0.75) * heat * heat * (1.10 + 0.75 * beat) * so;
+    // ---------- Ring: palette along its own radius ----------
+    float bandT = clamp((r - R) / max(3.0 * R, 1e-3), 0.0, 1.0);
+    vec3 barCol = mix(uColor2, uColor1, smoothstep(0.0, 0.55, bandT));
+    barCol = mix(barCol, uColor0, smoothstep(0.40, 1.0, bandT));
+    barCol = mix(barCol, uColor0, smoothstep(0.55, 1.0, heat) * 0.45);
+    col += barCol * barLight * (0.95 + 0.50 * beat) * so;
+    col += mix(uColor0, vec3(1.0), 0.75) * heat * heat * (0.90 + 0.60 * beat) * so;
+
+    // ---------- The circle's rim: one clean line, nothing else ----------
+    float rim = exp(-pow((r - R) / (0.0035 + aa), 2.0));
+    vec3 rimCol = mix(uColor0, vec3(1.0), 0.55);
+    col = mix(col, rimCol, clamp(rim * (0.50 + 0.22 * beat) * so, 0.0, 1.0));
 
     // Shockwave in a near-white version of the light color.
     vec3 shockCol = mix(uColor1, vec3(1.0), 0.45 + 0.45 * shock);
@@ -457,7 +436,7 @@ void main() {
         }
         mist *= clamp(uMist, 0.0, 1.0);
         vec3 mistCol = mix(uColor1, vec3(1.0), 0.30);
-        // Opacity from the wisp itself: the disc and the ears stay readable.
+        // Opacity from the wisp itself: the circle and the ring stay readable.
         col = mix(col, col * 0.45 + mistCol * 0.34, clamp(mist * 0.80, 0.0, 0.52));
         col += mistCol * mist * 0.09;
     }

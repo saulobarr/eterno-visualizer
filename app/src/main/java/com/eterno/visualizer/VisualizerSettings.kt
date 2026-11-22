@@ -76,9 +76,7 @@ data class VisualizerSettings(
     val backgroundImageUri: String = "",
     // Background photo: false = whole image, unchanged (default); true = mirrored halves.
     val backgroundMirrored: Boolean = false,
-    // Spectrum Premium: two clean ears, or four slim blades per ear.
-    val premiumEars: PremiumEarStyle = PremiumEarStyle.CLEAN,
-    /** Spectrum Premium: soft clouds crossing in front of the silhouette (0 = off). */
+    /** Spectrum Premium: soft clouds crossing in front of the circle (0 = off). */
     val premiumMist: Float = .45f,
     // P0 (0.9.9.1): Feline ears motion. Classic stays the default until approved on the Redmi.
     val felineEarStyle: FelineEarStyle = FelineEarStyle.CLASSIC,
@@ -170,12 +168,6 @@ enum class RebornShape(val label: String, val subtitle: String) {
     DOTS("Pontos", "Nós de energia no topo de cada banda")
 }
 
-/** Spectrum Premium: how each of the two ears is drawn. */
-enum class PremiumEarStyle(val label: String, val subtitle: String) {
-    CLEAN("Limpa", "Uma lâmina lisa por orelha, sem barrinhas"),
-    BARS("Barrinhas", "Quatro fios por orelha, cada um na sua banda")
-}
-
 /** Feline Reborn · Rodada C: the extra color stop mixed over the palette. */
 enum class RebornAccent(val label: String, val subtitle: String, val color: Color) {
     MAGENTA("Magenta", "Rosa quente nos picos", Color(0xFFFF3FA4)),
@@ -245,7 +237,7 @@ enum class StudioPreset(val label: String, val subtitle: String) {
     PHONK_PULSE("Phonk Pulse", "Espectro líquido, halo de luz e impacto de edit no beat"),
     FELINE("Feline · Avee Style", "Orelhas reativas, chuva, fumaça e dois logos alternando"),
     FELINE_REBORN("Feline Reborn", "Espectro radial espelhado, orelhas, raios, ondas de choque e granulado"),
-    SPECTRUM_PREMIUM("Spectrum Premium", "Duas orelhas limpas, eco, névoa passando e impacto no kick"),
+    SPECTRUM_PREMIUM("Spectrum Premium", "Círculo limpo com o spectrum redondo por trás, névoa passando"),
     NIGHTDRIVE("Nightdrive", "Neon limpo e espacial"),
     IMPACT("Impact", "Graves fortes e movimento"),
     SILK("Silk", "Ondas suaves e elegantes"),
@@ -362,7 +354,7 @@ enum class StudioPreset(val label: String, val subtitle: String) {
             zoomStrength = .15f, chromaticStrength = .12f, trailStrength = .30f,
             vignetteStrength = .34f, particlesEnabled = true, particleCount = 42,
             felineEarStyle = FelineEarStyle.CLASSIC, rebornDropCollapse = true,
-            premiumEars = PremiumEarStyle.CLEAN, premiumMist = .45f,
+            premiumMist = .45f,
             showPerformanceHud = false, centerText = "SAULO SONGS",
             centerTextEnabled = true, logoPeriodSeconds = 4f, showTimecode = true
         )

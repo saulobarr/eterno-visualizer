@@ -4,7 +4,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 /**
- * Spectrum Premium: a new scene on the approved Feline pipeline. The Feline
+ * Spectrum Premium: a clean scene on the approved Feline pipeline. The Feline
  * templates stay exactly where they are, with their own shaders.
  */
 class SpectrumPremiumTest {
@@ -50,24 +50,19 @@ class SpectrumPremiumTest {
         assertEquals(StudioPreset.SPECTRUM_PREMIUM.apply().thickness, restored.thickness, 1e-6f)
     }
 
-    /** The two ear options are persisted with the project, not just in memory. */
-    @Test fun earStyleAndMistRoundTrip() {
-        val custom = StudioPreset.SPECTRUM_PREMIUM.apply().copy(
-            premiumEars = PremiumEarStyle.BARS, premiumMist = .25f)
+    /** The mist is part of the project, not just of the session. */
+    @Test fun mistRoundTrip() {
+        val custom = StudioPreset.SPECTRUM_PREMIUM.apply().copy(premiumMist = .25f)
         val restored = VisualizerProjectStore.deserialize(VisualizerProjectStore.serialize(custom))
-        assertEquals(PremiumEarStyle.BARS, restored.premiumEars)
         assertEquals(.25f, restored.premiumMist, 1e-6f)
-        // Defaults: a clean pair with a light mist, not a wall of bars.
-        val defaults = StudioPreset.SPECTRUM_PREMIUM.apply()
-        assertEquals(PremiumEarStyle.CLEAN, defaults.premiumEars)
-        assertTrue(defaults.premiumMist > 0f)
+        assertTrue(StudioPreset.SPECTRUM_PREMIUM.apply().premiumMist > 0f)
     }
 
     @Test fun maskDeclaresEveryUniformTheRendererSets() {
         val mask = SpectrumPremiumShader.MASK
         listOf("uBands", "uLowHist", "uHasLow", "uAspect", "uOffset", "uScale",
             "uEarLevel", "uBeat", "uKick", "uKickAge", "uIntensity", "uMediaSec",
-            "uThickness", "uDrop", "uEarStyle").forEach { name ->
+            "uThickness", "uDrop").forEach { name ->
             assertTrue("MASK:$name",
                 Regex("uniform \\w+ $name;").containsMatchIn(mask))
         }
@@ -87,24 +82,28 @@ class SpectrumPremiumTest {
     }
 
     /**
-     * The promise of this scene: two ears instead of a wall of bars, no ring or
-     * frame around the silhouette, one clean blade per ear by default, and mist
-     * clouds crossing in front.
+     * The promise of this scene, after the founder's Redmi test: one round
+     * circle like Feline's, the spectrum as a continuous ring drawn behind it,
+     * no ears, no blades and no sliced 64-bar wall.
      */
-    @Test fun sceneKeepsItsPromiseOfTwoCleanEarsAndMist() {
+    @Test fun sceneIsOneCleanCircleWithTheRingBehindIt() {
         val mask = SpectrumPremiumShader.MASK
-        // Two ears, mirrored from one blade field; no 64-slot ring of bars.
-        assertTrue(mask.contains("float blade("))
+        // One disc, nothing else owns the silhouette.
+        assertTrue(mask.contains("float body = smoothstep(R + aa, R - aa, r);"))
+        // Continuous ring: no blades, no 64-slot slicing, no bars per ear.
+        assertFalse(mask.contains("float blade("))
         assertFalse(mask.contains("bu * 64.0"))
-        assertFalse(mask.contains("capTall"))
-        assertTrue(mask.contains("uEarStyle"))
-        // The clean option draws one blade; the bars option four per ear.
-        assertTrue(mask.contains("for (int i = 0; i < 4; i++)"))
+        assertFalse(mask.contains("uEarStyle"))
+        assertFalse(mask.contains("bandSmooth(0.055"))
+        assertTrue(mask.contains("float v = bandSmooth(u);"))
+        // The ring starts at the disc edge and the disc is drawn over it.
+        assertTrue(mask.contains("smoothstep(R - 0.012 * R, R + 0.004 * R, r)"))
+        assertTrue(mask.contains("body = max(body, ring);"))
         val compose = SpectrumPremiumShader.COMPOSE
-        assertFalse(compose.contains("rim"))
+        // The circle gets one clean rim, and the ring is colored by its radius.
+        assertTrue(compose.contains("float rim = exp("))
+        assertTrue(compose.contains("float bandT = clamp((r - R)"))
         assertTrue(compose.contains("mistPuff"))
         assertTrue(compose.contains("uMist"))
-        assertTrue(compose.contains("float up = clamp((p.y - 0.55 * R)"))
-        assertFalse(mask.contains("uEarA"))
     }
 }

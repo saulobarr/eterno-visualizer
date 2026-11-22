@@ -563,16 +563,9 @@ internal fun VisualizerEditor(
                             Hint("O espectro orgânico usa as 64 bandas do Aura. " +
                                 "Os ajustes de tamanho, camadas e cor atuam sobre a cena GPU.")
                             if (settings.scene == StudioScene.SPECTRUM_PREMIUM) {
-                                StudioLabel("ORELHAS PREMIUM")
-                                Row(Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    PremiumEarStyle.values().forEach { style ->
-                                        com.eterno.visualizer.ui.components.EternoChip(
-                                            style.label, settings.premiumEars == style,
-                                            { onSettingsChange(settings.copy(premiumEars = style)) })
-                                    }
-                                }
-                                Hint(settings.premiumEars.subtitle + ".")
+                                StudioLabel("ACABAMENTO PREMIUM")
+                                Hint("Um círculo limpo, com o spectrum redondo por trás dele: " +
+                                    "sem orelhas, sem barrinhas e sem moldura.")
                                 StudioSlider("Névoa passando na frente", settings.premiumMist, 0f..1f,
                                     if (settings.premiumMist <= 0f) "Desligada"
                                     else percent(settings.premiumMist)) {

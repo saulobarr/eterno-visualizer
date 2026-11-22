@@ -1036,8 +1036,6 @@ internal class EternoGpuRenderer(
         })
         uniform1f(p, "uPeak", if (s.rebornPeakHold) 1f else 0f)
         uniform1f(p, "uDrop", dropEnv)
-        uniform1f(p, "uEarStyle",
-            if (s.premiumEars == PremiumEarStyle.BARS) 1f else 0f)
         if (s.scene != StudioScene.PHONK_PULSE && s.scene != StudioScene.SPECTRUM_PREMIUM)
             uploadEars(p, s)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)

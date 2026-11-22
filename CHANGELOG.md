@@ -2,6 +2,17 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [Spectrum Premium · um círculo limpo com o spectrum redondo por trás] — 2026-11-22
+
+- Terceira passada do Premium, depois de o fundador dizer que as orelhas ficaram piores: **as orelhas saíram**. A cena agora é **um círculo limpo** (o disco do Feline, mesma escala e mesmo lugar) com o spectrum desenhado como **um anel contínuo redondo por trás dele** — uma curva só, sem fatias de 64, sem fios e sem barrinhas soltas.
+- O anel cresce a partir da borda do disco e o disco é desenhado por cima da base dele, então as barras leem como se estivessem **atrás dos círculos**. Ombro mais alto que os polos mantém o contorno redondo; um teto suave impede que ele encoste na moldura ou nos cantos.
+- Acabamento: **aro fino e claro** no círculo (uma linha, nada de moldura), paleta correndo pelo raio do anel (base → ponta), ponta branca-quente e um brilho de seda girando devagar dentro do disco. O eco de 131 ms virou um anel interno suave e o kick continua com **uma** shockwave.
+- **Névoa passando na frente** mantida (padrão 45%), agora sobre o círculo: três nuvens pequenas por vez, posição sorteada do tempo de mídia (prévia = MP4).
+- `PremiumEarStyle` foi removido inteiro (`VisualizerSettings`, `VisualizerProjectStore`, `EternoGpuPreview`, chips do editor e testes): não existe mais opção de orelha, só o controle de névoa na aba Geometria. Projetos antigos com `premiumEars` salvo ignoram a chave.
+- Miniatura do template redesenhada (anel atrás do disco, sem orelhas) e subtítulo do preset atualizado: "Círculo limpo com o spectrum redondo por trás, névoa passando".
+- Versão 0.9.33.0 (128). Verificado: shaders **56/56** e **13/13** pares VS+FS, testes unitários e `:app:assembleDebug` verdes. **Não verificado no aparelho**: leitura do anel no Redmi, altura em música calma e o custo de GPU do COMPOSE.
+- Os dois arquivos `.viz` do Avee Player citados pelo fundador **não chegaram** no workspace (nenhum anexo na mensagem): a geometria foi feita pela descrição — círculo do Feline, barras atrás, sem barrinhas. Se ele reenviar, ajusto raio, quantidade e altura para bater com os arquivos.
+
 ## [Spectrum Premium · duas orelhas limpas, névoa passando e todos os templates editáveis] — 2026-11-22
 
 - Segunda passada do Premium depois do teste no Redmi: o anel de 64 barras saiu. A cena agora tem **duas orelhas espelhadas** saindo da cabeça, cada uma afinando até uma ponta arredondada — o contorno é definido só pelo halo, sem anel, moldura ou barrinha de enfeite.

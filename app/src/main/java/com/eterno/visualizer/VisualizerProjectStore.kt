@@ -179,7 +179,6 @@ internal object VisualizerProjectStore {
             put("profileNameImageUri", s.profileNameImageUri)
             put("backgroundImageUri", s.backgroundImageUri)
             put("backgroundMirrored", s.backgroundMirrored)
-            put("premiumEars", s.premiumEars.name)
             put("premiumMist", s.premiumMist.toDouble())
             put("felineEarStyle", s.felineEarStyle.name)
             put("rebornShape", s.rebornShape.name)
@@ -360,8 +359,6 @@ internal object VisualizerProjectStore {
                 backgroundImageUri = json.optString("backgroundImageUri", "").take(1024)
                     .takeIf { it.isEmpty() || it.startsWith("content://") } ?: "",
                 backgroundMirrored = json.optBoolean("backgroundMirrored", false),
-                premiumEars = enumOr(json.optString("premiumEars", d.premiumEars.name),
-                    PremiumEarStyle.values(), d.premiumEars),
                 premiumMist = number("premiumMist", d.premiumMist).coerceIn(0f, 1f),
                 felineEarStyle = enumOr(json.optString("felineEarStyle", FelineEarStyle.CLASSIC.name),
                     FelineEarStyle.values(), FelineEarStyle.CLASSIC),

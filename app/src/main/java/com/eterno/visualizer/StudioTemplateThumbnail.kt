@@ -121,24 +121,14 @@ internal fun StudioTemplateThumbnail(
                     tones.middle.copy(alpha=.26f),Color.Transparent),
                     center=center,radius=r*2.6f)
                 drawCircle(glow,r*2.6f,center)
-                for(side in intArrayOf(1,-1)) {
-                    val baseX=center.x+side*r*.40f
-                    val topY=center.y-r*2.05f
-                    val tipX=baseX+side*r*.26f
-                    val halfW=r*.13f
-                    val ear=Path().apply {
-                        moveTo(baseX-halfW,center.y-r*.28f)
-                        cubicTo(baseX-halfW*.78f,center.y-r*1.25f,
-                            tipX-halfW*.30f,topY+r*.28f,tipX,topY)
-                        cubicTo(tipX+halfW*.30f,topY+r*.28f,
-                            baseX+halfW*.78f,center.y-r*1.25f,baseX+halfW,center.y-r*.28f)
-                        close()
-                    }
-                    drawPath(ear,tones.middle.copy(alpha=.92f))
-                    drawPath(ear,Color.White.copy(alpha=.55f),
-                        style=Stroke(width=.8.dp.toPx()))
-                }
+                // The spectrum ring sits behind the circle: round, no slivers.
+                drawCircle(tones.middle.copy(alpha=.45f),r*1.34f,center,
+                    style=Stroke(width=r*.34f))
+                drawCircle(tones.top.copy(alpha=.30f),r*1.52f,center,
+                    style=Stroke(width=r*.10f))
                 drawCircle(Color.Black,r,center)
+                drawCircle(Color.White.copy(alpha=.70f),r,center,
+                    style=Stroke(width=1.dp.toPx()))
                 // Small clouds crossing in front of the silhouette.
                 drawLine(Color.White.copy(alpha=.10f),
                     Offset(center.x-r*2.1f,center.y-r*.15f),

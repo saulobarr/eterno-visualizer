@@ -400,3 +400,17 @@ Pendências de teste no Redmi (nada disso foi visto em aparelho):
 - [ ] Macro no Simples movendo os quatro impactos juntos; valores iguais no modo Avançado.
 - [ ] Teclado abrindo sobre o painel e sobre "Início (s)"/"Fim (s)" sem esconder campos.
 - [ ] Medidor de custo: FX (Reborn) em Econômico contra Equilibrado/Máximo, com distorção + glitch + brasas ligados.
+
+### Vigésima rodada (22/11, Mapa da música)
+
+Ideia 729 do catálogo ("estrutura musical automática") — o app passa a saber em que parte da música está.
+
+Feito:
+- [x] `SongStructure.kt` (Kotlin puro): compassos pela grade detectada (4 tempos), energia + densidade de kicks por compasso, suavização, cortes nos percentis 25/85 da própria faixa. Kinds: Intro, Base, Build, Drop, Quebra, Final. Seção com menos de 2 compassos é absorvida; vizinhas iguais são fundidas; música com menos de 4 s vira uma seção só.
+- [x] `SongMapCard` na aba Áudio, acima dos kicks: faixas coloridas por parte, curva de energia e cursor; toque pula para o ponto, encaixado na batida. Read-only de propósito (não muda a análise, então prévia = MP4).
+- [x] `SongStructureTest` (10 casos); versão 0.9.29.0 (124); item 729 marcado no documento-mestre.
+
+Em aberto:
+- [ ] Ver no Redmi: cores/legenda legíveis, toque precisando pular para o começo da seção, e se o mapa de phonk/funk/trap reais bate com o ouvido. Se errar muito, o ajuste é nos percentis (`.25`/`.85`) ou no `EDGE_FRACTION`, não na ideia.
+
+Próximo passo natural (não feito): usar o mapa para escrever automação — o macro "Intensidade dos impactos" seguindo a seção (build subindo, drop no talo, quebra baixando) num botão só.

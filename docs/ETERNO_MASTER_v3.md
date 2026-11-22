@@ -347,7 +347,7 @@ Alinhamento automático e transcrição local da letra (502–506), IA de direç
 726. Editor manual de kicks e impactos com toque.
 727. Snare, clap e hi-hat como eventos próprios.
 728. Downbeat e compasso (onde cai o "1").
-729. Estrutura musical automática (intro, verso, refrão, drop, outro).
+729. Estrutura musical automática (intro, verso, refrão, drop, outro). — feito como **Mapa da música** (`SongStructure`, 0.9.29.0): Intro, Base, Build, Drop, Quebra e Final por compasso, na aba Áudio, com toque para pular.
 730. Detecção de drop com antecipação de 1 a 2 compassos para efeitos de preparação.
 731. Calibração da latência do fone Bluetooth na prévia (o MP4 não muda).
 732. Separação leve de graves e voz (opcional, local) para reações mais limpas.

@@ -2,6 +2,15 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [Mapa da música · intro, base, build, drop, quebra e final na linha do tempo] — 2026-11-22
+
+- Ideia 729 do catálogo ("estrutura musical automática"), feita com o que a análise já entrega: nada de novo passe de áudio, nenhum custo no renderer.
+- `SongStructure` (Kotlin puro): agrupa os quadros da análise em **compassos** (4 tempos da grade detectada; sem grade, divide a música em 32 partes), tira a energia e a densidade de kicks por compasso, suaviza para um compasso isolado não virar seção e compara com os percentis 25 e 85 da própria música. Barulhento = **Drop**; calmo = **Intro**, **Quebra** ou **Final** conforme a posição; o meio que sobe com drop por perto = **Build**; o resto = **Base**.
+- Seções com menos de 2 compassos são absorvidas pela vizinha e vizinhas iguais são fundidas — o mapa tem no máximo uma seção por mudança real.
+- Músicas com menos de 4 s (ou clipes curtos) não são fatiadas em 32 barras falsas: viram uma seção só.
+- UI: cartão **Mapa da música** na aba Áudio, acima dos kicks — faixas coloridas com a curva de energia por cima e o cursor; toque em qualquer ponto pula para ali, encaixado no tempo. Só leitura: não mexe na análise, então prévia e MP4 continuam iguais.
+- Versão 0.9.29.0 (124). Verificado: 10 testes novos em `SongStructureTest`. **Não verificado no aparelho**: se as cores e o toque no mapa ficam bons no Redmi e se o mapa de músicas reais (phonk, funk, trap) bate com o que se ouve.
+
 ## [0.9.28.0 · os três blocos de 22/11 num app só] — 2026-11-22
 
 - Reúne o que ficou em branches separadas, na ordem em que foi escrito: layout do editor por projeto (0.9.26.0), macro "Intensidade dos impactos" no Simples e painéis com `imePadding()` (0.9.27.0) e, do lado do Reborn, o passe FX em meia resolução no Econômico mais a sexta linha "FX (Reborn)" no medidor de custo (0.9.27.0).

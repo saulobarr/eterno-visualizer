@@ -169,7 +169,9 @@ internal fun EternoExportScreen(
         audio = audio, audioKbps = audioKbps, rateMode = rateMode, gopSeconds = gopSeconds,
         encoderName = encoderName)
 
-    Column(Modifier.fillMaxSize().background(ExportBg)) {
+    // E2: the keyboard shortens the screen instead of covering "Início (s)", "Fim (s)"
+    // and the file name (the app targets 35, so the window itself is not resized).
+    Column(Modifier.fillMaxSize().background(ExportBg).imePadding()) {
         // ---- Header ----
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically) {

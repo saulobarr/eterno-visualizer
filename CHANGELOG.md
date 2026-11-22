@@ -2,6 +2,13 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [E2 · macro "Intensidade dos impactos" no Simples · painel com o teclado aberto] — 2026-11-22
+
+- Pendência do doc do cofundador: o modo Simples não tinha um controle único para "quanto o kick bate". Agora tem **Intensidade dos impactos** em Personalizar → Ritmo: move tranco, zoom, RGB split e motion blur juntos.
+- `ImpactMacro` (Kotlin puro): grava o valor nos quatro controles de verdade — não é multiplicador escondido, então o modo Avançado mostra exatamente o que o renderer usa. Um valor comum aparece como está; valores diferentes mostram a média e o texto avisa que arrastar ali iguala os quatro.
+- Ficam de fora do macro, de propósito: **Flash no beat** (tem limite de conforto e aviso de fotossensibilidade) e **Quadro de impacto** (escala própria 0–100%). Desligar/solo de cada efeito também fica intacto.
+- Pendência do mesmo doc: **campos escondidos pelo teclado** em aparelhos com alvo 35 (a janela não é mais redimensionada pelo sistema) — `imePadding()` no painel do editor, que também hospeda o painel Personalizar, e na tela de exportação. O conteúdo encurta em vez de ficar atrás do teclado.
+- Versão 0.9.27.0 (122). Verificado: testes unitários novos (`ImpactMacroTest`, 7 casos) e compilação. **Não verificado no aparelho**: o macro movendo os quatro efeitos no Redmi e o teclado no painel/tela de exportação.
 ## [E2 · o editor reabre o projeto na aba, no modo e na altura em que você deixou] — 2026-11-22
 
 - Pendência do doc do cofundador ("Lembrar a aba, o modo e a altura por projeto ao reabrir"): antes, a aba voltava sempre para "Criar" e o modo/altura seguiam uma preferência única do aparelho, então trocar de projeto no meio do trabalho perdia o lugar em que você estava.

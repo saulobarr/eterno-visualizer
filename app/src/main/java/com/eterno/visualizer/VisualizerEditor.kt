@@ -473,6 +473,9 @@ internal fun VisualizerEditor(
                         Modifier.height(EditorPanelHeight.COMPACT_DP.dp)
                         else Modifier.weight(panelHeight.panelWeight))
                     .background(Panel)
+                    // E2: with the keyboard open the panel shrinks instead of hiding the
+                    // numeric/HEX field behind it (the app targets 35, so the window is not resized).
+                    .imePadding()
                     .verticalScroll(inspectorScroll)
                     .padding(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 14.dp)
             ) {

@@ -273,7 +273,7 @@ internal fun VisualizerEditor(
     if (fullscreen) {
         Box(Modifier.fillMaxSize().background(Ink)) {
             StudioPreview(modifier = Modifier.fillMaxSize(), levelsFlow = levelsFlow, settings = trialSettings ?: settings,
-                beatSync = beatSync, suspendPreview = exportStatus.running, loopMs = trialLoop, safeZone = safeZone, positionMs = positionMs)
+                beatSync = beatSync, suspendPreview = exportStatus.running, loopMs = trialLoop, safeZone = safeZone)
             Row(
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -401,8 +401,7 @@ internal fun VisualizerEditor(
                     StudioPreview(
                         modifier = Modifier.fillMaxSize(), levelsFlow = levelsFlow,
                         settings = trialSettings ?: settings, beatSync = beatSync,
-                        suspendPreview = exportStatus.running, loopMs = trialLoop, safeZone = safeZone,
-                        positionMs = positionMs
+                        suspendPreview = exportStatus.running, loopMs = trialLoop, safeZone = safeZone
                     )
                     // In Tools focus, no metadata or buttons cover the tiny 9:16 preview.
                     // Fullscreen stays available in the editor's permanent toolbar.
@@ -1909,13 +1908,9 @@ private fun StudioPreview(
     suspendPreview: Boolean = false,
     loopMs: LongRange? = null,
     safeZone: SafeZones.Platform = SafeZones.Platform.NONE,
-    positionMs: Long = 0L,
 ) {
     Box(modifier) {
         StudioPreviewContent(Modifier.fillMaxSize(), levelsFlow, settings, beatSync, suspendPreview, loopMs)
-        SpectrumParticleOverlay(
-            SpectrumParticleEffect.byId(settings.particleEffect) ?: SpectrumParticleEffect.NONE,
-            positionMs, beatSync, Modifier.matchParentSize())
         SafeZoneOverlay(safeZone, Modifier.matchParentSize())
     }
 }

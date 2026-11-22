@@ -302,7 +302,10 @@ internal class EternoGpuRenderer(
     private var lastTargetProfile = ""
     private var mediaTimeMs = 0L
 
+    private val spectrumParticles = SpectrumParticlePass()
+
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+        spectrumParticles.resetContext()
         GLES30.glDisable(GLES30.GL_DEPTH_TEST)
         GLES30.glDisable(GLES30.GL_CULL_FACE)
         sceneProgram = link(FULLSCREEN_VS, BACKGROUND_FS)
@@ -658,6 +661,8 @@ internal class EternoGpuRenderer(
             uniform1f(compositeProgram, "uAspectRatio", width.toFloat() / height.coerceAtLeast(1))
             GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         }
+            spectrumParticles.draw(SpectrumParticleEffect.byId(s.particleEffect) ?: SpectrumParticleEffect.NONE,
+                mediaTimeMs, beatSync.impactAt(beatFrame.mediaTimeUs), width, height)
         updateStats(started, System.nanoTime(), bloomB != null)
         // Phase 3: real project thumbnails (live preview only, never the export host).
         if (thumbnailsEnabled) ProjectThumbnails.captureIfRequested(width, height)

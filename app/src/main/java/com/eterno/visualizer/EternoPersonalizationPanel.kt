@@ -289,6 +289,21 @@ internal fun EternoPersonalizationPanel(
                             onSettingsChange(settings.copy(bassStrength=it))
                         }
                     }
+                    // E2 (doc do cofundador): macro do modo Simples que move os impactos juntos.
+                    if(!advanced){
+                        CompactLevel("Intensidade dos impactos",
+                            ImpactMacro.level(settings.effectStack), 0f..EffectStack.MAX_LEVEL,
+                            default = 1f) {
+                            onSettingsChange(settings.copy(
+                                effectStack = ImpactMacro.apply(settings.effectStack, it)))
+                        }
+                        Text("Move tranco, zoom, RGB split e motion blur juntos — um valor só para os " +
+                            "quatro. Flash e quadro de impacto continuam com a força própria; a pilha " +
+                            "completa (liga/desliga, solo e cada intensidade) fica no modo Avançado." +
+                            if (!ImpactMacro.isUniform(settings.effectStack))
+                                " Agora os quatro estão diferentes: arrastar aqui iguala os quatro." else "",
+                            color = PanelSecondary, fontSize = 11.sp)
+                    }
                     if(advanced){
                         CompactLevel("Força do kick detectado",settings.beatSyncImpact,0f..1.6f, default = DefaultSettings.beatSyncImpact) {
                             onSettingsChange(settings.copy(beatSyncImpact=it))

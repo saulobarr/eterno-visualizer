@@ -476,9 +476,9 @@ Resumo dos 5 documentos de produto que o ChatGPT escreveu entre 15 e 19/11/2026.
 - controles inúteis no Feline escondidos.
 
 **Falta:**
-- [ ] Macro "Intensidade dos impactos" no Simples, que move vários parâmetros com ligação explicada.
+- [x] Macro "Intensidade dos impactos" no Simples, que move vários parâmetros com ligação explicada (`ImpactMacro`, 0.9.27.0).
 - [ ] Lembrar a aba, o modo e a altura por projeto ao reabrir.
-- [ ] Revisar o painel com o IME aberto (campos HEX ou numéricos não podem ficar escondidos).
+- [x] Revisar o painel com o IME aberto (campos HEX ou numéricos não podem ficar escondidos) — `imePadding()` no painel do editor, no painel Personalizar e na tela de exportação (0.9.27.0).
 
 ### E3. "O Futuro do Eterno Studio — Visão e Roadmap" (15/11)
 

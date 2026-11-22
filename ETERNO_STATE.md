@@ -332,3 +332,17 @@ Em aberto:
 
 Relatório completo: documento "Eterno Studio — mapa, auditoria e plano das Fases 0 e 1".
 - [ ] 0.9.25.0 — B2.1 editor de kicks na aba Áudio (ver, criar, mover, apagar; salvo no projeto e usado no MP4) + E2 fila de exportação e prévia rápida de 5 s no app.
+
+### Décima oitava rodada (22/11, E2: macro dos impactos no Simples + painel com teclado)
+
+Fechamento das duas últimas pendências do doc E2 do cofundador.
+
+Feito:
+- [x] `ImpactMacro.kt` (Kotlin puro): nível = valor comum dos quatro efeitos (ou a média quando diferem); `apply` grava o valor em tranco, zoom, RGB split e motion blur. Escreve nos controles reais, não é multiplicador escondido — Avançado mostra o que o renderer usa. Ignora Flash (limite de conforto/fotossensibilidade), Quadro de impacto (escala própria 0–100%) e Faíscas; preserva desligar/solo.
+- [x] UI: Personalizar → Ritmo → grupo "Reação à música", **"Intensidade dos impactos"** só no modo Simples, com ↺ em 100% e texto que avisa quando os quatro estão diferentes ("arrastar aqui iguala os quatro").
+- [x] Teclado: `imePadding()` no painel do editor (que hospeda o Personalizar) e na tela de exportação. Com alvo 35 a janela não é mais redimensionada pelo sistema, então os campos numérico/HEX podiam ficar atrás do teclado.
+- [x] Testes novos em `ImpactMacroTest` (7 casos); versão 0.9.27.0 (122); CHANGELOG e item do documento-mestre marcados.
+
+Em aberto:
+- [ ] Ver no Redmi: macro no Simples movendo os quatro juntos e o Avançado mostrando os mesmos valores; teclado abrindo sobre o painel e sobre "Início (s)"/"Fim (s)" da exportação.
+- [ ] Nota de versões: esta branch sai da `main` em 0.9.27.0 (122) e a branch `feat/editor-layout-memory` está em 0.9.26.0 (121); ao mesclar as duas, vale o maior `versionCode`.

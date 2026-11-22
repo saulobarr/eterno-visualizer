@@ -159,6 +159,8 @@ enum class LyricMove(val label: String) {
     RAIN("Chuva de letras"), UNFOLD("Desdobrar"), SLAM("Slam"), FLICKER("Piscar suave"),
     SPLIT("Separar"), TILT("Inclinar"), ORBIT("Órbita"), STAMP("Carimbo"), SWEEP("Varredura"),
     ZIGZAG("Zigue-zague"), PENDULUM("Pêndulo"), GROW("Crescer de baixo"), CASCADE("Cascata"),
+    HOLOGRAM("Holograma"), SHATTER("Estilhaçar"), COLOR_WAVE("Onda de cor"),
+    NEON_ON("Neon ligando"), SIDE_SPRING("Mola lateral"),
 }
 
 /** Families of moves (GPT blueprint: group variations instead of a long flat list). */
@@ -177,6 +179,10 @@ enum class LyricMoveFamily(val label: String) {
             LyricMove.GLITCH, LyricMove.SCRAMBLE, LyricMove.FLICKER -> GLITCH
             LyricMove.BOUNCE_IN, LyricMove.ELASTIC_IN, LyricMove.WAVE, LyricMove.SWING, LyricMove.PENDULUM,
             LyricMove.RAIN, LyricMove.SCATTER -> FUN
+            LyricMove.HOLOGRAM -> GLITCH
+            LyricMove.SHATTER -> AGGRESSIVE
+            LyricMove.COLOR_WAVE, LyricMove.NEON_ON -> FUN
+            LyricMove.SIDE_SPRING -> SMOOTH
         }
     }
 }
@@ -290,6 +296,11 @@ enum class BgParticleType(val label: String, val defaultColor: Int) {
     BOKEH("Bokeh", 0xFFAC94FF.toInt()),
     FIREFLIES("Vagalumes", 0xFFE8FF8A.toInt()),
     EMBERS("Brasas", 0xFFFF9A3D.toInt()),
+    SCANLINES("Linhas de TV", 0xFF9FE8FF.toInt()),
+    GRID("Grade em perspectiva", 0xFFFF4FD8.toInt()),
+    RAYS("Raios de luz", 0xFFFFE9A8.toInt()),
+    FOG("Névoa", 0xFFB8C4D9.toInt()),
+    LIGHTNING("Relâmpago", 0xFFCFE7FF.toInt()),
 }
 
 data class BgParticles(
@@ -326,6 +337,8 @@ data class BgParticles(
 }
 
 /** A logo / watermark image over the video. */
+enum class LogoAnim(val label: String) { NONE("Parada"), FLOAT("Flutuar"), GLITCH("Glitch") }
+
 data class LyricLogo(
     val uri: String = "",
     val x: Float = .5f,
@@ -336,6 +349,7 @@ data class LyricLogo(
     val rotation: Float = 0f,
     /** Drawn over the lyrics (otherwise behind them). */
     val front: Boolean = false,
+    val anim: LogoAnim = LogoAnim.NONE,
 ) {
     val enabled: Boolean get() = uri.isNotBlank()
     fun sanitized() = copy(x = x.coerceIn(0f, 1f), y = y.coerceIn(0f, 1f), size = size.coerceIn(.04f, 1f),
@@ -343,7 +357,7 @@ data class LyricLogo(
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("uri", uri); put("x", x.toDouble()); put("y", y.toDouble()); put("size", size.toDouble())
-        put("op", opacity.toDouble()); put("rot", rotation.toDouble()); put("front", front)
+        put("op", opacity.toDouble()); put("rot", rotation.toDouble()); put("front", front); put("anim", anim.name)
     }
 
     companion object {
@@ -351,7 +365,8 @@ data class LyricLogo(
             if (j == null) return LyricLogo()
             fun f(k: String, v: Double) = j.optDouble(k, v).toFloat()
             return LyricLogo(j.optString("uri", ""), f("x", .5), f("y", .1), f("size", .22), f("op", 1.0), f("rot", 0.0),
-                j.optBoolean("front", false)).sanitized()
+                j.optBoolean("front", false),
+                LogoAnim.values().firstOrNull { it.name == j.optString("anim") } ?: LogoAnim.NONE).sanitized()
         }
     }
 }

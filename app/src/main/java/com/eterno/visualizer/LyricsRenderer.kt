@@ -79,9 +79,9 @@ internal class LyricsRenderer(private val context: Context?) {
         drawBackground(track.background, timeMs, width, height, bgEnv * bgBeat.pulse)
         drawParticles(track.background, timeMs, width, height, bgClock, bgEnv)
         val logo = track.background.logo
-        if (logo.enabled && !logo.front) drawLogo(logo, width, height, 1f + .12f * bgEnv * bgBeat.logoPulse)
+        if (logo.enabled && !logo.front) drawLogo(logo, width, height, 1f + .12f * bgEnv * bgBeat.logoPulse, timeMs)
         drawLyrics(track, timeMs, width, height, clock)
-        if (logo.enabled && logo.front) drawLogo(logo, width, height, 1f + .12f * bgEnv * bgBeat.logoPulse)
+        if (logo.enabled && logo.front) drawLogo(logo, width, height, 1f + .12f * bgEnv * bgBeat.logoPulse, timeMs)
     }
 
     private fun drawLyrics(track: LyricsTrack, timeMs: Long, width: Int, height: Int, clock: LyricBeatClock) {
@@ -198,7 +198,12 @@ internal class LyricsRenderer(private val context: Context?) {
 
     /* ----------------------------------------------------------------- logo */
 
-    private fun drawLogo(logo: LyricLogo, width: Int, height: Int, pulse: Float) {
+    private fun logoHash(n: Int): Float {
+        val s = kotlin.math.sin(n * 12.9898f) * 43758.5453f
+        return s - kotlin.math.floor(s)
+    }
+
+    private fun drawLogo(logo: LyricLogo, width: Int, height: Int, pulse: Float, timeMs: Long) {
         if (logoProgram <= 0) return
         if (logo.uri != logoUri) {
             if (logoTex != 0) GLES30.glDeleteTextures(1, intArrayOf(logoTex), 0)
@@ -211,11 +216,23 @@ internal class LyricsRenderer(private val context: Context?) {
         fun u(n: String) = GLES30.glGetUniformLocation(p, n)
         val w = logo.size * width * pulse
         val h = w / logoAspect.coerceAtLeast(.05f)
-        GLES30.glUniform2f(u("uCenter"), logo.x * width, logo.y * height)
+        val tSec = timeMs / 1000f
+        var cx = logo.x * width
+        var cy = logo.y * height
+        var opacity = logo.opacity
+        when (logo.anim) {
+            LogoAnim.NONE -> {}
+            LogoAnim.FLOAT -> cy += kotlin.math.sin(tSec * 1.6f) * height * .012f
+            LogoAnim.GLITCH -> {
+                val step = kotlin.math.floor(tSec * 12f).toInt()
+                if (logoHash(step) < .3f) { cx += (logoHash(step + 7) - .5f) * width * .06f; opacity *= .6f }
+            }
+        }
+        GLES30.glUniform2f(u("uCenter"), cx, cy)
         GLES30.glUniform2f(u("uHalf"), w / 2f, h / 2f)
         GLES30.glUniform1f(u("uRot"), Math.toRadians(logo.rotation.toDouble()).toFloat())
         GLES30.glUniform2f(u("uFrame"), width.toFloat(), height.toFloat())
-        GLES30.glUniform1f(u("uOpacity"), logo.opacity)
+        GLES30.glUniform1f(u("uOpacity"), opacity)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, logoTex)
         GLES30.glUniform1i(u("uTex"), 0)
@@ -696,6 +713,43 @@ float layerValue(vec2 p, float L, float scale) {
         float blink = pow(0.5 + 0.5 * sin(t * 2.0 * (0.5 + r.x) + r.y * 9.0), 3.0);
         float rad = 0.05 * sz;
         return (exp(-d * d / (rad * rad)) + 0.35 * exp(-d * d / (rad * rad * 9.0))) * blink;
+    } else if (uType == 7) {
+        // Scanlines: thin bright rows rolling slowly, like a CRT.
+        float rows = mix(60.0, 160.0, uDensity) / scale;
+        float band = step(0.5, fract(p.y * rows + t * 0.8));
+        return (0.15 + 0.85 * band) * 0.22 * sz * (0.7 + 0.3 * sin(uClock * 3.0 + L));
+    } else if (uType == 8) {
+        // Perspective grid: a floor of lines rolling towards the viewer.
+        if (p.y > 0.0) return 0.0;
+        float z = 0.25 / (-p.y + 0.02);
+        float x = p.x * z;
+        float dx = min(fract(x), 1.0 - fract(x));
+        float zz = z - t * 0.6;
+        float dz = min(fract(zz), 1.0 - fract(zz));
+        float lines = max(1.0 - smoothstep(0.0, 0.04 * sz, dx), 1.0 - smoothstep(0.0, 0.035 * sz, dz));
+        return lines * smoothstep(0.0, 0.5, -p.y) * 0.6 * (0.5 + 0.5 * scale);
+    } else if (uType == 9) {
+        // Light rays: soft beams fanning out from the centre, slowly turning.
+        float ang = atan(p.y, p.x);
+        float n = mix(6.0, 18.0, uDensity);
+        float beam = pow(0.5 + 0.5 * sin(ang * n + t * 0.4 + L), 6.0);
+        return beam * exp(-length(p) * 1.8) * 0.5 * sz;
+    } else if (uType == 10) {
+        // Fog: slow soft noise drifting sideways.
+        vec2 q = p * mix(1.5, 3.5, uDensity) / scale + vec2(t * 0.05, t * 0.02);
+        vec2 i0 = floor(q);
+        vec2 f0 = fract(q);
+        vec2 u2 = f0 * f0 * (3.0 - 2.0 * f0);
+        float v = mix(mix(h1(i0), h1(i0 + vec2(1.0, 0.0)), u2.x), mix(h1(i0 + vec2(0.0, 1.0)), h1(i0 + vec2(1.0, 1.0)), u2.x), u2.y);
+        return smoothstep(0.45, 0.85, v) * 0.35 * sz * (0.6 + 0.4 * scale);
+    } else if (uType == 11) {
+        // Lightning: a jagged bolt that flashes a few times a second, on the beat.
+        float slot = floor(uClock * 2.0);
+        float burst = step(fract(uClock * 2.0), 0.12);
+        float jag = (h1(vec2(floor(p.x * 14.0), slot)) - 0.5) * 0.25 + (h1(vec2(floor(p.x * 40.0), slot + 3.0)) - 0.5) * 0.05;
+        float yb = jag * 0.5 + sin(p.x * 3.0 + slot) * 0.1;
+        float bolt = smoothstep(0.01 * sz, 0.0, abs(p.y - yb));
+        return bolt * burst * (1.2 + uFlash);
     } else {
         // Embers: sparks rising and flickering, fading towards the top.
         vec2 q = rot(uAngle) * p - vec2(sin(t * 0.8 + L) * 0.03, t * 0.22);

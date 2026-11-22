@@ -64,7 +64,9 @@ internal class AveeGlesImagePass(private val context: Context) {
         timeSeconds: Float, durationSeconds: Float,
         kick: Float, spectrum: FloatArray,
         debugMode: AveeVizDebugMode = AveeVizDebugMode.NORMAL,
-        neutralMaskCompositions: Set<Int> = emptySet()
+        neutralMaskCompositions: Set<Int> = emptySet(),
+        /** Avee measures (shake, beat scale, TrackPosition...); null = static transform. */
+        meter: AveeMeter? = null
     ): Boolean {
         if(!node.visible || node.type!="Image") return false
         if(AveeVizDebugRules.skipImage(node,debugMode)) return false
@@ -129,8 +131,11 @@ internal class AveeGlesImagePass(private val context: Context) {
         }
         if(program==0) program=buildProgram()
         if(program<=0) return false
-        val p=AveeVizAnimation.position(node,timeSeconds,durationSeconds)
-        val s=pair(node.propertyValue("scale"),1f,1f)
+        val xf=meter?.let { AveeVizMeasure.transform(node,it,width,height) }
+        val p=if(xf!=null) floatArrayOf(xf.x,xf.y)
+            else AveeVizAnimation.position(node,timeSeconds,durationSeconds)
+        val s=if(xf!=null) floatArrayOf(xf.scaleX,xf.scaleY)
+            else pair(node.propertyValue("scale"),1f,1f)
         val hsva=if(AveeVizDebugRules.neutralTint(debugMode))
             floatArrayOf(0f,0f,1f,1f)
         else AveeVizColorAnimation.blend(
@@ -158,7 +163,7 @@ internal class AveeGlesImagePass(private val context: Context) {
         u1("uFlip",if(src.startsWith("local:"))1 else 0)
         u2("uPosition",p[0],p[1]);u2("uScale",sx,sy)
         u2("uDimensions",width.toFloat(),height.toFloat())
-        uf("uRotation",(node.propertyValue("rotation")?.toFloatOrNull() ?: 0f) *
+        uf("uRotation",(xf?.rotationDeg ?: node.propertyValue("rotation")?.toFloatOrNull() ?: 0f) *
             .01745329251994f)
         GLES30.glUniform4f(GLES30.glGetUniformLocation(program,"uHSVA"),
             hsva[0],hsva[1],hsva[2],hsva[3])

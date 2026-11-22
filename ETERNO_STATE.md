@@ -407,3 +407,18 @@ Pendências de teste no Redmi (nada disso foi visto em aparelho):
 - Testes: 491 (ExternalVizIntakeTest com 6, inclusive os dois `.viz` reais do repositório). Falta: teste no Redmi abrindo um `.viz` pelo gerenciador de arquivos e pelo WhatsApp/Telegram.
 - Redmi 22/11 (1º APK do bloco): Spectrum e Lyrics fechavam com `VerifyError` em `VisualizerEditor` (ART: "register v5 has type Composer but expected Integer" em 0x1D3). Causa medida no dex: os dois parâmetros novos levaram o método a 262 registradores e o D8 alocou mal acima de 256. Corrigido entregando o `.viz` pelo `ExternalVizInbox` (sem parâmetro novo): 250 registradores. A `main` está em 254 — **qualquer código novo dentro de `VisualizerEditor` pode cruzar o limite de novo**; dividir o editor em composables menores.
 - Novo: `CrashLog` mostra o último crash na abertura seguinte, com "Copiar".
+
+## `.viz` que se move (22/11, mesmo PR do "Abrir com")
+Relato do Redmi: tema importado, música tocando, prévia quase preta e parada.
+Causa medida num harness de render (Robolectric + GLES real do Mesa, `exem.viz`, 540×960; o harness fica fora do repositório):
+- os modificadores do Avee (`MeasurePos`/`measureScale`/`measureRot`) não existiam no app — o logo tem escala `0 + TrackPosition×7` e o tranco/zoom/giro da cena final está no próprio MotionBlur (C1: `BeatCamShakeMore 15`, `scale + Beat×3.6`);
+- valores `mvarf` (`"Beat 0.4 1.0"`) eram lidos como o primeiro número fixo → MotionBlur de C3 com 0,4 constante virava faixas horizontais;
+- efeitos ignoravam a própria posição/escala/rotação;
+- Edge devolvia preto opaco onde não há borda (cobria o logo em C6);
+- partículas ~3× menores que no Avee (sem `endSizeRandom`, escala diferente) → as camadas `InvertedTransparency` de C6 apagavam o logo.
+Correção, com fórmulas lidas do AVRX 1.1.6 descompilado (autorizado pelo fundador; `VisualizerDesign` measure handler, `MeasuredVar`, `MVariableFloat`, `Element.measureDrawRect`, `MotionBlurEffectElement`, `RgbSplitEffectElement`, `EdgeEffectElement`, `PixelEffectElement`, `BasicParticleFactory`, `AreaRect`, shaders `buffer_motion_blur`/`buffer_rgb_split`):
+- `AveeVizMeasure.kt`: todos os modos (Beat, TotalTime*, TrackPosition, TrackSetPosition, shakes) e `mvarf`; transformação do elemento como no Avee.
+- Efeitos: retângulo transformado, MotionBlur com kernel de 9 amostras e delta do retângulo entre t e t−1/30 s (sem histórico), RGB split com cores do Avee, Edge e Pixel portados.
+- Partículas: modelo do Avee (um aleatório por partícula para tamanho/velocidade/cor, 4 paradas de tamanho/alpha, área = retângulo do elemento, direção do `vectorAngle`).
+Aproximações (marcadas no código): tremores com ruído determinístico calibrado pelas tabelas `HandheldMotion` (amplitude/cruzamentos medidos, sem copiar os dados); `AVEE_RMS_GAIN = 0.5` e `NOMINAL_RMS = 0.2` **não calibrados** (escala absoluta das barras do Avee não medida); `TotalTimeAndBeat`/`BeatTriggerAnim`/`PeakBarIndex` aproximados.
+Testes: 504 (AveeVizMeasureTest com 11). Falta: Redmi com música real e comparação lado a lado com o Avee para calibrar o RMS.

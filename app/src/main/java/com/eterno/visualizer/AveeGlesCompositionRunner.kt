@@ -114,6 +114,8 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
         GLES30.glGetIntegerv(GLES30.GL_VIEWPORT,savedVp,0)
         live.clear()
         val providerFrames=mutableMapOf<Int,FloatArray>()
+        val meter=AveeMeter(timeSeconds,durationSeconds,
+            audioRouter?.frameRms(spectrum) ?: AveeVizMeasure.rmsFromBands(spectrum,0f,.2f))
         val uses=mutableMapOf<Int,Int>()
         for(pass in pipeline.ordered) {
             for(ref in pass.dependencies.map { it.targetComposition }.distinct())
@@ -150,7 +152,7 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
                     val drawn=when(node.type) {
                         "Image" -> assets.draw(node,sourcePath,allowedSource,w,h,
                             timeSeconds,durationSeconds,kick,spectrum,debugMode,
-                            neutralMasks)
+                            neutralMasks,meter)
                         "Bars" -> {
                             val providerIndex=node.propertyValue("audioProviderIndex")
                                 ?.toIntOrNull() ?: 0
@@ -163,14 +165,14 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
                                 audioRouter?.providers?.getOrNull(providerIndex)
                                     ?.sampleOutCount ?: 64)
                         }
-                        "Particles" -> particles.draw(node,w,h,timeSeconds,kick)
+                        "Particles" -> particles.draw(node,w,h,timeSeconds,kick,meter)
                         "Text" -> textPass.draw(node,w,h,timeSeconds,durationSeconds)
                         "MirrorEffect","BlurEffect","RgbSplitEffect",
                         "MotionBlurEffect","EdgeEffect","FOV",
-                        "ColorCorrection","LiquifyEffect" ->
+                        "ColorCorrection","LiquifyEffect","PixelEffect" ->
                             effects.draw(node,allowedSource,
                                 w,h,timeSeconds,kick,
-                                AveeVizDebugRules.bypassFx(debugMode))
+                                AveeVizDebugRules.bypassFx(debugMode),meter)
                         // Providers are analysis nodes, not expected to draw.
                         "AudioProvider" -> null
                         else -> false // Source node is preserved, not silently dropped.

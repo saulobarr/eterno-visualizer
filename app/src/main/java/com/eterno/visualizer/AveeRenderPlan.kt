@@ -121,7 +121,7 @@ internal object AveeRenderCoverage {
             AveePassCoverage.BARS_CIRCLE else AveePassCoverage.UNSUPPORTED
         "AudioProvider" -> AveePassCoverage.NEEDS_AUDIO_PROVIDER
         "BlurEffect", "MotionBlurEffect", "RgbSplitEffect", "EdgeEffect",
-        "MirrorEffect", "LiquifyEffect", "ColorCorrection", "FOV" ->
+        "MirrorEffect", "LiquifyEffect", "ColorCorrection", "FOV", "PixelEffect" ->
             AveePassCoverage.NEEDS_COMPOSITION_FX
         else -> AveePassCoverage.UNSUPPORTED
     }

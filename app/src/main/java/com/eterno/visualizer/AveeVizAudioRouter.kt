@@ -23,7 +23,10 @@ internal class AveeVizAudioRouter(graph:AveeCompositionGraph) {
         val smooth:Float,
         val multiplier:Float,
         val frequencyShift:Float,
-        val repeats:Int
+        val repeats:Int,
+        /** Spectrum2 beat range (fraction of the bars) that Avee turns into the frame RMS. */
+        val beatFirst:Float=0f,
+        val beatLast:Float=.2f
     )
     val providers:List<Provider> = graph.compositions.firstOrNull()?.elements
         .orEmpty().filter { it.type=="AudioProvider" }.map { node ->
@@ -37,9 +40,33 @@ internal class AveeVizAudioRouter(graph:AveeCompositionGraph) {
                 f("smooth",1f).coerceIn(0f,10f),
                 f("outputMultiplier",1f).coerceIn(0f,20f),
                 f("freqShift",0f).coerceIn(-1f,1f),
-                int("repeatSamples",1).coerceIn(1,32)
+                int("repeatSamples",1).coerceIn(1,32),
+                f("beatRangeBarFirst",0f).coerceIn(0f,1f),
+                f("beatRangeBarLast",.2f).coerceIn(0f,1f)
             )
         }
+
+    /**
+     * Avee's Meter keeps the RMS of the last AudioProvider processed in the
+     * frame (AudioDataProviderElement.onEarlyUpdate runs in element order).
+     */
+    fun frameRms(input:FloatArray):Float {
+        val index=providers.lastIndex
+        val level=if(index<0) AveeVizMeasure.rmsFromBands(input,0f,.2f)
+            else providers[index].let { p ->
+                AveeVizMeasure.rmsFromBands(resolve(index,input),p.beatFirst,p.beatLast) }
+        return (level*AVEE_RMS_GAIN).coerceIn(0f,1f)
+    }
+
+    companion object {
+        /**
+         * UNCALIBRATED. Our bands are dB-normalized per track; Avee's RangeBox works on
+         * linear FFT bar magnitudes whose absolute scale was not measured. 0.5 puts loud
+         * music at ~0.2-0.35, the range Avee's Beat formulas are tuned for. Calibrate by
+         * comparing the same song side by side with Avee.
+         */
+        const val AVEE_RMS_GAIN=.5f
+    }
 
     fun resolve(index:Int,input:FloatArray):FloatArray {
         if(input.isEmpty())return FloatArray(64)

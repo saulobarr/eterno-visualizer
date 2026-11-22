@@ -60,9 +60,8 @@ class SpectrumPremiumTest {
 
     @Test fun maskDeclaresEveryUniformTheRendererSets() {
         val mask = SpectrumPremiumShader.MASK
-        listOf("uBands", "uLowHist", "uHasLow", "uAspect", "uOffset", "uScale",
-            "uEarLevel", "uBeat", "uKick", "uKickAge", "uIntensity", "uMediaSec",
-            "uThickness", "uDrop").forEach { name ->
+        listOf("uBands", "uAspect", "uOffset", "uScale", "uEarLevel", "uBeat", "uKick",
+            "uKickAge", "uIntensity", "uMediaSec", "uThickness", "uDrop").forEach { name ->
             assertTrue("MASK:$name",
                 Regex("uniform \\w+ $name;").containsMatchIn(mask))
         }
@@ -82,54 +81,56 @@ class SpectrumPremiumTest {
     }
 
     /**
-     * The promise of this scene, after the founder's Redmi test: one round
-     * circle like Feline's, the spectrum as a continuous ring drawn behind it,
-     * no ears, no blades and no sliced 64-bar wall.
+     * The founder's note on the Redmi: the hairline ring read as a second circle
+     * around the head, so the scene is one head and exactly two ears — no ring,
+     * no chunky bars, no blades.
      */
-    @Test fun sceneIsOneCleanCircleWithTheRingBehindIt() {
+    @Test fun sceneIsOneHeadWithExactlyTwoEars() {
         val mask = SpectrumPremiumShader.MASK
         // One disc, nothing else owns the silhouette.
         assertTrue(mask.contains("float body = smoothstep(R + aa, R - aa, r);"))
-        // Fine lines, not chunky bars: no blades, no 64-slot slicing, no ears.
+        // One shape function, called twice from the mirrored x: two ears.
+        assertTrue(mask.contains("float earShape(vec2 q"))
+        assertEquals(2, mask.split("earShape(").size - 1)
+        assertEquals(1, mask.split("earShape(vec2(ax, p.y)").size - 1)
+        assertEquals(1, mask.split("body = max(body, ear);").size - 1)
+        // No ring, no sliced bars, no old blade helper.
+        assertFalse(mask.contains("const float N = 160.0;"))
         assertFalse(mask.contains("float blade("))
-        assertFalse(mask.contains("bu * 64.0"))
         assertFalse(mask.contains("uEarStyle"))
-        assertFalse(mask.contains("bandSmooth(0.055"))
-        assertTrue(mask.contains("const float N = 160.0;"))
-        assertTrue(mask.contains("float line = 1.0 - smoothstep(lineW"))
-        assertTrue(mask.contains("bandSmooth(cu)"))
-        // The lines start at the disc edge and the disc is drawn over them.
-        assertTrue(mask.contains("smoothstep(R - 0.010 * R, R + 0.004 * R, r)"))
-        assertTrue(mask.contains("body = max(body, lineBody);"))
+        assertFalse(mask.contains("uLowHist"))
+        // The ears lean outward as they rise, and the tip never leaves the frame.
+        assertTrue(mask.contains("float xc = baseX + lean * (0.25 * s + 0.75 * s * s);"))
+        assertTrue(mask.contains("float room = max(0.955 - uOffset.y - baseY, 0.0);"))
         val compose = SpectrumPremiumShader.COMPOSE
-        // The circle gets one clean rim, and the ring is colored by its radius.
+        // The circle gets one clean rim and the mist keeps crossing in front.
         assertTrue(compose.contains("float rim = exp("))
-        assertTrue(compose.contains("float bandT = clamp((r - R)"))
         assertTrue(compose.contains("mistPuff"))
         assertTrue(compose.contains("uMist"))
     }
 
     /**
-     * Founder's note after the Redmi test: on a strong kick the ring stayed
-     * low and polite. The hit now drives every line at once, the reach opens
-     * up to the top, and any sound at all keeps a tremble going.
+     * Founder's note on the Redmi: the scene was still too weak. The ears now
+     * obey the hit — a strong kick or beat lifts them to the top of the frame —
+     * and a quiet passage leaves no ear at all, not a polite nub.
      */
-    @Test fun barsPunchWithTheHitAndNeverFreeze() {
+    @Test fun earsRiseOnTheHitAndVanishInSilence() {
         val mask = SpectrumPremiumShader.MASK
-        // The kick and the beat slam the whole ring outward.
-        assertTrue(mask.contains("0.62 * clamp(uKick"))
-        assertTrue(mask.contains("0.58 * clamp(uBeat"))
-        // Reach is no longer a quarter of the circle on a strong hit.
-        assertTrue(mask.contains("1.25 * lvl * h * shoulder"))
-        assertTrue(mask.contains("0.70 * lvl * punch * shoulder"))
-        // Each line trembles on its own clock, and a nearly silent passage still
-        // moves a little instead of freezing.
-        assertTrue(mask.contains("float tremble = sin("))
-        assertTrue(mask.contains("float shake = (0.018 + 0.090 * punch)"))
-        assertTrue(mask.contains("smoothstep(0.006, 0.090, hv)"))
-        // The .viz floor: silence reads almost empty, never a full ring.
-        assertTrue(mask.contains("float reach = 0.020 +"))
-        // Brightness follows height, so a loud line burns instead of staying gray.
-        assertTrue(mask.contains("float grade = clamp(0.55 + 0.75 * h"))
+        // The kick and the beat are the lift; the intensity only helps.
+        assertTrue(mask.contains("1.00 * clamp(uKick"))
+        assertTrue(mask.contains("1.10 * clamp(uBeat"))
+        assertTrue(mask.contains("0.30 * clamp(uIntensity"))
+        assertTrue(mask.contains("float drive = clamp(0.45 * spectrum + 1.05 * hit"))
+        // Under 0.10 the ears are gone: silence reads as silence.
+        assertTrue(mask.contains("float f = pow(clamp((drive - 0.10) / 0.90"))
+        assertTrue(mask.contains("float len = min(1.70 * R * lvl * f"))
+        // Width follows the length, so a loud ear is a solid ear, never a blade.
+        assertTrue(mask.contains("float wid = clamp(len * (0.46 + 0.20"))
+        // Brightness follows the hit and climbs to the tip; the root stays dark.
+        assertTrue(mask.contains("float grade = clamp(0.40 + 1.10 * f"))
+        assertTrue(mask.contains("float outside = smoothstep(0.86 * R, 1.02 * R, r);"))
+        assertTrue(mask.contains("light = max(light, ear * outside *"))
+        // Two tips, two warm points.
+        assertTrue(mask.contains("vec2 tip = vec2(baseX + lean, baseY + len);"))
     }
 }

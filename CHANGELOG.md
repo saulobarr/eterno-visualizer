@@ -2,6 +2,15 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [Spectrum Premium · duas orelhas que sobem no beat e somem no silêncio] — 2026-11-22
+
+- Depois do teste no Redmi: "continua fazendo círculo em vez da orelha, parece outro círculo duplicado do círculo preto do meio". O anel de 160 linhas e o eco interno **saíram da cena**. Ficaram **um disco e exatamente duas orelhas**, espelhadas no eixo x.
+- Formato de orelha, não de lâmina: `earShape()` desenha um cone de **base larga e ponta fina** (`wid·pow(1−s, 0.55)`), saindo da parte de cima do disco (`baseY = 0.55·R`, `baseX = 0.54·R`) e **inclinando para fora** conforme sobe (`xc = baseX + lean·(0.25·s + 0.75·s²)`). A largura acompanha a altura (`wid = 0.46·len + 0.20·len·espessura`, teto 0,50·R), então orelha baixa é um cotoco e orelha alta continua sendo orelha — nunca fio.
+- Intensidade: `hit = 1.00·kick + 1.10·beat + 0.30·intensidade` e `drive = 0.45·spectrum + 1.05·hit`; `f = pow((drive − 0.10)/0.90, 0.80)`. A altura é `len = 1.70·R·nível·f` com teto de quadro: **kick/beat forte leva as duas orelhas ao topo**, áudio fraco deixa `f` perto de zero e a orelha se esconde dentro do disco (abaixo de 0,10 de drive **não existe orelha**).
+- Brilho pela altura (`grade = 0.40 + 1.10·f`, subindo da raiz à ponta) e duas pontas quentes (`heat`) nos tips; a raiz fica escura (`outside = smoothstep(0.86·R, 1.02·R, r)`) para nenhuma faixa de luz cruzar o disco. Um leve balanço (`sway`) e uma respiração (`breathe`) em `uMediaSec` mantêm o par vivo sem ruído.
+- COMPOSE mais forte, como ele pediu: halo `1.20 + 0.95·beat + 1.55·glowHit`, aro `0.62 + 0.42·beat + 0.30·glowHit`, luz das orelhas `1.30 + 0.95·beat + 1.10·glowHit` e paleta do raio da orelha recalibrada para `1.5·R`.
+- Versão 0.9.36.0 (131). Verificado: shaders, testes unitários e `:app:assembleDebug`. **Não verificado no aparelho**: o quanto a orelha sobe no Redmi e se o par lê como orelha no tamanho da tela.
+
 ## [Spectrum Premium · as linhas batem no kick e tremem sempre] — 2026-11-22
 
 - Depois do teste no Redmi: "os bars ainda não têm intensidade, nos beats ou kicks fortes continuam muito baixo". O alcance do anel era **0,62 × o nível** e não subia no kick; agora o kick e o beat empurram **todas as linhas ao mesmo tempo** (`punch = 0.62·kick + 0.58·beat + 0.18·intensidade`) e essa batida entra no alcance como mais **0,70 × nível**, somada à altura do próprio spectrum (agora **1,25 × nível**, antes 0,62). No kick forte o anel vai até o teto do quadro em vez de ficar baixo e educado.

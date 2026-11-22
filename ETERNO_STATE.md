@@ -508,3 +508,20 @@ Feito:
 Em aberto:
 - [ ] Ver no Redmi: se o kick realmente leva o anel ao topo e se o tremor lê como movimento (não como ruído).
 - [ ] Ajuste fino se precisar: `1.25` (altura do spectrum), `0.70` (empurrão do kick), `0.018 + 0.090` (tremor) e `0.020` (base).
+
+### Vigésima sétima rodada (22/11, Premium com duas orelhas de verdade)
+
+O fundador rejeitou o anel de linhas: "continua fazendo círculo em vez da orelha, parece outro círculo duplicado do círculo preto do meio". Regra dele: **somente DUAS orelhas**, que sobem no beat forte e somem no fraco/nulo, e mais intensidade.
+
+Feito:
+- [x] Anel de 160 linhas e eco interno de 131 ms **removidos** do `MASK`. Sobrou o disco + `earShape()`.
+- [x] `earShape()`: cone com base larga e ponta fina (`pow(1−s, 0.55)`), base em `0.55·R`/`0.54·R` (em cima do disco) e eixo curvando para fora (`xc = baseX + lean·(0.25·s + 0.75·s²)`). Largura proporcional à altura (`0.46·len + 0.20·len·espessura`, teto `0.50·R`): nunca vira fio.
+- [x] Intensidade: `hit = 1.00·kick + 1.10·beat + 0.30·intensidade`, `drive = 0.45·spectrum + 1.05·hit`, `f = pow((drive − 0.10)/0.90, 0.80)`, `len = 1.70·R·nível·f` com teto de quadro. Kick/beat forte → topo do quadro; sem áudio → `f` = 0 e a orelha fica dentro do disco, invisível.
+- [x] Brilho pela altura (`grade = 0.40 + 1.10·f`, mais forte na ponta), raiz escura (`outside = smoothstep(0.86·R, 1.02·R, r)`), duas pontas quentes; `sway`/`breathe` leves em tempo de mídia.
+- [x] COMPOSE mais intenso: halo `1.20 + 0.95·beat + 1.55·glowHit`, aro `0.62 + 0.42·beat + 0.30·glowHit`, luz das orelhas `1.30 + 0.95·beat + 1.10·glowHit`, paleta do raio em `1.5·R`.
+- [x] Silhueta conferida fora do app (réplica em numpy do mask, f = 0 → 1,1): disco + duas orelhas com entalhe central, pontas finas, sumindo em f = 0.
+- [x] `SpectrumPremiumTest`: `sceneIsOneHeadWithExactlyTwoEars` (conta 3 ocorrências de `earShape(`, proíbe `N = 160`, `blade`, `uLowHist`) e `earsRiseOnTheHitAndVanishInSilence`. Versão 0.9.36.0 (131).
+
+Em aberto:
+- [ ] Ver no Redmi: se o par lê como orelha no tamanho da tela e se o kick leva as duas ao topo.
+- [ ] Ajuste fino: `1.70` (altura máxima), `0.50·R` (largura), `1.00/1.10` (peso do kick/beat), `0.10` (porta do silêncio).

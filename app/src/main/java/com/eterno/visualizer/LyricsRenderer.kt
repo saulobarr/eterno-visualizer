@@ -199,8 +199,10 @@ internal class LyricsRenderer(private val context: Context?) {
     /* ----------------------------------------------------------------- logo */
 
     private fun logoHash(n: Int): Float {
-        val s = kotlin.math.sin(n * 12.9898f) * 43758.5453f
-        return s - kotlin.math.floor(s)
+        var h = n * 374761393 + 668265263
+        h = (h xor (h ushr 13)) * 1274126177
+        h = h xor (h ushr 16)
+        return (h and 0xFFFF) / 65535f
     }
 
     private fun drawLogo(logo: LyricLogo, width: Int, height: Int, pulse: Float, timeMs: Long) {
@@ -730,7 +732,7 @@ float layerValue(vec2 p, float L, float scale) {
         return lines * smoothstep(0.0, 0.5, -p.y) * 0.6 * (0.5 + 0.5 * scale);
     } else if (uType == 9) {
         // Light rays: soft beams fanning out from the centre, slowly turning.
-        float ang = atan(p.y, p.x);
+        float ang = atan(p.y, p.x + 1e-5);
         float n = mix(6.0, 18.0, uDensity);
         float beam = pow(0.5 + 0.5 * sin(ang * n + t * 0.4 + L), 6.0);
         return beam * exp(-length(p) * 1.8) * 0.5 * sz;
@@ -743,12 +745,12 @@ float layerValue(vec2 p, float L, float scale) {
         float v = mix(mix(h1(i0), h1(i0 + vec2(1.0, 0.0)), u2.x), mix(h1(i0 + vec2(0.0, 1.0)), h1(i0 + vec2(1.0, 1.0)), u2.x), u2.y);
         return smoothstep(0.45, 0.85, v) * 0.35 * sz * (0.6 + 0.4 * scale);
     } else if (uType == 11) {
-        // Lightning: a jagged bolt that flashes a few times a second, on the beat.
+        // Lightning: a jagged bolt that flashes a few times a second.
         float slot = floor(uClock * 2.0);
         float burst = step(fract(uClock * 2.0), 0.12);
         float jag = (h1(vec2(floor(p.x * 14.0), slot)) - 0.5) * 0.25 + (h1(vec2(floor(p.x * 40.0), slot + 3.0)) - 0.5) * 0.05;
         float yb = jag * 0.5 + sin(p.x * 3.0 + slot) * 0.1;
-        float bolt = smoothstep(0.01 * sz, 0.0, abs(p.y - yb));
+        float bolt = 1.0 - smoothstep(0.0, 0.01 * sz, abs(p.y - yb));
         return bolt * burst * (1.2 + uFlash);
     } else {
         // Embers: sparks rising and flickering, fading towards the top.

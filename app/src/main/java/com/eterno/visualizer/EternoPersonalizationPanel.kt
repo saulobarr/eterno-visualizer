@@ -317,11 +317,6 @@ internal fun EternoPersonalizationPanel(
                         }
                     }
                 }
-                PersonalizationGroup("03", "Efeitos avançados", "Partículas sincronizadas com o beat, por cima do spectrum", true) {
-                    SpectrumParticlePanel(SpectrumParticleEffect.byId(settings.particleEffect) ?: SpectrumParticleEffect.NONE) { effect ->
-                        onSettingsChange(settings.copy(particleEffect = effect.id))
-                    }
-                }
                 PersonalizationGroup("01","Câmera e atmosfera",
                     "Câmera, partículas, chuva, fumaça e luz",true){
                     CompactToggle("Partículas",settings.particlesEnabled) {

@@ -2822,8 +2822,8 @@ void main() {
     }
     vec3 scene = texture(uScene,lensUv).rgb;
     if (uChromatic > 0.001) {
-        scene.r = texture(uScene,clamp(uv + offset, vec2(0.001), vec2(0.999))).r;
-        scene.b = texture(uScene,clamp(uv - offset, vec2(0.001), vec2(0.999))).b;
+        scene.r = texture(uScene,clamp(lensUv + offset, vec2(0.001), vec2(0.999))).r;
+        scene.b = texture(uScene,clamp(lensUv - offset, vec2(0.001), vec2(0.999))).b;
     }
     vec3 bloom = texture(uBloom,lensUv).rgb;
     vec3 color = scene + bloom * uBloomStrength;
@@ -2832,7 +2832,9 @@ void main() {
         color = mix(color, floor(color * levels) / levels, uPosterize);
     }
     if (uGrain > 0.001) {
-        float n = fract(sin(dot(vUv * 512.0, vec2(12.9898, 78.233)) + uSeed * 1.37) * 43758.5453);
+        vec3 gp = fract(vec3(gl_FragCoord.xyx) * 0.1031);
+        gp += dot(gp, gp.yzx + 33.33);
+        float n = fract((gp.x + gp.y) * gp.z + fract(uSeed * 0.1031));
         color += (n - 0.5) * uGrain * 0.16;
     }
     float vignette = 1.0 - uVignette * 0.72 * smoothstep(0.16, 0.70, length(centered));

@@ -3,6 +3,8 @@ package com.eterno.visualizer
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +15,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -73,6 +77,9 @@ internal fun KeyframeLanes(
         val keys = settings.automation[selected.id].orEmpty()
         val prev = Automation.previousKeyTimeOf(keys, timeMs)
         val next = Automation.nextKeyTimeOf(keys, timeMs)
+        SegmentEasingEditor(keys, timeMs) { changed ->
+            onSettingsChange(settings.copy(automation = settings.automation + (selected.id to changed)))
+        }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             NavButton("◀ anterior", enabled = prev != null) { prev?.let(onSeekTo) }
@@ -102,8 +109,8 @@ private fun KeyLane(
     var dragFrom by remember(id) { mutableStateOf<Long?>(null) }
     fun msAt(x: Float): Long = if (widthPx <= 0f) 0L else (x / widthPx * songMs).toLong().coerceIn(0L, songMs)
     fun xOf(ms: Long): Float = if (songMs <= 0L) 0f else ms.toFloat() / songMs * widthPx
-    val nearPx = 18f
-    Canvas(modifier.height(36.dp)
+    val nearPx = 26f
+    Canvas(modifier.height(44.dp)
         .background(EternoColors.Track, RoundedCornerShape(6.dp))
         .onSizeChanged { widthPx = it.width.toFloat() }
         .semantics { contentDescription = "Faixa de keyframes de $id" }
@@ -134,7 +141,7 @@ private fun KeyLane(
         val playX = xOf(timeMs.coerceIn(0L, songMs))
         drawLine(EternoColors.Accent, Offset(playX, 0f), Offset(playX, h), 2.dp.toPx())
         val color = if (selected) EternoColors.Accent else EternoColors.Muted
-        val r = 6.dp.toPx()
+        val r = 9.dp.toPx()
         keys.forEach { key ->
             val cx = xOf(key.timeMs)
             val cy = h / 2f
@@ -153,5 +160,43 @@ private fun NavButton(label: String, enabled: Boolean, onClick: () -> Unit) {
         modifier = Modifier.clickable(enabled = enabled, onClick = onClick)) {
         Text(label, color = if (enabled) EternoColors.Text else EternoColors.Muted, fontSize = 11.sp,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
+    }
+}
+
+/**
+ * Easing and curve for the segment the playhead is in (from its start key to the next key).
+ * Works anywhere between two keys, not only on a key.
+ */
+@Composable
+internal fun SegmentEasingEditor(keys: List<ParamKey>, timeMs: Long, onKeys: (List<ParamKey>) -> Unit) {
+    val segment = Automation.segmentAt(keys, timeMs)
+    if (segment == null) {
+        Text("Coloque o cursor entre dois keyframes para escolher o efeito desse trecho.",
+            color = EternoColors.Muted, fontSize = 11.sp)
+        return
+    }
+    val (from, to) = segment
+    Text("Trecho ${"%.1f".format(java.util.Locale.US, from.timeMs / 1000.0)} s → " +
+        "${"%.1f".format(java.util.Locale.US, to.timeMs / 1000.0)} s",
+        color = EternoColors.Muted, fontSize = 11.sp)
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        KeyEase.values().forEach { e ->
+            val on = from.ease == e
+            Surface(shape = RoundedCornerShape(8.dp),
+                color = if (on) EternoColors.Selected else EternoColors.Track,
+                modifier = Modifier.clickable {
+                    onKeys(Automation.setKey(keys, from.timeMs, from.value, e))
+                }) {
+                Text(e.label, color = if (on) EternoColors.Accent else EternoColors.Text, fontSize = 11.sp,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
+            }
+        }
+    }
+    if (from.ease == KeyEase.CUSTOM) {
+        val curve = from.bezier ?: CurvePresets.entryExit
+        fun setCurve(c: Bezier) = onKeys(Automation.setKey(keys, from.timeMs, from.value, KeyEase.CUSTOM, c))
+        CurvePresetRow(curve) { setCurve(it) }
+        BezierEditor(curve, onChange = { setCurve(it) })
     }
 }

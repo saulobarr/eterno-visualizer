@@ -2,6 +2,14 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [E2 · o editor reabre o projeto na aba, no modo e na altura em que você deixou] — 2026-11-22
+
+- Pendência do doc do cofundador ("Lembrar a aba, o modo e a altura por projeto ao reabrir"): antes, a aba voltava sempre para "Criar" e o modo/altura seguiam uma preferência única do aparelho, então trocar de projeto no meio do trabalho perdia o lugar em que você estava.
+- `EditorLayoutMemory` (Kotlin puro, `org.json`): um mapa `id do projeto → {aba, modo, altura}` na preferência `eterno_creative_editor_ui_v1`, lida uma vez ao abrir o editor e regravada quando qualquer um dos três muda. Teto de 80 entradas (a biblioteca guarda 60 projetos); valores fora da faixa são presos, altura desconhecida cai em "Médio" e JSON corrompido é ignorado e regravado.
+- Projeto que nunca foi aberto nesta versão não tem entrada: continua abrindo com a preferência do aparelho, exatamente como antes. Sem projeto da biblioteca (`projectId` nulo), nada é escrito.
+- É preferência de interface, não dado do projeto: não entra no MP4, no histórico de desfazer, no `.viz` nem no snapshot salvo.
+- Versão 0.9.26.0 (121). Verificado: testes unitários novos (`EditorLayoutMemoryTest`, 7 casos) e compilação. **Não verificado no aparelho**: alternar projetos no Redmi e ver o editor voltar no mesmo lugar.
+
 ## [B2.1 editor de kicks · E2 Exportação 2.0] — 2026-11-21
 
 - **Editor de kicks** (aba Áudio): faixa com zoom de 2/4/8 s em volta do cursor, energia, grade de batidas e os kicks (ciano = detectado, âmbar = seu, anel vermelho = apagado). Tocar seleciona, arrastar move, dois toques criam, "+ No cursor", Apagar, Desfazer e "Voltar aos kicks detectados"; "Encaixar no tempo" prende em semicolcheias da grade.

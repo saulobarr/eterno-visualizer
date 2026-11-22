@@ -332,3 +332,18 @@ Em aberto:
 
 Relatório completo: documento "Eterno Studio — mapa, auditoria e plano das Fases 0 e 1".
 - [ ] 0.9.25.0 — B2.1 editor de kicks na aba Áudio (ver, criar, mover, apagar; salvo no projeto e usado no MP4) + E2 fila de exportação e prévia rápida de 5 s no app.
+
+### Décima sétima rodada (22/11, E2: layout do editor por projeto)
+
+Pendência do doc do cofundador (E2): "Lembrar a aba, o modo e a altura por projeto ao reabrir". Antes a aba voltava sempre para "Criar"; modo e altura eram uma preferência única do aparelho.
+
+Feito:
+- [x] `EditorLayoutMemory.kt` (Kotlin puro): mapa `id do projeto → {aba, modo, altura}` guardado na preferência `eterno_creative_editor_ui_v1` (chave `layouts`). Lido uma vez ao abrir o editor, regravado por um `LaunchedEffect` quando aba, modo ou altura mudam.
+- [x] Limites: teto de 80 entradas, aba presa em 0..7, altura desconhecida cai em "Médio", JSON corrompido é ignorado e regravado, `projectId` nulo/vazio nunca escreve.
+- [x] Projeto sem entrada continua abrindo com a preferência do aparelho — caminho antigo intacto. É preferência de interface: não entra no MP4, no histórico, no `.viz` nem no snapshot.
+- [x] `VisualizerEditor` recebe `projectId` (`MainActivity` passa `activeProjectId`).
+- [x] Testes novos em `EditorLayoutMemoryTest` (7 casos); versão 0.9.26.0 (121); docs em `CHANGELOG.md`.
+
+Em aberto:
+- [ ] Ver no Redmi: abrir dois projetos diferentes e conferir que cada um volta na sua aba/modo/altura; projeto novo abre como antes.
+- [ ] Se o fundador preferir modo/altura globais (um só ajuste para o app inteiro), reverter só essas duas linhas e manter a aba por projeto.

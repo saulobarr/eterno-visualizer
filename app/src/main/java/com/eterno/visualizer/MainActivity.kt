@@ -564,6 +564,7 @@ fun EternoApp() {
                 exportedUri = lastExportUri,
                 onBatchExport = { songs, folder, options -> exportBatch(songs, folder, options) },
                 musicUri = selectedMusicUri,
+                projectId = activeProjectId,
                 onExport = { options ->
                     if (selectedMusicUri == null) {
                         exportStatus = EternoExportStatus(message = "Selecione uma música antes de exportar")

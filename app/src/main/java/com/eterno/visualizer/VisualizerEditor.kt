@@ -273,7 +273,7 @@ internal fun VisualizerEditor(
     if (fullscreen) {
         Box(Modifier.fillMaxSize().background(Ink)) {
             StudioPreview(modifier = Modifier.fillMaxSize(), levelsFlow = levelsFlow, settings = trialSettings ?: settings,
-                beatSync = beatSync, suspendPreview = exportStatus.running, loopMs = trialLoop, safeZone = safeZone)
+                beatSync = beatSync, suspendPreview = exportStatus.running, loopMs = trialLoop, safeZone = safeZone, positionMs = positionMs)
             Row(
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -401,7 +401,8 @@ internal fun VisualizerEditor(
                     StudioPreview(
                         modifier = Modifier.fillMaxSize(), levelsFlow = levelsFlow,
                         settings = trialSettings ?: settings, beatSync = beatSync,
-                        suspendPreview = exportStatus.running, loopMs = trialLoop, safeZone = safeZone
+                        suspendPreview = exportStatus.running, loopMs = trialLoop, safeZone = safeZone,
+                        positionMs = positionMs
                     )
                     // In Tools focus, no metadata or buttons cover the tiny 9:16 preview.
                     // Fullscreen stays available in the editor's permanent toolbar.
@@ -578,39 +579,6 @@ internal fun VisualizerEditor(
                                     else percent(settings.rebornDolly)) {
                                     onSettingsChange(settings.copy(rebornDolly = it))
                                 }
-                                StudioLabel("EFEITOS REBORN")
-                                StudioSlider("Distorção vítrea", settings.rebornDistortion, 0f..1f,
-                                    if (settings.rebornDistortion <= 0f) "Desligada"
-                                    else percent(settings.rebornDistortion)) {
-                                    onSettingsChange(settings.copy(rebornDistortion = it))
-                                }
-                                StudioSlider("Glitch", settings.rebornGlitch, 0f..1f,
-                                    if (settings.rebornGlitch <= 0f) "Desligado"
-                                    else percent(settings.rebornGlitch)) {
-                                    onSettingsChange(settings.copy(rebornGlitch = it))
-                                }
-                                StudioSlider("Brasas", settings.rebornEmbers, 0f..1f,
-                                    if (settings.rebornEmbers <= 0f) "Desligadas"
-                                    else percent(settings.rebornEmbers)) {
-                                    onSettingsChange(settings.copy(rebornEmbers = it))
-                                }
-                                Hint("Cada efeito numa camada só: o espelho e o VHS mexem só no fundo " +
-                                    "(o spectrum fica limpo) e a luz passa só sobre a logo e o nome.")
-                                StudioSlider("Espelho no fundo (caleidoscópio)", settings.rebornMirror, 0f..1f,
-                                    if (settings.rebornMirror <= 0f) "Desligado"
-                                    else percent(settings.rebornMirror)) {
-                                    onSettingsChange(settings.copy(rebornMirror = it))
-                                }
-                                StudioSlider("Luz varrendo na logo e no nome", settings.rebornSweep, 0f..1f,
-                                    if (settings.rebornSweep <= 0f) "Desligada"
-                                    else percent(settings.rebornSweep)) {
-                                    onSettingsChange(settings.copy(rebornSweep = it))
-                                }
-                                StudioSlider("VHS no fundo", settings.rebornScan, 0f..1f,
-                                    if (settings.rebornScan <= 0f) "Desligadas"
-                                    else percent(settings.rebornScan)) {
-                                    onSettingsChange(settings.copy(rebornScan = it))
-                                }
                                 StudioLabel("PALETA REBORN")
                                 Hint("Contraste põe um quarto stop de cor nos picos; a deriva gira a " +
                                     "matiz devagar. Com os dois em zero, a paleta aprovada fica igual.")
@@ -779,6 +747,46 @@ internal fun VisualizerEditor(
                     }
                     2 -> {
                         StudioTitle("Efeitos", "Movimento e profundidade, sob seu controle")
+                        StudioLabel("PARTÍCULAS")
+                        val currentParticle = SpectrumParticleEffect.byId(settings.particleEffect) ?: SpectrumParticleEffect.NONE
+                        SpectrumParticlePanel(currentParticle) { effect ->
+                            onSettingsChange(settings.copy(particleEffect = effect.id))
+                        }
+                        if (settings.scene == StudioScene.FELINE_REBORN) {
+                                    StudioLabel("EFEITOS REBORN")
+                                    StudioSlider("Distorção vítrea", settings.rebornDistortion, 0f..1f,
+                                        if (settings.rebornDistortion <= 0f) "Desligada"
+                                        else percent(settings.rebornDistortion)) {
+                                        onSettingsChange(settings.copy(rebornDistortion = it))
+                                    }
+                                    StudioSlider("Glitch", settings.rebornGlitch, 0f..1f,
+                                        if (settings.rebornGlitch <= 0f) "Desligado"
+                                        else percent(settings.rebornGlitch)) {
+                                        onSettingsChange(settings.copy(rebornGlitch = it))
+                                    }
+                                    StudioSlider("Brasas", settings.rebornEmbers, 0f..1f,
+                                        if (settings.rebornEmbers <= 0f) "Desligadas"
+                                        else percent(settings.rebornEmbers)) {
+                                        onSettingsChange(settings.copy(rebornEmbers = it))
+                                    }
+                                    Hint("Cada efeito numa camada só: o espelho e o VHS mexem só no fundo " +
+                                        "(o spectrum fica limpo) e a luz passa só sobre a logo e o nome.")
+                                    StudioSlider("Espelho no fundo (caleidoscópio)", settings.rebornMirror, 0f..1f,
+                                        if (settings.rebornMirror <= 0f) "Desligado"
+                                        else percent(settings.rebornMirror)) {
+                                        onSettingsChange(settings.copy(rebornMirror = it))
+                                    }
+                                    StudioSlider("Luz varrendo na logo e no nome", settings.rebornSweep, 0f..1f,
+                                        if (settings.rebornSweep <= 0f) "Desligada"
+                                        else percent(settings.rebornSweep)) {
+                                        onSettingsChange(settings.copy(rebornSweep = it))
+                                    }
+                                    StudioSlider("VHS no fundo", settings.rebornScan, 0f..1f,
+                                        if (settings.rebornScan <= 0f) "Desligadas"
+                                        else percent(settings.rebornScan)) {
+                                        onSettingsChange(settings.copy(rebornScan = it))
+                                    }
+                        }
                         StudioLabel("CÂMERA · FELINE E PHONK PULSE")
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1277,21 +1285,13 @@ internal fun VisualizerEditor(
                         }
                     }
                     5 -> {
-                        // B2.2: Partículas & Efeitos (pixelfx)
-                        StudioTitle("Partículas & Efeitos", "Visuais dinâmicos sincronizados com o beat")
-                        val currentEffect = SpectrumParticleEffect.byId(settings.particleEffect) ?: SpectrumParticleEffect.NONE
-                        SpectrumParticlePanel(currentEffect) { effect ->
-                            onSettingsChange(settings.copy(particleEffect = effect.id))
-                        }
-                    }
-                    6 -> {
                         StudioTitle("Projeto", "Salvar, desempenho e ajustes de renderização.")
                         StudioLabel("ÁREA DE TRABALHO")
                         Hint("Cores, identidade, imagens e efeitos ficam em Personalizar. " +
                             "Os templates estão em Criar. Aqui permanecem somente as " +
                             "preferências técnicas e as opções do projeto.")
                         Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                            OutlinedButton(onClick = { selectedTab = 7 }) {
+                            OutlinedButton(onClick = { selectedTab = 6 }) {
                                 Text("Personalizar", fontSize = 12.sp)
                             }
                             OutlinedButton(onClick = { selectedTab = 0 }) {
@@ -1376,10 +1376,10 @@ internal fun VisualizerEditor(
             ) {
                 listOf(
                     Triple(0,"Criar",EternoTabIcon.CREATE),
-                    Triple(7,"Personalizar",EternoTabIcon.CUSTOMIZE),
+                    Triple(6,"Personalizar",EternoTabIcon.CUSTOMIZE),
                     Triple(1,"Áudio",EternoTabIcon.AUDIO),
-                    Triple(5,"Partículas",EternoTabIcon.PARTICLES),
-                    Triple(6,"Projeto",EternoTabIcon.PROJECT)
+                    Triple(7,"Composições",EternoTabIcon.LAYERS),
+                    Triple(5,"Projeto",EternoTabIcon.PROJECT)
                 ).forEach { (tab,name,symbol) ->
                     NavigationBarItem(
                         selected = selectedTab == tab,
@@ -1901,9 +1901,13 @@ private fun StudioPreview(
     suspendPreview: Boolean = false,
     loopMs: LongRange? = null,
     safeZone: SafeZones.Platform = SafeZones.Platform.NONE,
+    positionMs: Long = 0L,
 ) {
     Box(modifier) {
         StudioPreviewContent(Modifier.fillMaxSize(), levelsFlow, settings, beatSync, suspendPreview, loopMs)
+        SpectrumParticleOverlay(
+            SpectrumParticleEffect.byId(settings.particleEffect) ?: SpectrumParticleEffect.NONE,
+            positionMs, beatSync, Modifier.matchParentSize())
         SafeZoneOverlay(safeZone, Modifier.matchParentSize())
     }
 }

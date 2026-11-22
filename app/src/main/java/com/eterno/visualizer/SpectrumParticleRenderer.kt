@@ -1,7 +1,11 @@
 package com.eterno.visualizer
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.IntSize
+import kotlin.math.sin
+import kotlin.math.PI
 
 /**
  * B2.2 — Renders particle effects over the Spectrum preview (Canvas).
@@ -40,7 +44,7 @@ internal object SpectrumParticleRenderer {
             if (t < 0.3f) 1f + t / 0.3f * 0.3f else 1.3f - t * 0.3f
         } else {
             // Breathing: 0.9 to 1.1
-            0.95f + kotlin.math.sin(t * kotlin.math.PI.toFloat() * 2f) * 0.1f
+            0.95f + sin(t * PI.toFloat() * 2f) * 0.1f
         }
 
         val radius = baseRadius * pulseScale
@@ -54,9 +58,9 @@ internal object SpectrumParticleRenderer {
         }
 
         scope.drawCircle(
-            color = androidx.compose.ui.graphics.Color(color),
+            color = Color(color),
             radius = radius,
-            center = androidx.compose.ui.geometry.Offset(cx, cy),
+            center = Offset(cx, cy),
             alpha = alpha * (1f - t * 0.5f) // Fade out
         )
     }

@@ -315,14 +315,18 @@ data class BgParticles(
     val angle: Float = 0f,
     /** How far apart the near and far layers are (parallax). */
     val depth: Float = .6f,
+    /** Where light rays start (0..1 across the frame). */
+    val centerX: Float = .5f,
+    val centerY: Float = .5f,
 ) {
     fun sanitized() = copy(density = density.coerceIn(0f, 1f), speed = speed.coerceIn(0f, 1f), size = size.coerceIn(0f, 1f),
-        opacity = opacity.coerceIn(0f, 1f), angle = angle.coerceIn(-60f, 60f), depth = depth.coerceIn(0f, 1f))
+        opacity = opacity.coerceIn(0f, 1f), angle = angle.coerceIn(-60f, 60f), depth = depth.coerceIn(0f, 1f),
+        centerX = centerX.coerceIn(0f, 1f), centerY = centerY.coerceIn(0f, 1f))
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("type", type.name); put("on", enabled); put("den", density.toDouble()); put("spd", speed.toDouble())
         put("size", size.toDouble()); put("op", opacity.toDouble()); put("color", color); put("angle", angle.toDouble())
-        put("depth", depth.toDouble())
+        put("depth", depth.toDouble()); put("cx", centerX.toDouble()); put("cy", centerY.toDouble())
     }
 
     companion object {
@@ -331,7 +335,7 @@ data class BgParticles(
             val type = enumValues<BgParticleType>().firstOrNull { it.name == j?.optString("type") } ?: return null
             fun f(k: String, v: Double) = j!!.optDouble(k, v).toFloat()
             return BgParticles(type, j!!.optBoolean("on", true), f("den", .5), f("spd", .5), f("size", .5), f("op", .8),
-                j.optInt("color", type.defaultColor), f("angle", 0.0), f("depth", .6)).sanitized()
+                j.optInt("color", type.defaultColor), f("angle", 0.0), f("depth", .6), f("cx", .5), f("cy", .5)).sanitized()
         }
     }
 }
@@ -499,6 +503,8 @@ enum class LyricFxType(val label: String, val hint: String, val p1Label: String?
     RGB_SPLIT("RGB Split", "Separa vermelho e azul nas bordas", null, null),
     LIGHT_SWEEP("Light Sweep", "Faixa de luz que atravessa o texto", "Velocidade", "Largura"),
     LIQUID_WARP("Liquid Warp", "Ondula as letras como líquido", "Frequência", "Velocidade"),
+    LONG_SHADOW("Sombra longa", "Sombra arrastada na diagonal, com profundidade de cena", "Comprimento", null),
+    SCAN_LINES("Linhas de TV", "Faixas escuras que passam pelo texto, estilo tubo", "Densidade", null),
 }
 
 data class LyricFx(

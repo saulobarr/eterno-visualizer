@@ -116,14 +116,19 @@ internal class LyricsRenderer(private val context: Context?) {
             sweepWidth = fx(LyricFxType.LIGHT_SWEEP)?.let { .05f + it.p2 * .3f } ?: .1f,
             warp = amt(fx(LyricFxType.LIQUID_WARP)),
             warpFreq = fx(LyricFxType.LIQUID_WARP)?.let { 4f + it.p1 * 18f } ?: 8f,
-            warpPhase = fx(LyricFxType.LIQUID_WARP)?.let { timeMs / 1000f * (1f + it.p2 * 8f) } ?: 0f)
+            warpPhase = fx(LyricFxType.LIQUID_WARP)?.let { timeMs / 1000f * (1f + it.p2 * 8f) } ?: 0f,
+            shadowAmt = amt(fx(LyricFxType.LONG_SHADOW)),
+            shadowLen = fx(LyricFxType.LONG_SHADOW)?.let { 1f + it.p1 * 9f } ?: 1f,
+            scanAmt = amt(fx(LyricFxType.SCAN_LINES)),
+            scanDensity = fx(LyricFxType.SCAN_LINES)?.let { .4f + it.p1 * 1.2f } ?: .7f)
         drawText(track.style, frame, trails, look)
     }
 
     private fun f2(x: Float) = x * x
 
     private class FxLook(val split: Float, val glow: Float, val glowReach: Float, val sweep: Float,
-                         val sweepPos: Float, val sweepWidth: Float, val warp: Float, val warpFreq: Float, val warpPhase: Float)
+                         val sweepPos: Float, val sweepWidth: Float, val warp: Float, val warpFreq: Float, val warpPhase: Float,
+                         val shadowAmt: Float = 0f, val shadowLen: Float = 1f, val scanAmt: Float = 0f, val scanDensity: Float = .7f)
 
     /* ------------------------------------------------------------ background */
 
@@ -190,6 +195,8 @@ internal class LyricsRenderer(private val context: Context?) {
             GLES30.glUniform1f(u("uDepth"), l.depth)
             GLES30.glUniform1f(u("uFlash"), if (beat.enabled) beat.particleFlash * env else 0f)
             GLES30.glUniform2f(u("uRes"), width.toFloat(), height.toFloat())
+            val aspect = width.toFloat() / height.coerceAtLeast(1)
+            GLES30.glUniform2f(u("uCenter"), (l.centerX - .5f) * aspect, l.centerY - .5f)
             GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         }
         GLES30.glBindVertexArray(0)
@@ -398,6 +405,8 @@ internal class LyricsRenderer(private val context: Context?) {
         GLES30.glUniform1f(u("uWarpFreq"), look.warpFreq)
         GLES30.glUniform1f(u("uWarpPhase"), look.warpPhase)
         GLES30.glUniform1f(u("uGlowAmt"), look.glow)
+        GLES30.glUniform1f(u("uScanAmt"), look.scanAmt)
+        GLES30.glUniform1f(u("uScanDensity"), look.scanDensity)
         GLES30.glUniform1f(u("uGlowLod"), 1.5f + 2.5f * look.glowReach)
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
@@ -424,11 +433,15 @@ internal class LyricsRenderer(private val context: Context?) {
             flush(p, 1)
         }
         GLES30.glUniform1f(u("uAlphaMul"), 1f)
-        if (style.shadowOpacity > .001f) {
+        if (style.shadowOpacity > .001f || look.shadowAmt > .001f) {
+            val shadowOp = maxOf(style.shadowOpacity, look.shadowAmt * .9f)
+            val sdx = (if (style.shadowOpacity > .001f) style.shadowDx else .02f) * look.shadowLen
+            val sdy = (if (style.shadowOpacity > .001f) style.shadowDy else .02f) * look.shadowLen
+            GLES30.glUniform1f(u("uShadowOpacity"), shadowOp)
             begin(frame.glyphs.size)
             frame.glyphs.forEach { g ->
                 val cell = cells[g.ch] ?: return@forEach
-                put(g.x + style.shadowDx * g.em, g.y + style.shadowDy * g.em, half * g.em * g.sx, half * g.em * g.sy,
+                put(g.x + sdx * g.em, g.y + sdy * g.em, half * g.em * g.sx, half * g.em * g.sy,
                     g.rot, g.alpha, g.blur, 0f, 0f, 0f, g.u, g.v, cell.toFloat(), 0)
             }
             flush(p, 0)
@@ -632,6 +645,7 @@ uniform float uAngle;
 uniform float uDepth;
 uniform float uFlash;
 uniform vec2 uRes;
+uniform vec2 uCenter;
 float h1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 vec2 h2(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
 mat2 rot(float a) { float c = cos(a); float s = sin(a); return mat2(c, -s, s, c); }
@@ -732,13 +746,14 @@ float layerValue(vec2 p, float L, float scale) {
         return lines * smoothstep(0.0, 0.5, -p.y) * 0.6 * (0.5 + 0.5 * scale);
     } else if (uType == 9) {
         // Light rays: soft beams fanning out from the centre, slowly turning.
-        float ang = atan(p.y, p.x + 1e-5);
+        vec2 rp = p - uCenter;
+        float ang = atan(rp.y, rp.x + 1e-5);
         float n = mix(6.0, 18.0, uDensity);
         float beam = pow(0.5 + 0.5 * sin(ang * n + t * 0.4 + L), 6.0);
-        return beam * exp(-length(p) * 1.8) * 0.5 * sz;
+        return beam * exp(-length(rp) * 1.8) * 0.5 * sz;
     } else if (uType == 10) {
         // Fog: slow soft noise drifting sideways.
-        vec2 q = p * mix(1.5, 3.5, uDensity) / scale + vec2(t * 0.05, t * 0.02);
+        vec2 q = p * mix(1.5, 3.5, uDensity) / scale + vec2(t * 0.10, t * 0.04);
         vec2 i0 = floor(q);
         vec2 f0 = fract(q);
         vec2 u2 = f0 * f0 * (3.0 - 2.0 * f0);
@@ -863,6 +878,8 @@ uniform float uWarpFreq;
 uniform float uWarpPhase;
 uniform float uGlowAmt;
 uniform float uGlowLod;
+uniform float uScanAmt;
+uniform float uScanDensity;
 void main() {
     float alpha = vMotion.y * uAlphaMul;
     float blur = vMotion.z;
@@ -915,6 +932,10 @@ void main() {
         c += vec3(1.0) * exp(-d * d / max(uSweepWidth * uSweepWidth, 1e-4)) * uSweepAmt * fa * 0.85;
     }
     a = fa + a * (1.0 - fa);
+    if (uScanAmt > 0.001) {
+        float band = 0.5 + 0.5 * sin(vUv.y * 360.0 * uScanDensity);
+        c *= 1.0 - uScanAmt * 0.6 * (1.0 - band);
+    }
     frag = vec4(min(c, vec3(1.0)), clamp(a, 0.0, 1.0)) * alpha;
 }
 """

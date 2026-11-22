@@ -78,7 +78,10 @@ internal fun VisualizerEditor(
     onBatchExport: ((List<android.net.Uri>, android.net.Uri, EternoExportOptions) -> Unit)? = null,
     musicUri: android.net.Uri? = null,
     /** E2: tab, mode and panel height come back with this project (null = old path). */
-    projectId: String? = null
+    projectId: String? = null,
+    /** A .viz handed over by another app; imported once, then reported consumed. */
+    incomingVizUri: android.net.Uri? = null,
+    onIncomingVizConsumed: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val crimsonLogoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -137,8 +140,8 @@ internal fun VisualizerEditor(
             sceneGraphLoading = false
         }
     }
-    val vizPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) editorScope.launch {
+    fun importViz(uri: android.net.Uri) {
+        editorScope.launch {
             importMessage = "Lendo as camadas e artes do .viz..."
             val result = runCatching {
                 withContext(Dispatchers.IO) {
@@ -175,6 +178,14 @@ internal fun VisualizerEditor(
                 importMessage = "Importação não concluída: ${it.message}"
             }
         }
+    }
+    val vizPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) importViz(uri)
+    }
+    LaunchedEffect(incomingVizUri) {
+        val uri = incomingVizUri ?: return@LaunchedEffect
+        onIncomingVizConsumed()
+        importViz(uri)
     }
     var fullscreen by remember { mutableStateOf(false) }
     // L2.2 "Experimentar": temporary Lyrics settings (never saved, not in history) and the phrase loop.

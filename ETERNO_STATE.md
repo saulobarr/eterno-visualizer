@@ -400,3 +400,8 @@ Pendências de teste no Redmi (nada disso foi visto em aparelho):
 - [ ] Macro no Simples movendo os quatro impactos juntos; valores iguais no modo Avançado.
 - [ ] Teclado abrindo sobre o painel e sobre "Início (s)"/"Fim (s)" sem esconder campos.
 - [ ] Medidor de custo: FX (Reborn) em Econômico contra Equilibrado/Máximo, com distorção + glitch + brasas ligados.
+
+## Receber `.viz` de fora do app (22/11)
+- [ ] Estrutura de entrada do Avee Player (manifest do AVRX 1.1.6, autorizado pelo fundador) adaptada: o app aparece em "Abrir com" e "Compartilhar" para `.viz` (VIEW por MIME octet-stream/zip/x-viz, VIEW com nome `.viz` no caminho, SEND). `launchMode=singleTask` + `onNewIntent`.
+- Melhor que o Avee: aceita só `content://`, confere o cabeçalho ZIP antes de importar (`ExternalVizIntake`), cria um projeto novo com o nome do arquivo e importa pelo mesmo caminho do botão "Importar .viz" (`AveeFullVizArchive`). Se o limite de 60 projetos bloquear, não importa por cima do projeto aberto.
+- Testes: 491 (ExternalVizIntakeTest com 6, inclusive os dois `.viz` reais do repositório). Falta: teste no Redmi abrindo um `.viz` pelo gerenciador de arquivos e pelo WhatsApp/Telegram.

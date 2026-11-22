@@ -72,9 +72,18 @@ class MainActivity : ComponentActivity() {
                     .build()
             )
         }
+        // A process restored from the background must not import the same file twice.
+        if (savedInstanceState == null) ExternalVizIntake.fromIntent(intent)?.let(ExternalVizInbox::post)
         setContent {
             EternoTheme { EternoApp() }
         }
+    }
+
+    // singleTask: a .viz opened while the app is running arrives here.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        ExternalVizIntake.fromIntent(intent)?.let(ExternalVizInbox::post)
     }
 }
 
@@ -437,6 +446,27 @@ fun EternoApp() {
         openProject(project.id)
     }
 
+    // A .viz received from another app becomes a new project and is imported
+    // by the editor through the same path as its own "Importar .viz" button.
+    var incomingVizUri by remember { mutableStateOf<Uri?>(null) }
+    val externalViz by ExternalVizInbox.uri.collectAsState()
+    LaunchedEffect(externalViz) {
+        val uri = externalViz ?: return@LaunchedEffect
+        ExternalVizInbox.consume()
+        val (isZip, name) = withContext(Dispatchers.IO) {
+            ExternalVizIntake.isZip(context, uri) to ExternalVizIntake.displayName(context, uri)
+        }
+        if (!isZip) {
+            Toast.makeText(context, "Este arquivo não é um tema .viz válido.", Toast.LENGTH_LONG).show()
+            return@LaunchedEffect
+        }
+        val before = activeProjectId
+        createProject(ExternalVizIntake.projectNameFor(name))
+        // Never import over the open project when creation failed (60-project limit).
+        if (activeProjectId != null && activeProjectId != before && currentScreen == "editor")
+            incomingVizUri = uri
+    }
+
     // Debounced snapshots: no per-frame writes, and no changes to the audio/GPU engines.
     // Serializar o projeto e gravar no SharedPreferences é I/O de disco; roda em IO para
     // não travar a prévia a cada 900 ms de edição. Só a lista volta para o estado da UI.
@@ -565,6 +595,8 @@ fun EternoApp() {
                 onBatchExport = { songs, folder, options -> exportBatch(songs, folder, options) },
                 musicUri = selectedMusicUri,
                 projectId = activeProjectId,
+                incomingVizUri = incomingVizUri,
+                onIncomingVizConsumed = { incomingVizUri = null },
                 onExport = { options ->
                     if (selectedMusicUri == null) {
                         exportStatus = EternoExportStatus(message = "Selecione uma música antes de exportar")

@@ -2,18 +2,20 @@ package com.eterno.visualizer
 
 /**
  * Spectrum Premium — a new scene built on the Feline engine that was approved,
- * with its own mask and compose. The reference is an Avee Player spectrum:
- * one tall mirrored bar array around the disc, no ring, no frame, no drawn
- * silhouette outline — only the bars, hitting the frame on every band.
+ * with its own mask and compose. The reference is a clean Avee Player portrait:
+ * one head, two tall ears, no ring, no frame and no wall of bars.
  *
- *  1. MASK   (half res)  disc + 64 mirrored radial bars (attack read straight
- *                        from the bands, so the hit is immediate and full),
- *                        an inner echo of the same spectrum 131 ms earlier,
- *                        white-hot peak caps, kick shockwave and rays.
- *                        R = silhouette, G = bar light, B = shock, A = heat.
+ *  1. MASK   (half res)  the head disc plus two ears (one per side, mirrored).
+ *                        [PremiumEarStyle.CLEAN] one smooth blade per ear, the
+ *                        silhouette the halo outlines. [PremiumEarStyle.BARS]
+ *                        four slim blades per ear, each on its own band.
+ *                        Inside the head: an echo ring of the spectrum 131 ms
+ *                        earlier, and a soft kick shockwave.
+ *                        R = silhouette, G = light, B = shock, A = heat.
  *  2. blur   (quarter)   the shared Gaussian halo, unchanged.
- *  3. COMPOSE (full)     background, smoke, dust, silhouette, bars graded by
- *                        length and energy, shockwave, logos, grain, vignette.
+ *  3. COMPOSE (full)     background, smoke, silhouette, ear light graded by
+ *                        height, shockwave, logos, mist clouds drifting in
+ *                        front of everything, grain and vignette.
  *  4. POST   (full)      shared beat camera: zoom, radial blur, shake, RGB
  *                        split, impact frames.
  *
@@ -84,10 +86,10 @@ float atmosFog(vec2 screen, float t) {
 """
 
     /**
-     * Pass 1: the bars. Each of the 64 bins owns one slot over 180 degrees and
-     * is mirrored to the other half, so the ring stays symmetric. Height is
-     * read from the band with an expansion curve and no smoothing on the way
-     * up: the bar is already at its full height on the frame of the hit.
+     * Pass 1: the silhouette. A head disc with two ears. Each ear grows from
+     * inside the head with an immediate hit (no smoothing on the way up) and
+     * tapers to a rounded point; the boundary is anti-aliased, so the edge is
+     * defined by the halo alone — nothing is drawn around it.
      */
     const val MASK = """#version 300 es
 precision highp float;
@@ -100,14 +102,15 @@ uniform float uHasLow;
 uniform vec2 uAspect;
 uniform vec2 uOffset;
 uniform float uScale;
-uniform float uEarLevel;      // bar reach, from the editor's ring level
+uniform float uEarLevel;      // ear reach, from the editor's ring level
 uniform float uBeat;
 uniform float uKick;
 uniform float uKickAge;
 uniform float uIntensity;
 uniform float uMediaSec;
-uniform float uThickness;     // bar width
+uniform float uThickness;     // ear width
 uniform float uDrop;
+uniform float uEarStyle;      // 0 = one clean blade, 1 = slim bars
 
 """ + COMMON + """
 float bandAt(float u) {
@@ -124,25 +127,23 @@ float bandSmooth(float u) {
     }
     return s / w;
 }
-// The same spectrum 131 ms earlier: the free echo row of the history texture.
-float bandEcho(float u) {
-    return uHasLow > 0.5
-        ? texture(uLowHist, vec2(clamp(u, 0.0, 1.0), 1.5 / 4.0)).r
-        : bandAt(u);
+// Average of a band range: one ear listens to the low end, the other to the top.
+float bandAvg(float lo, float hi) {
+    float s = 0.0;
+    for (int i = 0; i < 6; i++) {
+        s += bandAt(mix(lo, hi, float(i) / 5.0));
+    }
+    return s / 6.0;
 }
-// The ceiling: bars grow straight to ~86% of their room and then round off in
-// the last stretch, so a loud band lands almost on the frame without clipping.
-float capTall(float R, float top, vec2 dir, vec2 c, float aspect) {
-    vec2 room = vec2(dir.x >= 0.0 ? aspect - c.x : aspect + c.x,
-                     dir.y >= 0.0 ? 1.0 - c.y : 1.0 + c.y);
-    vec2 ad = max(abs(dir), vec2(1e-4));
-    float edge = min(room.x / ad.x, room.y / ad.y);
-    float cap = max(edge * 0.95 - R, 0.02);
-    float ext = top - R;
-    float knee = 0.86 * cap;
-    if (ext <= knee) return R + ext;
-    float span = max(cap - knee, 0.005);
-    return R + knee + span * (1.0 - exp(-(ext - knee) / span));
+// One ear blade: rises from [by] with a gentle outward lean, tapers to a point.
+// x is mirrored by the caller (abs), so the left ear is the right one flipped.
+float blade(vec2 p, float bx, float lean, float by, float len, float w0, float aa) {
+    if (p.y < by || p.y > by + len) return 0.0;
+    float s = (p.y - by) / max(len, 1e-4);
+    float xc = bx + lean * s * s;
+    float taper = pow(max(1.0 - s, 0.0), 0.55);
+    float w = w0 * taper + 0.0035;
+    return 1.0 - smoothstep(w, w + aa, abs(p.x - xc));
 }
 void main() {
     float aspect = uAspect.x / max(uAspect.y, 1.0);
@@ -151,86 +152,98 @@ void main() {
     p -= vec2(uOffset.x * aspect, uOffset.y);
     float R = 0.25 * uScale;
     float r = length(p);
-    float phi = abs(atan(p.x, p.y));       // mirror: 0 top, PI bottom
-    float u = phi / PI;
     float aa = 1.5 / uAspect.y;
-    vec2 dir = p / max(r, 1e-4);
 
-    // Disc: the silhouette the bars grow out of. No outline is drawn anywhere.
+    // The head: a disc. No outline is ever drawn around it.
     float body = smoothstep(R + aa, R - aa, r);
     float light = 0.0;
     float heat = 0.0;
     float energy = 0.0;
 
-    // ---------- 64 mirrored radial bars ----------
-    float bu = u * 64.0;
-    float bi = floor(bu);
-    float bf = fract(bu) - 0.5;
-    float uc = clamp((bi + 0.5) / 64.0, 0.0, 1.0);
-    float bw = 0.20 + 0.22 * clamp(uThickness, 0.0, 1.0);
-    float v = bandSmooth(uc);
-    // Expansion, not compression: most bands sit high and reach the limit.
-    float h = pow(clamp((v - 0.020) / 0.980, 0.0, 1.0), 0.78);
-    float dropPull = 1.0 - 0.80 * clamp(uDrop, 0.0, 1.0);
-    // Slow travel keeps the quiet parts alive without ever lowering the hit.
-    float ripple = 0.016 * sin(phi * 3.0 - uMediaSec * 1.1);
-    float ext = (0.055 + 2.45 * uEarLevel * h + ripple) * R * dropPull;
-    float top = R + max(ext, 0.0);
-    top = capTall(R, top, dir, vec2(uOffset.x * aspect, uOffset.y), aspect);
-    // Rounded tip: the slot narrows over the last few percent of the bar.
-    float tipK = smoothstep(top, top - 0.055 * R, r);
-    float w = bw * mix(0.45, 1.0, tipK);
-    float slot = 1.0 - smoothstep(w, w + 0.14, abs(bf));
-    float cover = smoothstep(top + aa, top - aa, r) *
-                  smoothstep(R - aa, R + aa, r) * slot;
-    body = max(body, cover);
-    light = max(light, cover);
-    energy = max(energy, h * slot);
-    // White-hot crest of every bar.
-    float tipBand = exp(-pow((r - top) / (0.006 + 0.004 * uThickness), 2.0));
-    heat = max(heat, tipBand * slot);
+    // ---------- Two ears ----------
+    float ax = abs(p.x);
+    float by = 0.55 * R;                     // bases start inside the head
+    float room = 0.995 - by;                 // never crosses the top of the frame
+    float lowE = bandAvg(0.04, 0.28);        // the head listens to the bass
+    float highE = bandAvg(0.44, 0.92);       // ...and to the top end
+    float pair = pow(clamp((0.62 * lowE + 0.58 * highE - 0.015) / 0.985, 0.0, 1.0), 0.74);
+    float dropPull = 1.0 - 0.82 * clamp(uDrop, 0.0, 1.0);
+    float sway = sin(uMediaSec * 0.62) * 0.010 * R;
+    float w0 = R * (0.082 + 0.070 * clamp(uThickness, 0.0, 1.0));
+    float len = (0.46 * R + 2.15 * R * uEarLevel * pair) * dropPull;
+    float lean = R * (0.16 + 0.14 * pair) + sway;
+    len = clamp(len, 0.05 * R, room);
 
-    // ---------- Echo inside the disc (131 ms earlier) ----------
-    float ev = bandEcho(uc);
-    float eh = pow(clamp(ev - 0.030, 0.0, 1.0), 0.90);
-    float innerLen = (0.030 + 0.62 * uEarLevel * eh) * R * dropPull;
-    float innerTop = R - innerLen;
-    float echo = smoothstep(innerTop - aa, innerTop + aa, r) *
-                 smoothstep(R + aa, R - aa, r) * slot;
-    light = max(light, echo * 0.62);
-    energy = max(energy, eh * slot * 0.75);
+    if (uEarStyle > 0.5) {
+        // Slim bars: four per ear, fanned across the head, each on its band.
+        for (int i = 0; i < 4; i++) {
+            float fi = float(i);
+            float v = bandSmooth(0.055 + fi * 0.075);
+            float h = pow(clamp((v - 0.020) / 0.980, 0.0, 1.0), 0.76);
+            float bl = (0.34 * R + 2.05 * R * uEarLevel * h) * dropPull;
+            bl = clamp(bl, 0.04 * R, room);
+            float bx = (0.30 + 0.085 * fi) * R;
+            float ln = lean * (0.55 + 0.20 * fi);
+            float b = blade(vec2(ax, p.y), bx, ln, by, bl, w0 * 0.34, aa);
+            light = max(light, b);
+            energy = max(energy, h * b);
+            vec2 tip = vec2(bx + ln, by + bl);
+            float tipGlow = exp(-dot(vec2(ax, p.y) - tip, vec2(ax, p.y) - tip) /
+                                (0.00022 * R * R + 1e-6));
+            heat = max(heat, tipGlow * (0.55 + 0.45 * h));
+        }
+    } else {
+        // Clean: one smooth blade per ear, no segmentation at all.
+        float ear = blade(vec2(ax, p.y), 0.40 * R, lean, by, len, w0, aa);
+        light = max(light, ear);
+        energy = max(energy, pair * ear);
+        vec2 tip = vec2(0.40 * R + lean, by + len);
+        float tipGlow = exp(-dot(vec2(ax, p.y) - tip, vec2(ax, p.y) - tip) /
+                            (0.00022 * R * R + 1e-6));
+        heat = max(heat, tipGlow * (0.45 + 0.55 * pair));
+    }
+    // Tip glow only lives inside the blade, so it never floats in the air.
+    heat *= step(0.001, light);
+    body = max(body, light);
 
-    // ---------- Peak caps: the loudest of now and 131 ms ago ----------
-    float peakRaw = max(v, ev);
-    float peakH = pow(clamp((peakRaw - 0.020) / 0.980, 0.0, 1.0), 0.78);
-    float pTop = R + (0.055 + 2.45 * uEarLevel * peakH + 0.045) * R * dropPull;
-    pTop = capTall(R, pTop, dir, vec2(uOffset.x * aspect, uOffset.y), aspect);
-    float peak = exp(-pow((r - pTop) / (0.004 + 0.003 * uThickness), 2.0)) * slot;
-    heat = max(heat, peak * 0.85);
+    // ---------- Echo inside the head (the spectrum 131 ms earlier) ----------
+    float histAvg = 0.0;
+    for (int i = 0; i < 6; i++) {
+        histAvg += texture(uLowHist, vec2(0.06 + 0.88 * (float(i) / 5.0),
+                                          1.5 / 4.0)).r;
+    }
+    histAvg /= 6.0;
+    float echoH = uHasLow > 0.5
+        ? pow(clamp((histAvg - 0.015) / 0.985, 0.0, 1.0), 0.88)
+        : pair;
+    float inner = R * (0.92 - 0.38 * uEarLevel * echoH) * mix(1.0, 0.72, clamp(uDrop, 0.0, 1.0));
+    float echo = exp(-pow((r - inner) / (0.020 * R + aa), 2.0)) *
+                 smoothstep(R + aa, R - aa, r);
+    light = max(light, echo * 0.50);
+    energy = max(energy, echoH * echo * 0.55);
 
-    // ---------- Kick: shockwave ring and rays ----------
+    // ---------- Kick: one soft shockwave ----------
     float shock = 0.0;
     if (uKickAge >= 0.0 && uKickAge < 0.55) {
-        float hit = (1.0 - exp(-uKickAge / 0.006)) * exp(-uKickAge / 0.18);
-        float wave = R * (1.02 + uKickAge * 3.0);
-        shock = exp(-pow((r - wave) / (0.006 + uKickAge * 0.022), 2.0)) *
+        float hit = (1.0 - exp(-uKickAge / 0.008)) * exp(-uKickAge / 0.20);
+        float wave = R * (1.04 + uKickAge * 1.90);
+        shock = exp(-pow((r - wave) / (0.008 + uKickAge * 0.020), 2.0)) *
                 (1.0 - uKickAge / 0.55) * uKick * hit;
-        float rays = pow(max(cos(phi * 64.0), 0.0), 20.0);
-        shock += rays * exp(-r * 3.4) * (1.0 - uKickAge / 0.55) * uKick * hit * 0.85;
     }
     if (uDrop > 0.01) {
-        float dr = R * (1.02 + 0.50 * uDrop);
-        shock = max(shock, exp(-pow((r - dr) / (0.006 + 0.016 * uDrop), 2.0)) * uDrop);
+        float dr = R * (1.02 + 0.44 * uDrop);
+        shock = max(shock, exp(-pow((r - dr) / (0.006 + 0.014 * uDrop), 2.0)) * uDrop * 0.8);
     }
 
     frag = vec4(body, clamp(light, 0.0, 1.0), clamp(shock, 0.0, 1.0),
-        clamp(max(heat, energy * 0.35), 0.0, 1.0));
+        clamp(max(heat, energy * 0.30), 0.0, 1.0));
 }
 """
 
     /**
-     * Pass 3: background, smoke, the silhouette, the bars with the palette
-     * running along their length, the shockwave, the logos and the grade.
+     * Pass 3: background, smoke, the silhouette, the ear light graded by
+     * height, the shockwave, the logos, the mist clouds drifting in front and
+     * the grade.
      */
     const val COMPOSE = """#version 300 es
 precision highp float;
@@ -272,6 +285,7 @@ uniform float uMotion;
 uniform float uLayerOpacity;
 uniform float uSpectrumOpacity;
 uniform float uThickness;
+uniform float uMist;          // drifting wisps in front of the silhouette
 uniform vec3 uColor0;
 uniform vec3 uColor1;
 uniform vec3 uColor2;
@@ -287,6 +301,29 @@ vec4 logoSample(sampler2D tex, vec2 p, float halfWidth) {
     vec2 uv = vec2(p.x / halfWidth, -p.y / (halfWidth * 0.5)) * 0.5 + 0.5;
     if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return vec4(0.0);
     return texture(tex, uv);
+}
+/**
+ * One small cloud crossing the frame: a fresh position every crossing, chosen
+ * from the media time only, so the preview and the MP4 agree. Two noise taps
+ * keep it cheap enough to sit in front of the whole composition.
+ */
+float mistPuff(vec2 screen, float t, float fi, out float density) {
+    float speed = 0.052 + 0.026 * fi;
+    float travel = t * speed / 1.7 + fi * 0.37;
+    float slot = floor(travel);
+    float phase = fract(travel);
+    float rndX = hashFast(vec2(slot, fi * 5.7 + 1.0));
+    float rndY = hashFast(vec2(slot, fi * 2.3 + 9.0));
+    float y = mix(-0.62, 0.55, rndY);
+    float x = mix(-1.35, 1.35, phase);
+    float life = sin(phase * PI);
+    vec2 d = (screen - vec2(x, y)) * vec2(0.85, 1.55);
+    float n1 = noise(d * 2.4 + vec2(slot * 3.1, fi * 7.0));
+    float n2 = noise(d * 4.1 - vec2(t * 0.05, slot * 1.7));
+    float wisp = smoothstep(0.40, 0.88, n1 * 0.62 + n2 * 0.48) *
+                 exp(-dot(d, d) * 1.55);
+    density = 0.55 + 0.45 * hashFast(vec2(slot, fi + 3.3));
+    return wisp * life;
 }
 void main() {
     float aspect = uAspect.x / max(uAspect.y, 1.0);
@@ -355,8 +392,8 @@ void main() {
           (1.0 - exp(-uKickAge / 0.006)) * exp(-uKickAge / 0.26)
         : 0.0;
     g += halo * halo * (1.0 - m) * (1.05 + 0.75 * beat + 1.30 * glowHit * uImpact) * so;
-    // The bars' own edge: definition without any drawn ring or frame.
-    g += edge * (0.30 + 0.25 * beat) * so;
+    // The silhouette's own edge: definition without any drawn ring or frame.
+    g += edge * (0.34 + 0.28 * beat) * so;
     g += barLight * so;
     g += shock * (0.55 + 0.9 * heat) * so;
 
@@ -366,11 +403,11 @@ void main() {
     float ang = atan(p.x, p.y);
     float disc = smoothstep(R + 0.003, R - 0.003, r);
 
-    // ---------- Sheen inside the disc ----------
+    // ---------- Sheen inside the head ----------
     float sheen = pow(0.5 + 0.5 * cos(ang * 2.0 - t * 0.50), 5.0);
     g += disc * sheen * (0.030 + 0.045 * beat);
 
-    // ---------- Logos in the disc (diagonal sliced wipe) ----------
+    // ---------- Logos in the head (diagonal sliced wipe) ----------
     float period = max(uLogoPeriod, 1.0);
     float cycle = mod(uMediaSec, period * 2.0);
     float useB = step(period, cycle);
@@ -399,17 +436,31 @@ void main() {
     col = mix(col, uColor1, smoothstep(0.26, 0.68, g));
     col = mix(col, uColor0, smoothstep(0.88, 1.38, g));
 
-    // ---------- Bars: palette along the length, hottest at the crest ----------
-    float radial = clamp((r - R) / max(0.42 * R, 1e-3), 0.0, 1.0);
-    vec3 barCol = mix(uColor2, uColor1, smoothstep(0.0, 0.55, radial));
-    barCol = mix(barCol, uColor0, smoothstep(0.45, 1.0, radial));
+    // ---------- Ears: palette along the height, hottest at the tip ----------
+    float up = clamp((p.y - 0.55 * R) / max(1.9 * R, 1e-3), 0.0, 1.0);
+    vec3 barCol = mix(uColor2, uColor1, smoothstep(0.0, 0.55, up));
+    barCol = mix(barCol, uColor0, smoothstep(0.45, 1.0, up));
     barCol = mix(barCol, uColor0, smoothstep(0.55, 1.0, heat) * 0.55);
     col += barCol * barLight * (1.05 + 0.55 * beat) * so;
     col += mix(uColor0, vec3(1.0), 0.75) * heat * heat * (1.10 + 0.75 * beat) * so;
 
-    // Shockwave and rays in a near-white version of the light color.
+    // Shockwave in a near-white version of the light color.
     vec3 shockCol = mix(uColor1, vec3(1.0), 0.45 + 0.45 * shock);
     col += shockCol * shock * (0.35 + 0.55 * beat) * so;
+
+    // ---------- Mist clouds crossing in front of the spectrum ----------
+    if (uMist > 0.001) {
+        float mist = 0.0;
+        for (int i = 0; i < 3; i++) {
+            float density;
+            mist += mistPuff(screen, t, float(i), density) * (0.85 - float(i) * 0.18);
+        }
+        mist *= clamp(uMist, 0.0, 1.0);
+        vec3 mistCol = mix(uColor1, vec3(1.0), 0.30);
+        // Opacity from the wisp itself: the disc and the ears stay readable.
+        col = mix(col, col * 0.45 + mistCol * 0.34, clamp(mist * 0.80, 0.0, 0.52));
+        col += mistCol * mist * 0.09;
+    }
 
     // ---------- Fine film grain (midtones only) ----------
     float grain = hashFast(floor(screen * uAspect.y * 0.9) + floor(t * 24.0)) - 0.5;

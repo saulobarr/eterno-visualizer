@@ -2,6 +2,17 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [Spectrum Premium · duas orelhas limpas, névoa passando e todos os templates editáveis] — 2026-11-22
+
+- Segunda passada do Premium depois do teste no Redmi: o anel de 64 barras saiu. A cena agora tem **duas orelhas espelhadas** saindo da cabeça, cada uma afinando até uma ponta arredondada — o contorno é definido só pelo halo, sem anel, moldura ou barrinha de enfeite.
+- Opção **Orelhas Premium** na aba Geometria: **Limpa** (padrão, uma lâmina lisa por orelha) ou **Barrinhas** (quatro fios finos por orelha, cada um na sua banda). Menos elementos, mesmo impacto: no modo limpo são duas silhuetas; no modo barrinhas, oito.
+- **Névoa passando na frente**: três nuvens pequenas atravessam a cena em posições diferentes a cada passagem (posição e altura sorteadas do tempo de mídia, então prévia = MP4), com mistura suave sobre o espectro. Novo controle **Névoa passando na frente** (0–100%), padrão 45%.
+- O eco de 131 ms virou um **anel interno** suave dentro da cabeça (sem slots) e o kick ficou com uma **única shockwave** — os raios saíram, junto com o resto do excesso.
+- **Todos os templates do motor Feline ficam editáveis**: a condição de "template Feline" no painel esqueceu o Spectrum Premium, então ele era o único sem logo/imagem de fundo, câmera, chuva, fumaça, faíscas, flash, quadro de impacto e pilha de efeitos. Agora Feline, Feline Reborn, Phonk Pulse e Spectrum Premium têm exatamente os mesmos controles. (Original e Aura usam outro passe de identidade — não entram neste bloco.)
+- Paleta das orelhas corre pela altura (base → ponta) e o topo fica branco-quente; logos e a transição fatiada continuam no miolo.
+- Duas chaves novas em `VisualizerSettings` (`premiumEars`, `premiumMist`), persistidas no projeto com defaults para projetos antigos.
+- Versão 0.9.32.0 (127). Verificado: testes unitários e `:app:assembleDebug` verdes; shaders 56/56 com os 13 pares VS+FS. **Não verificado no aparelho**: aparência das orelhas, leitura da névoa e custo de GPU no Redmi.
+
 ## [Spectrum Premium · barras até o talo, no pipeline do Feline] — 2026-11-22
 
 - Cena nova (`StudioScene.SPECTRUM_PREMIUM`, preset **Spectrum Premium**), inspirada no espectro do Avee Player: 64 barras radiais espelhadas em volta do núcleo, **sem anel, sem moldura e sem contorno desenhado** — só as barras com ponta arredondada.

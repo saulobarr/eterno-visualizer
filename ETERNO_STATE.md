@@ -445,3 +445,21 @@ Feito:
 Em aberto:
 - [ ] Ver no Redmi: aparência, se o eco e os picos leem bem, e o custo de GPU (barras mais altas preenchem mais área que o Feline).
 - [ ] Ajustes finos ficam em `SpectrumPremiumShader.MASK`: `0.78` (curva de altura), `2.45` (alcance), `edge * 0.95` (teto) e `bw` (largura).
+
+### Vigésima terceira rodada (22/11, Premium com duas orelhas)
+
+Segunda passada do Spectrum Premium, a partir do teste do fundador no Redmi ("o spectrum é bom, mas tem bars demais").
+
+Feito:
+- [x] `SpectrumPremiumShader.MASK` reescrito: duas orelhas espelhadas (uma lâmina lisa cada, ou quatro fios finos no modo barrinhas), crescendo de dentro da cabeça com ataque direto das bandas; eco dos 131 ms virou anel interno; kick com uma shockwave só (raios removidos). Sem anel, moldura ou contorno desenhado.
+- [x] `PremiumEarStyle` (`CLEAN` padrão, `BARS`) e `premiumMist` (padrão .45) em `VisualizerSettings`, com escrita/leitura no `VisualizerProjectStore` e defaults para projetos antigos.
+- [x] `COMPOSE`: névoa de três nuvens pequenas atravessando na frente da cena (`mistPuff`, posição sorteada do tempo de mídia), paleta da orelha por altura; grão, vinheta, logos e flash mantidos.
+- [x] Renderer: `uEarStyle` no MASK e `uMist` no COMPOSE, sem passe nem alvo novo.
+- [x] Editor: chips "Orelhas Premium" e slider "Névoa passando na frente" na aba Geometria; subtítulo da cena; miniatura do template redesenhada com as duas orelhas.
+- [x] Painel de personalização: `isFeline` passou a incluir `SPECTRUM_PREMIUM` — logo, imagem de fundo, câmera, chuva, fumaça, faíscas, flash, quadro de impacto e pilha de efeitos valem para os quatro templates do motor Feline. Premium também aparece no atalho "Editar componentes".
+- [x] `SpectrumPremiumTest`: 7 casos (identidade, lookup, shaders alheios, round-trip, round-trip das opções novas, contrato de uniforms e a promessa de duas orelhas limpas + névoa). Versão 0.9.32.0 (127).
+
+Em aberto:
+- [ ] Ver no Redmi: se as duas orelhas leem como o exemplo (silhueta + halo), se a névoa está discreta o bastante e o custo de GPU (COMPOSE ganhou 3 puffs de 2 ruídos cada).
+- [ ] Ajuste fino em `SpectrumPremiumShader.MASK`: `room`, `lean`, `w0` (largura) e `2.15 * R` (alcance); a névoa fica em `mistPuff` (velocidade/opacidade).
+- [ ] Original e Aura continuam sem logo/imagem: usam outro passe de identidade; se o fundador quiser, é um bloco próprio.

@@ -50,11 +50,24 @@ class SpectrumPremiumTest {
         assertEquals(StudioPreset.SPECTRUM_PREMIUM.apply().thickness, restored.thickness, 1e-6f)
     }
 
+    /** The two ear options are persisted with the project, not just in memory. */
+    @Test fun earStyleAndMistRoundTrip() {
+        val custom = StudioPreset.SPECTRUM_PREMIUM.apply().copy(
+            premiumEars = PremiumEarStyle.BARS, premiumMist = .25f)
+        val restored = VisualizerProjectStore.deserialize(VisualizerProjectStore.serialize(custom))
+        assertEquals(PremiumEarStyle.BARS, restored.premiumEars)
+        assertEquals(.25f, restored.premiumMist, 1e-6f)
+        // Defaults: a clean pair with a light mist, not a wall of bars.
+        val defaults = StudioPreset.SPECTRUM_PREMIUM.apply()
+        assertEquals(PremiumEarStyle.CLEAN, defaults.premiumEars)
+        assertTrue(defaults.premiumMist > 0f)
+    }
+
     @Test fun maskDeclaresEveryUniformTheRendererSets() {
         val mask = SpectrumPremiumShader.MASK
         listOf("uBands", "uLowHist", "uHasLow", "uAspect", "uOffset", "uScale",
             "uEarLevel", "uBeat", "uKick", "uKickAge", "uIntensity", "uMediaSec",
-            "uThickness", "uDrop").forEach { name ->
+            "uThickness", "uDrop", "uEarStyle").forEach { name ->
             assertTrue("MASK:$name",
                 Regex("uniform \\w+ $name;").containsMatchIn(mask))
         }
@@ -65,7 +78,7 @@ class SpectrumPremiumTest {
             "uLogoPeriod", "uBeat", "uIntensity", "uKick", "uKickAge", "uRainLevel",
             "uRainPhase", "uWindPhase", "uSmokeLevel", "uLogoScale", "uLogoScaleB",
             "uImpact", "uMotion", "uLayerOpacity", "uSpectrumOpacity", "uThickness",
-            "uColor0", "uColor1", "uColor2", "uFlash").forEach { name ->
+            "uMist", "uColor0", "uColor1", "uColor2", "uFlash").forEach { name ->
             assertTrue("COMPOSE:$name",
                 Regex("uniform \\w+ $name;").containsMatchIn(compose))
         }
@@ -74,19 +87,24 @@ class SpectrumPremiumTest {
     }
 
     /**
-     * The promise of this scene: normal edges (no ring or frame drawn around the
-     * silhouette), a ceiling that lets the bars reach the frame, and no ears
-     * borrowed from Feline.
+     * The promise of this scene: two ears instead of a wall of bars, no ring or
+     * frame around the silhouette, one clean blade per ear by default, and mist
+     * clouds crossing in front.
      */
-    @Test fun sceneKeepsItsPromiseOfNormalEdgesAndTallBars() {
+    @Test fun sceneKeepsItsPromiseOfTwoCleanEarsAndMist() {
         val mask = SpectrumPremiumShader.MASK
-        assertTrue(mask.contains("capTall"))
-        assertTrue(mask.contains("edge * 0.95"))
-        assertFalse(mask.contains("uEarMode"))
-        assertFalse(mask.contains("uEarA"))
+        // Two ears, mirrored from one blade field; no 64-slot ring of bars.
+        assertTrue(mask.contains("float blade("))
+        assertFalse(mask.contains("bu * 64.0"))
+        assertFalse(mask.contains("capTall"))
+        assertTrue(mask.contains("uEarStyle"))
+        // The clean option draws one blade; the bars option four per ear.
+        assertTrue(mask.contains("for (int i = 0; i < 4; i++)"))
         val compose = SpectrumPremiumShader.COMPOSE
         assertFalse(compose.contains("rim"))
-        assertFalse(compose.contains("R * 1.004, r"))
-        assertTrue(compose.contains("radial"))
+        assertTrue(compose.contains("mistPuff"))
+        assertTrue(compose.contains("uMist"))
+        assertTrue(compose.contains("float up = clamp((p.y - 0.55 * R)"))
+        assertFalse(mask.contains("uEarA"))
     }
 }

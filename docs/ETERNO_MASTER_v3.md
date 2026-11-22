@@ -581,6 +581,8 @@ Todos respeitam a regra: nada de variações dos templates reprovados, nada de f
 
 **Entregue fora do catálogo (22/11):** **Spectrum Premium** (0.9.31.0, versionCode 126) — barras radiais espelhadas até o talo, sem anel/moldura, com eco de 131 ms, picos brancos, shockwave e raios no kick. É uma cena nova no pipeline do Feline (`SpectrumPremiumShader`), sem tocar nos templates aprovados.
 
+**Revisão do Premium (0.9.32.0, 127, mesma branch):** depois do teste no Redmi o anel de 64 barras virou **duas orelhas espelhadas** com opção `PremiumEarStyle.CLEAN` (padrão, uma lâmina lisa) ou `BARS` (quatro fios por orelha), mais **névoa** de nuvens pequenas atravessando na frente (`premiumMist`, padrão 45%). Raios removidos; o eco virou anel interno e o kick tem uma shockwave só. Regra nova: **todo template do motor Feline é editável por inteiro** — logo, fundo, câmera, chuva, fumaça, faíscas, flash, quadro de impacto e pilha de efeitos (o painel checava `isFeline` e esquecia o Premium).
+
 801. **Pulse Halo:** anel fino que se rompe em fragmentos no kick e se recompõe no release.
 802. **Vinyl Core:** disco com sulcos que acendem por banda de frequência e agulha de luz no beat.
 803. **Signal Lines:** linhas horizontais de osciloscópio que se curvam no grave, num estilo editorial minimalista.

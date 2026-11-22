@@ -1036,6 +1036,8 @@ internal class EternoGpuRenderer(
         })
         uniform1f(p, "uPeak", if (s.rebornPeakHold) 1f else 0f)
         uniform1f(p, "uDrop", dropEnv)
+        uniform1f(p, "uEarStyle",
+            if (s.premiumEars == PremiumEarStyle.BARS) 1f else 0f)
         if (s.scene != StudioScene.PHONK_PULSE && s.scene != StudioScene.SPECTRUM_PREMIUM)
             uploadEars(p, s)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
@@ -1145,6 +1147,7 @@ internal class EternoGpuRenderer(
         uniform2f(p, "uMaskPixel", 1f / mask.w, 1f / mask.h)
         uniform1f(p, "uScale", scale)
         uniform1f(p, "uThickness", s.thickness)
+        uniform1f(p, "uMist", s.premiumMist)
         uniform1f(p, "uTime", time)
         uniform1f(p, "uMediaSec", mediaTimeMs / 1000f)
         uniform1f(p, "uLogoPeriod", s.logoPeriodSeconds)

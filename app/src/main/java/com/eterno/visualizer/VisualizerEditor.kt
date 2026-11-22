@@ -523,7 +523,7 @@ internal fun VisualizerEditor(
                                             StudioScene.REFERENCE -> "Seis anéis e curvas do .viz"
                                             StudioScene.FELINE -> "Orelhas, chuva e fumaça"
                                             StudioScene.FELINE_REBORN -> "Espectro radial, raios e grão"
-                                            StudioScene.SPECTRUM_PREMIUM -> "Barras até o talo e impacto"
+                                            StudioScene.SPECTRUM_PREMIUM -> "Duas orelhas e névoa"
                                             StudioScene.PHONK_PULSE -> "Espectro líquido e impacto"
                                             StudioScene.LYRICS -> "Letra animada"
                                         },
@@ -562,6 +562,25 @@ internal fun VisualizerEditor(
                             }
                             Hint("O espectro orgânico usa as 64 bandas do Aura. " +
                                 "Os ajustes de tamanho, camadas e cor atuam sobre a cena GPU.")
+                            if (settings.scene == StudioScene.SPECTRUM_PREMIUM) {
+                                StudioLabel("ORELHAS PREMIUM")
+                                Row(Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    PremiumEarStyle.values().forEach { style ->
+                                        com.eterno.visualizer.ui.components.EternoChip(
+                                            style.label, settings.premiumEars == style,
+                                            { onSettingsChange(settings.copy(premiumEars = style)) })
+                                    }
+                                }
+                                Hint(settings.premiumEars.subtitle + ".")
+                                StudioSlider("Névoa passando na frente", settings.premiumMist, 0f..1f,
+                                    if (settings.premiumMist <= 0f) "Desligada"
+                                    else percent(settings.premiumMist)) {
+                                    onSettingsChange(settings.copy(premiumMist = it))
+                                }
+                                Hint("Nuvens pequenas atravessam a cena em posições diferentes, " +
+                                    "no tempo da música: a prévia e o MP4 saem iguais.")
+                            }
                             if (settings.scene == StudioScene.FELINE_REBORN) {
                                 StudioLabel("ESPECTRO REBORN")
                                 Row(Modifier.fillMaxWidth().padding(bottom = 8.dp),
@@ -640,6 +659,7 @@ internal fun VisualizerEditor(
                             if (settings.scene == StudioScene.CRIMSON || settings.scene == StudioScene.FELINE ||
                                 settings.scene == StudioScene.PHONK_PULSE ||
                                 settings.scene == StudioScene.FELINE_REBORN ||
+                                settings.scene == StudioScene.SPECTRUM_PREMIUM ||
                                 settings.scene == StudioScene.REFERENCE) {
                                 TextButton(onClick = { selectedTab = 6 }) {
                                     Text("Editar componentes na aba Personalizar")

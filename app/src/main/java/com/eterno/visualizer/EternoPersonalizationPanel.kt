@@ -70,8 +70,12 @@ internal fun EternoPersonalizationPanel(
     val isSource = settings.scene == StudioScene.REFERENCE
     val isCrimson = settings.scene == StudioScene.CRIMSON
     val isPremium = settings.templateId.isNotBlank()
+    // Every template on the Feline engine shares the same passes, so they all
+    // get the same controls: camera, rain, smoke, sparks, flash, effect stack,
+    // logos and background image. Spectrum Premium was missing from this list.
     val isFeline = settings.scene == StudioScene.FELINE || settings.scene == StudioScene.PHONK_PULSE ||
-        settings.scene == StudioScene.FELINE_REBORN
+        settings.scene == StudioScene.FELINE_REBORN ||
+        settings.scene == StudioScene.SPECTRUM_PREMIUM
     val c = settings.crimson
     val haptics = com.eterno.visualizer.ui.theme.rememberEternoHaptics()
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

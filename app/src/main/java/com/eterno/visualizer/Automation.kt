@@ -192,11 +192,12 @@ object Automation {
         return keys[i] to keys[i + 1]
     }
 
-    /** Moves the key at [fromMs] to [toMs] without snapping, keeping its value, ease and curve. */
+    /** Moves the key at [fromMs] to [toMs] without snapping; refuses to land on another key. */
     fun moveKey(keys: List<ParamKey>, fromMs: Long, toMs: Long): List<ParamKey> {
         val moving = keys.firstOrNull { it.timeMs == fromMs } ?: return keys
         val target = toMs.coerceIn(0L, 86_400_000L)
-        return (keys.filterNot { it.timeMs == fromMs || it.timeMs == target } + moving.copy(timeMs = target))
+        if (target != fromMs && keys.any { it.timeMs == target }) return keys
+        return (keys.filterNot { it.timeMs == fromMs } + moving.copy(timeMs = target))
             .sortedBy { it.timeMs }.take(MAX_KEYS)
     }
 

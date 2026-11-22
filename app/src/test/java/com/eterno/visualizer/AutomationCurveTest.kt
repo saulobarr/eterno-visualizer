@@ -106,4 +106,10 @@ class AutomationCurveTest {
         assertEquals(1000L, Automation.previousKeyTimeOf(keys, 2000))
         assertNull(Automation.previousKeyTimeOf(keys, 0))
     }
+
+    @Test
+    fun moveKeyNeverDeletesAKeyItLandsOn() {
+        val keys = listOf(ParamKey(0, 0f), ParamKey(1000, 1f))
+        assertEquals(keys, Automation.moveKey(keys, 0, 1000))
+    }
 }

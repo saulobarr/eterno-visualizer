@@ -25,6 +25,7 @@ data class Bezier(val x1: Float, val y1: Float, val x2: Float, val y2: Float) {
 
     /** Progress at fraction [t] of the segment: solve x(s)=t by bisection, then read y(s). */
     fun at(t: Float): Float {
+        val c = sanitized()
         val x = t.coerceIn(0f, 1f)
         if (x <= 0f) return 0f
         if (x >= 1f) return 1f
@@ -32,13 +33,13 @@ data class Bezier(val x1: Float, val y1: Float, val x2: Float, val y2: Float) {
         var hi = 1f
         repeat(24) {
             val mid = (lo + hi) * 0.5f
-            if (bx(mid) < x) lo = mid else hi = mid
+            if (c.bx(mid) < x) lo = mid else hi = mid
         }
-        return by((lo + hi) * 0.5f)
+        return c.by((lo + hi) * 0.5f)
     }
 
-    private fun bx(s: Float): Float = 3f * (1f - s) * (1f - s) * s * x1 + 3f * (1f - s) * s * s * x2 + s * s * s
-    private fun by(s: Float): Float = 3f * (1f - s) * (1f - s) * s * y1 + 3f * (1f - s) * s * s * y2 + s * s * s
+    internal fun bx(s: Float): Float = 3f * (1f - s) * (1f - s) * s * x1 + 3f * (1f - s) * s * s * x2 + s * s * s
+    internal fun by(s: Float): Float = 3f * (1f - s) * (1f - s) * s * y1 + 3f * (1f - s) * s * s * y2 + s * s * s
 }
 
 object CurvePresets {
@@ -164,7 +165,7 @@ object Automation {
             if (timeMs < b.timeMs) {
                 val span = (b.timeMs - a.timeMs).coerceAtLeast(1L)
                 val t = ((timeMs - a.timeMs).toFloat() / span).coerceIn(0f, 1f)
-                val k = if (a.ease == KeyEase.CUSTOM) a.bezier?.at(t) ?: t else a.ease.apply(t)
+                val k = if (a.ease == KeyEase.CUSTOM) (a.bezier ?: CurvePresets.entryExit).at(t) else a.ease.apply(t)
                 return a.value + (b.value - a.value) * k
             }
         }

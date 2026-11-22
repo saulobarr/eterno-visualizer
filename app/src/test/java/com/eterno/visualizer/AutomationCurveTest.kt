@@ -63,4 +63,21 @@ class AutomationCurveTest {
         assertEquals(KeyEase.SMOOTH, keys[0].ease)
         assertNull(keys[0].bezier)
     }
+
+    @Test
+    fun customKeyWithoutHandlesFallsBackToSmoothCurve() {
+        val keys = listOf(ParamKey(0, 0f, KeyEase.CUSTOM), ParamKey(1000, 1f, KeyEase.LINEAR))
+        assertEquals(CurvePresets.entryExit.at(0.3f), Automation.valueAt(keys, 300)!!, 0.005f)
+    }
+
+    @Test
+    fun unsanitizedHandlesStillGiveMonotonicTime() {
+        val raw = Bezier(-2f, 0f, 9f, 1f)
+        var prev = -1f
+        for (i in 0..50) {
+            val y = raw.at(i / 50f)
+            assert(y >= prev - 1e-4f) { "not monotonic at $i" }
+            prev = y
+        }
+    }
 }

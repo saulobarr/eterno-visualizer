@@ -58,7 +58,7 @@ internal class SpectrumParticlePass(private val appContext: Context?) {
             names.forEachIndexed { i, n -> locs[i] = GLES30.glGetUniformLocation(program, n) }
         }
         GLES30.glEnable(GLES30.GL_BLEND)
-        GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE)
+        GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE)
         GLES30.glUseProgram(program)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texture)
@@ -102,6 +102,7 @@ internal class SpectrumParticlePass(private val appContext: Context?) {
             val ids = IntArray(1)
             GLES30.glGenTextures(1, ids, 0)
             texture = ids[0]
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texture)
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
@@ -109,7 +110,6 @@ internal class SpectrumParticlePass(private val appContext: Context?) {
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
             GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, bitmap, 0)
             sheet = Sheet(frames, fps, frameW, frameH, columns, bitmap.width, bitmap.height, loop)
-            bitmap.recycle()
         } catch (e: Exception) {
             Log.e("EternoViz", "Particle sheet ${effect.id}: ${e.message}")
             if (texture != 0) GLES30.glDeleteTextures(1, intArrayOf(texture), 0)
@@ -220,7 +220,7 @@ internal class SpectrumParticlePass(private val appContext: Context?) {
             void main() {
                 vec4 c = texture(uSheet, vUv);
                 if (c.a < 0.02 || vAlpha <= 0.0) discard;
-                outColor = vec4(c.rgb, c.a * vAlpha);
+                outColor = vec4(c.rgb * vAlpha, c.a * vAlpha);
             }
         """.trimIndent()
     }

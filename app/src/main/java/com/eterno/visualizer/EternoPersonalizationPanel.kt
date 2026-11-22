@@ -97,6 +97,7 @@ internal fun EternoPersonalizationPanel(
             Text("Modo Simples: o essencial para um vídeo bom. O resto está no Avançado; nada se perde ao trocar.",
                 color = PanelSecondary, fontSize = 11.sp)
         }
+        CompositionLocalProvider(LocalKeyframeTiming provides KeyframeTiming(timeMs, songMs, onSeekTo)) {
         when (PanelTab.values()[tab]) {
             // VISUAL: base look and geometry, no camera effects.
             PanelTab.VISUAL -> {
@@ -692,6 +693,7 @@ internal fun EternoPersonalizationPanel(
                 }
             }
         }
+        }
         Text("Parâmetros avançados de cada camada e keyframes ficam em Camadas.",
             fontSize=11.sp,color=PanelSecondary,modifier=Modifier.padding(bottom=12.dp))
     }
@@ -763,23 +765,7 @@ private fun AnimLevel(
         }) { v ->
         onSettingsChange(if (animated) withKeys(Automation.setKey(keys, timeMs, v)) else param.write(settings, v))
     }
-    if (here != null) {
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Text("Curva até o próximo:", color = PanelSecondary, fontSize = 11.sp)
-            KeyEase.values().forEach { e ->
-                val on = here.ease == e
-                Surface(shape = RoundedCornerShape(8.dp), color = if (on) EternoColors.Selected else PanelBg,
-                    border = BorderStroke(1.dp, if (on) PanelAccent else PanelEdge),
-                    modifier = Modifier.clickable {
-                        onSettingsChange(withKeys(Automation.setKey(keys, here.timeMs, here.value, e)))
-                    }) {
-                    Text(e.label, color = if (on) PanelAccent else PanelText, fontSize = 11.sp,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
-                }
-            }
-        }
-    }
+    if (animated) ParamKeyEditor(param, settings, onSettingsChange)
 }
 
 @Composable

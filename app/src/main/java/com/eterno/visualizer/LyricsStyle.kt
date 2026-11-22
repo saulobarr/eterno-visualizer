@@ -9,7 +9,15 @@ import org.json.JSONObject
  */
 
 /** System families only (no download), plus a font file the creator imports. */
-enum class LyricFont(val label: String, val family: String, val bold: Boolean) {
+enum class LyricFont(val label: String, val family: String, val bold: Boolean, val resId: Int = 0) {
+    MONTSERRAT_BLACK("Montserrat Black", "Montserrat", false, com.eterno.visualizer.R.font.montserrat_black),
+    MONTSERRAT_BOLD("Montserrat Bold", "Montserrat", true, com.eterno.visualizer.R.font.montserrat_bold),
+    POPPINS_BOLD("Poppins Bold", "Poppins", true, com.eterno.visualizer.R.font.poppins_bold),
+    OSWALD_BOLD("Oswald Bold", "Oswald", true, com.eterno.visualizer.R.font.oswald_bold),
+    ANTON("Anton", "Anton", false, com.eterno.visualizer.R.font.anton_regular),
+    BEBAS("Bebas Neue", "Bebas Neue", false, com.eterno.visualizer.R.font.bebas_neue),
+    BANGERS("Bangers", "Bangers", false, com.eterno.visualizer.R.font.bangers_regular),
+    MARKER("Marcador", "Permanent Marker", false, com.eterno.visualizer.R.font.permanent_marker),
     BLACK("Impacto", "sans-serif-black", false),
     BOLD("Negrito", "sans-serif", true),
     MEDIUM("Médio", "sans-serif-medium", false),

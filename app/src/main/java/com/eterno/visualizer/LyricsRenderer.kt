@@ -265,6 +265,10 @@ internal class LyricsRenderer(private val context: Context?) {
         if (style.font == LyricFont.CUSTOM && style.customFontPath.isNotBlank()) {
             runCatching { Typeface.createFromFile(File(style.customFontPath)) }.getOrNull()?.let { return it }
         }
+        if (style.font.resId != 0) {
+            context?.let { runCatching { androidx.core.content.res.ResourcesCompat.getFont(it, style.font.resId) }.getOrNull() }
+                ?.let { return it }
+        }
         return Typeface.create(style.font.family, if (style.font.bold) Typeface.BOLD else Typeface.NORMAL)
     }
 

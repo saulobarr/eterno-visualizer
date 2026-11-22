@@ -54,3 +54,9 @@ as library examples or inside the signed Beta APK.
 The corresponding full Apache License 2.0 is reproduced in
 `licenses/APACHE-2.0.txt`. Retain notices if these ports are redistributed.
 
+
+## Google Fonts (SIL Open Font License 1.1)
+
+Montserrat, Poppins, Oswald, Anton, Bebas Neue, Bangers and Permanent Marker in `res/font/` are
+distributed under the SIL Open Font License 1.1; the full text is in `licenses/OFL-fonts.txt`.
+The files were subsetted by the font source and are not renamed under a Reserved Font Name.

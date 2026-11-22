@@ -518,7 +518,7 @@ internal fun VisualizerEditor(
                                             StudioScene.PRISM_ORB -> "Esfera prismática"
                                             StudioScene.AURA -> "Signature · núcleo orgânico"
                                             StudioScene.CRIMSON -> "Projeto legado 5.4.8"
-                                            StudioScene.REFERENCE -> "Seis anéis e curvas do .viz"
+                                            StudioScene.REFERENCE -> "O .viz original do app"
                                             StudioScene.FELINE -> "Orelhas, chuva e fumaça"
                                             StudioScene.FELINE_REBORN -> "Espectro radial, raios e grão"
                                             StudioScene.PHONK_PULSE -> "Espectro líquido e impacto"

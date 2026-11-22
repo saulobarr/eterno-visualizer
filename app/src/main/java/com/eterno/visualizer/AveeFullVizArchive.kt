@@ -7,6 +7,7 @@ import org.json.JSONObject
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.InputStream
 import java.security.MessageDigest
 import java.util.UUID
 import java.util.zip.ZipInputStream
@@ -45,6 +46,16 @@ internal object AveeFullVizArchive {
         require(uri.scheme == "content") {
             "Selecione o projeto .viz pelo gerenciador de arquivos."
         }
+        val stream = context.contentResolver.openInputStream(uri)
+            ?: error("Não foi possível abrir o arquivo .viz.")
+        return stream.use { ingest(context, it) }
+    }
+
+    /** A .viz shipped in assets/ goes through exactly the same lossless ingestion. */
+    fun importAsset(context: Context, assetName: String): AveeFullVizResult =
+        context.assets.open(assetName).use { ingest(context, it) }
+
+    private fun ingest(context: Context, stream: InputStream): AveeFullVizResult {
         val root = File(context.filesDir, "avee_scene_archives").apply { mkdirs() }
         val temporary = File(context.cacheDir, "viz_import_${UUID.randomUUID()}").apply {
             require(mkdirs()) { "Não foi possível preparar a importação." }
@@ -53,8 +64,6 @@ internal object AveeFullVizArchive {
         try {
             val files = LinkedHashMap<String, JSONObject>()
             var totalBytes = 0L
-            val stream = context.contentResolver.openInputStream(uri)
-                ?: error("Não foi possível abrir o arquivo .viz.")
             stream.use { input ->
                 ZipInputStream(input.buffered()).use { zip ->
                     var count = 0

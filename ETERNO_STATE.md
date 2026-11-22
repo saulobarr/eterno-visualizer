@@ -564,6 +564,14 @@ Feito:
 - [x] Migração: `VisualizerProjectStore.REMOVED_SCENES = setOf("SPECTRUM_PREMIUM")` → projeto antigo abre em Feline, preservado.
 - [x] Versão 0.9.38.0 (133).
 
-Bloqueado:
-- [ ] `completo.viz` não está no repositório nem no `AVRX.zip` (`exem.viz` e `visualizer_19.viz` são os únicos .viz no workspace). Sem o arquivo não dá para embutir o template; o renderizador nativo de `.viz` já existe (5.6.0, `AveeFullVizArchive` + `AveeCompositionGraph` + `AveeGlesBarsPass`).
+Continuado na mesma rodada (o `completo.viz` não existe no repositório; o fundador escolheu o `exem.viz`):
+- [x] `exem.viz` → `app/src/main/assets/avee/exem.viz` (5,8 MB, `scene.json` + 20 artes).
+- [x] `AveeFullVizArchive.importAsset()`: o asset passa pelo mesmo arquivo sem perdas da importação (`ingest()` compartilhado com o caminho `content://`).
+- [x] `BundledAveeViz`: lista os `.viz` do APK, ingere uma vez e reusa via marcador `files/avee_bundled_scenes.json`.
+- [x] `MainActivity`: na primeira abertura, sem `.viz` escolhido, aponta `referenceScenePath` + `nativeVizPreviewEnabled` para o embutido.
+- [x] `StudioPreset.AVEE_REFERENCE.curatedFor` preserva `referenceScenePath`, `referenceSceneEditsPath` e `nativeVizPreviewEnabled` — antes aplicar o template zerava o caminho, então a cena nunca abria.
+- [x] `BundledAveeVizTest` (3 casos). Versão 0.9.39.0 (134), 507 testes verdes, asset dentro do APK.
 
+Em aberto:
+- [ ] Redmi: o `.viz` de 22 composições roda sem tela preta? FPS?
+- [ ] Quando o `completo.viz` chegar, é só substituir o arquivo em `assets/avee/`.

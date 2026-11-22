@@ -105,6 +105,17 @@ fun EternoApp() {
         StudioProjectLibrary.migrateLegacyOnce(context)
         workspaceProjects = StudioProjectLibrary.list(context)
     }
+    // The .viz shipped inside the APK: "Avee · Reference" renders the original
+    // Avee scene, not a hand-drawn recreation. Ingested once, and only while the
+    // creator has no .viz of their own chosen.
+    LaunchedEffect(Unit) {
+        if (settings.referenceScenePath.isNotBlank()) return@LaunchedEffect
+        val scene = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            BundledAveeViz.firstScenePath(context.applicationContext)
+        } ?: return@LaunchedEffect
+        if (settings.referenceScenePath.isNotBlank()) return@LaunchedEffect
+        settings = settings.copy(referenceScenePath = scene, nativeVizPreviewEnabled = true)
+    }
     var musicName by remember { mutableStateOf("Nenhuma música selecionada") }
     // Rodada C: waiting for the analysis of a freshly imported track to choose
     // the template. Cleared as soon as it is applied (or the analysis fails).

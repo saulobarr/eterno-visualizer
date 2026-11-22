@@ -244,7 +244,7 @@ enum class StudioPreset(val label: String, val subtitle: String) {
     PRISM_ORB("Prism Orb", "Núcleo iridescente e reflexos cromáticos"),
     AURA("Aura · Signature", "Núcleo vivo, anel orgânico e ecos do kick"),
     CRIMSON("Crimson · Avee Flow", "Legado; projetos antigos permanecem acessíveis"),
-    AVEE_REFERENCE("Avee · Reference", "Seis anéis, barras e curvas do arquivo .viz");
+    AVEE_REFERENCE("Avee · Reference", "O .viz original dentro do app, no motor nativo");
 
     /**
      * A template is a whole coherent composition, not a background swapped behind
@@ -294,6 +294,14 @@ enum class StudioPreset(val label: String, val subtitle: String) {
             composition = composition,
             exportSize = current.exportSize,
             exportFps = current.exportFps,
+            // The .viz is the content of this template: applying Avee · Reference
+            // keeps the scene the creator chose instead of clearing it.
+            referenceScenePath = if (this == AVEE_REFERENCE) current.referenceScenePath
+                else fresh.referenceScenePath,
+            referenceSceneEditsPath = if (this == AVEE_REFERENCE) current.referenceSceneEditsPath
+                else fresh.referenceSceneEditsPath,
+            nativeVizPreviewEnabled = if (this == AVEE_REFERENCE) current.nativeVizPreviewEnabled
+                else fresh.nativeVizPreviewEnabled,
             // The auto-preset switch and the Reborn sequence belong to the
             // creator, not to the template: applying a template keeps them.
             autoPresetOnImport = current.autoPresetOnImport,

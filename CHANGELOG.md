@@ -2,7 +2,14 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
-## [Spectrum Premium removido do app] — 2026-11-22
+## [O .viz original embutido no app] — 2026-11-22
+
+- O fundador pediu o `.viz` de verdade dentro do app em vez de uma recriação em shader. O arquivo que estava no workspace (`exem.viz`, o projeto completo do AVRX: `scene.json` + 20 artes) agora vive em **`app/src/main/assets/avee/exem.viz`** e é lido pelo renderizador nativo que o app já tinha (5.6.0: `AveeGlesCompositionRunner`, `AveeCompositionGraph`, `AveeGlesBarsPass`, `AveeVizAudioRouter`) — sem shader nosso por cima.
+- `AveeFullVizArchive.importAsset()` passa o asset pelo **mesmo arquivo sem perdas** de uma importação (todos os `scene.json`, artes e efeitos, com manifesto SHA-256). `BundledAveeViz` ingere uma vez, guarda o caminho num marcador (`avee_bundled_scenes.json`) e reusa: reiniciar o app não reextrai nada.
+- Na primeira abertura, se o criador ainda não escolheu nenhum `.viz`, `MainActivity` liga `referenceScenePath` + `nativeVizPreviewEnabled` ao `.viz` embutido. O template **Avee · Reference** passou a preservar o `.viz` escolhido ao ser aplicado (antes ele zerava o caminho) — é o que faz o template abrir a cena original.
+- Trocar o `.viz` do app é trocar um arquivo em `assets/avee/`; qualquer `.viz` novo entra sozinho na lista de embutidos.
+- Versão 0.9.39.0 (134). Verificado: **507 testes, 0 falhas** (novo `BundledAveeVizTest`: o asset é um ZIP legível, tem `scene.json` v10 com composições e artes, e projeto antigo com `SPECTRUM_PREMIUM` abre em Feline), `:app:assembleDebug`, `assets/avee/exem.viz` dentro do APK. **Não verificado no aparelho**: se o `.viz` completo roda sem tela preta e a que FPS no Redmi.
+
 
 - O fundador reprovou a cena ("ficou ruim") e pediu para apagar o Premium e colocar o `.viz` de verdade dentro do app. Esta rodada só remove: **a cena saiu inteira**.
 - Removidos: `SpectrumPremiumShader.kt` (MASK + COMPOSE), `SpectrumPremiumTest.kt`, `StudioScene.SPECTRUM_PREMIUM`, `StudioPreset.SPECTRUM_PREMIUM`, os dois programas GL (`premiumMaskProgram`/`premiumComposeProgram`) e todos os ramos no `EternoGpuPreview`, o slider `premiumMist` (settings, store, editor) e as entradas nas listas de templates (Início, galeria, workspace, miniatura, painel, editor de cenas).

@@ -154,19 +154,9 @@ internal fun VisualizerEditor(
                 }
             }
             result.onSuccess { (full, identity) ->
-                val base = if (settings.scene == StudioScene.REFERENCE) settings
-                    else StudioPreset.AVEE_REFERENCE.curatedFor(settings)
-                onSettingsChange(base.copy(
-                    referenceScenePath = full.sceneFile.absolutePath,
-                    referenceSceneEditsPath = "",
-                    nativeVizPreviewEnabled = false,
-                    nativeVizPreviewComposition = 0,
-                    nativeVizDebugMode = 0,
-                    centerLogoUri = identity?.profileLogo ?: "",
-                    profileNameImageUri = identity?.profileNameArt ?: "",
-                    centerTextEnabled = true,
-                    showTimecode = true
-                ))
+                onSettingsChange(AveeVizImportSettings.afterImport(settings,
+                    full.sceneFile.absolutePath,
+                    identity?.profileLogo, identity?.profileNameArt))
                 importMessage = "Importação integral: ${full.compositionCount} composições, " +
                     "${full.elementCount} elementos, ${full.archiveEntries} entradas. " +
                     "Abra Composições para editar a estrutura original."
@@ -1312,7 +1302,8 @@ internal fun VisualizerEditor(
                             }
                         }
                         Spacer(Modifier.height(14.dp))
-                        if (advancedMode) {
+                        // GPU LAB and quality are shown in Simples too: a fresh install
+                        // opens in Simples, which hid the measuring tools completely.
                         StudioLabel("GPU LAB — EXPERIMENTAL")
                         StudioSwitch(
                             "Motor gráfico GPU",
@@ -1346,7 +1337,6 @@ internal fun VisualizerEditor(
                             }
                         }
                         Hint("Se o app engasgar, use Equilibrado ou Econômico. A quantidade de elementos escolhida fica salva; o limite afeta apenas a prévia no perfil selecionado.")
-                        }
                         Spacer(Modifier.height(14.dp))
                         Button(
                             onClick = {

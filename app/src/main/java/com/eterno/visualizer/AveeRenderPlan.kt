@@ -120,9 +120,7 @@ internal object AveeRenderCoverage {
         "Bars" -> if (node.propertyValue("ShapePath") == "Circle")
             AveePassCoverage.BARS_CIRCLE else AveePassCoverage.UNSUPPORTED
         "AudioProvider" -> AveePassCoverage.NEEDS_AUDIO_PROVIDER
-        "BlurEffect", "MotionBlurEffect", "RgbSplitEffect", "EdgeEffect",
-        "MirrorEffect", "LiquifyEffect", "ColorCorrection", "FOV" ->
-            AveePassCoverage.NEEDS_COMPOSITION_FX
+        in AveeVizEffectKinds.types -> AveePassCoverage.NEEDS_COMPOSITION_FX
         else -> AveePassCoverage.UNSUPPORTED
     }
 

@@ -165,9 +165,7 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
                         }
                         "Particles" -> particles.draw(node,w,h,timeSeconds,kick)
                         "Text" -> textPass.draw(node,w,h,timeSeconds,durationSeconds)
-                        "MirrorEffect","BlurEffect","RgbSplitEffect",
-                        "MotionBlurEffect","EdgeEffect","FOV",
-                        "ColorCorrection","LiquifyEffect" ->
+                        in AveeVizEffectKinds.types ->
                             effects.draw(node,allowedSource,
                                 w,h,timeSeconds,kick,
                                 AveeVizDebugRules.bypassFx(debugMode))

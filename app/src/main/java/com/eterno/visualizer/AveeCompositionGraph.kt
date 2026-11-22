@@ -94,7 +94,8 @@ internal enum class AveeElementKind(val type: String) {
     APP_LOGO("AppLogo"),
     COLOR_CORRECTION("ColorCorrection"),
     LIQUIFY("LiquifyEffect"),
-    FOV("FOV")
+    FOV("FOV"),
+    PIXEL("PixelEffect")
 }
 
 /** A user-visible property, without ever flattening/rewriting the source JSON. */

@@ -54,12 +54,12 @@ class AveeCompositionGraphTest {
             .rawProperty("ShapePath")?.optJSONObject("radius")?.opt("v").toString())
     }
 
-    @Test fun allFourteenKnownElementKindsAreRepresentedWithoutFiltering() {
+    @Test fun allFifteenKnownElementKindsAreRepresentedWithoutFiltering() {
         val types = AveeElementKind.values().map { it.type }.toSet()
-        assertEquals(14, types.size)
+        assertEquals(15, types.size)
         assertTrue(types.containsAll(listOf(
             "Image", "AudioProvider", "Bars", "Particles", "Text",
-            "BlurEffect", "MotionBlurEffect", "RgbSplitEffect",
+            "BlurEffect", "MotionBlurEffect", "RgbSplitEffect", "PixelEffect",
             "EdgeEffect", "MirrorEffect", "AppLogo", "ColorCorrection",
             "FOV", "LiquifyEffect"
         )))

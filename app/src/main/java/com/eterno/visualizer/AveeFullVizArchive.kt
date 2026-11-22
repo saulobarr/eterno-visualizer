@@ -45,16 +45,26 @@ internal object AveeFullVizArchive {
         require(uri.scheme == "content") {
             "Selecione o projeto .viz pelo gerenciador de arquivos."
         }
-        val root = File(context.filesDir, "avee_scene_archives").apply { mkdirs() }
-        val temporary = File(context.cacheDir, "viz_import_${UUID.randomUUID()}").apply {
+        val stream = context.contentResolver.openInputStream(uri)
+            ?: error("Não foi possível abrir o arquivo .viz.")
+        return importStream(stream,
+            File(context.filesDir, "avee_scene_archives"), context.cacheDir)
+    }
+
+    /**
+     * The whole import without Android types, so JVM tests can feed the
+     * founder's real .viz files through exactly the code the app runs.
+     * [stream] is always closed.
+     */
+    internal fun importStream(stream: java.io.InputStream, root: File, cacheDir: File): AveeFullVizResult {
+        root.mkdirs()
+        val temporary = File(cacheDir, "viz_import_${UUID.randomUUID()}").apply {
             require(mkdirs()) { "Não foi possível preparar a importação." }
         }
         var committed = false
         try {
             val files = LinkedHashMap<String, JSONObject>()
             var totalBytes = 0L
-            val stream = context.contentResolver.openInputStream(uri)
-                ?: error("Não foi possível abrir o arquivo .viz.")
             stream.use { input ->
                 ZipInputStream(input.buffered()).use { zip ->
                     var count = 0

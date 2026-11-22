@@ -2,6 +2,13 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [0.9.29.1 · correções do teste do fundador: .viz importado no renderer real e GPU LAB visível] — 2026-11-22
+
+- **Importação de `.viz`:** a importação em si funciona (os dois arquivos do fundador passam pelo mesmo código em teste JVM: 52 e 29 composições). O defeito vinha depois: o app gravava `nativeVizPreviewEnabled = false` e `gpuPreviewEnabled` ficava no padrão (desligado). A prévia mostrava a aproximação antiga, não as camadas do arquivo. Agora a importação liga o motor GPU e o renderer de composições. Se ele falhar, a prévia mostra o diagnóstico na tela.
+- `AveeVizImportSettings.afterImport` (função pura, testada) e `AveeFullVizArchive.importStream` (o mesmo código da importação, sem tipos Android).
+- **Aba Projeto:** "GPU LAB" (medidor de custo, diagnóstico, motor GPU) e "Renderização" aparecem também no modo Simples. Instalação nova abre no Simples, e isso escondia as ferramentas.
+- Testes novos em `AveeVizImportFlowTest` (3 casos). Versão 0.9.29.1 (125).
+
 ## [0.9.29.0 · .viz: PixelEffect e as três cores do RGB split] — 2026-11-22
 
 - Auditoria dos dois `.viz` do fundador (`exem.viz`: 52 composições; `visualizer_19(2).viz`: 29) contra o renderer: todos os tipos de elemento tinham passe, **menos `PixelEffect`**. Ele caía no `else -> false`, a composição ficava transparente e quem a consumia recebia vazio — no `exem.viz` isso cortava a cadeia 29 → 30 (Pixel) → 45 (Liquify).

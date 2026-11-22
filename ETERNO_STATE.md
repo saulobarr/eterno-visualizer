@@ -414,3 +414,8 @@ Lacunas medidas (propriedades presentes nos dois arquivos que o código não lê
 
 Em aberto:
 - [ ] Redmi: importar `exem.viz`, composição final; ver o mosaico do Pixel e as cores do split.
+
+Teste do fundador (22/11, APK Eterno Teste 0.9.29.0): "não dá para importar .viz" e "sumiu o que mede e testa na aba Projeto". Causas encontradas:
+- [ ] A importação passava, mas a prévia não usava o renderer de composições (`nativeVizPreviewEnabled = false`, GPU desligada no padrão). Corrigido em 0.9.29.1.
+- [ ] O GPU LAB só aparecia no modo Avançado; o app de teste abre no Simples. Agora aparece nos dois modos.
+- [ ] Redmi: importar `exem.viz`; se a prévia mostrar um texto de diagnóstico embaixo, mandar print desse texto.

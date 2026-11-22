@@ -2,6 +2,13 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [Seguir a música · o mapa vira keyframes nos impactos] — 2026-11-22
+
+- O mapa da música deixa de ser só informação: o botão **Seguir a música** escreve keyframes de verdade nos quatro impactos (tranco, zoom, RGB split e motion blur).
+- `SongChoreography` (Kotlin puro): cada seção **segura** o próprio nível do começo ao fim — o drop fica no talo durante o drop inteiro em vez de escorregar até a próxima seção — e só o build sobe (1,05 → 1,65) até 1 ms antes do drop. Níveis: intro 0,55 · base 1,00 · drop 1,92 · quebra 0,60 · final 0,45 (faixa dos sliders é 0..2).
+- São chaves comuns do `Automation`, aplicadas pelo renderer por tempo de mídia (`atTime`), então valem na prévia **e** no MP4; dá para editar losango por losango nas pistas de keyframes ou desfazer no editor. Reaplicar substitui só os quatro impactos e preserva as outras pistas.
+- Versão 0.9.30.0 (125). Verificado: 9 testes novos em `SongChoreographyTest`, incluindo o valor que o renderer vê em cada momento. **Não verificado no aparelho**: se o resultado na música real bate no ouvido (o ajuste é nos níveis, em `SongChoreography`).
+
 ## [Mapa da música · intro, base, build, drop, quebra e final na linha do tempo] — 2026-11-22
 
 - Ideia 729 do catálogo ("estrutura musical automática"), feita com o que a análise já entrega: nada de novo passe de áudio, nenhum custo no renderer.

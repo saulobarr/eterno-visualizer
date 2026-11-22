@@ -414,3 +414,19 @@ Em aberto:
 - [ ] Ver no Redmi: cores/legenda legíveis, toque precisando pular para o começo da seção, e se o mapa de phonk/funk/trap reais bate com o ouvido. Se errar muito, o ajuste é nos percentis (`.25`/`.85`) ou no `EDGE_FRACTION`, não na ideia.
 
 Próximo passo natural (não feito): usar o mapa para escrever automação — o macro "Intensidade dos impactos" seguindo a seção (build subindo, drop no talo, quebra baixando) num botão só.
+
+### Vigésima primeira rodada (22/11, Seguir a música)
+
+O mapa da música virou roteiro: um botão escreve automação nos impactos.
+
+Feito:
+- [x] `SongChoreography.kt` (Kotlin puro): 2 chaves por seção (começo e fim), então a seção **segura** o nível — drop no talo do começo ao fim do drop, sem escorregar. Só o build sobe (1,05 → 1,65) até 1 ms antes do drop. Níveis: intro .55 · base 1.00 · drop 1.92 · quebra .60 · final .45.
+- [x] Escreve nas pistas reais de keyframes: `STACK_SHAKE/ZOOM/SPLIT/BLUR` (as mesmas que o macro dos impactos move à mão). Preserva outras pistas; reaplicar substitui só essas quatro.
+- [x] Botão **Seguir a música** no cartão do mapa, com aviso "já está seguindo o mapa" e o texto de que substitui os keyframes dos impactos.
+- [x] `SongChoreographyTest` (9 casos), incluindo o valor que o renderer resolve em cada instante; versão 0.9.30.0 (125).
+
+Confirmação técnica: automação **já** era aplicada no renderer (`s = s.atTime(mediaTimeMs)` em `EternoGpuPreview`), então os keyframes daqui valem em prévia e MP4. Minha suspeita inicial de que eram inertes estava errada.
+
+Em aberto:
+- [ ] Ouvir no Redmi: build subindo e drop segurando no talo; se exagerar, baixar `DROP` para ~1.7.
+- [ ] Decisão do fundador: quando o drop chega, o visual deve **bater mais forte** (o que está aqui) ou **abrir/iluminar** (menos tremor, mais brilho)? Hoje só o primeiro.

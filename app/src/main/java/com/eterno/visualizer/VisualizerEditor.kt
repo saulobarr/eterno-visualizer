@@ -681,7 +681,8 @@ internal fun VisualizerEditor(
                     1 -> {
                         StudioTitle("Resposta sonora", "Ajuste o comportamento da energia")
                         SongMapCard(bridge = beatSync, ready = beatSyncStatus.phase == BeatSyncPhase.READY,
-                            positionMs = positionMs, durationMs = durationMs, onSeekTo = onSeekTo)
+                            positionMs = positionMs, durationMs = durationMs, onSeekTo = onSeekTo,
+                            settings = settings, onSettingsChange = onSettingsChange)
                         KickEditorCard(bridge = beatSync, ready = beatSyncStatus.phase == BeatSyncPhase.READY,
                             positionMs = positionMs, durationMs = durationMs, editsRaw = settings.kickEdits,
                             onEdits = { onSettingsChange(settings.copy(kickEdits = it)) }, onSeekTo = onSeekTo)

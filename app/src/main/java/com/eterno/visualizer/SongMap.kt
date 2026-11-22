@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -52,6 +53,8 @@ internal fun SongMapCard(
     positionMs: Long,
     durationMs: Long,
     onSeekTo: (Long) -> Unit,
+    settings: VisualizerSettings,
+    onSettingsChange: (VisualizerSettings) -> Unit,
 ) {
     val timeline = remember(ready) { bridge.detectedTimeline() }
     val sections = remember(timeline) { timeline?.let { SongStructure.from(it) } ?: emptyList() }
@@ -134,6 +137,24 @@ internal fun SongMapCard(
                 val playX = (positionMs.toDouble() / durationMs * w).toFloat()
                 drawRect(color = EternoColors.Text, topLeft = Offset(playX - 1f, 0f), size = Size(2f, h))
             }
+
+            // The map is also a script: one tap writes real keyframes on the four impacts.
+            val following = SongChoreography.PARAMS.all { p ->
+                settings.automation[p.id]?.size == SongChoreography.keys(sections).size
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(
+                    onClick = { onSettingsChange(SongChoreography.apply(settings, sections)) },
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                ) { Text("Seguir a música", fontSize = 12.sp) }
+                Text(if (following) "já está seguindo o mapa" else "escreve keyframes nos 4 impactos",
+                    color = EternoColors.Muted, fontSize = 10.sp)
+            }
+            Text("Build sobe, drop no talo, quebra baixa. Substitui os keyframes dos quatro " +
+                "impactos — dá para ajustar losango por losango ou desfazer.",
+                color = EternoColors.Muted, fontSize = 10.sp)
 
             val present = sections.map { it.kind }.distinct()
             Row(Modifier.fillMaxWidth().padding(top = 6.dp),

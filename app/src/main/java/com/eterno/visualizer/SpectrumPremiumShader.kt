@@ -6,10 +6,11 @@ package com.eterno.visualizer
  * The founder's note after testing on the Redmi: the scene had too many bars and
  * the ears read as thin blades. What he wants is the Feline circle, clean:
  *
- *  1. MASK   (half res)  one round disc, and the spectrum as a **continuous
- *                        mirrored ring behind it** — no slivers, no 64 slices,
- *                        no ears. The ring's outline is one smooth curve, so it
- *                        reads as a soft round halo growing out of the circle.
+ *  1. MASK   (half res)  one round disc, and the spectrum as a **ring of fine
+ *                        mirrored lines behind it** — the Avee Player look
+ *                        (hairlines on a circle), no chunky bars, no 64
+ *                        slices, no ears. Heights are read smoothly, so the
+ *                        tip outline is one round curve.
  *                        Inside the head: a soft echo ring 131 ms earlier and a
  *                        single kick shockwave.
  *                        R = silhouette, G = ring light, B = shock, A = heat.
@@ -87,10 +88,11 @@ float atmosFog(vec2 screen, float t) {
 """
 
     /**
-     * Pass 1: the circle and the ring behind it. The spectrum is read as one
-     * continuous curve over 180 degrees (mirrored), never as 64 separate bars,
-     * so the ring has a single soft outline. It grows out of the disc edge, and
-     * the disc is drawn over its base: the ring sits behind the circle.
+     * Pass 1: the circle and the ring of hairlines behind it. 160 mirrored lines
+     * take their height from a five-tap reading of the bands, so the tip outline
+     * is one round curve and each line stays thinner than a pixel pair. They
+     * grow out of the disc edge, and the disc is drawn over their base: the
+     * spectrum sits behind the circle, as the founder asked.
      */
     const val MASK = """#version 300 es
 precision highp float;
@@ -151,32 +153,45 @@ void main() {
     float heat = 0.0;
     float energy = 0.0;
 
-    // ---------- Spectrum ring, behind the circle ----------
+    // ---------- Spectrum ring: fine lines behind the circle ----------
+    // The reference .viz (Avee Player) draws the spectrum as ~300 hairlines on
+    // a circle, not as chunky bars. 160 mirrored lines here keep the tip
+    // outline a single round curve while each line stays thin in screen space.
     float lowE = bandAvg(0.04, 0.30);
     float highE = bandAvg(0.42, 0.92);
     float pair = pow(clamp((0.58 * lowE + 0.52 * highE - 0.010) / 0.990, 0.0, 1.0), 0.80);
     float dropPull = 1.0 - 0.72 * clamp(uDrop, 0.0, 1.0);
-    float v = bandSmooth(u);
-    float h = pow(clamp((v - 0.020) / 0.980, 0.0, 1.0), 1.05);
+    const float N = 160.0;
+    float fu = u * N;
+    float slot = floor(fu + 0.5);
+    float cu = clamp(slot / N, 0.0, 1.0);
+    // Height at this line's own angle, smoothed over five taps: a continuous
+    // reading of the bands, so the ring never shows the 64 steps.
+    float hv = bandSmooth(cu);
+    float h = pow(clamp((hv - 0.020) / 0.980, 0.0, 1.0), 1.10);
     // Shoulders carry a little more than the poles, so the ring stays round.
-    float shoulder = 0.62 + 0.38 * smoothstep(0.20, 1.0, abs(sin(phi)));
+    float shoulder = 0.66 + 0.34 * smoothstep(0.20, 1.0, abs(sin(phi)));
     // A slow breath in media time keeps quiet passages alive.
-    float breath = 0.010 * sin(phi * 3.0 - uMediaSec * 1.1) * (0.3 + 0.7 * uBeat);
-    float ext = R * (0.035 + 1.15 * uEarLevel * h * shoulder + breath) * dropPull;
+    float breath = 0.008 * sin(phi * 3.0 - uMediaSec * 1.1) * (0.3 + 0.7 * uBeat);
+    float ext = R * (0.045 + 0.62 * uEarLevel * h * shoulder + breath) * dropPull;
     // Soft ceiling: the ring never touches the frame edge or the corners.
     float limit = max(min(aspect, 1.0) * 0.94 -
         length(vec2(uOffset.x * aspect, uOffset.y)), R * 1.35);
     float span = max(limit - R, 1e-4);
     float top = R + span * (1.0 - exp(-max(ext, 0.0) / span));
-    float ring = smoothstep(top + aa, top - aa, r) *
-                 smoothstep(R - 0.012 * R, R + 0.004 * R, r);
-    body = max(body, ring);
-    // Crest: the ring's own outline, thin and bright, and its energy.
-    float crestW = 0.006 + 0.008 * clamp(uThickness, 0.0, 1.0);
-    float crest = exp(-pow((r - top) / (crestW + aa), 2.0)) * step(R, r);
-    light = max(light, crest);
-    energy = max(energy, h * crest * 1.35);
-    heat = max(heat, crest * (0.35 + 0.65 * h));
+    // One hairline: thin in screen space, so it never reads as a bar.
+    float du = abs(fu - slot) / N;
+    float lineW = 0.0009 + 0.0007 * clamp(uThickness, 0.0, 1.0);
+    float line = 1.0 - smoothstep(lineW, lineW + aa * 0.8, du * PI * max(r, R * 0.5));
+    float inLine = smoothstep(top + aa, top - aa, r) *
+                   smoothstep(R - 0.010 * R, R + 0.004 * R, r);
+    float lineBody = line * inLine;
+    body = max(body, lineBody);
+    light = max(light, lineBody * 0.92);
+    energy = max(energy, h * lineBody * 1.60);
+    // The tip of each line carries a small, warm cap.
+    heat = max(heat, line * smoothstep(top + aa, top - aa, r) *
+               exp(-pow((r - top) / (0.010 * R + aa), 2.0)) * (0.35 + 0.65 * h));
 
     // ---------- Echo inside the circle (the spectrum 131 ms earlier) ----------
     float histAvg = 0.0;
@@ -214,7 +229,7 @@ void main() {
 """
 
     /**
-     * Pass 3: background, smoke, the circle, the ring colored by its own radius,
+     * Pass 3: background, smoke, the circle, the hairline ring colored by radius,
      * the circle's rim, the shockwave, the logos, the mist clouds drifting in
      * front and the grade.
      */

@@ -2,6 +2,14 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [Spectrum Premium · anel de linhas finas atrás do círculo, como no .viz] — 2026-11-22
+
+- Com os dois `.viz` em mãos (`exem.viz` e `visualizer_19(2).viz`, enviados na `main`), medi a receita do Avee Player: o spectrum é **`Bars` com `ShapePath = Circle`**, `Segment1 = Line` (traço fino, não barra), **300 amostras** por provedor (`sampleOutCount = 300`), raio do círculo **1,0** com `scale` **0,37**, `heightScale` **0,85–0,95** e `minHeightScale` **0,009** — ou seja, quase nenhuma altura mínima e muitas linhas finas em volta do círculo. Várias cópias do mesmo anel entram com atrasos escalonados de **100, 121, 131, 151 e 200 ms** (`audioDurationMs`) e há `BlurEffect`/`EdgeEffect`/`MotionBlur` em volta: é isso que dá o aspecto redondo e limpo, e não barras.
+- O Premium passou a desenhar **160 linhas finas espelhadas** (metade de 300+, suficiente em 180°) por cima do disco e **por trás dele**: cada linha tem espessura de tela constante (~1 px e meio no mask em meia resolução), então nunca lê como barra; a altura vem de uma leitura suavizada em 5 taps das bandas, de modo que o contorno das pontas é uma curva redonda só, sem os degraus de 64.
+- Altura contida: base de 4,5% do raio e até **0,62 × o nível do anel** com o áudio, mais o ombro que deixa o anel redondo e um teto suave que o impede de encostar na moldura; no drop o anel recolhe 72%.
+- O que ficou do bloco anterior: o disco limpo, o **aro fino** do círculo, o eco interno de 131 ms, uma shockwave por kick, a paleta correndo pelo raio e a **névoa** na frente.
+- Versão 0.9.34.0 (129). Verificado: shaders **56/56** e **13/13** pares, testes e `:app:assembleDebug`. **Não verificado no aparelho**: se 160 linhas ficam nítidas no Redmi em meia resolução (se tremerem, o ajuste é `lineW` e `aa * 0.8` no MASK).
+
 ## [Spectrum Premium · um círculo limpo com o spectrum redondo por trás] — 2026-11-22
 
 - Terceira passada do Premium, depois de o fundador dizer que as orelhas ficaram piores: **as orelhas saíram**. A cena agora é **um círculo limpo** (o disco do Feline, mesma escala e mesmo lugar) com o spectrum desenhado como **um anel contínuo redondo por trás dele** — uma curva só, sem fatias de 64, sem fios e sem barrinhas soltas.

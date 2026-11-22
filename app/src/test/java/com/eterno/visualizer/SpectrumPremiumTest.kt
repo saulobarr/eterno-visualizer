@@ -90,15 +90,17 @@ class SpectrumPremiumTest {
         val mask = SpectrumPremiumShader.MASK
         // One disc, nothing else owns the silhouette.
         assertTrue(mask.contains("float body = smoothstep(R + aa, R - aa, r);"))
-        // Continuous ring: no blades, no 64-slot slicing, no bars per ear.
+        // Fine lines, not chunky bars: no blades, no 64-slot slicing, no ears.
         assertFalse(mask.contains("float blade("))
         assertFalse(mask.contains("bu * 64.0"))
         assertFalse(mask.contains("uEarStyle"))
         assertFalse(mask.contains("bandSmooth(0.055"))
-        assertTrue(mask.contains("float v = bandSmooth(u);"))
-        // The ring starts at the disc edge and the disc is drawn over it.
-        assertTrue(mask.contains("smoothstep(R - 0.012 * R, R + 0.004 * R, r)"))
-        assertTrue(mask.contains("body = max(body, ring);"))
+        assertTrue(mask.contains("const float N = 160.0;"))
+        assertTrue(mask.contains("float line = 1.0 - smoothstep(lineW"))
+        assertTrue(mask.contains("bandSmooth(cu)"))
+        // The lines start at the disc edge and the disc is drawn over them.
+        assertTrue(mask.contains("smoothstep(R - 0.010 * R, R + 0.004 * R, r)"))
+        assertTrue(mask.contains("body = max(body, lineBody);"))
         val compose = SpectrumPremiumShader.COMPOSE
         // The circle gets one clean rim, and the ring is colored by its radius.
         assertTrue(compose.contains("float rim = exp("))

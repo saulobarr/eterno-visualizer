@@ -478,4 +478,18 @@ Feito:
 Em aberto:
 - [ ] Ver no Redmi: se o anel lê como "barras atrás do círculo", se em música calma ele fica elegante (sem sumir) e o custo de GPU.
 - [ ] Ajuste fino em `MASK`: `1.15 * uEarLevel` (alcance), `shoulder` (redondeza), `0.035 * R` (base) e `crestW` (espessura da ponta). Névoa em `mistPuff`.
-- [ ] Reenviar os dois `.viz` do Avee Player para casar raio/quantidade de barras com a referência.
+- [x] Os `.viz` chegaram na `main` (`exem.viz`, `visualizer_19(2).viz`). Medidos: `Bars` com `ShapePath = Circle`, `Segment1 = Line`, `sampleOutCount = 300`, `scale 0.37`, `heightScale 0.85–0.95`, `minHeightScale 0.009`, várias cópias atrasadas 100–200 ms e Blur/Edge em volta.
+
+### Vigésima quinta rodada (22/11, Premium com anel de linhas finas)
+
+Com os `.viz` medidos, a geometria foi trocada para a do Avee Player em vez da minha estimativa.
+
+Feito:
+- [x] `MASK`: o anel contínuo virou **160 linhas finas espelhadas** (`const float N = 160.0`, `Segment1 = Line` do Avee). Altura por ângulo com `bandSmooth` em 5 taps; espessura constante em tela (`lineW = 0.0009 + 0.0007 * uThickness`, ~1,5 px no mask de meia resolução) para nunca ler como barra.
+- [x] Altura: `0.045 + 0.62 * uEarLevel * h * shoulder` (era 1,15), ombro 0,66–1,00 e teto suave; no drop recolhe 72%. O disco continua desenhado na frente da base das linhas (barras atrás do círculo).
+- [x] Ponte das pontas em `heat` (cap quente) para as linhas não terminarem secas; paleta por raio no COMPOSE mantida.
+- [x] Versão 0.9.34.0 (129). Shaders 56/56 e 13/13; testes verdes.
+
+Em aberto:
+- [ ] Ver no Redmi: nitidez das 160 linhas no mask de meia resolução (se tremer, mexer em `lineW` e `aa * 0.8`) e o custo de GPU.
+- [ ] Se o fundador quiser literalmente as camadas atrasadas do `.viz`, dá para desenhar 2–3 anéis de linhas extras usando as linhas 100/151/200 ms do `uLowHist` (hoje só a de 131 ms vira eco interno).

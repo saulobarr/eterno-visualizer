@@ -108,4 +108,28 @@ class SpectrumPremiumTest {
         assertTrue(compose.contains("mistPuff"))
         assertTrue(compose.contains("uMist"))
     }
+
+    /**
+     * Founder's note after the Redmi test: on a strong kick the ring stayed
+     * low and polite. The hit now drives every line at once, the reach opens
+     * up to the top, and any sound at all keeps a tremble going.
+     */
+    @Test fun barsPunchWithTheHitAndNeverFreeze() {
+        val mask = SpectrumPremiumShader.MASK
+        // The kick and the beat slam the whole ring outward.
+        assertTrue(mask.contains("0.62 * clamp(uKick"))
+        assertTrue(mask.contains("0.58 * clamp(uBeat"))
+        // Reach is no longer a quarter of the circle on a strong hit.
+        assertTrue(mask.contains("1.25 * lvl * h * shoulder"))
+        assertTrue(mask.contains("0.70 * lvl * punch * shoulder"))
+        // Each line trembles on its own clock, and a nearly silent passage still
+        // moves a little instead of freezing.
+        assertTrue(mask.contains("float tremble = sin("))
+        assertTrue(mask.contains("float shake = (0.018 + 0.090 * punch)"))
+        assertTrue(mask.contains("smoothstep(0.006, 0.090, hv)"))
+        // The .viz floor: silence reads almost empty, never a full ring.
+        assertTrue(mask.contains("float reach = 0.020 +"))
+        // Brightness follows height, so a loud line burns instead of staying gray.
+        assertTrue(mask.contains("float grade = clamp(0.55 + 0.75 * h"))
+    }
 }

@@ -161,37 +161,62 @@ void main() {
     float highE = bandAvg(0.42, 0.92);
     float pair = pow(clamp((0.58 * lowE + 0.52 * highE - 0.010) / 0.990, 0.0, 1.0), 0.80);
     float dropPull = 1.0 - 0.72 * clamp(uDrop, 0.0, 1.0);
+    float lvl = clamp(uEarLevel, 0.0, 1.6);
+    // The hit drives every line at once: the ring slams out on the kick or the
+    // beat, then settles back into the spectrum's own shape.
+    float punch = clamp(0.62 * clamp(uKick, 0.0, 1.0) +
+                        0.58 * clamp(uBeat, 0.0, 1.0) +
+                        0.18 * clamp(uIntensity, 0.0, 1.0), 0.0, 1.0);
     const float N = 160.0;
-    float fu = u * N;
+    // Every line trembles on its own clock: the ring shakes instead of moving
+    // as one solid piece.
+    float slotAngle = floor(u * N + 0.5);
+    float cu = clamp(slotAngle / N, 0.0, 1.0);
+    float seed = hash21(vec2(slotAngle, 3.0));
+    float tremble = sin(uMediaSec * (19.0 + 13.0 * seed) + seed * 6.2831);
+    float sway = sin(uMediaSec * (11.0 + 7.0 * seed) + seed * 19.0);
+    float hv = bandSmooth(cu);
+    // Any sound at all keeps a tremble; silence lets the ring go almost still.
+    float audible = smoothstep(0.006, 0.090, hv);
+    float fu = u * N + sway * (0.10 + 0.55 * punch) * audible;
     float slot = floor(fu + 0.5);
-    float cu = clamp(slot / N, 0.0, 1.0);
     // Height at this line's own angle, smoothed over five taps: a continuous
     // reading of the bands, so the ring never shows the 64 steps.
-    float hv = bandSmooth(cu);
-    float h = pow(clamp((hv - 0.020) / 0.980, 0.0, 1.0), 1.10);
+    // The .viz reads 0.009 in silence and 0.85-0.95 at the top of the bar; the
+    // curve below keeps that floor and opens the low end so a soft beat still
+    // lifts the ring.
+    float h = pow(clamp((hv - 0.010) / 0.990, 0.0, 1.0), 0.72);
     // Shoulders carry a little more than the poles, so the ring stays round.
     float shoulder = 0.66 + 0.34 * smoothstep(0.20, 1.0, abs(sin(phi)));
     // A slow breath in media time keeps quiet passages alive.
     float breath = 0.008 * sin(phi * 3.0 - uMediaSec * 1.1) * (0.3 + 0.7 * uBeat);
-    float ext = R * (0.045 + 0.62 * uEarLevel * h * shoulder + breath) * dropPull;
+    float shake = (0.018 + 0.090 * punch) * lvl * audible * tremble;
+    // Reach: the spectrum's own height plus the hit pushing the whole ring out,
+    // so a strong kick goes to the top instead of staying politely low.
+    float reach = 0.020 + 1.25 * lvl * h * shoulder + 0.70 * lvl * punch * shoulder;
+    float ext = R * (reach + breath + shake) * dropPull;
     // Soft ceiling: the ring never touches the frame edge or the corners.
     float limit = max(min(aspect, 1.0) * 0.94 -
         length(vec2(uOffset.x * aspect, uOffset.y)), R * 1.35);
     float span = max(limit - R, 1e-4);
     float top = R + span * (1.0 - exp(-max(ext, 0.0) / span));
-    // One hairline: thin in screen space, so it never reads as a bar.
+    // One hairline: thin in screen space, but never thinner than a pixel pair
+    // in the half-res mask, or the ring washes out to nothing.
     float du = abs(fu - slot) / N;
-    float lineW = 0.0009 + 0.0007 * clamp(uThickness, 0.0, 1.0);
+    float lineW = 0.0012 + 0.0009 * clamp(uThickness, 0.0, 1.0);
     float line = 1.0 - smoothstep(lineW, lineW + aa * 0.8, du * PI * max(r, R * 0.5));
     float inLine = smoothstep(top + aa, top - aa, r) *
                    smoothstep(R - 0.010 * R, R + 0.004 * R, r);
     float lineBody = line * inLine;
     body = max(body, lineBody);
-    light = max(light, lineBody * 0.92);
-    energy = max(energy, h * lineBody * 1.60);
+    // Brightness follows height: a quiet line stays dim, a loud one burns.
+    float grade = clamp(0.55 + 0.75 * h + 0.55 * punch, 0.0, 1.7);
+    light = max(light, lineBody * (0.55 + 0.55 * grade));
+    energy = max(energy, h * lineBody * (1.30 + 1.10 * punch));
     // The tip of each line carries a small, warm cap.
     heat = max(heat, line * smoothstep(top + aa, top - aa, r) *
-               exp(-pow((r - top) / (0.010 * R + aa), 2.0)) * (0.35 + 0.65 * h));
+               exp(-pow((r - top) / (0.010 * R + aa), 2.0)) *
+               (0.30 + 0.70 * h) * (0.75 + 0.55 * punch));
 
     // ---------- Echo inside the circle (the spectrum 131 ms earlier) ----------
     float histAvg = 0.0;
@@ -383,7 +408,7 @@ void main() {
     g += halo * halo * (1.0 - m) * (1.05 + 0.75 * beat + 1.30 * glowHit * uImpact) * so;
     // The silhouette's own edge: definition without any drawn frame.
     g += edge * (0.34 + 0.28 * beat) * so;
-    g += barLight * so;
+    g += barLight * so * (0.92 + 0.45 * beat + 0.55 * glowHit * uImpact);
     g += shock * (0.55 + 0.9 * heat) * so;
 
     vec2 p = screen - vec2(uOffset.x * aspect, uOffset.y);
@@ -430,7 +455,7 @@ void main() {
     vec3 barCol = mix(uColor2, uColor1, smoothstep(0.0, 0.55, bandT));
     barCol = mix(barCol, uColor0, smoothstep(0.40, 1.0, bandT));
     barCol = mix(barCol, uColor0, smoothstep(0.55, 1.0, heat) * 0.45);
-    col += barCol * barLight * (0.95 + 0.50 * beat) * so;
+    col += barCol * barLight * (0.95 + 0.50 * beat + 0.60 * glowHit * uImpact) * so;
     col += mix(uColor0, vec3(1.0), 0.75) * heat * heat * (0.90 + 0.60 * beat) * so;
 
     // ---------- The circle's rim: one clean line, nothing else ----------

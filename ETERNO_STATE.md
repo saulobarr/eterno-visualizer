@@ -493,3 +493,18 @@ Feito:
 Em aberto:
 - [ ] Ver no Redmi: nitidez das 160 linhas no mask de meia resolução (se tremer, mexer em `lineW` e `aa * 0.8`) e o custo de GPU.
 - [ ] Se o fundador quiser literalmente as camadas atrasadas do `.viz`, dá para desenhar 2–3 anéis de linhas extras usando as linhas 100/151/200 ms do `uLowHist` (hoje só a de 131 ms vira eco interno).
+
+### Vigésima sexta rodada (22/11, Premium com intensidade e shake)
+
+O fundador aprovou o desenho e apontou o que faltava: nos kicks/beats fortes as linhas continuavam baixas, sem intensidade. Regra dele: **se o áudio é baixo, fica baixo ou quase invisível; se tem um pouquinho de beat, tem shake para não ficar sem movimento**.
+
+Feito:
+- [x] `punch` no MASK: `0.62·uKick + 0.58·uBeat + 0.18·uIntensity` empurra **todas** as linhas de uma vez. Alcance virou `0.020 + 1.25·lvl·h·shoulder + 0.70·lvl·punch·shoulder` (antes só `0.045 + 0.62·lvl·h·shoulder`): no kick forte o anel chega ao teto suave do quadro.
+- [x] Base da altura em 2% do raio (o `minHeightScale` 0,009 do `.viz`) e curva `pow(…, 0.72)` nas bandas: áudio baixo → anel baixo/quase invisível, mas nunca travado.
+- [x] Shake por linha: `seed = hash21(slot)`, dois senos por `uMediaSec`; `shake = (0.018 + 0.090·punch)·lvl·audible·tremble` entra no `ext` e as linhas também deslizam de lado (`sway`, até ~0,65 de slot). `audible = smoothstep(0.006, 0.090, hv)`: qualquer som mantém o tremor, silêncio deixa quase parado.
+- [x] Brilho pela altura (`grade = 0.55 + 0.75·h + 0.55·punch`) no `light`/`energy`/`heat`; no COMPOSE o `glowHit` do kick também acende o anel (`g`, `col`).
+- [x] `lineW = 0.0012 + 0.0009·uThickness` para a linha não dissolver em meia resolução. `SpectrumPremiumTest`: 8 casos, novo `barsPunchWithTheHitAndNeverFreeze`. Versão 0.9.35.0 (130).
+
+Em aberto:
+- [ ] Ver no Redmi: se o kick realmente leva o anel ao topo e se o tremor lê como movimento (não como ruído).
+- [ ] Ajuste fino se precisar: `1.25` (altura do spectrum), `0.70` (empurrão do kick), `0.018 + 0.090` (tremor) e `0.020` (base).

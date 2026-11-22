@@ -2,6 +2,15 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [Spectrum Premium · as linhas batem no kick e tremem sempre] — 2026-11-22
+
+- Depois do teste no Redmi: "os bars ainda não têm intensidade, nos beats ou kicks fortes continuam muito baixo". O alcance do anel era **0,62 × o nível** e não subia no kick; agora o kick e o beat empurram **todas as linhas ao mesmo tempo** (`punch = 0.62·kick + 0.58·beat + 0.18·intensidade`) e essa batida entra no alcance como mais **0,70 × nível**, somada à altura do próprio spectrum (agora **1,25 × nível**, antes 0,62). No kick forte o anel vai até o teto do quadro em vez de ficar baixo e educado.
+- **Fiel ao `.viz`**: a base da altura caiu para 2% do raio (o Avee usa `minHeightScale` 0,009) e a curva das bandas abriu (`pow` 0,72), então **áudio baixo deixa o anel baixo ou quase invisível**, como ele pediu, mas nunca o trava.
+- **Shake em cada linha**: cada fio tem o seu próprio relógio (sorteio por índice da linha + tempo de mídia), então o anel treme em vez de se mover como um bloco só. O tremor tem piso (`0,018 × nível`) e cresce com o `punch` (`0,090`), some só quando o áudio está de fato quase nulo (`smoothstep(0.006, 0.090, hv)`), e as linhas também deslizam de lado (até ~0,65 de um slot) — **um pouquinho de beat já dá movimento**.
+- **Brilho acompanha a altura**: linha baixa fica apagada, linha alta queima (branco-quente na ponta), e o halo e a paleta ganham o pulso do kick (`glowHit`) no COMPOSE — no kick o anel também acende, não só cresce.
+- Espessura mínima subiu de 0,0009 para **0,0012 + 0,0009 × espessura** para a linha não dissolver no mask de meia resolução; o desenho continua fino, sem virar barra.
+- Versão 0.9.35.0 (130). Verificado: shaders **56/56** e **13/13** pares, testes unitários e `:app:assembleDebug`. **Não verificado no aparelho**: quanto o anel realmente sobe no Redmi e se o tremor lê como movimento (e não como ruído) no tamanho da tela.
+
 ## [Spectrum Premium · anel de linhas finas atrás do círculo, como no .viz] — 2026-11-22
 
 - Com os dois `.viz` em mãos (`exem.viz` e `visualizer_19(2).viz`, enviados na `main`), medi a receita do Avee Player: o spectrum é **`Bars` com `ShapePath = Circle`**, `Segment1 = Line` (traço fino, não barra), **300 amostras** por provedor (`sampleOutCount = 300`), raio do círculo **1,0** com `scale` **0,37**, `heightScale` **0,85–0,95** e `minHeightScale` **0,009** — ou seja, quase nenhuma altura mínima e muitas linhas finas em volta do círculo. Várias cópias do mesmo anel entram com atrasos escalonados de **100, 121, 131, 151 e 200 ms** (`audioDurationMs`) e há `BlurEffect`/`EdgeEffect`/`MotionBlur` em volta: é isso que dá o aspecto redondo e limpo, e não barras.

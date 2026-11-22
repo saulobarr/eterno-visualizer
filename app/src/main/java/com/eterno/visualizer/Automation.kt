@@ -11,11 +11,52 @@ import org.json.JSONObject
  * Order (spec): base value → keyframes → BeatSync modulation (inside the
  * renderer) → limits.
  */
+/**
+ * Cubic bezier easing from (0,0) to (1,1) with two handles. X handles are kept in 0..1
+ * so time never runs backwards; Y may overshoot (a spring curve).
+ */
+data class Bezier(val x1: Float, val y1: Float, val x2: Float, val y2: Float) {
+    fun sanitized(): Bezier = Bezier(
+        x1.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f,
+        y1.takeIf { it.isFinite() }?.coerceIn(-1f, 2f) ?: 0f,
+        x2.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 1f,
+        y2.takeIf { it.isFinite() }?.coerceIn(-1f, 2f) ?: 1f,
+    )
+
+    /** Progress at fraction [t] of the segment: solve x(s)=t by bisection, then read y(s). */
+    fun at(t: Float): Float {
+        val x = t.coerceIn(0f, 1f)
+        if (x <= 0f) return 0f
+        if (x >= 1f) return 1f
+        var lo = 0f
+        var hi = 1f
+        repeat(24) {
+            val mid = (lo + hi) * 0.5f
+            if (bx(mid) < x) lo = mid else hi = mid
+        }
+        return by((lo + hi) * 0.5f)
+    }
+
+    private fun bx(s: Float): Float = 3f * (1f - s) * (1f - s) * s * x1 + 3f * (1f - s) * s * s * x2 + s * s * s
+    private fun by(s: Float): Float = 3f * (1f - s) * (1f - s) * s * y1 + 3f * (1f - s) * s * s * y2 + s * s * s
+}
+
+object CurvePresets {
+    val entryExit = Bezier(0.42f, 0f, 0.58f, 1f)
+    val easeIn = Bezier(0.42f, 0f, 1f, 1f)
+    val easeOut = Bezier(0f, 0f, 0.58f, 1f)
+    val spring = Bezier(0.34f, 1.56f, 0.64f, 1f)
+    val all: List<Pair<String, Bezier>> = listOf(
+        "Suave" to entryExit, "Acelerar" to easeIn, "Desacelerar" to easeOut, "Mola" to spring,
+    )
+}
+
 enum class KeyEase(val label: String) {
     LINEAR("Linear"), HOLD("Constante"), SMOOTH("Suave"),
-    EASE_IN("Acelerar"), EASE_OUT("Desacelerar"), OVERSHOOT("Passar e voltar");
+    EASE_IN("Acelerar"), EASE_OUT("Desacelerar"), OVERSHOOT("Passar e voltar"), CUSTOM("Curva");
 
     fun apply(t: Float): Float = when (this) {
+        CUSTOM -> t
         LINEAR -> t
         HOLD -> 0f
         SMOOTH -> t * t * (3f - 2f * t)
@@ -25,7 +66,7 @@ enum class KeyEase(val label: String) {
     }
 }
 
-data class ParamKey(val timeMs: Long, val value: Float, val ease: KeyEase = KeyEase.SMOOTH)
+data class ParamKey(val timeMs: Long, val value: Float, val ease: KeyEase = KeyEase.SMOOTH, val bezier: Bezier? = null)
 
 /** Stable ids: never rename an id once shipped (projects store them). */
 enum class AnimatableParam(val id: String, val label: String, val min: Float, val max: Float) {
@@ -123,7 +164,7 @@ object Automation {
             if (timeMs < b.timeMs) {
                 val span = (b.timeMs - a.timeMs).coerceAtLeast(1L)
                 val t = ((timeMs - a.timeMs).toFloat() / span).coerceIn(0f, 1f)
-                val k = a.ease.apply(t)
+                val k = if (a.ease == KeyEase.CUSTOM) a.bezier?.at(t) ?: t else a.ease.apply(t)
                 return a.value + (b.value - a.value) * k
             }
         }
@@ -134,10 +175,12 @@ object Automation {
         keys.minByOrNull { kotlin.math.abs(it.timeMs - timeMs) }?.takeIf { kotlin.math.abs(it.timeMs - timeMs) <= SNAP_MS }
 
     /** Adds or replaces the key at [timeMs] (snapping to a key that is already here). */
-    fun setKey(keys: List<ParamKey>, timeMs: Long, value: Float, ease: KeyEase? = null): List<ParamKey> {
+    fun setKey(keys: List<ParamKey>, timeMs: Long, value: Float, ease: KeyEase? = null, bezier: Bezier? = null): List<ParamKey> {
         val near = keyNear(keys, timeMs)
         val t = near?.timeMs ?: timeMs.coerceAtLeast(0L)
-        val key = ParamKey(t, value, ease ?: near?.ease ?: KeyEase.SMOOTH)
+        val chosen = ease ?: near?.ease ?: KeyEase.SMOOTH
+        val curve = if (chosen == KeyEase.CUSTOM) (bezier ?: near?.bezier ?: CurvePresets.entryExit).sanitized() else null
+        val key = ParamKey(t, value, chosen, curve)
         return (keys.filterNot { it.timeMs == t } + key).sortedBy { it.timeMs }.take(MAX_KEYS)
     }
 
@@ -157,7 +200,11 @@ object Automation {
     fun toJson(map: Map<String, List<ParamKey>>): JSONObject = JSONObject().apply {
         map.forEach { (id, keys) ->
             put(id, JSONArray().apply {
-                keys.forEach { k -> put(JSONArray().put(k.timeMs).put(k.value.toDouble()).put(k.ease.name)) }
+                keys.forEach { k ->
+                    val row = JSONArray().put(k.timeMs).put(k.value.toDouble()).put(k.ease.name)
+                    k.bezier?.let { b -> listOf(b.x1, b.y1, b.x2, b.y2).forEach { row.put(it.toDouble()) } }
+                    put(row)
+                }
             })
         }
     }
@@ -169,8 +216,10 @@ object Automation {
             val arr = json.optJSONArray(id) ?: return@forEach
             out[id] = (0 until arr.length()).mapNotNull { i ->
                 val k = arr.optJSONArray(i) ?: return@mapNotNull null
+                val bezier = if (k.length() >= 7) Bezier(k.optDouble(3).toFloat(), k.optDouble(4).toFloat(),
+                    k.optDouble(5).toFloat(), k.optDouble(6).toFloat()).sanitized() else null
                 ParamKey(k.optLong(0), k.optDouble(1).toFloat(),
-                    KeyEase.values().firstOrNull { it.name == k.optString(2) } ?: KeyEase.SMOOTH)
+                    KeyEase.values().firstOrNull { it.name == k.optString(2) } ?: KeyEase.SMOOTH, bezier)
             }
         }
         return sanitize(out)

@@ -779,6 +779,12 @@ private fun AnimLevel(
                 }
             }
         }
+        if (here.ease == KeyEase.CUSTOM) {
+            val curve = here.bezier ?: CurvePresets.entryExit
+            fun setCurve(c: Bezier) = onSettingsChange(withKeys(Automation.setKey(keys, here.timeMs, here.value, KeyEase.CUSTOM, c)))
+            CurvePresetRow(curve) { setCurve(it) }
+            BezierEditor(curve, onChange = { setCurve(it) })
+        }
     }
 }
 

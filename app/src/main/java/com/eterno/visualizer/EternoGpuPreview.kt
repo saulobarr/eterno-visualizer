@@ -2832,7 +2832,7 @@ void main() {
         color = mix(color, floor(color * levels) / levels, uPosterize);
     }
     if (uGrain > 0.001) {
-        vec3 gp = fract(vec3(gl_FragCoord.xyx) * 0.1031);
+        vec3 gp = fract(vec3(vUv * 512.0, vUv.x * 512.0) * 0.1031);
         gp += dot(gp, gp.yzx + 33.33);
         float n = fract((gp.x + gp.y) * gp.z + fract(uSeed * 0.1031));
         color += (n - 0.5) * uGrain * 0.16;

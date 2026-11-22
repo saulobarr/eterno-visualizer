@@ -53,3 +53,8 @@ as library examples or inside the signed Beta APK.
 
 The corresponding full Apache License 2.0 is reproduced in
 `licenses/APACHE-2.0.txt`. Retain notices if these ports are redistributed.
+
+## pixelfx (MIT)
+
+The sprite sheets in `fx/` are rendered from the pixelfx library (Patch, Hugo Duprez),
+MIT licensed; the full text is in `licenses/PIXELFX-MIT.txt`.

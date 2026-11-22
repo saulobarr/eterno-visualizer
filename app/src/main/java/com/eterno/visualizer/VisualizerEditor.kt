@@ -1310,7 +1310,7 @@ internal fun VisualizerEditor(
                                 onSettingsChange(settings.copy(showPerformanceHud = true))
                             EffectCostMeter.requested = true
                         }) { Text("Medir custo de cada efeito (3 s)") }
-                        Hint("Feline e Phonk Pulse: mede bars, brilho, fundo, composição e câmera e mostra no diagnóstico. É uma estimativa; durante a medição a prévia fica um pouco mais lenta.")
+                        Hint("Feline e Phonk Pulse: mede bars, brilho, fundo, composição, FX do Reborn e câmera, e mostra no diagnóstico. É uma estimativa; durante a medição a prévia fica um pouco mais lenta. O FX em 0,0 ms significa que ele não está rodando (distorção, glitch e brasas desligados).")
                         Hint("BeatSync sincroniza barras, graves, kicks e câmera offline no GPU. No modo Canvas, algumas respostas ainda são aproximadas. Para exportar MP4, toque no ícone ↥ no topo do Studio.")
                         Spacer(Modifier.height(14.dp))
                         StudioLabel("RENDERIZAÇÃO")

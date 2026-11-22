@@ -2,6 +2,14 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [GPU LAB · o medidor passa a cronometrar o FX do Reborn] — 2026-11-22
+
+- Achado ao usar o "Medir custo de cada efeito": o passe FX (distorção vítrea, glitch, brasas) não tinha linha própria — o tempo dele caía dentro de "Composição", então era impossível saber se ele pesa ou não, e impossível provar a mudança de hoje para meia resolução no ECO.
+- `EffectCostMeter.PASSES` agora tem seis linhas: Bars · Brilho · Fundo · **Composição** · **FX (Reborn)** · Pós/câmera. O renderer fecha o passe da composição antes do FX e o do FX antes do pós.
+- Quando o FX não roda (controles em zero, ou cena que não é o Reborn), a linha marca 0,0 ms — o que também serve de confirmação de que o passe está mesmo desligado.
+- Texto de ajuda do GPU LAB atualizado explicando as duas coisas.
+- Versão 0.9.27.0 (122). Verificado: testes unitários (ordem das linhas no medidor), compilação e shaders. **A medir no Redmi**: números reais de cada passe com e sem meia resolução.
+
 ## [Reborn · passe FX em meia resolução no modo Econômico] — 2026-11-22
 
 - Item da fila de desempenho: o passe FX do Reborn era o único que ainda desenhava em resolução cheia. Agora `RenderQuality.fxDivisor` (2 no ECO, 1 nos outros) define o tamanho do alvo do FX; o passe de pós lê essa textura normalizada e amplia na amostragem.

@@ -1188,6 +1188,9 @@ internal class EternoGpuRenderer(
             }
         }
 
+        // Composition ends here; the FX layer below is timed on its own line.
+        EffectCostMeter.endPass(3)
+
         // ---- 3c. Reborn FX (Rodada D): glass, glitch and embers ----
         val fxTarget = if (fxOn) rebornFx else null
         if (fxTarget != null) {
@@ -1210,7 +1213,7 @@ internal class EternoGpuRenderer(
             GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         }
 
-        EffectCostMeter.endPass(3)
+        EffectCostMeter.endPass(4)
         // ---- 4. Beat post (zoom, radial motion blur, shake, RGB split) ----
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, previousFbo[0])
         GLES30.glViewport(viewport[0], viewport[1], viewport[2], viewport[3])
@@ -1230,7 +1233,7 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uImpactFrame", if (s.impactFrames) beatSync.impactAt(beatFrame.mediaTimeUs) *
             s.effectStack.gain(StackEffect.IMPACT).coerceIn(0f, 1f) else 0f)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
-        EffectCostMeter.endPass(4)
+        EffectCostMeter.endPass(5)
         EffectCostMeter.endFrame()
     }
 

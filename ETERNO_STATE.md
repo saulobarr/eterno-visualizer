@@ -330,6 +330,17 @@ Em aberto:
 - [ ] O grupo "Levar a letra para fora" tem três botões numa linha só; se no Redmi o rótulo apertar, quebrar em duas colunas (dois por linha).
 - [ ] Próximas frentes reais: custo do passe FX em ECO, efeitos de tempo do Nova (histórico de quadros), máscaras/tiles, alinhamento automático da letra (502–506).
 
+### Décima sexta rodada (22/11, bloco: medidor de custo com o FX separado)
+
+- [x] Item 540, parte que faltava: o botão "Medir custo de cada efeito" já existia, mas o passe FX não tinha linha própria — entrava em "Composição". Sem isso não havia como medir a economia da rodada anterior.
+- [x] `EffectCostMeter.PASSES` com seis passos na ordem de desenho (Bars, Brilho, Fundo, Composição, FX (Reborn), Pós/câmera) e o renderer fechando cada um no lugar certo (`endPass(3)` antes do FX, `endPass(4)` depois, `endPass(5)` no fim do pós).
+- [x] FX desligado → linha em 0,0 ms, o que também confirma que o passe não está rodando.
+- [x] Teste novo da ordem das linhas, texto de ajuda do GPU LAB, versão 0.9.27.0 (122).
+
+Em aberto:
+- [ ] Medir no Redmi (Feline Reborn, distorção + glitch + brasas): Equilibrado/Máximo versus Econômico, para ver em ms a diferença da meia resolução.
+- [ ] Se o FX aparecer caro demais mesmo em ECO, o próximo passo é desligá-lo em ECO por completo (atrás de chave) — decisão que só vale com número na mão.
+
 ### Décima quinta rodada (22/11, bloco: passe FX do Reborn em meia resolução no ECO)
 
 Regra do projeto respeitada: bloco único, atrás de chave (a chave é a própria qualidade), caminho antigo intacto em Equilibrado/Máximo.

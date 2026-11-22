@@ -9,7 +9,12 @@ import android.opengl.GLES30
  * show clearly which effect is heavy on this phone. Off the rest of the time.
  */
 internal object EffectCostMeter {
-    val PASSES = arrayOf("Bars", "Brilho", "Fundo", "Composição", "Pós/câmera")
+    /**
+     * One line per timed pass, in draw order. "FX (Reborn)" is its own line on purpose:
+     * it used to be counted inside "Composição", and it is the pass whose cost changes
+     * with the quality mode (half size in ECO).
+     */
+    val PASSES = arrayOf("Bars", "Brilho", "Fundo", "Composição", "FX (Reborn)", "Pós/câmera")
     @Volatile var requested = false
     @Volatile var result: String = ""
         private set

@@ -2,6 +2,15 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [0.9.29.0 · .viz: PixelEffect e as três cores do RGB split] — 2026-11-22
+
+- Auditoria dos dois `.viz` do fundador (`exem.viz`: 52 composições; `visualizer_19(2).viz`: 29) contra o renderer: todos os tipos de elemento tinham passe, **menos `PixelEffect`**. Ele caía no `else -> false`, a composição ficava transparente e quem a consumia recebia vazio — no `exem.viz` isso cortava a cadeia 29 → 30 (Pixel) → 45 (Liquify).
+- `AveeVizEffectKinds`: uma tabela única dos efeitos de composição (antes a lista estava repetida no runner, no passe, no relatório de cobertura e no enum — foi assim que o Pixel ficou de fora).
+- `PixelEffect` (modo 9): mosaico por célula, tamanho calculado na CPU a partir de `amount` e `aspectRatio` do arquivo. **Interpretação, não cópia:** nenhuma fonte licenciada define a fórmula do Avee; precisa comparar com o original no Redmi.
+- `RgbSplitEffect`: passa a usar `splitColor0..2` do arquivo (três amostras tingidas e somadas, como pede `blendModeContent = Add`). Templates sem essas cores mantêm o split vermelho/azul antigo.
+- Ainda não implementado (sem semântica verificável): variáveis medidas `Beat A B`, `TrackPosition`, `TotalTimeAndBeat`, cadeias com `;` — os efeitos continuam usando só o primeiro número, como antes. `splitMultiplier`, os campos de `LiquifyEffect` (`control`, `complexity`, `noiseScale`, `blobs`, `zoom`) e de `FOV` (`curvature`, `repeatTexture`) continuam ignorados.
+- Verificado: testes unitários, `assembleDebug` e shaders. **A ver no Redmi:** importar `exem.viz`, abrir a composição final e conferir o mosaico e as cores do split.
+
 ## [0.9.28.0 · os três blocos de 22/11 num app só] — 2026-11-22
 
 - Reúne o que ficou em branches separadas, na ordem em que foi escrito: layout do editor por projeto (0.9.26.0), macro "Intensidade dos impactos" no Simples e painéis com `imePadding()` (0.9.27.0) e, do lado do Reborn, o passe FX em meia resolução no Econômico mais a sexta linha "FX (Reborn)" no medidor de custo (0.9.27.0).

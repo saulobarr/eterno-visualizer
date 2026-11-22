@@ -37,17 +37,7 @@ internal class AveeGlesEffectPass {
         timeSeconds:Float,kick:Float,bypass:Boolean=false
     ):Boolean {
         if(!node.visible)return false
-        val kind=when(node.type) {
-            "MirrorEffect"->1
-            "BlurEffect"->2
-            "RgbSplitEffect"->3
-            "MotionBlurEffect"->4
-            "EdgeEffect"->5
-            "FOV"->6
-            "ColorCorrection"->7
-            "LiquifyEffect"->8
-            else->return false
-        }
+        val kind=AveeVizEffectKinds.modeOf(node.type) ?: return false
         val src=node.propertyValue("TargetImage")
             ?:node.propertyValue("targetImage")
             ?:node.propertyValue("sourceCompositionIndex")?.let { "composition:$it" }
@@ -132,6 +122,18 @@ internal class AveeGlesEffectPass {
         uf("uBlurShowUnder",if(blur?.showOriginalUnder==true)1f else 0f)
         uf("uBlurShowOver",if(blur?.showOriginalOver==true)1f else 0f)
         uf("uStrength",strength)
+        // PixelEffect: cell size in pixels, computed once on the CPU.
+        val pixel=if(kind==AveeVizEffectKinds.PIXEL)
+            AveeVizPixelStyle.from(node,width,height) else null
+        GLES30.glUniform2f(GLES30.glGetUniformLocation(program,"uCellPx"),
+            pixel?.cellWidthPx ?: 1f,pixel?.cellHeightPx ?: 1f)
+        // RgbSplitEffect: the source's three tints; zero alpha = legacy split.
+        val split=if(kind==AveeVizEffectKinds.RGB_SPLIT)
+            AveeVizRgbSplitStyle.from(node) else null
+        u4("uSplitColor0",split?.colors?.get(0) ?: NO_TINT)
+        u4("uSplitColor1",split?.colors?.get(1) ?: NO_TINT)
+        u4("uSplitColor2",split?.colors?.get(2) ?: NO_TINT)
+        uf("uHasSplitColors",if(split!=null)1f else 0f)
         uf("uOpacity",if(bypass) 1f else sourceAlpha)
         uf("uTime",timeSeconds)
         uf("uKick",kick.coerceIn(0f,1f))
@@ -228,6 +230,8 @@ internal class AveeGlesEffectPass {
         GLES30.glDeleteProgram(program);return -1
     }
     private companion object {
+        /** Zero-alpha tint: tells the shader to keep the legacy RGB split. */
+        val NO_TINT=floatArrayOf(0f,0f,0f,0f)
         const val VERT="""#version 300 es
 precision highp float;
 out vec2 vUv;
@@ -249,6 +253,9 @@ uniform float uHistoryMix;
 uniform float uBlurMultiplier,uBlurShowUnder,uBlurShowOver;
 uniform vec3 uBlurSizes;
 uniform vec4 uBlurColor0,uBlurColor1,uBlurColor2;
+uniform vec2 uCellPx;
+uniform vec4 uSplitColor0,uSplitColor1,uSplitColor2;
+uniform float uHasSplitColors;
 uniform int uMode;
 vec4 source(vec2 uv){return texture(uSource,clamp(uv,vec2(0.),vec2(1.)));}
 // Blur input is premultiplied and must remain premultiplied through tinting.
@@ -297,9 +304,18 @@ else if(uMode==2){
 else if(uMode==3){
   vec2 split=vec2(uStrength*(1.+uKick),.003)*.55;
   vec4 left=source(uv+split),right=source(uv-split);
-  c.r=left.r;
-  c.b=right.b;
-  c.a=max(c.a,max(left.a,right.a));
+  if(uHasSplitColors>.5){
+    // Three source tints added together (blendModeContent = Add).
+    // Samples are premultiplied, so tinting keeps the invariant.
+    vec4 t0=tinted(right,uSplitColor0);
+    vec4 t1=tinted(c,uSplitColor1);
+    vec4 t2=tinted(left,uSplitColor2);
+    c=vec4(t0.rgb+t1.rgb+t2.rgb,max(t1.a,max(t0.a,t2.a)));
+  }else{
+    c.r=left.r;
+    c.b=right.b;
+    c.a=max(c.a,max(left.a,right.a));
+  }
 }
 else if(uMode==4){
   vec2 stepPx=vec2(uStrength*(.1+.2*uKick),.002);
@@ -332,6 +348,11 @@ else if(uMode==8){
   float theta=uStrength*.14*exp(-dot(p,p)*12.)*sin(uTime*.6);
   float a=cos(theta),b=sin(theta);
   c=source(mat2(a,-b,b,a)*p+.5);
+}
+else if(uMode==9){
+  // PixelEffect: sample each cell at its centre (nearest-cell mosaic).
+  vec2 cell=max(uCellPx,vec2(1.))*uPixel;
+  c=source((floor(uv/cell)+.5)*cell);
 }
 c*=uOpacity;
 // Preserve premultiplied RGBA invariant across post-processing passes.

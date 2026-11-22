@@ -400,3 +400,17 @@ Pendências de teste no Redmi (nada disso foi visto em aparelho):
 - [ ] Macro no Simples movendo os quatro impactos juntos; valores iguais no modo Avançado.
 - [ ] Teclado abrindo sobre o painel e sobre "Início (s)"/"Fim (s)" sem esconder campos.
 - [ ] Medidor de custo: FX (Reborn) em Econômico contra Equilibrado/Máximo, com distorção + glitch + brasas ligados.
+### Vigésima rodada (22/11, .viz: PixelEffect e cores do RGB split)
+
+Pedido do fundador: fazer os `.viz` rodarem nativamente. Fonte usada: `exem.viz` e `visualizer_19(2).viz` (arquivos do fundador). O `AVRX.apk` **não** foi aberto (regra 0.5: não descompilar APK do Avee).
+
+Feito:
+- [ ] `PixelEffect` renderizado (antes: composição vazia, cadeia 29 → 30 → 45 do `exem.viz` quebrada).
+- [ ] `RgbSplitEffect` com as três cores do arquivo; templates antigos sem cores intactos.
+- [ ] `AveeVizEffectKinds`: tabela única de efeitos (runner, passe, cobertura e enum).
+- [ ] Testes novos em `AveeVizPixelEffectTest` (8 casos); versão 0.9.29.0 (124).
+
+Lacunas medidas (propriedades presentes nos dois arquivos que o código não lê): variáveis medidas (`Beat A B`, `TrackPosition`, `TotalTimeAndBeat`, cadeias `;`), `splitMultiplier`, Liquify (`control`, `complexity`, `noiseScale`, `blobs`, `zoom`), FOV (`curvature`, `repeatTexture`), Particles (28 campos, ex. `ForceField`, `trailLength`, `perspectiveFov`), Image (`colorKey*`, `blur*`), AudioProvider (`beatRange*`, `filter*`). Sem fonte licenciada da semântica: calibrar com gravação de tela do Avee + o mesmo `.viz` e a mesma música.
+
+Em aberto:
+- [ ] Redmi: importar `exem.viz`, composição final; ver o mosaico do Pixel e as cores do split.

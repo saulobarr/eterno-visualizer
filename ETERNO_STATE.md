@@ -538,3 +538,20 @@ Achados (detalhados em `docs/AVEE_AVRX_STRUCTURE.md`):
 - [x] O que já está fiel: `AveeCompositionGraph`, `AveeVizAudioRouter` (respeita `lowerHz/higherHz/smooth/outputMultiplier`) e `AveeGlesBarsPass` (Circle + Line, raio, gap, min/heightScale, multiplicador, cores).
 - [ ] Se o fundador quiser, o próximo passo é a orelha do Premium usar a mesma faixa do reference (20–480 Hz) ponderando as bandas baixas — é o que faz o bumbo levantar o desenho no Avee. Nada foi alterado no shader nesta rodada.
 
+### Vigésima oitava rodada (22/11, Premium lendo a tabela do Avee)
+
+Pedido do fundador: fidelidade máxima à estrutura do Avee ("copie a estrutura, é a melhor que tem"). A orelha deixou de tirar a altura de uma média do espectro e passou a ler **a mesma tabela do reference**.
+
+Feito:
+- [x] `lowBar(x,row)` / `lowE(row)`: leem `uLowHist` — 96 barras lineares de **52,5 a 276 Hz**, tilt +5,4 dB/oct e suavização de 9 barras já assados no `BeatSyncCore.lowSpectrogram` (o app já copiava esse pipeline). Pesos `0.30/0.28/0.24/0.18` com mais grave primeiro, como o `hzLinearFactor = 1` do `.viz`.
+- [x] As 4 capturas (100/131/151/200 ms) viraram **4 camadas de orelha** (`for (int l = 0; l < 4; l++)`), com brilho 100/40/26/16% e cada uma com a própria altura e inclinação → rastro no ataque, forma única em nota sustentada.
+- [x] `refLevel(row)` com fallback (`fallbackE()`, bandas log 41–480 Hz) quando `uHasLow` é falso.
+- [x] `hit = 0.55·kick + 0.55·beat + 0.20·intensidade` somado ao `drive`; `len = 1.70·R·nível·f`, piso de silêncio em 0,10.
+- [x] `SpectrumPremiumTest`: novo `earsReadTheReferenceLowTableInFourCaptures`; lista de uniforms do MASK voltou a exigir `uLowHist`/`uHasLow`. Versão 0.9.37.0 (132).
+- [x] `docs/AVEE_AVRX_STRUCTURE.md` §6: o que foi copiado do reference e o que ficou de fora de propósito.
+
+Em aberto:
+- [ ] Redmi: se o par sobe como no Avee e se o rastro das 4 capturas lê como movimento.
+- [ ] Ajuste fino: `0.55` (peso do hit), `1.70` (altura máxima), ganhos dos fantasmas.
+- [ ] Ideia para outro bloco: usar as 18 compositions de fábrica do `AVRX.apk` (`res/raw/visualizer_*.json`) como templates importáveis.
+

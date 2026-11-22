@@ -9,10 +9,14 @@ package com.eterno.visualizer
  * ears that rise on the beat:
  *
  *  1. MASK   (half res)  one round disc and **two ears**, mirrored, wide at the
- *                        root and pointed at the tip. The ears answer to the
- *                        kick and the beat: a strong hit lifts them high, a
- *                        quiet passage sinks them into the head, invisible.
- *                        Nothing else is drawn: no ring, no bars, no blades.
+ *                        root and pointed at the tip. Height comes from the
+ *                        reference itself: the Avee low table (52.5-276 Hz,
+ *                        96 bars, tilt +5.4 dB/oct, smoothed over 9 bars)
+ *                        in four captures at 100/131/151/200 ms, drawn as the
+ *                        live ear plus three lagging ghosts. A strong hit
+ *                        lifts them high, a quiet passage sinks them into the
+ *                        head, invisible. Nothing else is drawn.
+ *                        The same fields drive the ghost trail of the halo.
  *                        A single kick shockwave crosses the head.
  *                        R = silhouette, G = ear light, B = shock, A = heat.
  *  2. blur   (quarter)   the shared Gaussian halo, unchanged.
@@ -102,7 +106,9 @@ precision highp float;
 precision highp int;
 in vec2 vUv;
 out vec4 frag;
-uniform sampler2D uBands;     // 64 bins of the current spectrum
+uniform sampler2D uBands;     // 64 log bins, fallback when there is no history
+uniform sampler2D uLowHist;   // 96 x 4: Avee bars at 100, 131, 151, 200 ms
+uniform float uHasLow;
 uniform vec2 uAspect;
 uniform vec2 uOffset;
 uniform float uScale;
@@ -126,6 +132,28 @@ float bandAvg(float lo, float hi) {
         s += bandAt(mix(lo, hi, float(i) / 5.0));
     }
     return s / 6.0;
+}
+/**
+ * One bar of the reference spectrum: 96 bars linear in Hz from 52.5 to 276 Hz,
+ * tilted +5.4 dB/octave, smoothed over 9 bars and captured 100/131/151/200 ms
+ * before now (row 0 = 100 ms). This is BeatSyncCore.lowSpectrogram, the same
+ * table the .viz bars read.
+ */
+float lowBar(float x, float row) {
+    return texture(uLowHist, vec2(clamp(x, 0.0, 1.0) * (95.0 / 96.0) + 0.5 / 96.0,
+                                   row)).r;
+}
+/** The reference's own weighting: equal weight per hertz, low end first. */
+float lowE(float row) {
+    return 0.30 * lowBar(0.05, row) + 0.28 * lowBar(0.20, row) +
+           0.24 * lowBar(0.50, row) + 0.18 * lowBar(0.88, row);
+}
+/** Same range without history: read the 64 log bands (41-480 Hz). */
+float fallbackE() {
+    return clamp(0.62 * bandAvg(0.030, 0.30) + 0.48 * bandAvg(0.30, 0.42), 0.0, 1.0);
+}
+float refLevel(float row) {
+    return uHasLow > 0.5 ? lowE(row) : fallbackE();
 }
 /**
  * One ear: a tapered horn growing out of the head, leaning outward as it rises.
@@ -157,49 +185,53 @@ void main() {
     float heat = 0.0;
     float energy = 0.0;
 
-    // ---------- Two ears ----------
-    // No ring, no wall of bars: the head carries exactly two ears, mirrored.
-    // They obey the hit, not a bar index: a strong kick or beat lifts both to
-    // the top of the frame; a quiet passage lets them sink into the head,
-    // where they cannot be seen at all.
-    float lowE = bandAvg(0.04, 0.30);
-    float highE = bandAvg(0.42, 0.92);
-    float spectrum = clamp(0.55 * lowE + 0.55 * highE, 0.0, 1.0);
-    float hit = clamp(1.00 * clamp(uKick, 0.0, 1.0) +
-                      1.10 * clamp(uBeat, 0.0, 1.0) +
-                      0.30 * clamp(uIntensity, 0.0, 1.0), 0.0, 1.8);
-    // The spectrum keeps the ears alive between hits; the hit is the lift.
-    float drive = clamp(0.45 * spectrum + 1.05 * hit, 0.0, 1.9);
-    // Under 0.10 there is no ear at all — silence must read as silence.
-    float f = pow(clamp((drive - 0.10) / 0.90, 0.0, 1.9), 0.80);
+    // ---------- Two ears, driven by the reference spectrum ----------
+    // No ring and no wall of bars: the head carries exactly two ears, mirrored.
+    // Their height comes from the same low-end table the Avee scene reads
+    // (52.5-276 Hz, 96 bars, tilt and smoothing already baked in), and the four
+    // captures at 100/131/151/200 ms are drawn as the lagging ghost ears behind
+    // the live one: on a hit the ear pulls ahead and the trail follows, on a
+    // steady note they stack into one shape, exactly like the .viz layers.
+    float hit = clamp(0.55 * clamp(uKick, 0.0, 1.0) +
+                      0.55 * clamp(uBeat, 0.0, 1.0) +
+                      0.20 * clamp(uIntensity, 0.0, 1.0), 0.0, 1.2);
     float lvl = clamp(uEarLevel, 0.0, 1.6);
     float dropPull = 1.0 - 0.70 * clamp(uDrop, 0.0, 1.0);
     float baseY = 0.55 * R;
     float baseX = 0.54 * R;
     // The tip never reaches the edge of the frame.
     float room = max(0.955 - uOffset.y - baseY, 0.0);
-    float sway = sin(uMediaSec * 1.7) * 0.030 * R * clamp(f, 0.0, 1.0);
-    float breathe = 1.0 + 0.045 * sin(uMediaSec * 3.1) * clamp(f, 0.0, 1.0);
-    float len = min(1.70 * R * lvl * f * dropPull * breathe, room);
-    // Width follows the length: a nub when quiet, a solid ear when loud, never
-    // a thin blade.
-    float wid = clamp(len * (0.46 + 0.20 * clamp(uThickness, 0.0, 1.0)),
-                      0.02 * R, 0.50 * R);
-    float lean = R * (0.22 + 0.52 * clamp(f, 0.0, 1.0)) + sway;
-    float ear = earShape(vec2(ax, p.y), baseX, baseY, len, wid, lean, aa);
-    body = max(body, ear);
-    // Light follows the hit and climbs toward the tip: a loud ear burns. The
-    // root stays dark, so no light band crosses the head.
-    float rise = clamp((p.y - baseY) / max(len, 1e-4), 0.0, 1.0);
-    float grade = clamp(0.40 + 1.10 * f, 0.0, 2.2);
-    float outside = smoothstep(0.86 * R, 1.02 * R, r);
-    light = max(light, ear * outside * (0.50 + 1.10 * rise) * grade);
-    energy = max(energy, ear * outside * (0.25 + 0.75 * rise) * grade);
-    // Two warm points on the two tips.
-    vec2 tip = vec2(baseX + lean, baseY + len);
-    vec2 dq = vec2(ax, p.y) - tip;
-    heat = max(heat, exp(-dot(dq, dq) / (0.00040 * R * R + 1e-6)) *
-               clamp(f, 0.0, 1.0) * smoothstep(0.90 * R, 1.20 * R, r));
+    for (int l = 0; l < 4; l++) {
+        float row = (float(l) + 0.5) / 4.0;
+        // The reference's curve, from this capture. Under 0.10 nothing is drawn:
+        // silence must read as silence.
+        float drive = clamp(refLevel(row) + 0.55 * hit, 0.0, 1.9);
+        float f = pow(clamp((drive - 0.10) / 0.90, 0.0, 1.9), 0.80);
+        float sway = sin(uMediaSec * 1.7 - float(l) * 0.35) * 0.030 * R * f;
+        float breathe = 1.0 + 0.045 * sin(uMediaSec * 3.1) * f;
+        float len = min(1.70 * R * lvl * f * dropPull * breathe, room);
+        // Width follows the length: a nub when quiet, a solid ear when loud,
+        // never a thin blade.
+        float wid = clamp(len * (0.46 + 0.20 * clamp(uThickness, 0.0, 1.0)),
+                          0.02 * R, 0.50 * R);
+        float lean = R * (0.22 + 0.52 * clamp(f, 0.0, 1.0)) + sway;
+        float ear = earShape(vec2(ax, p.y), baseX, baseY, len, wid, lean, aa);
+        body = max(body, ear);
+        // The live ear burns; the three ghosts only hint at where it was.
+        float gain = l == 0 ? 1.0 : (l == 1 ? 0.40 : (l == 2 ? 0.26 : 0.16));
+        // Light follows the hit and climbs toward the tip. The root stays dark,
+        // so no light band ever crosses the head.
+        float rise = clamp((p.y - baseY) / max(len, 1e-4), 0.0, 1.0);
+        float grade = clamp(0.40 + 1.10 * f, 0.0, 2.2) * gain;
+        float outside = smoothstep(0.86 * R, 1.02 * R, r);
+        light = max(light, ear * outside * (0.50 + 1.10 * rise) * grade);
+        energy = max(energy, ear * outside * (0.25 + 0.75 * rise) * grade);
+        // Two warm points on the two tips, one per capture.
+        vec2 tip = vec2(baseX + lean, baseY + len);
+        vec2 dq = vec2(ax, p.y) - tip;
+        heat = max(heat, exp(-dot(dq, dq) / (0.00040 * R * R + 1e-6)) *
+                   clamp(f, 0.0, 1.0) * smoothstep(0.90 * R, 1.20 * R, r) * gain);
+    }
 
     // ---------- Kick: one soft shockwave ----------
     float shock = 0.0;

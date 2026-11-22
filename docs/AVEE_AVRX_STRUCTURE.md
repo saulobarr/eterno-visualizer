@@ -113,6 +113,23 @@ Diferenças que explicam a intensidade menor (não são bugs do desenho):
    desenha uma forma só.
 3. **`softness`** (borrão do traço) não é aplicado.
 
-O `SpectrumPremiumShader` (duas orelhas) segue a regra do fundador — só o par de orelhas,
-sem anel — mas pode usar a mesma faixa do reference (`20–480 Hz`) para a altura, que é o
-que faz o bumbo "levantar" o desenho no Avee.
+## 6. O que o Premium copiou do reference (22/11)
+
+O `SpectrumPremiumShader` segue a regra do fundador — só o par de orelhas, sem anel — mas a
+**altura agora vem da mesma tabela do Avee**, não de uma média do espectro inteiro:
+
+- `uLowHist` (`BeatSyncCore.lowSpectrogram`, já existente no app): **96 barras lineares em
+  Hz de 52,5 a 276 Hz**, tilt **+5,4 dB/oitava**, suavização gaussiana de 9 barras
+  (sigma 1,4) e follow de 33 ms.
+- As **4 capturas** do `.viz` (100, 131, 151 e 200 ms) viraram **4 camadas de orelha**: a
+  viva (row 0) e três fantasmas com 40%, 26% e 16% do brilho. Como cada camada tem a sua
+  própria altura e inclinação, num ataque a orelha viva puxa à frente e o rastro segue; em
+  nota sustentada as quatro se empilham numa forma só — exatamente o comportamento dos
+  anéis atrasados.
+- `refLevel()` lê a tabela com o mesmo peso por hertz do reference (mais grave primeiro) e
+  cai para as 64 bandas log só quando não há histórico (`uHasLow`).
+- O kick/beat (`0,55·kick + 0,55·beat + 0,20·intensidade`) continua entrando como
+  empurrão imediato, porque o reference puro é atrasado em 100 ms e perderia o soco.
+
+O que **não** foi copiado, de propósito: a geometria de 300 linhas no círculo (o fundador
+quer só duas orelhas), `softness` (é 0 no `.viz`) e as camadas extras de `reactionDelay`.

@@ -60,8 +60,9 @@ class SpectrumPremiumTest {
 
     @Test fun maskDeclaresEveryUniformTheRendererSets() {
         val mask = SpectrumPremiumShader.MASK
-        listOf("uBands", "uAspect", "uOffset", "uScale", "uEarLevel", "uBeat", "uKick",
-            "uKickAge", "uIntensity", "uMediaSec", "uThickness", "uDrop").forEach { name ->
+        listOf("uBands", "uLowHist", "uHasLow", "uAspect", "uOffset", "uScale", "uEarLevel",
+            "uBeat", "uKick", "uKickAge", "uIntensity", "uMediaSec", "uThickness",
+            "uDrop").forEach { name ->
             assertTrue("MASK:$name",
                 Regex("uniform \\w+ $name;").containsMatchIn(mask))
         }
@@ -98,7 +99,6 @@ class SpectrumPremiumTest {
         assertFalse(mask.contains("const float N = 160.0;"))
         assertFalse(mask.contains("float blade("))
         assertFalse(mask.contains("uEarStyle"))
-        assertFalse(mask.contains("uLowHist"))
         // The ears lean outward as they rise, and the tip never leaves the frame.
         assertTrue(mask.contains("float xc = baseX + lean * (0.25 * s + 0.75 * s * s);"))
         assertTrue(mask.contains("float room = max(0.955 - uOffset.y - baseY, 0.0);"))
@@ -117,10 +117,10 @@ class SpectrumPremiumTest {
     @Test fun earsRiseOnTheHitAndVanishInSilence() {
         val mask = SpectrumPremiumShader.MASK
         // The kick and the beat are the lift; the intensity only helps.
-        assertTrue(mask.contains("1.00 * clamp(uKick"))
-        assertTrue(mask.contains("1.10 * clamp(uBeat"))
-        assertTrue(mask.contains("0.30 * clamp(uIntensity"))
-        assertTrue(mask.contains("float drive = clamp(0.45 * spectrum + 1.05 * hit"))
+        assertTrue(mask.contains("0.55 * clamp(uKick"))
+        assertTrue(mask.contains("0.55 * clamp(uBeat"))
+        assertTrue(mask.contains("0.20 * clamp(uIntensity"))
+        assertTrue(mask.contains("float drive = clamp(refLevel(row) + 0.55 * hit"))
         // Under 0.10 the ears are gone: silence reads as silence.
         assertTrue(mask.contains("float f = pow(clamp((drive - 0.10) / 0.90"))
         assertTrue(mask.contains("float len = min(1.70 * R * lvl * f"))
@@ -132,5 +132,26 @@ class SpectrumPremiumTest {
         assertTrue(mask.contains("light = max(light, ear * outside *"))
         // Two tips, two warm points.
         assertTrue(mask.contains("vec2 tip = vec2(baseX + lean, baseY + len);"))
+    }
+
+    /**
+     * Fidelity with the reference: the .viz bars read the Avee low table
+     * (52.5-276 Hz, 96 bars, tilt and smoothing baked in) and it is stacked in
+     * four captures at 100, 131, 151 and 200 ms. The ears read that same table,
+     * one capture per layer, and fall back to the log bands only when the cache
+     * has no history.
+     */
+    @Test fun earsReadTheReferenceLowTableInFourCaptures() {
+        val mask = SpectrumPremiumShader.MASK
+        assertTrue(mask.contains("float lowBar(float x, float row)"))
+        assertTrue(mask.contains("95.0 / 96.0"))
+        assertTrue(mask.contains("0.30 * lowBar(0.05, row)"))
+        assertTrue(mask.contains("float refLevel(float row)"))
+        assertTrue(mask.contains("return uHasLow > 0.5 ? lowE(row) : fallbackE();"))
+        assertTrue(mask.contains("float fallbackE()"))
+        // Four layers, one per capture, drawn as live ear plus three ghosts.
+        assertTrue(mask.contains("for (int l = 0; l < 4; l++)"))
+        assertTrue(mask.contains("float row = (float(l) + 0.5) / 4.0;"))
+        assertTrue(mask.contains("float gain = l == 0 ? 1.0"))
     }
 }

@@ -2,6 +2,14 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [Spectrum Premium · orelhas lendo a tabela do Avee, com as 4 capturas] — 2026-11-22
+
+- O fundador pediu fidelidade máxima à estrutura do Avee. A altura das orelhas **deixou de ser uma média do espectro inteiro** e passou a ler `uLowHist`, a tabela que o app já gera copiando o reference (`BeatSyncCore.lowSpectrogram`): **96 barras lineares em Hz de 52,5 a 276 Hz**, tilt **+5,4 dB/oitava**, suavização gaussiana de 9 barras e follow de 33 ms.
+- As **4 capturas** do `.viz` (100, 131, 151 e 200 ms) agora são **4 camadas de orelha**: `for (int l = 0; l < 4; l++)`, cada uma com a sua `len`, `wid` e `lean`, e brilho em 100%, 40%, 26% e 16%. Num ataque a orelha viva puxa à frente e as três fantasmas seguem atrás; em nota sustentada as quatro coincidem numa forma só — o mesmo efeito dos anéis atrasados do Avee.
+- `lowBar()`/`lowE()` leem a tabela com o peso por hertz do reference (`0.30/0.28/0.24/0.18` com mais grave primeiro) e `refLevel()` cai para as 64 bandas log (`fallbackE()`, 41–480 Hz) só quando o cache não tem histórico (`uHasLow`).
+- Altura: `drive = refLevel(row) + 0.55·hit`, `hit = 0.55·kick + 0.55·beat + 0.20·intensidade`, `f = pow((drive − 0.10)/0.90, 0.80)`, `len = 1.70·R·nível·f`. O kick/beat continua empurrando na hora, porque o reference puro chega 100 ms atrasado e perderia o soco.
+- Versão 0.9.37.0 (132). Verificado: shaders 56/56 e 13/13, **513 testes, 0 falhas**, `:app:assembleDebug`. **Não verificado no aparelho**: força real do par no Redmi e se o rastro das capturas lê como movimento (e não como borrão).
+
 ## [Pesquisa · estrutura do Avee Player (AVRX.zip)] — 2026-11-22
 
 - `AVRX.zip` é o próprio `AVRX.apk` (mod do Avee Player). Dentro do APK, `res/raw/` traz **18 presets de fábrica** (`visualizer_0..17.json`, mesmo esquema do `.viz`) e só os shaders de pós (blur, blurh/blurv, fxaa, rgb split, fisheye, motion blur). **Não existe fragment shader de spectrum**: as barras são desenhadas com `GL_LINES` em código.

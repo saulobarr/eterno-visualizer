@@ -13,8 +13,8 @@ android {
         applicationId = "com.eterno.visualizer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 131
-        versionName = "0.9.36.0-spectrum-ears"
+        versionCode = 132
+        versionName = "0.9.37.0-spectrum-avee"
     }
 
     // A stable signature must be injected by GitHub Actions Secrets.

@@ -185,6 +185,27 @@ object Automation {
         return (keys.filterNot { it.timeMs == t } + key).sortedBy { it.timeMs }.take(MAX_KEYS)
     }
 
+    /** The segment the playhead is in: its start key and the key that ends it. */
+    fun segmentAt(keys: List<ParamKey>, timeMs: Long): Pair<ParamKey, ParamKey>? {
+        val i = keys.indexOfLast { it.timeMs <= timeMs }
+        if (i < 0 || i >= keys.size - 1) return null
+        return keys[i] to keys[i + 1]
+    }
+
+    /** Moves the key at [fromMs] to [toMs] without snapping, keeping its value, ease and curve. */
+    fun moveKey(keys: List<ParamKey>, fromMs: Long, toMs: Long): List<ParamKey> {
+        val moving = keys.firstOrNull { it.timeMs == fromMs } ?: return keys
+        val target = toMs.coerceIn(0L, 86_400_000L)
+        return (keys.filterNot { it.timeMs == fromMs || it.timeMs == target } + moving.copy(timeMs = target))
+            .sortedBy { it.timeMs }.take(MAX_KEYS)
+    }
+
+    fun previousKeyTimeOf(keys: List<ParamKey>, timeMs: Long): Long? =
+        keys.lastOrNull { it.timeMs < timeMs - 1L }?.timeMs
+
+    fun nextKeyTimeOf(keys: List<ParamKey>, timeMs: Long): Long? =
+        keys.firstOrNull { it.timeMs > timeMs + 1L }?.timeMs
+
     fun removeKey(keys: List<ParamKey>, timeMs: Long): List<ParamKey> {
         val near = keyNear(keys, timeMs) ?: return keys
         return keys.filterNot { it.timeMs == near.timeMs }

@@ -80,4 +80,30 @@ class AutomationCurveTest {
             prev = y
         }
     }
+
+    @Test
+    fun segmentIsFoundFromAnyPointBetweenKeys() {
+        val keys = listOf(ParamKey(0, 0f), ParamKey(1000, 1f), ParamKey(3000, 0.5f))
+        assertEquals(0L, Automation.segmentAt(keys, 500)!!.first.timeMs)
+        assertEquals(1000L, Automation.segmentAt(keys, 2999)!!.first.timeMs)
+        assertNull(Automation.segmentAt(keys, 3000))
+        assertNull(Automation.segmentAt(keys, -5))
+    }
+
+    @Test
+    fun moveKeyKeepsCurveAndReplacesTarget() {
+        val keys = listOf(ParamKey(0, 0f, KeyEase.CUSTOM, CurvePresets.spring), ParamKey(1000, 1f), ParamKey(2000, 2f))
+        val moved = Automation.moveKey(keys, 0, 1500)
+        assertEquals(listOf(1000L, 1500L, 2000L), moved.map { it.timeMs })
+        assertEquals(CurvePresets.spring, moved.first { it.timeMs == 1500L }.bezier)
+    }
+
+    @Test
+    fun previousAndNextKeyAreStrict() {
+        val keys = listOf(ParamKey(0, 0f), ParamKey(1000, 1f), ParamKey(3000, 0.5f))
+        assertEquals(1000L, Automation.nextKeyTimeOf(keys, 500))
+        assertNull(Automation.nextKeyTimeOf(keys, 3000))
+        assertEquals(1000L, Automation.previousKeyTimeOf(keys, 2000))
+        assertNull(Automation.previousKeyTimeOf(keys, 0))
+    }
 }

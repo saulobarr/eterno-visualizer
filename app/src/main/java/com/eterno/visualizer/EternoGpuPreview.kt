@@ -613,6 +613,10 @@ internal class EternoGpuRenderer(
                     s.cameraPreset.amp * s.effectStack.gain(StackEffect.SPLIT) else 0f
             uniform1f(compositeProgram, "uChromatic", s.chromaticStrength + felineSplit)
             uniform1f(compositeProgram, "uVignette", s.vignetteStrength)
+            uniform1f(compositeProgram, "uLensBarrel", s.lensBarrel)
+            uniform1f(compositeProgram, "uGrain", s.filmGrain)
+            uniform1f(compositeProgram, "uPosterize", s.posterize)
+            uniform1f(compositeProgram, "uSeed", kotlin.math.floor(mediaTimeMs * 24f / 1000f))
             val cameraLayer = s.composition.layer(LayerId.CAMERA).at(mediaTimeMs)
             val cameraRoute = CompositionAudio.sample(cameraLayer, engine.bass, engine.beat,
             beatFrame.snare, beatFrame.hat, beatFrame.drop)
@@ -2789,6 +2793,10 @@ uniform sampler2D uBloom;
 uniform float uBloomStrength;
 uniform float uChromatic;
 uniform float uVignette;
+uniform float uLensBarrel;
+uniform float uGrain;
+uniform float uPosterize;
+uniform float uSeed;
 uniform float uFlash;
 uniform vec2 uPixel;
 uniform vec2 uShake;
@@ -2806,13 +2814,29 @@ void main() {
     q.x /= max(0.1, uAspectRatio);
     vec2 uv = clamp(q + 0.5 + uShake, vec2(0.001), vec2(0.999));
     vec2 offset = centered * uChromatic * 4.0 * uPixel;
-    vec3 scene = texture(uScene,uv).rgb;
-    if (uChromatic > 0.001) {
-        scene.r = texture(uScene,clamp(uv + offset, vec2(0.001), vec2(0.999))).r;
-        scene.b = texture(uScene,clamp(uv - offset, vec2(0.001), vec2(0.999))).b;
+    vec2 lensUv = uv;
+    if (uLensBarrel > 0.001) {
+        vec2 c = uv - 0.5;
+        c *= 1.0 + uLensBarrel * dot(c, c) * 2.0;
+        lensUv = clamp(c + 0.5, vec2(0.001), vec2(0.999));
     }
-    vec3 bloom = texture(uBloom,uv).rgb;
+    vec3 scene = texture(uScene,lensUv).rgb;
+    if (uChromatic > 0.001) {
+        scene.r = texture(uScene,clamp(lensUv + offset, vec2(0.001), vec2(0.999))).r;
+        scene.b = texture(uScene,clamp(lensUv - offset, vec2(0.001), vec2(0.999))).b;
+    }
+    vec3 bloom = texture(uBloom,lensUv).rgb;
     vec3 color = scene + bloom * uBloomStrength;
+    if (uPosterize > 0.001) {
+        float levels = mix(256.0, 5.0, uPosterize);
+        color = mix(color, floor(color * levels) / levels, uPosterize);
+    }
+    if (uGrain > 0.001) {
+        vec3 gp = fract(vec3(vUv * 512.0, vUv.x * 512.0) * 0.1031);
+        gp += dot(gp, gp.yzx + 33.33);
+        float n = fract((gp.x + gp.y) * gp.z + fract(uSeed * 0.1031));
+        color += (n - 0.5) * uGrain * 0.16;
+    }
     float vignette = 1.0 - uVignette * 0.72 * smoothstep(0.16, 0.70, length(centered));
     color = color * vignette + vec3(uFlash);
     color = color / (1.0 + color * 0.25);

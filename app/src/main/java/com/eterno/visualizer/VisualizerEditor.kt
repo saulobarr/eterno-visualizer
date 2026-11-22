@@ -1016,22 +1016,22 @@ internal fun VisualizerEditor(
                                 runCatching { LayerId.valueOf(key) }.getOrNull() else null
                             if (core != null || effect != null || element != null) {
                                 val layer = element?.config ?: effect?.config ?: project.layer(core!!)
+                                fun commitLayer(updated: LayerConfig) {
+                                    val changed = when {
+                                        element != null -> project.withElement(element.copy(config = updated))
+                                        effect != null -> project.withEffect(effect.copy(config = updated))
+                                        else -> project.withLayer(updated)
+                                    }
+                                    onSettingsChange(settings.copy(composition = changed))
+                                }
                                 CompactLayerRow(
                                     order = orderIndex + 1,
                                     title = element?.name ?: effect?.name ?: core!!.label,
                                     layer = layer,
                                     selected = selectedLayerKey == key,
                                     onSelect = { selectedLayerKey = key },
-                                    onToggle = { visible ->
-                                        val changed = when {
-                                            element != null -> project.withElement(
-                                                element.copy(config = layer.copy(visible = visible)))
-                                            effect != null -> project.withEffect(
-                                                effect.copy(config = layer.copy(visible = visible)))
-                                            else -> project.withLayer(layer.copy(visible = visible))
-                                        }
-                                        onSettingsChange(settings.copy(composition = changed))
-                                    }
+                                    onToggle = { visible -> commitLayer(layer.copy(visible = visible)) },
+                                    onLock = { commitLayer(layer.copy(locked = !layer.locked)) }
                                 )
                             }
                         }
@@ -1045,7 +1045,7 @@ internal fun VisualizerEditor(
                             if (core != null || effect != null || element != null) {
                                 val layer = element?.config ?: effect?.config ?: project.layer(core!!)
                                 val order = project.orderedVisualKeys()
-                                val movable = key != "BACKGROUND" && key != "CAMERA"
+                                val movable = key != "BACKGROUND" && key != "CAMERA" && !layer.locked
                                 StudioLayerCard(
                                     title = element?.name ?: effect?.name ?: core!!.label,
                                     subtitle = element?.kind?.description ?:
@@ -1054,7 +1054,7 @@ internal fun VisualizerEditor(
                                     movable = movable,
                                     canMoveDown = movable && order.indexOf(key) > 0,
                                     canMoveUp = movable && order.indexOf(key) in 0 until order.lastIndex,
-                                    removable = effect != null || element != null,
+                                    removable = (effect != null || element != null) && !layer.locked,
                                     positionMs = positionMs,
                                     onSelect = {},
                                     onChange = { updated ->
@@ -1399,7 +1399,7 @@ internal fun VisualizerEditor(
 @Composable
 private fun CompactLayerRow(
     order: Int, title: String, layer: LayerConfig, selected: Boolean,
-    onSelect: () -> Unit, onToggle: (Boolean) -> Unit
+    onSelect: () -> Unit, onToggle: (Boolean) -> Unit, onLock: () -> Unit
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth().padding(bottom = 5.dp),
@@ -1417,6 +1417,10 @@ private fun CompactLayerRow(
             Text(if (selected) "EDITANDO" else "Selecionar",
                 color = Secondary, fontSize = 9.sp,
                 modifier = Modifier.clickable(onClick = onSelect).padding(horizontal = 5.dp))
+            TextButton(onClick = onLock) {
+                Text(if (layer.locked) "Destravar" else "Travar",
+                    color = if (layer.locked) Accent else Secondary, fontSize = 10.sp)
+            }
             Switch(checked = layer.visible, onCheckedChange = onToggle,
                 colors = com.eterno.visualizer.ui.components.eternoSwitchColors())
         }
@@ -1450,10 +1454,13 @@ private fun StudioLayerCard(
                 Text(title, color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Text(subtitle, color = Secondary, fontSize = 10.sp)
             }
+            TextButton(onClick = { onChange(layer.copy(locked = !layer.locked)) }) {
+                Text(if (layer.locked) "Destravar" else "Travar", color = if (layer.locked) Accent else Secondary, fontSize = 11.sp)
+            }
             Switch(checked = layer.visible, onCheckedChange = { onChange(layer.copy(visible = it)) },
                 colors = com.eterno.visualizer.ui.components.eternoSwitchColors())
         }
-        if (advanced && selected) {
+        if (advanced && selected && !layer.locked) {
             Spacer(Modifier.height(8.dp))
             if (movable) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -79,9 +79,9 @@ internal class LyricsRenderer(private val context: Context?) {
         drawBackground(track.background, timeMs, width, height, bgEnv * bgBeat.pulse)
         drawParticles(track.background, timeMs, width, height, bgClock, bgEnv)
         val logo = track.background.logo
-        if (logo.enabled && !logo.front) drawLogo(logo, width, height, 1f + .12f * bgEnv * bgBeat.logoPulse)
+        if (logo.enabled && !logo.front) drawLogo(logo, width, height, 1f + .12f * bgEnv * bgBeat.logoPulse, timeMs)
         drawLyrics(track, timeMs, width, height, clock)
-        if (logo.enabled && logo.front) drawLogo(logo, width, height, 1f + .12f * bgEnv * bgBeat.logoPulse)
+        if (logo.enabled && logo.front) drawLogo(logo, width, height, 1f + .12f * bgEnv * bgBeat.logoPulse, timeMs)
     }
 
     private fun drawLyrics(track: LyricsTrack, timeMs: Long, width: Int, height: Int, clock: LyricBeatClock) {
@@ -116,14 +116,19 @@ internal class LyricsRenderer(private val context: Context?) {
             sweepWidth = fx(LyricFxType.LIGHT_SWEEP)?.let { .05f + it.p2 * .3f } ?: .1f,
             warp = amt(fx(LyricFxType.LIQUID_WARP)),
             warpFreq = fx(LyricFxType.LIQUID_WARP)?.let { 4f + it.p1 * 18f } ?: 8f,
-            warpPhase = fx(LyricFxType.LIQUID_WARP)?.let { timeMs / 1000f * (1f + it.p2 * 8f) } ?: 0f)
+            warpPhase = fx(LyricFxType.LIQUID_WARP)?.let { timeMs / 1000f * (1f + it.p2 * 8f) } ?: 0f,
+            shadowAmt = amt(fx(LyricFxType.LONG_SHADOW)),
+            shadowLen = fx(LyricFxType.LONG_SHADOW)?.let { 1f + it.p1 * 9f } ?: 1f,
+            scanAmt = amt(fx(LyricFxType.SCAN_LINES)),
+            scanDensity = fx(LyricFxType.SCAN_LINES)?.let { .4f + it.p1 * 1.2f } ?: .7f)
         drawText(track.style, frame, trails, look)
     }
 
     private fun f2(x: Float) = x * x
 
     private class FxLook(val split: Float, val glow: Float, val glowReach: Float, val sweep: Float,
-                         val sweepPos: Float, val sweepWidth: Float, val warp: Float, val warpFreq: Float, val warpPhase: Float)
+                         val sweepPos: Float, val sweepWidth: Float, val warp: Float, val warpFreq: Float, val warpPhase: Float,
+                         val shadowAmt: Float = 0f, val shadowLen: Float = 1f, val scanAmt: Float = 0f, val scanDensity: Float = .7f)
 
     /* ------------------------------------------------------------ background */
 
@@ -190,6 +195,8 @@ internal class LyricsRenderer(private val context: Context?) {
             GLES30.glUniform1f(u("uDepth"), l.depth)
             GLES30.glUniform1f(u("uFlash"), if (beat.enabled) beat.particleFlash * env else 0f)
             GLES30.glUniform2f(u("uRes"), width.toFloat(), height.toFloat())
+            val aspect = width.toFloat() / height.coerceAtLeast(1)
+            GLES30.glUniform2f(u("uCenter"), (l.centerX - .5f) * aspect, l.centerY - .5f)
             GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         }
         GLES30.glBindVertexArray(0)
@@ -198,7 +205,14 @@ internal class LyricsRenderer(private val context: Context?) {
 
     /* ----------------------------------------------------------------- logo */
 
-    private fun drawLogo(logo: LyricLogo, width: Int, height: Int, pulse: Float) {
+    private fun logoHash(n: Int): Float {
+        var h = n * 374761393 + 668265263
+        h = (h xor (h ushr 13)) * 1274126177
+        h = h xor (h ushr 16)
+        return (h and 0xFFFF) / 65535f
+    }
+
+    private fun drawLogo(logo: LyricLogo, width: Int, height: Int, pulse: Float, timeMs: Long) {
         if (logoProgram <= 0) return
         if (logo.uri != logoUri) {
             if (logoTex != 0) GLES30.glDeleteTextures(1, intArrayOf(logoTex), 0)
@@ -211,11 +225,23 @@ internal class LyricsRenderer(private val context: Context?) {
         fun u(n: String) = GLES30.glGetUniformLocation(p, n)
         val w = logo.size * width * pulse
         val h = w / logoAspect.coerceAtLeast(.05f)
-        GLES30.glUniform2f(u("uCenter"), logo.x * width, logo.y * height)
+        val tSec = timeMs / 1000f
+        var cx = logo.x * width
+        var cy = logo.y * height
+        var opacity = logo.opacity
+        when (logo.anim) {
+            LogoAnim.NONE -> {}
+            LogoAnim.FLOAT -> cy += kotlin.math.sin(tSec * 1.6f) * height * .012f
+            LogoAnim.GLITCH -> {
+                val step = kotlin.math.floor(tSec * 12f).toInt()
+                if (logoHash(step) < .3f) { cx += (logoHash(step + 7) - .5f) * width * .06f; opacity *= .6f }
+            }
+        }
+        GLES30.glUniform2f(u("uCenter"), cx, cy)
         GLES30.glUniform2f(u("uHalf"), w / 2f, h / 2f)
         GLES30.glUniform1f(u("uRot"), Math.toRadians(logo.rotation.toDouble()).toFloat())
         GLES30.glUniform2f(u("uFrame"), width.toFloat(), height.toFloat())
-        GLES30.glUniform1f(u("uOpacity"), logo.opacity)
+        GLES30.glUniform1f(u("uOpacity"), opacity)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, logoTex)
         GLES30.glUniform1i(u("uTex"), 0)
@@ -264,6 +290,10 @@ internal class LyricsRenderer(private val context: Context?) {
     private fun typeface(style: LyricTextStyle): Typeface {
         if (style.font == LyricFont.CUSTOM && style.customFontPath.isNotBlank()) {
             runCatching { Typeface.createFromFile(File(style.customFontPath)) }.getOrNull()?.let { return it }
+        }
+        if (style.font.resId != 0) {
+            context?.let { runCatching { androidx.core.content.res.ResourcesCompat.getFont(it, style.font.resId) }.getOrNull() }
+                ?.let { return it }
         }
         return Typeface.create(style.font.family, if (style.font.bold) Typeface.BOLD else Typeface.NORMAL)
     }
@@ -375,6 +405,9 @@ internal class LyricsRenderer(private val context: Context?) {
         GLES30.glUniform1f(u("uWarpFreq"), look.warpFreq)
         GLES30.glUniform1f(u("uWarpPhase"), look.warpPhase)
         GLES30.glUniform1f(u("uGlowAmt"), look.glow)
+        GLES30.glUniform1f(u("uScanAmt"), look.scanAmt)
+        GLES30.glUniform1f(u("uScanDensity"), look.scanDensity)
+        GLES30.glUniform1f(u("uScanPx"), frame.height)
         GLES30.glUniform1f(u("uGlowLod"), 1.5f + 2.5f * look.glowReach)
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
@@ -401,11 +434,16 @@ internal class LyricsRenderer(private val context: Context?) {
             flush(p, 1)
         }
         GLES30.glUniform1f(u("uAlphaMul"), 1f)
-        if (style.shadowOpacity > .001f) {
+        if (style.shadowOpacity > .001f || look.shadowAmt > .001f) {
+            val shadowOp = minOf(1f, maxOf(style.shadowOpacity, look.shadowAmt * .9f))
+            val len = if (look.shadowAmt > .001f) look.shadowLen else 1f
+            val sdx = (if (style.shadowOpacity > .001f) style.shadowDx else .02f) * len
+            val sdy = (if (style.shadowOpacity > .001f) style.shadowDy else .02f) * len
+            GLES30.glUniform1f(u("uShadowOpacity"), shadowOp)
             begin(frame.glyphs.size)
             frame.glyphs.forEach { g ->
                 val cell = cells[g.ch] ?: return@forEach
-                put(g.x + style.shadowDx * g.em, g.y + style.shadowDy * g.em, half * g.em * g.sx, half * g.em * g.sy,
+                put(g.x + sdx * g.em, g.y + sdy * g.em, half * g.em * g.sx, half * g.em * g.sy,
                     g.rot, g.alpha, g.blur, 0f, 0f, 0f, g.u, g.v, cell.toFloat(), 0)
             }
             flush(p, 0)
@@ -609,6 +647,7 @@ uniform float uAngle;
 uniform float uDepth;
 uniform float uFlash;
 uniform vec2 uRes;
+uniform vec2 uCenter;
 float h1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 vec2 h2(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
 mat2 rot(float a) { float c = cos(a); float s = sin(a); return mat2(c, -s, s, c); }
@@ -692,6 +731,44 @@ float layerValue(vec2 p, float L, float scale) {
         float blink = pow(0.5 + 0.5 * sin(t * 2.0 * (0.5 + r.x) + r.y * 9.0), 3.0);
         float rad = 0.05 * sz;
         return (exp(-d * d / (rad * rad)) + 0.35 * exp(-d * d / (rad * rad * 9.0))) * blink;
+    } else if (uType == 7) {
+        // Scanlines: thin bright rows rolling slowly, like a CRT.
+        float rows = mix(60.0, 160.0, uDensity) / scale;
+        float band = step(0.5, fract(p.y * rows + t * 0.8));
+        return (0.15 + 0.85 * band) * 0.22 * sz * (0.7 + 0.3 * sin(uClock * 3.0 + L));
+    } else if (uType == 8) {
+        // Perspective grid: a floor of lines rolling towards the viewer.
+        if (p.y > 0.0) return 0.0;
+        float z = 0.25 / (-p.y + 0.02);
+        float x = p.x * z;
+        float dx = min(fract(x), 1.0 - fract(x));
+        float zz = z - t * 0.6;
+        float dz = min(fract(zz), 1.0 - fract(zz));
+        float lines = max(1.0 - smoothstep(0.0, 0.04 * sz, dx), 1.0 - smoothstep(0.0, 0.035 * sz, dz));
+        return lines * smoothstep(0.0, 0.5, -p.y) * 0.6 * (0.5 + 0.5 * scale);
+    } else if (uType == 9) {
+        // Light rays: soft beams fanning out from the centre, slowly turning.
+        vec2 rp = p - uCenter;
+        float ang = atan(rp.y, rp.x + 1e-5);
+        float n = mix(6.0, 18.0, uDensity);
+        float beam = pow(0.5 + 0.5 * sin(ang * n + t * 0.4 + L), 6.0);
+        return beam * exp(-length(rp) * 1.8) * 0.5 * sz;
+    } else if (uType == 10) {
+        // Fog: slow soft noise drifting sideways.
+        vec2 q = p * mix(1.5, 3.5, uDensity) / scale + vec2(t * 0.10, t * 0.04);
+        vec2 i0 = floor(q);
+        vec2 f0 = fract(q);
+        vec2 u2 = f0 * f0 * (3.0 - 2.0 * f0);
+        float v = mix(mix(h1(i0), h1(i0 + vec2(1.0, 0.0)), u2.x), mix(h1(i0 + vec2(0.0, 1.0)), h1(i0 + vec2(1.0, 1.0)), u2.x), u2.y);
+        return smoothstep(0.45, 0.85, v) * 0.35 * sz * (0.6 + 0.4 * scale);
+    } else if (uType == 11) {
+        // Lightning: a jagged bolt that flashes a few times a second.
+        float slot = floor(uClock * 2.0);
+        float burst = step(fract(uClock * 2.0), 0.12);
+        float jag = (h1(vec2(floor(p.x * 14.0), slot)) - 0.5) * 0.25 + (h1(vec2(floor(p.x * 40.0), slot + 3.0)) - 0.5) * 0.05;
+        float yb = jag * 0.5 + sin(p.x * 3.0 + slot) * 0.1;
+        float bolt = 1.0 - smoothstep(0.0, 0.01 * sz, abs(p.y - yb));
+        return bolt * burst * (1.2 + uFlash);
     } else {
         // Embers: sparks rising and flickering, fading towards the top.
         vec2 q = rot(uAngle) * p - vec2(sin(t * 0.8 + L) * 0.03, t * 0.22);
@@ -803,6 +880,9 @@ uniform float uWarpFreq;
 uniform float uWarpPhase;
 uniform float uGlowAmt;
 uniform float uGlowLod;
+uniform float uScanAmt;
+uniform float uScanDensity;
+uniform float uScanPx;
 void main() {
     float alpha = vMotion.y * uAlphaMul;
     float blur = vMotion.z;
@@ -855,6 +935,10 @@ void main() {
         c += vec3(1.0) * exp(-d * d / max(uSweepWidth * uSweepWidth, 1e-4)) * uSweepAmt * fa * 0.85;
     }
     a = fa + a * (1.0 - fa);
+    if (uScanAmt > 0.001) {
+        float band = 0.5 + 0.5 * sin(gl_FragCoord.y / max(uScanPx, 1.0) * 360.0 * uScanDensity);
+        c *= 1.0 - uScanAmt * 0.6 * (1.0 - band);
+    }
     frag = vec4(min(c, vec3(1.0)), clamp(a, 0.0, 1.0)) * alpha;
 }
 """

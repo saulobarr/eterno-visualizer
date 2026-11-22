@@ -416,6 +416,15 @@ internal fun EternoPersonalizationPanel(
                         CompactLevel("Vinheta",settings.vignetteStrength,0f..1f, default = DefaultSettings.vignetteStrength) {
                             onSettingsChange(settings.copy(vignetteStrength=it))
                         }
+                        CompactLevel("Lente (barril)",settings.lensBarrel,0f..1f, default = 0f) {
+                            onSettingsChange(settings.copy(lensBarrel=it))
+                        }
+                        CompactLevel("Grão de filme",settings.filmGrain,0f..1f, default = 0f) {
+                            onSettingsChange(settings.copy(filmGrain=it))
+                        }
+                        CompactLevel("Posterizar (tons)",settings.posterize,0f..1f, default = 0f) {
+                            onSettingsChange(settings.copy(posterize=it))
+                        }
                         CompactLevel("Flash da câmera",settings.flashStrength,0f..1f, default = DefaultSettings.flashStrength) {
                             onSettingsChange(settings.copy(flashStrength=it))
                         }

@@ -9,7 +9,15 @@ import org.json.JSONObject
  */
 
 /** System families only (no download), plus a font file the creator imports. */
-enum class LyricFont(val label: String, val family: String, val bold: Boolean) {
+enum class LyricFont(val label: String, val family: String, val bold: Boolean, val resId: Int = 0) {
+    MONTSERRAT_BLACK("Montserrat Black", "Montserrat", false, com.eterno.visualizer.R.font.montserrat_black),
+    MONTSERRAT_BOLD("Montserrat Bold", "Montserrat", true, com.eterno.visualizer.R.font.montserrat_bold),
+    POPPINS_BOLD("Poppins Bold", "Poppins", true, com.eterno.visualizer.R.font.poppins_bold),
+    OSWALD_BOLD("Oswald Bold", "Oswald", true, com.eterno.visualizer.R.font.oswald_bold),
+    ANTON("Anton", "Anton", false, com.eterno.visualizer.R.font.anton_regular),
+    BEBAS("Bebas Neue", "Bebas Neue", false, com.eterno.visualizer.R.font.bebas_neue),
+    BANGERS("Bangers", "Bangers", false, com.eterno.visualizer.R.font.bangers_regular),
+    MARKER("Marcador", "Permanent Marker", false, com.eterno.visualizer.R.font.permanent_marker),
     BLACK("Impacto", "sans-serif-black", false),
     BOLD("Negrito", "sans-serif", true),
     MEDIUM("Médio", "sans-serif-medium", false),
@@ -151,6 +159,8 @@ enum class LyricMove(val label: String) {
     RAIN("Chuva de letras"), UNFOLD("Desdobrar"), SLAM("Slam"), FLICKER("Piscar suave"),
     SPLIT("Separar"), TILT("Inclinar"), ORBIT("Órbita"), STAMP("Carimbo"), SWEEP("Varredura"),
     ZIGZAG("Zigue-zague"), PENDULUM("Pêndulo"), GROW("Crescer de baixo"), CASCADE("Cascata"),
+    HOLOGRAM("Holograma"), SHATTER("Estilhaçar"), COLOR_WAVE("Onda de cor"),
+    NEON_ON("Neon ligando"), SIDE_SPRING("Mola lateral"),
 }
 
 /** Families of moves (GPT blueprint: group variations instead of a long flat list). */
@@ -169,6 +179,10 @@ enum class LyricMoveFamily(val label: String) {
             LyricMove.GLITCH, LyricMove.SCRAMBLE, LyricMove.FLICKER -> GLITCH
             LyricMove.BOUNCE_IN, LyricMove.ELASTIC_IN, LyricMove.WAVE, LyricMove.SWING, LyricMove.PENDULUM,
             LyricMove.RAIN, LyricMove.SCATTER -> FUN
+            LyricMove.HOLOGRAM -> GLITCH
+            LyricMove.SHATTER -> AGGRESSIVE
+            LyricMove.COLOR_WAVE, LyricMove.NEON_ON -> FUN
+            LyricMove.SIDE_SPRING -> SMOOTH
         }
     }
 }
@@ -282,6 +296,11 @@ enum class BgParticleType(val label: String, val defaultColor: Int) {
     BOKEH("Bokeh", 0xFFAC94FF.toInt()),
     FIREFLIES("Vagalumes", 0xFFE8FF8A.toInt()),
     EMBERS("Brasas", 0xFFFF9A3D.toInt()),
+    SCANLINES("Linhas de TV", 0xFF9FE8FF.toInt()),
+    GRID("Grade em perspectiva", 0xFFFF4FD8.toInt()),
+    RAYS("Raios de luz", 0xFFFFE9A8.toInt()),
+    FOG("Névoa", 0xFFB8C4D9.toInt()),
+    LIGHTNING("Relâmpago", 0xFFCFE7FF.toInt()),
 }
 
 data class BgParticles(
@@ -296,14 +315,18 @@ data class BgParticles(
     val angle: Float = 0f,
     /** How far apart the near and far layers are (parallax). */
     val depth: Float = .6f,
+    /** Where light rays start (0..1 across the frame). */
+    val centerX: Float = .5f,
+    val centerY: Float = .5f,
 ) {
     fun sanitized() = copy(density = density.coerceIn(0f, 1f), speed = speed.coerceIn(0f, 1f), size = size.coerceIn(0f, 1f),
-        opacity = opacity.coerceIn(0f, 1f), angle = angle.coerceIn(-60f, 60f), depth = depth.coerceIn(0f, 1f))
+        opacity = opacity.coerceIn(0f, 1f), angle = angle.coerceIn(-60f, 60f), depth = depth.coerceIn(0f, 1f),
+        centerX = centerX.coerceIn(0f, 1f), centerY = centerY.coerceIn(0f, 1f))
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("type", type.name); put("on", enabled); put("den", density.toDouble()); put("spd", speed.toDouble())
         put("size", size.toDouble()); put("op", opacity.toDouble()); put("color", color); put("angle", angle.toDouble())
-        put("depth", depth.toDouble())
+        put("depth", depth.toDouble()); put("cx", centerX.toDouble()); put("cy", centerY.toDouble())
     }
 
     companion object {
@@ -312,12 +335,14 @@ data class BgParticles(
             val type = enumValues<BgParticleType>().firstOrNull { it.name == j?.optString("type") } ?: return null
             fun f(k: String, v: Double) = j!!.optDouble(k, v).toFloat()
             return BgParticles(type, j!!.optBoolean("on", true), f("den", .5), f("spd", .5), f("size", .5), f("op", .8),
-                j.optInt("color", type.defaultColor), f("angle", 0.0), f("depth", .6)).sanitized()
+                j.optInt("color", type.defaultColor), f("angle", 0.0), f("depth", .6), f("cx", .5), f("cy", .5)).sanitized()
         }
     }
 }
 
 /** A logo / watermark image over the video. */
+enum class LogoAnim(val label: String) { NONE("Parada"), FLOAT("Flutuar"), GLITCH("Glitch") }
+
 data class LyricLogo(
     val uri: String = "",
     val x: Float = .5f,
@@ -328,6 +353,7 @@ data class LyricLogo(
     val rotation: Float = 0f,
     /** Drawn over the lyrics (otherwise behind them). */
     val front: Boolean = false,
+    val anim: LogoAnim = LogoAnim.NONE,
 ) {
     val enabled: Boolean get() = uri.isNotBlank()
     fun sanitized() = copy(x = x.coerceIn(0f, 1f), y = y.coerceIn(0f, 1f), size = size.coerceIn(.04f, 1f),
@@ -335,7 +361,7 @@ data class LyricLogo(
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("uri", uri); put("x", x.toDouble()); put("y", y.toDouble()); put("size", size.toDouble())
-        put("op", opacity.toDouble()); put("rot", rotation.toDouble()); put("front", front)
+        put("op", opacity.toDouble()); put("rot", rotation.toDouble()); put("front", front); put("anim", anim.name)
     }
 
     companion object {
@@ -343,7 +369,8 @@ data class LyricLogo(
             if (j == null) return LyricLogo()
             fun f(k: String, v: Double) = j.optDouble(k, v).toFloat()
             return LyricLogo(j.optString("uri", ""), f("x", .5), f("y", .1), f("size", .22), f("op", 1.0), f("rot", 0.0),
-                j.optBoolean("front", false)).sanitized()
+                j.optBoolean("front", false),
+                LogoAnim.values().firstOrNull { it.name == j.optString("anim") } ?: LogoAnim.NONE).sanitized()
         }
     }
 }
@@ -476,6 +503,8 @@ enum class LyricFxType(val label: String, val hint: String, val p1Label: String?
     RGB_SPLIT("RGB Split", "Separa vermelho e azul nas bordas", null, null),
     LIGHT_SWEEP("Light Sweep", "Faixa de luz que atravessa o texto", "Velocidade", "Largura"),
     LIQUID_WARP("Liquid Warp", "Ondula as letras como líquido", "Frequência", "Velocidade"),
+    LONG_SHADOW("Sombra longa", "Sombra arrastada na diagonal, com profundidade de cena", "Comprimento", null),
+    SCAN_LINES("Linhas de TV", "Faixas escuras que passam pelo texto, estilo tubo", "Densidade", null),
 }
 
 data class LyricFx(

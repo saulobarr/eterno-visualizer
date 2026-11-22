@@ -641,6 +641,10 @@ private fun BackgroundTab(track: LyricsTrack, advanced: Boolean, set: (LyricsTra
                 if (layer.type in setOf(BgParticleType.RAIN, BgParticleType.SNOW, BgParticleType.EMBERS))
                     Level("Ângulo (vento)", layer.angle, -60f..60f, default = 0f, display = "${layer.angle.roundToInt()}°") { upd(layer.copy(angle = it)) }
                 if (advanced) Level("Profundidade", layer.depth, 0f..1f, default = .6f) { upd(layer.copy(depth = it)) }
+                if (layer.type == BgParticleType.RAYS) {
+                    Level("Posição X do raio", layer.centerX, 0f..1f, default = .5f) { upd(layer.copy(centerX = it)) }
+                    Level("Posição Y do raio", layer.centerY, 0f..1f, default = .5f) { upd(layer.copy(centerY = it)) }
+                }
                 ColorSetting("Cor", layer.color) { upd(layer.copy(color = it)) }
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(EternoColors.Divider))
@@ -677,6 +681,7 @@ private fun BackgroundTab(track: LyricsTrack, advanced: Boolean, set: (LyricsTra
             Level("Opacidade", lg.opacity, 0f..1f, default = 1f) { l(lg.copy(opacity = it)) }
             if (advanced) Level("Rotação", lg.rotation, -180f..180f, default = 0f, display = "${lg.rotation.roundToInt()}°") { l(lg.copy(rotation = it)) }
             Toggle("Na frente da letra", lg.front) { l(lg.copy(front = it)) }
+            ScrollRow { LogoAnim.values().forEach { m -> Chip(m.label, lg.anim == m) { l(lg.copy(anim = m)) } } }
         }
     }
     Group("04", "Cor e luz", "Saturação, tom e luz vazada", advanced) {

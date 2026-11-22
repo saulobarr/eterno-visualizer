@@ -305,6 +305,17 @@ object LyricsMotion {
             LyricMove.PENDULUM -> { o.rot += sin(r * 13f) * .8f * (1 - r) * (1 - r) * a; o.alpha *= fade }
             LyricMove.GROW -> { o.sy *= e; o.dy += .4f * k }
             LyricMove.CASCADE -> { o.dy -= .9f * k * a; o.rot += .35f * k; o.alpha *= fade }
+            LyricMove.HOLOGRAM -> {
+                o.alpha *= fade * (if (r >= 1f) 1f else .7f + .3f * sin(timeS * 40f + i.toFloat()))
+                o.dx += sin(timeS * 90f + rnd * 9f) * .04f * (1 - r); o.dy += (1 - r) * .15f
+            }
+            LyricMove.SHATTER -> { o.dx += (rnd - .5f) * 3f * (1 - r); o.dy += (rnd2 - .5f) * 2f * (1 - r); o.rot += (rnd2 - .5f) * 2.5f * (1 - r); o.alpha *= fade }
+            LyricMove.COLOR_WAVE -> { o.highlight = maxOf(o.highlight, (.5f + .5f * sin(i * .6f - timeS * 6f)) * (1 - r)); o.alpha *= fade }
+            LyricMove.NEON_ON -> {
+                o.glow += (1 - r) * .8f
+                o.alpha *= if (r >= .7f) 1f else if (hash(floor(timeS * 18).toInt() * 5 + i) < r / .7f) 1f else .1f
+            }
+            LyricMove.SIDE_SPRING -> { o.dx += (if (gx < 0) -1f else 1f) * 2.2f * (1 - e.coerceIn(0f, 1f)); o.alpha *= fade }
         }
     }
 

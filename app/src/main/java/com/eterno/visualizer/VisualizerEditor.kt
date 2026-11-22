@@ -78,10 +78,7 @@ internal fun VisualizerEditor(
     onBatchExport: ((List<android.net.Uri>, android.net.Uri, EternoExportOptions) -> Unit)? = null,
     musicUri: android.net.Uri? = null,
     /** E2: tab, mode and panel height come back with this project (null = old path). */
-    projectId: String? = null,
-    /** A .viz handed over by another app; imported once, then reported consumed. */
-    incomingVizUri: android.net.Uri? = null,
-    onIncomingVizConsumed: () -> Unit = {}
+    projectId: String? = null
 ) {
     val context = LocalContext.current
     val crimsonLogoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -182,9 +179,13 @@ internal fun VisualizerEditor(
     val vizPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) importViz(uri)
     }
-    LaunchedEffect(incomingVizUri) {
-        val uri = incomingVizUri ?: return@LaunchedEffect
-        onIncomingVizConsumed()
+    // A .viz from another app, already given its own new project by EternoApp.
+    // Read from the inbox (not a parameter): ART rejected VisualizerEditor's
+    // bytecode once its parameter list grew (VerifyError on device, 22/11).
+    val editorViz by ExternalVizInbox.editorUri.collectAsState()
+    LaunchedEffect(editorViz) {
+        val uri = editorViz ?: return@LaunchedEffect
+        ExternalVizInbox.consumeEditor()
         importViz(uri)
     }
     var fullscreen by remember { mutableStateOf(false) }

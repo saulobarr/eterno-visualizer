@@ -483,7 +483,6 @@ fun EternoApp() {
 
     // A .viz received from another app becomes a new project and is imported
     // by the editor through the same path as its own "Importar .viz" button.
-    var incomingVizUri by remember { mutableStateOf<Uri?>(null) }
     val externalViz by ExternalVizInbox.uri.collectAsState()
     LaunchedEffect(externalViz) {
         val uri = externalViz ?: return@LaunchedEffect
@@ -499,7 +498,7 @@ fun EternoApp() {
         createProject(ExternalVizIntake.projectNameFor(name))
         // Never import over the open project when creation failed (60-project limit).
         if (activeProjectId != null && activeProjectId != before && currentScreen == "editor")
-            incomingVizUri = uri
+            ExternalVizInbox.postToEditor(uri)
     }
 
     // Debounced snapshots: no per-frame writes, and no changes to the audio/GPU engines.
@@ -630,8 +629,6 @@ fun EternoApp() {
                 onBatchExport = { songs, folder, options -> exportBatch(songs, folder, options) },
                 musicUri = selectedMusicUri,
                 projectId = activeProjectId,
-                incomingVizUri = incomingVizUri,
-                onIncomingVizConsumed = { incomingVizUri = null },
                 onExport = { options ->
                     if (selectedMusicUri == null) {
                         exportStatus = EternoExportStatus(message = "Selecione uma música antes de exportar")

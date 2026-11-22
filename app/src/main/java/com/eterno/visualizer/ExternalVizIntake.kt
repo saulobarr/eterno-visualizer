@@ -83,4 +83,10 @@ internal object ExternalVizInbox {
     val uri: StateFlow<Uri?> = pending.asStateFlow()
     fun post(uri: Uri) { pending.value = uri }
     fun consume() { pending.value = null }
+
+    /** Second slot: a validated .viz waiting for the editor of its new project. */
+    private val editorPending = MutableStateFlow<Uri?>(null)
+    val editorUri: StateFlow<Uri?> = editorPending.asStateFlow()
+    fun postToEditor(uri: Uri) { editorPending.value = uri }
+    fun consumeEditor() { editorPending.value = null }
 }

@@ -55,6 +55,7 @@ data class LayerKeyframe(val timeMs: Long, val pose: LayerPose)
 data class LayerConfig(
     val id: LayerId,
     val visible: Boolean = true,
+    val locked: Boolean = false,
     val opacity: Float = 1f,
     val audioRoute: AudioRoute = AudioRoute.BOTH,
     val reactivity: Float = 1f,

@@ -27,6 +27,7 @@ internal object VisualizerProjectStore {
         }
         return fallback.copy(
             visible = obj.optBoolean("visible", fallback.visible),
+            locked = obj.optBoolean("locked", fallback.locked),
             opacity = obj.optDouble("opacity", fallback.opacity.toDouble()).toFloat(),
             audioRoute = route,
             reactivity = obj.optDouble("reactivity", fallback.reactivity.toDouble()).toFloat(),
@@ -95,6 +96,7 @@ internal object VisualizerProjectStore {
 
     private fun writeConfig(obj: JSONObject, layer: LayerConfig) {
         obj.put("visible", layer.visible)
+        obj.put("locked", layer.locked)
         obj.put("opacity", layer.opacity.toDouble())
         obj.put("audio", layer.audioRoute.name)
         obj.put("reactivity", layer.reactivity.toDouble())

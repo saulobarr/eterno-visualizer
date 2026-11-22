@@ -10,8 +10,13 @@ import android.util.Log
 internal class SpectrumParticlePass {
     private var program = 0
     private var vao = 0
+    private var locTime = -1
+    private var locKick = -1
+    private var locMotion = -1
+    private var locSize = -1
+    private var locColor = -1
 
-    fun resetContext() { program = 0; vao = 0 }
+    fun resetContext() { program = 0; vao = 0; locTime = -1 }
 
     fun release() {
         if (program > 0) GLES30.glDeleteProgram(program)
@@ -23,6 +28,13 @@ internal class SpectrumParticlePass {
         if (effect == SpectrumParticleEffect.NONE || width <= 0 || height <= 0) return
         if (program == 0) program = buildProgram()
         if (program <= 0) return
+        if (locTime < 0) {
+            locTime = GLES30.glGetUniformLocation(program, "uTime")
+            locKick = GLES30.glGetUniformLocation(program, "uKick")
+            locMotion = GLES30.glGetUniformLocation(program, "uMotion")
+            locSize = GLES30.glGetUniformLocation(program, "uSize")
+            locColor = GLES30.glGetUniformLocation(program, "uColor")
+        }
         if (vao == 0) {
             val ids = IntArray(1)
             GLES30.glGenVertexArrays(1, ids, 0)
@@ -32,12 +44,12 @@ internal class SpectrumParticlePass {
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE)
         GLES30.glUseProgram(program)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uTime"), mediaMs / 1000f)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uKick"),
+        GLES30.glUniform1f(locTime, mediaMs / 1000f)
+        GLES30.glUniform1f(locKick,
             (kick * effect.intensity).coerceIn(0f, 1f))
-        GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uMotion"), motionOf(effect))
-        GLES30.glUniform2f(GLES30.glGetUniformLocation(program, "uSize"), width.toFloat(), height.toFloat())
-        GLES30.glUniform3f(GLES30.glGetUniformLocation(program, "uColor"),
+        GLES30.glUniform1i(locMotion, motionOf(effect))
+        GLES30.glUniform2f(locSize, width.toFloat(), height.toFloat())
+        GLES30.glUniform3f(locColor,
             ((color shr 16) and 0xFF) / 255f, ((color shr 8) and 0xFF) / 255f, (color and 0xFF) / 255f)
         GLES30.glBindVertexArray(vao)
         GLES30.glDrawArraysInstanced(GLES30.GL_TRIANGLES, 0, 6, COUNT)
@@ -166,8 +178,8 @@ internal class SpectrumParticlePass {
             void main() {
                 float d = length(vUv);
                 if (d > 1.0) discard;
-                float falloff = smoothstep(1.0, 0.0, d);
-                outColor = vec4(uColor * falloff, falloff * vAlpha);
+                float falloff = 1.0 - smoothstep(0.0, 1.0, d);
+                outColor = vec4(uColor, falloff * vAlpha);
             }
         """.trimIndent()
     }

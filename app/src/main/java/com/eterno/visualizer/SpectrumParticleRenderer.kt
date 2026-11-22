@@ -49,12 +49,12 @@ internal object SpectrumParticleRenderer {
 
         val radius = baseRadius * pulseScale
         val color = when (effectId) {
-            "chain_lightning", "plasma_ball" -> 0xFF7B68EEu // Purple/magenta for lightning
-            "firework_burst", "confetti" -> 0xFFFFD700u // Gold for celebration
-            "campfire", "torch" -> 0xFFFF6347u // Red/orange for fire
-            "aurora", "fireflies" -> 0xFF87CEEB.toUInt() // Sky blue for weather
-            "fountain", "ripples" -> 0xFF4169E1u // Royal blue for water
-            else -> 0xFFFFA500u // Orange default
+            "chain_lightning", "plasma_ball" -> 0xFF7B68EE // Purple/magenta for lightning
+            "firework_burst", "confetti" -> 0xFFFFD700 // Gold for celebration
+            "campfire", "torch" -> 0xFFFF6347 // Red/orange for fire
+            "aurora", "fireflies" -> 0xFF87CEEB // Sky blue for weather
+            "fountain", "ripples" -> 0xFF4169E1 // Royal blue for water
+            else -> 0xFFFFA500 // Orange default
         }
 
         scope.drawCircle(

@@ -2,6 +2,14 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [Pesquisa · estrutura do Avee Player (AVRX.zip)] — 2026-11-22
+
+- `AVRX.zip` é o próprio `AVRX.apk` (mod do Avee Player). Dentro do APK, `res/raw/` traz **18 presets de fábrica** (`visualizer_0..17.json`, mesmo esquema do `.viz`) e só os shaders de pós (blur, blurh/blurv, fxaa, rgb split, fisheye, motion blur). **Não existe fragment shader de spectrum**: as barras são desenhadas com `GL_LINES` em código.
+- O `.viz` é um zip com `scene.json` + PNGs. `scene.json` = `{ver, template, objType:"Root", compositions[]}`; cada composição tem `elements[]`, e cada propriedade vem embrulhada em `{v, t, o, tag}` (valor, tipo+faixa, ordem, grupo da UI).
+- Dois nós explicam todo o visual. **`Bars`**: caminho (`ShapePath` Circle/HorizontalLine/SidedPolygon/Letter), renderizador (`Segment1/2` None/Bars/Line/SharpBars/RoundBars), `scale`, `heightScale`, `min/maxHeightScale`, `softness`, `audioProviderIndex`, `reactionDelay`. **`AudioProvider`**: `sampleProvider` (Spectrum2), `sampleOutCount` (300), `lowerHz/higherHz`, `hzLinearFactor`, `smooth`, `filterRadius/Strength`, `outputMultiplier`, `audioDurationMs`, `beatSmooth`.
+- **A causa da intensidade fraca está no `AudioProvider`, não no desenho**: no `.viz` principal o anel escuta **20–480 Hz** com `smooth 0,563` e filtro de raio 1 — bumbo e baixo, resposta quase seca. As 6 camadas de eco usam 48–480 Hz com `smooth 2,5`/raio 5 e atrasos de 200, 151, 131, 121, 110 e 100 ms. Nosso analisador só tem 64 bandas log de 20 Hz–20 kHz, então 20–480 Hz ocupa ~10 bandas — daí a perda de resolução nessa faixa.
+- Documentado em `docs/AVEE_AVRX_STRUCTURE.md`, com a tabela do que o `AveeCompositionGraph`, o `AveeVizAudioRouter` e o `AveeGlesBarsPass` já cobrem e o que falta (`softness`, camadas atrasadas).
+
 ## [Spectrum Premium · duas orelhas que sobem no beat e somem no silêncio] — 2026-11-22
 
 - Depois do teste no Redmi: "continua fazendo círculo em vez da orelha, parece outro círculo duplicado do círculo preto do meio". O anel de 160 linhas e o eco interno **saíram da cena**. Ficaram **um disco e exatamente duas orelhas**, espelhadas no eixo x.

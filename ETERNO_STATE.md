@@ -525,3 +525,16 @@ Feito:
 Em aberto:
 - [ ] Ver no Redmi: se o par lê como orelha no tamanho da tela e se o kick leva as duas ao topo.
 - [ ] Ajuste fino: `1.70` (altura máxima), `0.50·R` (largura), `1.00/1.10` (peso do kick/beat), `0.10` (porta do silêncio).
+
+### Levantamento (22/11, estrutura do Avee Player a partir do AVRX.zip)
+
+O fundador subiu o APK do Avee Player para eu ver a estrutura de origem. `AVRX.zip` = `AVRX.apk`; em `res/raw/` estão os 18 presets de fábrica (`visualizer_0..17.json`, mesmo esquema do `.viz`) e **só** os shaders de pós — não há shader de spectrum, as barras são `GL_LINES` em código.
+
+Achados (detalhados em `docs/AVEE_AVRX_STRUCTURE.md`):
+- [x] Esquema: `Root → compositions[] → elements[]`, cada propriedade em `{v, t, o, tag}`. Tipos de nó: `Bars`, `AudioProvider`, `Composition`, `Image`, `Text`, `3DBox`, `Particles`, efeitos.
+- [x] `Bars` não tem contagem de barras: `ShapePath` (Circle), `Segment1` (Line), `scale 0,37`, `heightScale 0,95`, `minHeightScale 0,009`, `audioProviderIndex`.
+- [x] **A intensidade vem do `AudioProvider`**: o anel principal escuta **20–480 Hz**, `sampleOutCount 300`, `smooth 0,563`, filtro raio 1; as 6 camadas de eco usam 48–480 Hz com `smooth 2,5`/raio 5 e atrasos 200/151/131/121/110/100 ms.
+- [x] Nosso gargalo: o `AudioAnalyzer` tem 64 bandas **log** de 20 Hz–20 kHz, então 20–480 Hz são ~10 bandas — reamostrar 300/64 pontos dessa faixa interpola pouco dado real.
+- [x] O que já está fiel: `AveeCompositionGraph`, `AveeVizAudioRouter` (respeita `lowerHz/higherHz/smooth/outputMultiplier`) e `AveeGlesBarsPass` (Circle + Line, raio, gap, min/heightScale, multiplicador, cores).
+- [ ] Se o fundador quiser, o próximo passo é a orelha do Premium usar a mesma faixa do reference (20–480 Hz) ponderando as bandas baixas — é o que faz o bumbo levantar o desenho no Avee. Nada foi alterado no shader nesta rodada.
+

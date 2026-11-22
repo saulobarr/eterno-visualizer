@@ -301,7 +301,7 @@ Feito:
 
 Em aberto:
 - [ ] Testar no Redmi: abrir o `.lrc` num player (Musicolet, Poweramp) e o `.srt` num editor de vídeo, e ver se as palavras do Enhanced LRC aparecem no karaokê de algum player.
-- [ ] Item 515 restante: `.ass` (karaokê com estilos por sílaba) e cache por música. `.ass` exige mapear estilos do Lyrics Studio para tags ASS: só vale se o fundador usar esse formato.
+- [x] Item 515 fechado em outra frente (0.9.19.0, L2.3): `.ass` com o estilo do texto e `\k` por palavra em `LyricsExport.ass`, mais o cache por música em `LyricsSongCache`. Nada a fazer aqui — este bloco foi reconciliado com o `LyricsWriter` (LRC/SRT).
 - [ ] Sobre "efeitos do Nova editor": nenhum app desse nome existe no repositório nem nas referências do projeto, então nada foi copiado. Para trazer efeitos de um editor externo, mandar o nome do efeito (ou um print) e ele entra como chave nova no Reborn ou no Lyrics.
 - [ ] Nada pendente de commit: esta rodada foi commitada e enviada junto do commit das Rodadas A–D (ver "Em aberto" da décima primeira rodada).
 
@@ -319,6 +319,16 @@ Em aberto:
 - [ ] Testar no Redmi: aparência dos três e custo com todos ligados (o passe FX é o único full-res do Reborn).
 - [ ] Se o espelho cortar o logo/texto central de forma estranha, mover a dobra para antes da composição ou limitar a força a 60%.
 - [ ] Do catálogo do Nova, ficam para uma próxima rodada os que exigem estrutura nova: **efeitos de tempo** (`CC Wide Time`, `S_TimeSlice`) precisam de histórico de quadros; **twixtor/optical flow** precisa de estimativa de movimento; **máscaras/tiles** precisam de uma máscara no pipeline — nenhum cabe num passe de fragment único.
+
+### Décima quarta rodada (22/11, alinhamento com a main e docs corrigidos)
+
+- [x] Tentativa de fechar a exportação do item 515 em `.ass` — e o achado: **a outra frente já entregou isso na 0.9.19.0 (L2.3)**, em `LyricsExport.ass`, com o estilo real do texto (fonte, tamanho, cores, contorno, sombra, posição, MAIÚSCULAS) e `\k` por palavra, mais o cache por música (`LyricsSongCache`). O commit local desta sessão era redundante: foi **descartado** em favor da implementação da main, mais completa.
+- [x] Docs desatualizados corrigidos: o master ainda dizia "falta ASS" no item 515 e esta lista ainda pedia `.ass`/cache. Agora os dois aparecem como feitos, com as versões.
+- [x] Lição para as próximas rodadas: antes de escolher a próxima tarefa, `git fetch` na `main` — existem duas frentes escrevendo ao mesmo tempo.
+
+Em aberto:
+- [ ] O grupo "Levar a letra para fora" tem três botões numa linha só; se no Redmi o rótulo apertar, quebrar em duas colunas (dois por linha).
+- [ ] Próximas frentes reais: custo do passe FX em ECO, efeitos de tempo do Nova (histórico de quadros), máscaras/tiles, alinhamento automático da letra (502–506).
 
 Relatório completo: documento "Eterno Studio — mapa, auditoria e plano das Fases 0 e 1".
 - [ ] 0.9.25.0 — B2.1 editor de kicks na aba Áudio (ver, criar, mover, apagar; salvo no projeto e usado no MP4) + E2 fila de exportação e prévia rápida de 5 s no app.

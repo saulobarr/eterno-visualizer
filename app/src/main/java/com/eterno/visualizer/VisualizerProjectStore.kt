@@ -150,6 +150,9 @@ internal object VisualizerProjectStore {
             put("trailStrength", s.trailStrength.toDouble())
             put("flashStrength", s.flashStrength.toDouble())
             put("vignetteStrength", s.vignetteStrength.toDouble())
+            put("lensBarrel", s.lensBarrel.toDouble())
+            put("filmGrain", s.filmGrain.toDouble())
+            put("posterize", s.posterize.toDouble())
             put("particlesEnabled", s.particlesEnabled)
             put("particleCount", s.particleCount)
             put("quality", s.quality.name)
@@ -321,6 +324,9 @@ internal object VisualizerProjectStore {
                 trailStrength = number("trailStrength", d.trailStrength).coerceIn(0f, 1f),
                 flashStrength = number("flashStrength", d.flashStrength).coerceIn(0f, 1f),
                 vignetteStrength = number("vignetteStrength", d.vignetteStrength).coerceIn(0f, 1f),
+                lensBarrel = number("lensBarrel", d.lensBarrel).coerceIn(0f, 1f),
+                filmGrain = number("filmGrain", d.filmGrain).coerceIn(0f, 1f),
+                posterize = number("posterize", d.posterize).coerceIn(0f, 1f),
                 particlesEnabled = json.optBoolean("particlesEnabled", d.particlesEnabled),
                 particleCount = json.optInt("particleCount", d.particleCount).coerceIn(0, 96),
                 quality = enumOr(json.optString("quality", d.quality.name), RenderQuality.values(), d.quality),

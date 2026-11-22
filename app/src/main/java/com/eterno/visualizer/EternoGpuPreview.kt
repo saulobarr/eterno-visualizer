@@ -904,9 +904,13 @@ internal class EternoGpuRenderer(
         val fxOn = s.scene == StudioScene.FELINE_REBORN && rebornFxProgram != 0 &&
             // Mirror, VHS and sweep now live in COMPOSE, each on its own layer (0.9.22.0).
             (s.rebornDistortion > 0f || s.rebornGlitch > 0f || s.rebornEmbers > 0f)
-        if (fxOn && (rebornFx?.w != fullW || rebornFx?.h != fullH)) {
+        // ECO: half-size FX target (the post pass upscales it). 4× fewer pixels on the
+        // only full-res pass of the Reborn; the effects are soft by nature, so it holds.
+        val fxW = max(2, fullW / s.quality.fxDivisor)
+        val fxH = max(2, fullH / s.quality.fxDivisor)
+        if (fxOn && (rebornFx?.w != fxW || rebornFx?.h != fxH)) {
             rebornFx?.destroy()
-            rebornFx = GpuTarget.create(fullW, fullH)
+            rebornFx = GpuTarget.create(fxW, fxH)
         }
         if (felineProgram < 0 || mask == null || glowA == null || glowB == null || compose == null) {
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, previousFbo[0])

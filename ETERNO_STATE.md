@@ -330,5 +330,20 @@ Em aberto:
 - [ ] O grupo "Levar a letra para fora" tem três botões numa linha só; se no Redmi o rótulo apertar, quebrar em duas colunas (dois por linha).
 - [ ] Próximas frentes reais: custo do passe FX em ECO, efeitos de tempo do Nova (histórico de quadros), máscaras/tiles, alinhamento automático da letra (502–506).
 
+### Décima quinta rodada (22/11, bloco: passe FX do Reborn em meia resolução no ECO)
+
+Regra do projeto respeitada: bloco único, atrás de chave (a chave é a própria qualidade), caminho antigo intacto em Equilibrado/Máximo.
+
+Feito:
+- [x] `RenderQuality.fxDivisor` (ECO = 2, BALANCED/HIGH = 1) — contrato testável, em vez de um número solto no renderer.
+- [x] `EternoGpuPreview`: o alvo do FX nasce em `fullW/divisor` × `fullH/divisor`, e a comparação de recriação usa esse tamanho; o passe de pós continua em resolução cheia e amplia na amostragem.
+- [x] Nenhum alvo novo, nenhum uniform novo, nenhum shader alterado: 4× menos pixels no único passe full-res do Reborn em Econômico.
+- [x] Teste novo em `FelineRebornTest` (divisor por qualidade e o piso de 2 px) e versão 0.9.26.0 (121).
+
+Em aberto:
+- [ ] **Medir no Redmi** (a afirmação é de pixels, não de ms): comparar Prévia em Econômico com distorção + glitch + brasas ligados, antes e depois, olhando o HUD de quadro.
+- [ ] Se o glitch ficar grosso demais em ECO, a alternativa é manter a meia resolução só para vidro/brasas e desenhar o glitch num passe fino — não fazer sem ver no aparelho.
+- [ ] Próxima da mesma família: `ATMOS` e o passe de brilho já são fracionários; o que resta em resolução cheia é o COMPOSE.
+
 Relatório completo: documento "Eterno Studio — mapa, auditoria e plano das Fases 0 e 1".
 - [ ] 0.9.25.0 — B2.1 editor de kicks na aba Áudio (ver, criar, mover, apagar; salvo no projeto e usado no MP4) + E2 fila de exportação e prévia rápida de 5 s no app.

@@ -2,6 +2,14 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [Reborn · passe FX em meia resolução no modo Econômico] — 2026-11-22
+
+- Item da fila de desempenho: o passe FX do Reborn era o único que ainda desenhava em resolução cheia. Agora `RenderQuality.fxDivisor` (2 no ECO, 1 nos outros) define o tamanho do alvo do FX; o passe de pós lê essa textura normalizada e amplia na amostragem.
+- Efeito: **4× menos pixels** no passe mais caro do Reborn em Econômico (quadro do FX cai para 1/4 da área). Os três efeitos que sobraram nele — distorção vítrea, glitch e brasas — são suaves por natureza, então a meia resolução não muda o desenho, só a borda fina do glitch.
+- Sem mudança de visual em Equilibrado e Máximo (`fxDivisor = 1`), e sem alvo extra: o mesmo `rebornFx` só nasce menor; trocar de qualidade recria o alvo do tamanho certo.
+- Exportação em ECO usa a mesma regra, então o MP4 continua igual à prévia.
+- Versão 0.9.26.0 (121). Verificado: testes unitários (novo teste do divisor em `FelineRebornTest`), compilação e shaders. **Não medido no aparelho**: a economia real de ms no Redmi.
+
 ## [B2.1 editor de kicks · E2 Exportação 2.0] — 2026-11-21
 
 - **Editor de kicks** (aba Áudio): faixa com zoom de 2/4/8 s em volta do cursor, energia, grade de batidas e os kicks (ciano = detectado, âmbar = seu, anel vermelho = apagado). Tocar seleciona, arrastar move, dois toques criam, "+ No cursor", Apagar, Desfazer e "Voltar aos kicks detectados"; "Encaixar no tempo" prende em semicolcheias da grade.

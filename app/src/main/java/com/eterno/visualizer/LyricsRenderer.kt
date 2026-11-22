@@ -407,6 +407,7 @@ internal class LyricsRenderer(private val context: Context?) {
         GLES30.glUniform1f(u("uGlowAmt"), look.glow)
         GLES30.glUniform1f(u("uScanAmt"), look.scanAmt)
         GLES30.glUniform1f(u("uScanDensity"), look.scanDensity)
+        GLES30.glUniform1f(u("uScanPx"), frame.height)
         GLES30.glUniform1f(u("uGlowLod"), 1.5f + 2.5f * look.glowReach)
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
@@ -434,9 +435,10 @@ internal class LyricsRenderer(private val context: Context?) {
         }
         GLES30.glUniform1f(u("uAlphaMul"), 1f)
         if (style.shadowOpacity > .001f || look.shadowAmt > .001f) {
-            val shadowOp = maxOf(style.shadowOpacity, look.shadowAmt * .9f)
-            val sdx = (if (style.shadowOpacity > .001f) style.shadowDx else .02f) * look.shadowLen
-            val sdy = (if (style.shadowOpacity > .001f) style.shadowDy else .02f) * look.shadowLen
+            val shadowOp = minOf(1f, maxOf(style.shadowOpacity, look.shadowAmt * .9f))
+            val len = if (look.shadowAmt > .001f) look.shadowLen else 1f
+            val sdx = (if (style.shadowOpacity > .001f) style.shadowDx else .02f) * len
+            val sdy = (if (style.shadowOpacity > .001f) style.shadowDy else .02f) * len
             GLES30.glUniform1f(u("uShadowOpacity"), shadowOp)
             begin(frame.glyphs.size)
             frame.glyphs.forEach { g ->
@@ -880,6 +882,7 @@ uniform float uGlowAmt;
 uniform float uGlowLod;
 uniform float uScanAmt;
 uniform float uScanDensity;
+uniform float uScanPx;
 void main() {
     float alpha = vMotion.y * uAlphaMul;
     float blur = vMotion.z;
@@ -933,7 +936,7 @@ void main() {
     }
     a = fa + a * (1.0 - fa);
     if (uScanAmt > 0.001) {
-        float band = 0.5 + 0.5 * sin(vUv.y * 360.0 * uScanDensity);
+        float band = 0.5 + 0.5 * sin(gl_FragCoord.y / max(uScanPx, 1.0) * 360.0 * uScanDensity);
         c *= 1.0 - uScanAmt * 0.6 * (1.0 - band);
     }
     frag = vec4(min(c, vec3(1.0)), clamp(a, 0.0, 1.0)) * alpha;

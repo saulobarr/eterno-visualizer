@@ -2,6 +2,14 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [Spectrum Premium removido do app] — 2026-11-22
+
+- O fundador reprovou a cena ("ficou ruim") e pediu para apagar o Premium e colocar o `.viz` de verdade dentro do app. Esta rodada só remove: **a cena saiu inteira**.
+- Removidos: `SpectrumPremiumShader.kt` (MASK + COMPOSE), `SpectrumPremiumTest.kt`, `StudioScene.SPECTRUM_PREMIUM`, `StudioPreset.SPECTRUM_PREMIUM`, os dois programas GL (`premiumMaskProgram`/`premiumComposeProgram`) e todos os ramos no `EternoGpuPreview`, o slider `premiumMist` (settings, store, editor) e as entradas nas listas de templates (Início, galeria, workspace, miniatura, painel, editor de cenas).
+- **Projetos antigos continuam abrindo**: `VisualizerProjectStore.REMOVED_SCENES` mapeia `SPECTRUM_PREMIUM` para `FELINE`, então um projeto salvo com o Premium abre no Feline com texto, logos, áudio e composição preservados — em vez de cair no "Cena desconhecida".
+- Nada mais foi tocado: Feline, Feline Reborn, Phonk Pulse, Aura, Avee Reference, Lyrics, prévia e MP4 seguem iguais. Versão 0.9.38.0 (133).
+- O `.viz` do fundador (`completo.viz`) **não existe no repositório nem no AVRX.zip** — só `exem.viz` e `visualizer_19.viz`. O app já tem o renderizador nativo de `.viz` (5.6.0); falta o arquivo para virar template embutido.
+
 ## [Spectrum Premium · orelhas lendo a tabela do Avee, com as 4 capturas] — 2026-11-22
 
 - O fundador pediu fidelidade máxima à estrutura do Avee. A altura das orelhas **deixou de ser uma média do espectro inteiro** e passou a ler `uLowHist`, a tabela que o app já gera copiando o reference (`BeatSyncCore.lowSpectrogram`): **96 barras lineares em Hz de 52,5 a 276 Hz**, tilt **+5,4 dB/oitava**, suavização gaussiana de 9 barras e follow de 33 ms.

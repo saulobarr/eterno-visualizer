@@ -199,9 +199,6 @@ internal class EternoGpuRenderer(
     private var rebornComposeProgram = 0
     private var rebornAtmosProgram = 0
     private var rebornFxProgram = 0
-    // Spectrum Premium: own mask + compose on the approved Feline pipeline.
-    private var premiumMaskProgram = 0
-    private var premiumComposeProgram = 0
     private var felinePostProgram = 0
     private var sparkProgram = 0
     private val postCamera = FloatArray(PostCamera.SIZE)
@@ -403,7 +400,7 @@ internal class EternoGpuRenderer(
             cachedLogoTitle = s.centerText
         }
         val feline = s.scene == StudioScene.FELINE || s.scene == StudioScene.PHONK_PULSE ||
-            s.scene == StudioScene.FELINE_REBORN || s.scene == StudioScene.SPECTRUM_PREMIUM
+            s.scene == StudioScene.FELINE_REBORN
         if (s.scene == StudioScene.CRIMSON || s.scene == StudioScene.REFERENCE ||
             feline || s.templateId.isNotBlank()) {
             if (crimsonTitleTexture == 0 || s.centerText != cachedCrimsonTitle) {
@@ -705,7 +702,7 @@ internal class EternoGpuRenderer(
             return
         }
         if (s.scene == StudioScene.FELINE || s.scene == StudioScene.PHONK_PULSE ||
-            s.scene == StudioScene.FELINE_REBORN || s.scene == StudioScene.SPECTRUM_PREMIUM) {
+            s.scene == StudioScene.FELINE_REBORN) {
             drawFeline(s)
             return
         }
@@ -863,14 +860,6 @@ internal class EternoGpuRenderer(
                 rebornFxProgram = runCatching { link(FULLSCREEN_VS, FelineRebornShader.FX) }
                     .onFailure { Log.e("EternoFeline", "FX do Reborn indisponível", it) }
                     .getOrDefault(0)
-                // Spectrum Premium: each shader on its own, so a driver problem in
-                // the new scene never takes the approved Feline down with it.
-                premiumMaskProgram = runCatching { link(FULLSCREEN_VS, SpectrumPremiumShader.MASK) }
-                    .onFailure { Log.e("EternoFeline", "Máscara do Spectrum Premium indisponível", it) }
-                    .getOrDefault(0)
-                premiumComposeProgram = runCatching { link(FULLSCREEN_VS, SpectrumPremiumShader.COMPOSE) }
-                    .onFailure { Log.e("EternoFeline", "Compose do Spectrum Premium indisponível", it) }
-                    .getOrDefault(0)
                 felinePostProgram = link(FULLSCREEN_VS, FelineAveeShader.POST)
                 // Optional: without it there are simply no sparks.
                 sparkProgram = runCatching { link(Particles2Shader.VS, Particles2Shader.FS) }
@@ -1011,7 +1000,6 @@ internal class EternoGpuRenderer(
             StudioScene.PHONK_PULSE -> phonkMaskProgram
             // Fallback keeps the scene usable if only the new shader failed to link.
             StudioScene.FELINE_REBORN -> if (rebornMaskProgram > 0) rebornMaskProgram else felineMaskProgram
-            StudioScene.SPECTRUM_PREMIUM -> if (premiumMaskProgram > 0) premiumMaskProgram else felineMaskProgram
             else -> felineMaskProgram
         }
         GLES30.glUseProgram(p)
@@ -1036,8 +1024,7 @@ internal class EternoGpuRenderer(
         })
         uniform1f(p, "uPeak", if (s.rebornPeakHold) 1f else 0f)
         uniform1f(p, "uDrop", dropEnv)
-        if (s.scene != StudioScene.PHONK_PULSE && s.scene != StudioScene.SPECTRUM_PREMIUM)
-            uploadEars(p, s)
+        if (s.scene != StudioScene.PHONK_PULSE) uploadEars(p, s)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
 
         EffectCostMeter.endPass(0)
@@ -1109,8 +1096,6 @@ internal class EternoGpuRenderer(
         texture(8, if (wideOn) wideB!!.texture else glowB.texture)
         val palette = s.artPalette()
         p = when {
-            s.scene == StudioScene.SPECTRUM_PREMIUM && premiumComposeProgram > 0 ->
-                premiumComposeProgram
             s.scene == StudioScene.FELINE_REBORN && rebornComposeProgram > 0 -> rebornComposeProgram
             else -> felineComposeProgram
         }
@@ -1145,7 +1130,6 @@ internal class EternoGpuRenderer(
         uniform2f(p, "uMaskPixel", 1f / mask.w, 1f / mask.h)
         uniform1f(p, "uScale", scale)
         uniform1f(p, "uThickness", s.thickness)
-        uniform1f(p, "uMist", s.premiumMist)
         uniform1f(p, "uTime", time)
         uniform1f(p, "uMediaSec", mediaTimeMs / 1000f)
         uniform1f(p, "uLogoPeriod", s.logoPeriodSeconds)
@@ -1765,10 +1749,9 @@ internal class EternoGpuRenderer(
             return
         }
         // Feline draws both logos and their slash transition inside its shader;
-        // Feline Reborn and Spectrum Premium do the same, so they must not
-        // stack a title pass on top.
+        // Feline Reborn does the same, so they must not stack a title pass on top.
         if (s.scene == StudioScene.FELINE || s.scene == StudioScene.FELINE_REBORN ||
-            s.scene == StudioScene.PHONK_PULSE || s.scene == StudioScene.SPECTRUM_PREMIUM) return
+            s.scene == StudioScene.PHONK_PULSE) return
         // Text identity off: the logo image (if any) is drawn by its own path.
         if (!s.centerNameTextEnabled) return
         GLES30.glEnable(GLES30.GL_BLEND)

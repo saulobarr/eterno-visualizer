@@ -487,7 +487,6 @@ internal fun VisualizerEditor(
                             it == StudioScene.CLASSIC || it == StudioScene.AURA ||
                                 it == StudioScene.FELINE || it == StudioScene.PHONK_PULSE ||
                                 it == StudioScene.FELINE_REBORN ||
-                                it == StudioScene.SPECTRUM_PREMIUM ||
                                 it == StudioScene.REFERENCE || it == settings.scene
                         }.chunked(2).forEach { pair ->
                             Row(Modifier.fillMaxWidth().padding(bottom = 8.dp),
@@ -507,7 +506,6 @@ internal fun VisualizerEditor(
                                             StudioScene.REFERENCE -> "Avee · Reference"
                                             StudioScene.FELINE -> "Feline"
                                             StudioScene.FELINE_REBORN -> "Feline Reborn"
-                                            StudioScene.SPECTRUM_PREMIUM -> "Spectrum Premium"
                                             StudioScene.PHONK_PULSE -> "Phonk Pulse"
                                             StudioScene.LYRICS -> "Lyrics"
                                         },
@@ -523,7 +521,6 @@ internal fun VisualizerEditor(
                                             StudioScene.REFERENCE -> "Seis anéis e curvas do .viz"
                                             StudioScene.FELINE -> "Orelhas, chuva e fumaça"
                                             StudioScene.FELINE_REBORN -> "Espectro radial, raios e grão"
-                                            StudioScene.SPECTRUM_PREMIUM -> "Duas orelhas e névoa"
                                             StudioScene.PHONK_PULSE -> "Espectro líquido e impacto"
                                             StudioScene.LYRICS -> "Letra animada"
                                         },
@@ -553,8 +550,7 @@ internal fun VisualizerEditor(
                         if (settings.scene == StudioScene.CRIMSON || settings.scene == StudioScene.AURA ||
                             settings.scene == StudioScene.REFERENCE || settings.scene == StudioScene.FELINE ||
                             settings.scene == StudioScene.PHONK_PULSE ||
-                            settings.scene == StudioScene.FELINE_REBORN ||
-                            settings.scene == StudioScene.SPECTRUM_PREMIUM) {
+                            settings.scene == StudioScene.FELINE_REBORN) {
                             StudioLabel("TAMANHO DO NÚCLEO")
                             StudioSlider("Tamanho do visual", settings.radius, .22f..0.70f,
                                 "${(settings.radius / .39f * 100).roundToInt()}%") {
@@ -562,18 +558,6 @@ internal fun VisualizerEditor(
                             }
                             Hint("O espectro orgânico usa as 64 bandas do Aura. " +
                                 "Os ajustes de tamanho, camadas e cor atuam sobre a cena GPU.")
-                            if (settings.scene == StudioScene.SPECTRUM_PREMIUM) {
-                                StudioLabel("ACABAMENTO PREMIUM")
-                                Hint("Um círculo limpo, com o spectrum redondo por trás dele: " +
-                                    "sem orelhas, sem barrinhas e sem moldura.")
-                                StudioSlider("Névoa passando na frente", settings.premiumMist, 0f..1f,
-                                    if (settings.premiumMist <= 0f) "Desligada"
-                                    else percent(settings.premiumMist)) {
-                                    onSettingsChange(settings.copy(premiumMist = it))
-                                }
-                                Hint("Nuvens pequenas atravessam a cena em posições diferentes, " +
-                                    "no tempo da música: a prévia e o MP4 saem iguais.")
-                            }
                             if (settings.scene == StudioScene.FELINE_REBORN) {
                                 StudioLabel("ESPECTRO REBORN")
                                 Row(Modifier.fillMaxWidth().padding(bottom = 8.dp),
@@ -652,7 +636,6 @@ internal fun VisualizerEditor(
                             if (settings.scene == StudioScene.CRIMSON || settings.scene == StudioScene.FELINE ||
                                 settings.scene == StudioScene.PHONK_PULSE ||
                                 settings.scene == StudioScene.FELINE_REBORN ||
-                                settings.scene == StudioScene.SPECTRUM_PREMIUM ||
                                 settings.scene == StudioScene.REFERENCE) {
                                 TextButton(onClick = { selectedTab = 6 }) {
                                     Text("Editar componentes na aba Personalizar")

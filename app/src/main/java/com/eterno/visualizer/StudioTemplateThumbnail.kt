@@ -113,30 +113,6 @@ internal fun StudioTemplateThumbnail(
                         Offset(center.x+d*sin(a).toFloat(),center.y-d*cos(a).toFloat()))
                 }
             }
-            // Spectrum Premium: two clean ears, soft mist, no ring or frame.
-            StudioPreset.SPECTRUM_PREMIUM -> {
-                drawRect(Color(0xFF070610))
-                val r=unit*.19f
-                val glow=Brush.radialGradient(listOf(
-                    tones.middle.copy(alpha=.26f),Color.Transparent),
-                    center=center,radius=r*2.6f)
-                drawCircle(glow,r*2.6f,center)
-                // The spectrum ring sits behind the circle: round, no slivers.
-                drawCircle(tones.middle.copy(alpha=.45f),r*1.34f,center,
-                    style=Stroke(width=r*.34f))
-                drawCircle(tones.top.copy(alpha=.30f),r*1.52f,center,
-                    style=Stroke(width=r*.10f))
-                drawCircle(Color.Black,r,center)
-                drawCircle(Color.White.copy(alpha=.70f),r,center,
-                    style=Stroke(width=1.dp.toPx()))
-                // Small clouds crossing in front of the silhouette.
-                drawLine(Color.White.copy(alpha=.10f),
-                    Offset(center.x-r*2.1f,center.y-r*.15f),
-                    Offset(center.x-r*.35f,center.y-r*.22f),r*.24f)
-                drawLine(Color.White.copy(alpha=.07f),
-                    Offset(center.x+r*.15f,center.y+r*.62f),
-                    Offset(center.x+r*1.9f,center.y+r*.55f),r*.18f)
-            }
             else -> {
                 drawCircle(tones.middle.copy(alpha=.24f),unit*.27f,center)
                 drawCircle(tones.top.copy(alpha=.7f),unit*.27f,center,

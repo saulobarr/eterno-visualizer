@@ -179,7 +179,6 @@ internal object VisualizerProjectStore {
             put("profileNameImageUri", s.profileNameImageUri)
             put("backgroundImageUri", s.backgroundImageUri)
             put("backgroundMirrored", s.backgroundMirrored)
-            put("premiumMist", s.premiumMist.toDouble())
             put("felineEarStyle", s.felineEarStyle.name)
             put("rebornShape", s.rebornShape.name)
             put("rebornPeakHold", s.rebornPeakHold)
@@ -290,7 +289,11 @@ internal object VisualizerProjectStore {
                 json.optDouble(name, fallback.toDouble()).toFloat().takeIf { it.isFinite() } ?: fallback
             // An unknown scene is not a safe default: future versions must not lose its identity.
             val sceneName = json.optString("scene", d.scene.name)
+            // Spectrum Premium was removed; its projects open in Feline with every
+            // setting kept instead of failing to load.
+            val sceneFallback = if (sceneName in REMOVED_SCENES) StudioScene.FELINE else null
             val restoredScene = StudioScene.values().firstOrNull { it.name == sceneName }
+                ?: sceneFallback
                 ?: throw IllegalArgumentException("Cena desconhecida: $sceneName. Projeto preservado.")
             val restored = VisualizerSettings(
                 barCount = json.optInt("barCount", d.barCount).coerceIn(16, 192),
@@ -359,7 +362,6 @@ internal object VisualizerProjectStore {
                 backgroundImageUri = json.optString("backgroundImageUri", "").take(1024)
                     .takeIf { it.isEmpty() || it.startsWith("content://") } ?: "",
                 backgroundMirrored = json.optBoolean("backgroundMirrored", false),
-                premiumMist = number("premiumMist", d.premiumMist).coerceIn(0f, 1f),
                 felineEarStyle = enumOr(json.optString("felineEarStyle", FelineEarStyle.CLASSIC.name),
                     FelineEarStyle.values(), FelineEarStyle.CLASSIC),
                 rebornShape = enumOr(json.optString("rebornShape", d.rebornShape.name),
@@ -449,6 +451,8 @@ internal object VisualizerProjectStore {
             return if (json.optString("templateId", "") in REMOVED_TEMPLATES)
                 StudioPreset.FELINE.curatedFor(restored) else restored
     }
+
+    internal val REMOVED_SCENES = setOf("SPECTRUM_PREMIUM")
 
     internal val REMOVED_TEMPLATES = setOf("NEBULA_PULSE", "NEON_GRID",
         "LIQUID_AURA", "KALEIDO_BLOOM", "CINEMATIC_EQ")

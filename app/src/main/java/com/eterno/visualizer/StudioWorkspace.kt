@@ -228,7 +228,7 @@ internal fun StudioWorkspace(
                     color = Secondary, fontSize = 12.sp)
             }
             items(listOf(
-                StudioPreset.SPECTRUM_PREMIUM, StudioPreset.FELINE_REBORN,
+                StudioPreset.FELINE_REBORN,
                 StudioPreset.PHONK_PULSE, StudioPreset.FELINE, StudioPreset.AVEE_REFERENCE,
                 StudioPreset.AURA, StudioPreset.MINIMAL,
                 StudioPreset.NIGHTDRIVE, StudioPreset.PRISM_ORB)) { preset ->

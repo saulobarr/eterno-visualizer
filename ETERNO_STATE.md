@@ -555,3 +555,15 @@ Em aberto:
 - [ ] Ajuste fino: `0.55` (peso do hit), `1.70` (altura máxima), ganhos dos fantasmas.
 - [ ] Ideia para outro bloco: usar as 18 compositions de fábrica do `AVRX.apk` (`res/raw/visualizer_*.json`) como templates importáveis.
 
+### Vigésima nona rodada (22/11, Spectrum Premium apagado)
+
+O fundador testou e reprovou: "ficou ruim kkkkkkk". Pediu para apagar o Premium e colocar o `.viz` de verdade dentro do app.
+
+Feito:
+- [x] Apagados: `SpectrumPremiumShader.kt`, `SpectrumPremiumTest.kt`, `StudioScene.SPECTRUM_PREMIUM`, `StudioPreset.SPECTRUM_PREMIUM`, `premiumMaskProgram`/`premiumComposeProgram` e todos os ramos no `EternoGpuPreview`, `premiumMist` (settings/store/editor), entradas nas listas (Início, galeria, workspace, miniatura, painel, editor de cenas).
+- [x] Migração: `VisualizerProjectStore.REMOVED_SCENES = setOf("SPECTRUM_PREMIUM")` → projeto antigo abre em Feline, preservado.
+- [x] Versão 0.9.38.0 (133).
+
+Bloqueado:
+- [ ] `completo.viz` não está no repositório nem no `AVRX.zip` (`exem.viz` e `visualizer_19.viz` são os únicos .viz no workspace). Sem o arquivo não dá para embutir o template; o renderizador nativo de `.viz` já existe (5.6.0, `AveeFullVizArchive` + `AveeCompositionGraph` + `AveeGlesBarsPass`).
+

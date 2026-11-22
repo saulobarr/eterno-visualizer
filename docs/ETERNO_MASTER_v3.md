@@ -477,7 +477,7 @@ Resumo dos 5 documentos de produto que o ChatGPT escreveu entre 15 e 19/11/2026.
 
 **Falta:**
 - [ ] Macro "Intensidade dos impactos" no Simples, que move vários parâmetros com ligação explicada.
-- [ ] Lembrar a aba, o modo e a altura por projeto ao reabrir.
+- [x] Lembrar a aba, o modo e a altura por projeto ao reabrir (`EditorLayoutMemory`, 0.9.26.0).
 - [ ] Revisar o painel com o IME aberto (campos HEX ou numéricos não podem ficar escondidos).
 
 ### E3. "O Futuro do Eterno Studio — Visão e Roadmap" (15/11)

@@ -76,7 +76,9 @@ internal fun VisualizerEditor(
     onSave: () -> Boolean = { false },
     exportedUri: android.net.Uri? = null,
     onBatchExport: ((List<android.net.Uri>, android.net.Uri, EternoExportOptions) -> Unit)? = null,
-    musicUri: android.net.Uri? = null
+    musicUri: android.net.Uri? = null,
+    /** E2: tab, mode and panel height come back with this project (null = old path). */
+    projectId: String? = null
 ) {
     val context = LocalContext.current
     val crimsonLogoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -103,8 +105,16 @@ internal fun VisualizerEditor(
             onSettingsChange(settings.copy(backgroundImageUri = uri.toString()))
         }
     }
+    // A UI preference, not project data: creators retain their editing layout across sessions.
+    val editorPreferences = remember(context) {
+        context.getSharedPreferences("eterno_creative_editor_ui_v1", Context.MODE_PRIVATE)
+    }
+    // E2: the layout this project was left in, read once before the state below is created.
+    val storedLayout = remember(projectId) {
+        EditorLayoutMemory.read(editorPreferences.getString("layouts", null), projectId)
+    }
     val editorScope = rememberCoroutineScope()
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(storedLayout?.tab ?: 0) }
     var importMessage by remember { mutableStateOf("") }
     var sceneGraph by remember { mutableStateOf<AveeCompositionGraph?>(null) }
     var sceneGraphLoading by remember { mutableStateOf(false) }
@@ -166,10 +176,6 @@ internal fun VisualizerEditor(
             }
         }
     }
-    // A UI preference, not project data: creators retain their editing layout across sessions.
-    val editorPreferences = remember(context) {
-        context.getSharedPreferences("eterno_creative_editor_ui_v1", Context.MODE_PRIVATE)
-    }
     var fullscreen by remember { mutableStateOf(false) }
     // L2.2 "Experimentar": temporary Lyrics settings (never saved, not in history) and the phrase loop.
     var trialSettings by remember { mutableStateOf<VisualizerSettings?>(null) }
@@ -181,14 +187,15 @@ internal fun VisualizerEditor(
     var historyTick by remember { mutableIntStateOf(0) }
     var showStyles by remember { mutableStateOf(false) }
     var advancedMode by rememberSaveable {
-        mutableStateOf(editorPreferences.getBoolean("advanced", false))
+        mutableStateOf(storedLayout?.advanced ?: editorPreferences.getBoolean("advanced", false))
     }
     // L2.5: safe-zone guide over the preview (a viewing aid kept on this phone, never in the MP4).
     var safeZone by remember { mutableStateOf(SafeZones.Platform.restore(editorPreferences.getString("safeZone", null))) }
     // Keep preview and editing tools available simultaneously on narrow devices.
     // Phase 3 (551): bottom panel in three heights; migrates the old "focus on tools" flag.
     var panelHeight by rememberSaveable {
-        mutableStateOf(EditorPanelHeight.restore(editorPreferences.getString("panelHeight", null),
+        mutableStateOf(storedLayout?.height ?: EditorPanelHeight.restore(
+            editorPreferences.getString("panelHeight", null),
             editorPreferences.getBoolean("focusOnTools", false)))
     }
     val editingFocus = panelHeight == EditorPanelHeight.FULL
@@ -241,6 +248,15 @@ internal fun VisualizerEditor(
     }
     LaunchedEffect(settings.scene, selectedTab) {
         if (settings.scene == StudioScene.LYRICS && selectedTab != 6) selectedTab = 6
+    }
+    // E2: remember this project's layout as soon as it changes. Never project data, and
+    // never written for a project that is not in the library (projectId null).
+    LaunchedEffect(selectedTab, advancedMode, panelHeight, projectId) {
+        if (projectId.isNullOrBlank()) return@LaunchedEffect
+        val raw = editorPreferences.getString("layouts", null)
+        val next = EditorLayoutMemory.write(raw, projectId,
+            EditorLayout(selectedTab, advancedMode, panelHeight))
+        if (next != raw) editorPreferences.edit().putString("layouts", next).apply()
     }
     // A successful save should not remain displayed after a further edit.
     LaunchedEffect(settings) { savedMessage = "" }

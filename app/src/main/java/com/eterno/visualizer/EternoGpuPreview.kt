@@ -904,9 +904,13 @@ internal class EternoGpuRenderer(
         val fxOn = s.scene == StudioScene.FELINE_REBORN && rebornFxProgram != 0 &&
             // Mirror, VHS and sweep now live in COMPOSE, each on its own layer (0.9.22.0).
             (s.rebornDistortion > 0f || s.rebornGlitch > 0f || s.rebornEmbers > 0f)
-        if (fxOn && (rebornFx?.w != fullW || rebornFx?.h != fullH)) {
+        // ECO: half-size FX target (the post pass upscales it). 4× fewer pixels on the
+        // only full-res pass of the Reborn; the effects are soft by nature, so it holds.
+        val fxW = max(2, fullW / s.quality.fxDivisor)
+        val fxH = max(2, fullH / s.quality.fxDivisor)
+        if (fxOn && (rebornFx?.w != fxW || rebornFx?.h != fxH)) {
             rebornFx?.destroy()
-            rebornFx = GpuTarget.create(fullW, fullH)
+            rebornFx = GpuTarget.create(fxW, fxH)
         }
         if (felineProgram < 0 || mask == null || glowA == null || glowB == null || compose == null) {
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, previousFbo[0])
@@ -1184,6 +1188,9 @@ internal class EternoGpuRenderer(
             }
         }
 
+        // Composition ends here; the FX layer below is timed on its own line.
+        EffectCostMeter.endPass(3)
+
         // ---- 3c. Reborn FX (Rodada D): glass, glitch and embers ----
         val fxTarget = if (fxOn) rebornFx else null
         if (fxTarget != null) {
@@ -1206,7 +1213,7 @@ internal class EternoGpuRenderer(
             GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         }
 
-        EffectCostMeter.endPass(3)
+        EffectCostMeter.endPass(4)
         // ---- 4. Beat post (zoom, radial motion blur, shake, RGB split) ----
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, previousFbo[0])
         GLES30.glViewport(viewport[0], viewport[1], viewport[2], viewport[3])
@@ -1226,7 +1233,7 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uImpactFrame", if (s.impactFrames) beatSync.impactAt(beatFrame.mediaTimeUs) *
             s.effectStack.gain(StackEffect.IMPACT).coerceIn(0f, 1f) else 0f)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
-        EffectCostMeter.endPass(4)
+        EffectCostMeter.endPass(5)
         EffectCostMeter.endFrame()
     }
 

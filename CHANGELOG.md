@@ -2,6 +2,27 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [0.9.28.0 · os três blocos de 22/11 num app só] — 2026-11-22
+
+- Reúne o que ficou em branches separadas, na ordem em que foi escrito: layout do editor por projeto (0.9.26.0), macro "Intensidade dos impactos" no Simples e painéis com `imePadding()` (0.9.27.0) e, do lado do Reborn, o passe FX em meia resolução no Econômico mais a sexta linha "FX (Reborn)" no medidor de custo (0.9.27.0).
+- Versão deste merge: 0.9.28.0 (123) — as duas branches de 0.9.27.0 usavam o mesmo `versionCode`, então o merge sobe a numeração para não confundir quem instala os APKs de teste.
+- Verificado: testes unitários completos (`:app:testDebugUnitTest`), `:app:assembleDebug` e os shaders. **A medir no Redmi**: os números do medidor com e sem meia resolução no FX, o macro, o teclado no painel e o layout por projeto.
+
+## [GPU LAB · o medidor passa a cronometrar o FX do Reborn] — 2026-11-22
+
+- Achado ao usar o "Medir custo de cada efeito": o passe FX (distorção vítrea, glitch, brasas) não tinha linha própria — o tempo dele caía dentro de "Composição", então era impossível saber se ele pesa ou não, e impossível provar a mudança de hoje para meia resolução no ECO.
+- `EffectCostMeter.PASSES` agora tem seis linhas: Bars · Brilho · Fundo · **Composição** · **FX (Reborn)** · Pós/câmera. O renderer fecha o passe da composição antes do FX e o do FX antes do pós.
+- Quando o FX não roda (controles em zero, ou cena que não é o Reborn), a linha marca 0,0 ms — o que também serve de confirmação de que o passe está mesmo desligado.
+- Texto de ajuda do GPU LAB atualizado explicando as duas coisas.
+- Versão 0.9.27.0 (122). Verificado: testes unitários (ordem das linhas no medidor), compilação e shaders. **A medir no Redmi**: números reais de cada passe com e sem meia resolução.
+
+## [Reborn · passe FX em meia resolução no modo Econômico] — 2026-11-22
+
+- Item da fila de desempenho: o passe FX do Reborn era o único que ainda desenhava em resolução cheia. Agora `RenderQuality.fxDivisor` (2 no ECO, 1 nos outros) define o tamanho do alvo do FX; o passe de pós lê essa textura normalizada e amplia na amostragem.
+- Efeito: **4× menos pixels** no passe mais caro do Reborn em Econômico (quadro do FX cai para 1/4 da área). Os três efeitos que sobraram nele — distorção vítrea, glitch e brasas — são suaves por natureza, então a meia resolução não muda o desenho, só a borda fina do glitch.
+- Sem mudança de visual em Equilibrado e Máximo (`fxDivisor = 1`), e sem alvo extra: o mesmo `rebornFx` só nasce menor; trocar de qualidade recria o alvo do tamanho certo.
+- Exportação em ECO usa a mesma regra, então o MP4 continua igual à prévia.
+- Versão 0.9.26.0 (121). Verificado: testes unitários (novo teste do divisor em `FelineRebornTest`), compilação e shaders. **Não medido no aparelho**: a economia real de ms no Redmi.
 ## [E2 · macro "Intensidade dos impactos" no Simples · painel com o teclado aberto] — 2026-11-22
 
 - Pendência do doc do cofundador: o modo Simples não tinha um controle único para "quanto o kick bate". Agora tem **Intensidade dos impactos** em Personalizar → Ritmo: move tranco, zoom, RGB split e motion blur juntos.

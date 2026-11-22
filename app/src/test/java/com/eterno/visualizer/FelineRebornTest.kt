@@ -388,6 +388,22 @@ class FelineRebornTest {
         assertEquals(0f, loaded.rebornScan, 0f)
     }
 
+    @Test fun costMeterTimesTheFxLayerOnItsOwnLine() {
+        val passes = EffectCostMeter.PASSES.toList()
+        assertEquals(listOf("Bars", "Brilho", "Fundo", "Composição", "FX (Reborn)", "Pós/câmera"),
+            passes)
+        // The renderer closes the passes in this order (indices 0..5).
+        assertEquals(6, EffectCostMeter.PASSES.size)
+    }
+
+    @Test fun fxLayerRunsAtHalfSizeOnlyInEco() {
+        assertEquals(2, RenderQuality.ECO.fxDivisor)
+        assertEquals(1, RenderQuality.BALANCED.fxDivisor)
+        assertEquals(1, RenderQuality.HIGH.fxDivisor)
+        // Sanity: the divisor leaves a usable target at the smallest preview size.
+        assertEquals(2, maxOf(2, 2 / RenderQuality.ECO.fxDivisor))
+    }
+
     @Test fun spectrumStylesNoLongerOfferTheRemovedAveeStyle() {
         assertTrue(SpectrumStyle.values().none { it.name == "AVEE" })
         assertEquals(listOf("LINEAR", "MIRROR", "CIRCULAR", "RING", "WAVE", "ORBIT"),

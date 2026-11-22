@@ -220,7 +220,13 @@ enum class SpectrumPalette(
 }
 
 enum class RenderQuality(val label: String) {
-    ECO("Econômico"), BALANCED("Equilibrado"), HIGH("Máximo")
+    ECO("Econômico"), BALANCED("Equilibrado"), HIGH("Máximo");
+
+    /**
+     * The Reborn effects layer runs full-res; in ECO it renders at 1/this size and the
+     * post pass upscales it. Four times fewer pixels on the heaviest optional pass.
+     */
+    val fxDivisor: Int get() = if (this == ECO) 2 else 1
 }
 
 enum class StudioPreset(val label: String, val subtitle: String) {

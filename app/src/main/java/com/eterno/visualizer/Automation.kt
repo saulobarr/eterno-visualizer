@@ -192,14 +192,25 @@ object Automation {
         return keys[i] to keys[i + 1]
     }
 
-    /** Moves the key at [fromMs] to [toMs] without snapping; refuses to land on another key. */
+    /**
+     * Moves the key at [fromMs] to [toMs]. If another key already sits there, the moving key
+     * steps 1 ms past it in the drag direction, so it can pass over a neighbour and change
+     * which key comes first. Never deletes a neighbour.
+     */
     fun moveKey(keys: List<ParamKey>, fromMs: Long, toMs: Long): List<ParamKey> {
         val moving = keys.firstOrNull { it.timeMs == fromMs } ?: return keys
-        val target = toMs.coerceIn(0L, 86_400_000L)
-        if (target != fromMs && keys.any { it.timeMs == target }) return keys
-        return (keys.filterNot { it.timeMs == fromMs } + moving.copy(timeMs = target))
-            .sortedBy { it.timeMs }.take(MAX_KEYS)
+        val dir = if (toMs >= fromMs) 1L else -1L
+        var target = toMs.coerceIn(0L, 86_400_000L)
+        var guard = 0
+        while (keys.any { it.timeMs == target && it.timeMs != fromMs } && guard < MAX_KEYS) {
+            target = (target + dir).coerceIn(0L, 86_400_000L)
+            guard++
+        }
+        if (keys.any { it.timeMs == target && it.timeMs != fromMs }) return keys
+        return (keys.filterNot { it.timeMs == fromMs } + moving.copy(timeMs = target)).sortedBy { it.timeMs }
     }
+
+    fun removeKeyAt(keys: List<ParamKey>, timeMs: Long): List<ParamKey> = keys.filterNot { it.timeMs == timeMs }
 
     fun previousKeyTimeOf(keys: List<ParamKey>, timeMs: Long): Long? =
         keys.lastOrNull { it.timeMs < timeMs - 1L }?.timeMs

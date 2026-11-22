@@ -108,8 +108,16 @@ class AutomationCurveTest {
     }
 
     @Test
-    fun moveKeyNeverDeletesAKeyItLandsOn() {
+    fun moveKeyPassesOverANeighbourWithoutDeletingIt() {
         val keys = listOf(ParamKey(0, 0f), ParamKey(1000, 1f))
-        assertEquals(keys, Automation.moveKey(keys, 0, 1000))
+        val moved = Automation.moveKey(keys, 0, 1000)
+        assertEquals(listOf(1000L, 1001L), moved.map { it.timeMs })
+        assertEquals(listOf(1f, 0f), moved.map { it.value })
+    }
+
+    @Test
+    fun removeKeyAtDeletesOnlyThatKey() {
+        val keys = listOf(ParamKey(0, 0f), ParamKey(1000, 1f))
+        assertEquals(listOf(0L), Automation.removeKeyAt(keys, 1000).map { it.timeMs })
     }
 }

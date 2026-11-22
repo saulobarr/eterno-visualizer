@@ -113,6 +113,32 @@ internal fun StudioTemplateThumbnail(
                         Offset(center.x+d*sin(a).toFloat(),center.y-d*cos(a).toFloat()))
                 }
             }
+            // Spectrum Premium: tall mirrored bars, hot tips, no ring or frame.
+            StudioPreset.SPECTRUM_PREMIUM -> {
+                drawRect(Color(0xFF070610))
+                val r=unit*.19f
+                val glow=Brush.radialGradient(listOf(
+                    tones.middle.copy(alpha=.28f),Color.Transparent),
+                    center=center,radius=r*2.4f)
+                drawCircle(glow,r*2.4f,center)
+                val bars=32
+                for(k in 0 until bars) {
+                    val a=PI*(k+0.5)/bars
+                    val section=((k*7)%13)/13.0
+                    val len=r*(.35+1.35*section).toFloat()
+                    val dx=sin(a).toFloat(); val dy=-cos(a).toFloat()
+                    val tone=if(section>.5) tones.top else tones.middle
+                    for(side in intArrayOf(1,-1)) {
+                        drawLine(tone.copy(alpha=.85f),
+                            Offset(center.x+side*dx*r,center.y+side*dy*r),
+                            Offset(center.x+side*dx*(r+len),center.y+side*dy*(r+len)),
+                            1.6.dp.toPx())
+                        drawCircle(Color.White.copy(alpha=.85f),0.9.dp.toPx(),
+                            Offset(center.x+side*dx*(r+len),center.y+side*dy*(r+len)))
+                    }
+                }
+                drawCircle(Color.Black,r,center)
+            }
             else -> {
                 drawCircle(tones.middle.copy(alpha=.24f),unit*.27f,center)
                 drawCircle(tones.top.copy(alpha=.7f),unit*.27f,center,

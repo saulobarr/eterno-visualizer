@@ -430,3 +430,18 @@ Confirmação técnica: automação **já** era aplicada no renderer (`s = s.atT
 Em aberto:
 - [ ] Ouvir no Redmi: build subindo e drop segurando no talo; se exagerar, baixar `DROP` para ~1.7.
 - [ ] Decisão do fundador: quando o drop chega, o visual deve **bater mais forte** (o que está aqui) ou **abrir/iluminar** (menos tremor, mais brilho)? Hoje só o primeiro.
+
+### Vigésima segunda rodada (22/11, Spectrum Premium)
+
+Cena nova inspirada no espectro do Avee Player, sobre o motor do Feline que já foi aprovado — sem tocar no Feline, no Feline Reborn nem no Phonk Pulse.
+
+Feito:
+- [x] `SpectrumPremiumShader.kt`: MASK (64 barras radiais espelhadas, sem anel/moldura/contorno, ataque direto das bandas, teto a ~86% do espaço, ponta arredondada, eco de 131 ms, picos, shockwave e raios) + COMPOSE (fundo/fumaça/poeira, silhueta, barras com paleta ao longo do comprimento, picos brancos, halo de dois níveis, logos, grão, vinheta). ATMOS e POST são os do Feline, compartilhados.
+- [x] `StudioScene.SPECTRUM_PREMIUM` + `StudioPreset.SPECTRUM_PREMIUM` (identidade do criador preservada, composição limpa: o shader manda no visual).
+- [x] Renderer: programs próprios compilados separadamente (se falharem, a cena cai no Feline em vez de tela preta); usa os mesmos alvos/blur do Feline, então não há passe extra nem alvo novo. `uDrop` vem da mesma dobra do Reborn.
+- [x] UI: seletor de cenas, galeria de templates (primeiro), lista de bases do Estúdio, miniatura e "Tamanho do núcleo".
+- [x] `SpectrumPremiumTest` (6 casos, incluindo o contrato de uniforms e a promessa de "bordas normais"); 510 testes, 0 falhas; shaders 56/56 e 13/13. Versão 0.9.31.0 (126).
+
+Em aberto:
+- [ ] Ver no Redmi: aparência, se o eco e os picos leem bem, e o custo de GPU (barras mais altas preenchem mais área que o Feline).
+- [ ] Ajustes finos ficam em `SpectrumPremiumShader.MASK`: `0.78` (curva de altura), `2.45` (alcance), `edge * 0.95` (teto) e `bw` (largura).

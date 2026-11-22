@@ -187,6 +187,8 @@ enum class StudioScene {
     FELINE, PHONK_PULSE,
     /** Feline Reborn (item 636): the Feline pipeline with a dense radial spectrum. */
     FELINE_REBORN,
+    /** Spectrum Premium: tall mirrored bars on the Feline pipeline, no ring or frame. */
+    SPECTRUM_PREMIUM,
     /** Lyrics Studio project: background + animated text only (no spectrum). */
     LYRICS
 }
@@ -233,6 +235,7 @@ enum class StudioPreset(val label: String, val subtitle: String) {
     PHONK_PULSE("Phonk Pulse", "Espectro líquido, halo de luz e impacto de edit no beat"),
     FELINE("Feline · Avee Style", "Orelhas reativas, chuva, fumaça e dois logos alternando"),
     FELINE_REBORN("Feline Reborn", "Espectro radial espelhado, orelhas, raios, ondas de choque e granulado"),
+    SPECTRUM_PREMIUM("Spectrum Premium", "Barras até o talo, eco, picos quentes e impacto no kick"),
     NIGHTDRIVE("Nightdrive", "Neon limpo e espacial"),
     IMPACT("Impact", "Graves fortes e movimento"),
     SILK("Silk", "Ondas suaves e elegantes"),
@@ -254,14 +257,16 @@ enum class StudioPreset(val label: String, val subtitle: String) {
     fun curatedFor(current: VisualizerSettings): VisualizerSettings {
         val fresh = apply()
         val clean = CompositionProject()
-        val keepsIdentity = this == FELINE || this == PHONK_PULSE || this == FELINE_REBORN
+        val keepsIdentity = this == FELINE || this == PHONK_PULSE || this == FELINE_REBORN ||
+            this == SPECTRUM_PREMIUM
         fun noTitle(project: CompositionProject) = project.withLayer(
             project.layer(LayerId.TITLE).copy(visible = false))
         fun subduedSpectrum(project: CompositionProject, opacity: Float) = project.withLayer(
             project.layer(LayerId.SPECTRUM).copy(opacity = opacity,
                 audioRoute = AudioRoute.KICK, reactivity = .55f))
         val composition = when (this) {
-            FELINE, PHONK_PULSE, FELINE_REBORN -> clean // The shaders own spectrum, rain, fog and identity.
+            FELINE, PHONK_PULSE, FELINE_REBORN, SPECTRUM_PREMIUM ->
+                clean // The shaders own spectrum, rain, fog and identity.
             NIGHTDRIVE, IMPACT, SILK -> clean // preserve the familiar original looks
             MINIMAL -> noTitle(clean).withLayer(clean.layer(LayerId.PARTICLES).copy(visible = false))
             CHROME_PULSE -> noTitle(clean).withLayer(clean.layer(LayerId.PARTICLES).copy(opacity = .45f))
@@ -331,6 +336,22 @@ enum class StudioPreset(val label: String, val subtitle: String) {
             zoomStrength = .16f, chromaticStrength = .10f, trailStrength = .28f,
             vignetteStrength = .30f, particlesEnabled = true, particleCount = 46,
             felineEarStyle = FelineEarStyle.CLASSIC,
+            showPerformanceHud = false, centerText = "SAULO SONGS",
+            centerTextEnabled = true, logoPeriodSeconds = 4f, showTimecode = true
+        )
+        SPECTRUM_PREMIUM -> FELINE.apply().copy(
+            scene = StudioScene.SPECTRUM_PREMIUM,
+            colorMode = StudioColorMode.GRADIENT,
+            customColorTop = "#FFF2FB", customColorMiddle = "#FF3D8B",
+            customColorBottom = "#1A0726",
+            radius = .40f, glowStrength = .86f, bassStrength = .92f,
+            thickness = .62f, barCount = 96,
+            beatSyncImpact = 1.70f, spectrumPunch = 1.25f,
+            shakeStrength = .52f, shakeMode = ShakeMode.IMPACT,
+            cameraPreset = CameraShakePreset.PHONK,
+            zoomStrength = .15f, chromaticStrength = .12f, trailStrength = .30f,
+            vignetteStrength = .34f, particlesEnabled = true, particleCount = 42,
+            felineEarStyle = FelineEarStyle.CLASSIC, rebornDropCollapse = true,
             showPerformanceHud = false, centerText = "SAULO SONGS",
             centerTextEnabled = true, logoPeriodSeconds = 4f, showTimecode = true
         )

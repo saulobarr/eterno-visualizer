@@ -2,6 +2,16 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [Spectrum Premium · barras até o talo, no pipeline do Feline] — 2026-11-22
+
+- Cena nova (`StudioScene.SPECTRUM_PREMIUM`, preset **Spectrum Premium**), inspirada no espectro do Avee Player: 64 barras radiais espelhadas em volta do núcleo, **sem anel, sem moldura e sem contorno desenhado** — só as barras com ponta arredondada.
+- Ataque sem suavização: a altura vem direto das 64 bandas, com curva de expansão (`pow .78`) e teto que deixa a barra ir a ~86% do espaço livre antes de arredondar — no kick, a barra já está no talo no primeiro quadro.
+- Camadas de efeito sobre a mesma máscara: **eco** do mesmo espectro 131 ms antes dentro do disco, **picos** brancos (o maior entre agora e o eco), **shockwave + raios** no kick, halo em dois níveis (o blur compartilhado do Feline), **grão** de filme, vinheta, brilho no kick e o pós compartilhado (zoom, motion blur radial, tremida, RGB split e impact frame).
+- Paleta corre ao longo da barra (base → ponta) e o topo fica branco-quente; o miolo escuro continua mostrando os logos e a transição fatiada do Feline.
+- Tudo em função do tempo de mídia + áudio analisado: prévia = MP4, sem alocação por quadro. O Feline e o Feline Reborn ficam intocados, com os shaders deles; o Premium tem `SpectrumPremiumShader.MASK` e `.COMPOSE` próprios e usa o ATMOS/POST existentes. Se o shader novo falhar no aparelho, a cena cai no Feline em vez de ficar preta.
+- Entra na galeria de templates (primeiro da lista), no seletor de cenas do editor, na lista de bases do Estúdio e na miniatura; o "Tamanho do núcleo" também aparece para ele.
+- Versão 0.9.31.0 (126). Verificado: **510 testes, 0 falhas**, `:app:assembleDebug` e shaders **56/56** com os 13 pares VS+FS ligando (2 shaders novos). **Não verificado no aparelho**: aparência, leitura do eco/picos no Redmi e o custo real de GPU da cena (os passes são os mesmos do Feline, com barras mais altas = mais área preenchida).
+
 ## [Seguir a música · o mapa vira keyframes nos impactos] — 2026-11-22
 
 - O mapa da música deixa de ser só informação: o botão **Seguir a música** escreve keyframes de verdade nos quatro impactos (tranco, zoom, RGB split e motion blur).

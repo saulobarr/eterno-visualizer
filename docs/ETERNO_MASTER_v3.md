@@ -578,6 +578,9 @@ Resumo dos 5 documentos de produto que o ChatGPT escreveu entre 15 e 19/11/2026.
 ### F1. Templates do Spectrum, conceitos autorais (801–815)
 
 Todos respeitam a regra: nada de variações dos templates reprovados, nada de formas fixas de orelha.
+
+**Entregue fora do catálogo (22/11):** **Spectrum Premium** (0.9.31.0, versionCode 126) — barras radiais espelhadas até o talo, sem anel/moldura, com eco de 131 ms, picos brancos, shockwave e raios no kick. É uma cena nova no pipeline do Feline (`SpectrumPremiumShader`), sem tocar nos templates aprovados.
+
 801. **Pulse Halo:** anel fino que se rompe em fragmentos no kick e se recompõe no release.
 802. **Vinyl Core:** disco com sulcos que acendem por banda de frequência e agulha de luz no beat.
 803. **Signal Lines:** linhas horizontais de osciloscópio que se curvam no grave, num estilo editorial minimalista.

@@ -21,6 +21,16 @@ import kotlin.math.sin
  * and MP4 stay identical.
  */
 internal class AveeGlesDummyPass {
+    private companion object {
+        const val STRIDE = 9 * 4
+        val SIZES = intArrayOf(3, 2, 4)
+        val OFFSETS = intArrayOf(0, 12, 20)
+        /** Avee editor maxima (KuwaharaArt amount, GodraysEffect sampleCount, ZoomBlurEffect passes). */
+        val LOOP_BOUND_MAX = mapOf(
+            "KuwaharaArt" to mapOf("amount" to 1f),
+            "GodraysEffect" to mapOf("sampleCount" to 100f),
+            "ZoomBlurEffect" to mapOf("passes" to 1f))
+    }
     private class Program(val id: Int) {
         val uniforms = HashMap<String, Int>()
         val attributes = HashMap<String, Int>()
@@ -29,18 +39,22 @@ internal class AveeGlesDummyPass {
     }
     private val programs = HashMap<String, Program?>()
     private var vbo = 0
+    private var vao = 0
+    private val attributes = IntArray(3)
+    private val emptyValues = LinkedHashMap<String, Float>()
     private val vertices: FloatBuffer = ByteBuffer.allocateDirect(4 * 9 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
     private val matrix = FloatArray(16)
     private val spectrum = FloatArray(128)
     var lastError = ""
         private set
 
-    fun resetContext() { programs.clear(); vbo = 0 }
+    fun resetContext() { programs.clear(); vbo = 0; vao = 0 }
     fun release() {
         for (p in programs.values) if (p != null) GLES30.glDeleteProgram(p.id)
         programs.clear()
         if (vbo > 0) GLES30.glDeleteBuffers(1, intArrayOf(vbo), 0)
-        vbo = 0
+        if (vao > 0) GLES30.glDeleteVertexArrays(1, intArrayOf(vao), 0)
+        vbo = 0; vao = 0
     }
 
     fun draw(
@@ -93,10 +107,13 @@ internal class AveeGlesDummyPass {
         if (spectrumLocation >= 0) GLES30.glUniform1fv(spectrumLocation, count, spectrum, 0)
 
         // DummyElement.u_values: every registry value, overridden by the theme's mvarf.
-        val defaults = effect?.values ?: LinkedHashMap()
+        val defaults = effect?.values ?: emptyValues
         for ((name, default) in defaults) {
-            GLES30.glUniform1f(program.u("u_$name"),
-                AveeVizMeasure.mvarFloat(node.propertyValue(name), meter, default, seed))
+            var value = AveeVizMeasure.mvarFloat(node.propertyValue(name), meter, default, seed)
+            // Values that become GLSL loop bounds, held to Avee's own editor range so a
+            // hand-edited theme cannot ask for thousands of taps per pixel on the phone.
+            LOOP_BOUND_MAX[node.type]?.get(name)?.let { max -> value = value.coerceIn(0f, max) }
+            GLES30.glUniform1f(program.u(effect?.uniformNames?.get(name) ?: "u_$name"), value)
         }
 
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
@@ -105,18 +122,19 @@ internal class AveeGlesDummyPass {
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_MIRRORED_REPEAT)
         GLES30.glUniform1i(program.u("u_texture"), 0)
 
+        // Own VAO: never writes attribute state into a VAO a caller left bound.
+        GLES30.glBindVertexArray(vao)
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vbo)
-        GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, 4 * 9 * 4, vertices, GLES30.GL_STREAM_DRAW)
-        val stride = 9 * 4
-        val attributes = intArrayOf(program.a("Position"), program.a("TexCoord"), program.a("Color"))
-        val sizes = intArrayOf(3, 2, 4); val offsets = intArrayOf(0, 12, 20)
+        GLES30.glBufferSubData(GLES30.GL_ARRAY_BUFFER, 0, 4 * 9 * 4, vertices)
+        attributes[0] = program.a("Position"); attributes[1] = program.a("TexCoord"); attributes[2] = program.a("Color")
         for (k in 0..2) if (attributes[k] >= 0) {
             GLES30.glEnableVertexAttribArray(attributes[k])
-            GLES30.glVertexAttribPointer(attributes[k], sizes[k], GLES30.GL_FLOAT, false, stride, offsets[k])
+            GLES30.glVertexAttribPointer(attributes[k], SIZES[k], GLES30.GL_FLOAT, false, STRIDE, OFFSETS[k])
         }
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         for (k in 0..2) if (attributes[k] >= 0) GLES30.glDisableVertexAttribArray(attributes[k])
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0)
+        GLES30.glBindVertexArray(0)
         // Composition targets are sampled clamped by the other passes.
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
@@ -126,7 +144,14 @@ internal class AveeGlesDummyPass {
 
     /** drawRectangleWHBottom: bottom-left vertex gets uv (0,0); strip order BL, BR, TL, TR. */
     private fun writeQuad(left: Float, top: Float, w: Float, h: Float) {
-        if (vbo == 0) { val ids = IntArray(1); GLES30.glGenBuffers(1, ids, 0); vbo = ids[0] }
+        if (vbo == 0) {
+            val ids = IntArray(1)
+            GLES30.glGenBuffers(1, ids, 0); vbo = ids[0]
+            GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vbo)
+            GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, 4 * 9 * 4, null, GLES30.GL_DYNAMIC_DRAW)
+            GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0)
+            GLES30.glGenVertexArrays(1, ids, 0); vao = ids[0]
+        }
         vertices.clear()
         fun v(x: Float, y: Float, u: Float, t: Float) { vertices.put(x).put(y).put(0f).put(u).put(t).put(1f).put(1f).put(1f).put(1f) }
         v(left, top + h, 0f, 0f); v(left + w, top + h, 1f, 0f); v(left, top, 0f, 1f); v(left + w, top, 1f, 1f)
@@ -148,6 +173,13 @@ internal class AveeGlesDummyPass {
         matrix[10] = 1f
         matrix[12] = ax * tx - 1f; matrix[13] = ay * ty + 1f
         matrix[15] = 1f
+    }
+
+    /** Compile ahead of the first frame (plan change), so no frame stalls on a driver compile. */
+    fun warmUp(node: AveeGraphNode, effect: AveeDummyEffect?) {
+        val vert = node.propertyValue("shaderVertex")?.takeIf { it.isNotBlank() } ?: effect?.vertex ?: return
+        val frag = node.propertyValue("shaderFragment")?.takeIf { it.isNotBlank() } ?: effect?.fragment ?: return
+        program(vert, frag)
     }
 
     private fun program(vert: String, frag: String): Program? {

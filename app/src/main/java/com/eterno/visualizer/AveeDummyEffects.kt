@@ -20,7 +20,10 @@ internal data class AveeDummyEffect(
     val fragment: String,
     /** Ordered like Avee's LinkedHashMap: uniforms are set in this order. */
     val values: LinkedHashMap<String, Float>
-)
+) {
+    /** "u_<name>" built once, not per frame. */
+    val uniformNames: Map<String, String> = values.keys.associateWith { "u_$it" }
+}
 
 internal object AveeDummyEffects {
     private const val ASSET = "avee_dummy_effects.json"

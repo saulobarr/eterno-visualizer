@@ -33,6 +33,7 @@ jobs:
         run: |
           sudo apt-get install -y -qq glslang-tools >/dev/null
           python3 tools/shaders/check_shaders.py app/src/main/java
+          python3 tools/shaders/check_avee_effects.py app/src/main/assets/avee_dummy_effects.json
       - name: Verify unit test sources exist
         run: |
           test_count=$(find app/src/test -type f -name '*Test.kt' | wc -l)

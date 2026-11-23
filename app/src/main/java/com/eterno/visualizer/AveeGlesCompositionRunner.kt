@@ -102,6 +102,11 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
             }
             dummyEffects.size // the coverage classifier needs the registry's type list
             AveeGlesBlurPass.enabled=aveeBlur // coverage text only; rendering uses the parameter
+            // Compile every Avee shader effect of the scene now, not mid-frame.
+            plan?.ordered?.forEach { pass -> pass.elements.forEach { node ->
+                if(node.visible && (dummyEffects[node.type]!=null ||
+                        !node.propertyValue("shaderFragment").isNullOrBlank()))
+                    dummy.warmUp(node,dummyEffects[node.type]) } }
             coverageReport=plan?.let(AveeRenderCoverage::unimplementedByType) ?: emptyMap()
             Log.i("EternoViz","Novo plano importado, faltam passes reais: $coverageReport")
         }
@@ -185,7 +190,7 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
                             effects.draw(node,allowedSource,w,h,timeSeconds,kick,
                                 AveeVizDebugRules.bypassFx(debugMode),meter)
                             else blur.draw(node,allowedSource,w,h,meter)
-                        "MirrorEffect","BlurEffect","RgbSplitEffect",
+                        "MirrorEffect","RgbSplitEffect",
                         "MotionBlurEffect","EdgeEffect","FOV",
                         "ColorCorrection","LiquifyEffect","PixelEffect" ->
                             effects.draw(node,allowedSource,

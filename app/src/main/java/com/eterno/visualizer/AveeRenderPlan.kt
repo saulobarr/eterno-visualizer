@@ -109,8 +109,11 @@ internal object AveeRenderPlanner {
 internal enum class AveePassCoverage {
     IMAGE_TEXTURE,
     BARS_CIRCLE,
+    /** Formula and shader read from AVRX 1.1.6 (see AveeVizMeasure / AveeGlesEffectPass). */
+    AVEE_PORTED,
+    /** Analysis node: no pixels of its own. */
+    ANALYSIS,
     NEEDS_COMPOSITION_FX,
-    NEEDS_AUDIO_PROVIDER,
     UNSUPPORTED
 }
 
@@ -119,16 +122,23 @@ internal object AveeRenderCoverage {
         "Image" -> AveePassCoverage.IMAGE_TEXTURE
         "Bars" -> if (node.propertyValue("ShapePath") == "Circle")
             AveePassCoverage.BARS_CIRCLE else AveePassCoverage.UNSUPPORTED
-        "AudioProvider" -> AveePassCoverage.NEEDS_AUDIO_PROVIDER
-        "BlurEffect", "MotionBlurEffect", "RgbSplitEffect", "EdgeEffect",
-        "MirrorEffect", "LiquifyEffect", "ColorCorrection", "FOV" ->
+        "AudioProvider" -> AveePassCoverage.ANALYSIS
+        "MotionBlurEffect", "RgbSplitEffect" -> AveePassCoverage.AVEE_PORTED
+        "BlurEffect" -> if (AveeGlesBlurPass.enabled) AveePassCoverage.AVEE_PORTED
+            else AveePassCoverage.NEEDS_COMPOSITION_FX
+        in AveeDummyEffects.knownTypes -> AveePassCoverage.AVEE_PORTED
+        "Particles" -> if (node.propertyValue("customImage").orEmpty() in AveeGlesParticlesPass.SPRITES)
+            AveePassCoverage.AVEE_PORTED else AveePassCoverage.UNSUPPORTED
+        // Still this app's own approximation, not the Avee shader.
+        "MirrorEffect", "EdgeEffect", "PixelEffect", "LiquifyEffect", "ColorCorrection", "FOV" ->
             AveePassCoverage.NEEDS_COMPOSITION_FX
         else -> AveePassCoverage.UNSUPPORTED
     }
 
+    /** What is still drawn approximately or not at all (shown to the creator). */
     fun unimplementedByType(plan: AveeRenderPlan): Map<String, Int> =
         plan.ordered.flatMap { it.elements }
-            .filter { it.visible && classify(it) !in
-                setOf(AveePassCoverage.IMAGE_TEXTURE, AveePassCoverage.BARS_CIRCLE) }
+            .filter { it.visible && classify(it) !in setOf(AveePassCoverage.IMAGE_TEXTURE,
+                AveePassCoverage.BARS_CIRCLE, AveePassCoverage.AVEE_PORTED, AveePassCoverage.ANALYSIS) }
             .groupingBy { it.type }.eachCount()
 }

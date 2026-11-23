@@ -137,8 +137,8 @@ internal fun VisualizerEditor(
             sceneGraphLoading = false
         }
     }
-    val vizPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) editorScope.launch {
+    fun importViz(uri: android.net.Uri) {
+        editorScope.launch {
             importMessage = "Lendo as camadas e artes do .viz..."
             val result = runCatching {
                 withContext(Dispatchers.IO) {
@@ -175,6 +175,18 @@ internal fun VisualizerEditor(
                 importMessage = "Importação não concluída: ${it.message}"
             }
         }
+    }
+    val vizPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) importViz(uri)
+    }
+    // A .viz from another app, already given its own new project by EternoApp.
+    // Read from the inbox (not a parameter): ART rejected VisualizerEditor's
+    // bytecode once its parameter list grew (VerifyError on device, 22/11).
+    val editorViz by ExternalVizInbox.editorUri.collectAsState()
+    LaunchedEffect(editorViz) {
+        val uri = editorViz ?: return@LaunchedEffect
+        ExternalVizInbox.consumeEditor()
+        importViz(uri)
     }
     var fullscreen by remember { mutableStateOf(false) }
     // L2.2 "Experimentar": temporary Lyrics settings (never saved, not in history) and the phrase loop.
@@ -1159,11 +1171,6 @@ internal fun VisualizerEditor(
                         }
                     }
                     7 -> {
-                        StudioSwitch("Correção de transparência (.viz)",
-                            "Camadas 'Alpha' não escurecem a cada composição. Desligue para comparar com o Avee.",
-                            settings.vizAlphaFix) { checked ->
-                            onSettingsChange(settings.copy(vizAlphaFix = checked))
-                        }
                         AveeCompositionsPanel(
                             graph = sceneGraph,
                             isLoading = sceneGraphLoading,
@@ -1182,6 +1189,7 @@ internal fun VisualizerEditor(
                             onNativePreviewChange = { enabled ->
                                 onSettingsChange(settings.copy(nativeVizPreviewEnabled = enabled))
                             },
+                            vizSettings = settings, onVizSettingsChange = onSettingsChange,
                             onImport = { vizPicker.launch(arrayOf("*/*")) },
                             onEdit = { compIndex, elementIndex, propertyPath, replacement ->
                                 if (!sceneGraphSaving) {
@@ -1887,7 +1895,7 @@ private fun StudioSlider(
 }
 
 @Composable
-private fun StudioSwitch(
+internal fun StudioSwitch(
     title: String, description: String, checked: Boolean,
     onChange: (Boolean) -> Unit
 ) {

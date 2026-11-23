@@ -34,7 +34,9 @@ internal class AveeGlesEffectPass {
         node:AveeGraphNode,
         textureForComposition:(Int)->Int,
         width:Int,height:Int,
-        timeSeconds:Float,kick:Float,bypass:Boolean=false
+        timeSeconds:Float,kick:Float,bypass:Boolean=false,
+        /** Avee measures for the effect's own rect and mvarf amounts; null = legacy path. */
+        meter:AveeMeter?=null
     ):Boolean {
         if(!node.visible)return false
         val kind=when(node.type) {
@@ -46,6 +48,7 @@ internal class AveeGlesEffectPass {
             "FOV"->6
             "ColorCorrection"->7
             "LiquifyEffect"->8
+            "PixelEffect"->9
             else->return false
         }
         val src=node.propertyValue("TargetImage")
@@ -70,7 +73,7 @@ internal class AveeGlesEffectPass {
         val temporalKey="${node.compositionIndex}:${node.elementIndex}"
         // Temporal accumulation is only enabled at a bounded preview/output
         // resolution. Above 1080p we favor determinism and GPU stability.
-        val temporal=kind==4 && !bypass && width*height<=1920*1080
+        val temporal=kind==4 && !bypass && meter==null && width*height<=1920*1080
         val previous=if(temporal) history[temporalKey] else null
         val hasHistory=previous!=null && previous.w==width &&
             previous.h==height && timeSeconds>previous.time &&
@@ -80,6 +83,9 @@ internal class AveeGlesEffectPass {
         // intensity. For 'Beat x y' fields use the amplitude x for an envelope.
         fun amount(key:String,default:Float):Float {
             val raw=node.propertyValue(key)?:return default
+            if(meter!=null && AveeVizMeasure.parseMvar(raw).isNotEmpty())
+                return AveeVizMeasure.mvarFloat(raw,meter,default,AveeVizMeasure.seedOf(node))
+                    .takeIf { it.isFinite() }?.coerceIn(-10f,100f) ?: default
             val tokens=raw.trim().split(Regex("\\s+"))
             return tokens.firstNotNullOfOrNull { it.toFloatOrNull() }
                 ?.takeIf { it.isFinite() }?.coerceIn(-10f,100f) ?: default
@@ -92,6 +98,7 @@ internal class AveeGlesEffectPass {
             6->amount("perspective",.2f)
             7->amount("saturation",1f)
             8->amount("intensity",.2f)
+            9->amount("amount",.7f)
             else->1f
         }
         val mirrorFlip=if(node.propertyValue("flipMirror")=="1")1f else 0f
@@ -135,6 +142,35 @@ internal class AveeGlesEffectPass {
         uf("uOpacity",if(bypass) 1f else sourceAlpha)
         uf("uTime",timeSeconds)
         uf("uKick",kick.coerceIn(0f,1f))
+        val xf=if(meter!=null && !bypass) AveeVizMeasure.transform(node,meter,width,height) else null
+        uf("uUseXform",if(xf!=null)1f else 0f)
+        GLES30.glUniform2f(GLES30.glGetUniformLocation(program,"uXPos"),xf?.x ?: .5f,xf?.y ?: .5f)
+        GLES30.glUniform2f(GLES30.glGetUniformLocation(program,"uXScale"),xf?.scaleX ?: 1f,xf?.scaleY ?: 1f)
+        uf("uXRot",(xf?.rotationDeg ?: 0f)*.01745329251994f)
+        uf("uAspect",width.toFloat()/height.coerceAtLeast(1))
+        uf("uAvee",if(meter!=null)1f else 0f)
+        uf("uAux",if(kind==9) amount("aspectRatio",.25f).coerceAtLeast(1e-3f) else 0f)
+        if(meter!=null && kind==4) {
+            val blur=AveeVizMotionBlur.amounts(node,meter,width,height)
+            GLES30.glUniform2f(GLES30.glGetUniformLocation(program,"uPosAmount"),blur[0],blur[1])
+            GLES30.glUniform2f(GLES30.glGetUniformLocation(program,"uScaleAmount"),blur[2],blur[3])
+        }
+        if(meter!=null && kind==3) {
+            val seed=AveeVizMeasure.seedOf(node)
+            val dir=AveeVizMeasure.mvarVec(node.propertyValue("splitAmount"),meter,0f,0f,seed)
+            if(AveeVizMeasure.parseMvar(node.propertyValue("splitAmount")).isEmpty())
+                AveeVizMeasure.evaluate("BeatRandomShake",.5f,.5f,meter,seed,dir)
+            val mul=AveeVizMeasure.mvarFloat(node.propertyValue("splitMultiplier"),meter,6f,seed)
+            GLES30.glUniform2f(GLES30.glGetUniformLocation(program,"uSplitDir"),dir[0]*mul,dir[1]*mul)
+            fun argb(key:String,default:Int):FloatArray {
+                val c=node.propertyValue(key)?.toLongOrNull()?.toInt() ?: default
+                return floatArrayOf(((c ushr 16) and 255)/255f,((c ushr 8) and 255)/255f,
+                    (c and 255)/255f,((c ushr 24) and 255)/255f)
+            }
+            u4("uSplit0",argb("splitColor0",-65536))
+            u4("uSplit1",argb("splitColor1",-16711936))
+            u4("uSplit2",argb("splitColor2",-16776961))
+        }
         uf("uMirrorFlip",mirrorFlip)
         uf("uMirrorVertical",vertical)
         GLES30.glUniform2f(GLES30.glGetUniformLocation(program,"uPixel"),
@@ -250,6 +286,9 @@ uniform float uBlurMultiplier,uBlurShowUnder,uBlurShowOver;
 uniform vec3 uBlurSizes;
 uniform vec4 uBlurColor0,uBlurColor1,uBlurColor2;
 uniform int uMode;
+uniform float uUseXform,uXRot,uAspect,uAvee,uAux;
+uniform vec2 uXPos,uXScale,uPosAmount,uScaleAmount,uSplitDir;
+uniform vec4 uSplit0,uSplit1,uSplit2;
 vec4 source(vec2 uv){return texture(uSource,clamp(uv,vec2(0.),vec2(1.)));}
 // Blur input is premultiplied and must remain premultiplied through tinting.
 vec4 tinted(vec4 sampleColor,vec4 tintColor){
@@ -269,6 +308,18 @@ vec4 sampledBlur(vec2 uv,vec2 stepPx){
 }
 void main(){
 vec2 uv=vUv;
+// Avee draws an effect as its own transformed rect (Element.measureDrawRect,
+// rotation around the rect center): sample the target through the inverse.
+if(uUseXform>.5){
+  vec2 p=vUv-vec2(uXPos.x,1.-uXPos.y);
+  p.x*=uAspect;
+  float cs=cos(uXRot),sn=sin(uXRot);
+  p=mat2(cs,-sn,sn,cs)*p;
+  vec2 sc=vec2(uXScale.x*uAspect,uXScale.y);
+  p/=sign(sc+vec2(1e-9))*max(abs(sc),vec2(1e-4));
+  uv=p+.5;
+  if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.)))){frag=vec4(0.);return;}
+}
 vec4 c=source(uv);
 if(uMode==1){
   vec2 q=uv;
@@ -294,12 +345,26 @@ else if(uMode==2){
   if(uBlurShowUnder>.5 || uBlurShowOver>.5)
     c+=source(uv);
 }
+else if(uMode==3 && uAvee>.5){
+  // AVRX buffer_rgb_split_frag: three taps weighted by the split colors.
+  vec4 c0=source(uv+uSplitDir),c1=source(uv),c2=source(uv-uSplitDir);
+  c.rgb=c0.rgb*uSplit0.rgb+c1.rgb*uSplit1.rgb+c2.rgb*uSplit2.rgb;
+  c.a=c0.a*uSplit0.a+c1.a*uSplit1.a+c2.a*uSplit2.a;
+}
 else if(uMode==3){
   vec2 split=vec2(uStrength*(1.+uKick),.003)*.55;
   vec4 left=source(uv+split),right=source(uv-split);
   c.r=left.r;
   c.b=right.b;
   c.a=max(c.a,max(left.a,right.a));
+}
+else if(uMode==4 && uAvee>.5){
+  // AVRX buffer_motion_blur_frag: 9-tap kernel along the rect's motion.
+  vec2 scaleMul=(uv-.5)*2.;
+  vec2 d=uPosAmount+abs(uScaleAmount)*scaleMul;
+  c=source(uv-4.*d)*.063327+source(uv-3.*d)*.093095+source(uv-2.*d)*.122589
+   +source(uv-d)*.144599+source(uv)*.152781+source(uv+d)*.144599
+   +source(uv+2.*d)*.122589+source(uv+3.*d)*.093095+source(uv+4.*d)*.063327;
 }
 else if(uMode==4){
   vec2 stepPx=vec2(uStrength*(.1+.2*uKick),.002);
@@ -310,6 +375,15 @@ else if(uMode==4){
   // The caller uses a dedicated, bounded texture and no feedback reads.
   if(uHistoryMix>.001)
     c=mix(c,texture(uHistory,clamp(uv,vec2(0.),vec2(1.))),uHistoryMix);
+}
+else if(uMode==5 && uAvee>.5){
+  // AVRX EdgeEffectElement shader: central differences, all four channels
+  // (alpha included) -> flat areas become transparent, never opaque black.
+  float h=uStrength/200.;
+  vec4 n=source(uv+vec2(0.,h)),e=source(uv+vec2(h,0.));
+  vec4 s=source(uv-vec2(0.,h)),w=source(uv-vec2(h,0.));
+  vec4 dy=(n-s)*.5,dx=(e-w)*.5;
+  c=sqrt(dx*dx+dy*dy)*5.;
 }
 else if(uMode==5){
   vec2 dx=vec2(max(1.,uStrength*30.)*uPixel.x,0.);
@@ -333,7 +407,16 @@ else if(uMode==8){
   float a=cos(theta),b=sin(theta);
   c=source(mat2(a,-b,b,a)*p+.5);
 }
+else if(uMode==9){
+  // AVRX PixelEffectElement shader.
+  vec2 res=vec2(uAux*2.,1.);
+  vec2 cell=vec2(uStrength/10.)/max(res,vec2(1e-3));
+  c=uStrength<=0.?source(uv):source(floor(uv/max(cell,vec2(1e-5)))*max(cell,vec2(1e-5)));
+}
 c*=uOpacity;
+// Avee's edge output is blended premultiplied: colour edges add even where the
+// alpha gradient is zero, so this one mode skips the rgb<=alpha clamp.
+if(uMode==5 && uAvee>.5){frag=clamp(c,0.,1.);return;}
 // Preserve premultiplied RGBA invariant across post-processing passes.
 float outputAlpha=clamp(c.a,0.,1.);
 frag=vec4(min(clamp(c.rgb,0.,1.),vec3(outputAlpha)),outputAlpha);

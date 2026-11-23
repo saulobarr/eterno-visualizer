@@ -121,6 +121,8 @@ data class VisualizerSettings(
     // .viz "Alpha" blend: write coverage (not coverage²) to the alpha channel, so
     // nested compositions do not darken at every level. Off = previous behaviour.
     val vizAlphaFix: Boolean = true,
+    /** Founder decision pending: Avee-exact BlurEffect (AveeGlesBlurPass) vs the old tinted halo. */
+    val vizAveeBlur: Boolean = false,
     val logoPeriodSeconds: Float = 6f,
     val showTimecode: Boolean = true,
     val timerStyle: TimerStyle = TimerStyle.ELAPSED,

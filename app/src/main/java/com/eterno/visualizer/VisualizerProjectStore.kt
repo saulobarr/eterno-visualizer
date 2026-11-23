@@ -202,6 +202,7 @@ internal object VisualizerProjectStore {
             put("referenceSceneEditsPath", s.referenceSceneEditsPath)
             put("nativeVizPreviewEnabled", s.nativeVizPreviewEnabled)
             put("vizAlphaFix", s.vizAlphaFix)
+            put("vizAveeBlur", s.vizAveeBlur)
             put("nativeVizPreviewComposition", s.nativeVizPreviewComposition)
             put("nativeVizDebugMode", s.nativeVizDebugMode)
             put("logoPeriodSeconds", s.logoPeriodSeconds.toDouble())
@@ -392,6 +393,7 @@ internal object VisualizerProjectStore {
                     ?: "",
                 nativeVizPreviewEnabled = json.optBoolean("nativeVizPreviewEnabled", false),
                 vizAlphaFix = json.optBoolean("vizAlphaFix", true),
+                vizAveeBlur = json.optBoolean("vizAveeBlur", false),
                 nativeVizPreviewComposition =
                     json.optInt("nativeVizPreviewComposition", 0).coerceIn(0, 127),
                 nativeVizDebugMode =

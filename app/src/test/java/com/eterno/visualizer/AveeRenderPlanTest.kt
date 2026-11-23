@@ -31,8 +31,8 @@ class AveeRenderPlanTest {
         assertEquals(6,p.totalVisibleElements)
         assertEquals(AveePassCoverage.BARS_CIRCLE,
             AveeRenderCoverage.classify(p.ordered[0].elements[0]))
-        assertEquals(mapOf("BlurEffect" to 1, "RgbSplitEffect" to 1,
-            "MotionBlurEffect" to 1),AveeRenderCoverage.unimplementedByType(p))
+        // MotionBlur and RgbSplit are ported from AVRX; Blur is still approximate.
+        assertEquals(mapOf("BlurEffect" to 1),AveeRenderCoverage.unimplementedByType(p))
     }
 
     @Test fun hiddenElementsDontPullInUnrelatedCompositions() {
@@ -78,7 +78,9 @@ class AveeRenderPlanTest {
             """{"objType":"Root","ver":10,"compositions":[{"elements":[$elements]}]}""")
         val p=AveeRenderPlanner.compile(graph)
         val uncovered=AveeRenderCoverage.unimplementedByType(p)
-        assertEquals(8,uncovered.values.sum())
+        // Ported (MotionBlur) and covered (Image, circle Bars) types drop out.
+        assertEquals(7,uncovered.values.sum())
+        assertFalse(uncovered.containsKey("MotionBlurEffect"))
         assertTrue(uncovered.containsKey("LiquifyEffect"))
         assertTrue(uncovered.containsKey("FutureFX"))
         assertFalse(uncovered.containsKey("Image"))

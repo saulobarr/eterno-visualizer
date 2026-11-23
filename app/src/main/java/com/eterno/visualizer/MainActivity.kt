@@ -25,6 +25,8 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -60,6 +62,8 @@ private val Grey = EternoColors.Muted
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashLog.install(this)
+        CrashLog.installFreezeWatch(this)
         // Debug/Beta builds: any accidental disk read/write on the main thread (SharedPreferences
         // commit, project JSON) is logged with its stack trace instead of showing up only as
         // jank on a slow phone. Log only: release builds are untouched.
@@ -72,9 +76,18 @@ class MainActivity : ComponentActivity() {
                     .build()
             )
         }
+        // A process restored from the background must not import the same file twice.
+        if (savedInstanceState == null) ExternalVizIntake.fromIntent(intent)?.let(ExternalVizInbox::post)
         setContent {
             EternoTheme { EternoApp() }
         }
+    }
+
+    // singleTask: a .viz opened while the app is running arrives here.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        ExternalVizIntake.fromIntent(intent)?.let(ExternalVizInbox::post)
     }
 }
 
@@ -435,6 +448,58 @@ fun EternoApp() {
         }
         workspaceProjects = StudioProjectLibrary.list(context)
         openProject(project.id)
+    }
+
+    // The previous run crashed: show the report once so it can be copied and sent.
+    var crashReport by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        crashReport = withContext(Dispatchers.IO) { CrashLog.read(context) }
+    }
+    crashReport?.let { report ->
+        val dismiss: () -> Unit = {
+            crashReport = null
+            exportScope.launch(Dispatchers.IO) { CrashLog.clear(context) }
+        }
+        AlertDialog(
+            onDismissRequest = dismiss,
+            title = { Text("O app fechou na última vez") },
+            text = {
+                Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                    Text("Toque em Copiar e envie este texto para corrigirmos.", fontSize = 13.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Text(report, fontSize = 10.sp, lineHeight = 13.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+                    clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Erro do Eterno Studio", report))
+                    Toast.makeText(context, "Erro copiado", Toast.LENGTH_SHORT).show()
+                    dismiss()
+                }) { Text("Copiar") }
+            },
+            dismissButton = { TextButton(onClick = dismiss) { Text("Fechar") } }
+        )
+    }
+
+    // A .viz received from another app becomes a new project and is imported
+    // by the editor through the same path as its own "Importar .viz" button.
+    val externalViz by ExternalVizInbox.uri.collectAsState()
+    LaunchedEffect(externalViz) {
+        val uri = externalViz ?: return@LaunchedEffect
+        ExternalVizInbox.consume()
+        val (isZip, name) = withContext(Dispatchers.IO) {
+            ExternalVizIntake.isZip(context, uri) to ExternalVizIntake.displayName(context, uri)
+        }
+        if (!isZip) {
+            Toast.makeText(context, "Este arquivo não é um tema .viz válido.", Toast.LENGTH_LONG).show()
+            return@LaunchedEffect
+        }
+        val before = activeProjectId
+        createProject(ExternalVizIntake.projectNameFor(name))
+        // Never import over the open project when creation failed (60-project limit).
+        if (activeProjectId != null && activeProjectId != before && currentScreen == "editor")
+            ExternalVizInbox.postToEditor(uri)
     }
 
     // Debounced snapshots: no per-frame writes, and no changes to the audio/GPU engines.

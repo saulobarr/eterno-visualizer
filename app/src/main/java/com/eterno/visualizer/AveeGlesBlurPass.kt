@@ -183,7 +183,7 @@ internal class AveeGlesBlurPass {
     }
 
     companion object {
-        /** Settings switch (vizAveeBlur); false keeps AveeGlesEffectPass' old blur. */
+        /** Coverage-panel display only. Rendering takes vizAveeBlur as a render() parameter. */
         @Volatile var enabled = false
         private const val VERT = """#version 300 es
 precision highp float;

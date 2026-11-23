@@ -671,7 +671,6 @@ internal class EternoGpuRenderer(
         if (s.scene == StudioScene.REFERENCE) {
             if (s.nativeVizPreviewEnabled && s.referenceScenePath.isNotBlank()) {
                 AveeVizBlendModes.alphaFix = s.vizAlphaFix
-                AveeGlesBlurPass.enabled = s.vizAveeBlur
                 val app = appContext
                 if (app != null && vizNativeExecutor == null)
                     vizNativeExecutor = AveeGlesCompositionRunner(app)
@@ -679,10 +678,13 @@ internal class EternoGpuRenderer(
                     s.referenceScenePath, s.referenceSceneEditsPath,
                     if (scene != null) scene!!.w else width,
                     if (scene != null) scene!!.h else height,
-                    spectrumFrame, engine.beat, engine.time,
+                    // Media time, never engine.time: without an analysis that one
+                    // integrates wall-clock dt and the MP4 would depend on render speed.
+                    spectrumFrame, engine.beat, mediaTimeMs / 1000f,
                     beatSync.trackDurationSeconds(),
                     s.nativeVizPreviewComposition,
-                    AveeVizDebugMode.of(s.nativeVizDebugMode)) ?: false
+                    AveeVizDebugMode.of(s.nativeVizDebugMode),
+                    aveeBlur = s.vizAveeBlur) ?: false
                 val diagnostic = vizNativeExecutor?.diagnostic
                     ?: "Contexto GPU indisponível para o renderizador .viz"
                 if (vizDiagnostics.value != diagnostic)

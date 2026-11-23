@@ -73,7 +73,9 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
         sourcePath:String,editPath:String,frameWidth:Int,frameHeight:Int,
         spectrum:FloatArray,kick:Float,timeSeconds:Float,
         durationSeconds:Float, rootCompositionIndex:Int = 0,
-        debugMode:AveeVizDebugMode=AveeVizDebugMode.NORMAL
+        debugMode:AveeVizDebugMode=AveeVizDebugMode.NORMAL,
+        /** Project switch vizAveeBlur, per call: preview and export never share a global. */
+        aveeBlur:Boolean=false
     ):Boolean {
         if(sourcePath.isBlank()) return false
         val key="$sourcePath|$editPath|$rootCompositionIndex"
@@ -99,6 +101,7 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
                 AveeRenderPlanner.compile(it,root)
             }
             dummyEffects.size // the coverage classifier needs the registry's type list
+            AveeGlesBlurPass.enabled=aveeBlur // coverage text only; rendering uses the parameter
             coverageReport=plan?.let(AveeRenderCoverage::unimplementedByType) ?: emptyMap()
             Log.i("EternoViz","Novo plano importado, faltam passes reais: $coverageReport")
         }
@@ -178,7 +181,7 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
                         }
                         "Particles" -> particles.draw(node,w,h,timeSeconds,kick,meter)
                         "Text" -> textPass.draw(node,w,h,timeSeconds,durationSeconds)
-                        "BlurEffect" -> if(AveeVizDebugRules.bypassFx(debugMode) || !AveeGlesBlurPass.enabled)
+                        "BlurEffect" -> if(AveeVizDebugRules.bypassFx(debugMode) || !aveeBlur)
                             effects.draw(node,allowedSource,w,h,timeSeconds,kick,
                                 AveeVizDebugRules.bypassFx(debugMode),meter)
                             else blur.draw(node,allowedSource,w,h,meter)

@@ -1171,11 +1171,6 @@ internal fun VisualizerEditor(
                         }
                     }
                     7 -> {
-                        StudioSwitch("Correção de transparência (.viz)",
-                            "Camadas 'Alpha' não escurecem a cada composição. Desligue para comparar com o Avee.",
-                            settings.vizAlphaFix) { checked ->
-                            onSettingsChange(settings.copy(vizAlphaFix = checked))
-                        }
                         AveeCompositionsPanel(
                             graph = sceneGraph,
                             isLoading = sceneGraphLoading,
@@ -1194,6 +1189,7 @@ internal fun VisualizerEditor(
                             onNativePreviewChange = { enabled ->
                                 onSettingsChange(settings.copy(nativeVizPreviewEnabled = enabled))
                             },
+                            vizSettings = settings, onVizSettingsChange = onSettingsChange,
                             onImport = { vizPicker.launch(arrayOf("*/*")) },
                             onEdit = { compIndex, elementIndex, propertyPath, replacement ->
                                 if (!sceneGraphSaving) {
@@ -1899,7 +1895,7 @@ private fun StudioSlider(
 }
 
 @Composable
-private fun StudioSwitch(
+internal fun StudioSwitch(
     title: String, description: String, checked: Boolean,
     onChange: (Boolean) -> Unit
 ) {

@@ -27,6 +27,9 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
     private val assets=AveeGlesImagePass(context)
     private val bars=AveeGlesBarsPass()
     private val effects=AveeGlesEffectPass()
+    private val dummy=AveeGlesDummyPass()
+    private val blur=AveeGlesBlurPass()
+    private val dummyEffects by lazy { AveeDummyEffects.load(context) }
     private val particles=AveeGlesParticlesPass()
     private val textPass=AveeGlesTextPass()
     private val inspector=AveeGlesFrameInspector()
@@ -47,7 +50,7 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
         live.clear();free.clear()
         w=0;h=0;screenProgram=0;lastError=""
         lastDebugMode=AveeVizDebugMode.NORMAL
-        assets.resetContext();bars.resetContext();effects.resetContext()
+        assets.resetContext();bars.resetContext();effects.resetContext();dummy.resetContext();blur.resetContext()
         particles.resetContext()
         textPass.resetContext()
         inspector.resetContext()
@@ -59,7 +62,7 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
         live.clear();free.clear()
         if(screenProgram>0)GLES30.glDeleteProgram(screenProgram)
         screenProgram=0
-        assets.release();bars.release();effects.release();particles.release()
+        assets.release();bars.release();effects.release();particles.release();dummy.release();blur.release()
         textPass.release()
         inspector.release()
         lastKey="";plan=null;audioRouter=null;neutralMasks=emptySet()
@@ -95,6 +98,7 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
                 val root=rootCompositionIndex.coerceIn(0,it.compositions.lastIndex)
                 AveeRenderPlanner.compile(it,root)
             }
+            dummyEffects.size // the coverage classifier needs the registry's type list
             coverageReport=plan?.let(AveeRenderCoverage::unimplementedByType) ?: emptyMap()
             Log.i("EternoViz","Novo plano importado, faltam passes reais: $coverageReport")
         }
@@ -149,7 +153,14 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
                         }) live[index]?.texture ?: 0
                         else 0 // cyclic/self feedback or malformed reference
                     }
-                    val drawn=when(node.type) {
+                    val dummyEffect=dummyEffects[node.type]
+                    val drawn=if(dummyEffect!=null || !node.propertyValue("shaderFragment").isNullOrBlank())
+                        // Avee DummyElement family: original shader, generic runtime.
+                        (if(AveeVizDebugRules.bypassFx(debugMode)) false else
+                        dummy.draw(node,dummyEffect,allowedSource,w,h,meter) { index ->
+                            providerFrames.getOrPut(index) { audioRouter?.resolve(index,spectrum) ?: spectrum }
+                        })
+                    else when(node.type) {
                         "Image" -> assets.draw(node,sourcePath,allowedSource,w,h,
                             timeSeconds,durationSeconds,kick,spectrum,debugMode,
                             neutralMasks,meter)
@@ -167,6 +178,10 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
                         }
                         "Particles" -> particles.draw(node,w,h,timeSeconds,kick,meter)
                         "Text" -> textPass.draw(node,w,h,timeSeconds,durationSeconds)
+                        "BlurEffect" -> if(AveeVizDebugRules.bypassFx(debugMode) || !AveeGlesBlurPass.enabled)
+                            effects.draw(node,allowedSource,w,h,timeSeconds,kick,
+                                AveeVizDebugRules.bypassFx(debugMode),meter)
+                            else blur.draw(node,allowedSource,w,h,meter)
                         "MirrorEffect","BlurEffect","RgbSplitEffect",
                         "MotionBlurEffect","EdgeEffect","FOV",
                         "ColorCorrection","LiquifyEffect","PixelEffect" ->

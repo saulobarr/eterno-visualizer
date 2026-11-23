@@ -123,11 +123,14 @@ internal object AveeRenderCoverage {
         "Bars" -> if (node.propertyValue("ShapePath") == "Circle")
             AveePassCoverage.BARS_CIRCLE else AveePassCoverage.UNSUPPORTED
         "AudioProvider" -> AveePassCoverage.ANALYSIS
-        "MotionBlurEffect", "RgbSplitEffect", "EdgeEffect", "PixelEffect" -> AveePassCoverage.AVEE_PORTED
+        "MotionBlurEffect", "RgbSplitEffect" -> AveePassCoverage.AVEE_PORTED
+        "BlurEffect" -> if (AveeGlesBlurPass.enabled) AveePassCoverage.AVEE_PORTED
+            else AveePassCoverage.NEEDS_COMPOSITION_FX
+        in AveeDummyEffects.knownTypes -> AveePassCoverage.AVEE_PORTED
         "Particles" -> if (node.propertyValue("customImage").orEmpty() in AveeGlesParticlesPass.SPRITES)
             AveePassCoverage.AVEE_PORTED else AveePassCoverage.UNSUPPORTED
         // Still this app's own approximation, not the Avee shader.
-        "BlurEffect", "MirrorEffect", "LiquifyEffect", "ColorCorrection", "FOV" ->
+        "MirrorEffect", "EdgeEffect", "PixelEffect", "LiquifyEffect", "ColorCorrection", "FOV" ->
             AveePassCoverage.NEEDS_COMPOSITION_FX
         else -> AveePassCoverage.UNSUPPORTED
     }

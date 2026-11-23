@@ -72,6 +72,9 @@ jobs:
           ETERNO_BETA_STORE_PASSWORD: ${{ secrets.ETERNO_BETA_STORE_PASSWORD }}
         run: ./gradlew :app:testDebugUnitTest :app:assembleDebug --stacktrace
 
+      - name: Dex register guard (VerifyError on device above 255)
+        run: python3 tools/dex_guard/check_registers.py app/build/outputs/apk/debug/app-debug.apk
+
       - name: Verify JUnit test reports exist
         run: |
           report_dir=app/build/test-results/testDebugUnitTest

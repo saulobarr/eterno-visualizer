@@ -63,6 +63,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         CrashLog.install(this)
+        CrashLog.installFreezeWatch(this)
         // Debug/Beta builds: any accidental disk read/write on the main thread (SharedPreferences
         // commit, project JSON) is logged with its stack trace instead of showing up only as
         // jank on a slow phone. Log only: release builds are untouched.

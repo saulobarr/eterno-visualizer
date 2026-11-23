@@ -50,7 +50,10 @@ internal fun AveeCompositionsPanel(
     onPreviewCompositionChange: (Int) -> Unit,
     onNativePreviewChange: (Boolean) -> Unit,
     onImport: () -> Unit,
-    onEdit: (Int, Int, List<String>, String) -> Unit
+    onEdit: (Int, Int, List<String>, String) -> Unit,
+    /** Kept here, not in VisualizerEditor: that composable is near the dex register limit. */
+    vizSettings: VisualizerSettings? = null,
+    onVizSettingsChange: (VisualizerSettings) -> Unit = {}
 ) {
     var selectedComp by rememberSaveable { mutableIntStateOf(-1) }
     var selectedElement by rememberSaveable { mutableIntStateOf(-1) }
@@ -60,6 +63,19 @@ internal fun AveeCompositionsPanel(
     var showDebugModes by remember { mutableStateOf(false) }
     val captured by AveeVizDebugStore.snapshot.collectAsState()
     val androidContext=LocalContext.current
+    if (vizSettings != null) {
+        StudioSwitch("Correção de transparência (.viz)",
+            "Camadas 'Alpha' não escurecem a cada composição. Desligue para comparar com o Avee.",
+            vizSettings.vizAlphaFix) { checked ->
+            onVizSettingsChange(vizSettings.copy(vizAlphaFix = checked))
+        }
+        StudioSwitch("Blur igual ao Avee (teste)",
+            "Liga o Blur portado do Avee (bloom somado, camadas ampliadas). Desligado: o blur antigo do Eterno.",
+            vizSettings.vizAveeBlur) { checked ->
+            AveeGlesBlurPass.enabled = checked
+            onVizSettingsChange(vizSettings.copy(vizAveeBlur = checked))
+        }
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically,
@@ -96,7 +112,9 @@ internal fun AveeCompositionsPanel(
                 val nativePlan = remember(graph, previewIndex) {
                     AveeRenderPlanner.compile(graph, root = previewIndex)
                 }
+                val panelContext = androidx.compose.ui.platform.LocalContext.current
                 val uncovered = remember(nativePlan) {
+                    AveeDummyEffects.load(panelContext)
                     AveeRenderCoverage.unimplementedByType(nativePlan)
                 }
                 Surface(color=EternoColors.Card,shape=RoundedCornerShape(13.dp),

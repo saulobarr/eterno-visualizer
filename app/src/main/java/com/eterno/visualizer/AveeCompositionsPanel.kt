@@ -115,8 +115,8 @@ internal fun AveeCompositionsPanel(
                                 enabled=!isSaving,
                                 onCheckedChange=onNativePreviewChange)
                         }
-                        Text("Ainda faltam renderizações fiéis: " +
-                            if(uncovered.isEmpty()) "nenhum tipo nesta cena"
+                        Text("Ainda aproximado ou sem desenho: " +
+                            if(uncovered.isEmpty()) "nada nesta cena"
                             else uncovered.entries.joinToString(" · ") {
                                 "${it.key} (${it.value})"
                             },color=EternoColors.Caution,fontSize=11.sp)

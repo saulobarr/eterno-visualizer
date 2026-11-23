@@ -23,12 +23,7 @@ internal class AveeGlesParticlesPass {
         meter:AveeMeter?=null):Boolean {
         if(!node.visible || node.type!="Particles")return false
         val image=node.propertyValue("customImage").orEmpty()
-        if(image !in setOf("internalres:particle_circle_blur4",
-            "internalres:particle_blur01","internalres:particle_circle",
-            "internalres:particle_circle_blur1",
-            "internalres:particle_blur01_more",
-            "internalres:particle_circle_w_a_64",
-            "internalres:white"))return false
+        if(image !in SPRITES)return false
         if(program==0)program=buildProgram()
         if(program<=0)return false
         val life=(node.propertyValue("lifetime")?.toFloatOrNull() ?: 4f).coerceIn(.1f,60f)
@@ -139,6 +134,13 @@ internal class AveeGlesParticlesPass {
         GLES30.glDeleteProgram(p);return -1
     }
     internal companion object {
+        /** Built-in Avee sprites this pass draws procedurally. */
+        val SPRITES=setOf("internalres:particle_circle_blur4",
+            "internalres:particle_blur01","internalres:particle_circle",
+            "internalres:particle_circle_blur1",
+            "internalres:particle_blur01_more",
+            "internalres:particle_circle_w_a_64",
+            "internalres:white")
         /** UNCALIBRATED level for the per-frame particle speed measure (see draw). */
         const val NOMINAL_RMS=.2f
         const val VERT="""#version 300 es

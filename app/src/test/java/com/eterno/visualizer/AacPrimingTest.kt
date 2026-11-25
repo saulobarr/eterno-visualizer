@@ -32,4 +32,25 @@ class AacPrimingTest {
         assertEquals(out.sorted(), out)
         assertEquals(48, out.size)
     }
+
+    @Test fun negativeFirstPtsDoesNotDoubleSubtractDelay() {
+        val delay = AacPriming.delayUsForSamples(2048, rate)
+        val firstPts = -delay
+        assertNull(AacPriming.compensate(-delay, delay, firstPts))
+        assertNull(AacPriming.compensate(framePts(1) - delay, delay, firstPts))
+        assertEquals(0L, AacPriming.compensate(0L, delay, firstPts))
+        assertEquals(framePts(1), AacPriming.compensate(framePts(1), delay, firstPts))
+    }
+
+    @Test fun zeroBasedFirstPtsSubtractsDeclaredDelay() {
+        val delay = AacPriming.delayUsForSamples(2048, rate)
+        assertNull(AacPriming.compensate(framePts(0), delay, 0L))
+        assertNull(AacPriming.compensate(framePts(1), delay, 0L))
+        assertEquals(0L, AacPriming.compensate(framePts(2), delay, 0L))
+        assertEquals(framePts(3) - delay, AacPriming.compensate(framePts(3), delay, 0L))
+    }
+
+    @Test fun declaredDelayUsReturnsZeroWhenFormatIsNullOrUndeclared() {
+        assertEquals(0L, AacPriming.declaredDelayUs(null, rate))
+    }
 }

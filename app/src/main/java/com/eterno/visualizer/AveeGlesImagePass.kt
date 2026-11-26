@@ -130,7 +130,7 @@ internal class AveeGlesImagePass(private val context: Context) {
         if(program==0) program=buildProgram()
         if(program<=0) return false
         val p=AveeVizAnimation.position(node,timeSeconds,durationSeconds)
-        val s=pair(node.propertyValue("scale"),1f,1f)
+        val s=AveeVizAnimation.scale(node,timeSeconds,durationSeconds)
         val hsva=if(AveeVizDebugRules.neutralTint(debugMode))
             floatArrayOf(0f,0f,1f,1f)
         else AveeVizColorAnimation.blend(

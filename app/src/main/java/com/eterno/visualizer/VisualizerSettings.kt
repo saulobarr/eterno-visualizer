@@ -121,6 +121,8 @@ data class VisualizerSettings(
     // .viz "Alpha" blend: write coverage (not coverage²) to the alpha channel, so
     // nested compositions do not darken at every level. Off = previous behaviour.
     val vizAlphaFix: Boolean = true,
+    // Skip TrackPosition-animated full-screen black intro curtains in imported .viz scenes.
+    val vizSkipIntroCurtain: Boolean = true,
     val logoPeriodSeconds: Float = 6f,
     val showTimecode: Boolean = true,
     val timerStyle: TimerStyle = TimerStyle.ELAPSED,

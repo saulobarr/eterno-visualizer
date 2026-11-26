@@ -408,3 +408,7 @@ Pendências de teste no Redmi (nada disso foi visto em aparelho):
 ### Vigésima primeira rodada (25/11, `fix/viz-intro-curtain`, 0.9.28.2 / 125)
 
 - [ ] `AveeVizDebugRules.isIntroDarkCurtain` + `VisualizerSettings.vizSkipIntroCurtain` (padrão ligado, reversível em Composições): suprime overlays pretos gigantes animados por `TrackPosition` que cobriam 7–9% iniciais da faixa no `.viz` de referência; `AveeVizAnimation.scale` também avalia `MeasureScale` (`TrackPosition`) pelo tempo de mídia (`Prévia = MP4`). Testes em `AveeVizIntroCurtainTest.kt`.
+
+### Vigésima segunda rodada (25/11, `refactor/eterno-viewmodel`, 0.9.28.3 / 126)
+
+- [ ] `EternoAppViewModel.kt` (`EternoAppState` + `EternoAppViewModel : AndroidViewModel`): extrai os estados de navegação, projeto ativo, reprodução, exportação e `BeatSyncSession` de `EternoApp()` (`MainActivity.kt`) para um `ViewModel` com ciclo de vida preservado em mudanças de configuração e limpeza em `onCleared()`. Testes em `EternoAppViewModelTest.kt`.

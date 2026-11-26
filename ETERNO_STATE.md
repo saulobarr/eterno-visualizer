@@ -412,3 +412,7 @@ Pendências de teste no Redmi (nada disso foi visto em aparelho):
 ### Vigésima segunda rodada (25/11, `refactor/eterno-viewmodel`, 0.9.28.3 / 126)
 
 - [ ] `EternoAppViewModel.kt` (`EternoAppState` + `EternoAppViewModel : AndroidViewModel`): extrai os estados de navegação, projeto ativo, reprodução, exportação e `BeatSyncSession` de `EternoApp()` (`MainActivity.kt`) para um `ViewModel` com ciclo de vida preservado em mudanças de configuração e limpeza em `onCleared()`. Testes em `EternoAppViewModelTest.kt`.
+
+### Vigésima quarta rodada (26/11, `feat/viz-effects-fidelity`, 0.9.28.5 / 128)
+
+- [ ] `AveeGlesEffectPass.kt` + `AveeGlesCompositionRunner.kt`: adiciona suporte a `PixelEffect` (`uMode == 9`), `MirrorEffect` 4 quadrantes (`HorizontalAndVertical`), `EdgeEffect` com alfa de borda visível e `RgbSplitEffect` sem deslocamento vertical espúrio quando `splitAmount == 0`. Testes em `AveeVizEffectsFidelityTest.kt`.

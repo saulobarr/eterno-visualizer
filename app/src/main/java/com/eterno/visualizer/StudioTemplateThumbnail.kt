@@ -33,6 +33,42 @@ internal fun StudioTemplateThumbnail(
             Color(0xFF070A13),tones.bottom.copy(alpha=.38f),Color(0xFF0C1120))))
         val center=Offset(w*.5f,h*.52f)
         when(preset) {
+            StudioPreset.VOID_SINGULARITY -> {
+                drawRect(Color(0xFF0A0706))
+                val r = unit * .22f
+                drawCircle(Brush.radialGradient(listOf(Color(0xFFF8910E).copy(alpha = .55f), Color.Transparent), center, r * 2.4f), r * 2.4f, center)
+                drawOval(Color(0xFFF8910E).copy(alpha = .75f), Offset(center.x - r * 2.1f, center.y - r * .52f),
+                    androidx.compose.ui.geometry.Size(r * 4.2f, r * 1.04f), style = Stroke(3.dp.toPx()))
+                drawCircle(Color.Black, r, center)
+                drawCircle(Color(0xFFFFF2DE), r * 1.06f, center, style = Stroke(1.6.dp.toPx()))
+            }
+            StudioPreset.LIQUID_CHROME -> {
+                drawRect(Color(0xFF0D0B16))
+                val r = unit * .27f
+                drawCircle(Brush.radialGradient(listOf(Color(0xFFF5FAFF), Color(0xFF58E5ED), Color(0xFF1F2A44)),
+                    Offset(center.x - r * .35f, center.y - r * .35f), r * 1.3f), r, center)
+                drawCircle(Color(0xFF58E5ED).copy(alpha = .6f), r * 1.2f, center, style = Stroke(1.dp.toPx()))
+            }
+            StudioPreset.CYBER_OVERDRIVE -> {
+                drawRect(Color(0xFF080610))
+                for (i in 1..5) {
+                    val rr = unit * (.10f * i)
+                    val tone = if (i % 2 == 0) Color(0xFF58E5ED) else Color(0xFFF8910E)
+                    drawCircle(tone.copy(alpha = .85f - i * .12f), rr, center, style = Stroke(1.6.dp.toPx()))
+                }
+                drawCircle(Color(0xFFFFFFFF).copy(alpha = .75f), unit * .06f, center)
+            }
+            StudioPreset.VHS_ANALOG_HELL -> {
+                drawRect(Color(0xFF120406))
+                drawCircle(Brush.radialGradient(listOf(Color(0xFFFF3B30).copy(alpha = .5f), Color.Transparent), center, unit * .45f), unit * .45f, center)
+                val r = unit * .24f
+                drawRect(Color(0xFFF8910E).copy(alpha = .85f), Offset(center.x - r, center.y - r),
+                    androidx.compose.ui.geometry.Size(r * 2f, r * 2f), style = Stroke(1.8.dp.toPx()))
+                for (i in 0..8) {
+                    val y = h * (i / 8f)
+                    drawLine(Color.Black.copy(alpha = .35f), Offset(0f, y), Offset(w, y), 1.dp.toPx())
+                }
+            }
             // Estúdio Noturno · Cinema: amber #F8910E Reborn, anamorphic streak & cinemascope bars.
             StudioPreset.REBORN_CINEMA -> {
                 drawRect(Color(0xFF100B07))

@@ -2,6 +2,22 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.0.0-revolution · Eterno Studio Revolution — Mundos Generativos SDF, Lyrics Cinético & Pad XY] — 2026-11-26
+
+- **Motor Visual Generativo (`AudioBandSplitter.kt` + `GenerativeWorldShader.kt` + `StudioScene.GENERATIVE_WORLD`)**: ruptura autoral além de barras comuns, usando separação em 4 bandas físicas (Sub-bass 20–90 Hz, Kick/Punch 90–250 Hz, Vocais/Médios, Agudos/Hi-hats) com escalonamento `ECO`/`BALANCED`/`HIGH` e pós-processamento compartilhado (`PostCamera` + `CinemaEngine`):
+  - **Void Singularity** (buraco negro SDF com lente gravitacional, disco de acreção em domain warping e anel de fótons),
+  - **Liquid Chrome** (escultura 3D SDF raymarched em mercúrio iridescente),
+  - **Cyber Overdrive** (túnel hiperespacial hexagonal SDF 3D),
+  - **VHS Analog Hell** (plasma sombrio com tracking magnético VHS e glifo geométrico sagrado).
+- **Lyrics Studio Cinético (`LyricsStyle.kt`, `LyricsMotion.kt`, `LyricsRenderer.kt`)**:
+  - 4 novos movimentos físicos determinísticos (`KINETIC_SLAM`, `GLITCH_SLICE`, `LIQUID_REVEAL`, `KINETIC_BOUNCE`),
+  - 4 novos presets tipográficos (`Estúdio Noturno`, `Cyber Glitch`, `Phonk VHS`, `Chrome Lux`),
+  - 4 mundos generativos ao vivo integrados ao `BG_FS` do Lyrics Studio com dimming de contraste automático.
+- **UX de Estúdio & Faxina**:
+  - Novo `StudioXyPad` em `ui/components/EternoAlive.kt` para esculpir **Energia × Caos** com um dedo.
+  - Removido código morto `StudioWorkspace.kt` (eliminando 10 exceções de `Color(0x...)` do `DesignSystemContractTest`).
+- **Versão 1.0.0-revolution (140).** Verificado localmente (`AudioBandSplitterTest`, `GenerativeWorldTest`, `LyricsKineticTest`, `DesignSystemContractTest`, `:app:assembleDebug`) e no CI. **A validar no Redmi.**
+
 ## [0.9.30.0 · Reborn Cinema Engine · Estúdio Noturno Cinema] — 2026-11-26
 
 - **Cinema Engine (`CinemaEngine.kt` + `FelineAveeShader.POST`)**: motor óptico e de câmera determinístico por tempo de mídia (`Prévia = MP4`, zero alocações por quadro, sem FBO extra) compartilhado por Feline, Feline Reborn, Phonk Pulse e Cyber Reactor:

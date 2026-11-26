@@ -149,6 +149,7 @@ internal object MainScreensLogic {
         StudioScene.FELINE -> StudioPreset.FELINE
         StudioScene.FELINE_REBORN -> StudioPreset.FELINE_REBORN
         StudioScene.CYBER_REACTOR -> StudioPreset.CYBER_REACTOR
+        StudioScene.GENERATIVE_WORLD -> StudioPreset.VOID_SINGULARITY
         StudioScene.REFERENCE -> StudioPreset.AVEE_REFERENCE
         StudioScene.AURA -> StudioPreset.AURA
         StudioScene.PRISM_ORB -> StudioPreset.PRISM_ORB
@@ -161,9 +162,10 @@ internal object MainScreensLogic {
     }
 
     /** Templates shown first: few, visually distinct. */
-    val featured = listOf(StudioPreset.REBORN_CINEMA, StudioPreset.CYBER_REACTOR,
-        StudioPreset.FELINE_REBORN, StudioPreset.PHONK_PULSE, StudioPreset.FELINE,
-        StudioPreset.AVEE_REFERENCE, StudioPreset.AURA, StudioPreset.PRISM_ORB)
+    val featured = listOf(StudioPreset.VOID_SINGULARITY, StudioPreset.LIQUID_CHROME,
+        StudioPreset.CYBER_OVERDRIVE, StudioPreset.VHS_ANALOG_HELL,
+        StudioPreset.REBORN_CINEMA, StudioPreset.CYBER_REACTOR,
+        StudioPreset.FELINE_REBORN, StudioPreset.PHONK_PULSE)
     /** Name shown on a project card: Lyrics projects are not a spectrum template. */
     fun sceneLabel(scene: StudioScene): String =
         if (scene == StudioScene.LYRICS) "Lyrics" else presetFor(scene).label
@@ -175,10 +177,11 @@ internal object MainScreensLogic {
         else -> "Boa noite"
     }
 
-    val gallery = listOf(StudioPreset.REBORN_CINEMA, StudioPreset.CYBER_REACTOR,
+    val gallery = listOf(StudioPreset.VOID_SINGULARITY, StudioPreset.LIQUID_CHROME,
+        StudioPreset.CYBER_OVERDRIVE, StudioPreset.VHS_ANALOG_HELL,
+        StudioPreset.REBORN_CINEMA, StudioPreset.CYBER_REACTOR,
         StudioPreset.FELINE_REBORN, StudioPreset.PHONK_PULSE, StudioPreset.FELINE,
-        StudioPreset.AVEE_REFERENCE, StudioPreset.AURA, StudioPreset.PRISM_ORB,
-        StudioPreset.NIGHTDRIVE, StudioPreset.MINIMAL)
+        StudioPreset.AURA, StudioPreset.AVEE_REFERENCE)
 }
 
 private val Bg = EternoColors.Background

@@ -53,6 +53,7 @@ Space Grotesk (títulos, wordmark ETERNO) + Inter (interface), ambas SIL OFL (`d
 | `Modifier.enterStagger(i)` | entrada escalonada; só os 8 primeiros itens animam |
 | `GlowCard`, `SignatureButton`, `GhostButton`, `EternoChip`, `SignatureBadge` | cartão, ação principal, ação secundária, filtro, selo com ícone |
 | `LiveBars`, `SignatureProgress` | algo tocando (ciano = áudio), progresso de exportação |
+| `StudioXyPad` | pad interativo 2D (Energia × Caos) em tokens `Accent`/`Live`/`Border` |
 | `EternoEmptyState(EmptyArt.…)` | toda tela vazia (projetos, busca, exportações, músicas) |
 | `eternoSliderColors()`, `eternoSwitchColors()` | sliders e switches de todos os editores |
 

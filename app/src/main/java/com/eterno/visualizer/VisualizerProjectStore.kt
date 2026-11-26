@@ -200,6 +200,9 @@ internal object VisualizerProjectStore {
             put("cinemaMode", s.cinemaMode.name)
             put("cinemaFlare", s.cinemaFlare.toDouble())
             put("cinemaBars", s.cinemaBars)
+            put("generativeWorld", s.generativeWorld.name)
+            put("worldEnergy", s.worldEnergy.toDouble())
+            put("worldChaos", s.worldChaos.toDouble())
             put("autoPresetOnImport", s.autoPresetOnImport)
             put("referenceScenePath", s.referenceScenePath)
             put("referenceSceneEditsPath", s.referenceSceneEditsPath)
@@ -389,6 +392,10 @@ internal object VisualizerProjectStore {
                     CinemaMode.values(), d.cinemaMode),
                 cinemaFlare = number("cinemaFlare", d.cinemaFlare).coerceIn(0f, 1.5f),
                 cinemaBars = json.optBoolean("cinemaBars", d.cinemaBars),
+                generativeWorld = enumOr(json.optString("generativeWorld", d.generativeWorld.name),
+                    GenerativeWorld.values(), d.generativeWorld),
+                worldEnergy = number("worldEnergy", d.worldEnergy).coerceIn(0.2f, 2f),
+                worldChaos = number("worldChaos", d.worldChaos).coerceIn(0f, 2f),
                 autoPresetOnImport = json.optBoolean("autoPresetOnImport", d.autoPresetOnImport),
                 referenceScenePath = json.optString("referenceScenePath", "").take(1024)
                     .takeIf { it.isEmpty() ||

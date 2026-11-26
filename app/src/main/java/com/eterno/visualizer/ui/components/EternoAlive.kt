@@ -18,7 +18,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -382,3 +385,76 @@ fun eternoSliderColors(): androidx.compose.material3.SliderColors = androidx.com
 fun eternoSwitchColors(): androidx.compose.material3.SwitchColors = androidx.compose.material3.SwitchDefaults.colors(
     checkedThumbColor = EternoColors.OnAccent, checkedTrackColor = EternoColors.Accent, checkedBorderColor = EternoColors.Accent,
     uncheckedThumbColor = EternoColors.Muted, uncheckedTrackColor = EternoColors.Surface, uncheckedBorderColor = EternoColors.Border)
+
+/**
+ * Interactive 2D Studio XY Pad (Estúdio Noturno tokens only): lets the creator
+ * sculpt Energy (X) and Chaos/Distortion (Y) with a single drag or tap.
+ */
+@Composable
+fun StudioXyPad(
+    x: Float,
+    y: Float,
+    xRange: ClosedFloatingPointRange<Float> = 0.2f..2f,
+    yRange: ClosedFloatingPointRange<Float> = 0f..2f,
+    xLabel: String = "Energia",
+    yLabel: String = "Caos",
+    onChange: (Float, Float) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val nx = ((x - xRange.start) / (xRange.endInclusive - xRange.start)).coerceIn(0f, 1f)
+    val ny = 1f - ((y - yRange.start) / (yRange.endInclusive - yRange.start)).coerceIn(0f, 1f)
+    val accent = EternoColors.Accent
+    val live = EternoColors.Live
+    val grid = EternoColors.Border
+    val bg = EternoColors.Background
+    val haptics = com.eterno.visualizer.ui.theme.rememberEternoHaptics()
+    fun emit(px: Float, py: Float, w: Float, h: Float) {
+        if (w <= 1f || h <= 1f) return
+        val fx = (px / w).coerceIn(0f, 1f)
+        val fy = (1f - py / h).coerceIn(0f, 1f)
+        onChange(
+            xRange.start + fx * (xRange.endInclusive - xRange.start),
+            yRange.start + fy * (yRange.endInclusive - yRange.start)
+        )
+    }
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("$xLabel ${(x * 100).toInt()}%", color = EternoColors.Text, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Text("$yLabel ${(y * 100).toInt()}%", color = EternoColors.Live, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        }
+        Box(
+            Modifier.fillMaxWidth().height(132.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(bg)
+                .pointerInput(xRange, yRange) {
+                    detectTapGestures { offset ->
+                        haptics.tick()
+                        emit(offset.x, offset.y, size.width.toFloat(), size.height.toFloat())
+                    }
+                }
+                .pointerInput(xRange, yRange) {
+                    detectDragGestures { change, _ ->
+                        change.consume()
+                        emit(change.position.x, change.position.y, size.width.toFloat(), size.height.toFloat())
+                    }
+                }
+        ) {
+            Canvas(Modifier.matchParentSizeCompat()) {
+                val w = size.width; val h = size.height
+                for (i in 1..3) {
+                    val gx = w * i / 4f
+                    val gy = h * i / 4f
+                    drawLine(grid.copy(alpha = 0.45f), Offset(gx, 0f), Offset(gx, h), 1.dp.toPx())
+                    drawLine(grid.copy(alpha = 0.45f), Offset(0f, gy), Offset(w, gy), 1.dp.toPx())
+                }
+                val cx = nx * w
+                val cy = ny * h
+                drawLine(accent.copy(alpha = 0.35f), Offset(cx, 0f), Offset(cx, h), 1.dp.toPx())
+                drawLine(live.copy(alpha = 0.35f), Offset(0f, cy), Offset(w, cy), 1.dp.toPx())
+                drawCircle(accent.copy(alpha = 0.22f), 20.dp.toPx(), Offset(cx, cy))
+                drawCircle(live, 11.dp.toPx(), Offset(cx, cy), style = Stroke(1.5.dp.toPx()))
+                drawCircle(accent, 7.dp.toPx(), Offset(cx, cy))
+            }
+        }
+    }
+}

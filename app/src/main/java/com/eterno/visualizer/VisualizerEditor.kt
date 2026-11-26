@@ -154,22 +154,15 @@ internal fun VisualizerEditor(
                 }
             }
             result.onSuccess { (full, identity) ->
-                val base = if (settings.scene == StudioScene.REFERENCE) settings
-                    else StudioPreset.AVEE_REFERENCE.curatedFor(settings)
-                onSettingsChange(base.copy(
-                    referenceScenePath = full.sceneFile.absolutePath,
-                    referenceSceneEditsPath = "",
-                    nativeVizPreviewEnabled = false,
-                    nativeVizPreviewComposition = 0,
-                    nativeVizDebugMode = 0,
-                    centerLogoUri = identity?.profileLogo ?: "",
-                    profileNameImageUri = identity?.profileNameArt ?: "",
-                    centerTextEnabled = true,
-                    showTimecode = true
+                onSettingsChange(applyImportedVizSettings(
+                    current = settings,
+                    scenePath = full.sceneFile.absolutePath,
+                    logoUri = identity?.profileLogo ?: "",
+                    nameArtUri = identity?.profileNameArt ?: ""
                 ))
                 importMessage = "Importação integral: ${full.compositionCount} composições, " +
                     "${full.elementCount} elementos, ${full.archiveEntries} entradas. " +
-                    "Abra Composições para editar a estrutura original."
+                    "Prévia nativa .viz ativada em Composições."
                 selectedTab = 7
             }.onFailure {
                 importMessage = "Importação não concluída: ${it.message}"
@@ -1960,4 +1953,25 @@ private fun StudioPreviewContent(
     } else {
         AudioVisualizer(modifier = modifier, levelsFlow = levelsFlow, settings = settings)
     }
+}
+
+internal fun applyImportedVizSettings(
+    current: VisualizerSettings,
+    scenePath: String,
+    logoUri: String,
+    nameArtUri: String
+): VisualizerSettings {
+    val base = if (current.scene == StudioScene.REFERENCE) current
+        else StudioPreset.AVEE_REFERENCE.curatedFor(current)
+    return base.copy(
+        referenceScenePath = scenePath,
+        referenceSceneEditsPath = "",
+        nativeVizPreviewEnabled = true,
+        nativeVizPreviewComposition = 0,
+        nativeVizDebugMode = 0,
+        centerLogoUri = logoUri,
+        profileNameImageUri = nameArtUri,
+        centerTextEnabled = true,
+        showTimecode = true
+    )
 }

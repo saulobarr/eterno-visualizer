@@ -412,3 +412,7 @@ Pendências de teste no Redmi (nada disso foi visto em aparelho):
 ### Vigésima segunda rodada (25/11, `refactor/eterno-viewmodel`, 0.9.28.3 / 126)
 
 - [ ] `EternoAppViewModel.kt` (`EternoAppState` + `EternoAppViewModel : AndroidViewModel`): extrai os estados de navegação, projeto ativo, reprodução, exportação e `BeatSyncSession` de `EternoApp()` (`MainActivity.kt`) para um `ViewModel` com ciclo de vida preservado em mudanças de configuração e limpeza em `onCleared()`. Testes em `EternoAppViewModelTest.kt`.
+
+### Vigésima terceira rodada (26/11, `fix/viz-auto-preview`, 0.9.28.4 / 127)
+
+- [ ] `VisualizerEditor.kt` (`applyImportedVizSettings`): ativa automaticamente `nativeVizPreviewEnabled = true` ao importar um arquivo `.viz` (mantendo `nativeVizPreviewComposition = 0`), para que a cena `.viz` apareça de imediato sem precisar habilitar manualmente em Composições. Testes em `AveeVizImportAutoPreviewTest.kt`.

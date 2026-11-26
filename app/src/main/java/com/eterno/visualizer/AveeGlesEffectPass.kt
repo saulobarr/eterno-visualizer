@@ -46,6 +46,7 @@ internal class AveeGlesEffectPass {
             "FOV"->6
             "ColorCorrection"->7
             "LiquifyEffect"->8
+            "PixelEffect"->9
             else->return false
         }
         val src=node.propertyValue("TargetImage")
@@ -86,16 +87,19 @@ internal class AveeGlesEffectPass {
         }
         val strength=when(kind) {
             2->amount("blurRadius",1f)
-            3->amount("splitAmount",.015f)
+            3->amount("splitAmount",.015f)*amount("splitMultiplier",1f)
             4->amount("blurAmountMultiplier",.025f)
             5->amount("amount",.05f)
             6->amount("perspective",.2f)
             7->amount("saturation",1f)
             8->amount("intensity",.2f)
+            9->amount("pixelSize",amount("amount",12f))
             else->1f
         }
         val mirrorFlip=if(node.propertyValue("flipMirror")=="1")1f else 0f
-        val vertical=if(node.propertyValue("mirrorMode")?.contains("Vertical",true)==true)1f else 0f
+        val mirrorMode=node.propertyValue("mirrorMode").orEmpty()
+        val horizontal=if(mirrorMode.isEmpty() || mirrorMode.contains("Horizontal",true))1f else 0f
+        val vertical=if(mirrorMode.contains("Vertical",true))1f else 0f
         val sourceAlpha=node.propertyValue("color")?.toLongOrNull()
             ?.let { (((it.toInt() ushr 24) and 255)/255f) } ?:1f
         AveeVizBlendModes.apply(
@@ -136,6 +140,7 @@ internal class AveeGlesEffectPass {
         uf("uTime",timeSeconds)
         uf("uKick",kick.coerceIn(0f,1f))
         uf("uMirrorFlip",mirrorFlip)
+        uf("uMirrorHorizontal",horizontal)
         uf("uMirrorVertical",vertical)
         GLES30.glUniform2f(GLES30.glGetUniformLocation(program,"uPixel"),
             1f/width.coerceAtLeast(1),1f/height.coerceAtLeast(1))
@@ -244,7 +249,7 @@ uniform sampler2D uHistory;
 uniform sampler2D uGaussian;
 uniform float uHasGaussian;
 uniform vec2 uPixel;
-uniform float uStrength,uOpacity,uTime,uKick,uMirrorFlip,uMirrorVertical;
+uniform float uStrength,uOpacity,uTime,uKick,uMirrorFlip,uMirrorHorizontal,uMirrorVertical;
 uniform float uHistoryMix;
 uniform float uBlurMultiplier,uBlurShowUnder,uBlurShowOver;
 uniform vec3 uBlurSizes;
@@ -272,8 +277,8 @@ vec2 uv=vUv;
 vec4 c=source(uv);
 if(uMode==1){
   vec2 q=uv;
+  if(uMirrorHorizontal>.5)q.x=uMirrorFlip>.5?1.-abs(2.*uv.x-1.):abs(2.*uv.x-1.);
   if(uMirrorVertical>.5)q.y=uMirrorFlip>.5?1.-abs(2.*uv.y-1.):abs(2.*uv.y-1.);
-  else q.x=uMirrorFlip>.5?1.-abs(2.*uv.x-1.):abs(2.*uv.x-1.);
   c=source(q);
 }
 else if(uMode==2){
@@ -295,7 +300,8 @@ else if(uMode==2){
     c+=source(uv);
 }
 else if(uMode==3){
-  vec2 split=vec2(uStrength*(1.+uKick),.003)*.55;
+  float base=uStrength*(1.+uKick)*.55;
+  vec2 split=vec2(base,base*.25);
   vec4 left=source(uv+split),right=source(uv-split);
   c.r=left.r;
   c.b=right.b;
@@ -316,8 +322,9 @@ else if(uMode==5){
   vec2 dy=vec2(0.,max(1.,uStrength*30.)*uPixel.y);
   vec3 gx=source(uv+dx).rgb-source(uv-dx).rgb;
   vec3 gy=source(uv+dy).rgb-source(uv-dy).rgb;
-  float a=source(uv).a;
-  c=vec4(clamp(length(gx)+length(gy),0.,1.)*vec3(a),a);
+  float edge=clamp(length(gx)+length(gy),0.,1.);
+  float a=max(source(uv).a,edge);
+  c=vec4(vec3(edge),a);
 }
 else if(uMode==6){
   vec2 q=(uv-.5)/(1.+uStrength*.1*(.5+uKick))+.5;
@@ -332,6 +339,11 @@ else if(uMode==8){
   float theta=uStrength*.14*exp(-dot(p,p)*12.)*sin(uTime*.6);
   float a=cos(theta),b=sin(theta);
   c=source(mat2(a,-b,b,a)*p+.5);
+}
+else if(uMode==9){
+  vec2 cell=max(vec2(1.),abs(uStrength)*max(vec2(1.),uPixel*1200.))*uPixel;
+  vec2 q=(floor(uv/cell)+.5)*cell;
+  c=source(q);
 }
 c*=uOpacity;
 // Preserve premultiplied RGBA invariant across post-processing passes.

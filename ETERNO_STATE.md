@@ -416,3 +416,7 @@ Pendências de teste no Redmi (nada disso foi visto em aparelho):
 ### Vigésima terceira rodada (26/11, `fix/viz-auto-preview`, 0.9.28.4 / 127)
 
 - [ ] `VisualizerEditor.kt` (`applyImportedVizSettings`): ativa automaticamente `nativeVizPreviewEnabled = true` ao importar um arquivo `.viz` (mantendo `nativeVizPreviewComposition = 0`), para que a cena `.viz` apareça de imediato sem precisar habilitar manualmente em Composições. Testes em `AveeVizImportAutoPreviewTest.kt`.
+
+### Vigésima quarta rodada (26/11, `feat/viz-effects-fidelity`, 0.9.28.5 / 128)
+
+- [ ] `AveeGlesEffectPass.kt` + `AveeGlesCompositionRunner.kt`: adiciona suporte a `PixelEffect` (`uMode == 9`), `MirrorEffect` 4 quadrantes (`HorizontalAndVertical`), `EdgeEffect` com alfa de borda visível e `RgbSplitEffect` sem deslocamento vertical espúrio quando `splitAmount == 0`. Testes em `AveeVizEffectsFidelityTest.kt`.

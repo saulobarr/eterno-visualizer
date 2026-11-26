@@ -247,8 +247,8 @@ internal fun EternoPersonalizationPanel(
                 }
                 }
                 PersonalizationGroup("03", "Fundo REBORN", "VHS e espelho, só no fundo", true) {
-                    if (settings.scene != StudioScene.FELINE_REBORN) {
-                        Text("Ative o template Feline Reborn para usar estes efeitos.", color = PanelSecondary, fontSize = 12.sp)
+                    if (settings.scene != StudioScene.FELINE_REBORN && settings.scene != StudioScene.CYBER_REACTOR) {
+                        Text("Ative Feline Reborn ou Cyber Reactor para usar estes efeitos.", color = PanelSecondary, fontSize = 12.sp)
                     } else {
                         CompactLevel("VHS no fundo", settings.rebornScan, 0f..1f) {
                             onSettingsChange(settings.copy(rebornScan = it))
@@ -318,9 +318,38 @@ internal fun EternoPersonalizationPanel(
             }
             // EFEITOS: camera, atmosphere and post-processing.
             PanelTab.EFFECTS -> {
+                if (isFeline) {
+                    PersonalizationGroup("00", "Cinema · Phonk / EDM",
+                        "Flare anamórfico, filme ACES, micro-shake de sub-grave e cinemascope", true) {
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            CinemaMode.values().forEach { mode ->
+                                com.eterno.visualizer.ui.components.EternoChip(
+                                    label = mode.label,
+                                    selected = settings.cinemaMode == mode,
+                                    onClick = {
+                                        haptics.tick()
+                                        val autoFlare = if (mode != CinemaMode.OFF && settings.cinemaFlare <= 0.01f)
+                                            0.80f else settings.cinemaFlare
+                                        onSettingsChange(settings.copy(cinemaMode = mode, cinemaFlare = autoFlare))
+                                    }
+                                )
+                            }
+                        }
+                        Text(settings.cinemaMode.subtitle, color = PanelSecondary, fontSize = 11.sp)
+                        if (settings.cinemaMode != CinemaMode.OFF) {
+                            CompactLevel("Flare anamórfico", settings.cinemaFlare, 0f..1.5f, default = 0.85f) {
+                                onSettingsChange(settings.copy(cinemaFlare = it))
+                            }
+                            CompactToggle("Barras Cinemascope (2.35:1)", settings.cinemaBars) {
+                                onSettingsChange(settings.copy(cinemaBars = it))
+                            }
+                        }
+                    }
+                }
                 PersonalizationGroup("02", "Efeitos REBORN", "Glitch, distorção e brasas", true) {
-                    if (settings.scene != StudioScene.FELINE_REBORN) {
-                        Text("Ative o template Feline Reborn para usar estes efeitos.", color = PanelSecondary, fontSize = 12.sp)
+                    if (settings.scene != StudioScene.FELINE_REBORN && settings.scene != StudioScene.CYBER_REACTOR) {
+                        Text("Ative Feline Reborn ou Cyber Reactor para usar estes efeitos.", color = PanelSecondary, fontSize = 12.sp)
                     } else {
                         CompactLevel("Glitch", settings.rebornGlitch, 0f..1f) {
                             onSettingsChange(settings.copy(rebornGlitch = it))
@@ -510,8 +539,8 @@ internal fun EternoPersonalizationPanel(
             // CONTEÚDO: what appears inside the composition.
             PanelTab.CONTENT -> {
                 PersonalizationGroup("03", "Logo REBORN", "Luz que varre só a logo e o nome", true) {
-                    if (settings.scene != StudioScene.FELINE_REBORN) {
-                        Text("Ative o template Feline Reborn para usar estes efeitos.", color = PanelSecondary, fontSize = 12.sp)
+                    if (settings.scene != StudioScene.FELINE_REBORN && settings.scene != StudioScene.CYBER_REACTOR) {
+                        Text("Ative Feline Reborn ou Cyber Reactor para usar estes efeitos.", color = PanelSecondary, fontSize = 12.sp)
                     } else {
                         CompactLevel("Luz varrendo na logo e no nome", settings.rebornSweep, 0f..1f) {
                             onSettingsChange(settings.copy(rebornSweep = it))

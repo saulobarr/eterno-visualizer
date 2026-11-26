@@ -445,6 +445,13 @@ uniform float uAmount;       // radial blur towards the centre
 uniform vec2 uSplit;         // 527: RGB split from the musical event
 uniform vec2 uVel;           // 521: camera velocity since the last video frame
 uniform float uImpactFrame;  // 528: 1 on an impact frame
+// Cinema Engine (0.9.30.0): all zero when CinemaMode.OFF (pixel-identical legacy path).
+uniform float uCinemaFlare;
+uniform vec3 uCinemaFlareColor;
+uniform float uCinemaCa;
+uniform float uCinemaFilmic;
+uniform float uCinemaLetterbox;
+uniform float uCinemaDrop;
 """ + COMMON + """
 // 528: inverted, hard-contrast frame (After Effects "impact frame").
 vec3 impactLook(vec3 c) {
@@ -453,6 +460,30 @@ vec3 impactLook(vec3 c) {
     float l = dot(inv, vec3(0.299, 0.587, 0.114));
     vec3 look = clamp((mix(vec3(l), inv, 0.35) - 0.5) * 1.8 + 0.5, 0.0, 1.0);
     return mix(c, look, uImpactFrame);  // 540: the stack amount sets the strength
+}
+vec3 filmicToneMap(vec3 x) {
+    vec3 a = max(x, vec3(0.0));
+    return clamp((a * (2.51 * a + 0.03)) / (a * (2.43 * a + 0.59) + 0.14), 0.0, 1.0);
+}
+vec3 cinemaGrade(vec3 c, vec2 uv) {
+    vec3 col = c;
+    if (uCinemaFlare > 0.001) {
+        vec2 df = uv - vec2(0.5);
+        float streakY = exp(-df.y * df.y * 420.0);
+        float streakX = exp(-abs(df.x) * (2.8 - 0.9 * uCinemaDrop));
+        float core = exp(-dot(df, df) * 48.0);
+        vec3 flareCol = mix(uCinemaFlareColor, vec3(1.0), 0.35 * core);
+        col += flareCol * (streakY * streakX * 0.72 + core * 0.22) * uCinemaFlare;
+    }
+    if (uCinemaFilmic > 0.001) {
+        col = mix(col, filmicToneMap(col * 1.12), uCinemaFilmic);
+    }
+    if (uCinemaLetterbox > 0.001) {
+        float edge = min(uv.y, 1.0 - uv.y);
+        float mask = smoothstep(uCinemaLetterbox - 0.002, uCinemaLetterbox + 0.002, edge);
+        col *= mask;
+    }
+    return col;
 }
 void main() {
     vec2 c = vec2(0.5);
@@ -463,12 +494,13 @@ void main() {
     d0 = mat2(cr, -sr, sr, cr) * d0;
     d0.x /= ar;
     vec2 uv = d0 / uZoom + c + uShake;
+    vec2 split = uSplit + (vUv - c) * (uCinemaCa * 0.018);
     float vlen = length(uVel);
     // Still camera: one sample instead of ten.
     if (uAmount < 0.003 && vlen < 0.003) {
-        vec3 one = vec3(texture(uScene, uv + uSplit).r, texture(uScene, uv).g,
-                        texture(uScene, uv - uSplit).b);
-        frag = vec4(impactLook(one), 1.0);
+        vec3 one = vec3(texture(uScene, uv + split).r, texture(uScene, uv).g,
+                        texture(uScene, uv - split).b);
+        frag = vec4(cinemaGrade(impactLook(one), vUv), 1.0);
         return;
     }
     // Velocity-only blur (no zoom hit) needs fewer taps: 4 instead of 10.
@@ -481,12 +513,12 @@ void main() {
         float k = float(i) / last;
         vec2 q = c + (uv - c) * (1.0 - uAmount * k) - uVel * (k - 0.5);
         float w = 1.0 - 0.6 * k;
-        acc.r += texture(uScene, q + uSplit).r * w;
+        acc.r += texture(uScene, q + split).r * w;
         acc.g += texture(uScene, q).g * w;
-        acc.b += texture(uScene, q - uSplit).b * w;
+        acc.b += texture(uScene, q - split).b * w;
         wsum += w;
     }
-    frag = vec4(impactLook(acc / wsum), 1.0);
+    frag = vec4(cinemaGrade(impactLook(acc / wsum), vUv), 1.0);
 }
 """
 

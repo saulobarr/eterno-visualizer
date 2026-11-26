@@ -197,6 +197,9 @@ internal object VisualizerProjectStore {
             put("rebornHueDrift", s.rebornHueDrift.toDouble())
             put("rebornSequence", s.rebornSequence)
             put("rebornSequenceSeconds", s.rebornSequenceSeconds.toDouble())
+            put("cinemaMode", s.cinemaMode.name)
+            put("cinemaFlare", s.cinemaFlare.toDouble())
+            put("cinemaBars", s.cinemaBars)
             put("autoPresetOnImport", s.autoPresetOnImport)
             put("referenceScenePath", s.referenceScenePath)
             put("referenceSceneEditsPath", s.referenceSceneEditsPath)
@@ -382,6 +385,10 @@ internal object VisualizerProjectStore {
                 rebornSequence = json.optBoolean("rebornSequence", d.rebornSequence),
                 rebornSequenceSeconds = number("rebornSequenceSeconds", d.rebornSequenceSeconds)
                     .coerceIn(RebornSequence.MIN_SECONDS, RebornSequence.MAX_SECONDS),
+                cinemaMode = enumOr(json.optString("cinemaMode", d.cinemaMode.name),
+                    CinemaMode.values(), d.cinemaMode),
+                cinemaFlare = number("cinemaFlare", d.cinemaFlare).coerceIn(0f, 1.5f),
+                cinemaBars = json.optBoolean("cinemaBars", d.cinemaBars),
                 autoPresetOnImport = json.optBoolean("autoPresetOnImport", d.autoPresetOnImport),
                 referenceScenePath = json.optString("referenceScenePath", "").take(1024)
                     .takeIf { it.isEmpty() ||

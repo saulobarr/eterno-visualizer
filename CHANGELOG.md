@@ -2,6 +2,18 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [0.9.30.0 · Reborn Cinema Engine · Estúdio Noturno Cinema] — 2026-11-26
+
+- **Cinema Engine (`CinemaEngine.kt` + `FelineAveeShader.POST`)**: motor óptico e de câmera determinístico por tempo de mídia (`Prévia = MP4`, zero alocações por quadro, sem FBO extra) compartilhado por Feline, Feline Reborn, Phonk Pulse e Cyber Reactor:
+  - **Modos Cinema (`CinemaMode`):** `Desligado` (caminho legado intacto), `Âmbar Noturno` (`#F8910E`), `Phonk Overdrive` e `EDM Anamórfico`.
+  - **Flare anamórfico horizontal** reativo ao kick e estendido no drop (`uCinemaFlare`, `uCinemaFlareColor`, `uCinemaDrop`).
+  - **Tone-mapping fílmico ACES** (`filmicToneMap`, `uCinemaFilmic`) controlando picos de brilho e evitando estouro branco sobre o logo.
+  - **Aberração cromática radial de lente** (`uCinemaCa`) nas bordas mantendo o centro/logo nítido + **micro-shake de sub-grave amortecido** e **respiração de câmera no drop**.
+  - **Barras Cinemascope (2.35:1)** (`uCinemaLetterbox`) que respiram sutilmente no drop; escala automática de custo em `RenderQuality.ECO`.
+- **Novo preset flagship `Estúdio Noturno · Cinema` (`StudioPreset.REBORN_CINEMA`)**: une `FELINE_REBORN`, orelhas orgânicas, grade espacial, reflexo molhado, paleta `#FFF2DE` / `#F8910E` / `#160C05` + crista ciano `#58E5ED`, faíscas no disco, timer Cinema e modo `NOCTURNE_AMBER`.
+- **UI Estúdio Noturno (`EternoPersonalizationPanel.kt`)**: grupo "Cinema · Phonk / EDM" na aba Efeitos usando estritamente tokens do Design System; controles Reborn liberados também para `CYBER_REACTOR`.
+- **Versão 0.9.30.0 (130).** Verificado: testes unitários completos (`CinemaEngineTest`, `DesignSystemContractTest`, `AacPrimingTest`, `CyberReactorTest`, etc.), `:app:assembleDebug` e shaders no CI. **A validar no Redmi.**
+
 ## [0.9.28.0 · os três blocos de 22/11 num app só] — 2026-11-22
 
 - Reúne o que ficou em branches separadas, na ordem em que foi escrito: layout do editor por projeto (0.9.26.0), macro "Intensidade dos impactos" no Simples e painéis com `imePadding()` (0.9.27.0) e, do lado do Reborn, o passe FX em meia resolução no Econômico mais a sexta linha "FX (Reborn)" no medidor de custo (0.9.27.0).

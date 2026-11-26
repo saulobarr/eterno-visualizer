@@ -105,6 +105,10 @@ data class VisualizerSettings(
     // Rodada C: automatic shot list for long takes (cuts in media time).
     val rebornSequence: Boolean = false,
     val rebornSequenceSeconds: Float = 8f,
+    // Cinema Engine (0.9.30.0): filmic ACES roll-off, anamorphic flare, sub-bass shake & cinemascope bars.
+    val cinemaMode: CinemaMode = CinemaMode.OFF,
+    val cinemaFlare: Float = 0f,
+    val cinemaBars: Boolean = false,
     // Rodada C: when a track is imported into a project, its analysis chooses
     // the template. Off by default: nothing changes until the creator asks.
     val autoPresetOnImport: Boolean = false,
@@ -237,6 +241,7 @@ enum class StudioPreset(val label: String, val subtitle: String) {
     PHONK_PULSE("Phonk Pulse", "Espectro líquido, halo de luz e impacto de edit no beat"),
     FELINE("Feline · Avee Style", "Orelhas reativas, chuva, fumaça e dois logos alternando"),
     FELINE_REBORN("Feline Reborn", "Espectro radial espelhado, orelhas, raios, ondas de choque e granulado"),
+    REBORN_CINEMA("Estúdio Noturno · Cinema", "Reborn âmbar #F8910E, flare anamórfico, filme ACES e impacto no drop"),
     CYBER_REACTOR("Cyber Reactor", "Anel duplo em contra-rotação, núcleo 3D e raios volumétricos"),
     NIGHTDRIVE("Nightdrive", "Neon limpo e espacial"),
     IMPACT("Impact", "Graves fortes e movimento"),
@@ -260,14 +265,14 @@ enum class StudioPreset(val label: String, val subtitle: String) {
         val fresh = apply()
         val clean = CompositionProject()
         val keepsIdentity = this == FELINE || this == PHONK_PULSE || this == FELINE_REBORN ||
-            this == CYBER_REACTOR
+            this == REBORN_CINEMA || this == CYBER_REACTOR
         fun noTitle(project: CompositionProject) = project.withLayer(
             project.layer(LayerId.TITLE).copy(visible = false))
         fun subduedSpectrum(project: CompositionProject, opacity: Float) = project.withLayer(
             project.layer(LayerId.SPECTRUM).copy(opacity = opacity,
                 audioRoute = AudioRoute.KICK, reactivity = .55f))
         val composition = when (this) {
-            FELINE, PHONK_PULSE, FELINE_REBORN, CYBER_REACTOR -> clean // The shaders own spectrum, rain, fog and identity.
+            FELINE, PHONK_PULSE, FELINE_REBORN, REBORN_CINEMA, CYBER_REACTOR -> clean // The shaders own spectrum, rain, fog and identity.
             NIGHTDRIVE, IMPACT, SILK -> clean // preserve the familiar original looks
             MINIMAL -> noTitle(clean).withLayer(clean.layer(LayerId.PARTICLES).copy(visible = false))
             CHROME_PULSE -> noTitle(clean).withLayer(clean.layer(LayerId.PARTICLES).copy(opacity = .45f))
@@ -339,6 +344,27 @@ enum class StudioPreset(val label: String, val subtitle: String) {
             felineEarStyle = FelineEarStyle.CLASSIC,
             showPerformanceHud = false, centerText = "SAULO SONGS",
             centerTextEnabled = true, logoPeriodSeconds = 4f, showTimecode = true
+        )
+        REBORN_CINEMA -> FELINE_REBORN.apply().copy(
+            scene = StudioScene.FELINE_REBORN,
+            colorMode = StudioColorMode.GRADIENT,
+            customColorTop = "#FFF2DE", customColorMiddle = "#F8910E",
+            customColorBottom = "#160C05",
+            felineEarStyle = FelineEarStyle.ORGANIC,
+            rebornBackground = RebornBackground.GRID,
+            rebornFloorReflection = true,
+            rebornDolly = .28f,
+            rebornAccent = RebornAccent.CYAN,
+            rebornAccentMix = .45f,
+            rebornSweep = .45f,
+            sparkEmitter = SparkEmitter.DISC,
+            sparkDensity = .65f,
+            cinemaMode = CinemaMode.NOCTURNE_AMBER,
+            cinemaFlare = .85f,
+            cinemaBars = true,
+            timerFx = TimerFx.CINEMA,
+            timerProgress = true,
+            centerText = "ETERNO STUDIO"
         )
         CYBER_REACTOR -> FELINE.apply().copy(
             scene = StudioScene.CYBER_REACTOR,

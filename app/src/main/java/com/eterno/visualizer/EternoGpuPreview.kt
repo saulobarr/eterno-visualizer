@@ -198,6 +198,8 @@ internal class EternoGpuRenderer(
     private var rebornMaskProgram = 0
     private var rebornComposeProgram = 0
     private var rebornAtmosProgram = 0
+    private var cyberMaskProgram = 0
+    private var cyberComposeProgram = 0
     private var rebornFxProgram = 0
     private var felinePostProgram = 0
     private var sparkProgram = 0
@@ -316,6 +318,8 @@ internal class EternoGpuRenderer(
         rebornMaskProgram = 0
         rebornComposeProgram = 0
         rebornAtmosProgram = 0
+        cyberMaskProgram = 0
+        cyberComposeProgram = 0
         rebornFxProgram = 0
         felineLowTexture = 0
         // GL objects died with the old context; just forget them.
@@ -400,7 +404,7 @@ internal class EternoGpuRenderer(
             cachedLogoTitle = s.centerText
         }
         val feline = s.scene == StudioScene.FELINE || s.scene == StudioScene.PHONK_PULSE ||
-            s.scene == StudioScene.FELINE_REBORN
+            s.scene == StudioScene.FELINE_REBORN || s.scene == StudioScene.CYBER_REACTOR
         if (s.scene == StudioScene.CRIMSON || s.scene == StudioScene.REFERENCE ||
             feline || s.templateId.isNotBlank()) {
             if (crimsonTitleTexture == 0 || s.centerText != cachedCrimsonTitle) {
@@ -703,7 +707,7 @@ internal class EternoGpuRenderer(
             return
         }
         if (s.scene == StudioScene.FELINE || s.scene == StudioScene.PHONK_PULSE ||
-            s.scene == StudioScene.FELINE_REBORN) {
+            s.scene == StudioScene.FELINE_REBORN || s.scene == StudioScene.CYBER_REACTOR) {
             drawFeline(s)
             return
         }
@@ -861,6 +865,12 @@ internal class EternoGpuRenderer(
                 rebornFxProgram = runCatching { link(FULLSCREEN_VS, FelineRebornShader.FX) }
                     .onFailure { Log.e("EternoFeline", "FX do Reborn indisponível", it) }
                     .getOrDefault(0)
+                cyberMaskProgram = runCatching { link(FULLSCREEN_VS, CyberReactorShader.MASK) }
+                    .onFailure { Log.e("EternoCyber", "Máscara do Cyber Reactor indisponível", it) }
+                    .getOrDefault(0)
+                cyberComposeProgram = runCatching { link(FULLSCREEN_VS, CyberReactorShader.COMPOSE) }
+                    .onFailure { Log.e("EternoCyber", "Compose do Cyber Reactor indisponível", it) }
+                    .getOrDefault(0)
                 felinePostProgram = link(FULLSCREEN_VS, FelineAveeShader.POST)
                 // Optional: without it there are simply no sparks.
                 sparkProgram = runCatching { link(Particles2Shader.VS, Particles2Shader.FS) }
@@ -902,7 +912,8 @@ internal class EternoGpuRenderer(
         val glowB = felineGlowB
         val compose = felineCompose
         // Rodada D: the FX layer only allocates its full-res target when used.
-        val fxOn = s.scene == StudioScene.FELINE_REBORN && rebornFxProgram != 0 &&
+        val isRebornLike = s.scene == StudioScene.FELINE_REBORN || s.scene == StudioScene.CYBER_REACTOR
+        val fxOn = isRebornLike && rebornFxProgram != 0 &&
             // Mirror, VHS and sweep now live in COMPOSE, each on its own layer (0.9.22.0).
             (s.rebornDistortion > 0f || s.rebornGlitch > 0f || s.rebornEmbers > 0f)
         // ECO: half-size FX target (the post pass upscales it). 4× fewer pixels on the
@@ -974,13 +985,15 @@ internal class EternoGpuRenderer(
             .coerceIn(0f, 1f)
         val impact = controls.kickRippleLevel * s.beatSyncImpact
         // Rodada B: slow dolly on media time, so preview and MP4 match exactly.
-        val dolly = if (s.scene == StudioScene.FELINE_REBORN && s.rebornDolly > 0f)
+        val dolly = if ((s.scene == StudioScene.FELINE_REBORN || s.scene == StudioScene.CYBER_REACTOR) &&
+            s.rebornDolly > 0f)
             1f + s.rebornDolly * 0.07f * sin(now / 1_000_000f * 0.45f) else 1f
         val scale = (s.radius / .39f * spectrum.scale * dolly).coerceIn(.3f, 2.5f)
         // Rodada C: the shot list rewrites shape/background/accent at each cut,
         // as a pure function of media time (same frame in preview and MP4).
         val baseLook = RebornLook(s.rebornShape, s.rebornBackground, s.rebornAccent)
-        val look = if (s.scene == StudioScene.FELINE_REBORN && s.rebornSequence)
+        val look = if ((s.scene == StudioScene.FELINE_REBORN || s.scene == StudioScene.CYBER_REACTOR) &&
+            s.rebornSequence)
             RebornSequence.lookAt(now / 1_000_000f, s.rebornSequenceSeconds, baseLook)
         else baseLook
         val kickAge = if (engine.kickAgeMs >= 0f) engine.kickAgeMs * .001f else -1f
@@ -1001,6 +1014,7 @@ internal class EternoGpuRenderer(
             StudioScene.PHONK_PULSE -> phonkMaskProgram
             // Fallback keeps the scene usable if only the new shader failed to link.
             StudioScene.FELINE_REBORN -> if (rebornMaskProgram > 0) rebornMaskProgram else felineMaskProgram
+            StudioScene.CYBER_REACTOR -> if (cyberMaskProgram > 0) cyberMaskProgram else felineMaskProgram
             else -> felineMaskProgram
         }
         GLES30.glUseProgram(p)
@@ -1057,7 +1071,7 @@ internal class EternoGpuRenderer(
         // visually the same and removes most of COMPOSE's per-pixel noise work.
         val atmos = felineAtmos
         // Reborn with Grid/Stars uses its own background pass (Rodada B).
-        val rebornAtmos = s.scene == StudioScene.FELINE_REBORN &&
+        val rebornAtmos = (s.scene == StudioScene.FELINE_REBORN || s.scene == StudioScene.CYBER_REACTOR) &&
             look.background != RebornBackground.ATMOS && rebornAtmosProgram != 0
         val atmosProgram = if (rebornAtmos) rebornAtmosProgram else felineAtmosProgram
         val atmosOn = atmos != null && atmosProgram != 0
@@ -1096,8 +1110,11 @@ internal class EternoGpuRenderer(
         texture(2, if (atmosOn) atmos!!.texture else auraSpectrumTexture)
         texture(8, if (wideOn) wideB!!.texture else glowB.texture)
         val palette = s.artPalette()
-        p = if (s.scene == StudioScene.FELINE_REBORN && rebornComposeProgram > 0)
-            rebornComposeProgram else felineComposeProgram
+        p = when {
+            s.scene == StudioScene.CYBER_REACTOR && cyberComposeProgram > 0 -> cyberComposeProgram
+            s.scene == StudioScene.FELINE_REBORN && rebornComposeProgram > 0 -> rebornComposeProgram
+            else -> felineComposeProgram
+        }
         GLES30.glUseProgram(p)
         uniform1i(p, "uMask", 0)
         uniform1i(p, "uGlow", 1)
@@ -1107,7 +1124,7 @@ internal class EternoGpuRenderer(
         uniform1i(p, "uAtmos", 2)
         uniform1i(p, "uGlowWide", 8)
         uniform1f(p, "uHasAtmos", if (atmosOn) 1f else 0f)
-        if (p == rebornComposeProgram) {
+        if (p == rebornComposeProgram || p == cyberComposeProgram) {
             // 0.9.22.0: background-only kaleidoscope and VHS, sweep on the logos only.
             uniform1f(p, "uMirror", s.rebornMirror)
             uniform1f(p, "uScan", s.rebornScan)
@@ -1153,7 +1170,7 @@ internal class EternoGpuRenderer(
         // Rodada C: the palette stays the approved one unless the user asks for
         // the accent stop or the hue drift (both Reborn-only).
         val accent = look.accent.color
-        val reborn = s.scene == StudioScene.FELINE_REBORN
+        val reborn = s.scene == StudioScene.FELINE_REBORN || s.scene == StudioScene.CYBER_REACTOR
         uniform1f(p, "uAccent", if (reborn) s.rebornAccentMix else 0f)
         uniform1f(p, "uHue", if (reborn) s.rebornHueDrift else 0f)
         uniform3f(p, "uAccentColor", accent.red, accent.green, accent.blue)
@@ -1750,6 +1767,7 @@ internal class EternoGpuRenderer(
         // Feline draws both logos and their slash transition inside its shader;
         // Feline Reborn does the same, so it must not stack a title pass on top.
         if (s.scene == StudioScene.FELINE || s.scene == StudioScene.FELINE_REBORN ||
+            s.scene == StudioScene.CYBER_REACTOR ||
             s.scene == StudioScene.PHONK_PULSE) return
         // Text identity off: the logo image (if any) is drawn by its own path.
         if (!s.centerNameTextEnabled) return

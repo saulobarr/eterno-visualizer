@@ -420,3 +420,7 @@ Pendências de teste no Redmi (nada disso foi visto em aparelho):
 ### Vigésima quarta rodada (26/11, `feat/viz-effects-fidelity`, 0.9.28.5 / 128)
 
 - [ ] `AveeGlesEffectPass.kt` + `AveeGlesCompositionRunner.kt`: adiciona suporte a `PixelEffect` (`uMode == 9`), `MirrorEffect` 4 quadrantes (`HorizontalAndVertical`), `EdgeEffect` com alfa de borda visível e `RgbSplitEffect` sem deslocamento vertical espúrio quando `splitAmount == 0`. Testes em `AveeVizEffectsFidelityTest.kt`.
+
+### Vigésima quinta rodada (26/11, `feat/cyber-reactor-spectrum`, 0.9.29.0 / 129)
+
+- [ ] `CyberReactorShader.kt` + `StudioScene.CYBER_REACTOR` + `StudioPreset.CYBER_REACTOR`: novo spectrum nativo 60 FPS determinístico pelo tempo de mídia (`Prévia = MP4`), com anel duplo em contra-rotação, arcos orbitais, núcleo 3D wireframe/Fresnel, raios volumétricos no kick, colapso no drop, fundo `GRID` e reflexo molhado no chão. Testes em `CyberReactorTest.kt`.

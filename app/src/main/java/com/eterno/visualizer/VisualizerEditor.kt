@@ -479,7 +479,7 @@ internal fun VisualizerEditor(
                         StudioScene.values().filter {
                             it == StudioScene.CLASSIC || it == StudioScene.AURA ||
                                 it == StudioScene.FELINE || it == StudioScene.PHONK_PULSE ||
-                                it == StudioScene.FELINE_REBORN ||
+                                it == StudioScene.FELINE_REBORN || it == StudioScene.CYBER_REACTOR ||
                                 it == StudioScene.REFERENCE || it == settings.scene
                         }.chunked(2).forEach { pair ->
                             Row(Modifier.fillMaxWidth().padding(bottom = 8.dp),
@@ -499,6 +499,7 @@ internal fun VisualizerEditor(
                                             StudioScene.REFERENCE -> "Avee · Reference"
                                             StudioScene.FELINE -> "Feline"
                                             StudioScene.FELINE_REBORN -> "Feline Reborn"
+                                            StudioScene.CYBER_REACTOR -> "Cyber Reactor"
                                             StudioScene.PHONK_PULSE -> "Phonk Pulse"
                                             StudioScene.LYRICS -> "Lyrics"
                                         },
@@ -514,6 +515,7 @@ internal fun VisualizerEditor(
                                             StudioScene.REFERENCE -> "Seis anéis e curvas do .viz"
                                             StudioScene.FELINE -> "Orelhas, chuva e fumaça"
                                             StudioScene.FELINE_REBORN -> "Espectro radial, raios e grão"
+                                            StudioScene.CYBER_REACTOR -> "Anel duplo, núcleo 3D e raios"
                                             StudioScene.PHONK_PULSE -> "Espectro líquido e impacto"
                                             StudioScene.LYRICS -> "Letra animada"
                                         },

@@ -403,4 +403,8 @@ Pendências de teste no Redmi (nada disso foi visto em aparelho):
 
 ### Vigésima rodada (25/11, `fix/aac-encoder-delay`, 0.9.28.1 / 124)
 
-- [ ] `ExportAudioTrack.kt` (`AacPriming.compensate` / `declaredDelayUs`): atualiza `primingUs` em `INFO_OUTPUT_FORMAT_CHANGED`, evita subtração dupla quando o codec/extrator já emite PTS negativo e aplica compensação de `encoder-delay` declarado também no caminho `copyAac` (`.m4a`/`.aac` com `startUs == 0`). Testes novos em `AacPrimingTest.kt` (aguardando CI e teste no Redmi com áudio `.mp3` e `.m4a`/`.aac`).
+- [x] `ExportAudioTrack.kt` (`AacPriming.compensate` / `declaredDelayUs`): atualiza `primingUs` em `INFO_OUTPUT_FORMAT_CHANGED`, evita subtração dupla quando o codec/extrator já emite PTS negativo e aplica compensação de `encoder-delay` declarado também no caminho `copyAac` (`.m4a`/`.aac` com `startUs == 0`). Testes novos em `AacPrimingTest.kt` (aprovado no Redmi pelo fundador em 25/11).
+
+### Vigésima segunda rodada (25/11, `refactor/eterno-viewmodel`, 0.9.28.3 / 126)
+
+- [ ] `EternoAppViewModel.kt` (`EternoAppState` + `EternoAppViewModel : AndroidViewModel`): extrai os estados de navegação, projeto ativo, reprodução, exportação e `BeatSyncSession` de `EternoApp()` (`MainActivity.kt`) para um `ViewModel` com ciclo de vida preservado em mudanças de configuração e limpeza em `onCleared()`. Testes em `EternoAppViewModelTest.kt`.

@@ -43,6 +43,7 @@ import com.eterno.visualizer.ui.theme.EternoColors
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.ViewModelProvider
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -72,48 +73,29 @@ class MainActivity : ComponentActivity() {
                     .build()
             )
         }
+        val appViewModel = ViewModelProvider(this)[EternoAppViewModel::class.java]
         setContent {
-            EternoTheme { EternoApp() }
+            EternoTheme { EternoApp(appViewModel) }
         }
     }
 }
 
 @OptIn(UnstableApi::class)
 @Composable
-fun EternoApp() {
+internal fun EternoApp(viewModel: EternoAppViewModel) {
     val context = LocalContext.current
     val exportScope = rememberCoroutineScope()
     val progressHandler = remember { Handler(Looper.getMainLooper()) }
     val player = remember { ExoPlayer.Builder(context).build() }
-    val audioLevels = remember { MutableStateFlow(List(64) { 0f }) }
-    val beatSyncSession = remember { BeatSyncSession(context.applicationContext) }
+    with(viewModel) {
     val beatSyncStatus by beatSyncSession.status.collectAsState()
-    DisposableEffect(beatSyncSession) {
-        onDispose { beatSyncSession.close() }
-    }
     // Não coletar o FFT como estado Compose: isso recompunha o player/Studio em cada captura.
     // O Visual Engine lê o StateFlow diretamente no seu frame loop.
 
-    var currentScreen by remember { mutableStateOf("home") }
-    // Phase 3 (550): main areas; the editor and player open full screen outside them.
-    var mainTab by remember { mutableStateOf(MainTab.HOME) }
-    var exportingProjectId by remember { mutableStateOf<String?>(null) }
-    var settings by remember { mutableStateOf(VisualizerProjectStore.load(context)) }
-    var workspaceProjects by remember { mutableStateOf(StudioProjectLibrary.list(context)) }
-    var activeProjectId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
         StudioProjectLibrary.migrateLegacyOnce(context)
         workspaceProjects = StudioProjectLibrary.list(context)
     }
-    var musicName by remember { mutableStateOf("Nenhuma música selecionada") }
-    // Rodada C: waiting for the analysis of a freshly imported track to choose
-    // the template. Cleared as soon as it is applied (or the analysis fails).
-    var pendingAutoPreset by remember { mutableStateOf<String?>(null) }
-    var audioSessionId by remember { mutableIntStateOf(0) }
-    var isPlaying by remember { mutableStateOf(false) }
-    var position by remember { mutableLongStateOf(0L) }
-    var duration by remember { mutableLongStateOf(0L) }
-    var selectedMusicUri by remember { mutableStateOf<Uri?>(null) }
     // .viz album-art images show the cover embedded in the chosen song.
     LaunchedEffect(selectedMusicUri) {
         val uri = selectedMusicUri
@@ -121,7 +103,6 @@ fun EternoApp() {
             AlbumArtStore.loadFrom(context.applicationContext, uri)
         }
     }
-    var exportStatus by remember { mutableStateOf(EternoExportStatus()) }
     val serviceExportStatus by EternoExportMonitor.status.collectAsState()
     LaunchedEffect(serviceExportStatus) {
         if(serviceExportStatus.running || serviceExportStatus.completed ||
@@ -152,9 +133,6 @@ fun EternoApp() {
             if (exportStatus.message.isNotBlank()) exportingProjectId = null
         }
     }
-    var exportJob by remember { mutableStateOf<Job?>(null) }
-    var pendingExport by remember { mutableStateOf<EternoExportOptions?>(null) }
-    var lastExportUri by remember { mutableStateOf<Uri?>(null) }
     var permissionGranted by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context,
             Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
@@ -170,7 +148,6 @@ fun EternoApp() {
     // RECORD_AUDIO is only for the live analyser on the player's audio session (AudioPlaybackCapture).
     // The visualizer and the export work from the file's PCM analysis without it, so ask on the first
     // playback instead of on app launch, and only once per process so a "no" is not repeated.
-    var askedForAudioCapture by remember { mutableStateOf(false) }
     LaunchedEffect(currentScreen, audioSessionId, permissionGranted) {
         val playingScreen = currentScreen == "player" || currentScreen == "editor"
         if (playingScreen && !permissionGranted && !askedForAudioCapture && audioSessionId > 0) {
@@ -715,6 +692,7 @@ fun EternoApp() {
                 }
             }
         }
+    }
     }
 }
 

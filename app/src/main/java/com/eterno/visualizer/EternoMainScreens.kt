@@ -148,6 +148,7 @@ internal object MainScreensLogic {
         StudioScene.PHONK_PULSE -> StudioPreset.PHONK_PULSE
         StudioScene.FELINE -> StudioPreset.FELINE
         StudioScene.FELINE_REBORN -> StudioPreset.FELINE_REBORN
+        StudioScene.CYBER_REACTOR -> StudioPreset.CYBER_REACTOR
         StudioScene.REFERENCE -> StudioPreset.AVEE_REFERENCE
         StudioScene.AURA -> StudioPreset.AURA
         StudioScene.PRISM_ORB -> StudioPreset.PRISM_ORB
@@ -160,8 +161,8 @@ internal object MainScreensLogic {
     }
 
     /** Templates shown first: few, visually distinct. */
-    val featured = listOf(StudioPreset.FELINE_REBORN, StudioPreset.PHONK_PULSE,
-        StudioPreset.FELINE, StudioPreset.AVEE_REFERENCE,
+    val featured = listOf(StudioPreset.CYBER_REACTOR, StudioPreset.FELINE_REBORN,
+        StudioPreset.PHONK_PULSE, StudioPreset.FELINE, StudioPreset.AVEE_REFERENCE,
         StudioPreset.AURA, StudioPreset.PRISM_ORB)
     /** Name shown on a project card: Lyrics projects are not a spectrum template. */
     fun sceneLabel(scene: StudioScene): String =
@@ -174,8 +175,8 @@ internal object MainScreensLogic {
         else -> "Boa noite"
     }
 
-    val gallery = listOf(StudioPreset.FELINE_REBORN, StudioPreset.PHONK_PULSE,
-        StudioPreset.FELINE, StudioPreset.AVEE_REFERENCE,
+    val gallery = listOf(StudioPreset.CYBER_REACTOR, StudioPreset.FELINE_REBORN,
+        StudioPreset.PHONK_PULSE, StudioPreset.FELINE, StudioPreset.AVEE_REFERENCE,
         StudioPreset.AURA, StudioPreset.PRISM_ORB, StudioPreset.NIGHTDRIVE, StudioPreset.MINIMAL)
 }
 

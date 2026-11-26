@@ -71,7 +71,7 @@ internal fun EternoPersonalizationPanel(
     val isCrimson = settings.scene == StudioScene.CRIMSON
     val isPremium = settings.templateId.isNotBlank()
     val isFeline = settings.scene == StudioScene.FELINE || settings.scene == StudioScene.PHONK_PULSE ||
-        settings.scene == StudioScene.FELINE_REBORN
+        settings.scene == StudioScene.FELINE_REBORN || settings.scene == StudioScene.CYBER_REACTOR
     val c = settings.crimson
     val haptics = com.eterno.visualizer.ui.theme.rememberEternoHaptics()
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

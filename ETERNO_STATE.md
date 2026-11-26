@@ -400,3 +400,7 @@ Pendências de teste no Redmi (nada disso foi visto em aparelho):
 - [ ] Macro no Simples movendo os quatro impactos juntos; valores iguais no modo Avançado.
 - [ ] Teclado abrindo sobre o painel e sobre "Início (s)"/"Fim (s)" sem esconder campos.
 - [ ] Medidor de custo: FX (Reborn) em Econômico contra Equilibrado/Máximo, com distorção + glitch + brasas ligados.
+
+### Vigésima rodada (25/11, `fix/aac-encoder-delay`, 0.9.28.1 / 124)
+
+- [ ] `ExportAudioTrack.kt` (`AacPriming.compensate` / `declaredDelayUs`): atualiza `primingUs` em `INFO_OUTPUT_FORMAT_CHANGED`, evita subtração dupla quando o codec/extrator já emite PTS negativo e aplica compensação de `encoder-delay` declarado também no caminho `copyAac` (`.m4a`/`.aac` com `startUs == 0`). Testes novos em `AacPrimingTest.kt` (aguardando CI e teste no Redmi com áudio `.mp3` e `.m4a`/`.aac`).

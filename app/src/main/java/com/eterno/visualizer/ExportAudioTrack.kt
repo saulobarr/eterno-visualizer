@@ -66,19 +66,33 @@ internal object ExportAudioTrackBuilder {
                                 endUs: Long,spool:ExportAudioSpool): ExportAudioTrack {
         val samples = ArrayList<ExportAudioSample>()
         val scratch = ByteBuffer.allocateDirect(512 * 1024)
+        val rate = if (format.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
+            format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+        } else 0
+        val primingUs = if (AacPriming.ENABLED) AacPriming.declaredDelayUs(format, rate) else 0L
+        val limitUs = if (endUs > Long.MAX_VALUE - primingUs) Long.MAX_VALUE else endUs + primingUs
+        var firstPtsUs: Long? = null
         while (true) {
             currentCoroutineContext().ensureActive()
-            val pts = extractor.sampleTime
-            if (pts < 0L || pts >= endUs) break
+            val rawPts = extractor.sampleTime
+            if (rawPts == -1L || rawPts >= limitUs) break
             scratch.clear()
             val size = extractor.readSampleData(scratch, 0)
             if (size <= 0) break
-            val bytes = ByteArray(size)
-            scratch.position(0)
-            scratch.get(bytes)
-            samples += spool.append(bytes, pts,
-                extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC)
-            if (samples.size > 150_000) error("Áudio muito longo para exportar")
+            val firstPts = firstPtsUs ?: rawPts.also { firstPtsUs = it }
+            val pts = if (AacPriming.ENABLED) {
+                AacPriming.compensate(rawPts, primingUs, firstPts)
+            } else {
+                rawPts
+            }
+            if (pts != null) {
+                val bytes = ByteArray(size)
+                scratch.position(0)
+                scratch.get(bytes)
+                samples += spool.append(bytes, pts,
+                    extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC)
+                if (samples.size > 150_000) error("Áudio muito longo para exportar")
+            }
             extractor.advance()
         }
         require(samples.isNotEmpty()) { "Nenhuma amostra de áudio para exportar" }
@@ -103,6 +117,7 @@ internal object ExportAudioTrackBuilder {
         var encoderEosQueued = false
         var lastSampleFrame = 0L
         var primingUs = 0L
+        var firstEncodedPtsUs: Long? = null
         var decoderOutputFormat = inputFormat
         try {
             decoder.configure(inputFormat, null, null, 0)
@@ -137,7 +152,12 @@ internal object ExportAudioTrackBuilder {
                 while (true) {
                     val index = enc.dequeueOutputBuffer(encodedInfo, waitUs)
                     when {
-                        index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> encoderFormat = enc.outputFormat
+                        index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                            encoderFormat = enc.outputFormat
+                            if (AacPriming.ENABLED) {
+                                primingUs = AacPriming.delayUs(encoderFormat, rate)
+                            }
+                        }
                         index == MediaCodec.INFO_TRY_AGAIN_LATER -> return
                         index >= 0 -> {
                             if (encodedInfo.size > 0 && encodedInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
@@ -146,7 +166,14 @@ internal object ExportAudioTrackBuilder {
                                 data.limit(encodedInfo.offset + encodedInfo.size)
                                 // The encoder's first output is priming silence: shift it
                                 // out so the first audible sample lands on video time 0.
-                                val pts = AacPriming.shift(encodedInfo.presentationTimeUs, primingUs)
+                                val firstPts = firstEncodedPtsUs ?: encodedInfo.presentationTimeUs.also {
+                                    firstEncodedPtsUs = it
+                                }
+                                val pts = if (AacPriming.ENABLED) {
+                                    AacPriming.compensate(encodedInfo.presentationTimeUs, primingUs, firstPts)
+                                } else {
+                                    encodedInfo.presentationTimeUs
+                                }
                                 if (pts != null) {
                                     val bytes = ByteArray(encodedInfo.size)
                                     data.get(bytes)
@@ -296,8 +323,24 @@ internal object AacPriming {
         return delayUsForSamples(samples.coerceIn(0, 8192), rate)
     }
 
+    /** Returns the priming delay only when explicitly declared in container/track metadata. */
+    fun declaredDelayUs(format: MediaFormat?, rate: Int): Long {
+        if (rate <= 0 || format == null) return 0L
+        val samples = runCatching {
+            if (format.containsKey("encoder-delay")) format.getInteger("encoder-delay") else 0
+        }.getOrDefault(0)
+        return delayUsForSamples(samples.coerceIn(0, 8192), rate)
+    }
+
     fun delayUsForSamples(samples: Int, rate: Int): Long =
         if (rate <= 0) 0L else samples * 1_000_000L / rate
+
+    /**
+     * Adjusts an AAC sample timestamp to remove priming silence without double-shifting
+     * codecs/extractors that already emit negative priming timestamps.
+     */
+    fun compensate(ptsUs: Long, delayUs: Long, firstSamplePtsUs: Long): Long? =
+        if (firstSamplePtsUs < 0L) shift(ptsUs, 0L) else shift(ptsUs, delayUs)
 
     /** New timestamp for an encoded frame, or null when it is pure priming. */
     fun shift(ptsUs: Long, delayUs: Long): Long? {

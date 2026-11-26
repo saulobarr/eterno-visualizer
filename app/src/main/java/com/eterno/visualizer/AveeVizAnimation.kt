@@ -33,6 +33,23 @@ internal object AveeVizAnimation {
         )
     }
 
+    fun scale(
+        node: AveeGraphNode, timeSeconds: Float, durationSeconds: Float
+    ): FloatArray {
+        val base = pair(node.propertyValue("scale"), 1f, 1f)
+        val measure = node.rawProperty("MeasureScale") ?: return base
+        if (measure.optJSONObject("measureWhat")?.optString("v") != "TrackPosition")
+            return base
+        val progress = playbackProgress(timeSeconds, durationSeconds)
+        val ax = measure.optJSONObject("A")?.optDouble("v", 0.0)?.toFloat() ?: 0f
+        val by = measure.optJSONObject("B")?.optDouble("v", 0.0)?.toFloat() ?: 0f
+        if (!ax.isFinite() || !by.isFinite()) return base
+        return floatArrayOf(
+            base[0] + ax.coerceIn(-1000f, 1000f) * progress,
+            base[1] + by.coerceIn(-1000f, 1000f) * progress
+        )
+    }
+
     fun pair(raw: String?, a: Float, b: Float): FloatArray {
         val tokens = raw.orEmpty().trim().split(Regex("\\s+"))
         return floatArrayOf(

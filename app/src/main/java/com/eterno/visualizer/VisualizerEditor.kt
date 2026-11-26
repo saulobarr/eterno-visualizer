@@ -1164,6 +1164,11 @@ internal fun VisualizerEditor(
                             settings.vizAlphaFix) { checked ->
                             onSettingsChange(settings.copy(vizAlphaFix = checked))
                         }
+                        StudioSwitch("Ocultar cortina preta inicial (.viz)",
+                            "Evita que overlays pretos de introdução cubram o início do vídeo. Desligue para manter original.",
+                            settings.vizSkipIntroCurtain) { checked ->
+                            onSettingsChange(settings.copy(vizSkipIntroCurtain = checked))
+                        }
                         AveeCompositionsPanel(
                             graph = sceneGraph,
                             isLoading = sceneGraphLoading,

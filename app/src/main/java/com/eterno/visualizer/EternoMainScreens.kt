@@ -161,9 +161,9 @@ internal object MainScreensLogic {
     }
 
     /** Templates shown first: few, visually distinct. */
-    val featured = listOf(StudioPreset.CYBER_REACTOR, StudioPreset.FELINE_REBORN,
-        StudioPreset.PHONK_PULSE, StudioPreset.FELINE, StudioPreset.AVEE_REFERENCE,
-        StudioPreset.AURA, StudioPreset.PRISM_ORB)
+    val featured = listOf(StudioPreset.REBORN_CINEMA, StudioPreset.CYBER_REACTOR,
+        StudioPreset.FELINE_REBORN, StudioPreset.PHONK_PULSE, StudioPreset.FELINE,
+        StudioPreset.AVEE_REFERENCE, StudioPreset.AURA, StudioPreset.PRISM_ORB)
     /** Name shown on a project card: Lyrics projects are not a spectrum template. */
     fun sceneLabel(scene: StudioScene): String =
         if (scene == StudioScene.LYRICS) "Lyrics" else presetFor(scene).label
@@ -175,9 +175,10 @@ internal object MainScreensLogic {
         else -> "Boa noite"
     }
 
-    val gallery = listOf(StudioPreset.CYBER_REACTOR, StudioPreset.FELINE_REBORN,
-        StudioPreset.PHONK_PULSE, StudioPreset.FELINE, StudioPreset.AVEE_REFERENCE,
-        StudioPreset.AURA, StudioPreset.PRISM_ORB, StudioPreset.NIGHTDRIVE, StudioPreset.MINIMAL)
+    val gallery = listOf(StudioPreset.REBORN_CINEMA, StudioPreset.CYBER_REACTOR,
+        StudioPreset.FELINE_REBORN, StudioPreset.PHONK_PULSE, StudioPreset.FELINE,
+        StudioPreset.AVEE_REFERENCE, StudioPreset.AURA, StudioPreset.PRISM_ORB,
+        StudioPreset.NIGHTDRIVE, StudioPreset.MINIMAL)
 }
 
 private val Bg = EternoColors.Background

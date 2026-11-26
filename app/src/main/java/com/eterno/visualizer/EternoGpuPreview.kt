@@ -204,6 +204,7 @@ internal class EternoGpuRenderer(
     private var felinePostProgram = 0
     private var sparkProgram = 0
     private val postCamera = FloatArray(PostCamera.SIZE)
+    private val cinemaParams = FloatArray(CinemaEngine.SIZE)
     // P0 organic ears: pose per layer (CPU, once per frame) and GL upload buffers.
     private val organicEars = FloatArray(OrganicEars.SIZE)
     private val earA = FloatArray(OrganicEars.LAYERS * 4)
@@ -1242,14 +1243,22 @@ internal class EternoGpuRenderer(
         uniform2f(p, "uAspect", fullW.toFloat(), fullH.toFloat())
         PostCamera.compute(mediaTimeMs / 1000f, time, beat, audio.kick.coerceIn(0f, 1f), kickAge,
             beatFrame.snare, impact, controls.motionLevel, s.cameraPreset, postCamera, s.effectStack)
-        uniform2f(p, "uShake", postCamera[0], postCamera[1])
+        CinemaEngine.compute(mediaTimeMs / 1000f, beat, audio.kick.coerceIn(0f, 1f), kickAge,
+            dropEnv, s.cinemaMode, s.cinemaFlare, s.cinemaBars, s.quality, cinemaParams)
+        uniform2f(p, "uShake", postCamera[0] + cinemaParams[4], postCamera[1] + cinemaParams[5])
         uniform1f(p, "uRoll", postCamera[2])
-        uniform1f(p, "uZoom", postCamera[3])
+        uniform1f(p, "uZoom", postCamera[3] + cinemaParams[6])
         uniform1f(p, "uAmount", postCamera[4])
         uniform2f(p, "uSplit", postCamera[5], postCamera[6])
         uniform2f(p, "uVel", postCamera[7], postCamera[8])
         uniform1f(p, "uImpactFrame", if (s.impactFrames) beatSync.impactAt(beatFrame.mediaTimeUs) *
             s.effectStack.gain(StackEffect.IMPACT).coerceIn(0f, 1f) else 0f)
+        uniform1f(p, "uCinemaFlare", cinemaParams[0])
+        uniform3f(p, "uCinemaFlareColor", cinemaParams[1], cinemaParams[2], cinemaParams[3])
+        uniform1f(p, "uCinemaCa", cinemaParams[7])
+        uniform1f(p, "uCinemaFilmic", cinemaParams[8])
+        uniform1f(p, "uCinemaLetterbox", cinemaParams[9])
+        uniform1f(p, "uCinemaDrop", dropEnv)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         EffectCostMeter.endPass(5)
         EffectCostMeter.endFrame()

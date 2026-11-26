@@ -424,3 +424,7 @@ Pendências de teste no Redmi (nada disso foi visto em aparelho):
 ### Vigésima quinta rodada (26/11, `feat/cyber-reactor-spectrum`, 0.9.29.0 / 129)
 
 - [ ] `CyberReactorShader.kt` + `StudioScene.CYBER_REACTOR` + `StudioPreset.CYBER_REACTOR`: novo spectrum nativo 60 FPS determinístico pelo tempo de mídia (`Prévia = MP4`), com anel duplo em contra-rotação, arcos orbitais, núcleo 3D wireframe/Fresnel, raios volumétricos no kick, colapso no drop, fundo `GRID` e reflexo molhado no chão. Testes em `CyberReactorTest.kt`.
+
+### Vigésima sexta rodada (26/11, `feat/ultimate-reborn-cinema`, 0.9.30.0 / 130)
+
+- [ ] **Reborn Cinema Engine (`CinemaEngine.kt` + `FelineAveeShader.POST` + `StudioPreset.REBORN_CINEMA`):** motor óptico/cinematográfico determinístico sem passe FBO extra (`Prévia = MP4`, zero alocações por quadro): modos `Âmbar Noturno` (`#F8910E`), `Phonk Overdrive` e `EDM Anamórfico`; flare anamórfico horizontal no kick/drop; micro-shake amortecido de sub-grave e respiração de câmera no drop; aberração cromática radial nas bordas (preservando nitidez do logo central); tone-mapping fílmico ACES (evitando estouro branco de bloom no pico); barras Cinemascope 2.35:1 reativas ao drop; preset flagship `Estúdio Noturno · Cinema` e desbloqueio dos painéis Reborn para `CYBER_REACTOR`. Testes em `CinemaEngineTest.kt`.

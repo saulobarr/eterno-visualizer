@@ -33,6 +33,35 @@ internal fun StudioTemplateThumbnail(
             Color(0xFF070A13),tones.bottom.copy(alpha=.38f),Color(0xFF0C1120))))
         val center=Offset(w*.5f,h*.52f)
         when(preset) {
+            // Estúdio Noturno · Cinema: amber #F8910E Reborn, anamorphic streak & cinemascope bars.
+            StudioPreset.REBORN_CINEMA -> {
+                drawRect(Color(0xFF100B07))
+                val r=unit*.20f
+                val bars=56
+                for(k in 0 until bars) {
+                    val a=PI*k/bars
+                    val section=((k*5)%11)/11.0
+                    val top=kotlin.math.max(0.0,-cos(a))
+                    val len=r*(.10+.78*section+.38*top).toFloat()
+                    val dx=sin(a).toFloat(); val dy=-cos(a).toFloat()
+                    val tone=if(section>.75) Color(0xFF58E5ED) else Color(0xFFF8910E)
+                    drawLine(tone.copy(alpha=.92f),Offset(center.x+dx*r,center.y+dy*r),
+                        Offset(center.x+dx*(r+len),center.y+dy*(r+len)),1.4.dp.toPx())
+                    drawLine(tone.copy(alpha=.92f),Offset(center.x-dx*r,center.y-dy*r),
+                        Offset(center.x-dx*(r+len),center.y-dy*(r+len)),1.4.dp.toPx())
+                }
+                // Horizontal anamorphic optical flare streak.
+                drawLine(Color(0xFFF8910E).copy(alpha=.65f),Offset(w*.05f,center.y),
+                    Offset(w*.95f,center.y),2.dp.toPx())
+                drawLine(Color(0xFFFFF2DE).copy(alpha=.85f),Offset(w*.22f,center.y),
+                    Offset(w*.78f,center.y),1.dp.toPx())
+                drawCircle(Color(0xFF100B07),r,center)
+                drawCircle(Color(0xFFF8910E),r,center,style=Stroke(width=1.2.dp.toPx()))
+                // Cinemascope letterbox bars.
+                val barH=h*.085f
+                drawRect(Color.Black,Offset.Zero,androidx.compose.ui.geometry.Size(w,barH))
+                drawRect(Color.Black,Offset(0f,h-barH),androidx.compose.ui.geometry.Size(w,barH))
+            }
             // Feline Reborn: dense mirrored spectrum, kick rays and shockwave.
             StudioPreset.FELINE_REBORN, StudioPreset.CYBER_REACTOR -> {
                 drawRect(Color(0xFF07080C))

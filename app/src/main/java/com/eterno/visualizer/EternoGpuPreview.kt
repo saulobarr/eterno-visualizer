@@ -203,8 +203,10 @@ internal class EternoGpuRenderer(
     private var rebornFxProgram = 0
     private var felinePostProgram = 0
     private var sparkProgram = 0
+    private var generativeWorldProgram = 0
     private val postCamera = FloatArray(PostCamera.SIZE)
     private val cinemaParams = FloatArray(CinemaEngine.SIZE)
+    private val audioBands4 = FloatArray(AudioBandSplitter.SIZE)
     // P0 organic ears: pose per layer (CPU, once per frame) and GL upload buffers.
     private val organicEars = FloatArray(OrganicEars.SIZE)
     private val earA = FloatArray(OrganicEars.LAYERS * 4)
@@ -321,6 +323,7 @@ internal class EternoGpuRenderer(
         rebornAtmosProgram = 0
         cyberMaskProgram = 0
         cyberComposeProgram = 0
+        generativeWorldProgram = 0
         rebornFxProgram = 0
         felineLowTexture = 0
         // GL objects died with the old context; just forget them.
@@ -405,7 +408,8 @@ internal class EternoGpuRenderer(
             cachedLogoTitle = s.centerText
         }
         val feline = s.scene == StudioScene.FELINE || s.scene == StudioScene.PHONK_PULSE ||
-            s.scene == StudioScene.FELINE_REBORN || s.scene == StudioScene.CYBER_REACTOR
+            s.scene == StudioScene.FELINE_REBORN || s.scene == StudioScene.CYBER_REACTOR ||
+            s.scene == StudioScene.GENERATIVE_WORLD
         if (s.scene == StudioScene.CRIMSON || s.scene == StudioScene.REFERENCE ||
             feline || s.templateId.isNotBlank()) {
             if (crimsonTitleTexture == 0 || s.centerText != cachedCrimsonTitle) {
@@ -705,6 +709,10 @@ internal class EternoGpuRenderer(
         }
         if (s.scene == StudioScene.CRIMSON) {
             drawCrimson(s)
+            return
+        }
+        if (s.scene == StudioScene.GENERATIVE_WORLD) {
+            drawGenerativeWorld(s)
             return
         }
         if (s.scene == StudioScene.FELINE || s.scene == StudioScene.PHONK_PULSE ||
@@ -1264,6 +1272,129 @@ internal class EternoGpuRenderer(
         EffectCostMeter.endFrame()
     }
 
+    /**
+     * Eterno Studio 1.0 Generative World pipeline: single-pass SDF/raymarched/warped
+     * world driven by 4 physical audio bands -> shared POST (PostCamera + CinemaEngine).
+     */
+    private fun drawGenerativeWorld(s: VisualizerSettings) {
+        if (generativeWorldProgram == 0) {
+            generativeWorldProgram = runCatching { link(FULLSCREEN_VS, GenerativeWorldShader.FRAGMENT) }
+                .onFailure { Log.e("EternoWorld", "Generative world shader unavailable", it) }
+                .getOrDefault(-1)
+        }
+        if (felinePostProgram == 0) {
+            felinePostProgram = runCatching { link(FULLSCREEN_VS, FelineAveeShader.POST) }
+                .onFailure { Log.e("EternoWorld", "POST shader unavailable", it) }
+                .getOrDefault(-1)
+        }
+        if (generativeWorldProgram <= 0 || felinePostProgram <= 0) {
+            GLES30.glClearColor(.02f, .015f, .01f, 1f)
+            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+            return
+        }
+        val previousFbo = IntArray(1)
+        val viewport = IntArray(4)
+        GLES30.glGetIntegerv(GLES30.GL_FRAMEBUFFER_BINDING, previousFbo, 0)
+        GLES30.glGetIntegerv(GLES30.GL_VIEWPORT, viewport, 0)
+        val fullW = max(16, viewport[2])
+        val fullH = max(16, viewport[3])
+        val scaleDiv = if (s.quality == RenderQuality.ECO) 2 else 1
+        val targetW = max(16, fullW / scaleDiv)
+        val targetH = max(16, fullH / scaleDiv)
+        if (felineCompose == null || felineCompose?.w != targetW || felineCompose?.h != targetH) {
+            felineCompose?.destroy()
+            felineCompose = GpuTarget.create(targetW, targetH)
+        }
+        val compose = felineCompose ?: return
+
+        val now = beatFrame.mediaTimeUs
+        val mediaSec = mediaTimeMs / 1000f
+        val time = engine.time * s.sceneSpeed
+        val kickAge = if (engine.kickAgeMs >= 0f) engine.kickAgeMs * .001f else -1f
+        val dropEnv = beatSync.events().envelope(MusicEventKind.DROP, now,
+            FelineRebornShader.DROP_RESPONSE).coerceIn(0f, 1f)
+        val audio = CompositionAudio.sample(
+            s.composition.layer(LayerId.SPECTRUM).at(mediaTimeMs),
+            engine.bass, engine.beat, beatFrame.snare, beatFrame.hat, beatFrame.drop
+        )
+        AudioBandSplitter.split(spectrumFrame, audio.kick, beatFrame.snare, beatFrame.hat, audioBands4)
+        val controls = s.crimson.sanitized()
+        val title = s.composition.layer(LayerId.TITLE).at(mediaTimeMs)
+        val identityOn = s.centerTextEnabled && title.visible
+        val logoA = if (identityOn && s.centerLogoEnabled) crimsonLogoTexture else 0
+        val logoB = if (!identityOn || !s.centerNameTextEnabled) 0 else
+            if (referenceNameTexture != 0) referenceNameTexture else crimsonTitleTexture
+        val beat = (if (beatFrame.beat > 0f) beatFrame.beat else engine.beat * .6f).coerceIn(0f, 1f)
+        val impact = controls.kickRippleLevel * s.beatSyncImpact
+        val palette = s.artPalette()
+
+        GLES30.glDisable(GLES30.GL_BLEND)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, compose.fbo)
+        GLES30.glViewport(0, 0, compose.w, compose.h)
+        texture(5, if (logoA != 0) logoA else auraSpectrumTexture)
+        texture(6, if (logoB != 0) logoB else auraSpectrumTexture)
+        var p = generativeWorldProgram
+        GLES30.glUseProgram(p)
+        uniform1i(p, "uWorld", s.generativeWorld.ordinal)
+        uniform2f(p, "uAspect", fullW.toFloat(), fullH.toFloat())
+        uniform1f(p, "uMediaSec", mediaSec)
+        GLES30.glUniform4f(
+            GLES30.glGetUniformLocation(p, "uAudio4"),
+            audioBands4[0], audioBands4[1], audioBands4[2], audioBands4[3]
+        )
+        uniform1f(p, "uKickAge", kickAge)
+        uniform1f(p, "uDrop", dropEnv)
+        uniform1f(p, "uEnergy", s.worldEnergy)
+        uniform1f(p, "uChaos", s.worldChaos)
+        uniform1f(p, "uQuality", when (s.quality) {
+            RenderQuality.ECO -> 0f
+            RenderQuality.BALANCED -> 0.5f
+            RenderQuality.HIGH -> 1f
+        })
+        uniform3f(p, "uColor0", palette.top.red, palette.top.green, palette.top.blue)
+        uniform3f(p, "uColor1", palette.middle.red, palette.middle.green, palette.middle.blue)
+        uniform3f(p, "uColor2", palette.bottom.red, palette.bottom.green, palette.bottom.blue)
+        uniform1f(p, "uFlash", if (s.beatFlash > 0f)
+            (beatSync.flashAt(now) * s.beatFlash * FlashPlan.COMFORT_MAX *
+                s.effectStack.gain(StackEffect.FLASH)).coerceIn(0f, FlashPlan.COMFORT_MAX) else 0f)
+        uniform1i(p, "uLogoA", 5)
+        uniform1i(p, "uLogoB", 6)
+        uniform1f(p, "uHasLogoA", if (logoA != 0) 1f else 0f)
+        uniform1f(p, "uHasLogoB", if (logoB != 0) 1f else 0f)
+        uniform1f(p, "uLogoPeriod", s.logoPeriodSeconds)
+        uniform1f(p, "uLogoScale", controls.logoScale * title.scale)
+        uniform1f(p, "uLogoScaleB", controls.secondLogoScale * title.scale)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+
+        // Shared POST pass: PostCamera + Cinema Engine + EffectStack + Impact Frame.
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, previousFbo[0])
+        GLES30.glViewport(viewport[0], viewport[1], viewport[2], viewport[3])
+        texture(0, compose.texture)
+        p = felinePostProgram
+        GLES30.glUseProgram(p)
+        uniform1i(p, "uScene", 0)
+        uniform2f(p, "uAspect", fullW.toFloat(), fullH.toFloat())
+        PostCamera.compute(mediaSec, time, beat, audio.kick.coerceIn(0f, 1f), kickAge,
+            beatFrame.snare, impact, controls.motionLevel, s.cameraPreset, postCamera, s.effectStack)
+        CinemaEngine.compute(mediaSec, beat, audio.kick.coerceIn(0f, 1f), kickAge,
+            dropEnv, s.cinemaMode, s.cinemaFlare, s.cinemaBars, s.quality, cinemaParams)
+        uniform2f(p, "uShake", postCamera[0] + cinemaParams[4], postCamera[1] + cinemaParams[5])
+        uniform1f(p, "uRoll", postCamera[2])
+        uniform1f(p, "uZoom", postCamera[3] + cinemaParams[6])
+        uniform1f(p, "uAmount", postCamera[4])
+        uniform2f(p, "uSplit", postCamera[5], postCamera[6])
+        uniform2f(p, "uVel", postCamera[7], postCamera[8])
+        uniform1f(p, "uImpactFrame", if (s.impactFrames) beatSync.impactAt(now) *
+            s.effectStack.gain(StackEffect.IMPACT).coerceIn(0f, 1f) else 0f)
+        uniform1f(p, "uCinemaFlare", cinemaParams[0])
+        uniform3f(p, "uCinemaFlareColor", cinemaParams[1], cinemaParams[2], cinemaParams[3])
+        uniform1f(p, "uCinemaCa", cinemaParams[7])
+        uniform1f(p, "uCinemaFilmic", cinemaParams[8])
+        uniform1f(p, "uCinemaLetterbox", cinemaParams[9])
+        uniform1f(p, "uCinemaDrop", dropEnv)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+    }
+
     /** Background photo: bounded size, mipmapped so the shader can blur cheaply. */
     private fun createFelineBackground(uriString: String): Int {
         val context = appContext ?: return 0
@@ -1776,7 +1907,7 @@ internal class EternoGpuRenderer(
         // Feline draws both logos and their slash transition inside its shader;
         // Feline Reborn does the same, so it must not stack a title pass on top.
         if (s.scene == StudioScene.FELINE || s.scene == StudioScene.FELINE_REBORN ||
-            s.scene == StudioScene.CYBER_REACTOR ||
+            s.scene == StudioScene.CYBER_REACTOR || s.scene == StudioScene.GENERATIVE_WORLD ||
             s.scene == StudioScene.PHONK_PULSE) return
         // Text identity off: the logo image (if any) is drawn by its own path.
         if (!s.centerNameTextEnabled) return

@@ -316,6 +316,43 @@ object LyricsMotion {
                 o.alpha *= if (r >= .7f) 1f else if (hash(floor(timeS * 18).toInt() * 5 + i) < r / .7f) 1f else .1f
             }
             LyricMove.SIDE_SPRING -> { o.dx += (if (gx < 0) -1f else 1f) * 2.2f * (1 - e.coerceIn(0f, 1f)); o.alpha *= fade }
+            LyricMove.KINETIC_SLAM -> {
+                // Physical elastic overshoot slam: drops from 2.8x with damped harmonic ring.
+                val ring = exp(-r * 6.5f) * cos(r * 18f) * (1f - r)
+                val s = (1f + 1.8f * k * a + 0.35f * ring * a).coerceAtLeast(0.2f)
+                o.sx *= s; o.sy *= s
+                o.rot += (if (i % 2 == 0) 1f else -1f) * 0.22f * k * a
+                o.glow += (1f - r) * 0.75f
+                o.alpha *= (r * 6f).coerceIn(0f, 1f)
+            }
+            LyricMove.GLITCH_SLICE -> {
+                // Synchronized alternating horizontal RGB slice per glyph/word.
+                val dir = if (i % 2 == 0) 1f else -1f
+                val step = floor(timeS * 28f).toInt()
+                val jitter = (hash(step * 17 + i) - 0.5f) * 0.35f
+                o.dx += (dir * 1.15f + jitter) * k * a
+                o.glitch = maxOf(o.glitch, (k * 1.3f).coerceAtMost(1.4f))
+                o.alpha *= (r * 4f).coerceIn(0f, 1f)
+            }
+            LyricMove.LIQUID_REVEAL -> {
+                // Blur-to-sharp organic melt with smooth vertical wave settle.
+                o.blur = maxOf(o.blur, (k * 1.35f).coerceAtMost(1.5f))
+                o.dy += sin(r * PI.toFloat() * 1.5f + i * 0.45f) * 0.28f * k * a
+                val s = 1f + 0.22f * k * a
+                o.sx *= s; o.sy *= (2f - s).coerceAtLeast(0.55f)
+                o.alpha *= fade
+            }
+            LyricMove.KINETIC_BOUNCE -> {
+                // Parabolic drop with area-preserving squash & stretch at impact.
+                val b = bounce(r)
+                val h = (1f - b) * a
+                o.dy -= 1.45f * h
+                val impact = exp(-abs(b - 1f) * 18f) * (1f - r) * a
+                val sx = (1f + 0.32f * impact).coerceIn(0.6f, 1.5f)
+                val sy = (1f / sx).coerceIn(0.65f, 1.5f)
+                o.sx *= sx; o.sy *= sy
+                o.alpha *= (r * 5f).coerceIn(0f, 1f)
+            }
         }
     }
 

@@ -71,7 +71,8 @@ internal fun EternoPersonalizationPanel(
     val isCrimson = settings.scene == StudioScene.CRIMSON
     val isPremium = settings.templateId.isNotBlank()
     val isFeline = settings.scene == StudioScene.FELINE || settings.scene == StudioScene.PHONK_PULSE ||
-        settings.scene == StudioScene.FELINE_REBORN || settings.scene == StudioScene.CYBER_REACTOR
+        settings.scene == StudioScene.FELINE_REBORN || settings.scene == StudioScene.CYBER_REACTOR ||
+        settings.scene == StudioScene.GENERATIVE_WORLD
     val c = settings.crimson
     val haptics = com.eterno.visualizer.ui.theme.rememberEternoHaptics()
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -318,6 +319,32 @@ internal fun EternoPersonalizationPanel(
             }
             // EFEITOS: camera, atmosphere and post-processing.
             PanelTab.EFFECTS -> {
+                if (settings.scene == StudioScene.GENERATIVE_WORLD) {
+                    PersonalizationGroup("00", "Universo Generativo · Pad XY",
+                        "Escolha o motor SDF e esculpa Energia × Caos com um dedo", true) {
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            GenerativeWorld.values().forEach { world ->
+                                com.eterno.visualizer.ui.components.EternoChip(
+                                    label = world.label,
+                                    selected = settings.generativeWorld == world,
+                                    onClick = {
+                                        haptics.tick()
+                                        onSettingsChange(settings.copy(generativeWorld = world))
+                                    }
+                                )
+                            }
+                        }
+                        Text(settings.generativeWorld.subtitle, color = PanelSecondary, fontSize = 11.sp)
+                        com.eterno.visualizer.ui.components.StudioXyPad(
+                            x = settings.worldEnergy,
+                            y = settings.worldChaos,
+                            onChange = { energy, chaos ->
+                                onSettingsChange(settings.copy(worldEnergy = energy, worldChaos = chaos))
+                            }
+                        )
+                    }
+                }
                 if (isFeline) {
                     PersonalizationGroup("00", "Cinema · Phonk / EDM",
                         "Flare anamórfico, filme ACES, micro-shake de sub-grave e cinemascope", true) {

@@ -11,14 +11,13 @@ class DesignSystemContractTest {
 
     /** Visual identity colours (template palettes, thumbnails, brand art) that stay literal. */
     private val allowed = mapOf(
-        "StudioWorkspace.kt" to 10,      // per-template accent colours and card art
         "MainActivity.kt" to 4,          // brand gradient art on the home screen (until item 542)
         "CrimsonStudioControls.kt" to 1, // Crimson template title colour
     )
 
     @Test fun editorChromeUsesTokens() {
         val chrome = listOf("VisualizerEditor.kt", "EternoPersonalizationPanel.kt", "MainActivity.kt",
-            "StudioWorkspace.kt", "AveeCompositionsPanel.kt", "CrimsonStudioControls.kt", "EternoExportDialog.kt",
+            "AveeCompositionsPanel.kt", "CrimsonStudioControls.kt", "EternoExportDialog.kt",
             "LyricsStudioPanel.kt", "LyricsLineEditor.kt", "EternoMainScreens.kt", "MusicScreen.kt",
             "ui/components/EternoAlive.kt")
         for (name in chrome) {

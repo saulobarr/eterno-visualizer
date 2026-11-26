@@ -132,6 +132,10 @@ enum class LyricStylePreset(val label: String, val apply: (LyricTextStyle) -> Ly
     ELEGANT("Elegante", { it.copy(font = LyricFont.SERIF, fill = W, letterSpacing = .04f, strokeWidth = 0f, glow = .15f, glowColor = W, shadowOpacity = .4f, boxOpacity = 0f) }),
     HANDWRITTEN("Manuscrito", { it.copy(font = LyricFont.SCRIPT, fill = W, strokeWidth = 0f, glow = .25f, glowColor = 0xFFD2C7FF.toInt(), shadowOpacity = .45f, boxOpacity = 0f) }),
     PHONK("Phonk", { it.copy(font = LyricFont.BLACK, uppercase = true, letterSpacing = .06f, fill = 0xFFFF2E4D.toInt(), strokeWidth = .03f, strokeColor = K, glowColor = 0xFFFF2E4D.toInt(), glow = .6f, shadowOpacity = .5f, boxOpacity = 0f) }),
+    STUDIO_AMBER("Estúdio Noturno", { it.copy(font = LyricFont.MONTSERRAT_BLACK, uppercase = true, letterSpacing = .05f, fill = 0xFFFFF2DE.toInt(), fill2 = 0xFFF8910E.toInt(), gradient = LyricGradient.VERTICAL, strokeWidth = .03f, strokeColor = K, glowColor = 0xFFF8910E.toInt(), glow = .85f, shadowOpacity = .65f, boxOpacity = 0f, highlight = 0xFF58E5ED.toInt()) }),
+    CYBER_GLITCH("Cyber Glitch", { it.copy(font = LyricFont.OSWALD_BOLD, uppercase = true, letterSpacing = .08f, fill = 0xFF58E5ED.toInt(), fill2 = 0xFFFF4FD8.toInt(), gradient = LyricGradient.DIAGONAL, strokeWidth = .04f, strokeColor = K, glowColor = 0xFF58E5ED.toInt(), glow = .95f, shadowOpacity = .55f, boxOpacity = 0f, highlight = 0xFFF8910E.toInt()) }),
+    PHONK_HELL("Phonk VHS", { it.copy(font = LyricFont.ANTON, uppercase = true, letterSpacing = .04f, fill = 0xFFFF3B30.toInt(), fill2 = 0xFFF8910E.toInt(), gradient = LyricGradient.VERTICAL, strokeWidth = .05f, strokeColor = K, glowColor = 0xFFFF2E4D.toInt(), glow = .80f, shadowOpacity = .80f, boxOpacity = 0f, highlight = W) }),
+    CHROME_LUX("Chrome Lux", { it.copy(font = LyricFont.BEBAS, uppercase = true, letterSpacing = .07f, fill = W, fill2 = 0xFF9FB4C8.toInt(), gradient = LyricGradient.VERTICAL, strokeWidth = .02f, strokeColor = 0xFF100B07.toInt(), glowColor = 0xFF58E5ED.toInt(), glow = .45f, shadowOpacity = .60f, boxOpacity = 0f, highlight = 0xFFF8910E.toInt()) }),
 }
 
 private const val W = 0xFFFFFFFF.toInt()
@@ -161,6 +165,8 @@ enum class LyricMove(val label: String) {
     ZIGZAG("Zigue-zague"), PENDULUM("Pêndulo"), GROW("Crescer de baixo"), CASCADE("Cascata"),
     HOLOGRAM("Holograma"), SHATTER("Estilhaçar"), COLOR_WAVE("Onda de cor"),
     NEON_ON("Neon ligando"), SIDE_SPRING("Mola lateral"),
+    KINETIC_SLAM("Slam Elástico"), GLITCH_SLICE("Fatiar RGB"),
+    LIQUID_REVEAL("Revelação Líquida"), KINETIC_BOUNCE("Quique Cinético"),
 }
 
 /** Families of moves (GPT blueprint: group variations instead of a long flat list). */
@@ -183,6 +189,10 @@ enum class LyricMoveFamily(val label: String) {
             LyricMove.SHATTER -> AGGRESSIVE
             LyricMove.COLOR_WAVE, LyricMove.NEON_ON -> FUN
             LyricMove.SIDE_SPRING -> SMOOTH
+            LyricMove.KINETIC_SLAM -> AGGRESSIVE
+            LyricMove.GLITCH_SLICE -> GLITCH
+            LyricMove.LIQUID_REVEAL -> CINEMATIC
+            LyricMove.KINETIC_BOUNCE -> FUN
         }
     }
 }
@@ -284,7 +294,15 @@ data class LyricBeat(
 }
 
 enum class LyricBackgroundMode(val label: String) {
-    SOLID("Cor"), GRADIENT("Degradê"), ANIMATED("Degradê animado"), IMAGE("Imagem"), NONE("Transparente (preto)")
+    SOLID("Cor"),
+    GRADIENT("Degradê"),
+    ANIMATED("Degradê animado"),
+    IMAGE("Imagem"),
+    NONE("Transparente (preto)"),
+    VOID_SINGULARITY("Void Singularity"),
+    LIQUID_CHROME("Liquid Chrome"),
+    CYBER_OVERDRIVE("Cyber Overdrive"),
+    VHS_ANALOG_HELL("VHS Analog Hell"),
 }
 
 /** Procedural layers drawn over the background (deterministic by media time). */

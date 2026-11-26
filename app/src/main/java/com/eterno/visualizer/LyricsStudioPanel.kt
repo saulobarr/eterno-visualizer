@@ -618,6 +618,16 @@ private fun BackgroundTab(track: LyricsTrack, advanced: Boolean, set: (LyricsTra
                 Level("Desfoque", bg.blur, 0f..1f, default = 0f) { s(bg.copy(blur = it)) }
                 Level("Movimento lento (Ken Burns)", bg.kenBurns, 0f..1f, default = 0f) { s(bg.copy(kenBurns = it)) }
             }
+            LyricBackgroundMode.VOID_SINGULARITY,
+            LyricBackgroundMode.LIQUID_CHROME,
+            LyricBackgroundMode.CYBER_OVERDRIVE,
+            LyricBackgroundMode.VHS_ANALOG_HELL -> {
+                ColorSetting("Base", bg.color1) { s(bg.copy(color1 = it)) }
+                ColorSetting("Cor 2", bg.color2) { s(bg.copy(color2 = it)) }
+                ColorSetting("Brilho", bg.color3) { s(bg.copy(color3 = it)) }
+                KeyLevel(k, AnimatableParam.BG_DIM, default = .35f)
+                Level("Velocidade", bg.speed, 0f..2f, default = .5f) { s(bg.copy(speed = it)) }
+            }
             LyricBackgroundMode.NONE -> {}
         }
     }

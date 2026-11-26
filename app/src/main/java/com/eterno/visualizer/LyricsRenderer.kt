@@ -76,7 +76,13 @@ internal class LyricsRenderer(private val context: Context?) {
         if (logoProgram == 0) logoProgram = runCatching { link(LOGO_VS, LOGO_FS) }.onFailure { Log.e(TAG, "Logo: shader recusado", it) }.getOrDefault(-1)
         // Background world: its own beat reactions (independent from the text).
         val bgEnv = if (bgBeat.enabled) bgClock.env(timeMs, 220f) else 0f
-        drawBackground(track.background, timeMs, width, height, bgEnv * bgBeat.pulse)
+        val isGenWorld = track.background.mode.ordinal >= 5
+        val bgPulse = when {
+            bgBeat.enabled -> bgEnv * (if (isGenWorld) 0.45f + 0.55f * bgBeat.pulse else bgBeat.pulse)
+            isGenWorld -> clock.env(timeMs, 220f) * 0.45f
+            else -> 0f
+        }
+        drawBackground(track.background, timeMs, width, height, bgPulse)
         drawParticles(track.background, timeMs, width, height, bgClock, bgEnv)
         val logo = track.background.logo
         if (logo.enabled && !logo.front) drawLogo(logo, width, height, 1f + .12f * bgEnv * bgBeat.logoPulse, timeMs)
@@ -572,6 +578,19 @@ uniform vec3 uTint;
 uniform float uTintAmt;
 uniform float uLeak;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vnoise(vec2 p) {
+    vec2 i = floor(p); vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+               mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float sdHexBg(vec2 p, float r) {
+    const vec3 k = vec3(-0.866025404, 0.5, 0.577350269);
+    p = abs(p);
+    p -= 2.0 * min(dot(k.xy, p), 0.0) * k.xy;
+    p -= vec2(clamp(p.x, -k.z * r, k.z * r), r);
+    return length(p) * sign(p.y);
+}
 void main() {
     vec2 uv = vUv;
     // Ken Burns: slow zoom and drift (time-based, so export matches preview).
@@ -602,6 +621,54 @@ void main() {
         iuv = vec2(iuv.x + 0.5, 0.5 - iuv.y);
         col = textureLod(uImage, iuv, uBlur * 6.0).rgb;
         col *= 1.0 - uDim;
+    } else if (uMode == 5) {
+        // Void Singularity generative backdrop for Lyrics Studio (auto-dimmed for crisp text contrast).
+        vec2 p = (uv - 0.5) * 2.0 * vec2(aspect, 1.0);
+        float r = length(p);
+        float eventR = 0.28 + 0.06 * uPulse;
+        vec2 dp = vec2(p.x, p.y * 2.5);
+        float dr = length(dp);
+        float da = atan(dp.y, dp.x);
+        float w = vnoise(vec2(da * 2.0 - uClock * 0.8, dr * 4.0 - uClock * 0.4));
+        float disk = exp(-pow((dr - eventR * 1.9) / 0.28, 2.0)) * (0.5 + w);
+        float ring = exp(-pow((r - eventR * 1.08) / 0.025, 2.0)) * (0.9 + 0.8 * uPulse);
+        col = uC1 * 0.35 + mix(uC2, uC3, w) * disk * (0.8 + 0.6 * uPulse) + mix(uC3, vec3(1.0), 0.4) * ring;
+        col *= (1.0 - smoothstep(eventR + 0.015, eventR - 0.01, r));
+        col *= 1.0 - uDim * 0.70;
+    } else if (uMode == 6) {
+        // Liquid Chrome domain-warped mercury backdrop for Lyrics Studio.
+        vec2 p = (uv - 0.5) * 2.0 * vec2(aspect, 1.0);
+        float w1 = vnoise(p * 2.4 + vec2(uClock * 0.25, -uClock * 0.18));
+        float w2 = vnoise(p * 3.8 + vec2(w1 * 1.6, -w1 * 1.2) + uClock * 0.12);
+        float spec = pow(clamp(w2, 0.0, 1.0), 3.0) * (0.8 + 0.7 * uPulse);
+        col = mix(uC1 * 0.3, mix(uC2, uC3, w1), 0.65) + mix(uC3, vec3(1.0), 0.5) * spec;
+        col *= 1.0 - uDim * 0.70;
+    } else if (uMode == 7) {
+        // Cyber Overdrive hexagonal SDF tunnel backdrop for Lyrics Studio.
+        vec2 p = (uv - 0.5) * 2.0 * vec2(aspect, 1.0);
+        vec3 acc = vec3(0.0);
+        for (int i = 0; i < 8; i++) {
+            float z = fract(float(i) / 8.0 - uClock * (0.28 + 0.15 * uPulse));
+            float sc = mix(0.18, 2.4, z * z);
+            float ca = cos(z * 1.4), sa = sin(z * 1.4);
+            vec2 q = mat2(ca, -sa, sa, ca) * p;
+            float d = abs(sdHexBg(q, sc));
+            acc += mix(uC2, uC3, z) * exp(-d / (0.018 + 0.015 * uPulse)) * smoothstep(0.0, 0.25, z) * 0.35;
+        }
+        col = uC1 * 0.25 + acc;
+        col *= 1.0 - uDim * 0.70;
+    } else if (uMode == 8) {
+        // VHS Analog Hell generative backdrop for Lyrics Studio.
+        vec2 p = (uv - 0.5) * 2.0 * vec2(aspect, 1.0);
+        float lane = floor(uv.y * 80.0);
+        float rnd = hash(vec2(lane, floor(uClock * 16.0)));
+        p.x += (rnd - 0.5) * 0.08 * step(0.86 - 0.12 * uPulse, rnd);
+        float w1 = vnoise(p * 2.0 - vec2(0.0, uClock * 0.3));
+        float w2 = vnoise(p * 3.0 + vec2(w1 * 1.8, uClock * 0.2));
+        float sig = exp(-abs(sdHexBg(p, 0.45 + 0.08 * uPulse)) / 0.018) * (0.7 + 0.6 * uPulse);
+        col = mix(uC1 * 0.2, mix(uC2, uC3, w2), 0.75) + mix(uC3, vec3(1.0), 0.4) * sig;
+        col *= 0.85 + 0.15 * sin(uv.y * 460.0 + uClock * 6.0);
+        col *= 1.0 - uDim * 0.70;
     } else {
         col = vec3(0.0);
     }

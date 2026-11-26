@@ -26,24 +26,44 @@ internal enum class AveeVizDebugMode(val label: String) {
 
 /** Reversible per-renderer overrides; never touch scene.json or edit snapshots. */
 internal object AveeVizDebugRules {
-    fun skipImage(node: AveeGraphNode, mode: AveeVizDebugMode): Boolean {
-        val source=node.propertyValue("customImage").orEmpty()
+    /** Skips TrackPosition-animated full-screen dark intro curtains while preserving original .viz JSON. */
+    @Volatile var skipIntroCurtain: Boolean = true
+
+    fun isLargeDarkOverlay(node: AveeGraphNode): Boolean {
+        val source = node.propertyValue("customImage").orEmpty()
+        if (source != "internalres:particle_circle_blur4") return false
+        val lightness = AveeVizAnimation.pair(node.propertyValue("Color"), 0f, 0f)
+        val values = node.propertyValue("Color").orEmpty()
+            .trim().split(Regex("\\s+"))
+        val l = values.getOrNull(2)?.toFloatOrNull() ?: 1f
+        val s = AveeVizAnimation.pair(node.propertyValue("scale"), 1f, 1f)
+        return l <= .04f && maxOf(s[0], s[1]) >= 1.8f &&
+            lightness.all { it.isFinite() }
+    }
+
+    fun isIntroDarkCurtain(node: AveeGraphNode): Boolean {
+        if (!isLargeDarkOverlay(node)) return false
+        val measureWhat = node.rawProperty("MeasurePos")
+            ?.optJSONObject("measureWhat")?.optString("v")
+        return measureWhat == "TrackPosition"
+    }
+
+    fun skipImage(
+        node: AveeGraphNode,
+        mode: AveeVizDebugMode,
+        suppressIntroCurtain: Boolean = skipIntroCurtain
+    ): Boolean {
+        val source = node.propertyValue("customImage").orEmpty()
         // Do NOT simply unmask the Image: a masked black fullscreen overlay
         // would become opaque, faking an even darker scene. Suppress only
         // mask-dependent Image layers in this reversible diagnostic mode.
-        if(mode==AveeVizDebugMode.NO_MASKS &&
+        if (mode == AveeVizDebugMode.NO_MASKS &&
             !node.propertyValue("MaskImage").isNullOrBlank()) return true
-        if(mode==AveeVizDebugMode.NO_VIGNETTES &&
-            source=="internalres:vignette80") return true
-        if(mode!=AveeVizDebugMode.NO_DARK_OVERLAYS ||
-            source!="internalres:particle_circle_blur4") return false
-        val lightness=AveeVizAnimation.pair(node.propertyValue("Color"),0f,0f)
-        val values=node.propertyValue("Color").orEmpty()
-            .trim().split(Regex("\\s+"))
-        val l=values.getOrNull(2)?.toFloatOrNull() ?: 1f
-        val s=AveeVizAnimation.pair(node.propertyValue("scale"),1f,1f)
-        return l<=.04f && maxOf(s[0],s[1])>=1.8f &&
-            lightness.all { it.isFinite() }
+        if (mode == AveeVizDebugMode.NO_VIGNETTES &&
+            source == "internalres:vignette80") return true
+        if (suppressIntroCurtain && isIntroDarkCurtain(node)) return true
+        if (mode != AveeVizDebugMode.NO_DARK_OVERLAYS) return false
+        return isLargeDarkOverlay(node)
     }
 
     fun ignoreMask(mode: AveeVizDebugMode): Boolean =

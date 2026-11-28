@@ -2,6 +2,15 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.0.1 · Eterno Scene, bloco 1: modelo, reações à música e formato .eterno] — 2026-11-28
+
+- Começo do editor de camadas próprio (desenho em `docs/superpowers/specs/2026-11-22-eterno-scene-editor-design.md`). Ainda sem tela e sem render: só a base, em Kotlin puro, com testes.
+- `scene/EternoScene.kt`: cena com lista livre de camadas (Espectro, Imagem, Partículas, Texto, Efeito), adicionar/apagar/duplicar/mover, fundo e câmera 2D.
+- `scene/SceneEvaluator.kt`: regra única de todo número da cena — valor = limitar(keyframes ou base + nível da música × ganho, mín, máx). `BeatSyncSceneMusic` lê o BeatSync offline (kick, caixa, chimbal, drop, batida, grave, médios, agudos, energia, posição, tempo); prévia e MP4 dão o mesmo valor, inclusive pulando no tempo.
+- `scene/EternoSceneCodec.kt` e `EternoSceneArchive.kt`: formato `.eterno` (zip com `scene.json` + imagens). Leitor tolerante (campos desconhecidos ignorados, números absurdos limitados, faixas sempre do app), recusa cena de versão mais nova, nomes do zip nunca viram caminho no disco.
+- `SceneTemplates.starter()`: cena inicial (espectro em círculo no grave, capa, brilho e zoom no kick).
+- 20 testes novos em `scene/`. Nada muda para quem usa o app hoje.
+
 ## [1.0.0-revolution · Eterno Studio Revolution — Mundos Generativos SDF, Lyrics Cinético & Pad XY] — 2026-11-26
 
 - **Motor Visual Generativo (`AudioBandSplitter.kt` + `GenerativeWorldShader.kt` + `StudioScene.GENERATIVE_WORLD`)**: ruptura autoral além de barras comuns, usando separação em 4 bandas físicas (Sub-bass 20–90 Hz, Kick/Punch 90–250 Hz, Vocais/Médios, Agudos/Hi-hats) com escalonamento `ECO`/`BALANCED`/`HIGH` e pós-processamento compartilhado (`PostCamera` + `CinemaEngine`):

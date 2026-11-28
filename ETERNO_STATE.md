@@ -435,3 +435,9 @@ Pendências de teste no Redmi (nada disso foi visto em aparelho):
   - **Motor Visual Generativo (`AudioBandSplitter.kt` + `GenerativeWorldShader.kt` + `StudioScene.GENERATIVE_WORLD`):** 4 universos SDF / raymarching / domain warping separados em 4 bandas físicas (Sub-bass 20–90 Hz, Kick/Punch 90–250 Hz, Vocais/Médios, Agudos/Hi-hats) com escala de qualidade `ECO`/`BALANCED`/`HIGH` e pós-processamento via `PostCamera` + `CinemaEngine`: `Void Singularity`, `Liquid Chrome`, `Cyber Overdrive` e `VHS Analog Hell`.
   - **Lyrics Studio Cinético (`LyricsStyle.kt` + `LyricsMotion.kt` + `LyricsRenderer.kt`):** 4 movimentos físicos novos (`KINETIC_SLAM`, `GLITCH_SLICE`, `LIQUID_REVEAL`, `KINETIC_BOUNCE`), 4 presets tipográficos (`STUDIO_AMBER`, `CYBER_GLITCH`, `PHONK_HELL`, `CHROME_LUX`) e os 4 mundos generativos ao vivo integrados no `BG_FS` do Lyrics Studio com contraste automático.
   - **UX & Faxina:** removido arquivo legado morto `StudioWorkspace.kt` (10 literais de cor removidos de `DesignSystemContractTest`); adicionado `StudioXyPad` (Pad XY interativo Energia × Caos) em `EternoAlive.kt` / `EternoPersonalizationPanel.kt`. Testes em `AudioBandSplitterTest.kt`, `GenerativeWorldTest.kt` e `LyricsKineticTest.kt`.
+
+### Eterno Scene — bloco 1 (28/11)
+
+Fundador aprovou o caminho A ("Vamos", "pode avançar"): editor de camadas próprio, formato `.eterno`, parar de investir em importação `.viz`.
+- [ ] Modelo, avaliador de reações (BeatSync), codec JSON e arquivo `.eterno` — 1.0.1 (141). Sem UI; nada a testar no Redmi ainda.
+- Próximo: bloco 2, renderer GL da cena (Espectro + Imagem + Efeitos) atrás de flag, com cena de exemplo para medir fps no Redmi.

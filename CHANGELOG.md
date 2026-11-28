@@ -2,6 +2,15 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.0.2 · Eterno Scene, bloco 2: a cena desenhada na GPU] — 2026-11-28
+
+- Novo template **"Eterno Scene · beta"** em Criar → Geometria: abre a cena inicial (espectro em círculo no grave, a capa do projeto, brilho e zoom no kick).
+- `scene/SceneRenderer.kt`: camadas de baixo para cima num alvo próprio; Efeito lê tudo que está abaixo (brilho, desfoque, RGB split, espelho, pixel, zoom radial) em ping-pong, sem cópia; câmera 2D (posição, zoom, rotação, tremor) no blit final. Espectro em linha, círculo ou onda, até 256 barras; mistura Normal/Somar luz/Tela/Multiplicar.
+- Mesmo caminho na prévia e na exportação. Na Eterno Scene a análise do BeatSync é sempre usada quando existe (como a exportação já fazia), para a prévia nunca divergir do MP4.
+- Revisões `gles-reviewer` e `determinism-reviewer` feitas; corrigidos: relógio da prévia com BeatSync desligado, capa achatada (textura 2:1), alocações por quadro. Bug real achado por teste: espectro vazio quebrava as barras.
+- O projeto guarda a cena em `sceneJson`; projetos antigos abrem iguais. Partículas e Texto ainda não são desenhados (bloco 4).
+- 7 testes novos; shaders 65/65 compilados, 18/18 pares ligados.
+
 ## [1.0.1 · Eterno Scene, bloco 1: modelo, reações à música e formato .eterno] — 2026-11-28
 
 - Começo do editor de camadas próprio (desenho em `docs/superpowers/specs/2026-11-22-eterno-scene-editor-design.md`). Ainda sem tela e sem render: só a base, em Kotlin puro, com testes.

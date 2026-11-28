@@ -481,6 +481,7 @@ internal fun VisualizerEditor(
                                 it == StudioScene.FELINE || it == StudioScene.PHONK_PULSE ||
                                 it == StudioScene.FELINE_REBORN || it == StudioScene.CYBER_REACTOR ||
                                 it == StudioScene.GENERATIVE_WORLD ||
+                                it == StudioScene.ETERNO_SCENE ||
                                 it == StudioScene.REFERENCE || it == settings.scene
                         }.chunked(2).forEach { pair ->
                             Row(Modifier.fillMaxWidth().padding(bottom = 8.dp),
@@ -504,6 +505,7 @@ internal fun VisualizerEditor(
                                             StudioScene.GENERATIVE_WORLD -> "Mundos Generativos"
                                             StudioScene.PHONK_PULSE -> "Phonk Pulse"
                                             StudioScene.LYRICS -> "Lyrics"
+                                            StudioScene.ETERNO_SCENE -> "Eterno Scene · beta"
                                         },
                                         subtitle = when(scene) {
                                             StudioScene.CLASSIC -> "Espectro clássico"
@@ -521,6 +523,7 @@ internal fun VisualizerEditor(
                                             StudioScene.GENERATIVE_WORLD -> "SDF 3D, lente e plasma 4 bandas"
                                             StudioScene.PHONK_PULSE -> "Espectro líquido e impacto"
                                             StudioScene.LYRICS -> "Letra animada"
+                                            StudioScene.ETERNO_SCENE -> "Camadas próprias que reagem à música"
                                         },
                                         selected = settings.scene == scene,
                                         onClick = {

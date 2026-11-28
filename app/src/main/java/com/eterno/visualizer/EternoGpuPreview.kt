@@ -272,6 +272,14 @@ internal class EternoGpuRenderer(
     private val studioTextTextures = mutableMapOf<String, Int>()
     private val studioImageLayer = StudioImageLayer(appContext)
     private val lyricsRenderer = LyricsRenderer(appContext)
+    // Eterno Scene (beta): own layer renderer; scene decoded once per JSON change.
+    private val sceneRenderer = com.eterno.visualizer.scene.SceneRenderer()
+    private var sceneJsonCached: String? = null
+    private var sceneCached: com.eterno.visualizer.scene.EternoScene =
+        com.eterno.visualizer.scene.SceneTemplates.starter()
+    private var sceneMusicTimeline: BeatSyncTimeline? = null
+    private var sceneMusic: com.eterno.visualizer.scene.SceneMusic =
+        com.eterno.visualizer.scene.SceneMusic.Silent
     private val identityTransition = StudioIdentityTransition()
     private val identityFrame = StudioTransitionClock.Frame()
     private val studioTint = FloatArray(3)
@@ -390,6 +398,7 @@ internal class EternoGpuRenderer(
         lastFrameNs = 0L
         ProjectThumbnails.resetContext()
         lyricsRenderer.reset()
+        sceneRenderer.reset()
     }
 
     override fun onSurfaceChanged(gl: GL10?, w: Int, h: Int) {
@@ -442,7 +451,9 @@ internal class EternoGpuRenderer(
         // Both live preview and the future EGL encoder use media-time FFT and effects.
         // fixedMediaTimeUs is the hook for an offscreen host to render any frame order.
         val requestedUs = fixedMediaTimeUs
-        val offlineReady = s.beatSyncEnabled && if (requestedUs != null) {
+        // Eterno Scene always reads the analysis when it exists, like the exporter
+        // (which forces beatSyncEnabled): otherwise preview and MP4 would differ.
+        val offlineReady = (s.beatSyncEnabled || s.scene == StudioScene.ETERNO_SCENE) && if (requestedUs != null) {
             // Export: the output-latency calibration is for the listener's headphones
             // during preview only; a rendered file must never be shifted by it (577).
             beatSync.sampleAt(requestedUs, s.beatSyncSensitivity, 0,
@@ -464,7 +475,7 @@ internal class EternoGpuRenderer(
             engine.update(levelsFlow.value, s, dt)
         }
         if (s.scene == StudioScene.AURA || s.scene == StudioScene.CRIMSON ||
-            s.scene == StudioScene.REFERENCE || feline) {
+            s.scene == StudioScene.REFERENCE || feline || s.scene == StudioScene.ETERNO_SCENE) {
             // The PCM timeline is canonical; only use live FFT when it is unavailable.
             if (!offlineReady) {
                 val live = levelsFlow.value
@@ -485,6 +496,13 @@ internal class EternoGpuRenderer(
             lyricsRenderer.draw(s.lyrics, mediaTimeMs, width, height) { threshold -> beatSync.lyricClock(threshold) }
             updateStats(started, System.nanoTime(), false)
             // Never capture a thumbnail of a style that is only being tried (L2.2).
+            if (thumbnailsEnabled && requestedUs == null) ProjectThumbnails.captureIfRequested(width, height)
+            return
+        }
+        if (s.scene == StudioScene.ETERNO_SCENE) {
+            previewTargetFps = if (s.quality == RenderQuality.HIGH) 60 else 30
+            drawEternoScene(s, if (offlineReady) beatFrame.mediaTimeUs else mediaTimeMs * 1000L)
+            updateStats(started, System.nanoTime(), false)
             if (thumbnailsEnabled && requestedUs == null) ProjectThumbnails.captureIfRequested(width, height)
             return
         }
@@ -787,6 +805,35 @@ internal class EternoGpuRenderer(
         GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R8,
             64, 1, 0, GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, auraSpectrumBytes)
         return id
+    }
+
+    /** Eterno Scene: decode on change, music from the edited BeatSync timeline, one draw. */
+    private fun drawEternoScene(s: VisualizerSettings, timeUs: Long) {
+        if (s.sceneJson !== sceneJsonCached) {
+            sceneJsonCached = s.sceneJson
+            sceneCached = if (s.sceneJson.isBlank()) com.eterno.visualizer.scene.SceneTemplates.starter()
+                else runCatching { com.eterno.visualizer.scene.EternoSceneCodec.decode(s.sceneJson) }
+                    .getOrElse { com.eterno.visualizer.scene.SceneTemplates.starter() }
+        }
+        val timeline = beatSync.editedTimeline()
+        if (timeline !== sceneMusicTimeline) {
+            sceneMusicTimeline = timeline
+            sceneMusic = if (timeline == null) com.eterno.visualizer.scene.SceneMusic.Silent
+                else com.eterno.visualizer.scene.BeatSyncSceneMusic(beatSync.events(), timeline)
+        }
+        if (s.centerLogoUri != cachedCrimsonLogoUri) {
+            if (crimsonLogoTexture != 0) GLES30.glDeleteTextures(1, intArrayOf(crimsonLogoTexture), 0)
+            crimsonLogoTexture = createImportedCrimsonLogo(s.centerLogoUri)
+            cachedCrimsonLogoUri = s.centerLogoUri
+        }
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        GLES30.glViewport(0, 0, width, height)
+        // createImportedCrimsonLogo makes a 512x256 (2:1) texture.
+        if (!sceneRenderer.draw(sceneCached, timeUs, width, height, spectrumFrame, sceneMusic,
+                crimsonLogoTexture, coverAspect = 2f)) {
+            GLES30.glClearColor(.02f, .01f, .03f, 1f)
+            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+        }
     }
 
     private fun drawAura(s: VisualizerSettings) {

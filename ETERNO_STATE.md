@@ -441,3 +441,4 @@ Pendências de teste no Redmi (nada disso foi visto em aparelho):
 Fundador aprovou o caminho A ("Vamos", "pode avançar"): editor de camadas próprio, formato `.eterno`, parar de investir em importação `.viz`.
 - [ ] Modelo, avaliador de reações (BeatSync), codec JSON e arquivo `.eterno` — 1.0.1 (141). Sem UI; nada a testar no Redmi ainda.
 - Próximo: bloco 2, renderer GL da cena (Espectro + Imagem + Efeitos) atrás de flag, com cena de exemplo para medir fps no Redmi.
+- [ ] Bloco 2 (1.0.2, 142): renderer GPU da cena + template "Eterno Scene · beta". **Testar no Redmi:** abrir o template, tocar música analisada, ver espectro/capa/brilho reagindo; ligar o HUD e anotar FPS em Equilibrado e Máximo; exportar 10 s e comparar com a prévia.

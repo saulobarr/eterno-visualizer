@@ -113,6 +113,8 @@ data class VisualizerSettings(
     val generativeWorld: GenerativeWorld = GenerativeWorld.VOID_SINGULARITY,
     val worldEnergy: Float = 1f,
     val worldChaos: Float = 0.65f,
+    /** Eterno Scene: scene.json of the project's layer scene (empty = starter template). */
+    val sceneJson: String = "",
     // Rodada C: when a track is imported into a project, its analysis chooses
     // the template. Off by default: nothing changes until the creator asks.
     val autoPresetOnImport: Boolean = false,
@@ -202,7 +204,9 @@ enum class StudioScene {
     /** Eterno Studio 1.0: SDF raymarched & domain-warped generative worlds (4-band audio reactive). */
     GENERATIVE_WORLD,
     /** Lyrics Studio project: background + animated text only (no spectrum). */
-    LYRICS
+    LYRICS,
+    /** Eterno Scene (beta): the founder's own layer editor, drawn by scene.SceneRenderer. */
+    ETERNO_SCENE
 }
 
 enum class SpectrumStyle(val label: String, val subtitle: String) {
@@ -264,7 +268,8 @@ enum class StudioPreset(val label: String, val subtitle: String) {
     PRISM_ORB("Prism Orb", "Núcleo iridescente e reflexos cromáticos"),
     AURA("Aura · Signature", "Núcleo vivo, anel orgânico e ecos do kick"),
     CRIMSON("Crimson · Avee Flow", "Legado; projetos antigos permanecem acessíveis"),
-    AVEE_REFERENCE("Avee · Reference", "Seis anéis, barras e curvas do arquivo .viz");
+    AVEE_REFERENCE("Avee · Reference", "Seis anéis, barras e curvas do arquivo .viz"),
+    ETERNO_SCENE("Eterno Scene · beta", "Camadas próprias: espectro no grave, capa e brilho no kick");
 
     /**
      * A template is a whole coherent composition, not a background swapped behind
@@ -277,7 +282,7 @@ enum class StudioPreset(val label: String, val subtitle: String) {
         val keepsIdentity = this == FELINE || this == PHONK_PULSE || this == FELINE_REBORN ||
             this == REBORN_CINEMA || this == CYBER_REACTOR ||
             this == VOID_SINGULARITY || this == LIQUID_CHROME ||
-            this == CYBER_OVERDRIVE || this == VHS_ANALOG_HELL
+            this == CYBER_OVERDRIVE || this == VHS_ANALOG_HELL || this == ETERNO_SCENE
         fun noTitle(project: CompositionProject) = project.withLayer(
             project.layer(LayerId.TITLE).copy(visible = false))
         fun subduedSpectrum(project: CompositionProject, opacity: Float) = project.withLayer(
@@ -296,6 +301,7 @@ enum class StudioPreset(val label: String, val subtitle: String) {
             PRISM_ORB -> subduedSpectrum(noTitle(clean), .18f)
             AURA -> noTitle(clean).withLayer(clean.layer(LayerId.PARTICLES).copy(visible = false))
             CRIMSON, AVEE_REFERENCE -> clean // Native shaders own their particles.
+            ETERNO_SCENE -> clean // The scene owns every layer.
         }
         return fresh.copy(
             quality = current.quality,
@@ -326,6 +332,13 @@ enum class StudioPreset(val label: String, val subtitle: String) {
     }
 
     fun apply(): VisualizerSettings = when (this) {
+        ETERNO_SCENE -> VisualizerSettings(
+            scene = StudioScene.ETERNO_SCENE,
+            gpuPreviewEnabled = true,
+            beatSyncEnabled = true,
+            sceneJson = com.eterno.visualizer.scene.EternoSceneCodec.encode(
+                com.eterno.visualizer.scene.SceneTemplates.starter())
+        )
         PHONK_PULSE -> FELINE.apply().copy(scene = StudioScene.PHONK_PULSE,
             centerText = "ETERNO", logoPeriodSeconds = 4f)
         FELINE -> VisualizerSettings(

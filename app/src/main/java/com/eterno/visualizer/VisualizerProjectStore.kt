@@ -203,6 +203,7 @@ internal object VisualizerProjectStore {
             put("generativeWorld", s.generativeWorld.name)
             put("worldEnergy", s.worldEnergy.toDouble())
             put("worldChaos", s.worldChaos.toDouble())
+            put("sceneJson", s.sceneJson)
             put("autoPresetOnImport", s.autoPresetOnImport)
             put("referenceScenePath", s.referenceScenePath)
             put("referenceSceneEditsPath", s.referenceSceneEditsPath)
@@ -396,6 +397,7 @@ internal object VisualizerProjectStore {
                     GenerativeWorld.values(), d.generativeWorld),
                 worldEnergy = number("worldEnergy", d.worldEnergy).coerceIn(0.2f, 2f),
                 worldChaos = number("worldChaos", d.worldChaos).coerceIn(0f, 2f),
+                sceneJson = json.optString("sceneJson", d.sceneJson).take(4 * 1024 * 1024),
                 autoPresetOnImport = json.optBoolean("autoPresetOnImport", d.autoPresetOnImport),
                 referenceScenePath = json.optString("referenceScenePath", "").take(1024)
                     .takeIf { it.isEmpty() ||

@@ -159,6 +159,7 @@ internal object MainScreensLogic {
         StudioScene.AURORA_DREAM -> StudioPreset.AURORA_DREAM
         StudioScene.CRIMSON -> StudioPreset.CRIMSON
         StudioScene.CLASSIC, StudioScene.LYRICS -> StudioPreset.NIGHTDRIVE
+        StudioScene.ETERNO_SCENE -> StudioPreset.ETERNO_SCENE
     }
 
     /** Templates shown first: few, visually distinct. */

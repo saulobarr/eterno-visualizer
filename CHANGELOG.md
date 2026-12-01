@@ -2,6 +2,20 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.3.1 · correção: app fechava ao escolher os templates novos] — 2026-12-01
+
+- **Causa:** com filtro ligado, a prévia roda na GPU numa thread própria e consultava o ExoPlayer a cada quadro. O ExoPlayer só aceita a thread em que foi criado e lança "Player is accessed on the wrong thread", o que derrubava o app repetidamente. Só os templates novos ligam filtro, por isso só eles quebravam.
+- **Correção:** a prévia lê uma cópia segura da posição do player (atualizada na thread principal e extrapolada pelo tempo). Erros de GPU na prévia com filtro passam a ser capturados e mostrados como aviso, sem fechar o app. Teste de regressão `previewClockNeverTouchesThePlayerOffItsThread`.
+
+## [1.3.0 · Ambient Studio: projetos salvos sozinhos, tela cheia, filtros em GPU e 5 templates LAB] — 2026-12-01
+
+- **Projetos:** o Ambient Studio abre na biblioteca de projetos ("Eterno 00", "Eterno 01"…), com abrir, renomear, duplicar e excluir com confirmação. Cada alteração é salva sozinha (gravação atômica) e também ao sair. O rascunho antigo vira "Eterno 00". O nome "Eterno Beta" saiu: agora é **Ambient Studio**.
+- **Tela cheia no editor:** as barras do sistema ficam escondidas enquanto se edita (deslize para mostrá-las por um instante); voltam ao sair.
+- **Destaque da música atual:** interruptor claro no topo da aba Texto para ligar/desligar.
+- **Filtros em GPU** (prévia = MP4): VHS, TV de tubo (CRT), Super 8, Filme 16 mm, Technicolor, Sépia, Preto e branco, Golden hour, Inverno frio, Natal quente, Retrô desbotado, Sonho suave, Noir; intensidade e modo confortável (sem cintilação). Aba Efeitos agora também no modo Simples (só filtros).
+- **5 templates novos (LAB · em refinamento):** Christmas VHS (com carimbo de videocassete), Old Christmas TV, Super 8 Home Movie, Vintage Christmas 1950s, Golden Christmas. Notas da revisão 7,0–7,5: abaixo do mínimo 8, por isso marcados como LAB.
+- Categoria nova "Analógico". Testes: 543 (novos em `AmbientStudioV3Test`). **Não testado no Redmi.**
+
 ## [1.2.0 · Ambient Studio: contraste, motor de playlists, destaque da música atual e tipografia] — 2026-12-01
 
 - **Contraste corrigido na raiz:** o Material3 usa preto como cor de texto padrão; telas sem `Surface` (o Ambient Studio) mostravam texto preto no fundo escuro. O tema do app agora fornece o texto claro como padrão, e a tela do Ambient usa `Surface`. Teste de regressão.

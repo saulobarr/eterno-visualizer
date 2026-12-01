@@ -45,6 +45,7 @@ Caso de uso real: canal **Skyloom** (playlists natalinas de até 60 min). O víd
 - Notas da última revisão (preview, antes do Redmi): Santa 6,5 · Lareira 7 · Vila 6,5. Próximo salto de qualidade está na arte (rosto/mãos do Papai Noel, textura de tecido, árvore com mais variação de verde e ornamentos), não em mais efeitos.
 
 ## Interface (erros que custaram teste no Redmi)
+- **Crash nos templates com filtro (1.3.0):** a prévia `GLSurfaceView` chama o relógio na thread do GL; o relógio lia o ExoPlayer → `IllegalStateException: Player is accessed on the wrong thread` (Media3 1.10 lança por padrão). Regra: renderizador fora da thread principal só lê snapshot (`AmbientPlayback.sample()` na UI + `estimatedPositionUs()`), e todo `onDrawFrame` tem try/catch que avisa em vez de derrubar o app. Teste `AmbientPreviewThreadingTest`.
 - **Texto preto invisível:** o `LocalContentColor` padrão do Material3 é preto; tela sem `Surface` herdava preto no fundo escuro. Correção na raiz: `EternoTheme` fornece `LocalContentColor = EternoColors.Text` e a tela do Ambient usa `Surface(contentColor=Text)`. Teste `themeProvidesLightTextByDefault`. Em telas novas: nunca `Color.Black` em texto de interface.
 - Interface organizada em abas Templates · Cena · Texto · Efeitos · Música · Exportar, seções recolhíveis (`AmbientSection`), modo Simples/Avançado, desfazer/refazer (`SettingsHistory`, sliders viram um passo).
 
@@ -65,11 +66,19 @@ Caso de uso real: canal **Skyloom** (playlists natalinas de até 60 min). O víd
 - Robolectric com gráficos nativos para render no JVM (download/rede bloqueados no ambiente; não contornar).
 - Templates que são só variação de cor; partículas como círculos coloridos sem comportamento físico.
 
+## Rodada 3 (dez/2026) — fundador aprovou 1.2.0
+- Pedidos: interruptor claro para desligar o destaque amarelo; **tela cheia no editor** (a barra de navegação do celular cobria os controles); **projetos salvos sozinhos** com nome "Eterno NN"; o studio deixou de ser "Beta" (agora "Ambient Studio").
+- Feito: `AmbientProjectStore` (um JSON por projeto, gravação atômica, rascunho antigo vira "Eterno 00"), biblioteca de projetos ao abrir, autosave com debounce + ao sair; `WindowInsetsControllerCompat` esconde as barras só no editor (deslize mostra por um instante).
+- Filtros em GPU (`AmbientFilterPass`, um shader, 13 looks): mesmo código na exportação (substituiu o blit) e na prévia (`GLSurfaceView` só quando há filtro; sem filtro fica o Canvas aprovado). Ruído semeado pelo quadro dentro do loop → filtro também sem emenda. Modo confortável remove cintilação.
+- 5 templates novos com filtros (VHS, CRT, Super 8, Vintage 50s, Golden) ficaram entre 7,0 e 7,5 → marcados "LAB · em refinamento" (`AmbientCatalog.LAB`), não como prontos.
+- Carimbo (data de câmera) vai no canto inferior esquerdo: no topo colidia com marca/título.
+
 ## Notas por rodada (preview, antes do Redmi)
 - R1: Santa 6,5 · Lareira 7 · Vila 6,5. R2 (tipografia + destaque): Santa ~7,0 · Lareira ~7,2 · Vila ~7,2.
+- R3 (LAB): CRT 7,5 · Vintage 50s 7,3 · Golden 7,3 · VHS 7,0 · Super 8 7,0. O teto atual é a arte vetorial; o próximo salto para ≥ 8 é arte pintada/rasterizada e composições exclusivas (não reaproveitar a mesma sala).
 
 ## Próximos passos conhecidos
-- Filtros VHS/CRT/Super 8 exigem mover a prévia de Canvas para GPU (GLSurfaceView) com os mesmos shaders da exportação; fazer como bloco próprio, não pela metade.
+- Moldura física de TV editável por cima do CRT (precisa de passe de sobreposição depois do filtro).
 - Templates Deluxe (meta ≥ 8): arte rasterizada pintada (personagem, tecidos), mais camadas de profundidade, fumaça de chaminé, cortinas com movimento.
 - Arrastar e soltar na playlist (hoje: subir/descer e seleção múltipla).
 - Undo/redo e "salvar como template" no Ambient Studio.

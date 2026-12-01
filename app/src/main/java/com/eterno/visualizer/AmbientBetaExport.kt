@@ -211,7 +211,7 @@ internal object AmbientBetaExport {
         val mux=MediaMuxer(file.absolutePath,MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
         var surface:android.view.Surface?=null
         var egl:EternoEncoderEgl?=null
-        var blit:AmbientBlit?=null
+        var blit:AmbientFilterPass?=null
         var bitmap:Bitmap?=null
         var started=false
         var track=-1
@@ -247,7 +247,9 @@ internal object AmbientBetaExport {
             val input=codec.createInputSurface();surface=input
             val e=EternoEncoderEgl(input);egl=e;e.makeCurrent()
             codec.start()
-            val draw=AmbientBlit();blit=draw
+            val draw=AmbientFilterPass();blit=draw
+            val cfg=painter.config
+            val loopFrames=cfg.loopSeconds*FPS
             val frame=Bitmap.createBitmap(painter.width,painter.height,Bitmap.Config.ARGB_8888);bitmap=frame
             val canvas=Canvas(frame)
             for(i in 0 until count) {
@@ -255,7 +257,9 @@ internal object AmbientBetaExport {
                 drain(false)
                 val enter=if(entrance) (i/(FPS*ENTRANCE_SECONDS)).toFloat().coerceIn(0f,1f) else 1f
                 painter.draw(canvas,(startFrame+i).toDouble()/FPS,active,enter)
-                draw.render(frame)
+                val global=startFrame+i
+                draw.render(frame,frame.width,frame.height,cfg.filter,cfg.filterIntensity,
+                    AmbientMotion.phase(global.toDouble()/FPS,cfg.loopSeconds).toFloat(),(global%loopFrames).toInt(),cfg.filterComfort)
                 EGLExt.eglPresentationTimeANDROID(e.display,e.window,i*1_000_000_000L/FPS)
                 check(e.swapBuffers()) { "Falha no envio do quadro" }
                 if(i%15==0) progress(i*100/count)
@@ -277,42 +281,6 @@ internal object AmbientBetaExport {
         }
     }
 
-}
-
-/** Full-screen bitmap blitter in the existing recordable EGL context. */
-private class AmbientBlit : AutoCloseable {
-    private val texture=IntArray(1)
-    private val vao=IntArray(1)
-    private val program:Int
-    private var initialized=false
-    init {
-        fun shader(type:Int,source:String):Int {
-            val id=GL.glCreateShader(type);GL.glShaderSource(id,source);GL.glCompileShader(id)
-            val status=IntArray(1);GL.glGetShaderiv(id,GL.GL_COMPILE_STATUS,status,0)
-            check(status[0]!=0) { GL.glGetShaderInfoLog(id) };return id
-        }
-        val vs=shader(GL.GL_VERTEX_SHADER,"#version 300 es\nout vec2 uv;void main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));uv=vec2(p.x,1.0-p.y);gl_Position=vec4(p*2.0-1.0,0.0,1.0);}")
-        val fs=shader(GL.GL_FRAGMENT_SHADER,"#version 300 es\nprecision mediump float;in vec2 uv;uniform sampler2D image;out vec4 frag;void main(){frag=texture(image,uv);}")
-        program=GL.glCreateProgram();GL.glAttachShader(program,vs);GL.glAttachShader(program,fs);GL.glLinkProgram(program)
-        val status=IntArray(1);GL.glGetProgramiv(program,GL.GL_LINK_STATUS,status,0)
-        GL.glDeleteShader(vs);GL.glDeleteShader(fs);check(status[0]!=0) { GL.glGetProgramInfoLog(program) }
-        GL.glGenTextures(1,texture,0);GL.glBindTexture(GL.GL_TEXTURE_2D,texture[0])
-        GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_MIN_FILTER,GL.GL_LINEAR)
-        GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_MAG_FILTER,GL.GL_LINEAR)
-        GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_WRAP_S,GL.GL_CLAMP_TO_EDGE)
-        GL.glTexParameteri(GL.GL_TEXTURE_2D,GL.GL_TEXTURE_WRAP_T,GL.GL_CLAMP_TO_EDGE)
-        GL.glGenVertexArrays(1,vao,0)
-    }
-    fun render(bitmap:Bitmap) {
-        GL.glViewport(0,0,bitmap.width,bitmap.height);GL.glUseProgram(program)
-        GL.glActiveTexture(GL.GL_TEXTURE0);GL.glBindTexture(GL.GL_TEXTURE_2D,texture[0])
-        if(!initialized){GLUtils.texImage2D(GL.GL_TEXTURE_2D,0,bitmap,0);initialized=true}
-        else GLUtils.texSubImage2D(GL.GL_TEXTURE_2D,0,0,0,bitmap)
-        GL.glUniform1i(GL.glGetUniformLocation(program,"image"),0)
-        GL.glBindVertexArray(vao[0]);GL.glDrawArrays(GL.GL_TRIANGLES,0,3)
-        check(GL.glGetError()==GL.GL_NO_ERROR) { "Falha OpenGL ao renderizar ambiente" }
-    }
-    override fun close(){GL.glDeleteTextures(1,texture,0);GL.glDeleteVertexArrays(1,vao,0);GL.glDeleteProgram(program)}
 }
 
 /** One run of the video that shows the same highlighted song. */

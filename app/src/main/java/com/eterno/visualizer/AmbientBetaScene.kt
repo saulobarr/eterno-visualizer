@@ -15,7 +15,9 @@ internal enum class AmbientEffect(val label: String) {
 internal enum class AmbientArt(val label: String) {
     POSTCARD("Christmas Postcard"), CITY("Midnight Avenue"), DECO("Velvet Jazz"),
     ALPINE("Winter Reverie"), MOON("After Hours"),
-    SANTA("Santa's Christmas Collection"), FIREPLACE("By the Fireplace"), VILLAGE("Christmas Village")
+    SANTA("Santa's Christmas Collection"), FIREPLACE("By the Fireplace"), VILLAGE("Christmas Village"),
+    VHS_MEMORIES("Christmas VHS"), CRT_TV("Old Christmas TV"), SUPER8("Super 8 Home Movie"),
+    VINTAGE_50S("Vintage Christmas 1950s"), GOLDEN("Golden Christmas")
 }
 internal enum class AmbientLayout(val label: String) {
     EDITORIAL("Editorial"), CENTER("Central"), SPLIT("Duas colunas")
@@ -98,7 +100,14 @@ internal data class AmbientConfig(
     val titleShadow: Float = .5f,
     val numberStyle: AmbientNumberStyle = AmbientNumberStyle.ZERO_PAD,
     val divider: AmbientDivider = AmbientDivider.LINE,
-    val listSpacing: Float = 1f
+    val listSpacing: Float = 1f,
+    // ---- Whole-frame look applied on the GPU (preview and export).
+    val filter: AmbientFilter = AmbientFilter.NONE,
+    val filterIntensity: Float = .8f,
+    /** Comfortable viewing: removes flicker/exposure pulsing from analog filters. */
+    val filterComfort: Boolean = true,
+    /** Camcorder / film date stamp in a corner (one or two lines); blank = none. */
+    val stamp: String = ""
 ) {
     /** Lines shown in the video's track list. */
     val trackTitles: List<String> get() {
@@ -131,6 +140,7 @@ internal data class AmbientConfig(
         put("titleGradient",titleGradient); put("titleGlow",titleGlow.toDouble()); put("titleOutline",titleOutline.toDouble())
         put("titleShadow",titleShadow.toDouble()); put("numberStyle",numberStyle.name); put("divider",divider.name)
         put("listSpacing",listSpacing.toDouble())
+        put("filter",filter.name); put("filterIntensity",filterIntensity.toDouble()); put("filterComfort",filterComfort); put("stamp",stamp)
     }.toString()
 
     companion object {
@@ -148,7 +158,8 @@ internal data class AmbientConfig(
             AmbientArt.MOON -> AmbientConfig(art, AmbientEffect.STARS, AmbientLayout.CENTER, AmbientFont.SANS,
                 "After Hours","A SOUNDTRACK FOR THE NIGHT", "Moonlit Avenue\nLate Night Radio\nSlow Motion",
                 bg="#161B36",accent="#B29AD5",ink="#F4E8FF",particleColor="#D8C7FF",density=72,speed=.4f,glow=.65f,grain=.05f)
-            AmbientArt.SANTA, AmbientArt.FIREPLACE, AmbientArt.VILLAGE -> AmbientChristmas.preset(art)
+            AmbientArt.SANTA, AmbientArt.FIREPLACE, AmbientArt.VILLAGE, AmbientArt.VHS_MEMORIES, AmbientArt.CRT_TV,
+            AmbientArt.SUPER8, AmbientArt.VINTAGE_50S, AmbientArt.GOLDEN -> AmbientChristmas.preset(art)
         }
         fun fromJson(raw: String?): AmbientConfig = runCatching {
             val j = JSONObject(raw ?: "{}")
@@ -206,7 +217,11 @@ internal data class AmbientConfig(
                 titleShadow=f("titleShadow",td.titleShadow,0f,1f),
                 numberStyle=AmbientNumberStyle.values().firstOrNull { it.name==j.optString("numberStyle") } ?: td.numberStyle,
                 divider=AmbientDivider.values().firstOrNull { it.name==j.optString("divider") } ?: td.divider,
-                listSpacing=f("listSpacing",td.listSpacing,.8f,1.6f)
+                listSpacing=f("listSpacing",td.listSpacing,.8f,1.6f),
+                filter=AmbientFilter.values().firstOrNull { it.name==j.optString("filter") } ?: d.filter,
+                filterIntensity=f("filterIntensity",d.filterIntensity,0f,1f),
+                filterComfort=j.optBoolean("filterComfort",d.filterComfort),
+                stamp=j.optString("stamp",d.stamp).take(80)
             )
         }.getOrElse { AmbientConfig() }
     }
@@ -236,6 +251,7 @@ internal fun ambientReadImage(context: Context, uri: String): Bitmap? {
 internal class AmbientPainter(private val cfg: AmbientConfig, private val photo: Bitmap?, val width: Int, val height: Int,
                               sprites: AmbientSpriteSource? = null,
                               private val fontAssets: android.content.res.AssetManager? = (sprites as? AndroidAmbientSprites)?.assets) : AutoCloseable {
+    val config: AmbientConfig get() = cfg
     /** Layered (v2) compositions; null = the classic single-layer painter. */
     private val compositor: AmbientCompositor? = if (cfg.layered) AmbientCompositor(cfg, sprites, width, height) else null
     private val p=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -326,7 +342,8 @@ internal class AmbientPainter(private val cfg: AmbientConfig, private val photo:
                     for(j in 0..3)box(c,x+20+j*24,yy+35,x+27+j*24,yy+50,accent,55)}
                 for(i in 0..10){val y=780f+i*11;line(c,0f,y,w,y,accent,1f,25)}
             }
-            AmbientArt.SANTA, AmbientArt.FIREPLACE, AmbientArt.VILLAGE -> Unit // drawn as layered elements
+            AmbientArt.SANTA, AmbientArt.FIREPLACE, AmbientArt.VILLAGE, AmbientArt.VHS_MEMORIES, AmbientArt.CRT_TV,
+            AmbientArt.SUPER8, AmbientArt.VINTAGE_50S, AmbientArt.GOLDEN -> Unit // drawn as layered elements
         }
         if(cfg.grain>0) {
             val noise=Random(51);for(i in 0..4200)circle(c,noise.nextFloat()*w,noise.nextFloat()*h,.45f+noise.nextFloat()*1.1f,if(i%2==0)ink else Color.BLACK,(cfg.grain*85).toInt())
@@ -413,6 +430,15 @@ internal class AmbientPainter(private val cfg: AmbientConfig, private val photo:
             p.alpha=150;p.strokeWidth=2.2f;c.drawRect(26f,26f,w-26f,h-26f,p)
             p.alpha=90;p.strokeWidth=1f;c.drawRect(36f,36f,w-36f,h-36f,p)
             p.style=Paint.Style.FILL
+        }
+        if(cfg.stamp.isNotBlank()) { // camcorder OSD: monospace, white, soft shadow, top-left
+            p.reset();p.isAntiAlias=true;p.typeface=Typeface.MONOSPACE;p.textSize=30f;p.letterSpacing=.08f
+            // Bottom-left, like a camcorder date: never collides with the title block above.
+            val lines=cfg.stamp.lines().take(2)
+            lines.forEachIndexed { i,l -> val y=h-64f-(lines.size-1-i)*40f
+                p.color=Color.BLACK;p.alpha=140;c.drawText(l,66f,y+2f,p)
+                p.color=Color.WHITE;p.alpha=235;c.drawText(l,64f,y,p) }
+            p.letterSpacing=0f
         }
         val dx=cfg.textX*w;val dy=cfg.textY*h
         c.save();c.translate(dx,dy)
@@ -642,14 +668,16 @@ internal object AmbientText {
 }
 
 internal enum class AmbientCategory(val label: String) {
-    FAVORITES("Favoritos"), CHRISTMAS("Natal"), COZY("Aconchego"), URBAN("Urbano"), VINTAGE("Vintage"),
+    FAVORITES("Favoritos"), CHRISTMAS("Natal"), ANALOG("Analógico"), COZY("Aconchego"), URBAN("Urbano"), VINTAGE("Vintage"),
     NATURE("Natureza"), NIGHT("Noturno")
 }
 
 /** Template library: categories, switching that keeps the user's work, blank start. */
 internal object AmbientCatalog {
     fun category(art: AmbientArt): AmbientCategory = when (art) {
-        AmbientArt.POSTCARD, AmbientArt.SANTA, AmbientArt.VILLAGE -> AmbientCategory.CHRISTMAS
+        AmbientArt.POSTCARD, AmbientArt.SANTA, AmbientArt.VILLAGE, AmbientArt.GOLDEN -> AmbientCategory.CHRISTMAS
+        AmbientArt.VHS_MEMORIES, AmbientArt.CRT_TV, AmbientArt.SUPER8 -> AmbientCategory.ANALOG
+        AmbientArt.VINTAGE_50S -> AmbientCategory.VINTAGE
         AmbientArt.FIREPLACE -> AmbientCategory.COZY
         AmbientArt.CITY -> AmbientCategory.URBAN
         AmbientArt.DECO -> AmbientCategory.VINTAGE
@@ -657,6 +685,9 @@ internal object AmbientCatalog {
         AmbientArt.MOON -> AmbientCategory.NIGHT
     }
     fun arts(c: AmbientCategory) = AmbientArt.values().filter { category(it) == c }
+
+    /** New templates that have not reached the 8/10 bar yet: usable, but shown as "LAB · em refinamento". */
+    val LAB = setOf(AmbientArt.VHS_MEMORIES, AmbientArt.CRT_TV, AmbientArt.SUPER8, AmbientArt.VINTAGE_50S, AmbientArt.GOLDEN)
 
     /** A template's look with the user's music, texts and typography choices kept. */
     fun switchTo(current: AmbientConfig, art: AmbientArt): AmbientConfig = AmbientConfig.preset(art).copy(

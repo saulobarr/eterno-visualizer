@@ -24,6 +24,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import java.io.File
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -77,8 +82,65 @@ private class AmbientPreview(context:Context, private val sprites:AmbientSpriteS
     override fun onDetachedFromWindow(){painter?.close();painter=null;super.onDetachedFromWindow()}
 }
 
+/**
+ * Preview through the GPU filter (used only when a filter is active). The painter
+ * draws into a bitmap on the GL thread; the same AmbientFilterPass as the encoder
+ * draws it to the screen, so the preview matches the MP4.
+ */
+private class AmbientGlPreview(context:Context, private val sprites:AmbientSpriteSource?):android.opengl.GLSurfaceView(context) {
+    @Volatile private var config:AmbientConfig?=null
+    @Volatile private var image:Bitmap?=null
+    @Volatile private var dirty=true
+    @Volatile var clock:(()->Triple<Double,Int,Float>?)?=null
+    @Volatile var animate=true
+    @Volatile private var failed=false
+    /** Called on the UI thread when the GPU preview fails (the editor shows a message). */
+    var onError:((String)->Unit)?=null
+    private val epoch=SystemClock.elapsedRealtimeNanos()
+    private val tick=object:Runnable { override fun run() { requestRender(); if(isAttachedToWindow) postDelayed(this,33) } }
+    init {
+        setEGLContextClientVersion(3)
+        setRenderer(object:Renderer {
+            private var painter:AmbientPainter?=null
+            private var frame:Bitmap?=null
+            private val pass=AmbientFilterPass()
+            private var vw=1; private var vh=1
+            override fun onSurfaceCreated(gl:javax.microedition.khronos.opengles.GL10?,c:javax.microedition.khronos.egl.EGLConfig?) { pass.reset() }
+            override fun onSurfaceChanged(gl:javax.microedition.khronos.opengles.GL10?,w:Int,h:Int) { vw=w;vh=h;dirty=true }
+            override fun onDrawFrame(gl:javax.microedition.khronos.opengles.GL10?) {
+                if(failed) { android.opengl.GLES30.glClearColor(.05f,.04f,.06f,1f); android.opengl.GLES30.glClear(android.opengl.GLES30.GL_COLOR_BUFFER_BIT); return }
+                try { drawFrame() } catch(t:Throwable) {
+                    // Never take the app down from the GL thread: report and fall back.
+                    android.util.Log.e("AmbientGlPreview","preview failed",t)
+                    failed=true; post { onError?.invoke(t.message ?: t.javaClass.simpleName) }
+                }
+            }
+            private fun drawFrame() {
+                val cfg=config ?: return
+                if(dirty) {
+                    dirty=false; painter?.close(); frame?.recycle()
+                    val pw=vw.coerceIn(2,1280); val ph=(pw*9/16).coerceAtLeast(2)
+                    painter=AmbientPainter(cfg,image,pw,ph,sprites); frame=Bitmap.createBitmap(pw,ph,Bitmap.Config.ARGB_8888)
+                }
+                val p=painter ?: return; val b=frame ?: return
+                val st=runCatching { clock?.invoke() }.getOrNull()
+                val t=st?.first ?: if(animate)(SystemClock.elapsedRealtimeNanos()-epoch)/1e9 else 0.0
+                p.draw(Canvas(b),t,st?.second ?: -1,st?.third ?: 1f)
+                val loopFrames=cfg.loopSeconds*AmbientBetaExport.FPS
+                val frameIndex=(t*AmbientBetaExport.FPS).toLong()
+                pass.render(b,vw,vh,cfg.filter,cfg.filterIntensity,AmbientMotion.phase(t,cfg.loopSeconds).toFloat(),
+                    (frameIndex%loopFrames).toInt(),cfg.filterComfort)
+            }
+        })
+        renderMode=RENDERMODE_WHEN_DIRTY
+    }
+    fun setScene(c:AmbientConfig,b:Bitmap?) { if(config!=c || image!==b) { config=c;image=b;dirty=true;failed=false } }
+    override fun onAttachedToWindow(){ super.onAttachedToWindow(); post(tick) }
+    override fun onDetachedFromWindow(){ removeCallbacks(tick); super.onDetachedFromWindow() }
+}
+
 private enum class AmbientTab(val label:String, val advancedOnly:Boolean=false) {
-    TEMPLATES("Templates"), SCENE("Cena",true), TEXT("Texto"), EFFECTS("Efeitos",true), MUSIC("Música"), EXPORT("Exportar")
+    TEMPLATES("Templates"), SCENE("Cena",true), TEXT("Texto"), EFFECTS("Efeitos"), MUSIC("Música"), EXPORT("Exportar")
 }
 
 private fun displayName(ctx:Context,uri:Uri):String = runCatching {
@@ -91,7 +153,13 @@ internal fun AmbientBetaScreen(onBack:()->Unit) {
     val ctx=LocalContext.current
     val scope=rememberCoroutineScope()
     val prefs=remember { ctx.getSharedPreferences("eterno_ambient_beta_v1",Context.MODE_PRIVATE) }
-    var cfg by remember { mutableStateOf(AmbientConfig.fromJson(prefs.getString("draft",null))) }
+    val store=remember { AmbientProjectStore(File(ctx.filesDir,"ambient_projects")) }
+    // Projects replace the single draft: the old draft becomes "Eterno 00" once.
+    var projects by remember { mutableStateOf(store.apply { migrateDraft(prefs.getString("draft",null),System.currentTimeMillis())
+        ?.let { prefs.edit().remove("draft").apply() } }.list()) }
+    var project by remember { mutableStateOf<AmbientProject?>(null) }
+    var cfg by remember { mutableStateOf(AmbientConfig()) }
+    fun openProject(p:AmbientProject){ project=p; cfg=p.config }
     val history=remember { SettingsHistory<AmbientConfig>() }
     var historyTick by remember { mutableIntStateOf(0) }
     fun update(n:AmbientConfig){ if(n!=cfg){ history.record(cfg,SystemClock.uptimeMillis()); cfg=n; historyTick++ } }
@@ -128,18 +196,35 @@ internal fun AmbientBetaScreen(onBack:()->Unit) {
             cfg=cfg.copy(playlist=cfg.playlist.map { t -> measured[t.id]?.takeIf { it>0 }?.let { t.copy(sourceDurationUs=it) } ?: t })
         }
     }
-    LaunchedEffect(Unit) { while(true) { positionUs=playback.globalPositionUs(); playing=playback.playing; delay(120) } }
+    LaunchedEffect(Unit) { var n=0; while(true) { playback.sample()
+        if(n++%4==0) { positionUs=playback.globalPositionUs(); playing=playback.playing }; delay(30) } }
     LaunchedEffect(cfg.imageUri) {
         val new=withContext(Dispatchers.IO) { runCatching { ambientReadImage(ctx,cfg.imageUri) }.getOrNull() }
         // View may still hold the previous bitmap until its update; GC owns old images.
         image=new
         if(new==null && cfg.imageUri.isNotBlank()) message="Revincule a imagem do projeto."
     }
-    LaunchedEffect(cfg) {
-        delay(350);withContext(Dispatchers.IO) { prefs.edit().putString("draft",cfg.json()).apply() }
+    // Autosave: every change is written to the open project (debounced, off the UI thread).
+    LaunchedEffect(cfg,project?.id) {
+        val p=project ?: return@LaunchedEffect
+        delay(600)
+        val saved=p.copy(config=cfg,updatedAt=System.currentTimeMillis())
+        withContext(Dispatchers.IO) { runCatching { store.save(saved) } }
     }
     val latestCfg by rememberUpdatedState(cfg)
-    DisposableEffect(Unit) { onDispose { prefs.edit().putString("draft",latestCfg.json()).apply() } }
+    val latestProject by rememberUpdatedState(project)
+    DisposableEffect(Unit) { onDispose { latestProject?.let { runCatching { store.save(it.copy(config=latestCfg,updatedAt=System.currentTimeMillis())) } } } }
+    // Full screen while editing: the phone's navigation bar was covering the bottom controls.
+    val view=LocalView.current
+    DisposableEffect(project!=null) {
+        val window=(view.context as? android.app.Activity)?.window
+        val controller=window?.let { WindowCompat.getInsetsController(it,view) }
+        if(project!=null) {
+            controller?.systemBarsBehavior=WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller?.hide(WindowInsetsCompat.Type.systemBars())
+        }
+        onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
+    }
     fun retain(uri:Uri) { runCatching { ctx.contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION) } }
     val choosePhoto=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if(uri!=null){retain(uri);update(cfg.copy(imageUri=uri.toString()))}
@@ -175,36 +260,52 @@ internal fun AmbientBetaScreen(onBack:()->Unit) {
             }
         }
     }
-    BackHandler { if(exporting) message="Cancele a exportação antes de sair." else onBack() }
+    BackHandler { if(exporting) message="Cancele a exportação antes de sair."
+        else if(project!=null) { project?.let { runCatching { store.save(it.copy(config=cfg,updatedAt=System.currentTimeMillis())) } }
+            projects=store.list(); project=null; playback.pause() }
+        else onBack() }
+    if(project==null) {
+        AmbientProjectLibrary(projects,onBack,
+            onOpen={ openProject(it) },
+            onNew={ val p=store.create(AmbientConfig.preset(AmbientArt.SANTA),System.currentTimeMillis()); projects=store.list(); openProject(p) },
+            onDuplicate={ store.duplicate(it.id,System.currentTimeMillis()); projects=store.list() },
+            onRename={ p,name -> store.save(p.copy(name=name.take(60).ifBlank { p.name })); projects=store.list() },
+            onDelete={ store.delete(it.id); projects=store.list() })
+        return
+    }
     Surface(Modifier.fillMaxSize(),color=EternoColors.Background,contentColor=EternoColors.Text) {
     Column(Modifier.fillMaxSize().padding(horizontal=16.dp)) {
         Row(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically) {
-            TextButton(onClick=onBack,enabled=!exporting){Text("Voltar")}
+            TextButton(onClick={ project?.let { runCatching { store.save(it.copy(config=cfg,updatedAt=System.currentTimeMillis())) } }
+                projects=store.list(); project=null; playback.pause() },enabled=!exporting){Text("Projetos")}
             Column(Modifier.weight(1f)) {
-                Text("Eterno Beta",fontSize=21.sp,fontWeight=FontWeight.Bold,color=EternoColors.Text)
-                Text("AMBIENT STUDIO",fontSize=10.sp,color=EternoColors.Muted,letterSpacing=1.8.sp)
+                Text(project?.name ?: "",fontSize=19.sp,fontWeight=FontWeight.Bold,color=EternoColors.Text,maxLines=1)
+                Text("AMBIENT STUDIO · SALVO AUTOMATICAMENTE",fontSize=9.sp,color=EternoColors.Muted,letterSpacing=1.4.sp)
             }
             key(historyTick) {
                 TextButton(enabled=history.canUndo && !exporting,onClick={ history.undo(cfg)?.let{cfg=it;historyTick++} }){Text("Desfazer")}
                 TextButton(enabled=history.canRedo && !exporting,onClick={ history.redo(cfg)?.let{cfg=it;historyTick++} }){Text("Refazer")}
             }
         }
-        AndroidView(
+        val previewClock:()->Triple<Double,Int,Float>? = {
+            // Called by the preview renderers (the GL one runs on its own thread): snapshot only.
+            if(playback.estimatedPlaying && latestSegments.isNotEmpty()) {
+                val t=playback.estimatedPositionUs()
+                val i=AmbientPlaylistPlan.activeIndex(latestSegments,t)
+                val since=(t-latestSegments[i].startUs)/1e6
+                Triple(t/1e6,i,(since/AmbientBetaExport.ENTRANCE_SECONDS).toFloat().coerceIn(0f,1f))
+            } else null
+        }
+        val previewModifier=Modifier.fillMaxWidth().aspectRatio(16f/9f).clip(RoundedCornerShape(10.dp))
+        if(cfg.filter==AmbientFilter.NONE) AndroidView(
             factory={AmbientPreview(it,sprites)},
-            update={v->
-                v.animate=animate && !exporting;v.setScene(cfg,image)
-                v.clock={
-                    if(playback.playing && latestSegments.isNotEmpty()) {
-                        val t=playback.globalPositionUs()
-                        val i=AmbientPlaylistPlan.activeIndex(latestSegments,t)
-                        val since=(t-latestSegments[i].startUs)/1e6
-                        Triple(t/1e6,i,(since/AmbientBetaExport.ENTRANCE_SECONDS).toFloat().coerceIn(0f,1f))
-                    } else null
-                }
-                v.invalidate()
-            },
-            modifier=Modifier.fillMaxWidth().aspectRatio(16f/9f).clip(RoundedCornerShape(10.dp))
-        )
+            update={v-> v.animate=animate && !exporting;v.setScene(cfg,image);v.clock=previewClock;v.invalidate() },
+            modifier=previewModifier)
+        else AndroidView(
+            factory={AmbientGlPreview(it,sprites)},
+            update={v-> v.animate=animate && !exporting;v.setScene(cfg,image);v.clock=previewClock
+                v.onError={ m -> message="Prévia com filtro indisponível neste aparelho ($m). O filtro ainda pode ser desligado na aba Efeitos." } },
+            modifier=previewModifier)
         // Transport: the whole playlist on one timeline.
         val totalUs=if(cfg.playlist.size==1) cfg.playlist[0].durationUs else AmbientPlaylistPlan.totalUs(cfg.playlist,0)
         if(cfg.playlist.isNotEmpty() && !exporting) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
@@ -259,7 +360,10 @@ internal fun AmbientBetaScreen(onBack:()->Unit) {
                                 AndroidView(factory={AmbientPreview(it,sprites).apply{animate=false}},update={it.setScene(preview,null)},
                                     modifier=Modifier.fillMaxWidth().aspectRatio(16f/9f))
                                 Row(Modifier.padding(horizontal=8.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically) {
-                                    Text(art.label,Modifier.weight(1f),fontSize=12.sp,maxLines=1,color=if(cfg.art==art)EternoColors.Accent else EternoColors.Text)
+                                    Column(Modifier.weight(1f)) {
+                                        Text(art.label,fontSize=12.sp,maxLines=1,color=if(cfg.art==art)EternoColors.Accent else EternoColors.Text)
+                                        if(art in AmbientCatalog.LAB) Text("LAB · em refinamento",fontSize=9.sp,color=EternoColors.Muted,letterSpacing=.8.sp)
+                                    }
                                     Text(if(art.name in favorites)"★" else "☆",color=EternoColors.Accent,modifier=Modifier.clickable {
                                         favorites=if(art.name in favorites) favorites-art.name else favorites+art.name
                                         prefs.edit().putStringSet("favorites",favorites).apply()
@@ -295,7 +399,19 @@ internal fun AmbientBetaScreen(onBack:()->Unit) {
                 }
                 AmbientTab.TEXT -> AmbientTextTab(cfg,advanced){update(it)}
                 AmbientTab.EFFECTS -> {
-                    if(cfg.layered) {
+                    AmbientSection("Filtros",initiallyOpen=true) {
+                        Text("Analógicos",fontSize=12.sp,color=EternoColors.Muted)
+                        AmbientChoices(AmbientFilter.values().filter { it==AmbientFilter.NONE || it.analog },cfg.filter,{it.label}){update(cfg.copy(filter=it))}
+                        Text("Cor e cinema",fontSize=12.sp,color=EternoColors.Muted)
+                        AmbientChoices(AmbientFilter.values().filter { !it.analog && it!=AmbientFilter.NONE },cfg.filter,{it.label}){update(cfg.copy(filter=it))}
+                        if(cfg.filter!=AmbientFilter.NONE) {
+                            AmbientSlider("Intensidade do filtro",cfg.filterIntensity,0f..1f){update(cfg.copy(filterIntensity=it))}
+                            if(cfg.filter.analog) AmbientToggle("Modo confortável (sem cintilação)",cfg.filterComfort){update(cfg.copy(filterComfort=it))}
+                        }
+                        Text("O filtro roda na GPU igual na prévia e no MP4.",fontSize=11.sp,color=EternoColors.Muted)
+                    }
+                    if(!advanced) { Text("Partículas, luzes e animação ficam no modo Avançado.",fontSize=12.sp,color=EternoColors.Muted) }
+                    else if(cfg.layered) {
                         AmbientSection("Partículas",initiallyOpen=true) { AmbientParticlesPanel(cfg){update(it)} }
                         AmbientSection("Luzes") { AmbientLightsPanel(cfg){update(it)} }
                     } else AmbientSection("Partículas",initiallyOpen=true) {
@@ -307,7 +423,7 @@ internal fun AmbientBetaScreen(onBack:()->Unit) {
                         AmbientSlider("Opacidade",cfg.opacity,0f..1f){update(cfg.copy(opacity=it))}
                         AmbientSlider("Halo luminoso",cfg.glow,0f..1f){update(cfg.copy(glow=it))}
                     }
-                    AmbientSection("Animação") {
+                    if(advanced) AmbientSection("Animação") {
                         AmbientToggle("Animar a prévia",animate){animate=it}
                         AmbientSlider("Ciclo do loop (segundos)",cfg.loopSeconds.toFloat(),5f..30f){update(cfg.copy(loopSeconds=it.roundToInt()))}
                         Text("Todos os movimentos fecham o ciclo sem emenda; ciclos maiores dão mais variedade e custam mais na exportação.",fontSize=11.sp,color=EternoColors.Muted)
@@ -347,6 +463,8 @@ internal fun AmbientBetaScreen(onBack:()->Unit) {
 private fun AmbientTextTab(cfg:AmbientConfig,advanced:Boolean,update:(AmbientConfig)->Unit) {
     AmbientSection("Conteúdo",initiallyOpen=true) {
         AmbientToggle("Mostrar textos",cfg.showText){update(cfg.copy(showText=it))}
+        AmbientToggle("Destacar a música que está tocando (cor e animação)",cfg.highlight!=AmbientHighlight.OFF){ on ->
+            update(cfg.copy(highlight=if(on) AmbientHighlight.GOLDEN else AmbientHighlight.OFF)) }
         AmbientField("Título",cfg.title){update(cfg.copy(title=it.take(100)))}
         AmbientField("Subtítulo",cfg.subtitle){update(cfg.copy(subtitle=it.take(120)))}
         AmbientField("Marca",cfg.brand){update(cfg.copy(brand=it.take(50)))}
@@ -428,5 +546,54 @@ internal fun AmbientSlider(label:String,value:Float,range:ClosedFloatingPointRan
 internal fun <T> AmbientChoices(values:List<T>,current:T,label:(T)->String,onChange:(T)->Unit) {
     Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
         values.forEach { FilterChip(selected=it==current,onClick={onChange(it)},label={Text(label(it))}) }
+    }
+}
+
+/** Ambient Studio home: the user's projects (saved automatically). */
+@Composable
+private fun AmbientProjectLibrary(projects:List<AmbientProject>,onBack:()->Unit,onOpen:(AmbientProject)->Unit,onNew:()->Unit,
+                                  onDuplicate:(AmbientProject)->Unit,onRename:(AmbientProject,String)->Unit,onDelete:(AmbientProject)->Unit) {
+    var renaming by remember { mutableStateOf<AmbientProject?>(null) }
+    var deleting by remember { mutableStateOf<AmbientProject?>(null) }
+    Surface(Modifier.fillMaxSize(),color=EternoColors.Background,contentColor=EternoColors.Text) {
+        Column(Modifier.fillMaxSize().navigationBarsPadding().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                TextButton(onClick=onBack){Text("Voltar")}
+                Column(Modifier.weight(1f)) {
+                    Text("Ambient Studio",fontSize=22.sp,fontWeight=FontWeight.Bold,color=EternoColors.Text)
+                    Text("Playlists longas e cenas animadas · projetos salvos sozinhos",fontSize=12.sp,color=EternoColors.Muted)
+                }
+            }
+            Button(onClick=onNew,modifier=Modifier.fillMaxWidth()){Text("Novo projeto")}
+            if(projects.isEmpty()) Text("Nenhum projeto ainda. Toque em Novo projeto para começar.",color=EternoColors.Muted)
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                projects.forEach { p ->
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(EternoColors.Card).clickable { onOpen(p) }.padding(12.dp)) {
+                        Text(p.name,fontSize=16.sp,fontWeight=FontWeight.SemiBold,color=EternoColors.Text)
+                        Text("${p.config.art.label} · ${p.config.playlist.size} música(s) · editado ${java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,java.text.DateFormat.SHORT).format(java.util.Date(p.updatedAt))}",
+                            fontSize=12.sp,color=EternoColors.Muted)
+                        Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                            TextButton(onClick={onOpen(p)}){Text("Abrir")}
+                            TextButton(onClick={renaming=p}){Text("Renomear")}
+                            TextButton(onClick={onDuplicate(p)}){Text("Duplicar")}
+                            TextButton(onClick={deleting=p}){Text("Excluir",color=EternoColors.Error)}
+                        }
+                    }
+                }
+            }
+        }
+    }
+    renaming?.let { p ->
+        var name by remember(p.id) { mutableStateOf(p.name) }
+        AlertDialog(onDismissRequest={renaming=null},title={Text("Renomear projeto")},
+            text={OutlinedTextField(value=name,onValueChange={name=it.take(60)},singleLine=true)},
+            confirmButton={TextButton(onClick={onRename(p,name);renaming=null}){Text("Salvar")}},
+            dismissButton={TextButton(onClick={renaming=null}){Text("Cancelar")}})
+    }
+    deleting?.let { p ->
+        AlertDialog(onDismissRequest={deleting=null},title={Text("Excluir ${p.name}?")},
+            text={Text("O projeto será apagado deste aparelho. As músicas e imagens originais não são apagadas.")},
+            confirmButton={TextButton(onClick={onDelete(p);deleting=null}){Text("Excluir",color=EternoColors.Error)}},
+            dismissButton={TextButton(onClick={deleting=null}){Text("Cancelar")}})
     }
 }

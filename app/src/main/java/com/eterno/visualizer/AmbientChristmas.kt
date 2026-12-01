@@ -82,7 +82,73 @@ internal object AmbientChristmas {
         AmbientArt.FIREPLACE -> AmbientTypePreset.SCRIPT.applyTo(fireplace()).copy(highlight = AmbientHighlight.SPOTLIGHT, titleScale = 1.05f,
             listFont = AmbientTypeface.BASKERVILLE, trackScale = 1.1f)
         AmbientArt.VILLAGE -> AmbientTypePreset.VINTAGE_SERIF.applyTo(village()).copy(highlight = AmbientHighlight.NOW_PLAYING)
+        AmbientArt.VHS_MEMORIES -> vhsMemories()
+        AmbientArt.CRT_TV -> crtTv()
+        AmbientArt.SUPER8 -> super8()
+        AmbientArt.VINTAGE_50S -> vintage50s()
+        AmbientArt.GOLDEN -> golden()
         else -> AmbientConfig.preset(art)
+    }
+
+    /** Fireplace night recorded on a home VCR: living tape (tracking band, chroma bleed), OSD stamp. */
+    private fun vhsMemories(): AmbientConfig = AmbientTypePreset.POSTER.applyTo(fireplace()).copy(
+        art = AmbientArt.VHS_MEMORIES, title = "Christmas Tapes", subtitle = "HOME VIDEO · DECEMBER 1994",
+        stamp = "▶ PLAY   SP\nDEC.24 1994   9:41 PM", filter = AmbientFilter.VHS, filterIntensity = .85f,
+        accent = "#F0C987", ink = "#FFF3DE", titleScale = .95f, highlight = AmbientHighlight.MINIMAL, activeColor = "#FFE08A",
+        frame = false, grain = .04f)
+
+    /** The village seen on an old tube television: curvature, slot mask, warm glass glow. */
+    private fun crtTv(): AmbientConfig = AmbientTypePreset.DECO.applyTo(village()).copy(
+        art = AmbientArt.CRT_TV, title = "Christmas on TV", subtitle = "THE HOLIDAY BROADCAST", filter = AmbientFilter.CRT,
+        filterIntensity = .9f, frame = false, highlight = AmbientHighlight.NOW_PLAYING, activeColor = "#FFD27A",
+        textLeft = .16f, textRight = .84f)
+
+    /** Family home movie: Super 8 grain, gate weave, dust, light leaks, date stamp. */
+    private fun super8(): AmbientConfig {
+        val base = fireplace()
+        return AmbientTypePreset.SCRIPT.applyTo(base).copy(
+            art = AmbientArt.SUPER8, title = "Our Christmas", subtitle = "HOME MOVIES · 1978", stamp = "24 DEC 78",
+            filter = AmbientFilter.SUPER8, filterIntensity = .85f, frame = false, accent = "#F2D19B", ink = "#FFF4E0",
+            highlight = AmbientHighlight.UNDERLINE, activeColor = "#FFE2A8", listFont = AmbientTypeface.BASKERVILLE, trackScale = 1.1f,
+            particleLayers = base.particleLayers + AmbientParticleLayer("dust", AmbientParticleKind.GOLD_DUST, AmbientDepth.FRONT, 22, .5f, .8f, 1.8f,
+                turbulence = 1f, opacity = .4f, color = 0xFFFFE9C4.toInt(), seed = 81))
+    }
+
+    /** 1950s record-sleeve Christmas: cream paper, red & green, retro poster type, period fade. */
+    private fun vintage50s(): AmbientConfig {
+        val s = santa()
+        return AmbientTypePreset.POSTER.applyTo(s).copy(
+            art = AmbientArt.VINTAGE_50S, title = "A Merry Little Christmas", subtitle = "SONGS FOR THE HOLIDAY SEASON · VOL. 1",
+            bg = "#EFE3C6", bgBottom = "#D5BE92", ink = "#7E1A14", accent = "#2E5A43", particleColor = "#FFFFFF",
+            filter = AmbientFilter.RETRO_FADE, filterIntensity = .7f, grain = .16f, dim = 0f, frame = true,
+            titleOutline = 0f, titleShadow = .15f, titleScale = .78f, highlight = AmbientHighlight.MINIMAL, activeColor = "#2E5A43",
+            lights = s.lights.filter { it.id != "key-light" },
+            particleLayers = listOf(AmbientParticleLayer("snow", AmbientParticleKind.SNOW, AmbientDepth.MID, 45, .8f, 2f, 4f,
+                turbulence = .6f, opacity = .9f, color = 0xFFFFFFFF.toInt(), seed = 91)))
+    }
+
+    /** Emerald and restrained gold: luxe serif, bells, baubles, warm grade, slow gold dust. */
+    private fun golden(): AmbientConfig {
+        val s = santa()
+        val keep = s.elements.filter { it.id != "santa" && it.id != "gifts-2" }
+        val bells = keep.map { e -> when (e.id) {
+            "bell" -> e.copy(x = .14f, y = .24f, scale = .26f)
+            "bell-2" -> e.copy(x = .21f, y = .26f, scale = .23f)
+            "bow" -> e.copy(x = .175f, y = .23f, scale = .16f)
+            "gifts" -> e.copy(x = .9f, scale = .25f, flip = true)
+            else -> e } }
+        return AmbientTypePreset.LUXE.applyTo(s).copy(
+            art = AmbientArt.GOLDEN, title = "Golden Christmas", subtitle = "AN ELEGANT HOLIDAY COLLECTION",
+            bg = "#0F3B2E", bgBottom = "#04140F", accent = "#D9B86C", ink = "#F6EEDB", elements = bells,
+            layout = AmbientLayout.CENTER, textLeft = .3f, textRight = .9f, listTop = .43f, listBottom = .93f,
+            filter = AmbientFilter.WARM_CHRISTMAS, filterIntensity = .6f, highlight = AmbientHighlight.GOLDEN, activeColor = "#EBCB86",
+            lights = s.lights.filter { it.id != "key-light" } + AmbientLights("glow", "Luz ambiente", floatArrayOf(.6f, .45f), radius = 140f,
+                mode = AmbientLightMode.BREATHE, palette = AmbientLightPalette.CANDLE, intensity = .22f, speed = .25f, seed = 4),
+            particleLayers = listOf(
+                AmbientParticleLayer("gold", AmbientParticleKind.GOLD_DUST, AmbientDepth.MID, 40, .7f, 1f, 2.4f, turbulence = .9f,
+                    opacity = .7f, color = 0xFFE9CF8E.toInt(), seed = 71),
+                AmbientParticleLayer("bokeh", AmbientParticleKind.BOKEH, AmbientDepth.FRONT, 7, .6f, 16f, 30f, opacity = .14f,
+                    blur = 1f, color = 0xFFE9CF8E.toInt(), seed = 72)))
     }
 
     private fun santa(): AmbientConfig {

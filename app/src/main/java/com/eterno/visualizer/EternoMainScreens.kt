@@ -518,7 +518,7 @@ internal fun CreateTab(onNew: () -> Unit, onImport: () -> Unit, onTemplate: (Stu
                 ScreenHeader("Criar", "Escolha por onde começar")
                 CreateKindCard("Lyrics", "Letra animada: estilos, efeitos, sincronia e ritmo", EternoIcons.Content,
                     false, onNewLyrics, Modifier.fillMaxWidth())
-                CreateKindCard("Eterno Beta", "Playlists longas, fundos animados e partículas", EternoIcons.Content,
+                CreateKindCard("Ambient Studio", "Playlists longas, cenas animadas e partículas · projetos salvos sozinhos", EternoIcons.Content,
                     false, onNewAmbient, Modifier.fillMaxWidth())
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SectionTitle("Spectrum")

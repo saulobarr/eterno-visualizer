@@ -5,11 +5,11 @@ import org.junit.Test
 
 class AmbientBetaTest {
     @Test fun collectionsHaveDistinctArtworkAndEditableDefaults() {
-        // Five approved classic collections plus the three Christmas collections (06-08).
+        // Five classic + three Christmas (06-08) + five new LAB collections.
         val presets=AmbientArt.values().map { AmbientConfig.preset(it) }
-        assertEquals(8,presets.size)
-        assertEquals(8,presets.map { it.title }.distinct().size)
-        assertEquals(8,presets.map { it.art }.distinct().size)
+        assertEquals(13,presets.size)
+        assertEquals(13,presets.map { it.title }.distinct().size)
+        assertEquals(13,presets.map { it.art }.distinct().size)
         assertTrue(presets.all { it.tracks.isNotBlank() && it.density in 0..240 })
         assertEquals(5,presets.count { !it.layered })
     }

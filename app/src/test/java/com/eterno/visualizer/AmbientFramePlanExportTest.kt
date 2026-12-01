@@ -15,7 +15,7 @@ import java.io.File
 class AmbientFramePlanExportTest {
     @Test fun exportFramePlans() {
         val dir = File("build/ambient-preview").apply { mkdirs() }
-        for (art in listOf(AmbientArt.SANTA, AmbientArt.FIREPLACE, AmbientArt.VILLAGE)) {
+        for (art in AmbientArt.values().filter { AmbientConfig.preset(it).layered }) {
             val cfg = AmbientConfig.preset(art)
             val frames = JSONArray()
             for (t in doubleArrayOf(0.0, 3.7, 7.5, 11.2)) {

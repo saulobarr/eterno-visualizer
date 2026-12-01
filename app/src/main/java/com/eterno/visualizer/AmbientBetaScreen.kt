@@ -54,6 +54,8 @@ private class AmbientPreview(context:Context, private val sprites:AmbientSpriteS
     var animate=true
     /** Returns (scene time s, active song, entrance 0..1) or null to free-run. */
     var clock:(()->Triple<Double,Int,Float>?)?=null
+    /** Spectrum levels for the music bars at the playback position (null = bars off). */
+    var levels:(()->FloatArray?)?=null
     fun setScene(c:AmbientConfig,b:Bitmap?) {
         if(config==c && image===b)return
         config=c;image=b;rebuild();invalidate()
@@ -73,8 +75,9 @@ private class AmbientPreview(context:Context, private val sprites:AmbientSpriteS
         val p=painter ?: return
         canvas.save();canvas.scale(width.toFloat()/p.width,height.toFloat()/p.height)
         val state=clock?.invoke()
-        if(state!=null) p.draw(canvas,state.first,state.second,state.third)
-        else p.draw(canvas,if(animate)(SystemClock.elapsedRealtimeNanos()-epoch)/1e9 else 0.0)
+        val lv=levels?.invoke()
+        if(state!=null) p.draw(canvas,state.first,state.second,state.third,lv)
+        else p.draw(canvas,if(animate)(SystemClock.elapsedRealtimeNanos()-epoch)/1e9 else 0.0,levels=lv)
         canvas.restore()
         if(animate)postInvalidateDelayed(33)
     }
@@ -92,6 +95,7 @@ private class AmbientGlPreview(context:Context, private val sprites:AmbientSprit
     @Volatile private var image:Bitmap?=null
     @Volatile private var dirty=true
     @Volatile var clock:(()->Triple<Double,Int,Float>?)?=null
+    @Volatile var levels:(()->FloatArray?)?=null
     @Volatile var animate=true
     @Volatile private var failed=false
     /** Called on the UI thread when the GPU preview fails (the editor shows a message). */
@@ -125,7 +129,7 @@ private class AmbientGlPreview(context:Context, private val sprites:AmbientSprit
                 val p=painter ?: return; val b=frame ?: return
                 val st=runCatching { clock?.invoke() }.getOrNull()
                 val t=st?.first ?: if(animate)(SystemClock.elapsedRealtimeNanos()-epoch)/1e9 else 0.0
-                p.draw(Canvas(b),t,st?.second ?: -1,st?.third ?: 1f)
+                p.draw(Canvas(b),t,st?.second ?: -1,st?.third ?: 1f,runCatching { levels?.invoke() }.getOrNull())
                 val loopFrames=cfg.loopSeconds*AmbientBetaExport.FPS
                 val frameIndex=(t*AmbientBetaExport.FPS).toLong()
                 pass.render(b,vw,vh,cfg.filter,cfg.filterIntensity,AmbientMotion.phase(t,cfg.loopSeconds).toFloat(),
@@ -198,6 +202,16 @@ internal fun AmbientBetaScreen(onBack:()->Unit) {
     }
     LaunchedEffect(Unit) { var n=0; while(true) { playback.sample()
         if(n++%4==0) { positionUs=playback.globalPositionUs(); playing=playback.playing }; delay(30) } }
+    // Music bars: the playlist is analysed once (cached); preview = playback without gaps.
+    val spectrum=remember { AmbientSpectrumHolder() }
+    var spectrumProgress by remember { mutableIntStateOf(-1) }
+    LaunchedEffect(cfg.barsEnabled,cfg.playlist) {
+        spectrum.timeline=null
+        if(!cfg.barsEnabled || cfg.playlist.isEmpty() || cfg.playlist.any { it.durationUs<=0 }) { spectrumProgress=-1; return@LaunchedEffect }
+        spectrumProgress=0
+        val t=withContext(Dispatchers.IO) { runCatching { AmbientPlaylistAudio.spectrum(ctx,cfg.playlist,0) { p -> spectrumProgress=p } }.getOrNull() }
+        spectrum.timeline=t; spectrumProgress=if(t==null) -2 else -1
+    }
     LaunchedEffect(cfg.imageUri) {
         val new=withContext(Dispatchers.IO) { runCatching { ambientReadImage(ctx,cfg.imageUri) }.getOrNull() }
         // View may still hold the previous bitmap until its update; GC owns old images.
@@ -240,6 +254,9 @@ internal fun AmbientBetaScreen(onBack:()->Unit) {
         val id=replaceId
         if(uri!=null && id!=null){retain(uri);update(cfg.copy(playlist=AmbientPlaylistEdit.replace(cfg.playlist,id,uri.toString(),displayName(ctx,uri),0L)))}
         replaceId=null
+    }
+    val chooseArtistPhoto=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if(uri!=null){retain(uri);update(AmbientEdit.setArtistPhoto(cfg,uri.toString()))}
     }
     val choosePng=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if(uri!=null){retain(uri);update(AmbientEdit.addImage(cfg,uri.toString()))}
@@ -296,14 +313,19 @@ internal fun AmbientBetaScreen(onBack:()->Unit) {
                 Triple(t/1e6,i,(since/AmbientBetaExport.ENTRANCE_SECONDS).toFloat().coerceIn(0f,1f))
             } else null
         }
+        val previewLevels:()->FloatArray? = {
+            // Same timeline + frame index as the export (frame = position × 30 fps).
+            if(!latestCfg.barsEnabled) null
+            else spectrum.levelsAt(if(latestCfg.playlist.isEmpty()) -1L else playback.estimatedPositionUs())
+        }
         val previewModifier=Modifier.fillMaxWidth().aspectRatio(16f/9f).clip(RoundedCornerShape(10.dp))
         if(cfg.filter==AmbientFilter.NONE) AndroidView(
             factory={AmbientPreview(it,sprites)},
-            update={v-> v.animate=animate && !exporting;v.setScene(cfg,image);v.clock=previewClock;v.invalidate() },
+            update={v-> v.animate=animate && !exporting;v.setScene(cfg,image);v.clock=previewClock;v.levels=previewLevels;v.invalidate() },
             modifier=previewModifier)
         else AndroidView(
             factory={AmbientGlPreview(it,sprites)},
-            update={v-> v.animate=animate && !exporting;v.setScene(cfg,image);v.clock=previewClock
+            update={v-> v.animate=animate && !exporting;v.setScene(cfg,image);v.clock=previewClock;v.levels=previewLevels
                 v.onError={ m -> message="Prévia com filtro indisponível neste aparelho ($m). O filtro ainda pode ser desligado na aba Efeitos." } },
             modifier=previewModifier)
         // Transport: the whole playlist on one timeline.
@@ -319,6 +341,8 @@ internal fun AmbientBetaScreen(onBack:()->Unit) {
             }
             Text("${AmbientPlaylistPlan.clock(positionUs)} / ${AmbientPlaylistPlan.clock(totalUs)}",fontSize=11.sp,color=EternoColors.Muted)
         }
+        if(spectrumProgress>=0 && !exporting) Text("Analisando a música para as barras… $spectrumProgress%",fontSize=11.sp,color=EternoColors.Muted)
+        if(spectrumProgress==-2 && !exporting) Text("Não foi possível analisar a música para as barras.",fontSize=11.sp,color=EternoColors.Muted)
         if(exporting) {
             Spacer(Modifier.height(10.dp))
             LinearProgressIndicator(progress={progress/100f},modifier=Modifier.fillMaxWidth())
@@ -397,7 +421,7 @@ internal fun AmbientBetaScreen(onBack:()->Unit) {
                         AmbientElementsPanel(cfg,{update(it)}){choosePng.launch(arrayOf("image/png","image/webp","image/*"))}
                     }
                 }
-                AmbientTab.TEXT -> AmbientTextTab(cfg,advanced){update(it)}
+                AmbientTab.TEXT -> AmbientTextTab(cfg,advanced,{chooseArtistPhoto.launch(arrayOf("image/*"))}){update(it)}
                 AmbientTab.EFFECTS -> {
                     AmbientSection("Filtros",initiallyOpen=true) {
                         Text("Analógicos",fontSize=12.sp,color=EternoColors.Muted)
@@ -409,6 +433,31 @@ internal fun AmbientBetaScreen(onBack:()->Unit) {
                             if(cfg.filter.analog) AmbientToggle("Modo confortável (sem cintilação)",cfg.filterComfort){update(cfg.copy(filterComfort=it))}
                         }
                         Text("O filtro roda na GPU igual na prévia e no MP4.",fontSize=11.sp,color=EternoColors.Muted)
+                    }
+                    AmbientSection("Barras de música",initiallyOpen=cfg.barsEnabled) {
+                        AmbientToggle("Mostrar barras que reagem à música",cfg.barsEnabled){update(cfg.copy(barsEnabled=it))}
+                        if(cfg.barsEnabled) {
+                            AmbientChoices(AmbientBarsStyle.values().toList(),cfg.barsStyle,{it.label}){update(cfg.copy(barsStyle=it))}
+                            AmbientField("Cor das barras · HEX",cfg.barsColor){update(cfg.copy(barsColor=it.take(16)))}
+                            AmbientSlider("Quantidade de barras",cfg.barsCount.toFloat(),16f..160f){update(cfg.copy(barsCount=it.roundToInt()))}
+                            AmbientSlider("Altura máxima",cfg.barsHeight,.03f.. .4f){update(cfg.copy(barsHeight=it))}
+                            AmbientSlider("Sensibilidade",cfg.barsSensitivity,.3f..3f){update(cfg.copy(barsSensitivity=it))}
+                            AmbientSlider("Opacidade",cfg.barsOpacity,.1f..1f){update(cfg.copy(barsOpacity=it))}
+                            AmbientSlider("Brilho",cfg.barsGlow,0f..1f){update(cfg.copy(barsGlow=it))}
+                            AmbientToggle("Reflexo abaixo",cfg.barsReflection){update(cfg.copy(barsReflection=it))}
+                            AmbientSlider("Posição vertical (base)",cfg.barsY,.2f..1f){update(cfg.copy(barsY=it))}
+                            if(advanced) {
+                                AmbientSlider("Início (esquerda)",cfg.barsX0,0f.. .8f){update(cfg.copy(barsX0=it.coerceAtMost(cfg.barsX1-.1f)))}
+                                AmbientSlider("Fim (direita)",cfg.barsX1,.2f..1f){update(cfg.copy(barsX1=it.coerceAtLeast(cfg.barsX0+.1f)))}
+                            }
+                            Text("As barras seguem a música na prévia e no MP4. Com barras, a exportação desenha todos os quadros: é mais lenta (pode levar perto do tempo da música).",
+                                fontSize=11.sp,color=EternoColors.Muted)
+                        }
+                    }
+                    AmbientSection("Câmera") {
+                        AmbientChoices(AmbientCameraMotion.values().toList(),cfg.cameraMotion,{it.label}){update(cfg.copy(cameraMotion=it))}
+                        if(cfg.cameraMotion!=AmbientCameraMotion.NONE) AmbientSlider("Intensidade",cfg.cameraAmount,0f..1f){update(cfg.copy(cameraAmount=it))}
+                        Text("Movimento lento do cenário; textos e barras ficam parados. Fecha o ciclo do loop sem emenda.",fontSize=11.sp,color=EternoColors.Muted)
                     }
                     if(!advanced) { Text("Partículas, luzes e animação ficam no modo Avançado.",fontSize=12.sp,color=EternoColors.Muted) }
                     else if(cfg.layered) {
@@ -442,7 +491,9 @@ internal fun AmbientBetaScreen(onBack:()->Unit) {
                         AmbientChoices(AmbientBetaExport.SILENT_SECONDS.filter{it>=cfg.loopSeconds},silentSeconds,{if(it<60)"${it}s" else "${it/60} min"}){silentSeconds=it}
                     }
                     val dynamic=withSound && cfg.highlight!=AmbientHighlight.OFF && segments.isNotEmpty()
+                    if(withSound && totalUs>AmbientPlaylistPlan.MAX_TOTAL_US) Text("A playlist passa de 3 horas: o vídeo termina em 3:00:00.",fontSize=12.sp,color=EternoColors.Warning)
                     Text(when {
+                        cfg.barsEnabled -> "Barras de música ligadas: analisa o áudio e desenha cada quadro do vídeo (${if(withSound) AmbientPlaylistPlan.clock(totalUs) else "sem áudio, barras paradas"}). Mais lento que o modo loop; mantenha o aparelho carregando em vídeos longos."
                         dynamic -> "Destaque da música atual: renderiza 1 s de entrada + 1 loop de ${cfg.loopSeconds}s por música (${segments.size} músicas) e reutiliza o vídeo até o fim de cada faixa."
                         withSound -> "Renderiza um loop de ${cfg.loopSeconds}s e reutiliza o vídeo codificado até o fim da playlist (${AmbientPlaylistPlan.clock(totalUs)})."
                         else -> "Renderiza um loop de ${cfg.loopSeconds}s e repete o vídeo codificado até ${if(silentSeconds<60)"${silentSeconds}s" else "${silentSeconds/60} min"}."
@@ -460,7 +511,7 @@ internal fun AmbientBetaScreen(onBack:()->Unit) {
 
 /** Texto: content, typography presets/fonts, list layout and the playing-song highlight. */
 @Composable
-private fun AmbientTextTab(cfg:AmbientConfig,advanced:Boolean,update:(AmbientConfig)->Unit) {
+private fun AmbientTextTab(cfg:AmbientConfig,advanced:Boolean,onArtistPhoto:()->Unit,update:(AmbientConfig)->Unit) {
     AmbientSection("Conteúdo",initiallyOpen=true) {
         AmbientToggle("Mostrar textos",cfg.showText){update(cfg.copy(showText=it))}
         AmbientToggle("Destacar a música que está tocando (cor e animação)",cfg.highlight!=AmbientHighlight.OFF){ on ->
@@ -470,7 +521,33 @@ private fun AmbientTextTab(cfg:AmbientConfig,advanced:Boolean,update:(AmbientCon
         AmbientField("Marca",cfg.brand){update(cfg.copy(brand=it.take(50)))}
         if(!cfg.autoTracklist || cfg.playlist.isEmpty())
             AmbientField("Lista de faixas (uma por linha)",cfg.tracks,false){update(cfg.copy(tracks=it.take(2500)))}
-        else Text("A lista do vídeo segue a playlist da aba Música.",fontSize=12.sp,color=EternoColors.Muted)
+    }
+    AmbientSongNamesSection(cfg,update)
+    AmbientSection("Artista",initiallyOpen=cfg.art==AmbientArt.ARTIST) {
+        Text("Nome e foto do artista. Deixe o nome vazio para esconder o bloco.",fontSize=12.sp,color=EternoColors.Muted)
+        AmbientField("Nome do artista",cfg.artistName){update(cfg.copy(artistName=it.take(60)))}
+        AmbientField("Linha acima do nome (ex.: THE CHRISTMAS ALBUM)",cfg.artistKicker){update(cfg.copy(artistKicker=it.take(60)))}
+        if(cfg.layered) {
+            Button(onClick=onArtistPhoto,modifier=Modifier.fillMaxWidth()){Text("Escolher foto do artista")}
+            val photo=cfg.elements.firstOrNull { it.id==AmbientChristmas.ARTIST_PHOTO }
+            if(photo!=null) {
+                Text("Fotos com fundo recortado (PNG) ficam mais naturais; fotos comuns usam a borda suave.",fontSize=11.sp,color=EternoColors.Muted)
+                fun setPhoto(f:(AmbientElement)->AmbientElement)=update(cfg.copy(elements=cfg.elements.map { if(it.id==photo.id) f(it) else it }))
+                AmbientSlider("Tamanho da foto",photo.scale,.3f..1.4f){ v -> setPhoto { it.copy(scale=v) } }
+                AmbientSlider("Posição da foto",photo.x,.45f..1f){ v -> setPhoto { it.copy(x=v) } }
+                AmbientSlider("Borda suave",photo.fade,0f..1f){ v -> setPhoto { it.copy(fade=v) } }
+                AmbientToggle("Espelhar foto",photo.flip){ v -> setPhoto { it.copy(flip=v) } }
+            }
+        }
+        Text("Fonte do nome",fontSize=12.sp,color=EternoColors.Muted)
+        AmbientChoices(AmbientTypeface.values().toList(),cfg.artistFont,{it.label}){update(cfg.copy(artistFont=it))}
+        AmbientField("Cor do nome · HEX",cfg.artistColor){update(cfg.copy(artistColor=it.take(16)))}
+        AmbientField("Contorno do nome · HEX",cfg.artistOutline){update(cfg.copy(artistOutline=it.take(16)))}
+        AmbientSlider("Tamanho do nome",cfg.artistScale,.4f..2f){update(cfg.copy(artistScale=it))}
+        if(advanced) {
+            AmbientSlider("Posição horizontal do nome (borda direita)",cfg.artistX,.3f..1f){update(cfg.copy(artistX=it))}
+            AmbientSlider("Posição vertical do nome",cfg.artistY,.15f..1f){update(cfg.copy(artistY=it))}
+        }
     }
     AmbientSection("Estilo tipográfico",initiallyOpen=true) {
         Text("Presets (funcionam em qualquer template)",fontSize=12.sp,color=EternoColors.Muted)
@@ -484,6 +561,8 @@ private fun AmbientTextTab(cfg:AmbientConfig,advanced:Boolean,update:(AmbientCon
             Text("Fonte da lista",fontSize=12.sp,color=EternoColors.Muted)
             AmbientChoices(AmbientTypeface.values().toList(),cfg.listFont,{it.label}){update(cfg.copy(listFont=it))}
             AmbientField("Cor do texto · HEX",cfg.ink){update(cfg.copy(ink=it))}
+            AmbientField("Cor do título · HEX (vazio = cor do texto)",cfg.titleColor){update(cfg.copy(titleColor=it.take(16)))}
+            AmbientField("Cor do contorno do título · HEX",cfg.titleOutlineColor){update(cfg.copy(titleOutlineColor=it.take(16)))}
             AmbientField("Degradê do título (2ª cor · HEX, vazio = sólido)",cfg.titleGradient){update(cfg.copy(titleGradient=it.take(16)))}
             AmbientSlider("Tamanho do título",cfg.titleScale,.5f..1.5f){update(cfg.copy(titleScale=it))}
             AmbientSlider("Espaçamento das letras do título",cfg.titleTracking,-.05f.. .3f){update(cfg.copy(titleTracking=it))}
@@ -595,5 +674,20 @@ private fun AmbientProjectLibrary(projects:List<AmbientProject>,onBack:()->Unit,
             text={Text("O projeto será apagado deste aparelho. As músicas e imagens originais não são apagadas.")},
             confirmButton={TextButton(onClick={onDelete(p);deleting=null}){Text("Excluir",color=EternoColors.Error)}},
             dismissButton={TextButton(onClick={deleting=null}){Text("Cancelar")}})
+    }
+}
+
+/** Spectrum shared with the preview renderers (the GL one reads it on its own thread). */
+internal class AmbientSpectrumHolder {
+    @Volatile var timeline:AmbientSpectrumTimeline?=null
+    private var buffer=FloatArray(48)
+    private val zeros=FloatArray(48)
+    /** Levels at playback position [us]; flat bars while the analysis runs or without music. */
+    fun levelsAt(us:Long):FloatArray {
+        val t=timeline ?: return zeros
+        if(us<0) return zeros
+        if(buffer.size!=t.bands) buffer=FloatArray(t.bands)
+        t.levels(us*AmbientBetaExport.FPS/1_000_000L,buffer)
+        return buffer
     }
 }

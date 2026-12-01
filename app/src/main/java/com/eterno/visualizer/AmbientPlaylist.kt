@@ -101,6 +101,14 @@ internal object AmbientPlaylistPlan {
         return if (h > 0 || forceHours) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
     }
 
+    /** "m:ss", "mm:ss" or "h:mm:ss" to milliseconds; null when incomplete or invalid. */
+    fun parseClock(text: String): Long? {
+        val m = Regex("^\\s*(?:(\\d{1,2}):)?(\\d{1,3}):(\\d{2})\\s*$").find(text) ?: return null
+        val sec = m.groupValues[3].toLong(); if (sec >= 60) return null
+        val h = m.groupValues[1].toLongOrNull() ?: 0L
+        return ((h * 60 + m.groupValues[2].toLong()) * 60 + sec) * 1000
+    }
+
     /** Parses "mm:ss Title" / "h:mm:ss - Title" lines into markers (used for pre-mixed files). */
     fun parseMarkers(text: String): List<AmbientMarker> = text.lines().mapNotNull { raw ->
         val m = Regex("^\\s*(?:(\\d{1,2}):)?(\\d{1,2}):(\\d{2})\\s*[-–—|]?\\s*(.+)$").find(raw) ?: return@mapNotNull null

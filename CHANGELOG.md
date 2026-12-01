@@ -2,6 +2,15 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.4.0 · Ambient Studio: template de artista, barras de música, exportação até 3 h] — 2026-12-01
+
+- **Exportação cortada em 40 min (relato do fundador):** a duração vinha dos metadados do arquivo, que em MP3 VBR podem estar muito errados. Agora a duração é medida percorrendo o áudio até o último quadro, a mixagem decodifica até o fim do arquivo e o vídeo dura o que o áudio realmente dura. Limite total: **3 horas** (com e sem áudio; opções sem áudio de 2 h e 3 h). Aviso quando a playlist passa de 3 h.
+- **Nomes das músicas só na aba Texto:** a caixa de nome saiu da aba Música. Na aba Texto: um campo por música, ou capítulos "tempo + nome" para um arquivo único (linhas incompletas não somem mais enquanto se digita), e os timestamps com botão de copiar.
+- **Barras de música** (prévia = MP4): o áudio é analisado uma vez (FFT, 48 faixas de 40 Hz a 12 kHz, 30 quadros/s, cache em disco) e as barras seguem a música. Estilos Barras, Espelhadas, Arredondadas, Pontos e Linha; cor, quantidade, altura, sensibilidade, opacidade, brilho, reflexo, posição. Com barras, a exportação desenha todos os quadros direto no MP4 final (mais lenta que o modo loop).
+- **Template novo "Artist Christmas Album":** vermelho aveludado, título grande no alto à esquerda, lista à esquerda, foto do artista à direita com borda suave, nome do artista embaixo à direita, azevinho e sinos, barras no rodapé. Seção "Artista" na aba Texto: nome, linha acima do nome, foto (troca a silhueta), tamanho/posição/borda da foto, fonte, cor e contorno do nome. Arte original (SVG próprio).
+- **Mais personalização:** cor e contorno do título; borda suave em qualquer imagem; **câmera** lenta sobre o cenário (Aproximação, Deriva, Flutuar, Órbita) sem mexer nos textos, fechando o loop sem emenda.
+- Testes: 558 (novos em `AmbientArtistSpectrumTest`). **Não testado no Redmi.**
+
 ## [1.3.1 · correção: app fechava ao escolher os templates novos] — 2026-12-01
 
 - **Causa:** com filtro ligado, a prévia roda na GPU numa thread própria e consultava o ExoPlayer a cada quadro. O ExoPlayer só aceita a thread em que foi criado e lança "Player is accessed on the wrong thread", o que derrubava o app repetidamente. Só os templates novos ligam filtro, por isso só eles quebravam.

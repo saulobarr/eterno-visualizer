@@ -57,6 +57,7 @@ internal class AmbientCompositor(
     private val outH: Int
 ) : AutoCloseable {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val dstOut = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
     private val m = Matrix()
     private val state = FloatArray(5)
     private val bitmaps = HashMap<String, Bitmap>()
@@ -142,10 +143,16 @@ internal class AmbientCompositor(
             c.drawBitmap(b, m, p)
         }
         place(0f, 0f)
+        val faded = e.fade > 0f
+        if (faded) { // isolate the sprite so the edge fade erases only its own pixels
+            dst.set(0f, 0f, b.width.toFloat(), b.height.toFloat()); m.mapRect(dst)
+            c.saveLayer(dst, null)
+        }
         p.reset(); p.isFilterBitmap = true; p.isAntiAlias = true
         if (e.tint != 0) p.colorFilter = filter(e.tint)
         p.alpha = (e.opacity * alphaMul * 255).toInt().coerceIn(0, 255)
         c.drawBitmap(b, m, p)
+        if (faded) { fadeEdges(c, b.width.toFloat(), b.height.toFloat(), e.fade); c.restore() }
         if (e.glint > 0f && e.anim != AmbientAnim.NONE) {
             // A highlight that slides across the metal as the bell turns.
             val swing = (angle - e.rotation) / 16f
@@ -158,6 +165,23 @@ internal class AmbientCompositor(
             dst.set(pts[0] - r, pts[1] - r * 1.4f, pts[0] + r, pts[1] + r * 1.4f)
             c.drawBitmap(soft, null, dst, p)
         }
+    }
+
+    /** Erases the sprite's edges with soft gradients (bottom strongest, then sides, a little top). */
+    private fun fadeEdges(c: Canvas, bw: Float, bh: Float, fade: Float) {
+        c.save(); c.concat(m)
+        val f = fade.coerceIn(0f, 1f)
+        fun band(x0: Float, y0: Float, x1: Float, y1: Float, gx0: Float, gy0: Float, gx1: Float, gy1: Float) {
+            p.reset(); p.isAntiAlias = true; p.xfermode = dstOut
+            p.shader = LinearGradient(gx0, gy0, gx1, gy1, Color.TRANSPARENT, Color.BLACK, Shader.TileMode.CLAMP)
+            c.drawRect(x0, y0, x1, y1, p)
+        }
+        val bottom = bh * .42f * f; val side = bw * .3f * f; val top = bh * .12f * f
+        band(0f, bh - bottom, bw, bh, 0f, bh - bottom, 0f, bh)
+        band(0f, 0f, side, bh, side, 0f, 0f, 0f)
+        band(bw - side, 0f, bw, bh, bw - side, 0f, bw, 0f)
+        band(0f, 0f, bw, top, 0f, top, 0f, 0f)
+        p.reset(); c.restore()
     }
 
     private fun drawLights(c: Canvas, l: AmbientLights, u: Double) {

@@ -77,6 +77,15 @@ Caso de uso real: canal **Skyloom** (playlists natalinas de até 60 min). O víd
 - R1: Santa 6,5 · Lareira 7 · Vila 6,5. R2 (tipografia + destaque): Santa ~7,0 · Lareira ~7,2 · Vila ~7,2.
 - R3 (LAB): CRT 7,5 · Vintage 50s 7,3 · Golden 7,3 · VHS 7,0 · Super 8 7,0. O teto atual é a arte vetorial; o próximo salto para ≥ 8 é arte pintada/rasterizada e composições exclusivas (não reaproveitar a mesma sala).
 
+## Rodada 4 (dez/2026) — template de artista, barras, 3 h
+- **Corte em 40 min:** não era limite no código, era duração de metadados de MP3 VBR. Regra: duração de áudio = varrer amostras do extractor até o último timestamp (`AmbientPlaylistAudio.durationUs`); decodificar até EOF; vídeo dura o que o áudio dura (`audioEnd`), teto `MAX_TOTAL_US` = 3 h.
+- **Nomes/títulos só na aba Texto** (`AmbientSongNamesSection`). Linhas de capítulo ficam em estado local enquanto se digita; só linhas válidas viram marcadores (antes as incompletas sumiam = "caixa bugada").
+- **Barras de música:** `AmbientSpectrumAnalyzer` (Hann 2048, salto = 44100/30, 48 bandas log 40 Hz–12 kHz, inclinação +3 dB/oitava acima de 1 kHz, ataque rápido/queda suave) → `AmbientSpectrumTimeline` (1 byte por banda por quadro, cache em disco por conteúdo da playlist). Prévia e MP4 leem o mesmo quadro (posição × 30). Prévia usa intervalo 0 (o player não toca intervalos); exportação usa `gapMs`.
+- Barras mudam a cada quadro → **sem reaproveitar loop**: `writeFull` desenha todos os quadros direto no muxer final com o áudio intercalado. `encodeFrames` é o único laço de encoder (loop e completo usam o mesmo, com um `AmbientVideoSink`).
+- **Câmera** (`AmbientCamera`): escala ≥ 1 cobre deslocamento + giro (teste garante que nunca aparece a borda); uma volta por loop; texto e barras ficam fora da transformação.
+- **Borda suave** (`AmbientElement.fade`): `saveLayer` + gradientes `DST_OUT` no espaço do sprite. Foto comum de artista funciona sem recorte.
+- Template Artist Christmas Album: nota 8,0 na revisão (com a silhueta de exemplo; com foto real deve subir). Pontos fracos: miolo vazio entre lista e foto, sinos cortados no topo de propósito.
+
 ## Próximos passos conhecidos
 - Moldura física de TV editável por cima do CRT (precisa de passe de sobreposição depois do filtro).
 - Templates Deluxe (meta ≥ 8): arte rasterizada pintada (personagem, tecidos), mais camadas de profundidade, fumaça de chaminé, cortinas com movimento.

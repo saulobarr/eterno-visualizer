@@ -17,7 +17,8 @@ internal enum class AmbientArt(val label: String) {
     ALPINE("Winter Reverie"), MOON("After Hours"),
     SANTA("Santa's Christmas Collection"), FIREPLACE("By the Fireplace"), VILLAGE("Christmas Village"),
     VHS_MEMORIES("Christmas VHS"), CRT_TV("Old Christmas TV"), SUPER8("Super 8 Home Movie"),
-    VINTAGE_50S("Vintage Christmas 1950s"), GOLDEN("Golden Christmas")
+    VINTAGE_50S("Vintage Christmas 1950s"), GOLDEN("Golden Christmas"),
+    ARTIST("Artist Christmas Album")
 }
 internal enum class AmbientLayout(val label: String) {
     EDITORIAL("Editorial"), CENTER("Central"), SPLIT("Duas colunas")
@@ -107,7 +108,36 @@ internal data class AmbientConfig(
     /** Comfortable viewing: removes flicker/exposure pulsing from analog filters. */
     val filterComfort: Boolean = true,
     /** Camcorder / film date stamp in a corner (one or two lines); blank = none. */
-    val stamp: String = ""
+    val stamp: String = "",
+    // ---- Music bars that react to the playlist (offline spectrum; preview = MP4).
+    val barsEnabled: Boolean = false,
+    val barsStyle: AmbientBarsStyle = AmbientBarsStyle.ROUND,
+    val barsCount: Int = 64,
+    val barsX0: Float = .04f,
+    val barsX1: Float = .96f,
+    /** Baseline (fraction of height) and maximum bar height (fraction). */
+    val barsY: Float = .97f,
+    val barsHeight: Float = .12f,
+    val barsColor: String = "#FFF3DE",
+    val barsOpacity: Float = .75f,
+    val barsGlow: Float = .3f,
+    val barsReflection: Boolean = false,
+    val barsSensitivity: Float = 1f,
+    // ---- Artist block (name + kicker) and title colours, for artist playlists.
+    val artistName: String = "",
+    val artistKicker: String = "",
+    val artistFont: AmbientTypeface = AmbientTypeface.ABRIL,
+    val artistColor: String = "#FFFFFF",
+    val artistOutline: String = "#9E1B16",
+    val artistX: Float = .78f,
+    val artistY: Float = .93f,
+    val artistScale: Float = 1f,
+    /** Title fill / outline colours; blank = text colour / derived from background. */
+    val titleColor: String = "",
+    val titleOutlineColor: String = "",
+    // ---- Slow camera move over the scene (never over the text).
+    val cameraMotion: AmbientCameraMotion = AmbientCameraMotion.NONE,
+    val cameraAmount: Float = .5f
 ) {
     /** Lines shown in the video's track list. */
     val trackTitles: List<String> get() {
@@ -141,6 +171,15 @@ internal data class AmbientConfig(
         put("titleShadow",titleShadow.toDouble()); put("numberStyle",numberStyle.name); put("divider",divider.name)
         put("listSpacing",listSpacing.toDouble())
         put("filter",filter.name); put("filterIntensity",filterIntensity.toDouble()); put("filterComfort",filterComfort); put("stamp",stamp)
+        put("barsEnabled",barsEnabled); put("barsStyle",barsStyle.name); put("barsCount",barsCount)
+        put("barsX0",barsX0.toDouble()); put("barsX1",barsX1.toDouble()); put("barsY",barsY.toDouble()); put("barsHeight",barsHeight.toDouble())
+        put("barsColor",barsColor); put("barsOpacity",barsOpacity.toDouble()); put("barsGlow",barsGlow.toDouble())
+        put("barsReflection",barsReflection); put("barsSensitivity",barsSensitivity.toDouble())
+        put("artistName",artistName); put("artistKicker",artistKicker); put("artistFont",artistFont.name)
+        put("artistColor",artistColor); put("artistOutline",artistOutline); put("artistX",artistX.toDouble())
+        put("artistY",artistY.toDouble()); put("artistScale",artistScale.toDouble())
+        put("titleColor",titleColor); put("titleOutlineColor",titleOutlineColor)
+        put("cameraMotion",cameraMotion.name); put("cameraAmount",cameraAmount.toDouble())
     }.toString()
 
     companion object {
@@ -159,7 +198,7 @@ internal data class AmbientConfig(
                 "After Hours","A SOUNDTRACK FOR THE NIGHT", "Moonlit Avenue\nLate Night Radio\nSlow Motion",
                 bg="#161B36",accent="#B29AD5",ink="#F4E8FF",particleColor="#D8C7FF",density=72,speed=.4f,glow=.65f,grain=.05f)
             AmbientArt.SANTA, AmbientArt.FIREPLACE, AmbientArt.VILLAGE, AmbientArt.VHS_MEMORIES, AmbientArt.CRT_TV,
-            AmbientArt.SUPER8, AmbientArt.VINTAGE_50S, AmbientArt.GOLDEN -> AmbientChristmas.preset(art)
+            AmbientArt.SUPER8, AmbientArt.VINTAGE_50S, AmbientArt.GOLDEN, AmbientArt.ARTIST -> AmbientChristmas.preset(art)
         }
         fun fromJson(raw: String?): AmbientConfig = runCatching {
             val j = JSONObject(raw ?: "{}")
@@ -221,7 +260,22 @@ internal data class AmbientConfig(
                 filter=AmbientFilter.values().firstOrNull { it.name==j.optString("filter") } ?: d.filter,
                 filterIntensity=f("filterIntensity",d.filterIntensity,0f,1f),
                 filterComfort=j.optBoolean("filterComfort",d.filterComfort),
-                stamp=j.optString("stamp",d.stamp).take(80)
+                stamp=j.optString("stamp",d.stamp).take(80),
+                barsEnabled=j.optBoolean("barsEnabled",d.barsEnabled),
+                barsStyle=AmbientBarsStyle.values().firstOrNull { it.name==j.optString("barsStyle") } ?: d.barsStyle,
+                barsCount=j.optInt("barsCount",d.barsCount).coerceIn(8,160),
+                barsX0=f("barsX0",d.barsX0,0f,.9f),barsX1=f("barsX1",d.barsX1,.1f,1f),
+                barsY=f("barsY",d.barsY,.1f,1f),barsHeight=f("barsHeight",d.barsHeight,.02f,.6f),
+                barsColor=j.optString("barsColor",d.barsColor).take(16),barsOpacity=f("barsOpacity",d.barsOpacity,0f,1f),
+                barsGlow=f("barsGlow",d.barsGlow,0f,1f),barsReflection=j.optBoolean("barsReflection",d.barsReflection),
+                barsSensitivity=f("barsSensitivity",d.barsSensitivity,.3f,3f),
+                artistName=j.optString("artistName",d.artistName).take(60),artistKicker=j.optString("artistKicker",d.artistKicker).take(60),
+                artistFont=AmbientTypeface.values().firstOrNull { it.name==j.optString("artistFont") } ?: d.artistFont,
+                artistColor=j.optString("artistColor",d.artistColor).take(16),artistOutline=j.optString("artistOutline",d.artistOutline).take(16),
+                artistX=f("artistX",d.artistX,0f,1f),artistY=f("artistY",d.artistY,.05f,1f),artistScale=f("artistScale",d.artistScale,.4f,2f),
+                titleColor=j.optString("titleColor",d.titleColor).take(16),titleOutlineColor=j.optString("titleOutlineColor",d.titleOutlineColor).take(16),
+                cameraMotion=AmbientCameraMotion.values().firstOrNull { it.name==j.optString("cameraMotion") } ?: d.cameraMotion,
+                cameraAmount=f("cameraAmount",d.cameraAmount,0f,1f)
             )
         }.getOrElse { AmbientConfig() }
     }
@@ -343,7 +397,7 @@ internal class AmbientPainter(private val cfg: AmbientConfig, private val photo:
                 for(i in 0..10){val y=780f+i*11;line(c,0f,y,w,y,accent,1f,25)}
             }
             AmbientArt.SANTA, AmbientArt.FIREPLACE, AmbientArt.VILLAGE, AmbientArt.VHS_MEMORIES, AmbientArt.CRT_TV,
-            AmbientArt.SUPER8, AmbientArt.VINTAGE_50S, AmbientArt.GOLDEN -> Unit // drawn as layered elements
+            AmbientArt.SUPER8, AmbientArt.VINTAGE_50S, AmbientArt.GOLDEN, AmbientArt.ARTIST -> Unit // drawn as layered elements
         }
         if(cfg.grain>0) {
             val noise=Random(51);for(i in 0..4200)circle(c,noise.nextFloat()*w,noise.nextFloat()*h,.45f+noise.nextFloat()*1.1f,if(i%2==0)ink else Color.BLACK,(cfg.grain*85).toInt())
@@ -399,12 +453,14 @@ internal class AmbientPainter(private val cfg: AmbientConfig, private val photo:
         if(cfg.titleShadow>0f) { p.color=Color.BLACK;p.alpha=(cfg.titleShadow*170).toInt();c.drawText(s,x+2.5f,y+4f,p) }
         if(cfg.titleOutline>0f) {
             p.style=Paint.Style.STROKE;p.strokeWidth=2f+cfg.titleOutline*5f;p.strokeJoin=Paint.Join.ROUND
-            p.color=Color.rgb(Color.red(base)/2,Color.green(base)/2,Color.blue(base)/2);p.alpha=230
+            p.color=if(cfg.titleOutlineColor.isBlank()) Color.rgb(Color.red(base)/2,Color.green(base)/2,Color.blue(base)/2)
+                else color(cfg.titleOutlineColor,Color.BLACK);p.alpha=230
             c.drawText(s,x,y,p);p.style=Paint.Style.FILL
         }
-        p.alpha=255;p.color=ink
+        val titleInk=if(cfg.titleColor.isBlank()) ink else color(cfg.titleColor,ink)
+        p.alpha=255;p.color=titleInk
         val second=if(cfg.titleGradient.isBlank()) null else color(cfg.titleGradient,ink)
-        if(second!=null) p.shader=LinearGradient(0f,y+fm.ascent,0f,y+fm.descent,ink,second,Shader.TileMode.CLAMP)
+        if(second!=null) p.shader=LinearGradient(0f,y+fm.ascent,0f,y+fm.descent,titleInk,second,Shader.TileMode.CLAMP)
         c.drawText(s,x,y,p);p.shader=null;p.letterSpacing=0f
     }
 
@@ -483,10 +539,35 @@ internal class AmbientPainter(private val cfg: AmbientConfig, private val photo:
             names.forEachIndexed { i,_ -> val col=i/rows;val row=i%rows
                 xs+=dx+(if(lineCenter) w*.5f else left+col*cw); ys+=dy+385f+row*space }
         }
+        drawArtist(c)
         p.typeface=listFace;p.textSize=listSize
         lineText=Array(xs.size) { AmbientText.ellipsize(names[it],listAvail) { s -> p.measureText(s) } }
         lineX=xs.toFloatArray();lineY=ys.toFloatArray()
         if(!dynamic) drawList(c,-1)
+    }
+
+    /** Artist block: small kicker above a large name, right-aligned at (artistX, artistY). */
+    private fun drawArtist(c:Canvas) {
+        if(cfg.artistName.isBlank()) return
+        val face=AmbientTypeface.load(fontAssets,cfg.artistFont)
+        val right=cfg.artistX*w;val base=cfg.artistY*h;val sz=86f*cfg.artistScale
+        val maxW=min(right-40f,w*.55f)
+        p.reset();p.isAntiAlias=true;p.typeface=face;p.textAlign=Paint.Align.RIGHT;p.textSize=sz
+        if(p.measureText(cfg.artistName)>maxW) p.textSize=sz*maxW/p.measureText(cfg.artistName)
+        val fill=color(cfg.artistColor);val edge=color(cfg.artistOutline,Color.BLACK)
+        p.color=Color.BLACK;p.alpha=110;c.drawText(cfg.artistName,right+3f,base+5f,p)
+        p.style=Paint.Style.STROKE;p.strokeJoin=Paint.Join.ROUND;p.strokeWidth=p.textSize*.07f;p.color=edge;p.alpha=255
+        c.drawText(cfg.artistName,right,base,p)
+        p.style=Paint.Style.FILL;p.color=fill;c.drawText(cfg.artistName,right,base,p)
+        if(cfg.artistKicker.isNotBlank()) {
+            val nameW=p.measureText(cfg.artistName)
+            p.typeface=subFace;p.textSize=sz*.34f;p.letterSpacing=.06f
+            if(p.measureText(cfg.artistKicker)>nameW) p.textSize*=nameW/p.measureText(cfg.artistKicker)
+            p.color=Color.BLACK;p.alpha=110;c.drawText(cfg.artistKicker,right+2f,base-p.textSize*.2f-sz*.82f+3f,p)
+            p.color=fill;p.alpha=235;c.drawText(cfg.artistKicker,right,base-p.textSize*.2f-sz*.82f,p)
+            p.letterSpacing=0f
+        }
+        p.textAlign=Paint.Align.LEFT
     }
 
     /** All list lines except [active] (drawn live by [drawActive]). */
@@ -566,17 +647,25 @@ internal class AmbientPainter(private val cfg: AmbientConfig, private val photo:
      * [timeSeconds] drives the scene (loop phase). [active] is the playing song
      * (-1 = none) and [enter] its entrance progress 0..1 (1 = settled).
      */
-    fun draw(c:Canvas, timeSeconds:Double, active:Int=-1, enter:Float=1f) {
+    fun draw(c:Canvas, timeSeconds:Double, active:Int=-1, enter:Float=1f, levels:FloatArray?=null) {
+        val moving=cfg.cameraMotion!=AmbientCameraMotion.NONE
+        if(moving) { // slow periodic camera over the scene layers; text and bars stay still
+            AmbientCamera.pose(cfg.cameraMotion,cfg.cameraAmount,AmbientMotion.phase(timeSeconds,cfg.loopSeconds),cam)
+            c.save();c.translate(width/2f+cam[1]*width/w,height/2f+cam[2]*height/h);c.rotate(cam[3]);c.scale(cam[0],cam[0])
+            c.translate(-width/2f,-height/2f)
+        }
         solid(Color.WHITE);c.drawBitmap(bgBitmap,0f,0f,p)
         val comp=compositor
         if(comp!=null) {
             c.save();c.scale(width/w,height/h);comp.drawScene(c,timeSeconds);c.restore()
+            if(moving) c.restore()
             solid(Color.WHITE);c.drawBitmap(comp.overlay,0f,0f,p)
             c.drawBitmap(textBitmap,0f,0f,p)
             drawDynamicList(c,timeSeconds,active,enter)
-            c.save();c.scale(width/w,height/h);comp.drawFront(c,timeSeconds);c.restore()
+            c.save();c.scale(width/w,height/h);comp.drawFront(c,timeSeconds);drawBars(c,levels);c.restore()
             return
         }
+        if(moving) c.restore()
         c.save();c.scale(width/w,height/h)
         val u=((timeSeconds/cfg.loopSeconds)%1.0+1.0)%1.0
         if(cfg.effect!=AmbientEffect.NONE) for(a in particles) {
@@ -603,6 +692,54 @@ internal class AmbientPainter(private val cfg: AmbientConfig, private val photo:
         }
         c.restore();solid(Color.WHITE);c.drawBitmap(textBitmap,0f,0f,p)
         drawDynamicList(c,timeSeconds,active,enter)
+        c.save();c.scale(width/w,height/h);drawBars(c,levels);c.restore()
+    }
+
+    private val cam=FloatArray(4)
+    private val barLevels=FloatArray(160)
+    private val mirrorTmp=FloatArray(80)
+    private val barInk=color(cfg.barsColor)
+    private val barPath=Path()
+
+    /** Music bars from the spectrum levels of this frame (design space). Pure function of [levels]. */
+    private fun drawBars(c:Canvas,levels:FloatArray?) {
+        if(!cfg.barsEnabled || levels==null) return
+        val n=cfg.barsCount.coerceIn(8,160)
+        val mirror=cfg.barsStyle==AmbientBarsStyle.MIRROR
+        if(mirror) { // symmetric: low frequencies in the centre
+            val half=(n+1)/2;AmbientBarsLayout.resample(levels,half,mirrorTmp,cfg.barsSensitivity)
+            AmbientBarsLayout.mirror(mirrorTmp,half,n,barLevels)
+        } else AmbientBarsLayout.resample(levels,n,barLevels,cfg.barsSensitivity)
+        val x0=cfg.barsX0*w;val x1=cfg.barsX1*w;val base=cfg.barsY*h;val hmax=cfg.barsHeight*h
+        val alpha=(cfg.barsOpacity*255).toInt().coerceIn(0,255)
+        p.reset();p.isAntiAlias=true;p.color=barInk
+        fun pass(glow:Boolean) {
+            if(glow){p.alpha=(alpha*cfg.barsGlow*.55f).toInt();p.setShadowLayer(6f+cfg.barsGlow*16f,0f,0f,barInk)} else {p.alpha=alpha;p.clearShadowLayer()}
+            when(cfg.barsStyle) {
+                AmbientBarsStyle.LINE -> {
+                    barPath.reset()
+                    for(i in 0 until n){val (bx,bw)=AmbientBarsLayout.slot(i,n,x0,x1,0f);val y=base-max(2f,barLevels[i]*hmax)
+                        if(i==0) barPath.moveTo(bx+bw/2,y) else barPath.lineTo(bx+bw/2,y)}
+                    p.style=Paint.Style.STROKE;p.strokeWidth=3.2f;p.strokeJoin=Paint.Join.ROUND;p.strokeCap=Paint.Cap.ROUND
+                    c.drawPath(barPath,p);p.style=Paint.Style.FILL
+                }
+                AmbientBarsStyle.DOTS -> for(i in 0 until n){val (bx,bw)=AmbientBarsLayout.slot(i,n,x0,x1,.3f)
+                    val r=bw/2;val steps=max(1,(barLevels[i]*hmax/(bw*1.35f)).toInt())
+                    for(k in 0 until steps) c.drawCircle(bx+r,base-r-k*bw*1.35f,r,p)}
+                else -> for(i in 0 until n){val (bx,bw)=AmbientBarsLayout.slot(i,n,x0,x1)
+                    val bh=max(3f,barLevels[i]*hmax)
+                    if(cfg.barsStyle==AmbientBarsStyle.BARS) c.drawRect(bx,base-bh,bx+bw,base,p)
+                    else c.drawRoundRect(bx,base-bh,bx+bw,base,bw/2,bw/2,p)}
+            }
+        }
+        if(cfg.barsGlow>0f) pass(true)
+        pass(false)
+        if(cfg.barsReflection && cfg.barsStyle!=AmbientBarsStyle.LINE) { // soft mirror image under the baseline
+            p.clearShadowLayer();p.alpha=(alpha*.22f).toInt()
+            for(i in 0 until n){val (bx,bw)=AmbientBarsLayout.slot(i,n,x0,x1);val bh=min(h-base,max(2f,barLevels[i]*hmax*.35f))
+                c.drawRect(bx,base+3f,bx+bw,base+3f+bh,p)}
+        }
+        p.clearShadowLayer()
     }
 
     private fun drawDynamicList(c:Canvas,timeSeconds:Double,active:Int,enter:Float) {
@@ -675,7 +812,7 @@ internal enum class AmbientCategory(val label: String) {
 /** Template library: categories, switching that keeps the user's work, blank start. */
 internal object AmbientCatalog {
     fun category(art: AmbientArt): AmbientCategory = when (art) {
-        AmbientArt.POSTCARD, AmbientArt.SANTA, AmbientArt.VILLAGE, AmbientArt.GOLDEN -> AmbientCategory.CHRISTMAS
+        AmbientArt.POSTCARD, AmbientArt.SANTA, AmbientArt.VILLAGE, AmbientArt.GOLDEN, AmbientArt.ARTIST -> AmbientCategory.CHRISTMAS
         AmbientArt.VHS_MEMORIES, AmbientArt.CRT_TV, AmbientArt.SUPER8 -> AmbientCategory.ANALOG
         AmbientArt.VINTAGE_50S -> AmbientCategory.VINTAGE
         AmbientArt.FIREPLACE -> AmbientCategory.COZY
@@ -694,8 +831,14 @@ internal object AmbientCatalog {
         title = current.title, subtitle = current.subtitle, brand = current.brand, tracks = current.tracks,
         playlist = current.playlist, markers = current.markers, gapMs = current.gapMs, autoTracklist = current.autoTracklist,
         audioUri = current.audioUri, highlight = current.highlight, activeColor = current.activeColor,
-        inactiveOpacity = current.inactiveOpacity, highlightGlow = current.highlightGlow, highlightSpeed = current.highlightSpeed
-    )
+        inactiveOpacity = current.inactiveOpacity, highlightGlow = current.highlightGlow, highlightSpeed = current.highlightSpeed,
+        artistName = current.artistName.ifBlank { AmbientConfig.preset(art).artistName },
+        artistKicker = current.artistKicker.ifBlank { AmbientConfig.preset(art).artistKicker }
+    ).let { next -> // keep the artist photo the user picked when switching to another artist layout
+        val photo = current.elements.firstOrNull { it.id == AmbientChristmas.ARTIST_PHOTO }?.asset
+        if (photo == null || !photo.startsWith("content:")) next
+        else next.copy(elements = next.elements.map { if (it.id == AmbientChristmas.ARTIST_PHOTO) it.copy(asset = photo) else it })
+    }
 
     /** Empty layered scene: plain gradient, light snow, the user's texts and music. */
     fun blank(current: AmbientConfig): AmbientConfig = switchTo(current, AmbientArt.SANTA).copy(

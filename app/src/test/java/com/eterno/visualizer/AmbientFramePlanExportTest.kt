@@ -13,6 +13,32 @@ import java.io.File
  * AmbientChristmasTest; this only feeds the review tool.
  */
 class AmbientFramePlanExportTest {
+    /** Spectrum of a synthetic song (bass + chord + kick every 0.5 s) through the app's analyser. */
+    private val demoSpectrum: AmbientSpectrumTimeline by lazy {
+        val rate = 44_100; val a = AmbientSpectrumAnalyzer(rate)
+        val buf = FloatArray(rate / 10); var n = 0L
+        repeat(130) { // 13 s
+            for (k in buf.indices) {
+                val t = (n + k).toDouble() / rate; val beat = t % .5
+                val kick = Math.exp(-beat * 18) * Math.sin(2 * Math.PI * (55 + 90 * Math.exp(-beat * 30)) * t)
+                val chord = listOf(196.0, 247.0, 294.0, 392.0, 587.0, 1175.0, 2350.0).sumOf { Math.sin(2 * Math.PI * it * t) } / 7
+                buf[k] = (.6 * kick + .35 * chord * (.6 + .4 * Math.sin(2 * Math.PI * t / 4)) + .02 * Math.sin(t * 91234.0)).toFloat()
+            }
+            a.feed(buf, buf.size); n += buf.size
+        }
+        a.finish()
+    }
+
+    private fun bars(cfg: AmbientConfig, t: Double): JSONArray {
+        val levels = FloatArray(demoSpectrum.bands); demoSpectrum.levels((t * 30).toLong(), levels)
+        val n = cfg.barsCount; val out = FloatArray(n)
+        if (cfg.barsStyle == AmbientBarsStyle.MIRROR) {
+            val half = (n + 1) / 2; val tmp = FloatArray(half)
+            AmbientBarsLayout.resample(levels, half, tmp, cfg.barsSensitivity); AmbientBarsLayout.mirror(tmp, half, n, out)
+        } else AmbientBarsLayout.resample(levels, n, out, cfg.barsSensitivity)
+        return JSONArray(out.map { it.toDouble() })
+    }
+
     @Test fun exportFramePlans() {
         val dir = File("build/ambient-preview").apply { mkdirs() }
         for (art in AmbientArt.values().filter { AmbientConfig.preset(it).layered }) {
@@ -23,6 +49,7 @@ class AmbientFramePlanExportTest {
                 val pose = FloatArray(4); val st = FloatArray(5)
                 frames.put(JSONObject().apply {
                     put("t", t)
+                    if (cfg.barsEnabled) put("bars", bars(cfg, t))
                     put("elements", JSONObject().apply { cfg.elements.forEach { e ->
                         AmbientMotion.elementPose(e, u, cfg.loopSeconds, pose)
                         put(e.id, JSONArray(pose.map { it.toDouble() }))

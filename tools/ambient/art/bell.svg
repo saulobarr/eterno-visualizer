@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 380" width="300" height="380">
+  <!-- Eterno original: brass bell. Pivot (hang point) = (150, 18). -->
+  <defs>
+    <linearGradient id="brass" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7A5420"/>
+      <stop offset=".22" stop-color="#E9C77E"/>
+      <stop offset=".38" stop-color="#FFF1C9"/>
+      <stop offset=".55" stop-color="#C9963F"/>
+      <stop offset=".85" stop-color="#7C561F"/>
+      <stop offset="1" stop-color="#4E3412"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#6B4818"/>
+      <stop offset=".3" stop-color="#F3D898"/>
+      <stop offset=".6" stop-color="#B9873A"/>
+      <stop offset="1" stop-color="#4A3010"/>
+    </linearGradient>
+    <radialGradient id="inside" cx="50%" cy="30%" r="70%">
+      <stop offset="0" stop-color="#3A2508"/>
+      <stop offset="1" stop-color="#140C03"/>
+    </radialGradient>
+    <radialGradient id="ball" cx="38%" cy="35%" r="65%">
+      <stop offset="0" stop-color="#FFF3D0"/>
+      <stop offset=".5" stop-color="#C9963F"/>
+      <stop offset="1" stop-color="#5A3C12"/>
+    </radialGradient>
+  </defs>
+  <!-- hanging loop -->
+  <path d="M150 18 C134 18 128 34 134 46 L166 46 C172 34 166 18 150 18 Z" fill="none" stroke="url(#rim)" stroke-width="8"/>
+  <rect x="136" y="44" width="28" height="18" rx="5" fill="url(#rim)"/>
+  <!-- clapper (visible below the mouth) -->
+  <circle cx="150" cy="344" r="22" fill="url(#ball)"/>
+  <!-- bell body -->
+  <path d="M150 58 C106 58 92 100 90 150 C88 210 80 260 56 300 C48 314 54 324 70 326 L230 326 C246 324 252 314 244 300 C220 260 212 210 210 150 C208 100 194 58 150 58 Z" fill="url(#brass)"/>
+  <!-- mouth -->
+  <ellipse cx="150" cy="326" rx="100" ry="16" fill="url(#inside)"/>
+  <path d="M50 318 C80 336 220 336 250 318 C254 330 246 340 232 342 C180 352 120 352 68 342 C54 340 46 330 50 318 Z" fill="url(#rim)"/>
+  <!-- decorative bands -->
+  <path d="M96 150 C130 160 170 160 204 150" stroke="#5E3F14" stroke-width="3" fill="none" opacity=".55"/>
+  <path d="M94 166 C130 176 170 176 206 166" stroke="#FFF1C9" stroke-width="2" fill="none" opacity=".5"/>
+  <path d="M74 282 C120 296 180 296 226 282" stroke="#5E3F14" stroke-width="3" fill="none" opacity=".45"/>
+  <!-- specular streak (the renderer adds a moving glint on top) -->
+  <path d="M120 80 C108 120 106 200 96 280" stroke="#FFFBEA" stroke-width="7" fill="none" opacity=".55" stroke-linecap="round"/>
+</svg>

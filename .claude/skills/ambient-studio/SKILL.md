@@ -38,16 +38,40 @@ Caso de uso real: canal **Skyloom** (playlists natalinas de até 60 min). O víd
 - 4K desligado por memória (Canvas por software, 4 bitmaps 4K ≈ 130 MB). 1440p só se o encoder AVC declarar o tamanho.
 
 ## Decisões e feedback do fundador
+- **Rodada 2 (dez/2026): 1ª geração natalina APROVADA no Redmi** ("em movimento ficou muito melhor que nas imagens"; adorou as velas animadas). Não apagar nenhum template aprovado: refinar, criar variantes. Oportunidades: riqueza dos cenários, acabamento dos personagens, **tipografia**, dinamismo e diversidade estética (vintage, VHS, CRT, Super 8, rádio, trem, NY).
+- Régua nova para templates NOVOS (pesos: direção 25, elementos 20, tipografia 20, composição 15, animação 15, acabamento 5): < 7 reprova, 8 = mínimo para entregar, meta 9,5. Não vale retroativamente para os aprovados.
 - Aprovado no Redmi: primeira versão do Eterno Beta (PR #127), exportação longa por loop.
 - Pedido (dez/2026): tolerância zero a AI slop, nada de clip-art, dourado contido, tipografia legível, cenas vivas.
 - Notas da última revisão (preview, antes do Redmi): Santa 6,5 · Lareira 7 · Vila 6,5. Próximo salto de qualidade está na arte (rosto/mãos do Papai Noel, textura de tecido, árvore com mais variação de verde e ornamentos), não em mais efeitos.
+
+## Interface (erros que custaram teste no Redmi)
+- **Texto preto invisível:** o `LocalContentColor` padrão do Material3 é preto; tela sem `Surface` herdava preto no fundo escuro. Correção na raiz: `EternoTheme` fornece `LocalContentColor = EternoColors.Text` e a tela do Ambient usa `Surface(contentColor=Text)`. Teste `themeProvidesLightTextByDefault`. Em telas novas: nunca `Color.Black` em texto de interface.
+- Interface organizada em abas Templates · Cena · Texto · Efeitos · Música · Exportar, seções recolhíveis (`AmbientSection`), modo Simples/Avançado, desfazer/refazer (`SettingsHistory`, sliders viram um passo).
+
+## Música e exportação dinâmica
+- Tudo é playlist (`AmbientTrack`); arquivo único mixado = 1 faixa + marcadores "0:00 Título". Rascunhos v1/v2 migram o áudio antigo para 1 faixa (sem ligar destaque nem lista automática).
+- `AmbientPlaylistAudio`: decodifica faixa a faixa → 44,1 kHz estéreo (resampler com fase contínua) → volume/fades → um encoder AAC → spool em disco (teto subiu para 320 MiB: 1 h a 192 kbps passa de 64 MiB). Faixa única sem edição: cópia AAC sem recodificar.
+- Destaque da música atual (`AmbientHighlight`): prévia usa o relógio do player (mesma base do MP4). Exportação **segmentada** (`AmbientExportPlan`): por música 1 s de entrada + 1 loop com a música destacada, repetido até o fim da faixa; cada seção num encoder novo (keyframe garantido), loop renderizado a partir da fase em que a faixa começa (cena contínua entre músicas); verifica csd-0/csd-1 iguais entre seções.
+- Forma de onda: ~600 pontos por busca (seek) em vez de decodificar 1 h inteira.
+- Barra de progresso dentro da faixa NÃO pode estar no loop (muda a cada quadro) — fica fora até existir composição de texto por GPU.
+
+## Tipografia
+- 11 fontes OFL em `assets/ambient/fonts` (+ licenças). Fontes com Reserved Font Name vão **sem modificação** (subset conta como modificação); as demais com subset latino.
+- Presets (`AmbientTypePreset`) mudam só o texto, nunca a cena. Cada template tem identidade própria (Santa = Editorial, Lareira = Caligrafia, Vila = Serifa vintage). Rascunhos anteriores mantêm as fontes do sistema.
+- `tools/ambient/preview.py` desenha com as fontes reais (eixo wght), espaçamento, brilho, contorno, divisores e destaque.
 
 ## Rejeitado
 - Descompilar ou copiar o Avee / AVRX.apk.
 - Robolectric com gráficos nativos para render no JVM (download/rede bloqueados no ambiente; não contornar).
 - Templates que são só variação de cor; partículas como círculos coloridos sem comportamento físico.
 
+## Notas por rodada (preview, antes do Redmi)
+- R1: Santa 6,5 · Lareira 7 · Vila 6,5. R2 (tipografia + destaque): Santa ~7,0 · Lareira ~7,2 · Vila ~7,2.
+
 ## Próximos passos conhecidos
+- Filtros VHS/CRT/Super 8 exigem mover a prévia de Canvas para GPU (GLSurfaceView) com os mesmos shaders da exportação; fazer como bloco próprio, não pela metade.
+- Templates Deluxe (meta ≥ 8): arte rasterizada pintada (personagem, tecidos), mais camadas de profundidade, fumaça de chaminé, cortinas com movimento.
+- Arrastar e soltar na playlist (hoje: subir/descer e seleção múltipla).
 - Undo/redo e "salvar como template" no Ambient Studio.
 - 9:16 e 1:1 (o espaço de design ainda é 16:9 fixo).
 - Destaque da música atual exige exportação por segmentos (o loop único não pode mudar de texto).

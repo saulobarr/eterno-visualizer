@@ -18,6 +18,7 @@ internal fun interface AmbientSpriteSource {
  * cache (painters never recycle them); call [clear] when the owner goes away.
  */
 internal class AndroidAmbientSprites(private val context: Context) : AmbientSpriteSource {
+    val assets: android.content.res.AssetManager get() = context.assets
     private val cache = HashMap<String, Bitmap>()
     @Synchronized override fun load(asset: String, maxHeightPx: Int): Bitmap? {
         // Bucket sizes so small slider changes reuse the same decoded bitmap.

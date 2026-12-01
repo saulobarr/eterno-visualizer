@@ -24,6 +24,8 @@ import kotlin.math.min
 
 internal object AmbientBetaExport {
     const val FPS=30
+    /** Length of the entrance animation when the playing song changes. */
+    const val ENTRANCE_SECONDS=.6
     /** Output widths offered (16:9). 1440p only when the device's AVC encoder declares the size. */
     val WIDTHS=listOf(1280,1920,2560)
     /** Lengths offered when no audio is attached (the loop is repeated, not re-rendered). */
@@ -41,50 +43,163 @@ internal object AmbientBetaExport {
                 ?: error("Não foi possível ler a duração do áudio"))*1000L
         } finally { retriever.release() }
     }
-    /** A single encoded closed-GOP loop is reused. No 1h bitmap sequence or raw video cache. */
+    /**
+     * Renders only short clips and reuses the encoded video:
+     *  - no dynamic highlight: one loop repeated for the whole length (as before);
+     *  - dynamic highlight: per song a 1 s entrance clip + a loop with that song
+     *    highlighted, repeated until the song ends. Each section starts on a keyframe
+     *    and the scene time stays continuous across songs.
+     */
     suspend fun export(context:Context,cfg:AmbientConfig,output:Uri,width:Int,
                        includeAudio:Boolean,silentSeconds:Int=cfg.loopSeconds,
                        progress:(Int,String)->Unit) = withContext(Dispatchers.IO) {
         require(width in WIDTHS) { "Resolução não suportada" }
         require(supports(width)) { "O encoder deste aparelho não declara suporte a ${width}×${width*9/16}." }
         val height=width*9/16
-        val audioUri=cfg.audioUri.takeIf { includeAudio && it.isNotBlank() }?.let(Uri::parse)
-        val durationUs=audioUri?.let { audioDuration(context,it) }
-            ?: silentSeconds.coerceIn(cfg.loopSeconds,3600)*1_000_000L
-        require(durationUs in 1..3_600_000_000L) { "A Beta aceita até 60 minutos por exportação" }
-        val bitrate=bitrateFor(width)
-        // SAF may point to a different disk: this is only a conservative internal spool check.
-        require(context.cacheDir.usableSpace>64L*1024*1024 + durationUs/1_000_000L*25_000L + cfg.loopSeconds*bitrate/8L) {
-            "Armazenamento interno insuficiente para preparar o áudio e o loop."
+        val tracks=if(includeAudio) cfg.playlist.map {
+            if(it.sourceDurationUs>0) it else it.copy(sourceDurationUs=AmbientPlaylistAudio.durationUs(context,it.uri))
+        } else emptyList()
+        require(tracks.all { it.durationUs>0 }) { "Não foi possível ler a duração de uma das músicas." }
+        val segments=AmbientPlaylistPlan.segments(tracks,cfg.markers,cfg.gapMs)
+        val durationUs=when {
+            tracks.isEmpty() -> silentSeconds.coerceIn(cfg.loopSeconds,3600)*1_000_000L
+            tracks.size==1 -> tracks[0].durationUs
+            else -> AmbientPlaylistPlan.totalUs(tracks,cfg.gapMs)
         }
-        val loop=File.createTempFile("ambient-loop-",".mp4",context.cacheDir)
+        require(durationUs in 1..AmbientPlaylistPlan.MAX_TOTAL_US) { "Duração acima do limite desta versão (3 h)." }
+        val dynamic=cfg.highlight!=AmbientHighlight.OFF && segments.isNotEmpty()
+        val sections=AmbientExportPlan.sections(segments,durationUs,cfg.loopSeconds,dynamic)
+        val bitrate=bitrateFor(width)
+        val clipBytes=sections.size.toLong()*(cfg.loopSeconds+1)*bitrate/8L
+        // SAF may point to a different disk: this is only a conservative internal spool check.
+        require(context.cacheDir.usableSpace>64L*1024*1024 + durationUs/1_000_000L*25_000L + clipBytes/maxOf(1,sections.size)*2) {
+            "Armazenamento interno insuficiente para preparar o áudio e os loops."
+        }
         var photo:Bitmap?=null
         var track:ExportAudioTrack?=null
+        val sprites=AndroidAmbientSprites(context)
         try {
-            progress(0,"Preparando composição")
+            if(tracks.isNotEmpty()) {
+                progress(0,"Preparando áudio")
+                val only=tracks.singleOrNull()
+                track=if(only!=null && only.untouched && cfg.gapMs==0)
+                    ExportAudioTrackBuilder.prepare(context,Uri.parse(only.uri),0L,durationUs,192_000,600_000)
+                else AmbientPlaylistAudio.build(context,tracks,cfg.gapMs,192_000) { p -> progress(p*15/100,"Mixando a playlist") }
+            }
+            progress(15,"Preparando composição")
             photo=ambientReadImage(context,cfg.imageUri)
             require(cfg.imageUri.isBlank() || photo!=null) { "Imagem indisponível" }
-            val count=cfg.loopSeconds*FPS
-            val sprites=AndroidAmbientSprites(context)
-            try {
-                AmbientPainter(cfg,photo,width,height,sprites).use { painter ->
-                    encodeLoop(loop,painter,count,bitrate) { percent -> progress(percent*45/100,"Renderizando apenas o loop") }
+            AmbientPainter(cfg,photo,width,height,sprites).use { painter ->
+                writeSections(context,output,painter,sections,track,durationUs,cfg.loopSeconds,bitrate) { done,total,label ->
+                    progress(15+(done*84/maxOf(1L,total)).toInt(),label)
                 }
-            } finally { sprites.clear() }
-            photo?.recycle();photo=null
-            if(audioUri!=null) {
-                progress(46,"Preparando áudio AAC")
-                track=ExportAudioTrackBuilder.prepare(context,audioUri,0L,durationUs,192_000,300_000)
-            }
-            progress(62,"Montando vídeo final sem recodificar o loop")
-            muxLoop(context,output,loop,track,durationUs,count) { percent ->
-                progress(62+percent*37/100,"Montando vídeo final")
             }
             progress(100,"MP4 salvo")
-        } finally { track?.close();photo?.recycle();loop.delete() }
+        } finally { track?.close();photo?.recycle();sprites.clear() }
     }
 
-    private suspend fun encodeLoop(file:File,painter:AmbientPainter,count:Int,bitrate:Int,progress:(Int)->Unit) {
+    /** Encodes each section's clips and appends them to the final MP4 as it goes. */
+    private suspend fun writeSections(context:Context,destination:Uri,painter:AmbientPainter,sections:List<AmbientSection>,
+                                      audio:ExportAudioTrack?,durationUs:Long,loopSeconds:Int,bitrate:Int,
+                                      progress:(Long,Long,String)->Unit) {
+        val loopFrames=loopSeconds*FPS
+        val renderTotal=sections.sumOf { it.introFrames.toLong()+minOf(loopFrames.toLong(),it.frames-it.introFrames) }
+        var rendered=0L
+        val fd=context.contentResolver.openFileDescriptor(destination,"rw") ?: error("Destino indisponível")
+        var completed=false
+        fd.use {
+            val mux=MediaMuxer(fd.fileDescriptor,MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            var started=false; var vt=-1; var at=-1; var cursor=0
+            var reference:MediaFormat?=null
+            val buffer=ByteBuffer.allocateDirect(8*1024*1024)
+            val info=MediaCodec.BufferInfo()
+            var frame=0L
+            fun writeAudioUntil(pts:Long) {
+                if(audio==null)return
+                while(cursor<audio.samples.size && audio.samples[cursor].ptsUs<=pts) {
+                    val s=audio.samples[cursor++]
+                    if(s.ptsUs>=durationUs)break
+                    info.set(0,s.size,s.ptsUs,s.flags); mux.writeSampleData(at,audio.data(s),info)
+                }
+            }
+            /** Appends [count] frames from [file], looping it from its first (sync) sample. */
+            suspend fun append(file:File,count:Long) {
+                val ex=MediaExtractor()
+                try {
+                    ex.setDataSource(file.absolutePath)
+                    val ti=(0 until ex.trackCount).first { ex.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("video/")==true }
+                    val vf=ex.getTrackFormat(ti); ex.selectTrack(ti)
+                    val ref=reference
+                    if(ref==null) {
+                        reference=vf
+                        vt=mux.addTrack(vf); if(audio!=null) at=mux.addTrack(audio.format)
+                        mux.start(); started=true
+                    } else check(sameCodecConfig(ref,vf)) { "O encoder mudou os parâmetros entre segmentos; desative o destaque dinâmico para exportar." }
+                    var inFile=0L
+                    var n=0L
+                    while(n<count) {
+                        currentCoroutineContext().ensureActive()
+                        if(inFile==0L) { ex.seekTo(0,MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                            check(ex.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC!=0) { "Segmento sem quadro-chave inicial" } }
+                        buffer.clear()
+                        val size=ex.readSampleData(buffer,0)
+                        if(size<=0) { inFile=0L; continue }
+                        val pts=framePts(frame)
+                        info.set(0,size,pts,if(ex.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC!=0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
+                        buffer.position(0);buffer.limit(size)
+                        mux.writeSampleData(vt,buffer,info)
+                        writeAudioUntil(pts)
+                        frame++; n++; inFile++; ex.advance()
+                    }
+                } finally { ex.release() }
+            }
+            try {
+                for((index,sec) in sections.withIndex()) {
+                    val label=if(sec.active>=0) "Música ${sec.active+1} de ${sections.size}" else "Renderizando apenas o loop"
+                    if(sec.introFrames>0) {
+                        val f=File.createTempFile("ambient-intro-",".mp4",context.cacheDir)
+                        try {
+                            encodeLoop(f,painter,sec.introFrames,bitrate,sec.startFrame,sec.active,true) { }
+                            rendered+=sec.introFrames; progress(rendered,renderTotal,label)
+                            append(f,sec.introFrames.toLong())
+                        } finally { f.delete() }
+                    }
+                    val rest=sec.frames-sec.introFrames
+                    if(rest>0) {
+                        val clip=minOf(loopFrames.toLong(),rest).toInt()
+                        val f=File.createTempFile("ambient-loop-",".mp4",context.cacheDir)
+                        try {
+                            encodeLoop(f,painter,clip,bitrate,sec.startFrame+sec.introFrames,sec.active,false) { p ->
+                                progress(rendered+clip*p/100,renderTotal,label) }
+                            rendered+=clip; progress(rendered,renderTotal,"$label · montando")
+                            append(f,rest)
+                        } finally { f.delete() }
+                    }
+                    check(frame==sec.startFrame+sec.frames) { "Seção $index desalinhada" }
+                }
+                writeAudioUntil(durationUs)
+                // Explicit final duration prevents the muxer guessing an anomalous last sample.
+                info.set(0,0,durationUs,MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                mux.writeSampleData(vt,ByteBuffer.allocateDirect(0),info)
+                completed=true
+            } finally { try { if(started)mux.stop() } finally { mux.release() } }
+        }
+        if(!completed) runCatching { context.contentResolver.openFileDescriptor(destination,"rwt")?.close() }
+    }
+
+    private fun sameCodecConfig(a:MediaFormat,b:MediaFormat):Boolean {
+        for(key in listOf("csd-0","csd-1")) {
+            val x=if(a.containsKey(key)) a.getByteBuffer(key) else null
+            val y=if(b.containsKey(key)) b.getByteBuffer(key) else null
+            if((x==null)!=(y==null)) return false
+            if(x!=null && y!=null && x.duplicate().rewind()!=y.duplicate().rewind()) return false
+        }
+        return a.getInteger(MediaFormat.KEY_WIDTH)==b.getInteger(MediaFormat.KEY_WIDTH) &&
+            a.getInteger(MediaFormat.KEY_HEIGHT)==b.getInteger(MediaFormat.KEY_HEIGHT)
+    }
+
+    private suspend fun encodeLoop(file:File,painter:AmbientPainter,count:Int,bitrate:Int,startFrame:Long,
+                                   active:Int,entrance:Boolean,progress:(Int)->Unit) {
         val format=MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC,painter.width,painter.height).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT,MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
             setInteger(MediaFormat.KEY_BIT_RATE,bitrate);setInteger(MediaFormat.KEY_FRAME_RATE,FPS)
@@ -138,7 +253,8 @@ internal object AmbientBetaExport {
             for(i in 0 until count) {
                 currentCoroutineContext().ensureActive()
                 drain(false)
-                painter.draw(canvas,i.toDouble()/FPS)
+                val enter=if(entrance) (i/(FPS*ENTRANCE_SECONDS)).toFloat().coerceIn(0f,1f) else 1f
+                painter.draw(canvas,(startFrame+i).toDouble()/FPS,active,enter)
                 draw.render(frame)
                 EGLExt.eglPresentationTimeANDROID(e.display,e.window,i*1_000_000_000L/FPS)
                 check(e.swapBuffers()) { "Falha no envio do quadro" }
@@ -161,63 +277,6 @@ internal object AmbientBetaExport {
         }
     }
 
-    private suspend fun muxLoop(context:Context,destination:Uri,loop:File,audio:ExportAudioTrack?,
-                                durationUs:Long,loopFrames:Int,progress:(Int)->Unit) {
-        val extractor=MediaExtractor()
-        var completed=false
-        try {
-            extractor.setDataSource(loop.absolutePath)
-            val source=(0 until extractor.trackCount).first { extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("video/")==true }
-            val vf=extractor.getTrackFormat(source);extractor.selectTrack(source)
-            val buffer=ByteBuffer.allocateDirect(8*1024*1024)
-            val info=MediaCodec.BufferInfo()
-            val total=framesFor(durationUs)
-            var frame=0L
-            var cursor=0
-            val fd=context.contentResolver.openFileDescriptor(destination,"rw") ?: error("Destino indisponível")
-            fd.use {
-                val mux=MediaMuxer(fd.fileDescriptor,MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
-                var started=false
-                try {
-                    val vt=mux.addTrack(vf)
-                    val at=if(audio!=null)mux.addTrack(audio.format) else -1
-                    mux.start();started=true
-                    fun writeAudioUntil(pts:Long) {
-                        if(audio==null)return
-                        while(cursor<audio.samples.size && audio.samples[cursor].ptsUs<=pts) {
-                            val s=audio.samples[cursor++]
-                            if(s.ptsUs>=durationUs)break
-                            info.set(0,s.size,s.ptsUs,s.flags)
-                            mux.writeSampleData(at,audio.data(s),info)
-                        }
-                    }
-                    while(frame<total) {
-                        currentCoroutineContext().ensureActive()
-                        if(frame%loopFrames==0L) extractor.seekTo(0,MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
-                        buffer.clear()
-                        val size=extractor.readSampleData(buffer,0)
-                        check(size>0) { "Loop codificado incompleto" }
-                        val pts=framePts(frame)
-                        if(frame%loopFrames==0L) check(extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC!=0)
-                        info.set(0,size,pts,if(extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC!=0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
-                        buffer.position(0);buffer.limit(size)
-                        mux.writeSampleData(vt,buffer,info)
-                        writeAudioUntil(pts)
-                        frame++;extractor.advance()
-                        if(frame%300==0L) progress((frame*100/total).toInt())
-                    }
-                    writeAudioUntil(durationUs)
-                    // Explicit final duration prevents the muxer guessing an anomalous last sample.
-                    info.set(0,0,durationUs,MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                    mux.writeSampleData(vt,ByteBuffer.allocateDirect(0),info)
-                } finally { try { if(started)mux.stop() } finally { mux.release() } }
-            }
-            completed=true;progress(100)
-        } finally {
-            extractor.release()
-            if(!completed) runCatching { context.contentResolver.openFileDescriptor(destination,"rwt")?.close() }
-        }
-    }
 }
 
 /** Full-screen bitmap blitter in the existing recordable EGL context. */
@@ -254,4 +313,24 @@ private class AmbientBlit : AutoCloseable {
         check(GL.glGetError()==GL.GL_NO_ERROR) { "Falha OpenGL ao renderizar ambiente" }
     }
     override fun close(){GL.glDeleteTextures(1,texture,0);GL.glDeleteVertexArrays(1,vao,0);GL.glDeleteProgram(program)}
+}
+
+/** One run of the video that shows the same highlighted song. */
+internal data class AmbientSection(val active: Int, val startFrame: Long, val frames: Long, val introFrames: Int)
+
+internal object AmbientExportPlan {
+    /** Sections covering [0, framesFor(totalUs)) exactly, one per song when [dynamic]. */
+    fun sections(segments: List<AmbientSegment>, totalUs: Long, loopSeconds: Int, dynamic: Boolean): List<AmbientSection> {
+        val total = AmbientBetaExport.framesFor(totalUs)
+        if (!dynamic || segments.isEmpty() || total <= 0) return listOf(AmbientSection(-1, 0L, total, 0))
+        val starts = segments.map { (it.startUs * AmbientBetaExport.FPS + 500_000L) / 1_000_000L }
+            .mapIndexed { i, f -> if (i == 0) 0L else f.coerceIn(0L, total) }
+        val out = ArrayList<AmbientSection>()
+        for (i in segments.indices) {
+            val from = starts[i]; val to = if (i == segments.lastIndex) total else starts[i + 1]
+            if (to <= from) continue
+            out += AmbientSection(segments[i].index, from, to - from, minOf(AmbientBetaExport.FPS.toLong(), to - from).toInt())
+        }
+        return out
+    }
 }

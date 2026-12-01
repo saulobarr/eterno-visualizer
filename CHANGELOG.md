@@ -2,6 +2,16 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.2.0 · Ambient Studio: contraste, motor de playlists, destaque da música atual e tipografia] — 2026-12-01
+
+- **Contraste corrigido na raiz:** o Material3 usa preto como cor de texto padrão; telas sem `Surface` (o Ambient Studio) mostravam texto preto no fundo escuro. O tema do app agora fornece o texto claro como padrão, e a tela do Ambient usa `Surface`. Teste de regressão.
+- **Aba Música nova:** várias músicas de uma vez (arquivos ou biblioteca do celular com seleção múltipla), adicionar a uma playlist existente, remover uma ou várias, subir/descer, renomear, substituir, ouvir uma faixa ou a playlist inteira, forma de onda navegável, corte por faixa, volume, fade in/out, intervalo entre músicas, timestamps do YouTube com botão de copiar. Arquivo único mixado: capítulos "0:00 Título".
+- **Destaque da música atual** (prévia e MP4): Dourado, Tocando agora, Sublinhado animado, Holofote, Disco de vinil, Neon suave, Minimalista; cor ativa, opacidade das outras, brilho e velocidade configuráveis; entrada suave na troca de faixa.
+- **Exportação segmentada:** com destaque, renderiza 1 s de entrada + 1 loop por música e reutiliza o vídeo até o fim de cada faixa (cena contínua entre músicas). Sem destaque, o caminho de um loop continua igual. Cortes, volumes e fades entram no MP4 (mixagem em streaming para AAC).
+- **Tipografia:** 11 fontes OFL embutidas (Playfair Display, Cinzel, Cinzel Decorative, Cormorant Garamond, Great Vibes, DM Serif Display, Abril Fatface, Oswald, Libre Baskerville, Berkshire Swash, Bodoni Moda) e 7 presets que funcionam em qualquer template; espaçamento entre letras, degradê, brilho, contorno e sombra do título; numeração 01/1./I./—; divisores linha, dupla, ornamento e pontos; espaçamento entre linhas.
+- **Interface reorganizada:** abas Templates · Cena · Texto · Efeitos · Música · Exportar, seções recolhíveis, modo Simples/Avançado, desfazer/refazer, barra de reprodução sob a prévia, categorias e favoritos de templates, começar do zero, restaurar template.
+- Templates aprovados preservados; os três natalinos ganharam identidade tipográfica e destaque por padrão (rascunhos antigos não mudam). Testes: 538 (novos em `AmbientPlaylistTest`). **Não testado no Redmi.**
+
 ## [1.1.0 · Ambient Studio: coleções natalinas em camadas] — 2026-12-01
 
 - **Três templates novos** (os cinco aprovados continuam iguais): 06 *Santa's Christmas Collection* (Papai Noel ilustrado, sinos que balançam, guirlanda com luzes, bolas, presentes), 07 *By the Fireplace* (sala com janela vazada e neve real atrás do vidro, lareira com fogo procedural, brasas, velas, meias, árvore com luzes), 08 *Christmas Village* (vila noturna em camadas, janelas que respiram, postes, árvore da praça, estrelas e neve em três profundidades).

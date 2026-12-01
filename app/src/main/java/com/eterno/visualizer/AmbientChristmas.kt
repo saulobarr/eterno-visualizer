@@ -77,9 +77,11 @@ internal object AmbientChristmas {
     ).joinToString("\n")
 
     fun preset(art: AmbientArt): AmbientConfig = when (art) {
-        AmbientArt.SANTA -> santa()
-        AmbientArt.FIREPLACE -> fireplace()
-        AmbientArt.VILLAGE -> village()
+        // Second round: each collection gets its own typographic identity.
+        AmbientArt.SANTA -> AmbientTypePreset.EDITORIAL.applyTo(santa()).copy(highlight = AmbientHighlight.GOLDEN)
+        AmbientArt.FIREPLACE -> AmbientTypePreset.SCRIPT.applyTo(fireplace()).copy(highlight = AmbientHighlight.SPOTLIGHT, titleScale = 1.05f,
+            listFont = AmbientTypeface.BASKERVILLE, trackScale = 1.1f)
+        AmbientArt.VILLAGE -> AmbientTypePreset.VINTAGE_SERIF.applyTo(village()).copy(highlight = AmbientHighlight.NOW_PLAYING)
         else -> AmbientConfig.preset(art)
     }
 
@@ -171,13 +173,13 @@ internal object AmbientChristmas {
     private fun village(): AmbientConfig {
         val far = sprite("village_far", "Vila distante", .5f, 1f, 420f / 900f, py = 1f)
         val mid = sprite("village_mid", "Casas", .5f, 1f, 560f / 900f, py = 1f)
-        val tree = sprite("tree", "Árvore da praça", .5f, .855f, .46f, py = .87f)
+        val tree = sprite("tree", "Árvore da praça", .5f, .885f, .44f, py = .87f)
         val (_, starY) = mapPoint(tree, 450f, 120f)
         val star = sprite("star", "Estrela", .5f, starY, .055f, anim = AmbientAnim.BREATHE, speed = .6f, glint = .6f)
-        val lampL = sprite("lamp", "Poste", .33f, .86f, .36f, py = 1f).copy(id = "lamp-1")
+        val lampL = sprite("lamp", "Poste", .33f, .89f, .34f, py = 1f).copy(id = "lamp-1")
         val lampR = lampL.copy(id = "lamp-2", name = "Poste 2", x = .67f, flip = true)
         val ground = sprite("ground", "Neve da rua", .5f, 1f, 260f / 900f, py = 1f)
-        val gifts = sprite("gifts", "Presentes", .545f, .865f, .065f, py = 1f, shadow = .3f)
+        val gifts = sprite("gifts", "Presentes", .543f, .892f, .062f, py = 1f, shadow = .3f)
         val lantern = { l: AmbientElement -> mapPoint(l, 50f, 60f) }
         val (l1x, l1y) = lantern(lampL); val (l2x, l2y) = lantern(lampR)
         return AmbientConfig(
@@ -185,7 +187,7 @@ internal object AmbientChristmas {
             title = "Christmas Village", subtitle = "A QUIET NIGHT IN TOWN", tracks = christmasTracks, brand = "SKYLOOM",
             bg = "#081126", bgBottom = "#2A3B5E", accent = "#E9C88E", ink = "#F7F1E4", particleColor = "#FFFFFF",
             grain = .07f, dim = 0f, loopSeconds = 15, textLeft = .12f, textRight = .88f,
-            listTop = .385f, listBottom = .58f, textY = -.08f, autoNumber = true, frame = true,
+            listTop = .39f, listBottom = .575f, textY = -.06f, autoNumber = true, frame = true,
             elements = listOf(far, mid, ground, tree, star, gifts, lampL, lampR),
             lights = listOf(
                 AmbientLights("windows", "Janelas", VILLAGE_WINDOWS, radius = 13f, mode = AmbientLightMode.BREATHE,

@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.net.Uri
 import android.os.SystemClock
+import android.provider.OpenableColumns
 import android.view.View
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -23,27 +24,31 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.media3.common.MediaItem
-import androidx.media3.exoplayer.ExoPlayer
+import androidx.compose.ui.viewinterop.AndroidView
 import com.eterno.visualizer.ui.theme.EternoColors
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
+/**
+ * Live preview. With music playing, the scene runs on the playlist clock (the same
+ * time base as the MP4) and the playing song is highlighted; otherwise it free-runs.
+ */
 private class AmbientPreview(context:Context, private val sprites:AmbientSpriteSource?=null):View(context) {
     private var config:AmbientConfig?=null
     private var image:Bitmap?=null
     private var painter:AmbientPainter?=null
     private var epoch=SystemClock.elapsedRealtimeNanos()
     var animate=true
+    /** Returns (scene time s, active song, entrance 0..1) or null to free-run. */
+    var clock:(()->Triple<Double,Int,Float>?)?=null
     fun setScene(c:AmbientConfig,b:Bitmap?) {
         if(config==c && image===b)return
         config=c;image=b;rebuild();invalidate()
@@ -62,7 +67,9 @@ private class AmbientPreview(context:Context, private val sprites:AmbientSpriteS
         super.onDraw(canvas)
         val p=painter ?: return
         canvas.save();canvas.scale(width.toFloat()/p.width,height.toFloat()/p.height)
-        p.draw(canvas,if(animate)(SystemClock.elapsedRealtimeNanos()-epoch)/1e9 else 0.0)
+        val state=clock?.invoke()
+        if(state!=null) p.draw(canvas,state.first,state.second,state.third)
+        else p.draw(canvas,if(animate)(SystemClock.elapsedRealtimeNanos()-epoch)/1e9 else 0.0)
         canvas.restore()
         if(animate)postInvalidateDelayed(33)
     }
@@ -70,13 +77,27 @@ private class AmbientPreview(context:Context, private val sprites:AmbientSpriteS
     override fun onDetachedFromWindow(){painter?.close();painter=null;super.onDetachedFromWindow()}
 }
 
+private enum class AmbientTab(val label:String, val advancedOnly:Boolean=false) {
+    TEMPLATES("Templates"), SCENE("Cena",true), TEXT("Texto"), EFFECTS("Efeitos",true), MUSIC("Música"), EXPORT("Exportar")
+}
+
+private fun displayName(ctx:Context,uri:Uri):String = runCatching {
+    ctx.contentResolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use { c ->
+        if(c.moveToFirst()) c.getString(0) else null }
+}.getOrNull() ?: uri.lastPathSegment ?: "Música"
+
 @Composable
 internal fun AmbientBetaScreen(onBack:()->Unit) {
     val ctx=LocalContext.current
     val scope=rememberCoroutineScope()
     val prefs=remember { ctx.getSharedPreferences("eterno_ambient_beta_v1",Context.MODE_PRIVATE) }
     var cfg by remember { mutableStateOf(AmbientConfig.fromJson(prefs.getString("draft",null))) }
-    var section by remember { mutableStateOf("Texto") }
+    val history=remember { SettingsHistory<AmbientConfig>() }
+    var historyTick by remember { mutableIntStateOf(0) }
+    fun update(n:AmbientConfig){ if(n!=cfg){ history.record(cfg,SystemClock.uptimeMillis()); cfg=n; historyTick++ } }
+    fun checkpoint(n:AmbientConfig){ if(n!=cfg){ history.checkpoint(cfg); cfg=n; historyTick++ } }
+    var advanced by remember { mutableStateOf(prefs.getBoolean("advanced",false)) }
+    var tab by remember { mutableStateOf(AmbientTab.TEMPLATES) }
     var image by remember { mutableStateOf<Bitmap?>(null) }
     var message by remember { mutableStateOf("") }
     var exporting by remember { mutableStateOf(false) }
@@ -84,20 +105,30 @@ internal fun AmbientBetaScreen(onBack:()->Unit) {
     var exportJob by remember { mutableStateOf<Job?>(null) }
     var width by remember { mutableIntStateOf(1920) }
     var withAudio by remember { mutableStateOf(true) }
-    var playing by remember { mutableStateOf(false) }
     var animate by remember { mutableStateOf(true) }
-    val player=remember { ExoPlayer.Builder(ctx).build() }
+    var positionUs by remember { mutableLongStateOf(0L) }
+    var playing by remember { mutableStateOf(false) }
+    var replaceId by remember { mutableStateOf<String?>(null) }
+    var favorites by remember { mutableStateOf(prefs.getStringSet("favorites",emptySet())!!.toSet()) }
+    var category by remember { mutableStateOf<AmbientCategory?>(null) }
+    val playback=remember { AmbientPlayback(ctx) }
+    DisposableEffect(playback) { onDispose { playback.release() } }
     val sprites=remember { AndroidAmbientSprites(ctx.applicationContext) }
     DisposableEffect(sprites) { onDispose { sprites.clear() } }
     var silentSeconds by remember { mutableIntStateOf(30) }
     val widths=remember { AmbientBetaExport.WIDTHS.filter { runCatching { AmbientBetaExport.supports(it) }.getOrDefault(it<=1920) } }
-    DisposableEffect(player) { onDispose { player.release() } }
-    LaunchedEffect(cfg.audioUri) {
-        player.stop();player.clearMediaItems();playing=false
-        if(cfg.audioUri.isNotBlank()) runCatching {
-            player.setMediaItem(MediaItem.fromUri(Uri.parse(cfg.audioUri)));player.prepare()
-        }.onFailure { message="Não foi possível abrir o áudio." }
+    val segments=remember(cfg.playlist,cfg.markers,cfg.gapMs) { AmbientPlaylistPlan.segments(cfg.playlist,cfg.markers,cfg.gapMs) }
+    val latestSegments by rememberUpdatedState(segments)
+    LaunchedEffect(cfg.playlist) { playback.setPlaylist(cfg.playlist) }
+    // Measure songs whose duration is still unknown (imported files, migrated drafts).
+    LaunchedEffect(cfg.playlist.map { it.uri to it.sourceDurationUs }) {
+        val missing=cfg.playlist.filter { it.sourceDurationUs<=0L }
+        if(missing.isNotEmpty()) {
+            val measured=withContext(Dispatchers.IO) { missing.associate { it.id to AmbientPlaylistAudio.durationUs(ctx,it.uri) } }
+            cfg=cfg.copy(playlist=cfg.playlist.map { t -> measured[t.id]?.takeIf { it>0 }?.let { t.copy(sourceDurationUs=it) } ?: t })
+        }
     }
+    LaunchedEffect(Unit) { while(true) { positionUs=playback.globalPositionUs(); playing=playback.playing; delay(120) } }
     LaunchedEffect(cfg.imageUri) {
         val new=withContext(Dispatchers.IO) { runCatching { ambientReadImage(ctx,cfg.imageUri) }.getOrNull() }
         // View may still hold the previous bitmap until its update; GC owns old images.
@@ -111,18 +142,27 @@ internal fun AmbientBetaScreen(onBack:()->Unit) {
     DisposableEffect(Unit) { onDispose { prefs.edit().putString("draft",latestCfg.json()).apply() } }
     fun retain(uri:Uri) { runCatching { ctx.contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION) } }
     val choosePhoto=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if(uri!=null){retain(uri);cfg=cfg.copy(imageUri=uri.toString())}
+        if(uri!=null){retain(uri);update(cfg.copy(imageUri=uri.toString()))}
     }
-    val chooseAudio=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if(uri!=null){retain(uri);cfg=cfg.copy(audioUri=uri.toString())}
+    val chooseAudio=rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if(uris.isNotEmpty()) {
+            uris.forEach(::retain)
+            update(cfg.copy(playlist=AmbientPlaylistEdit.add(cfg.playlist,uris.map { it.toString() to displayName(ctx,it) })))
+            tab=AmbientTab.MUSIC
+        }
+    }
+    val chooseReplacement=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val id=replaceId
+        if(uri!=null && id!=null){retain(uri);update(cfg.copy(playlist=AmbientPlaylistEdit.replace(cfg.playlist,id,uri.toString(),displayName(ctx,uri),0L)))}
+        replaceId=null
     }
     val choosePng=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if(uri!=null){retain(uri);cfg=AmbientEdit.addImage(cfg,uri.toString())}
+        if(uri!=null){retain(uri);update(AmbientEdit.addImage(cfg,uri.toString()))}
     }
     val chooseOutput=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("video/mp4")) { uri ->
         if(uri!=null && !exporting) {
             val snapshot=cfg;val resolution=width;val sound=withAudio;val silent=silentSeconds
-            player.pause();playing=false;exporting=true;progress=0;message="Preparando..."
+            playback.pause();exporting=true;progress=0;message="Preparando..."
             exportJob=scope.launch {
                 try {
                     AmbientBetaExport.export(ctx.applicationContext,snapshot,uri,resolution,sound,silent) { p,t ->
@@ -136,134 +176,234 @@ internal fun AmbientBetaScreen(onBack:()->Unit) {
         }
     }
     BackHandler { if(exporting) message="Cancele a exportação antes de sair." else onBack() }
-    Column(Modifier.fillMaxSize().background(EternoColors.Background).padding(horizontal=16.dp)) {
-        Row(Modifier.fillMaxWidth().padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically) {
+    Surface(Modifier.fillMaxSize(),color=EternoColors.Background,contentColor=EternoColors.Text) {
+    Column(Modifier.fillMaxSize().padding(horizontal=16.dp)) {
+        Row(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically) {
             TextButton(onClick=onBack,enabled=!exporting){Text("Voltar")}
             Column(Modifier.weight(1f)) {
-                Text("Eterno Beta",fontSize=23.sp,fontWeight=FontWeight.Bold)
-                Text("AMBIENT / PLAYLIST LAB",fontSize=11.sp,color=EternoColors.Muted,letterSpacing=1.8.sp)
+                Text("Eterno Beta",fontSize=21.sp,fontWeight=FontWeight.Bold,color=EternoColors.Text)
+                Text("AMBIENT STUDIO",fontSize=10.sp,color=EternoColors.Muted,letterSpacing=1.8.sp)
             }
-            TextButton(onClick={animate=!animate}){Text(if(animate)"Pausar" else "Animar")}
+            key(historyTick) {
+                TextButton(enabled=history.canUndo && !exporting,onClick={ history.undo(cfg)?.let{cfg=it;historyTick++} }){Text("Desfazer")}
+                TextButton(enabled=history.canRedo && !exporting,onClick={ history.redo(cfg)?.let{cfg=it;historyTick++} }){Text("Refazer")}
+            }
         }
         AndroidView(
             factory={AmbientPreview(it,sprites)},
-            update={v->v.animate=animate && !exporting;v.setScene(cfg,image);v.invalidate()},
+            update={v->
+                v.animate=animate && !exporting;v.setScene(cfg,image)
+                v.clock={
+                    if(playback.playing && latestSegments.isNotEmpty()) {
+                        val t=playback.globalPositionUs()
+                        val i=AmbientPlaylistPlan.activeIndex(latestSegments,t)
+                        val since=(t-latestSegments[i].startUs)/1e6
+                        Triple(t/1e6,i,(since/AmbientBetaExport.ENTRANCE_SECONDS).toFloat().coerceIn(0f,1f))
+                    } else null
+                }
+                v.invalidate()
+            },
             modifier=Modifier.fillMaxWidth().aspectRatio(16f/9f).clip(RoundedCornerShape(10.dp))
         )
-        Spacer(Modifier.height(10.dp))
+        // Transport: the whole playlist on one timeline.
+        val totalUs=if(cfg.playlist.size==1) cfg.playlist[0].durationUs else AmbientPlaylistPlan.totalUs(cfg.playlist,0)
+        if(cfg.playlist.isNotEmpty() && !exporting) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+            FilledTonalButton(onClick={playback.toggle()},contentPadding=PaddingValues(horizontal=14.dp)){Text(if(playing)"Pausar" else "Tocar")}
+            Spacer(Modifier.width(8.dp))
+            Column(Modifier.weight(1f)) {
+                val i=AmbientPlaylistPlan.activeIndex(segments,positionUs)
+                Text(segments.getOrNull(i)?.title ?: "",fontSize=12.sp,maxLines=1,color=EternoColors.Text)
+                Slider(value=(positionUs.toFloat()/totalUs.coerceAtLeast(1L)).coerceIn(0f,1f),
+                    onValueChange={ f -> playback.seekGlobal((f*totalUs).toLong()); positionUs=(f*totalUs).toLong() })
+            }
+            Text("${AmbientPlaylistPlan.clock(positionUs)} / ${AmbientPlaylistPlan.clock(totalUs)}",fontSize=11.sp,color=EternoColors.Muted)
+        }
         if(exporting) {
+            Spacer(Modifier.height(10.dp))
             LinearProgressIndicator(progress={progress/100f},modifier=Modifier.fillMaxWidth())
-            Text(message,modifier=Modifier.padding(vertical=8.dp))
+            Text(message,modifier=Modifier.padding(vertical=8.dp),color=EternoColors.Text)
             OutlinedButton(onClick={exportJob?.cancel()},modifier=Modifier.fillMaxWidth()){Text("Cancelar exportação")}
             Text("Mantenha o aplicativo aberto durante esta exportação experimental.",fontSize=12.sp,color=EternoColors.Muted)
-        } else {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                Text("Coleções",fontWeight=FontWeight.SemiBold)
-                Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    AmbientArt.values().forEach { art ->
-                        val preview=remember(art){AmbientConfig.preset(art)}
-                        Column(Modifier.width(155.dp).clip(RoundedCornerShape(8.dp)).clickable {
-                            // Preserve the user's audio; switching a collection is an explicit reset of visual edits.
-                            cfg=preview.copy(audioUri=cfg.audioUri)
-                        }) {
-                            AndroidView(factory={AmbientPreview(it,sprites).apply{animate=false}},
-                                update={it.setScene(preview,null)},
-                                modifier=Modifier.fillMaxWidth().aspectRatio(16f/9f))
-                            Text(art.label,modifier=Modifier.padding(6.dp),fontSize=12.sp,
-                                color=if(cfg.art==art)EternoColors.Accent else EternoColors.Text)
+            return@Column
+        }
+        Row(Modifier.fillMaxWidth().padding(top=4.dp),verticalAlignment=Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                AmbientTab.values().filter { advanced || !it.advancedOnly }.forEach {
+                    FilterChip(selected=tab==it,onClick={tab=it},label={Text(it.label)})
+                }
+            }
+            FilterChip(selected=advanced,onClick={ advanced=!advanced; prefs.edit().putBoolean("advanced",advanced).apply()
+                if(!advanced && tab.advancedOnly) tab=AmbientTab.TEXT },label={Text(if(advanced)"Avançado" else "Simples")})
+        }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top=8.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            when(tab) {
+                AmbientTab.TEMPLATES -> {
+                    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected=category==null,onClick={category=null},label={Text("Todos")})
+                        FilterChip(selected=category==AmbientCategory.FAVORITES,onClick={category=AmbientCategory.FAVORITES},label={Text("Favoritos")})
+                        AmbientCategory.values().filter { it!=AmbientCategory.FAVORITES && AmbientCatalog.arts(it).isNotEmpty() }.forEach { c ->
+                            FilterChip(selected=category==c,onClick={category=c},label={Text(c.label)})
                         }
                     }
-                }
-                Text("Escolher coleção redefine os ajustes visuais; o áudio permanece.",fontSize=11.sp,color=EternoColors.Muted)
-                Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                    (if(cfg.layered) listOf("Texto","Fundo","Elementos","Partículas","Luzes","Áudio","Exportar")
-                     else listOf("Texto","Fundo","Partículas","Áudio","Exportar")).forEach {
-                        FilterChip(selected=section==it,onClick={section=it},label={Text(it)})
-                    }
-                }
-                when(section) {
-                    "Texto" -> {
-                        AmbientToggle("Mostrar textos",cfg.showText){cfg=cfg.copy(showText=it)}
-                        AmbientField("Título",cfg.title){cfg=cfg.copy(title=it.take(100))}
-                        AmbientField("Subtítulo",cfg.subtitle){cfg=cfg.copy(subtitle=it.take(120))}
-                        AmbientField("Marca",cfg.brand){cfg=cfg.copy(brand=it.take(50))}
-                        AmbientField("Lista de faixas (uma por linha)",cfg.tracks,false){cfg=cfg.copy(tracks=it.take(2500))}
-                        AmbientChoices(AmbientLayout.values().toList(),cfg.layout,{it.label}){cfg=cfg.copy(layout=it)}
-                        AmbientChoices(AmbientFont.values().toList(),cfg.font,{it.label}){cfg=cfg.copy(font=it)}
-                        AmbientField("Cor do texto · HEX",cfg.ink){cfg=cfg.copy(ink=it)}
-                        AmbientSlider("Tamanho do título",cfg.titleScale,.5f..1.5f){cfg=cfg.copy(titleScale=it)}
-                        AmbientSlider("Tamanho da lista",cfg.trackScale,.5f..1.5f){cfg=cfg.copy(trackScale=it)}
-                        AmbientSlider("Posição horizontal",cfg.textX,-.25f.. .25f){cfg=cfg.copy(textX=it)}
-                        AmbientSlider("Posição vertical",cfg.textY,-.25f.. .25f){cfg=cfg.copy(textY=it)}
-                        AmbientToggle("Numerar faixas automaticamente",cfg.autoNumber){cfg=cfg.copy(autoNumber=it)}
-                        AmbientToggle("Moldura decorativa",cfg.frame){cfg=cfg.copy(frame=it)}
-                        if(cfg.listTop>=0f && cfg.listBottom>cfg.listTop) {
-                            val count=AmbientText.trackLines(cfg.tracks,cfg.autoNumber).size
-                            val width=((cfg.textRight.takeIf{it>0f}?:.9f)-(if(cfg.listLeft>=0f)cfg.listLeft else cfg.textLeft.coerceAtLeast(0f)))*1600f
-                            val plan=AmbientText.layout(count,cfg.listTop*900f,cfg.listBottom*900f,width,cfg.trackScale)
-                            if(plan.hidden>0) Text("${plan.hidden} faixas não cabem com tamanho legível. Diminua o tamanho da lista, encurte os nomes ou divida a playlist em dois vídeos.",
-                                fontSize=12.sp,color=EternoColors.Warning)
-                            else Text("Lista: ${plan.columns} coluna(s), texto ${plan.size.roundToInt()} px a cada 900 px de altura.",fontSize=11.sp,color=EternoColors.Muted)
-                        }
-                    }
-                    "Fundo" -> {
-                        Button(onClick={choosePhoto.launch(arrayOf("image/*"))},modifier=Modifier.fillMaxWidth()){Text("Importar imagem 16:9")}
-                        if(cfg.imageUri.isNotBlank())OutlinedButton(onClick={cfg=cfg.copy(imageUri="")},modifier=Modifier.fillMaxWidth()){Text("Remover imagem")}
-                        if(!cfg.layered) AmbientToggle("Ilustração do template",cfg.showArt){cfg=cfg.copy(showArt=it)}
-                        AmbientField("Cor base · HEX",cfg.bg){cfg=cfg.copy(bg=it)}
-                        if(cfg.layered) AmbientField("Cor inferior do degradê · HEX",cfg.bgBottom){cfg=cfg.copy(bgBottom=it.take(16))}
-                        AmbientField("Cor de destaque · HEX",cfg.accent){cfg=cfg.copy(accent=it)}
-                        AmbientSlider("Zoom da imagem",cfg.zoom,1f..2.5f){cfg=cfg.copy(zoom=it)}
-                        AmbientSlider("Enquadramento X",cfg.photoX,-1f..1f){cfg=cfg.copy(photoX=it)}
-                        AmbientSlider("Enquadramento Y",cfg.photoY,-1f..1f){cfg=cfg.copy(photoY=it)}
-                        AmbientSlider("Escurecimento",cfg.dim,0f.. .8f){cfg=cfg.copy(dim=it)}
-                        AmbientSlider("Textura de filme",cfg.grain,0f.. .5f){cfg=cfg.copy(grain=it)}
-                    }
-                    "Elementos" -> AmbientElementsPanel(cfg,{cfg=it}){choosePng.launch(arrayOf("image/png","image/webp","image/*"))}
-                    "Luzes" -> AmbientLightsPanel(cfg){cfg=it}
-                    "Partículas" -> if(cfg.layered) {
-                        AmbientParticlesPanel(cfg){cfg=it}
-                        AmbientSlider("Ciclo do loop (segundos)",cfg.loopSeconds.toFloat(),5f..30f){cfg=cfg.copy(loopSeconds=it.roundToInt())}
-                    } else {
-                        AmbientChoices(AmbientEffect.values().toList(),cfg.effect,{it.label}){cfg=cfg.copy(effect=it)}
-                        AmbientField("Cor das partículas · HEX",cfg.particleColor){cfg=cfg.copy(particleColor=it)}
-                        AmbientSlider("Quantidade",cfg.density.toFloat(),0f..240f){cfg=cfg.copy(density=it.roundToInt())}
-                        AmbientSlider("Velocidade",cfg.speed,.15f..2f){cfg=cfg.copy(speed=it)}
-                        AmbientSlider("Tamanho",cfg.particleSize,.35f..2.5f){cfg=cfg.copy(particleSize=it)}
-                        AmbientSlider("Opacidade",cfg.opacity,0f..1f){cfg=cfg.copy(opacity=it)}
-                        AmbientSlider("Halo luminoso",cfg.glow,0f..1f){cfg=cfg.copy(glow=it)}
-                        AmbientSlider("Ciclo do loop (segundos)",cfg.loopSeconds.toFloat(),5f..30f){cfg=cfg.copy(loopSeconds=it.roundToInt())}
-                    }
-                    "Áudio" -> {
-                        Text("Importe a playlist já mixada, em um único arquivo. A lista visual é independente.")
-                        Button(onClick={chooseAudio.launch(arrayOf("audio/*"))},modifier=Modifier.fillMaxWidth()){Text("Importar áudio")}
-                        if(cfg.audioUri.isNotBlank()) {
-                            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick={if(player.isPlaying){player.pause();playing=false}else{player.play();playing=true}}){Text(if(playing)"Pausar áudio" else "Ouvir áudio")}
-                                OutlinedButton(onClick={cfg=cfg.copy(audioUri="")}){Text("Remover")}
+                    val arts=AmbientArt.values().filter { a -> when(category) { null -> true
+                        AmbientCategory.FAVORITES -> a.name in favorites
+                        else -> AmbientCatalog.category(a)==category } }
+                    if(arts.isEmpty()) Text("Nenhum template nesta categoria. Toque na estrela de um template para favoritá-lo.",fontSize=12.sp,color=EternoColors.Muted)
+                    arts.chunked(2).forEach { pair -> Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        pair.forEach { art ->
+                            val preview=remember(art){AmbientConfig.preset(art)}
+                            Column(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(EternoColors.Card).clickable {
+                                // Switching template keeps the music and the texts the user typed.
+                                checkpoint(AmbientCatalog.switchTo(cfg,art))
+                            }) {
+                                AndroidView(factory={AmbientPreview(it,sprites).apply{animate=false}},update={it.setScene(preview,null)},
+                                    modifier=Modifier.fillMaxWidth().aspectRatio(16f/9f))
+                                Row(Modifier.padding(horizontal=8.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically) {
+                                    Text(art.label,Modifier.weight(1f),fontSize=12.sp,maxLines=1,color=if(cfg.art==art)EternoColors.Accent else EternoColors.Text)
+                                    Text(if(art.name in favorites)"★" else "☆",color=EternoColors.Accent,modifier=Modifier.clickable {
+                                        favorites=if(art.name in favorites) favorites-art.name else favorites+art.name
+                                        prefs.edit().putStringSet("favorites",favorites).apply()
+                                    }.padding(4.dp))
+                                }
                             }
                         }
+                        if(pair.size==1) Spacer(Modifier.weight(1f))
+                    } }
+                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick={checkpoint(AmbientCatalog.blank(cfg))}){Text("Começar do zero")}
+                        OutlinedButton(onClick={checkpoint(AmbientCatalog.switchTo(cfg,cfg.art))}){Text("Restaurar template")}
                     }
-                    "Exportar" -> {
-                        Text("MP4 · H.264 · 30 FPS · 16:9",fontWeight=FontWeight.SemiBold)
-                        AmbientChoices(widths,width,{when(it){2560->"1440p";1920->"1080p";else->"720p"}}){width=it}
-                        if(AmbientBetaExport.WIDTHS.size>widths.size) Text("1440p não aparece porque o encoder deste aparelho não declara esse tamanho.",fontSize=11.sp,color=EternoColors.Muted)
-                        AmbientToggle("Incluir áudio completo (até 60 min)",withAudio){withAudio=it}
-                        val withSound=withAudio && cfg.audioUri.isNotBlank()
-                        if(!withSound) {
-                            Text("Duração sem áudio",fontWeight=FontWeight.SemiBold)
-                            AmbientChoices(AmbientBetaExport.SILENT_SECONDS.filter{it>=cfg.loopSeconds},silentSeconds,{if(it<60)"${it}s" else "${it/60} min"}){silentSeconds=it}
-                        }
-                        Text(if(withSound) "Renderiza um loop de ${cfg.loopSeconds}s e reutiliza o vídeo codificado até o final do áudio."
-                             else "Renderiza um loop de ${cfg.loopSeconds}s e repete o vídeo codificado até ${if(silentSeconds<60)"${silentSeconds}s" else "${silentSeconds/60} min"}, sem renderizar de novo.")
-                        Text("A faixa de áudio é convertida para AAC quando necessário. O arquivo final ainda exige espaço de armazenamento.",fontSize=12.sp,color=EternoColors.Muted)
-                        Button(onClick={chooseOutput.launch("Eterno_Ambient.mp4")},modifier=Modifier.fillMaxWidth()){Text("Exportar MP4")}
+                    Text("Trocar ou restaurar o template mantém as músicas e os textos; o template da biblioteca nunca é alterado.",fontSize=11.sp,color=EternoColors.Muted)
+                }
+                AmbientTab.SCENE -> {
+                    AmbientSection("Fundo",initiallyOpen=true) {
+                        Button(onClick={choosePhoto.launch(arrayOf("image/*"))},modifier=Modifier.fillMaxWidth()){Text("Importar imagem 16:9")}
+                        if(cfg.imageUri.isNotBlank())OutlinedButton(onClick={update(cfg.copy(imageUri=""))},modifier=Modifier.fillMaxWidth()){Text("Remover imagem")}
+                        if(!cfg.layered) AmbientToggle("Ilustração do template",cfg.showArt){update(cfg.copy(showArt=it))}
+                        AmbientField("Cor base · HEX",cfg.bg){update(cfg.copy(bg=it))}
+                        if(cfg.layered) AmbientField("Cor inferior do degradê · HEX",cfg.bgBottom){update(cfg.copy(bgBottom=it.take(16)))}
+                        AmbientField("Cor de destaque · HEX",cfg.accent){update(cfg.copy(accent=it))}
+                        AmbientSlider("Zoom da imagem",cfg.zoom,1f..2.5f){update(cfg.copy(zoom=it))}
+                        AmbientSlider("Enquadramento X",cfg.photoX,-1f..1f){update(cfg.copy(photoX=it))}
+                        AmbientSlider("Enquadramento Y",cfg.photoY,-1f..1f){update(cfg.copy(photoY=it))}
+                        AmbientSlider("Escurecimento",cfg.dim,0f.. .8f){update(cfg.copy(dim=it))}
+                        AmbientSlider("Textura de filme",cfg.grain,0f.. .5f){update(cfg.copy(grain=it))}
+                    }
+                    if(cfg.layered) AmbientSection("Elementos e camadas",initiallyOpen=true) {
+                        AmbientElementsPanel(cfg,{update(it)}){choosePng.launch(arrayOf("image/png","image/webp","image/*"))}
                     }
                 }
-                if(message.isNotBlank())Text(message,color=EternoColors.Muted)
-                Spacer(Modifier.height(12.dp))
+                AmbientTab.TEXT -> AmbientTextTab(cfg,advanced){update(it)}
+                AmbientTab.EFFECTS -> {
+                    if(cfg.layered) {
+                        AmbientSection("Partículas",initiallyOpen=true) { AmbientParticlesPanel(cfg){update(it)} }
+                        AmbientSection("Luzes") { AmbientLightsPanel(cfg){update(it)} }
+                    } else AmbientSection("Partículas",initiallyOpen=true) {
+                        AmbientChoices(AmbientEffect.values().toList(),cfg.effect,{it.label}){update(cfg.copy(effect=it))}
+                        AmbientField("Cor das partículas · HEX",cfg.particleColor){update(cfg.copy(particleColor=it))}
+                        AmbientSlider("Quantidade",cfg.density.toFloat(),0f..240f){update(cfg.copy(density=it.roundToInt()))}
+                        AmbientSlider("Velocidade",cfg.speed,.15f..2f){update(cfg.copy(speed=it))}
+                        AmbientSlider("Tamanho",cfg.particleSize,.35f..2.5f){update(cfg.copy(particleSize=it))}
+                        AmbientSlider("Opacidade",cfg.opacity,0f..1f){update(cfg.copy(opacity=it))}
+                        AmbientSlider("Halo luminoso",cfg.glow,0f..1f){update(cfg.copy(glow=it))}
+                    }
+                    AmbientSection("Animação") {
+                        AmbientToggle("Animar a prévia",animate){animate=it}
+                        AmbientSlider("Ciclo do loop (segundos)",cfg.loopSeconds.toFloat(),5f..30f){update(cfg.copy(loopSeconds=it.roundToInt()))}
+                        Text("Todos os movimentos fecham o ciclo sem emenda; ciclos maiores dão mais variedade e custam mais na exportação.",fontSize=11.sp,color=EternoColors.Muted)
+                    }
+                }
+                AmbientTab.MUSIC -> AmbientMusicPanel(cfg,{update(it)},playback,positionUs,
+                    onAddFiles={chooseAudio.launch(arrayOf("audio/*"))},onReplace={ id -> replaceId=id; chooseReplacement.launch(arrayOf("audio/*")) })
+                AmbientTab.EXPORT -> {
+                    Text("MP4 · H.264 · 30 FPS · 16:9",fontWeight=FontWeight.SemiBold,color=EternoColors.Text)
+                    AmbientChoices(widths,width,{when(it){2560->"1440p";1920->"1080p";else->"720p"}}){width=it}
+                    if(AmbientBetaExport.WIDTHS.size>widths.size) Text("1440p não aparece porque o encoder deste aparelho não declara esse tamanho.",fontSize=11.sp,color=EternoColors.Muted)
+                    AmbientToggle("Incluir a playlist",withAudio){withAudio=it}
+                    val withSound=withAudio && cfg.playlist.isNotEmpty()
+                    if(!withSound) {
+                        Text("Duração sem áudio",fontWeight=FontWeight.SemiBold,color=EternoColors.Text)
+                        AmbientChoices(AmbientBetaExport.SILENT_SECONDS.filter{it>=cfg.loopSeconds},silentSeconds,{if(it<60)"${it}s" else "${it/60} min"}){silentSeconds=it}
+                    }
+                    val dynamic=withSound && cfg.highlight!=AmbientHighlight.OFF && segments.isNotEmpty()
+                    Text(when {
+                        dynamic -> "Destaque da música atual: renderiza 1 s de entrada + 1 loop de ${cfg.loopSeconds}s por música (${segments.size} músicas) e reutiliza o vídeo até o fim de cada faixa."
+                        withSound -> "Renderiza um loop de ${cfg.loopSeconds}s e reutiliza o vídeo codificado até o fim da playlist (${AmbientPlaylistPlan.clock(totalUs)})."
+                        else -> "Renderiza um loop de ${cfg.loopSeconds}s e repete o vídeo codificado até ${if(silentSeconds<60)"${silentSeconds}s" else "${silentSeconds/60} min"}."
+                    },color=EternoColors.Text,fontSize=13.sp)
+                    Text("Cortes, volumes e fades da aba Música entram no MP4. O arquivo final ainda exige espaço de armazenamento.",fontSize=12.sp,color=EternoColors.Muted)
+                    Button(onClick={chooseOutput.launch("Eterno_Ambient.mp4")},modifier=Modifier.fillMaxWidth()){Text("Exportar MP4")}
+                }
             }
-            if(section!="Exportar")Button(onClick={section="Exportar"},modifier=Modifier.fillMaxWidth()){Text("Preparar exportação")}
+            if(message.isNotBlank())Text(message,color=EternoColors.Muted)
+            Spacer(Modifier.height(12.dp))
+        }
+    }
+    }
+}
+
+/** Texto: content, typography presets/fonts, list layout and the playing-song highlight. */
+@Composable
+private fun AmbientTextTab(cfg:AmbientConfig,advanced:Boolean,update:(AmbientConfig)->Unit) {
+    AmbientSection("Conteúdo",initiallyOpen=true) {
+        AmbientToggle("Mostrar textos",cfg.showText){update(cfg.copy(showText=it))}
+        AmbientField("Título",cfg.title){update(cfg.copy(title=it.take(100)))}
+        AmbientField("Subtítulo",cfg.subtitle){update(cfg.copy(subtitle=it.take(120)))}
+        AmbientField("Marca",cfg.brand){update(cfg.copy(brand=it.take(50)))}
+        if(!cfg.autoTracklist || cfg.playlist.isEmpty())
+            AmbientField("Lista de faixas (uma por linha)",cfg.tracks,false){update(cfg.copy(tracks=it.take(2500)))}
+        else Text("A lista do vídeo segue a playlist da aba Música.",fontSize=12.sp,color=EternoColors.Muted)
+    }
+    AmbientSection("Estilo tipográfico",initiallyOpen=true) {
+        Text("Presets (funcionam em qualquer template)",fontSize=12.sp,color=EternoColors.Muted)
+        AmbientChoices(AmbientTypePreset.values().toList(),AmbientTypePreset.values().firstOrNull {
+            it.title==cfg.titleFont && it.list==cfg.listFont && it.subtitle==cfg.subtitleFont },{it?.label ?: ""}){ p -> p?.let { update(it.applyTo(cfg)) } }
+        if(advanced) {
+            Text("Fonte do título",fontSize=12.sp,color=EternoColors.Muted)
+            AmbientChoices(AmbientTypeface.values().toList(),cfg.titleFont,{it.label}){update(cfg.copy(titleFont=it))}
+            Text("Fonte do subtítulo e marca",fontSize=12.sp,color=EternoColors.Muted)
+            AmbientChoices(AmbientTypeface.values().toList(),cfg.subtitleFont,{it.label}){update(cfg.copy(subtitleFont=it))}
+            Text("Fonte da lista",fontSize=12.sp,color=EternoColors.Muted)
+            AmbientChoices(AmbientTypeface.values().toList(),cfg.listFont,{it.label}){update(cfg.copy(listFont=it))}
+            AmbientField("Cor do texto · HEX",cfg.ink){update(cfg.copy(ink=it))}
+            AmbientField("Degradê do título (2ª cor · HEX, vazio = sólido)",cfg.titleGradient){update(cfg.copy(titleGradient=it.take(16)))}
+            AmbientSlider("Tamanho do título",cfg.titleScale,.5f..1.5f){update(cfg.copy(titleScale=it))}
+            AmbientSlider("Espaçamento das letras do título",cfg.titleTracking,-.05f.. .3f){update(cfg.copy(titleTracking=it))}
+            AmbientSlider("Espaçamento das letras do subtítulo",cfg.subtitleTracking,0f.. .6f){update(cfg.copy(subtitleTracking=it))}
+            AmbientSlider("Brilho suave do título",cfg.titleGlow,0f..1f){update(cfg.copy(titleGlow=it))}
+            AmbientSlider("Contorno do título",cfg.titleOutline,0f..1f){update(cfg.copy(titleOutline=it))}
+            AmbientSlider("Sombra do título",cfg.titleShadow,0f..1f){update(cfg.copy(titleShadow=it))}
+            AmbientChoices(AmbientDivider.values().toList(),cfg.divider,{it.label}){update(cfg.copy(divider=it))}
+        }
+    }
+    AmbientSection("Lista de músicas") {
+        AmbientToggle("Numerar automaticamente",cfg.autoNumber){update(cfg.copy(autoNumber=it))}
+        AmbientChoices(AmbientNumberStyle.values().toList(),cfg.numberStyle,{it.label}){update(cfg.copy(numberStyle=it))}
+        AmbientChoices(AmbientLayout.values().toList(),cfg.layout,{it.label}){update(cfg.copy(layout=it))}
+        AmbientSlider("Tamanho da lista",cfg.trackScale,.5f..1.5f){update(cfg.copy(trackScale=it))}
+        AmbientSlider("Espaçamento entre linhas",cfg.listSpacing,.8f..1.6f){update(cfg.copy(listSpacing=it))}
+        AmbientToggle("Moldura decorativa",cfg.frame){update(cfg.copy(frame=it))}
+        if(advanced) {
+            AmbientSlider("Posição horizontal",cfg.textX,-.25f.. .25f){update(cfg.copy(textX=it))}
+            AmbientSlider("Posição vertical",cfg.textY,-.25f.. .25f){update(cfg.copy(textY=it))}
+        }
+        if(cfg.listTop>=0f && cfg.listBottom>cfg.listTop) {
+            val count=cfg.trackTitles.size
+            val width=((cfg.textRight.takeIf{it>0f}?:.9f)-(if(cfg.listLeft>=0f)cfg.listLeft else cfg.textLeft.coerceAtLeast(0f)))*1600f
+            val plan=AmbientText.layout(count,cfg.listTop*900f,cfg.listBottom*900f,width,cfg.trackScale)
+            if(plan.hidden>0) Text("${plan.hidden} faixas não cabem com tamanho legível. Diminua o tamanho da lista, encurte os nomes ou divida a playlist em dois vídeos.",
+                fontSize=12.sp,color=EternoColors.Warning)
+            else Text("Lista: ${plan.columns} coluna(s), texto ${plan.size.roundToInt()} px a cada 900 px de altura.",fontSize=11.sp,color=EternoColors.Muted)
+        }
+    }
+    AmbientSection("Destaque da música atual") {
+        Text("A música que está tocando ganha destaque na prévia e no MP4.",fontSize=12.sp,color=EternoColors.Muted)
+        AmbientChoices(AmbientHighlight.values().toList(),cfg.highlight,{it.label}){update(cfg.copy(highlight=it))}
+        if(cfg.highlight!=AmbientHighlight.OFF) {
+            AmbientField("Cor da música ativa · HEX",cfg.activeColor){update(cfg.copy(activeColor=it.take(16)))}
+            AmbientSlider("Opacidade das outras músicas",cfg.inactiveOpacity,.2f..1f){update(cfg.copy(inactiveOpacity=it))}
+            AmbientSlider("Intensidade do brilho",cfg.highlightGlow,0f..1f){update(cfg.copy(highlightGlow=it))}
+            AmbientSlider("Velocidade da animação",cfg.highlightSpeed,.2f..3f){update(cfg.copy(highlightSpeed=it))}
         }
     }
 }

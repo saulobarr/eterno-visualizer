@@ -57,3 +57,23 @@ The corresponding full Apache License 2.0 is reproduced in
 
 ## Eterno Studio V2 — código novo
 Os shaders de pós-processamento, efeitos de transição, geometria de 3DBOX, algoritmo de ritmo, sistema de temas, cache e spool de exportação desta iteração foram implementados no próprio repositório, sem copiar pacote externo. Licenças de código aberto da base anterior continuam documentadas no diretório `licenses/` e em avisos anteriores. Novas dependências externas de efeitos não foram adicionadas nesta iteração. Qualquer port futuro exige verificação de licença e atribuição antes do merge.
+
+## Fontes do Ambient Studio (SIL Open Font License 1.1)
+
+Embutidas em `app/src/main/assets/ambient/fonts/`, obtidas do repositório oficial `github.com/google/fonts` (diretório `ofl/`). O texto completo da licença de cada família está em `app/src/main/assets/ambient/fonts/licenses/` (também empacotado no APK) e em `licenses/OFL-1.1.txt`.
+
+| Família | Arquivo | Copyright | Modificação |
+|---|---|---|---|
+| Playfair Display | playfair_display.ttf | The Playfair Display Project Authors | original (Reserved Font Name) |
+| Libre Baskerville | libre_baskerville.ttf | The Libre Baskerville Project Authors | original (Reserved Font Name) |
+| Berkshire Swash | berkshire_swash.ttf | Brian J. Bonislawsky (Astigmatic) | original (Reserved Font Name) |
+| Abril Fatface | abril_fatface.ttf | TypeTogether | original (Reserved Font Name) |
+| DM Serif Display | dm_serif_display.ttf | Adobe / Colophon | original (Reserved Font Name) |
+| Cinzel Decorative | cinzel_decorative_bold.ttf | Natanael Gama | original (Reserved Font Name) |
+| Cinzel | cinzel.ttf | The Cinzel Project Authors | subset latino (sem nome reservado) |
+| Cormorant Garamond | cormorant_garamond.ttf | The Cormorant Project Authors | subset latino (sem nome reservado) |
+| Great Vibes | great_vibes.ttf | The Great Vibes Pro Project Authors | subset latino (sem nome reservado) |
+| Oswald | oswald.ttf | The Oswald Project Authors | subset latino (sem nome reservado) |
+| Bodoni Moda | bodoni_moda.ttf | The Bodoni Moda Project Authors | subset latino (sem nome reservado) |
+
+As fontes não são vendidas isoladamente; estão empacotadas no aplicativo, o que a OFL permite. Fontes com Reserved Font Name são distribuídas sem nenhuma modificação.

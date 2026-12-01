@@ -78,3 +78,22 @@ class AmbientStudioV3Test {
         assertEquals(AmbientFilter.CRT, n.filter)
     }
 }
+
+class AmbientPreviewThreadingTest {
+    /**
+     * Regression (Redmi, 1.3.0): choosing a template with a filter crashed the app at once.
+     * The GPU preview calls its clock on the GL thread, and the clock read ExoPlayer directly
+     * ("Player is accessed on the wrong thread"). The clock must use the thread-safe snapshot.
+     */
+    @Test fun previewClockNeverTouchesThePlayerOffItsThread() {
+        val screen = File("src/main/java/com/eterno/visualizer/AmbientBetaScreen.kt").readText()
+        val clock = screen.substringAfter("val previewClock").substringBefore("val previewModifier")
+        assertTrue(clock.contains("estimatedPlaying") && clock.contains("estimatedPositionUs"))
+        assertFalse("clock must not call ExoPlayer", Regex("playback\\.(playing|globalPositionUs)").containsMatchIn(clock))
+        val gl = screen.substringAfter("private class AmbientGlPreview").substringBefore("private enum class AmbientTab")
+        assertFalse(gl.contains("playback."))
+        assertTrue("GL errors are caught, never crash the app", gl.contains("catch(t:Throwable)"))
+        val filters = File("src/main/java/com/eterno/visualizer/AmbientFilters.kt").readText()
+        assertFalse(filters.contains("check(GL.glGetError()"))
+    }
+}

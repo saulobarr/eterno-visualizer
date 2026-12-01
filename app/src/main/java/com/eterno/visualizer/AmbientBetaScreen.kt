@@ -93,6 +93,9 @@ private class AmbientGlPreview(context:Context, private val sprites:AmbientSprit
     @Volatile private var dirty=true
     @Volatile var clock:(()->Triple<Double,Int,Float>?)?=null
     @Volatile var animate=true
+    @Volatile private var failed=false
+    /** Called on the UI thread when the GPU preview fails (the editor shows a message). */
+    var onError:((String)->Unit)?=null
     private val epoch=SystemClock.elapsedRealtimeNanos()
     private val tick=object:Runnable { override fun run() { requestRender(); if(isAttachedToWindow) postDelayed(this,33) } }
     init {
@@ -105,6 +108,14 @@ private class AmbientGlPreview(context:Context, private val sprites:AmbientSprit
             override fun onSurfaceCreated(gl:javax.microedition.khronos.opengles.GL10?,c:javax.microedition.khronos.egl.EGLConfig?) { pass.reset() }
             override fun onSurfaceChanged(gl:javax.microedition.khronos.opengles.GL10?,w:Int,h:Int) { vw=w;vh=h;dirty=true }
             override fun onDrawFrame(gl:javax.microedition.khronos.opengles.GL10?) {
+                if(failed) { android.opengl.GLES30.glClearColor(.05f,.04f,.06f,1f); android.opengl.GLES30.glClear(android.opengl.GLES30.GL_COLOR_BUFFER_BIT); return }
+                try { drawFrame() } catch(t:Throwable) {
+                    // Never take the app down from the GL thread: report and fall back.
+                    android.util.Log.e("AmbientGlPreview","preview failed",t)
+                    failed=true; post { onError?.invoke(t.message ?: t.javaClass.simpleName) }
+                }
+            }
+            private fun drawFrame() {
                 val cfg=config ?: return
                 if(dirty) {
                     dirty=false; painter?.close(); frame?.recycle()
@@ -112,7 +123,7 @@ private class AmbientGlPreview(context:Context, private val sprites:AmbientSprit
                     painter=AmbientPainter(cfg,image,pw,ph,sprites); frame=Bitmap.createBitmap(pw,ph,Bitmap.Config.ARGB_8888)
                 }
                 val p=painter ?: return; val b=frame ?: return
-                val st=clock?.invoke()
+                val st=runCatching { clock?.invoke() }.getOrNull()
                 val t=st?.first ?: if(animate)(SystemClock.elapsedRealtimeNanos()-epoch)/1e9 else 0.0
                 p.draw(Canvas(b),t,st?.second ?: -1,st?.third ?: 1f)
                 val loopFrames=cfg.loopSeconds*AmbientBetaExport.FPS
@@ -123,7 +134,7 @@ private class AmbientGlPreview(context:Context, private val sprites:AmbientSprit
         })
         renderMode=RENDERMODE_WHEN_DIRTY
     }
-    fun setScene(c:AmbientConfig,b:Bitmap?) { if(config!=c || image!==b) { config=c;image=b;dirty=true } }
+    fun setScene(c:AmbientConfig,b:Bitmap?) { if(config!=c || image!==b) { config=c;image=b;dirty=true;failed=false } }
     override fun onAttachedToWindow(){ super.onAttachedToWindow(); post(tick) }
     override fun onDetachedFromWindow(){ removeCallbacks(tick); super.onDetachedFromWindow() }
 }
@@ -185,7 +196,8 @@ internal fun AmbientBetaScreen(onBack:()->Unit) {
             cfg=cfg.copy(playlist=cfg.playlist.map { t -> measured[t.id]?.takeIf { it>0 }?.let { t.copy(sourceDurationUs=it) } ?: t })
         }
     }
-    LaunchedEffect(Unit) { while(true) { positionUs=playback.globalPositionUs(); playing=playback.playing; delay(120) } }
+    LaunchedEffect(Unit) { var n=0; while(true) { playback.sample()
+        if(n++%4==0) { positionUs=playback.globalPositionUs(); playing=playback.playing }; delay(30) } }
     LaunchedEffect(cfg.imageUri) {
         val new=withContext(Dispatchers.IO) { runCatching { ambientReadImage(ctx,cfg.imageUri) }.getOrNull() }
         // View may still hold the previous bitmap until its update; GC owns old images.
@@ -276,8 +288,9 @@ internal fun AmbientBetaScreen(onBack:()->Unit) {
             }
         }
         val previewClock:()->Triple<Double,Int,Float>? = {
-            if(playback.playing && latestSegments.isNotEmpty()) {
-                val t=playback.globalPositionUs()
+            // Called by the preview renderers (the GL one runs on its own thread): snapshot only.
+            if(playback.estimatedPlaying && latestSegments.isNotEmpty()) {
+                val t=playback.estimatedPositionUs()
                 val i=AmbientPlaylistPlan.activeIndex(latestSegments,t)
                 val since=(t-latestSegments[i].startUs)/1e6
                 Triple(t/1e6,i,(since/AmbientBetaExport.ENTRANCE_SECONDS).toFloat().coerceIn(0f,1f))
@@ -290,7 +303,8 @@ internal fun AmbientBetaScreen(onBack:()->Unit) {
             modifier=previewModifier)
         else AndroidView(
             factory={AmbientGlPreview(it,sprites)},
-            update={v-> v.animate=animate && !exporting;v.setScene(cfg,image);v.clock=previewClock },
+            update={v-> v.animate=animate && !exporting;v.setScene(cfg,image);v.clock=previewClock
+                v.onError={ m -> message="Prévia com filtro indisponível neste aparelho ($m). O filtro ainda pode ser desligado na aba Efeitos." } },
             modifier=previewModifier)
         // Transport: the whole playlist on one timeline.
         val totalUs=if(cfg.playlist.size==1) cfg.playlist[0].durationUs else AmbientPlaylistPlan.totalUs(cfg.playlist,0)

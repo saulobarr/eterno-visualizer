@@ -48,8 +48,23 @@ internal class AmbientPlayback(context: Context) {
         player.volume = tracks.getOrNull(i)?.volume?.coerceIn(0f, 1f) ?: 1f
     }
 
+    // Thread-safe snapshot for renderers on other threads (the GL preview): ExoPlayer may only
+    // be touched on its own thread, otherwise it throws "Player is accessed on the wrong thread".
+    @Volatile private var snapPosUs = 0L
+    @Volatile private var snapAtNs = 0L
+    @Volatile private var snapPlaying = false
+
+    /** Main thread only: refreshes the snapshot read by [estimatedPositionUs]. */
+    fun sample() { snapPosUs = globalPositionUs(); snapAtNs = System.nanoTime(); snapPlaying = player.isPlaying }
+
+    /** Any thread: position extrapolated from the last [sample]. */
+    fun estimatedPositionUs(): Long =
+        if (snapPlaying) snapPosUs + (System.nanoTime() - snapAtNs) / 1000L else snapPosUs
+    /** Any thread. */
+    val estimatedPlaying: Boolean get() = snapPlaying
+
     val playing: Boolean get() = player.isPlaying
-    fun toggle() { if (player.isPlaying) player.pause() else { if (player.playbackState == Player.STATE_ENDED) seekGlobal(0); player.play() } }
+    fun toggle() { if (player.isPlaying) player.pause() else { if (player.playbackState == Player.STATE_ENDED) seekGlobal(0); player.play() }; sample() }
     fun pause() = player.pause()
 
     /** Position in the exported video's timeline (µs). */
@@ -66,10 +81,11 @@ internal class AmbientPlayback(context: Context) {
         var i = offsetsUs.indexOfLast { it <= us }.coerceAtLeast(0)
         if (i > tracks.lastIndex) i = tracks.lastIndex
         player.seekTo(i, ((us - offsetsUs[i]) / 1000L).coerceAtLeast(0L))
+        sample()
     }
 
     /** Plays one song from its start. */
-    fun playTrack(index: Int) { if (index in tracks.indices) { player.seekTo(index, 0L); player.play() } }
+    fun playTrack(index: Int) { if (index in tracks.indices) { player.seekTo(index, 0L); player.play(); sample() } }
 
     fun release() = player.release()
 }

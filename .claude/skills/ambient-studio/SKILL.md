@@ -45,6 +45,7 @@ Caso de uso real: canal **Skyloom** (playlists natalinas de até 60 min). O víd
 - Notas da última revisão (preview, antes do Redmi): Santa 6,5 · Lareira 7 · Vila 6,5. Próximo salto de qualidade está na arte (rosto/mãos do Papai Noel, textura de tecido, árvore com mais variação de verde e ornamentos), não em mais efeitos.
 
 ## Interface (erros que custaram teste no Redmi)
+- **Crash nos templates com filtro (1.3.0):** a prévia `GLSurfaceView` chama o relógio na thread do GL; o relógio lia o ExoPlayer → `IllegalStateException: Player is accessed on the wrong thread` (Media3 1.10 lança por padrão). Regra: renderizador fora da thread principal só lê snapshot (`AmbientPlayback.sample()` na UI + `estimatedPositionUs()`), e todo `onDrawFrame` tem try/catch que avisa em vez de derrubar o app. Teste `AmbientPreviewThreadingTest`.
 - **Texto preto invisível:** o `LocalContentColor` padrão do Material3 é preto; tela sem `Surface` herdava preto no fundo escuro. Correção na raiz: `EternoTheme` fornece `LocalContentColor = EternoColors.Text` e a tela do Ambient usa `Surface(contentColor=Text)`. Teste `themeProvidesLightTextByDefault`. Em telas novas: nunca `Color.Black` em texto de interface.
 - Interface organizada em abas Templates · Cena · Texto · Efeitos · Música · Exportar, seções recolhíveis (`AmbientSection`), modo Simples/Avançado, desfazer/refazer (`SettingsHistory`, sliders viram um passo).
 

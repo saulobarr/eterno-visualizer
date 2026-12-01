@@ -447,3 +447,4 @@ Pendências de teste no Redmi (nada disso foi visto em aparelho):
 - [x] 1.2.0 (144) aprovado pelo fundador.
 - [ ] 1.3.0 (145, branch `feat/ambient-studio-v3`): projetos salvos sozinhos ("Eterno NN"), tela cheia no editor, interruptor do destaque, 13 filtros em GPU (prévia = MP4), 5 templates LAB (7,0–7,5). Testes: 543.
 - [ ] Redmi: projetos voltam ao reabrir o app; barra do celular não cobre mais os controles; filtros na prévia e no MP4 iguais; FPS da prévia com filtro ligado.
+- [ ] 1.3.1 (146): fundador relatou crash ao escolher templates novos → causa: ExoPlayer acessado na thread do GL. Corrigido (cópia segura da posição) e prévia em GPU não derruba mais o app.

@@ -56,7 +56,7 @@ internal class AmbientFilterPass : AutoCloseable {
      */
     fun render(bitmap: Bitmap, viewW: Int, viewH: Int, filter: AmbientFilter, amount: Float, phase: Float,
                frameInLoop: Int, comfort: Boolean) {
-        check(ensure()) { "Filtro indisponível nesta GPU" }
+        if (!ensure()) error("Filtro indisponível nesta GPU")
         GL.glViewport(0, 0, viewW, viewH)
         GL.glUseProgram(program)
         GL.glActiveTexture(GL.GL_TEXTURE0); GL.glBindTexture(GL.GL_TEXTURE_2D, texture[0])
@@ -66,7 +66,8 @@ internal class AmbientFilterPass : AutoCloseable {
         GL.glUniform1f(loc[3], phase); GL.glUniform1f(loc[4], frameInLoop.toFloat())
         GL.glUniform2f(loc[5], viewW.toFloat(), viewH.toFloat()); GL.glUniform1f(loc[6], if (comfort) 1f else 0f)
         GL.glBindVertexArray(vao[0]); GL.glDrawArrays(GL.GL_TRIANGLES, 0, 3); GL.glBindVertexArray(0)
-        check(GL.glGetError() == GL.GL_NO_ERROR) { "Falha OpenGL ao aplicar o filtro" }
+        val err = GL.glGetError()
+        if (err != GL.GL_NO_ERROR) Log.w("AmbientFilter", "GL error 0x" + Integer.toHexString(err))
     }
 
     /** The EGL context is gone (preview surface recreated): forget every GL id. */

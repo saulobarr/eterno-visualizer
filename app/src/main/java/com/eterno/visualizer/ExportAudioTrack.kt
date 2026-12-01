@@ -38,7 +38,7 @@ internal class ExportAudioTrack(
  */
 internal object ExportAudioTrackBuilder {
     suspend fun prepare(context: Context, uri: Uri, startUs: Long, endUs: Long,
-                        bitrate: Int): ExportAudioTrack {
+                        bitrate: Int, maxSamples: Int = 150_000): ExportAudioTrack {
         val extractor = MediaExtractor()
         val spool=ExportAudioSpool(
             File.createTempFile("eterno-aac-",".spool",context.cacheDir))
@@ -51,7 +51,7 @@ internal object ExportAudioTrackBuilder {
             val mime = format.getString(MediaFormat.KEY_MIME) ?: error("Formato de áudio desconhecido")
             extractor.selectTrack(trackIndex)
             if (mime == MediaFormat.MIMETYPE_AUDIO_AAC && startUs == 0L) {
-                return copyAac(extractor, format, endUs,spool)
+                return copyAac(extractor, format, endUs,spool,maxSamples)
             }
             return transcodeToAac(extractor, format, mime, startUs, endUs, bitrate,spool)
         } catch(error:Throwable) {
@@ -63,7 +63,7 @@ internal object ExportAudioTrackBuilder {
     }
 
     private suspend fun copyAac(extractor: MediaExtractor, format: MediaFormat,
-                                endUs: Long,spool:ExportAudioSpool): ExportAudioTrack {
+                                endUs: Long,spool:ExportAudioSpool,maxSamples:Int): ExportAudioTrack {
         val samples = ArrayList<ExportAudioSample>()
         val scratch = ByteBuffer.allocateDirect(512 * 1024)
         val rate = if (format.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
@@ -91,7 +91,7 @@ internal object ExportAudioTrackBuilder {
                 scratch.get(bytes)
                 samples += spool.append(bytes, pts,
                     extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC)
-                if (samples.size > 150_000) error("Áudio muito longo para exportar")
+                if (samples.size > maxSamples) error("Áudio muito longo para exportar")
             }
             extractor.advance()
         }

@@ -523,6 +523,7 @@ internal fun EternoApp(viewModel: EternoAppViewModel) {
 
     Box(Modifier.fillMaxSize().background(Night).statusBarsPadding()) {
         when (currentScreen) {
+            "ambient_beta" -> AmbientBetaScreen(onBack = { currentScreen = "home" })
             "editor" -> VisualizerEditor(
                 levelsFlow = audioLevels, settings = settings, musicName = musicName,
                 projectName = workspaceProjects.firstOrNull { it.id == activeProjectId }?.name ?: "Projeto",
@@ -644,7 +645,11 @@ internal fun EternoApp(viewModel: EternoAppViewModel) {
                         },
                         onPickFile = { importMusic() })
                     MainTab.CREATE -> CreateTab(onNew = newProject, onImport = importMusic,
-                        onTemplate = fromTemplate, onNewLyrics = newLyrics)
+                        onTemplate = fromTemplate, onNewLyrics = newLyrics,
+                        onNewAmbient = {
+                            if (exportStatus.running) Toast.makeText(context, "Aguarde a exportação atual.", Toast.LENGTH_SHORT).show()
+                            else { player.pause(); currentScreen = "ambient_beta" }
+                        })
                     MainTab.LIBRARY -> LibraryTab(
                         projects = workspaceProjects, exportingId = exportingId,
                         onOpen = { openProject(it) },

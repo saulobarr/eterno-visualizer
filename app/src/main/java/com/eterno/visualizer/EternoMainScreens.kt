@@ -509,7 +509,7 @@ private fun TemplateCard(preset: StudioPreset, index: Int, onClick: () -> Unit) 
 
 @Composable
 internal fun CreateTab(onNew: () -> Unit, onImport: () -> Unit, onTemplate: (StudioPreset) -> Unit,
-                       onNewLyrics: () -> Unit = {}) {
+                       onNewLyrics: () -> Unit = {}, onNewAmbient: () -> Unit = {}) {
     LazyVerticalGrid(GridCells.Fixed(2), Modifier.fillMaxSize(),
         contentPadding = PaddingValues(20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -518,6 +518,8 @@ internal fun CreateTab(onNew: () -> Unit, onImport: () -> Unit, onTemplate: (Stu
                 ScreenHeader("Criar", "Escolha por onde começar")
                 CreateKindCard("Lyrics", "Letra animada: estilos, efeitos, sincronia e ritmo", EternoIcons.Content,
                     false, onNewLyrics, Modifier.fillMaxWidth())
+                CreateKindCard("Eterno Beta", "Playlists longas, fundos animados e partículas", EternoIcons.Content,
+                    false, onNewAmbient, Modifier.fillMaxWidth())
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SectionTitle("Spectrum")
                     SignatureButton("Spectrum em branco", onNew, Modifier.fillMaxWidth(), icon = EternoIcons.Waveform)

@@ -1,0 +1,187 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1200" width="800" height="1200">
+  <!-- Eterno Studio original artwork (Skyloom Christmas). Vintage editorial Santa. -->
+  <defs>
+    <radialGradient id="coat" cx="42%" cy="35%" r="75%">
+      <stop offset="0" stop-color="#D8342B"/>
+      <stop offset=".55" stop-color="#B3221D"/>
+      <stop offset="1" stop-color="#6E1311"/>
+    </radialGradient>
+    <linearGradient id="coatShade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#3A0806" stop-opacity=".45"/>
+      <stop offset=".35" stop-color="#3A0806" stop-opacity="0"/>
+      <stop offset=".7" stop-color="#3A0806" stop-opacity="0"/>
+      <stop offset="1" stop-color="#3A0806" stop-opacity=".5"/>
+    </linearGradient>
+    <linearGradient id="fur" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFDF7"/>
+      <stop offset=".6" stop-color="#F1E9DA"/>
+      <stop offset="1" stop-color="#CFC3AF"/>
+    </linearGradient>
+    <radialGradient id="beard" gradientUnits="userSpaceOnUse" cx="380" cy="380" r="250">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset=".6" stop-color="#F3EEE6"/>
+      <stop offset="1" stop-color="#C9BFB2"/>
+    </radialGradient>
+    <radialGradient id="skin" cx="45%" cy="40%" r="65%">
+      <stop offset="0" stop-color="#F8CDB0"/>
+      <stop offset=".7" stop-color="#EDB18F"/>
+      <stop offset="1" stop-color="#D98E6E"/>
+    </radialGradient>
+    <radialGradient id="cheek" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#E9705F" stop-opacity=".75"/>
+      <stop offset="1" stop-color="#E9705F" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="nose" cx="40%" cy="35%" r="65%">
+      <stop offset="0" stop-color="#F6A592"/>
+      <stop offset="1" stop-color="#D86E5E"/>
+    </radialGradient>
+    <linearGradient id="leather" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3B2A26"/>
+      <stop offset=".5" stop-color="#1A1211"/>
+      <stop offset="1" stop-color="#0B0707"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F6E1A6"/>
+      <stop offset=".45" stop-color="#D2A659"/>
+      <stop offset="1" stop-color="#8A6328"/>
+    </linearGradient>
+    <radialGradient id="sack" cx="40%" cy="35%" r="75%">
+      <stop offset="0" stop-color="#9C6B4A"/>
+      <stop offset=".6" stop-color="#76492F"/>
+      <stop offset="1" stop-color="#3F2517"/>
+    </radialGradient>
+    <linearGradient id="pine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2F6B4F"/>
+      <stop offset="1" stop-color="#173D2E"/>
+    </linearGradient>
+    <linearGradient id="giftRed" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#C83A2F"/>
+      <stop offset="1" stop-color="#7E1A16"/>
+    </linearGradient>
+    <clipPath id="coatClip"><path d="M262 500 C330 452 470 452 538 500 C578 600 600 730 610 830 C520 870 280 870 190 830 C200 730 222 600 262 500 Z"/></clipPath>
+  </defs>
+
+  <!-- soft ground shadow -->
+  <ellipse cx="400" cy="1160" rx="260" ry="26" fill="#000" opacity=".28"/>
+
+  <!-- SACK behind the shoulder -->
+  <g>
+    <path d="M128 420 C70 520 80 700 170 770 C250 830 330 790 345 700 C360 600 330 470 268 410 C220 365 160 370 128 420 Z" fill="url(#sack)"/>
+    <path d="M150 470 C120 560 135 680 190 735" stroke="#2C190F" stroke-width="5" fill="none" opacity=".35" stroke-linecap="round"/>
+    <path d="M230 430 C255 520 262 640 240 740" stroke="#2C190F" stroke-width="4" fill="none" opacity=".25" stroke-linecap="round"/>
+    <!-- gifts peeking out -->
+    <g transform="rotate(-14 205 360)">
+      <rect x="150" y="300" width="112" height="96" rx="6" fill="#1F5A43"/>
+      <rect x="150" y="300" width="112" height="96" rx="6" fill="url(#pine)" opacity=".55"/>
+      <rect x="198" y="300" width="16" height="96" fill="url(#gold)"/>
+      <path d="M206 300 C180 270 160 286 178 298 C188 304 200 302 206 300 C212 302 224 304 234 298 C252 286 232 270 206 300 Z" fill="url(#gold)"/>
+    </g>
+    <g transform="rotate(10 290 380)">
+      <rect x="245" y="335" width="86" height="78" rx="5" fill="#F3ECDD"/>
+      <path d="M245 350 L331 350 M245 372 L331 372 M245 394 L331 394" stroke="#B5261F" stroke-width="9"/>
+      <rect x="282" y="335" width="12" height="78" fill="#B5261F"/>
+    </g>
+    <!-- sack neck gathered in the fist -->
+    <path d="M250 420 C270 405 300 405 318 420 L306 452 C290 444 272 444 258 452 Z" fill="#5C3824"/>
+    <path d="M246 446 C274 436 300 436 322 446" stroke="url(#gold)" stroke-width="9" fill="none" stroke-linecap="round"/>
+  </g>
+
+  <!-- LEGS & BOOTS -->
+  <path d="M286 830 L394 830 L388 1060 L304 1060 Z" fill="#8F1A16"/><path d="M286 830 L320 830 L318 1060 L304 1060 Z" fill="#000" opacity=".18"/>
+  <path d="M406 830 L514 830 L496 1060 L412 1060 Z" fill="#A11E19"/><path d="M480 830 L514 830 L496 1060 L486 1060 Z" fill="#000" opacity=".22"/>
+  <path d="M306 1030 L392 1030 L394 1120 C394 1140 380 1152 360 1152 L262 1152 C238 1152 236 1124 262 1114 L306 1100 Z" fill="url(#leather)"/>
+  <path d="M410 1030 L494 1030 L496 1100 L540 1114 C566 1124 562 1152 538 1152 L440 1152 C420 1152 408 1140 408 1120 Z" fill="url(#leather)"/>
+  <path d="M300 1022 C330 1010 370 1010 398 1022 L398 1050 C370 1040 330 1040 300 1050 Z" fill="url(#fur)"/>
+  <path d="M404 1022 C434 1010 474 1010 502 1022 L502 1050 C474 1040 434 1040 404 1050 Z" fill="url(#fur)"/>
+  <path d="M272 1124 C300 1118 340 1120 370 1126" stroke="#6B5A55" stroke-width="3" opacity=".6" fill="none"/>
+  <path d="M440 1126 C470 1120 510 1118 532 1124" stroke="#6B5A55" stroke-width="3" opacity=".6" fill="none"/>
+
+  <!-- COAT -->
+  <path d="M262 500 C330 452 470 452 538 500 C578 600 600 730 610 830 C520 870 280 870 190 830 C200 730 222 600 262 500 Z" fill="url(#coat)"/>
+  <path d="M262 500 C330 452 470 452 538 500 C578 600 600 730 610 830 C520 870 280 870 190 830 C200 730 222 600 262 500 Z" fill="url(#coatShade)"/>
+  <!-- coat fold highlights -->
+  <path d="M330 560 C320 650 312 740 302 830" stroke="#E5493C" stroke-width="6" opacity=".35" fill="none" stroke-linecap="round"/>
+  <path d="M478 560 C492 660 500 740 504 830" stroke="#5A0E0C" stroke-width="7" opacity=".35" fill="none" stroke-linecap="round"/>
+  <!-- center fur placket -->
+  <path d="M378 540 C390 534 410 534 422 540 L430 842 C410 850 390 850 370 842 Z" fill="url(#fur)"/>
+  <!-- hem fur, scalloped -->
+  <path transform="translate(0 -30)" d="M180 842 C230 870 300 880 400 882 C500 880 570 870 620 842 L626 892 C600 904 590 912 566 908 C548 922 520 920 502 912 C480 926 450 924 432 914 C412 928 388 928 368 914 C350 924 320 926 298 912 C280 920 252 922 234 908 C210 912 200 904 174 892 Z" fill="url(#fur)"/>
+  <!-- belt -->
+  <path d="M222 690 C330 710 470 710 578 690 L584 740 C470 760 330 760 216 740 Z" fill="url(#leather)"/>
+  <rect x="362" y="684" width="76" height="66" rx="8" fill="url(#gold)"/>
+  <rect x="380" y="700" width="40" height="34" rx="4" fill="#1A1211"/>
+  <rect x="396" y="700" width="8" height="34" fill="url(#gold)"/>
+
+  <!-- ARM holding the sack (viewer left) -->
+  <path d="M268 512 C228 520 214 470 236 440 C252 420 282 424 296 440 C316 470 306 506 268 512 Z" fill="#A61F1A"/>
+  <path d="M252 452 C270 432 300 432 318 452 C310 468 300 476 284 478 C268 476 256 468 252 452 Z" fill="url(#fur)"/>
+  <path d="M258 418 C250 392 268 372 292 376 C318 380 330 404 322 426 C316 444 296 452 278 446 C264 440 260 430 258 418 Z" fill="url(#leather)"/>
+
+  <!-- ARM waving (viewer right) -->
+  <path d="M530 506 C580 520 620 470 640 410 C648 386 626 372 608 386 C590 400 572 446 520 470 Z" fill="url(#coat)"/>
+  <path d="M530 506 C580 520 620 470 640 410 C648 386 626 372 608 386 C590 400 572 446 520 470 Z" fill="#3A0806" opacity=".18"/>
+  <path d="M598 400 C612 380 642 378 656 396 C650 414 640 424 624 428 C610 426 600 416 598 400 Z" fill="url(#fur)"/>
+  <!-- mitten -->
+  <path d="M612 392 C600 360 606 316 630 300 C654 286 680 300 682 330 C684 356 674 380 656 394 C642 404 622 404 612 392 Z" fill="url(#leather)"/>
+  <path d="M604 360 C586 352 578 332 590 322 C600 314 612 324 614 340" fill="url(#leather)"/>
+  <path d="M630 312 C650 304 668 312 672 330" stroke="#5E4A44" stroke-width="3" fill="none" opacity=".6" stroke-linecap="round"/>
+
+  <!-- HEAD -->
+  <!-- back beard volume -->
+  <path d="M300 330 C270 420 280 540 330 600 C360 636 440 636 470 600 C520 540 530 420 500 330 Z" fill="#D9D0C3"/>
+  <!-- face -->
+  <ellipse cx="400" cy="330" rx="92" ry="100" fill="url(#skin)"/>
+  <!-- ears -->
+  <ellipse cx="310" cy="338" rx="16" ry="24" fill="#E3A182"/>
+  <ellipse cx="490" cy="338" rx="16" ry="24" fill="#E3A182"/>
+  <!-- cheeks -->
+  <circle cx="348" cy="362" r="34" fill="url(#cheek)"/>
+  <circle cx="452" cy="362" r="34" fill="url(#cheek)"/>
+  <!-- smiling closed eyes -->
+  <path d="M352 326 C362 314 378 314 386 326" stroke="#3B2621" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <path d="M414 326 C422 314 438 314 448 326" stroke="#3B2621" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <path d="M350 330 L344 336 M448 330 L454 336" stroke="#3B2621" stroke-width="3" stroke-linecap="round" opacity=".6"/>
+  <!-- eyebrows -->
+  <path d="M338 302 C350 282 380 280 394 298 C380 292 360 294 338 302 Z" fill="#FFFFFF"/>
+  <path d="M462 302 C450 282 420 280 406 298 C420 292 440 294 462 302 Z" fill="#FFFFFF"/>
+  <path d="M340 304 C352 290 376 288 392 300" stroke="#CFC6BA" stroke-width="2" fill="none"/>
+  <path d="M460 304 C448 290 424 288 408 300" stroke="#CFC6BA" stroke-width="2" fill="none"/>
+
+  <!-- front beard with curls -->
+  <path d="M306 360 C300 440 318 520 352 566 C368 592 384 606 400 612 C416 606 432 592 448 566 C482 520 500 440 494 360 C470 400 440 418 400 420 C360 418 330 400 306 360 Z" fill="url(#beard)"/>
+  <circle cx="312" cy="392" r="22" fill="url(#beard)"/><circle cx="318" cy="432" r="28" fill="url(#beard)"/><circle cx="326" cy="478" r="30" fill="url(#beard)"/><circle cx="340" cy="522" r="30" fill="url(#beard)"/><circle cx="360" cy="558" r="30" fill="url(#beard)"/><circle cx="384" cy="586" r="28" fill="url(#beard)"/><circle cx="410" cy="592" r="28" fill="url(#beard)"/><circle cx="436" cy="578" r="30" fill="url(#beard)"/><circle cx="458" cy="548" r="30" fill="url(#beard)"/><circle cx="474" cy="508" r="30" fill="url(#beard)"/><circle cx="484" cy="462" r="28" fill="url(#beard)"/><circle cx="488" cy="414" r="24" fill="url(#beard)"/><circle cx="490" cy="388" r="20" fill="url(#beard)"/>
+  <g fill="none" stroke="#CDC3B6" stroke-width="3" stroke-linecap="round" opacity=".9">
+    <path d="M330 430 C340 450 336 470 348 488"/>
+    <path d="M360 446 C366 470 360 496 372 520"/>
+    <path d="M400 452 C404 480 398 512 406 548"/>
+    <path d="M440 446 C434 470 440 496 428 520"/>
+    <path d="M470 430 C460 450 464 470 452 488"/>
+    <path d="M378 540 C384 560 392 580 398 596"/>
+    <path d="M422 540 C416 560 410 578 404 594"/>
+  </g>
+  <!-- beard curl tips -->
+  <path d="M352 566 C344 584 352 600 368 602 C360 592 360 580 366 572 Z" fill="#F4EFE7"/>
+  <path d="M448 566 C456 584 448 600 432 602 C440 592 440 580 434 572 Z" fill="#F4EFE7"/>
+  <!-- mouth hint -->
+  <path d="M382 412 C392 422 408 422 418 412" stroke="#8C4A3E" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <!-- mustache -->
+  <path d="M400 384 C378 372 344 374 326 392 C316 402 318 418 332 420 C326 410 334 400 346 402 C364 404 384 404 400 398 Z" fill="#FFFFFF"/>
+  <path d="M400 384 C422 372 456 374 474 392 C484 402 482 418 468 420 C474 410 466 400 454 402 C436 404 416 404 400 398 Z" fill="#FFFFFF"/>
+  <path d="M332 404 C350 394 374 394 396 396" stroke="#D3CABE" stroke-width="2" fill="none"/>
+  <path d="M468 404 C450 394 426 394 404 396" stroke="#D3CABE" stroke-width="2" fill="none"/>
+  <!-- nose -->
+  <ellipse cx="400" cy="366" rx="22" ry="19" fill="url(#nose)"/>
+  <ellipse cx="393" cy="359" rx="7" ry="5" fill="#FFFFFF" opacity=".55"/>
+
+  <!-- warm rim light (left) and cool bounce (right), kept inside the coat -->
+  <path d="M310 300 C300 330 300 360 308 380" stroke="#FFD2AE" stroke-width="5" fill="none" opacity=".5" stroke-linecap="round"/>
+  <!-- HAT -->
+  <path d="M312 260 C320 170 390 130 470 150 C540 170 590 220 600 300 C606 340 590 360 574 352 C566 300 540 250 500 236 C470 252 400 262 312 260 Z" fill="url(#coat)"/>
+  <path d="M470 150 C540 170 590 220 600 300 C606 340 590 360 574 352 C566 300 540 250 500 236 Z" fill="#3A0806" opacity=".25"/>
+  <!-- hat fur band -->
+  <path d="M296 270 C330 238 470 230 508 262 C516 278 512 296 498 302 C460 284 340 286 302 304 C288 296 286 282 296 270 Z" fill="url(#fur)"/>
+  <path d="M310 290 C350 278 450 276 494 290" stroke="#D8CDBB" stroke-width="3" fill="none" opacity=".8"/>
+  <!-- pompom -->
+  <circle cx="584" cy="364" r="34" fill="url(#fur)"/>
+  <circle cx="574" cy="352" r="12" fill="#FFFFFF" opacity=".8"/>
+</svg>

@@ -24,6 +24,13 @@ import kotlin.math.min
 
 internal object AmbientBetaExport {
     const val FPS=30
+    /** Output widths offered (16:9). 1440p only when the device's AVC encoder declares the size. */
+    val WIDTHS=listOf(1280,1920,2560)
+    /** Lengths offered when no audio is attached (the loop is repeated, not re-rendered). */
+    val SILENT_SECONDS=listOf(15,30,600,1800,3600)
+    fun bitrateFor(width:Int)=when { width>=2560 -> 9_000_000; width>=1920 -> 4_500_000; else -> 2_500_000 }
+    fun supports(width:Int):Boolean = width<=1920 || EternoEncoderSupport.encodersFor(ExportCodec.AVC)
+        .any { EternoEncoderSupport.fit(it,ExportCodec.AVC,width,width*9/16,FPS)!=EncoderFit.NONE }
     fun framePts(frame:Long)=frame*1_000_000L/FPS
     fun framesFor(durationUs:Long)=(durationUs*FPS+999_999L)/1_000_000L
     fun audioDuration(context:Context,uri:Uri):Long {
@@ -36,15 +43,18 @@ internal object AmbientBetaExport {
     }
     /** A single encoded closed-GOP loop is reused. No 1h bitmap sequence or raw video cache. */
     suspend fun export(context:Context,cfg:AmbientConfig,output:Uri,width:Int,
-                       includeAudio:Boolean,progress:(Int,String)->Unit) = withContext(Dispatchers.IO) {
-        require(width==1280 || width==1920)
+                       includeAudio:Boolean,silentSeconds:Int=cfg.loopSeconds,
+                       progress:(Int,String)->Unit) = withContext(Dispatchers.IO) {
+        require(width in WIDTHS) { "Resolução não suportada" }
+        require(supports(width)) { "O encoder deste aparelho não declara suporte a ${width}×${width*9/16}." }
         val height=width*9/16
         val audioUri=cfg.audioUri.takeIf { includeAudio && it.isNotBlank() }?.let(Uri::parse)
-        val durationUs=audioUri?.let { audioDuration(context,it) } ?: cfg.loopSeconds*1_000_000L
+        val durationUs=audioUri?.let { audioDuration(context,it) }
+            ?: silentSeconds.coerceIn(cfg.loopSeconds,3600)*1_000_000L
         require(durationUs in 1..3_600_000_000L) { "A Beta aceita até 60 minutos por exportação" }
-        val bitrate=if(width==1920) 4_000_000 else 2_500_000
+        val bitrate=bitrateFor(width)
         // SAF may point to a different disk: this is only a conservative internal spool check.
-        require(context.cacheDir.usableSpace>64L*1024*1024 + durationUs/1_000_000L*25_000L) {
+        require(context.cacheDir.usableSpace>64L*1024*1024 + durationUs/1_000_000L*25_000L + cfg.loopSeconds*bitrate/8L) {
             "Armazenamento interno insuficiente para preparar o áudio e o loop."
         }
         val loop=File.createTempFile("ambient-loop-",".mp4",context.cacheDir)
@@ -55,9 +65,12 @@ internal object AmbientBetaExport {
             photo=ambientReadImage(context,cfg.imageUri)
             require(cfg.imageUri.isBlank() || photo!=null) { "Imagem indisponível" }
             val count=cfg.loopSeconds*FPS
-            AmbientPainter(cfg,photo,width,height).use { painter ->
-                encodeLoop(loop,painter,count,bitrate) { percent -> progress(percent*45/100,"Renderizando apenas o loop") }
-            }
+            val sprites=AndroidAmbientSprites(context)
+            try {
+                AmbientPainter(cfg,photo,width,height,sprites).use { painter ->
+                    encodeLoop(loop,painter,count,bitrate) { percent -> progress(percent*45/100,"Renderizando apenas o loop") }
+                }
+            } finally { sprites.clear() }
             photo?.recycle();photo=null
             if(audioUri!=null) {
                 progress(46,"Preparando áudio AAC")

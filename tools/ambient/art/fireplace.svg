@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 640" width="700" height="640">
+  <!-- Eterno original: stone fireplace. Firebox opening: x 190..510, y 300..600 (fire base at y≈585). -->
+  <defs>
+    <linearGradient id="stone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7A6A5C"/><stop offset="1" stop-color="#4A3E35"/></linearGradient>
+    <linearGradient id="mantel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6E4128"/><stop offset="1" stop-color="#3A2014"/></linearGradient>
+    <radialGradient id="box" cx="50%" cy="85%" r="70%"><stop offset="0" stop-color="#3A1A0C"/><stop offset=".6" stop-color="#1A0B06"/><stop offset="1" stop-color="#080403"/></radialGradient>
+    <radialGradient id="glowStone" cx="50%" cy="80%" r="60%"><stop offset="0" stop-color="#FF8A3C" stop-opacity=".35"/><stop offset="1" stop-color="#FF8A3C" stop-opacity="0"/></radialGradient>
+  </defs>
+  <!-- stone surround -->
+  <path d="M90 230 H610 V640 H90 Z" fill="url(#stone)"/>
+  <g fill="#5E5046" stroke="#3A3029" stroke-width="3">
+    <rect x="96" y="240" width="96" height="56" rx="8"/><rect x="198" y="240" width="130" height="56" rx="8"/><rect x="334" y="240" width="110" height="56" rx="8"/><rect x="450" y="240" width="154" height="56" rx="8"/>
+    <rect x="96" y="302" width="88" height="70" rx="8"/><rect x="516" y="302" width="88" height="70" rx="8"/>
+    <rect x="96" y="378" width="88" height="80" rx="8"/><rect x="516" y="378" width="88" height="80" rx="8"/>
+    <rect x="96" y="464" width="88" height="80" rx="8"/><rect x="516" y="464" width="88" height="80" rx="8"/>
+    <rect x="96" y="550" width="88" height="84" rx="8"/><rect x="516" y="550" width="88" height="84" rx="8"/>
+  </g>
+  <g fill="#8E7D6E" opacity=".35"><rect x="100" y="244" width="80" height="8" rx="4"/><rect x="204" y="244" width="110" height="8" rx="4"/><rect x="456" y="244" width="130" height="8" rx="4"/></g>
+  <!-- firebox -->
+  <path d="M190 600 V360 C190 320 230 300 350 300 C470 300 510 320 510 360 V600 Z" fill="url(#box)"/>
+  <path d="M190 600 V360 C190 320 230 300 350 300 C470 300 510 320 510 360 V600 Z" fill="none" stroke="#2A221D" stroke-width="10"/>
+  <rect x="90" y="230" width="520" height="410" fill="url(#glowStone)"/>
+  <!-- hearth -->
+  <rect x="50" y="600" width="600" height="40" rx="6" fill="#5A4C42"/>
+  <rect x="50" y="600" width="600" height="8" fill="#8E7D6E" opacity=".6"/>
+  <!-- mantel shelf -->
+  <rect x="40" y="196" width="620" height="40" rx="6" fill="url(#mantel)"/>
+  <rect x="40" y="196" width="620" height="7" fill="#9A6440" opacity=".7"/>
+  <rect x="70" y="234" width="560" height="10" fill="#2A160E" opacity=".7"/>
+</svg>

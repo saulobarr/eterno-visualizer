@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 300" width="120" height="300">
+  <!-- Eterno original: candle in a brass holder (the flame is a light set at the wick, y≈30). -->
+  <defs><linearGradient id="wax" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#D9CDB4"/><stop offset=".4" stop-color="#FBF5E7"/><stop offset="1" stop-color="#BFAF92"/></linearGradient>
+  <linearGradient id="brass" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6B4818"/><stop offset=".4" stop-color="#E8C57C"/><stop offset="1" stop-color="#5A3C12"/></linearGradient></defs>
+  <path d="M60 22 V40" stroke="#2A1A10" stroke-width="3"/>
+  <path d="M60 4 C70 18 72 30 60 40 C48 30 50 18 60 4 Z" fill="#FFD27A"/>
+  <path d="M60 14 C65 22 66 30 60 36 C54 30 55 22 60 14 Z" fill="#FFF6DC"/>
+  <rect x="38" y="40" width="44" height="200" rx="6" fill="url(#wax)"/>
+  <path d="M44 40 C44 60 48 64 46 80" stroke="#EFE5D0" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <ellipse cx="60" cy="250" rx="46" ry="12" fill="url(#brass)"/>
+  <rect x="44" y="244" width="32" height="34" fill="url(#brass)"/>
+  <ellipse cx="60" cy="286" rx="40" ry="10" fill="url(#brass)"/>
+</svg>

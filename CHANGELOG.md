@@ -2,6 +2,17 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.1.0 · Ambient Studio: coleções natalinas em camadas] — 2026-12-01
+
+- **Três templates novos** (os cinco aprovados continuam iguais): 06 *Santa's Christmas Collection* (Papai Noel ilustrado, sinos que balançam, guirlanda com luzes, bolas, presentes), 07 *By the Fireplace* (sala com janela vazada e neve real atrás do vidro, lareira com fogo procedural, brasas, velas, meias, árvore com luzes), 08 *Christmas Village* (vila noturna em camadas, janelas que respiram, postes, árvore da praça, estrelas e neve em três profundidades).
+- **Composição em camadas (rascunho v2):** elementos editáveis (posição, tamanho, rotação, opacidade, espelhar, sombra, ordem, duplicar, bloquear, remover, PNG próprio), conjuntos de luzes (constante, respiração, cintilar, alternar grupos, onda; paletas quente, vintage, vela, gelo), até 6 camadas de partículas (neve distante/próxima/com vento, tempestade, poeira dourada, brasas, bokeh, estrelas, brilhos) em três planos de profundidade.
+- **Sinos:** pêndulo com segunda harmônica, badalada amortecida, laço com balanço atrasado, reflexo que desliza no metal; dois sinos nunca em sincronia.
+- **Loop sem emenda garantido por teste** (elementos, luzes e partículas idênticos no início e no fim do ciclo); partículas só reaparecem fora da tela.
+- **Tipografia:** faixa própria para a lista, colunas automáticas, tamanho único legível (mínimo 25 px/900), reticências e aviso quando não cabe; numeração automática; moldura decorativa.
+- **Exportação:** mantém a reutilização do loop codificado; 1440p quando o encoder declara suporte; duração sem áudio de 15 s a 60 min sem renderizar de novo; bitrate por resolução.
+- **Arte original** em `tools/ambient/art` (SVG + geradores), rasterizada com grão de impressão; ferramenta de revisão `tools/ambient/preview.py`; skill `.claude/skills/ambient-studio`.
+- Testes: 527 (novos em `AmbientChristmasTest`). **Não testado no Redmi.**
+
 ## [1.0.0-revolution · Eterno Studio Revolution — Mundos Generativos SDF, Lyrics Cinético & Pad XY] — 2026-11-26
 
 - **Motor Visual Generativo (`AudioBandSplitter.kt` + `GenerativeWorldShader.kt` + `StudioScene.GENERATIVE_WORLD`)**: ruptura autoral além de barras comuns, usando separação em 4 bandas físicas (Sub-bass 20–90 Hz, Kick/Punch 90–250 Hz, Vocais/Médios, Agudos/Hi-hats) com escalonamento `ECO`/`BALANCED`/`HIGH` e pós-processamento compartilhado (`PostCamera` + `CinemaEngine`):

@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+  <!-- Eterno original: cosy room. The window glass is a hole (the night sky and
+       the real snow particles are drawn behind this layer). Window: x 1100..1420, y 120..560 -->
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3A2018"/><stop offset=".6" stop-color="#4E2B1E"/><stop offset="1" stop-color="#2A1610"/>
+    </linearGradient>
+    <linearGradient id="panel" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#000" stop-opacity=".25"/><stop offset=".15" stop-color="#000" stop-opacity="0"/>
+      <stop offset=".85" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/>
+    </linearGradient>
+    <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3B2116"/><stop offset="1" stop-color="#1A0D08"/>
+    </linearGradient>
+    <linearGradient id="frame" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2A160F"/><stop offset=".5" stop-color="#5A3423"/><stop offset="1" stop-color="#2A160F"/>
+    </linearGradient>
+    <linearGradient id="curtain" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#4E0F0C"/><stop offset=".3" stop-color="#8E2018"/><stop offset=".55" stop-color="#5E120E"/>
+      <stop offset=".8" stop-color="#9A271D"/><stop offset="1" stop-color="#4A0E0B"/>
+    </linearGradient>
+    <radialGradient id="warm" cx="28%" cy="78%" r="70%">
+      <stop offset="0" stop-color="#FF9A4A" stop-opacity=".22"/><stop offset="1" stop-color="#FF9A4A" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <!-- wall with a hole for the window glass (even-odd) -->
+  <path fill-rule="evenodd" fill="url(#wall)" d="M0 0 H1600 V720 H0 Z M1118 138 H1402 V542 H1118 Z"/>
+  <!-- vertical boards -->
+  <g stroke="#1E0F0A" stroke-width="3" opacity=".55">
+    <path d="M120 0 V720 M260 0 V720 M400 0 V720 M540 0 V720 M680 0 V720 M820 0 V720 M960 0 V720 M1500 0 V720"/>
+  </g>
+  <g stroke="#7A4A33" stroke-width="1.5" opacity=".25">
+    <path d="M123 0 V720 M263 0 V720 M403 0 V720 M543 0 V720 M683 0 V720 M823 0 V720 M963 0 V720 M1503 0 V720"/>
+  </g>
+  <!-- wainscot -->
+  <rect x="0" y="560" width="1600" height="160" fill="#2E1811"/>
+  <rect x="0" y="556" width="1600" height="12" fill="#6B4029"/>
+  <g fill="none" stroke="#5A3423" stroke-width="3" opacity=".7">
+    <rect x="30" y="590" width="200" height="100" rx="4"/><rect x="270" y="590" width="200" height="100" rx="4"/>
+    <rect x="510" y="590" width="200" height="100" rx="4"/><rect x="750" y="590" width="200" height="100" rx="4"/>
+    <rect x="990" y="590" width="200" height="100" rx="4"/><rect x="1230" y="590" width="200" height="100" rx="4"/>
+    <rect x="1470" y="590" width="200" height="100" rx="4"/>
+  </g>
+  <!-- floor boards -->
+  <rect x="0" y="720" width="1600" height="180" fill="url(#floor)"/>
+  <g stroke="#120804" stroke-width="2" opacity=".6"><path d="M0 760 H1600 M0 805 H1600 M0 855 H1600"/></g>
+  <!-- rug -->
+  <ellipse cx="760" cy="830" rx="470" ry="60" fill="#5A1410" opacity=".9"/>
+  <ellipse cx="760" cy="830" rx="430" ry="48" fill="none" stroke="#C99B5A" stroke-width="4" opacity=".5"/>
+  <!-- window frame + mullions -->
+  <path fill-rule="evenodd" fill="url(#frame)" d="M1100 120 H1420 V560 H1100 Z M1118 138 H1402 V542 H1118 Z"/>
+  <rect x="1252" y="138" width="16" height="404" fill="url(#frame)"/>
+  <rect x="1118" y="332" width="284" height="14" fill="url(#frame)"/>
+  <!-- snow piled on the sill and the bottom of each pane -->
+  <path d="M1118 542 C1150 520 1200 528 1252 536 L1252 542 Z" fill="#E9EEF4" opacity=".9"/>
+  <path d="M1268 542 C1300 524 1360 522 1402 532 L1402 542 Z" fill="#E9EEF4" opacity=".9"/>
+  <rect x="1080" y="556" width="360" height="22" rx="4" fill="#6B4029"/>
+  <!-- curtains -->
+  <path d="M1040 90 C1060 260 1050 420 1080 600 L1130 600 C1110 420 1120 240 1110 90 Z" fill="url(#curtain)"/>
+  <path d="M1480 90 C1460 260 1470 420 1440 600 L1390 600 C1410 420 1400 240 1410 90 Z" fill="url(#curtain)"/>
+  <rect x="1020" y="78" width="480" height="14" rx="7" fill="#6B4029"/>
+  <!-- firelight washing the room from the left -->
+  <rect x="0" y="0" width="1600" height="900" fill="url(#warm)"/>
+  <rect x="0" y="0" width="1600" height="900" fill="url(#panel)"/>
+</svg>

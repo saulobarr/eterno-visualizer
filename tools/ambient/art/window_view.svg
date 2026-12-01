@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 520" width="400" height="520">
+  <!-- Eterno original: night outside the window (pines, snowy hill, moon glow). -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B1630"/><stop offset="1" stop-color="#26375A"/></linearGradient>
+    <radialGradient id="moon" cx="70%" cy="18%" r="40%"><stop offset="0" stop-color="#F4EEDC" stop-opacity=".9"/><stop offset=".12" stop-color="#F4EEDC" stop-opacity=".6"/><stop offset="1" stop-color="#F4EEDC" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="400" height="520" fill="url(#sky)"/>
+  <rect width="400" height="520" fill="url(#moon)"/>
+  <circle cx="280" cy="94" r="22" fill="#F6F0DE"/>
+  <path d="M0 390 C90 360 200 380 400 350 V520 H0 Z" fill="#B9C6D8"/>
+  <path d="M0 430 C120 410 260 430 400 410 V520 H0 Z" fill="#DCE4EE"/>
+  <g fill="#0D1B2A">
+    <path d="M60 400 L90 300 L120 400 Z"/><path d="M70 340 L90 270 L110 340 Z"/>
+    <path d="M150 390 L172 320 L194 390 Z"/><path d="M300 380 L330 280 L360 380 Z"/><path d="M312 320 L330 250 L348 320 Z"/>
+  </g>
+</svg>

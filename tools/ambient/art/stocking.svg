@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 300" width="180" height="300">
+  <!-- Eterno original: knitted stocking. Pivot = top centre (90, 10). -->
+  <defs><linearGradient id="knit" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7E1814"/><stop offset=".5" stop-color="#B42A21"/><stop offset="1" stop-color="#6A1311"/></linearGradient></defs>
+  <path d="M90 10 V20" stroke="#C9A35E" stroke-width="4"/>
+  <path d="M40 60 H140 V190 C140 250 110 280 60 284 C26 286 8 262 16 238 C24 216 52 214 62 196 C66 188 40 180 40 170 Z" fill="url(#knit)"/>
+  <g stroke="#F1E6D2" stroke-width="5" opacity=".85" fill="none"><path d="M40 110 H140 M40 140 H140"/></g>
+  <g fill="#F1E6D2" opacity=".8"><path d="M60 118 l8 14 l8 -14 z M92 118 l8 14 l8 -14 z M124 118 l8 14 l8 -14 z"/></g>
+  <rect x="30" y="20" width="120" height="48" rx="12" fill="#F4EEE2"/>
+  <rect x="30" y="56" width="120" height="12" rx="6" fill="#D8CDBA"/>
+</svg>

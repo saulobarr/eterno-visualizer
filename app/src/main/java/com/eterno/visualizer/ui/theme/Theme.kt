@@ -1,8 +1,10 @@
 package com.eterno.visualizer.ui.theme
 
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 
 private val StudioDark = darkColorScheme(
     primary=EternoColors.Accent,
@@ -22,5 +24,10 @@ private val StudioDark = darkColorScheme(
 @Composable
 fun EternoTheme(content:@Composable ()->Unit) {
     MaterialTheme(colorScheme=StudioDark,
-        typography=EternoTypography,shapes=EternoShapes,content=content)
+        typography=EternoTypography,shapes=EternoShapes) {
+        // Material3's default LocalContentColor is black. Screens that draw on the dark
+        // background without a Surface (the Ambient Studio did) got black, invisible text.
+        // The whole app is dark, so the default content colour is the light text token.
+        CompositionLocalProvider(LocalContentColor provides EternoColors.Text, content = content)
+    }
 }

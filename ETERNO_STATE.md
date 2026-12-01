@@ -440,3 +440,7 @@ Pendências de teste no Redmi (nada disso foi visto em aparelho):
 - [ ] 1.1.0 (143): templates 06 Santa, 07 Lareira, 08 Vila; elementos/luzes/partículas em camadas; sinos animados; lista legível; 1440p e duração sem áudio até 60 min com reaproveitamento do loop. Testes: 527 (`AmbientChristmasTest`). Notas da revisão por preview: 6,5 · 7 · 6,5.
 - [ ] Redmi: abrir cada template, ver FPS da prévia, exportar 30 s e 30 min sem áudio, e 1 playlist real com áudio; conferir junção do loop e sincronia.
 - Limitações: 16:9 apenas; sem undo/redo; destaque da faixa atual não implementado (exige exportação por segmentos); 4K desligado por memória.
+- [x] 1.1.0 (143) aprovado pelo fundador no Redmi (1ª geração natalina).
+- [ ] 1.2.0 (144, branch `feat/ambient-playlist-engine`): contraste, motor de playlists, destaque da música atual com exportação segmentada, 11 fontes OFL + presets, interface por abas com modo Simples/Avançado e desfazer. Testes: 538.
+- [ ] Redmi: playlist com 15+ músicas (importar, reordenar, remover, cortar, fades), destaque mudando na troca de faixa na prévia e no MP4, timestamps, exportação longa, legibilidade de todas as abas.
+- Fica para a próxima rodada: filtros VHS/CRT/Super 8 (exigem prévia em GPU), templates Deluxe e estilos novos (meta ≥ 8), arrastar e soltar na playlist.

@@ -19,7 +19,7 @@ internal class ExportAudioSpool(private val file:File) {
     fun append(data:ByteArray,ptsUs:Long,flags:Int=0):ExportAudioSample {
         check(!finished){"Áudio temporário já finalizado"}
         require(data.size in 1..2_097_152)
-        require(position+data.size<=64L*1024L*1024L){"Áudio excedeu cache temporário de 64 MiB"}
+        require(position+data.size<=320L*1024L*1024L){"Áudio excedeu cache temporário de 320 MiB"}
         val metadata=ExportAudioSample(position,data.size,ptsUs,flags)
         out.write(data)
         position+=data.size

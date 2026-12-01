@@ -13,8 +13,8 @@ android {
         applicationId = "com.eterno.visualizer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 143
-        versionName = "1.1.0-ambient-christmas"
+        versionCode = 144
+        versionName = "1.2.0-ambient-playlist"
     }
 
     // A stable signature must be injected by GitHub Actions Secrets.

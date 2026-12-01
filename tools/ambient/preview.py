@@ -182,19 +182,50 @@ def overlay(cv, cfg):
         n = rnd.normal(0, cfg["grain"] * .06, (H, W, 1)).astype(np.float32)
         cv.a[..., :3] = np.clip(cv.a[..., :3] + n, 0, 1)
 
-def fit(draw, s, size, max_w, path):
-    f = ImageFont.truetype(path, int(size))
-    w = draw.textlength(s, font=f)
-    if w > max_w: f = ImageFont.truetype(path, max(8, int(size * max_w / w)))
-    return f
+FONTS = os.path.join(ROOT, "app", "src", "main", "assets", "ambient", "fonts")
+FACES = {  # AmbientTypeface -> (file, wght)
+    "SYSTEM_SERIF": (SERIF, None), "SYSTEM_SANS": (SANS, None),
+    "PLAYFAIR": ("playfair_display.ttf", 700), "PLAYFAIR_REGULAR": ("playfair_display.ttf", 450),
+    "CINZEL": ("cinzel.ttf", 600), "CINZEL_DECORATIVE": ("cinzel_decorative_bold.ttf", None),
+    "CORMORANT": ("cormorant_garamond.ttf", 600), "CORMORANT_LIGHT": ("cormorant_garamond.ttf", 400),
+    "GREAT_VIBES": ("great_vibes.ttf", None), "DM_SERIF": ("dm_serif_display.ttf", None), "ABRIL": ("abril_fatface.ttf", None),
+    "OSWALD": ("oswald.ttf", 500), "OSWALD_LIGHT": ("oswald.ttf", 300), "BASKERVILLE": ("libre_baskerville.ttf", 400),
+    "BASKERVILLE_BOLD": ("libre_baskerville.ttf", 700), "BERKSHIRE": ("berkshire_swash.ttf", None), "BODONI": ("bodoni_moda.ttf", 600),
+}
 
-def text(cv, cfg, names, plan):
+def font(face, size):
+    f, wght = FACES.get(face, (SERIF, None))
+    path = f if os.path.isabs(f) else os.path.join(FONTS, f)
+    ft = ImageFont.truetype(path, max(6, int(size)))
+    if wght:
+        try:
+            axes = ft.get_variation_axes()
+            vals = [wght if a.get("name", b"") in (b"Weight", "Weight") else a["default"] for a in axes]
+            ft.set_variation_by_axes(vals)
+        except Exception:
+            pass
+    return ft
+
+def text_w(d, s, ft, tracking):
+    return d.textlength(s, font=ft) + tracking * ft.size * max(0, len(s) - 1)
+
+def draw_text(d, xy, s, ft, fill, tracking=0, stroke=0, stroke_fill=None):
+    if tracking == 0:
+        d.text(xy, s, font=ft, fill=fill, stroke_width=stroke, stroke_fill=stroke_fill); return
+    x, y = xy
+    for ch in s:
+        d.text((x, y), ch, font=ft, fill=fill, stroke_width=stroke, stroke_fill=stroke_fill)
+        x += d.textlength(ch, font=ft) + tracking * ft.size
+
+def text(cv, cfg, names, plan, active=-1, u=0.0):
+    from PIL import ImageFilter
     if not cfg["showText"]: return
     img = Image.new("RGBA", (W, H)); d = ImageDraw.Draw(img)
+    glow = Image.new("RGBA", (W, H)); gd = ImageDraw.Draw(glow)
+    acc, ink = hexcol(cfg["accent"]), hexcol(cfg["ink"])
     if cfg.get("frame"):
-        a = hexcol(cfg["accent"])
-        d.rectangle([26, 26, W - 26, H - 26], outline=a + (150,), width=2)
-        d.rectangle([36, 36, W - 36, H - 36], outline=a + (90,), width=1)
+        d.rectangle([26, 26, W - 26, H - 26], outline=acc + (150,), width=2)
+        d.rectangle([36, 36, W - 36, H - 36], outline=acc + (90,), width=1)
     dy = cfg["textY"] * H; dx = cfg["textX"] * W
     custom = cfg["textLeft"] >= 0 and cfg["textRight"] > cfg["textLeft"]
     centered = cfg["layout"] != "EDITORIAL"
@@ -202,40 +233,85 @@ def text(cv, cfg, names, plan):
     right = cfg["textRight"] * W if custom else (1510 if centered else 1535)
     x = (left + right) / 2 if centered else left
     maxw = right - left
-    ink, acc = hexcol(cfg["ink"]), hexcol(cfg["accent"])
-    def put(s, yb, size, color, path, cx=centered, mw=maxw, xx=None):
-        f = fit(d, s, size, mw, path); xx = x if xx is None else xx
-        w = d.textlength(s, font=f); asc = f.getmetrics()[0]
-        X = xx - w / 2 if cx else xx
-        d.text((X + dx + 1, yb + dy - asc + 2), s, font=f, fill=(0, 0, 0, 130))
-        d.text((X + dx, yb + dy - asc), s, font=f, fill=color + (255,))
-    put(cfg["brand"], 93, 25, acc, SANS)
-    put(cfg["title"], 226, 112 * cfg["titleScale"], ink, SERIF)
-    put(cfg["subtitle"], 292, 29, acc, SANS)
+    def put(s, yb, size, color, face, tracking=0, cx=centered, mw=maxw, xx=None, target=None, alpha=255, title=False):
+        ft = font(face, size); w = text_w(d, s, ft, tracking)
+        if w > mw: ft = font(face, size * mw / w); w = text_w(d, s, ft, tracking)
+        xx = x if xx is None else xx
+        asc = ft.getmetrics()[0]; X = (xx - w / 2 if cx else xx) + dx; Y = yb + dy - asc
+        dd = target or d
+        if title:
+            if cfg.get("titleGlow", 0) > 0: draw_text(gd, (X, Y), s, ft, acc + (int(cfg["titleGlow"] * 200),), tracking)
+            if cfg.get("titleShadow", 0) > 0: draw_text(dd, (X + 2.5, Y + 4), s, ft, (0, 0, 0, int(cfg["titleShadow"] * 170)), tracking)
+            st = int(2 + cfg.get("titleOutline", 0) * 5) if cfg.get("titleOutline", 0) > 0 else 0
+            base = hexcol(cfg["bg"]); sf = tuple(c // 2 for c in base) + (230,)
+            draw_text(dd, (X, Y), s, ft, color + (alpha,), tracking, st, sf)
+        else:
+            draw_text(dd, (X + 1, Y + 2), s, ft, (0, 0, 0, int(alpha * .5)), tracking)
+            draw_text(dd, (X, Y), s, ft, color + (alpha,), tracking)
+        return X, Y, w, ft
+    put(cfg["brand"], 93, 25, acc, cfg.get("subtitleFont", "SYSTEM_SANS"), cfg.get("subtitleTracking", 0) * .8)
+    put(cfg["title"], 226, 112 * cfg["titleScale"], ink, cfg.get("titleFont", "SYSTEM_SERIF"), cfg.get("titleTracking", 0), title=True)
+    put(cfg["subtitle"], 292, 29, acc, cfg.get("subtitleFont", "SYSTEM_SANS"), cfg.get("subtitleTracking", 0))
     lx = left + 90 if centered else x
-    d.line([(lx + dx, 328 + dy), ((right - 90 if centered else right - 55) + dx, 328 + dy)], fill=acc + (160,), width=2)
+    x0, x1, yy = lx + dx, (right - 90 if centered else right - 55) + dx, 328 + dy
+    div = cfg.get("divider", "LINE")
+    if div == "LINE": d.line([(x0, yy), (x1, yy)], fill=acc + (160,), width=2)
+    elif div == "DOUBLE": d.line([(x0, yy - 3), (x1, yy - 3)], fill=acc + (160,), width=2); d.line([(x0, yy + 3), (x1, yy + 3)], fill=acc + (110,), width=1)
+    elif div == "ORNAMENT":
+        m = (x0 + x1) / 2; d.line([(x0, yy), (m - 22, yy)], fill=acc + (150,), width=2); d.line([(m + 22, yy), (x1, yy)], fill=acc + (150,), width=2)
+        d.polygon([(m, yy - 8), (m + 8, yy), (m, yy + 8), (m - 8, yy)], fill=acc + (220,))
+        for o in (-15, 15): d.ellipse([m + o - 2.2, yy - 2.2, m + o + 2.2, yy + 2.2], fill=acc + (200,))
+    elif div == "DOTS":
+        n = max(3, int((x1 - x0) / 26))
+        for i in range(n + 1): px = x0 + (x1 - x0) * i / n; d.ellipse([px - 1.8, yy - 1.8, px + 1.8, yy + 1.8], fill=acc + (170,))
+    list_face = cfg.get("listFont", "SYSTEM_SANS")
+    dynamic = cfg.get("highlight", "OFF") != "OFF"
+    inactive = int(255 * (cfg.get("inactiveOpacity", 1) if dynamic else 1))
+    act = hexcol(cfg.get("activeColor", "#F2CC7A"))
+    rows_xy = []
     if plan:
         l0 = cfg["listLeft"] * W if cfg["listLeft"] >= 0 else lx
         single = plan["columns"] == 1 and centered and cfg["listLeft"] < 0
         avail = plan["columnWidth"] - 22
-        f0 = ImageFont.truetype(SANS, int(plan["size"]))
+        f0 = font(list_face, plan["size"])
         widest = max(d.textlength(names[i], font=f0) for i in range(plan["shown"])) if plan["shown"] else 0
         size = max(25, plan["size"] * avail / widest) if widest > avail else plan["size"]
-        plan = dict(plan, size=size)
+        spacing = min(plan["spacing"] * cfg.get("listSpacing", 1), (cfg["listBottom"] - cfg["listTop"]) * H / max(1, plan["rows"]))
         for i in range(plan["shown"]):
             col, row = i // plan["rows"], i % plan["rows"]
             xx = (l0 + right) / 2 if single else l0 + col * plan["columnWidth"]
-            put(names[i], cfg["listTop"] * H + plan["size"] + row * plan["spacing"], plan["size"], ink, SANS,
-                cx=single, mw=plan["columnWidth"] - 22, xx=xx)
+            rows_xy.append((xx, cfg["listTop"] * H + plan["size"] + row * spacing, size, avail, single))
     else:
         cols = 2 if cfg["layout"] == "SPLIT" or len(names) > 10 else 1
         rows = max(1, (len(names) + cols - 1) // cols)
-        space = min(53, 465 / rows); size = min(40 * cfg["trackScale"], space * .83)
+        space = min(53, 465 / rows) * cfg.get("listSpacing", 1); size = min(40 * cfg["trackScale"], space * .83)
         cw = ((maxw - 180) if centered else (maxw - 50)) / cols
-        for i, s in enumerate(names):
+        for i in range(len(names)):
             c, r = i // rows, i % rows
-            xx = W * .5 if centered and cols == 1 else lx + c * cw
-            put(s, 385 + r * space, size, ink, SANS, cx=centered and cols == 1, mw=cw - 25, xx=xx)
+            rows_xy.append((W * .5 - dx if centered and cols == 1 else lx + c * cw, 385 + r * space, size, cw - 25, centered and cols == 1))
+    pulse = .5 + .5 * math.sin(2 * math.pi * max(1, round(cfg["loop"] * cfg.get("highlightSpeed", 1) / 2.5)) * u)
+    for i, (xx, yb, size, avail, cx) in enumerate(rows_xy):
+        if i == active and dynamic:
+            hl = cfg["highlight"]
+            X, Y, w, ft = put(names[i], yb, size, act, list_face, cx=cx, mw=avail, xx=xx, target=Image.new("RGBA", (1, 1)) and ImageDraw.Draw(Image.new("RGBA", (W, H))), alpha=0)
+            if hl == "SPOTLIGHT":
+                draw_soft(cv, X + w / 2, Y + size * .55, max(w * .7, 60), size * 1.1, (255, 236, 200), .3 * cfg.get("highlightGlow", .5) * (.75 + .25 * pulse), "screen")
+            if hl in ("GOLDEN", "NEON"):
+                g = cfg.get("highlightGlow", .5) * (.8 if hl == "GOLDEN" else (.35 + .65 * pulse))
+                draw_text(gd, (X, Y), names[i], ft, act + (int(255 * g),))
+            if hl == "NOW_PLAYING":
+                for b in range(3):
+                    hgt = size * (.25 + .5 * (.5 + .5 * math.sin(2 * math.pi * (b + 1) * u * 6 + b * 1.7)))
+                    d.rectangle([X - 34 + b * 8, yb + dy - hgt, X - 29 + b * 8, yb + dy], fill=act + (255,))
+            if hl == "VINYL":
+                cx0, cy0, r = X - 26, yb + dy - size * .34, size * .42
+                d.ellipse([cx0 - r, cy0 - r, cx0 + r, cy0 + r], fill=(18, 16, 16, 255)); d.ellipse([cx0 - r * .32, cy0 - r * .32, cx0 + r * .32, cy0 + r * .32], fill=act + (255,))
+            put(names[i], yb, size, act, list_face, cx=cx, mw=avail, xx=xx)
+            if hl == "UNDERLINE": d.line([(X, yb + dy + size * .24), (X + w, yb + dy + size * .24)], fill=act + (230,), width=3)
+        else:
+            put(names[i], yb, size, ink, list_face, cx=cx, mw=avail, xx=xx, alpha=inactive)
+    if glow.getbbox():
+        cv.layer(glow.filter(ImageFilter.GaussianBlur(10)), 0, 0, "screen")
     cv.layer(img, 0, 0)
 
 def render(plan, frame):
@@ -252,7 +328,7 @@ def render(plan, frame):
     draw_lights(cv, cfg, frame)
     draw_particles(cv, cfg, frame, "MID")
     overlay(cv, cfg)
-    text(cv, cfg, plan["names"], plan.get("listPlan"))
+    text(cv, cfg, plan["names"], plan.get("listPlan"), plan.get("demoActive", -1), u)
     draw_particles(cv, cfg, frame, "FRONT")
     return cv.image()
 

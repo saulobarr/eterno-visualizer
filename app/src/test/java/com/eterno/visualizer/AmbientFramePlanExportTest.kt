@@ -37,11 +37,12 @@ class AmbientFramePlanExportTest {
                     } })
                 })
             }
-            val names = AmbientText.trackLines(cfg.tracks, cfg.autoNumber)
+            val names = cfg.trackTitles
             val plan = if (cfg.listTop >= 0f) AmbientText.layout(names.size, cfg.listTop * 900f, cfg.listBottom * 900f,
                 (cfg.textRight - (if (cfg.listLeft >= 0f) cfg.listLeft else cfg.textLeft)) * 1600f, cfg.trackScale) else null
             File(dir, art.name.lowercase() + ".json").writeText(JSONObject().apply {
                 put("config", JSONObject(cfg.json())); put("frames", frames); put("names", JSONArray(names))
+                put("demoActive", 2) // review frames show the third song as "now playing"
                 if (plan != null) put("listPlan", JSONObject().apply {
                     put("columns", plan.columns); put("rows", plan.rows); put("size", plan.size.toDouble())
                     put("spacing", plan.spacing.toDouble()); put("columnWidth", plan.columnWidth.toDouble())

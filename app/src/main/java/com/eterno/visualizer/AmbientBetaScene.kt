@@ -72,12 +72,44 @@ internal data class AmbientConfig(
     val listTop: Float = -1f,
     val listBottom: Float = -1f,
     /** Thin double border in the accent colour (vintage card frame). */
-    val frame: Boolean = false
+    val frame: Boolean = false,
+    // ---- Playlist (format v3). A single pre-mixed file is a one-track playlist with markers.
+    val playlist: List<AmbientTrack> = emptyList(),
+    val markers: List<AmbientMarker> = emptyList(),
+    val gapMs: Int = 0,
+    /** The on-screen track list follows the playlist titles (instead of the free text). */
+    val autoTracklist: Boolean = true,
+    // ---- Dynamic tracklist: the song that is playing is highlighted, in preview and MP4.
+    val highlight: AmbientHighlight = AmbientHighlight.OFF,
+    val activeColor: String = "#F2CC7A",
+    val inactiveOpacity: Float = .78f,
+    val highlightGlow: Float = .5f,
+    val highlightSpeed: Float = 1f,
+    // ---- Typography (independent of the template; see AmbientTypePreset).
+    val titleFont: AmbientTypeface = AmbientTypeface.SYSTEM_SERIF,
+    val subtitleFont: AmbientTypeface = AmbientTypeface.SYSTEM_SANS,
+    val listFont: AmbientTypeface = AmbientTypeface.SYSTEM_SANS,
+    val titleTracking: Float = 0f,
+    val subtitleTracking: Float = 0f,
+    /** Second title colour for a vertical gradient; blank = solid. */
+    val titleGradient: String = "",
+    val titleGlow: Float = 0f,
+    val titleOutline: Float = 0f,
+    val titleShadow: Float = .5f,
+    val numberStyle: AmbientNumberStyle = AmbientNumberStyle.ZERO_PAD,
+    val divider: AmbientDivider = AmbientDivider.LINE,
+    val listSpacing: Float = 1f
 ) {
+    /** Lines shown in the video's track list. */
+    val trackTitles: List<String> get() {
+        val seg = AmbientPlaylistPlan.segments(playlist, markers, gapMs)
+        val raw = if (autoTracklist && seg.isNotEmpty()) seg.joinToString("\n") { it.title } else tracks
+        return AmbientText.trackLines(raw, autoNumber, numberStyle)
+    }
     val layered: Boolean get() = elements.isNotEmpty() || particleLayers.isNotEmpty()
 
     fun json(): String = JSONObject().apply {
-        put("v",2); put("art",art.name); put("effect",effect.name); put("layout",layout.name)
+        put("v",3); put("art",art.name); put("effect",effect.name); put("layout",layout.name)
         put("font",font.name); put("title",title); put("subtitle",subtitle); put("tracks",tracks)
         put("brand",brand); put("bg",bg); put("accent",accent); put("ink",ink); put("particleColor",particleColor)
         put("density",density); put("speed",speed.toDouble()); put("size",particleSize.toDouble())
@@ -90,6 +122,15 @@ internal data class AmbientConfig(
         put("particleLayers",AmbientCompositionJson.particles(particleLayers)); put("bgBottom",bgBottom)
         put("textLeft",textLeft.toDouble()); put("textRight",textRight.toDouble()); put("autoNumber",autoNumber)
         put("listLeft",listLeft.toDouble()); put("listTop",listTop.toDouble()); put("listBottom",listBottom.toDouble()); put("frame",frame)
+        put("playlist",AmbientPlaylistJson.tracks(playlist)); put("markers",AmbientPlaylistJson.markers(markers))
+        put("gapMs",gapMs); put("autoTracklist",autoTracklist); put("highlight",highlight.name)
+        put("activeColor",activeColor); put("inactiveOpacity",inactiveOpacity.toDouble())
+        put("highlightGlow",highlightGlow.toDouble()); put("highlightSpeed",highlightSpeed.toDouble())
+        put("titleFont",titleFont.name); put("subtitleFont",subtitleFont.name); put("listFont",listFont.name)
+        put("titleTracking",titleTracking.toDouble()); put("subtitleTracking",subtitleTracking.toDouble())
+        put("titleGradient",titleGradient); put("titleGlow",titleGlow.toDouble()); put("titleOutline",titleOutline.toDouble())
+        put("titleShadow",titleShadow.toDouble()); put("numberStyle",numberStyle.name); put("divider",divider.name)
+        put("listSpacing",listSpacing.toDouble())
     }.toString()
 
     companion object {
@@ -113,6 +154,8 @@ internal data class AmbientConfig(
             val j = JSONObject(raw ?: "{}")
             val a = AmbientArt.values().firstOrNull { it.name == j.optString("art") } ?: AmbientArt.POSTCARD
             val d = preset(a)
+            // Typography defaults for drafts saved before format v3: the classic look, not the new preset.
+            val td = if (j.has("v") && j.optInt("v") < 3) AmbientConfig() else d
             fun f(key: String, default: Float, min: Float, max: Float): Float =
                 j.optDouble(key,default.toDouble()).toFloat().let { if(it.isFinite()) it.coerceIn(min,max) else default }
             d.copy(
@@ -140,7 +183,30 @@ internal data class AmbientConfig(
                 autoNumber=j.optBoolean("autoNumber",d.autoNumber),
                 listLeft=f("listLeft",d.listLeft,-1f,.95f),listTop=f("listTop",d.listTop,-1f,.95f),
                 listBottom=f("listBottom",d.listBottom,-1f,1f),
-                frame=j.optBoolean("frame",d.frame)
+                frame=j.optBoolean("frame",d.frame),
+                // v1/v2 drafts: the single audio file becomes a one-track playlist.
+                playlist=if(j.has("playlist")) AmbientPlaylistJson.readTracks(j.optJSONArray("playlist"))
+                    else j.optString("audio").takeIf { it.isNotBlank() }?.let { listOf(AmbientTrack("t0",it,"Áudio")) } ?: emptyList(),
+                markers=AmbientPlaylistJson.readMarkers(j.optJSONArray("markers")),
+                gapMs=j.optInt("gapMs",0).coerceIn(0,10_000),
+                autoTracklist=j.optBoolean("autoTracklist",if(j.has("playlist")) d.autoTracklist else false),
+                highlight=AmbientHighlight.values().firstOrNull { it.name==j.optString("highlight") } ?: if(j.has("v") && j.optInt("v")<3) AmbientHighlight.OFF else d.highlight,
+                activeColor=j.optString("activeColor",d.activeColor).take(16),
+                inactiveOpacity=f("inactiveOpacity",d.inactiveOpacity,.2f,1f),
+                highlightGlow=f("highlightGlow",d.highlightGlow,0f,1f),
+                highlightSpeed=f("highlightSpeed",d.highlightSpeed,.2f,3f),
+                // Drafts saved before the typography round keep the faces they were made with.
+                titleFont=AmbientTypeface.values().firstOrNull { it.name==j.optString("titleFont") } ?: if(j.has("v") && j.optInt("v")<3) AmbientTypeface.SYSTEM_SERIF else d.titleFont,
+                subtitleFont=AmbientTypeface.values().firstOrNull { it.name==j.optString("subtitleFont") } ?: if(j.has("v") && j.optInt("v")<3) AmbientTypeface.SYSTEM_SANS else d.subtitleFont,
+                listFont=AmbientTypeface.values().firstOrNull { it.name==j.optString("listFont") } ?: if(j.has("v") && j.optInt("v")<3) AmbientTypeface.SYSTEM_SANS else d.listFont,
+                titleTracking=f("titleTracking",td.titleTracking,-.05f,.5f),
+                subtitleTracking=f("subtitleTracking",td.subtitleTracking,-.05f,.6f),
+                titleGradient=j.optString("titleGradient",td.titleGradient).take(16),
+                titleGlow=f("titleGlow",td.titleGlow,0f,1f),titleOutline=f("titleOutline",td.titleOutline,0f,1f),
+                titleShadow=f("titleShadow",td.titleShadow,0f,1f),
+                numberStyle=AmbientNumberStyle.values().firstOrNull { it.name==j.optString("numberStyle") } ?: td.numberStyle,
+                divider=AmbientDivider.values().firstOrNull { it.name==j.optString("divider") } ?: td.divider,
+                listSpacing=f("listSpacing",td.listSpacing,.8f,1.6f)
             )
         }.getOrElse { AmbientConfig() }
     }
@@ -168,7 +234,8 @@ internal fun ambientReadImage(context: Context, uri: String): Bitmap? {
 /** One deterministic painter for View preview and offline encoder. Static art/text cached;
  * particle phase closes exactly at integer loop boundaries. No dependence on playback speed. */
 internal class AmbientPainter(private val cfg: AmbientConfig, private val photo: Bitmap?, val width: Int, val height: Int,
-                              sprites: AmbientSpriteSource? = null) : AutoCloseable {
+                              sprites: AmbientSpriteSource? = null,
+                              private val fontAssets: android.content.res.AssetManager? = (sprites as? AndroidAmbientSprites)?.assets) : AutoCloseable {
     /** Layered (v2) compositions; null = the classic single-layer painter. */
     private val compositor: AmbientCompositor? = if (cfg.layered) AmbientCompositor(cfg, sprites, width, height) else null
     private val p=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -184,10 +251,6 @@ internal class AmbientPainter(private val cfg: AmbientConfig, private val photo:
     private val pc=color(cfg.particleColor)
     private data class Particle(val x:Float,val offset:Float,val z:Float,val drift:Float,val seed:Float)
     private val particles=List(cfg.density.coerceIn(0,240)) { Particle(r.nextFloat()*w,r.nextFloat(),r.nextFloat(),r.nextFloat()*2-1,r.nextFloat()) }
-    init {
-        val b=Canvas(bgBitmap); b.scale(width/w,height/h); background(b)
-        val t=Canvas(textBitmap); t.scale(width/w,height/h); if(cfg.showText) text(t)
-    }
     private fun solid(c:Int, a:Int=255) { p.shader=null;p.style=Paint.Style.FILL;p.color=c;p.alpha=a.coerceIn(0,255) }
     private fun box(c:Canvas,x:Float,y:Float,x2:Float,y2:Float,col:Int,alpha:Int=255) { solid(col,alpha);c.drawRect(x,y,x2,y2,p) }
     private fun circle(c:Canvas,x:Float,y:Float,r:Float,col:Int,alpha:Int=255) { solid(col,alpha);c.drawCircle(x,y,r,p) }
@@ -285,11 +348,65 @@ internal class AmbientPainter(private val cfg: AmbientConfig, private val photo:
         AmbientFont.CONDENSED->Typeface.create("sans-serif-condensed",Typeface.BOLD)
         AmbientFont.SCRIPT->Typeface.create("cursive",Typeface.NORMAL)
     }
-    private fun fitText(c:Canvas,s:String,x:Float,y:Float,size:Float,maxWidth:Float,col:Int,center:Boolean=false, face:Typeface=typeface()) {
-        solid(col);p.typeface=face;p.textSize=size;p.textAlign=if(center) Paint.Align.CENTER else Paint.Align.LEFT
+    private fun fitText(c:Canvas,s:String,x:Float,y:Float,size:Float,maxWidth:Float,col:Int,center:Boolean=false, face:Typeface=typeface(),
+                        tracking:Float=0f) {
+        solid(col);p.typeface=face;p.textSize=size;p.letterSpacing=tracking;p.textAlign=if(center) Paint.Align.CENTER else Paint.Align.LEFT
         if(p.measureText(s)>maxWidth) p.textSize=size*maxWidth/p.measureText(s)
-        p.setShadowLayer(2f,0f,2f,Color.argb(130,0,0,0));c.drawText(s,x,y,p);p.clearShadowLayer()
+        p.setShadowLayer(2f,0f,2f,Color.argb(130,0,0,0));c.drawText(s,x,y,p);p.clearShadowLayer();p.letterSpacing=0f
     }
+    // ---- Typography: faces resolved once; the classic templates keep their original faces.
+    private val titleFace:Typeface = if(cfg.titleFont==AmbientTypeface.SYSTEM_SERIF) typeface() else AmbientTypeface.load(fontAssets,cfg.titleFont)
+    private val subFace:Typeface = AmbientTypeface.load(fontAssets,cfg.subtitleFont)
+    private val listFace:Typeface = AmbientTypeface.load(fontAssets,cfg.listFont)
+    private val activeInk=color(cfg.activeColor,accent)
+    // ---- Track list geometry (design space, already including the text offset).
+    private var lineText:Array<String> = emptyArray()
+    private var lineX=FloatArray(0)
+    private var lineY=FloatArray(0)
+    private var lineCenter=false
+    private var listSize=40f
+    private var listAvail=900f
+    private val dynamic:Boolean get()=cfg.highlight!=AmbientHighlight.OFF && lineText.isNotEmpty()
+    private var listBitmap:Bitmap?=null
+    private var listBitmapIndex=Int.MIN_VALUE
+
+    private fun drawTitle(c:Canvas,s:String,x:Float,y:Float,size:Float,maxWidth:Float,center:Boolean) {
+        p.reset();p.isAntiAlias=true;p.typeface=titleFace;p.textSize=size;p.letterSpacing=cfg.titleTracking
+        p.textAlign=if(center) Paint.Align.CENTER else Paint.Align.LEFT
+        if(p.measureText(s)>maxWidth) p.textSize=size*maxWidth/p.measureText(s)
+        val fm=p.fontMetrics
+        if(cfg.titleGlow>0f) { // soft halo in the accent colour, never a hard neon
+            p.color=accent;p.alpha=(cfg.titleGlow*150).toInt();p.setShadowLayer(8f+cfg.titleGlow*26f,0f,0f,accent)
+            c.drawText(s,x,y,p);p.clearShadowLayer()
+        }
+        if(cfg.titleShadow>0f) { p.color=Color.BLACK;p.alpha=(cfg.titleShadow*170).toInt();c.drawText(s,x+2.5f,y+4f,p) }
+        if(cfg.titleOutline>0f) {
+            p.style=Paint.Style.STROKE;p.strokeWidth=2f+cfg.titleOutline*5f;p.strokeJoin=Paint.Join.ROUND
+            p.color=Color.rgb(Color.red(base)/2,Color.green(base)/2,Color.blue(base)/2);p.alpha=230
+            c.drawText(s,x,y,p);p.style=Paint.Style.FILL
+        }
+        p.alpha=255;p.color=ink
+        val second=if(cfg.titleGradient.isBlank()) null else color(cfg.titleGradient,ink)
+        if(second!=null) p.shader=LinearGradient(0f,y+fm.ascent,0f,y+fm.descent,ink,second,Shader.TileMode.CLAMP)
+        c.drawText(s,x,y,p);p.shader=null;p.letterSpacing=0f
+    }
+
+    private fun drawDivider(c:Canvas,x0:Float,x1:Float,y:Float) {
+        when(cfg.divider) {
+            AmbientDivider.NONE -> Unit
+            AmbientDivider.LINE -> line(c,x0,y,x1,y,accent,2f,160)
+            AmbientDivider.DOUBLE -> { line(c,x0,y-3f,x1,y-3f,accent,1.6f,160);line(c,x0,y+3f,x1,y+3f,accent,1f,110) }
+            AmbientDivider.ORNAMENT -> {
+                val m=(x0+x1)/2f;val gap=22f
+                line(c,x0,y,m-gap,y,accent,1.6f,150);line(c,m+gap,y,x1,y,accent,1.6f,150)
+                poly(c,accent,220,m,y-8f,m+8f,y,m,y+8f,m-8f,y)
+                circle(c,m-15f,y,2.2f,accent,200);circle(c,m+15f,y,2.2f,accent,200)
+            }
+            AmbientDivider.DOTS -> { val n=max(3,((x1-x0)/26f).toInt());for(i in 0..n) circle(c,x0+(x1-x0)*i/n,y,1.8f,accent,170) }
+        }
+    }
+
+    /** Header (frame, brand, title, subtitle, divider) and the list geometry. */
     private fun text(c:Canvas) {
         if(cfg.frame) {
             p.shader=null;p.style=Paint.Style.STROKE;p.color=accent
@@ -297,60 +414,140 @@ internal class AmbientPainter(private val cfg: AmbientConfig, private val photo:
             p.alpha=90;p.strokeWidth=1f;c.drawRect(36f,36f,w-36f,h-36f,p)
             p.style=Paint.Style.FILL
         }
-        c.save();c.translate(cfg.textX*w,cfg.textY*h)
+        val dx=cfg.textX*w;val dy=cfg.textY*h
+        c.save();c.translate(dx,dy)
         val custom=cfg.textLeft>=0f && cfg.textRight>cfg.textLeft
         val centered=cfg.layout!=AmbientLayout.EDITORIAL
         val colLeft=if(custom) cfg.textLeft*w else if(centered) 90f else 545f
         val colRight=if(custom) cfg.textRight*w else if(centered) 1510f else 1535f
         val x=if(centered)(colLeft+colRight)/2f else colLeft
         val maxW=colRight-colLeft
-        fitText(c,cfg.brand,x,93f,25f,maxW,accent,centered,Typeface.create("sans-serif-medium",0))
-        fitText(c,cfg.title,x,226f,112f*cfg.titleScale,maxW,ink,centered)
-        fitText(c,cfg.subtitle,x,292f,29f,maxW,accent,centered,Typeface.create("sans-serif-medium",0))
+        fitText(c,cfg.brand,x,93f,25f,maxW,accent,centered,subFace,cfg.subtitleTracking*.8f)
+        drawTitle(c,cfg.title,x,226f,112f*cfg.titleScale,maxW,centered)
+        fitText(c,cfg.subtitle,x,292f,29f,maxW,accent,centered,subFace,cfg.subtitleTracking)
         val left=if(centered)colLeft+90f else x
-        line(c,left,328f,if(centered)colRight-90f else colRight-55f,328f,accent,2f,160)
-        val names=AmbientText.trackLines(cfg.tracks,cfg.autoNumber)
+        drawDivider(c,left,if(centered)colRight-90f else colRight-55f,328f)
+        c.restore()
+        val names=cfg.trackTitles
+        val xs=ArrayList<Float>();val ys=ArrayList<Float>()
         if(cfg.listTop>=0f && cfg.listBottom>cfg.listTop) {
             val lx0=if(cfg.listLeft>=0f) cfg.listLeft*w else left
-            val lx1=colRight
-            val plan=AmbientText.layout(names.size,cfg.listTop*h,cfg.listBottom*h,lx1-lx0,cfg.trackScale)
-            val face=Typeface.create("sans-serif-medium",0)
-            val single=plan.columns==1 && centered && cfg.listLeft<0f
+            val plan=AmbientText.layout(names.size,cfg.listTop*h,cfg.listBottom*h,colRight-lx0,cfg.trackScale)
+            lineCenter=plan.columns==1 && centered && cfg.listLeft<0f
             // One size for the whole list (never per line), never below the legible minimum;
             // a title that still does not fit is shortened with an ellipsis.
-            val avail=plan.columnWidth-22f
-            p.typeface=face;p.textSize=plan.size
+            listAvail=plan.columnWidth-22f
+            p.typeface=listFace;p.textSize=plan.size;p.letterSpacing=0f
             var widest=0f
             for(i in 0 until plan.shown) widest=max(widest,p.measureText(names[i]))
-            val size=if(widest>avail) max(AmbientText.MIN_SIZE,plan.size*avail/widest) else plan.size
-            p.textSize=size
+            listSize=if(widest>listAvail) max(AmbientText.MIN_SIZE,plan.size*listAvail/widest) else plan.size
+            val spacing=(plan.spacing*cfg.listSpacing).coerceAtMost((cfg.listBottom-cfg.listTop)*h/max(1,plan.rows))
             for(i in 0 until plan.shown) {
                 val col=i/plan.rows;val row=i%plan.rows
-                val xx=if(single)(lx0+lx1)/2f else lx0+col*plan.columnWidth
-                val line=AmbientText.ellipsize(names[i],avail) { p.measureText(it) }
-                fitText(c,line,xx,cfg.listTop*h+plan.size+row*plan.spacing,size,avail,ink,single,face)
+                xs+=dx+(if(lineCenter)(lx0+colRight)/2f else lx0+col*plan.columnWidth)
+                ys+=dy+cfg.listTop*h+plan.size+row*spacing
             }
-            c.restore();return
+        } else {
+            val columns=if(cfg.layout==AmbientLayout.SPLIT || names.size>10)2 else 1
+            val rows=max(1,(names.size+columns-1)/columns)
+            val space=min(53f,465f/rows)*cfg.listSpacing
+            listSize=min(40f*cfg.trackScale,space*.83f)
+            val cw=(if(centered)maxW-180f else maxW-50f)/columns
+            listAvail=cw-25f;lineCenter=centered&&columns==1
+            names.forEachIndexed { i,_ -> val col=i/rows;val row=i%rows
+                xs+=dx+(if(lineCenter) w*.5f else left+col*cw); ys+=dy+385f+row*space }
         }
-        // Fit the full list rather than silently dropping titles; long lists use columns.
-        val columns=if(cfg.layout==AmbientLayout.SPLIT || names.size>10)2 else 1
-        val rows=max(1,(names.size+columns-1)/columns)
-        val space=min(53f,465f/rows)
-        val textSize=min(40f*cfg.trackScale,space*.83f)
-        val cw=(if(centered)maxW-180f else maxW-50f)/columns
-        names.forEachIndexed { i,s ->
-            val col=i/rows;val row=i%rows;val xx=left+col*cw
-            fitText(c,s,if(centered&&columns==1)w*.5f else xx,385f+row*space,textSize,cw-25,ink,centered&&columns==1,Typeface.create("sans-serif-medium",0))
-        }
-        c.restore()
+        p.typeface=listFace;p.textSize=listSize
+        lineText=Array(xs.size) { AmbientText.ellipsize(names[it],listAvail) { s -> p.measureText(s) } }
+        lineX=xs.toFloatArray();lineY=ys.toFloatArray()
+        if(!dynamic) drawList(c,-1)
     }
-    fun draw(c:Canvas, timeSeconds:Double) {
+
+    /** All list lines except [active] (drawn live by [drawActive]). */
+    private fun drawList(c:Canvas,active:Int) {
+        val dim=if(active>=0 || dynamic) cfg.inactiveOpacity else 1f
+        for(i in lineText.indices) {
+            if(i==active) continue
+            fitText(c,lineText[i],lineX[i],lineY[i],listSize,listAvail,ink,lineCenter,listFace)
+        }
+        if(dim<1f) { /* dimming is applied when the cached bitmap is drawn */ }
+    }
+
+    private fun listFor(active:Int):Bitmap {
+        val cached=listBitmap
+        if(cached!=null && listBitmapIndex==active) return cached
+        val b=cached ?: Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888).also { listBitmap=it }
+        b.eraseColor(Color.TRANSPARENT)
+        val c=Canvas(b);c.scale(width/w,height/h);drawList(c,active)
+        listBitmapIndex=active
+        return b
+    }
+
+    /** The playing song: highlight style plus a short entrance when the song changes. */
+    private fun drawActive(c:Canvas,i:Int,u:Double,enter:Float) {
+        if(i !in lineText.indices) return
+        val e=enter.coerceIn(0f,1f);val ease=1f-(1f-e)*(1f-e)*(1f-e)
+        val k=AmbientMotion.cycles(cfg.loopSeconds,cfg.highlightSpeed,2.5f)
+        val pulse=(.5+.5*kotlin.math.sin(2*PI*k*u)).toFloat()
+        val s=lineText[i];val x=lineX[i]+(1f-ease)*14f;val y=lineY[i]
+        p.reset();p.isAntiAlias=true;p.typeface=listFace;p.textSize=listSize
+        p.textAlign=if(lineCenter) Paint.Align.CENTER else Paint.Align.LEFT
+        val tw=p.measureText(s).coerceAtMost(listAvail)
+        val left=if(lineCenter) x-tw/2f else x
+        val alpha=(255*ease).toInt()
+        when(cfg.highlight) {
+            AmbientHighlight.SPOTLIGHT -> {
+                p.shader=RadialGradient(left+tw/2f,y-listSize*.32f,max(tw*.7f,60f),
+                    intArrayOf(Color.argb((70*cfg.highlightGlow*ease*(.75f+.25f*pulse)).toInt(),255,236,200),Color.TRANSPARENT),null,Shader.TileMode.CLAMP)
+                c.drawRect(left-tw*.3f,y-listSize*1.4f,left+tw*1.3f,y+listSize*.7f,p);p.shader=null
+            }
+            AmbientHighlight.NOW_PLAYING -> for(b in 0..2) {
+                val hgt=listSize*(.25f+.5f*(.5f+.5f*kotlin.math.sin(2*PI*(k*(b+1))*u+b*1.7).toFloat()))
+                p.color=activeInk;p.alpha=alpha;c.drawRect(left-34f+b*8f,y-hgt,left-29f+b*8f,y,p)
+            }
+            AmbientHighlight.VINYL -> {
+                val cx=left-26f;val cy=y-listSize*.34f;val r=listSize*.42f
+                circle(c,cx,cy,r,Color.rgb(18,16,16),alpha)
+                for(g in 1..3){p.style=Paint.Style.STROKE;p.strokeWidth=.8f;p.color=Color.rgb(60,56,54);p.alpha=alpha;c.drawCircle(cx,cy,r*(.45f+g*.16f),p)}
+                p.style=Paint.Style.FILL;circle(c,cx,cy,r*.32f,activeInk,alpha)
+                val a=(2*PI*k*u).toFloat();circle(c,cx+kotlin.math.cos(a)*r*.18f,cy+kotlin.math.sin(a)*r*.18f,1.8f,Color.WHITE,alpha)
+            }
+            else -> Unit
+        }
+        p.reset();p.isAntiAlias=true;p.typeface=listFace;p.textSize=listSize
+        p.textAlign=if(lineCenter) Paint.Align.CENTER else Paint.Align.LEFT
+        val col=if(cfg.highlight==AmbientHighlight.MINIMAL||cfg.highlight==AmbientHighlight.SPOTLIGHT) activeInk else activeInk
+        val glow=when(cfg.highlight){
+            AmbientHighlight.GOLDEN -> cfg.highlightGlow*.8f
+            AmbientHighlight.NEON -> cfg.highlightGlow*(.35f+.65f*pulse)
+            else -> 0f }
+        if(glow>0f) { p.color=col;p.alpha=(alpha*.8f).toInt();p.setShadowLayer(4f+glow*16f,0f,0f,col);c.drawText(s,x,y,p);p.clearShadowLayer() }
+        p.color=Color.BLACK;p.alpha=(alpha*.5f).toInt();c.drawText(s,x+1.5f,y+2f,p)
+        p.color=col;p.alpha=alpha;c.drawText(s,x,y,p)
+        if(cfg.highlight==AmbientHighlight.UNDERLINE) {
+            val lw=tw*ease;p.strokeWidth=2.4f;p.color=col;p.alpha=(alpha*(.7f+.3f*pulse)).toInt()
+            c.drawLine(left,y+listSize*.24f,left+lw,y+listSize*.24f,p)
+        }
+    }
+
+    // Runs after every property above is initialised (fonts, list geometry, compositor).
+    init {
+        val b=Canvas(bgBitmap); b.scale(width/w,height/h); background(b)
+        val t=Canvas(textBitmap); t.scale(width/w,height/h); if(cfg.showText) text(t)
+    }
+
+    /**
+     * [timeSeconds] drives the scene (loop phase). [active] is the playing song
+     * (-1 = none) and [enter] its entrance progress 0..1 (1 = settled).
+     */
+    fun draw(c:Canvas, timeSeconds:Double, active:Int=-1, enter:Float=1f) {
         solid(Color.WHITE);c.drawBitmap(bgBitmap,0f,0f,p)
         val comp=compositor
         if(comp!=null) {
             c.save();c.scale(width/w,height/h);comp.drawScene(c,timeSeconds);c.restore()
             solid(Color.WHITE);c.drawBitmap(comp.overlay,0f,0f,p)
             c.drawBitmap(textBitmap,0f,0f,p)
+            drawDynamicList(c,timeSeconds,active,enter)
             c.save();c.scale(width/w,height/h);comp.drawFront(c,timeSeconds);c.restore()
             return
         }
@@ -379,8 +576,19 @@ internal class AmbientPainter(private val cfg: AmbientConfig, private val photo:
             }
         }
         c.restore();solid(Color.WHITE);c.drawBitmap(textBitmap,0f,0f,p)
+        drawDynamicList(c,timeSeconds,active,enter)
     }
-    override fun close(){bgBitmap.recycle();textBitmap.recycle();compositor?.close()}
+
+    private fun drawDynamicList(c:Canvas,timeSeconds:Double,active:Int,enter:Float) {
+        if(!dynamic || !cfg.showText) return
+        solid(Color.WHITE);p.alpha=(cfg.inactiveOpacity*255).toInt()
+        c.drawBitmap(listFor(active),0f,0f,p)
+        if(active<0) return
+        c.save();c.scale(width/w,height/h)
+        drawActive(c,active,AmbientMotion.phase(timeSeconds,cfg.loopSeconds),enter)
+        c.restore()
+    }
+    override fun close(){bgBitmap.recycle();textBitmap.recycle();listBitmap?.recycle();compositor?.close()}
 }
 
 internal object AmbientText {
@@ -426,9 +634,41 @@ internal object AmbientText {
 
     private val numbered = Regex("^\\d{1,3}[.)\\-]?\\s")
     /** Non-empty track lines; with [autoNumber], unnumbered lines get "01  ", "02  "… */
-    fun trackLines(raw: String, autoNumber: Boolean): List<String> {
+    fun trackLines(raw: String, autoNumber: Boolean, style: AmbientNumberStyle = AmbientNumberStyle.ZERO_PAD): List<String> {
         val lines = raw.lines().map { it.trim() }.filter { it.isNotEmpty() }
-        if (!autoNumber) return lines
-        return lines.mapIndexed { i, s -> if (numbered.containsMatchIn(s)) s else "%02d  %s".format(i + 1, s) }
+        if (!autoNumber || style == AmbientNumberStyle.NONE) return lines
+        return lines.mapIndexed { i, s -> if (numbered.containsMatchIn(s)) s else style.prefix(i + 1) + s }
     }
+}
+
+internal enum class AmbientCategory(val label: String) {
+    FAVORITES("Favoritos"), CHRISTMAS("Natal"), COZY("Aconchego"), URBAN("Urbano"), VINTAGE("Vintage"),
+    NATURE("Natureza"), NIGHT("Noturno")
+}
+
+/** Template library: categories, switching that keeps the user's work, blank start. */
+internal object AmbientCatalog {
+    fun category(art: AmbientArt): AmbientCategory = when (art) {
+        AmbientArt.POSTCARD, AmbientArt.SANTA, AmbientArt.VILLAGE -> AmbientCategory.CHRISTMAS
+        AmbientArt.FIREPLACE -> AmbientCategory.COZY
+        AmbientArt.CITY -> AmbientCategory.URBAN
+        AmbientArt.DECO -> AmbientCategory.VINTAGE
+        AmbientArt.ALPINE -> AmbientCategory.NATURE
+        AmbientArt.MOON -> AmbientCategory.NIGHT
+    }
+    fun arts(c: AmbientCategory) = AmbientArt.values().filter { category(it) == c }
+
+    /** A template's look with the user's music, texts and typography choices kept. */
+    fun switchTo(current: AmbientConfig, art: AmbientArt): AmbientConfig = AmbientConfig.preset(art).copy(
+        title = current.title, subtitle = current.subtitle, brand = current.brand, tracks = current.tracks,
+        playlist = current.playlist, markers = current.markers, gapMs = current.gapMs, autoTracklist = current.autoTracklist,
+        audioUri = current.audioUri, highlight = current.highlight, activeColor = current.activeColor,
+        inactiveOpacity = current.inactiveOpacity, highlightGlow = current.highlightGlow, highlightSpeed = current.highlightSpeed
+    )
+
+    /** Empty layered scene: plain gradient, light snow, the user's texts and music. */
+    fun blank(current: AmbientConfig): AmbientConfig = switchTo(current, AmbientArt.SANTA).copy(
+        elements = emptyList(), lights = emptyList(), bg = "#1A1424", bgBottom = "#07060B", frame = false,
+        particleLayers = listOf(AmbientParticleLayer("snow", AmbientParticleKind.SNOW_FAR, AmbientDepth.BACK, 90, .8f, 1f, 2.2f, opacity = .5f))
+    )
 }

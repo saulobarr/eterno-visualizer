@@ -293,7 +293,7 @@ internal object EternoExportEngine {
 }
 
 /** OpenGL ES 3 recordable EGL window surface bound to MediaCodec input Surface. */
-private class EternoEncoderEgl(surface: Surface) {
+internal class EternoEncoderEgl(surface: Surface) {
     private val displayHandle = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
     private val config: android.opengl.EGLConfig
     private val contextHandle: android.opengl.EGLContext

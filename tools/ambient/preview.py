@@ -314,6 +314,69 @@ def text(cv, cfg, names, plan, active=-1, u=0.0):
         cv.layer(glow.filter(ImageFilter.GaussianBlur(10)), 0, 0, "screen")
     cv.layer(img, 0, 0)
 
+
+def hash2(x, y):
+    p = np.stack([np.modf(x * 123.34)[0], np.modf(y * 456.21)[0]], -1)
+    d = (p * (p + 45.32)).sum(-1, keepdims=True)
+    p = p + d
+    return np.modf(np.abs(p[..., 0] * p[..., 1]))[0]
+
+def apply_filter(img, cfg, t):
+    """Numpy port of AmbientFilterPass.AMBIENT_FILTER_FS (same formulas, review only)."""
+    mode = cfg.get("filter", "NONE"); A = cfg.get("filterIntensity", .8)
+    if mode == "NONE": return img
+    a = np.asarray(img, np.float32) / 255; h, w = a.shape[:2]
+    base = a.copy(); f = float(int(t * 30) % (cfg["loop"] * 30)); u = (t / cfg["loop"]) % 1.0
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32); uvx, uvy = xx / w, yy / h
+    def sample(qx, qy):
+        ix = np.clip((qx * w).astype(int), 0, w - 1); iy = np.clip((qy * h).astype(int), 0, h - 1); return a[iy, ix]
+    luma = lambda c: c[..., 0] * .299 + c[..., 1] * .587 + c[..., 2] * .114
+    def grade(c, lift, gain, sat):
+        c = np.array(lift) + c * (np.array(gain) - np.array(lift)); l = luma(c)[..., None]; return l + (c - l) * sat
+    def vign(k): d = (uvx - .5) ** 2 + (uvy - .5) ** 2; return np.clip(1 - d * k, 0, 1)[..., None]
+    if mode == "VHS":
+        band = (u * 3) % 1.0; inb = np.clip(1 - np.abs(uvy - band) / .06, 0, 1)
+        wob = (hash2(np.floor(uvy * 240), np.full_like(uvy, f)) - .5) * .0016 + inb * .012 * np.sin(uvy * 900 + f)
+        qx = uvx + wob * A
+        y = sum(luma(sample(qx + i * 1.5 / w, uvy)) * .2 for i in range(-2, 3))
+        ch = sum(sample(qx + i * 3.5 / w + .0025 * A, uvy) for i in range(-3, 4)) / 7
+        chroma = ch - luma(ch)[..., None]
+        c = y[..., None] + chroma * .85
+        c = grade(c, (.04, .03, .05), (1, .97, .93), .82)
+        c *= (.93 + .07 * np.sin(uvy * h * 1.5708))[..., None]
+        c += ((hash2(uvx * w, uvy * h + f) - .5) * .09 * A)[..., None]
+    elif mode == "CRT":
+        dx, dy = uvx * 2 - 1, uvy * 2 - 1; k = 1 + (dx * dx + dy * dy) * .09 * A; qx, qy = dx * k * .5 + .5, dy * k * .5 + .5
+        inside = ((qx >= 0) & (qx <= 1) & (qy >= 0) & (qy <= 1)).astype(np.float32)[..., None]
+        c = sample(qx, qy); px = xx % 3
+        mask = np.where((px < 1)[..., None], [1, .72, .72], np.where((px < 2)[..., None], [.72, 1, .72], [.72, .72, 1]))
+        c = c * (1 + (mask - 1) * .55 * A)
+        c *= (.82 + .18 * np.sin(qy * h * 3.14159))[..., None]
+        c *= inside * vign(1.6)
+        c += np.array([.09, .1, .12]) * np.clip(1 - np.hypot(uvx - .25, uvy - .2) / .55, 0, 1)[..., None] * A
+    elif mode in ("SUPER8", "FILM16"):
+        kk = 1 if mode == "SUPER8" else .45
+        c = grade(a, (.05, .035, .02), (1.04, .98, .86), 1.15 if mode == "SUPER8" else 1.05)
+        rng = np.random.default_rng(int(f)); c += (rng.random((h, w, 1)) - .5) * .11 * kk * A
+        leak = np.clip(1 - (uvx + .15 * np.sin(6.283 * u + uvy * 2)) / .75, 0, 1) * (.5 + .5 * np.sin(6.283 * u * 2))
+        c += np.array([.55, .22, .05]) * leak[..., None] * .35 * kk * A
+        c *= 1 + (vign(2.2) - 1) * .85
+    elif mode == "RETRO_FADE": c = grade(a, (.09, .07, .1), (.95, .93, .88), .72)
+    elif mode == "WARM_CHRISTMAS": c = grade(a, (.03, 0, 0), (1.1, .97, .84), 1.12) * (1 + (vign(1.6) - 1) * .6)
+    elif mode == "TECHNICOLOR": c = grade(a, (.02, 0, .03), (1.05, 1, .95), 1.45)
+    else: c = a
+    out = np.clip(base + (c - base) * A, 0, 1)
+    return Image.fromarray((out * 255).astype(np.uint8), "RGB")
+
+def stamp(img, cfg):
+    if not cfg.get("stamp"): return img
+    d = ImageDraw.Draw(img); ft = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", 30)
+    lines = cfg["stamp"].split("\n")[:2]
+    for i, l in enumerate(lines):
+        y = H - 64 - (len(lines) - 1 - i) * 40 - ft.getmetrics()[0]
+        d.text((66, y + 2), l, font=ft, fill=(0, 0, 0)); d.text((64, y), l, font=ft, fill=(255, 255, 255))
+    return img
+
 def render(plan, frame):
     cfg = plan["config"]
     cv = Canvas()
@@ -330,7 +393,7 @@ def render(plan, frame):
     overlay(cv, cfg)
     text(cv, cfg, plan["names"], plan.get("listPlan"), plan.get("demoActive", -1), u)
     draw_particles(cv, cfg, frame, "FRONT")
-    return cv.image()
+    return apply_filter(stamp(cv.image(), cfg), cfg, frame["t"])
 
 if __name__ == "__main__":
     out = sys.argv[1]; os.makedirs(out, exist_ok=True)

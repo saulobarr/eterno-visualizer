@@ -444,3 +444,6 @@ Pendências de teste no Redmi (nada disso foi visto em aparelho):
 - [ ] 1.2.0 (144, branch `feat/ambient-playlist-engine`): contraste, motor de playlists, destaque da música atual com exportação segmentada, 11 fontes OFL + presets, interface por abas com modo Simples/Avançado e desfazer. Testes: 538.
 - [ ] Redmi: playlist com 15+ músicas (importar, reordenar, remover, cortar, fades), destaque mudando na troca de faixa na prévia e no MP4, timestamps, exportação longa, legibilidade de todas as abas.
 - Fica para a próxima rodada: filtros VHS/CRT/Super 8 (exigem prévia em GPU), templates Deluxe e estilos novos (meta ≥ 8), arrastar e soltar na playlist.
+- [x] 1.2.0 (144) aprovado pelo fundador.
+- [ ] 1.3.0 (145, branch `feat/ambient-studio-v3`): projetos salvos sozinhos ("Eterno NN"), tela cheia no editor, interruptor do destaque, 13 filtros em GPU (prévia = MP4), 5 templates LAB (7,0–7,5). Testes: 543.
+- [ ] Redmi: projetos voltam ao reabrir o app; barra do celular não cobre mais os controles; filtros na prévia e no MP4 iguais; FPS da prévia com filtro ligado.

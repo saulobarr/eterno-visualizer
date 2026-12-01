@@ -193,6 +193,13 @@ internal fun AmbientBetaScreen(onBack:()->Unit) {
     val latestSegments by rememberUpdatedState(segments)
     LaunchedEffect(cfg.playlist) { playback.setPlaylist(cfg.playlist) }
     // Measure songs whose duration is still unknown (imported files, migrated drafts).
+    // Re-measure every song once per file set: saved durations may come from wrong VBR metadata,
+    // and the player offsets / bars must match what the export (which always re-measures) will use.
+    LaunchedEffect(cfg.playlist.map { it.uri }) {
+        val measured=withContext(Dispatchers.IO) { cfg.playlist.associate { it.id to AmbientPlaylistAudio.durationUs(ctx,it.uri) } }
+        val next=cfg.playlist.map { t -> measured[t.id]?.takeIf { it>0 && kotlin.math.abs(it-t.sourceDurationUs)>200_000L }?.let { t.copy(sourceDurationUs=it) } ?: t }
+        if(next!=cfg.playlist) cfg=cfg.copy(playlist=next)
+    }
     LaunchedEffect(cfg.playlist.map { it.uri to it.sourceDurationUs }) {
         val missing=cfg.playlist.filter { it.sourceDurationUs<=0L }
         if(missing.isNotEmpty()) {
@@ -205,12 +212,13 @@ internal fun AmbientBetaScreen(onBack:()->Unit) {
     // Music bars: the playlist is analysed once (cached); preview = playback without gaps.
     val spectrum=remember { AmbientSpectrumHolder() }
     var spectrumProgress by remember { mutableIntStateOf(-1) }
-    LaunchedEffect(cfg.barsEnabled,cfg.playlist) {
-        spectrum.timeline=null
+    LaunchedEffect(cfg.barsEnabled,cfg.playlist,cfg.gapMs) {
+        spectrum.setTimeline(null,emptyList(),0)
         if(!cfg.barsEnabled || cfg.playlist.isEmpty() || cfg.playlist.any { it.durationUs<=0 }) { spectrumProgress=-1; return@LaunchedEffect }
         spectrumProgress=0
-        val t=withContext(Dispatchers.IO) { runCatching { AmbientPlaylistAudio.spectrum(ctx,cfg.playlist,0) { p -> spectrumProgress=p } }.getOrNull() }
-        spectrum.timeline=t; spectrumProgress=if(t==null) -2 else -1
+        // Same timeline (and cache) as the export, gaps included; levelsAt maps the gapless player position.
+        val t=withContext(Dispatchers.IO) { runCatching { AmbientPlaylistAudio.spectrum(ctx,cfg.playlist,cfg.gapMs) { p -> spectrumProgress=p } }.getOrNull() }
+        spectrum.setTimeline(t,cfg.playlist,cfg.gapMs); spectrumProgress=if(t==null) -2 else -1
     }
     LaunchedEffect(cfg.imageUri) {
         val new=withContext(Dispatchers.IO) { runCatching { ambientReadImage(ctx,cfg.imageUri) }.getOrNull() }
@@ -491,9 +499,10 @@ internal fun AmbientBetaScreen(onBack:()->Unit) {
                         AmbientChoices(AmbientBetaExport.SILENT_SECONDS.filter{it>=cfg.loopSeconds},silentSeconds,{if(it<60)"${it}s" else "${it/60} min"}){silentSeconds=it}
                     }
                     val dynamic=withSound && cfg.highlight!=AmbientHighlight.OFF && segments.isNotEmpty()
+                    if(cfg.barsEnabled && !withSound) Text("Sem áudio, as barras de música não aparecem no MP4.",fontSize=12.sp,color=EternoColors.Warning)
                     if(withSound && totalUs>AmbientPlaylistPlan.MAX_TOTAL_US) Text("A playlist passa de 3 horas: o vídeo termina em 3:00:00.",fontSize=12.sp,color=EternoColors.Warning)
                     Text(when {
-                        cfg.barsEnabled -> "Barras de música ligadas: analisa o áudio e desenha cada quadro do vídeo (${if(withSound) AmbientPlaylistPlan.clock(totalUs) else "sem áudio, barras paradas"}). Mais lento que o modo loop; mantenha o aparelho carregando em vídeos longos."
+                        cfg.barsEnabled && withSound -> "Barras de música ligadas: analisa o áudio e desenha cada quadro do vídeo (${AmbientPlaylistPlan.clock(totalUs)}). Mais lento que o modo loop; mantenha o aparelho carregando em vídeos longos."
                         dynamic -> "Destaque da música atual: renderiza 1 s de entrada + 1 loop de ${cfg.loopSeconds}s por música (${segments.size} músicas) e reutiliza o vídeo até o fim de cada faixa."
                         withSound -> "Renderiza um loop de ${cfg.loopSeconds}s e reutiliza o vídeo codificado até o fim da playlist (${AmbientPlaylistPlan.clock(totalUs)})."
                         else -> "Renderiza um loop de ${cfg.loopSeconds}s e repete o vídeo codificado até ${if(silentSeconds<60)"${silentSeconds}s" else "${silentSeconds/60} min"}."
@@ -679,7 +688,14 @@ private fun AmbientProjectLibrary(projects:List<AmbientProject>,onBack:()->Unit,
 
 /** Spectrum shared with the preview renderers (the GL one reads it on its own thread). */
 internal class AmbientSpectrumHolder {
-    @Volatile var timeline:AmbientSpectrumTimeline?=null
+    @Volatile var timeline:AmbientSpectrumTimeline?=null; private set
+    /** Gapless start of each song in the player, and the export gap added after each song. */
+    @Volatile private var starts=LongArray(0)
+    @Volatile private var gapUs=0L
+    fun setTimeline(t:AmbientSpectrumTimeline?,tracks:List<AmbientTrack>,gapMs:Int) {
+        var acc=0L; starts=LongArray(tracks.size) { i -> acc.also { acc+=tracks[i].durationUs } }
+        gapUs=gapMs*1000L; timeline=t
+    }
     private var buffer=FloatArray(48)
     private val zeros=FloatArray(48)
     /** Levels at playback position [us]; flat bars while the analysis runs or without music. */
@@ -687,7 +703,9 @@ internal class AmbientSpectrumHolder {
         val t=timeline ?: return zeros
         if(us<0) return zeros
         if(buffer.size!=t.bands) buffer=FloatArray(t.bands)
-        t.levels(us*AmbientBetaExport.FPS/1_000_000L,buffer)
+        val s=starts; var idx=0
+        while(idx+1<s.size && s[idx+1]<=us) idx++
+        t.levels((us+idx*gapUs)*AmbientBetaExport.FPS/1_000_000L,buffer)
         return buffer
     }
 }

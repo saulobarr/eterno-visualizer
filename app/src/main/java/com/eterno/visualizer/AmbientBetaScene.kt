@@ -665,7 +665,6 @@ internal class AmbientPainter(private val cfg: AmbientConfig, private val photo:
             c.save();c.scale(width/w,height/h);comp.drawFront(c,timeSeconds);drawBars(c,levels);c.restore()
             return
         }
-        if(moving) c.restore()
         c.save();c.scale(width/w,height/h)
         val u=((timeSeconds/cfg.loopSeconds)%1.0+1.0)%1.0
         if(cfg.effect!=AmbientEffect.NONE) for(a in particles) {
@@ -690,7 +689,9 @@ internal class AmbientPainter(private val cfg: AmbientConfig, private val photo:
                 else -> circle(c,xx,yy,radius,pc,alpha)
             }
         }
-        c.restore();solid(Color.WHITE);c.drawBitmap(textBitmap,0f,0f,p)
+        c.restore()
+        if(moving) c.restore() // camera covered background and particles; text and bars stay still
+        solid(Color.WHITE);c.drawBitmap(textBitmap,0f,0f,p)
         drawDynamicList(c,timeSeconds,active,enter)
         c.save();c.scale(width/w,height/h);drawBars(c,levels);c.restore()
     }

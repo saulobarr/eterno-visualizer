@@ -98,7 +98,7 @@ internal object AmbientBetaExport {
             photo=ambientReadImage(context,cfg.imageUri)
             require(cfg.imageUri.isBlank() || photo!=null) { "Imagem indisponível" }
             AmbientPainter(cfg,photo,width,height,sprites).use { painter ->
-                if(cfg.barsEnabled) writeFull(context,output,painter,sections,track,durationUs,bitrate,spectrum) { done,total,label ->
+                if(spectrum!=null) writeFull(context,output,painter,sections,track,durationUs,bitrate,spectrum) { done,total,label ->
                     progress(20+(done*79/maxOf(1L,total)).toInt(),label)
                 }
                 else writeSections(context,output,painter,sections,track,durationUs,cfg.loopSeconds,bitrate) { done,total,label ->

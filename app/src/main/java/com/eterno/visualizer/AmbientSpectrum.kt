@@ -165,3 +165,36 @@ internal object AmbientBarsLayout {
 
     fun dbToUnit(db: Float): Float = ((db + 60f) / 60f).coerceIn(0f, 1f)
 }
+
+/** Where the bars get their motion: the real music, or a seamless automatic pattern. */
+internal enum class AmbientBarsSource(val label: String) { AUDIO("Música (ao vivo)"), AUTO("Automático") }
+
+/**
+ * Automatic bars (no audio): travelling waves plus a soft beat, all with an integer number
+ * of cycles per loop, so the loop closes without a seam and the export reuses it.
+ */
+internal object AmbientBarsAuto {
+    const val BANDS = 48
+
+    /** Levels of the [BANDS] bands at loop phase [u] (0..1). */
+    fun levels(u: Double, loopSeconds: Int, speed: Float, energy: Float, beat: Float, bpm: Int, seed: Int, out: FloatArray) {
+        val loop = loopSeconds.coerceAtLeast(1)
+        val c1 = max(1, kotlin.math.round(speed * loop * .35).toInt())
+        val c2 = max(1, kotlin.math.round(speed * loop * .6).toInt())
+        val c3 = max(1, kotlin.math.round(speed * loop * 1.1).toInt())
+        // Beats per loop rounded to an integer: the tempo may differ slightly from [bpm].
+        val beats = max(1, kotlin.math.round(loop * bpm.coerceIn(40, 200) / 60.0).toInt())
+        val bp = (u * beats) % 1.0
+        val pulse = kotlin.math.exp(-bp * 7.0)
+        val s = (seed % 1000) * .1234
+        for (b in 0 until min(BANDS, out.size)) {
+            val x = b / (BANDS - 1.0)
+            val env = .55 + .45 * (1 - x).pow(1.3)
+            val w = .47 + .22 * sin(2 * PI * (c1 * u + x * 1.3 + s)) +
+                .16 * sin(2 * PI * (c2 * u - x * 2.1 + s * 1.7)) +
+                .1 * sin(2 * PI * (c3 * u + x * 4.7 + s * 2.3 + sin(7.1 * b + s) * .15))
+            val kick = beat * pulse * (1 - x).pow(2.0) * .55
+            out[b] = ((env * w * energy + kick) * 1.05).toFloat().coerceIn(0f, 1f)
+        }
+    }
+}

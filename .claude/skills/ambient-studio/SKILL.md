@@ -86,6 +86,11 @@ Caso de uso real: canal **Skyloom** (playlists natalinas de até 60 min). O víd
 - **Borda suave** (`AmbientElement.fade`): `saveLayer` + gradientes `DST_OUT` no espaço do sprite. Foto comum de artista funciona sem recorte.
 - Template Artist Christmas Album: nota 8,0 na revisão (com a silhueta de exemplo; com foto real deve subir). Pontos fracos: miolo vazio entre lista e foto, sinos cortados no topo de propósito.
 
+## Rodada 4b — barras automáticas e 280 min
+- Barras "Automático" (`AmbientBarsAuto`): função pura da fase do loop com ciclos inteiros (ondas + batida com batidas inteiras por loop) → reaproveitam o loop na exportação. Só o modo "Música (ao vivo)" força `writeFull`.
+- Sem áudio + "Igual à playlist" (`PLAYLIST_LENGTH`): a playlist dá o tempo (destaque, barras ao vivo) sem trilha de áudio no MP4.
+- MP4 > 4 GB: Android 11+ usa o limite do sistema de arquivos (co64); Android ≤ 10 para em 4 GB → `bitrateFor(width, duração)` reduz o bitrate só lá. Cartão FAT32 ainda limita a 4 GB em qualquer versão.
+
 ## Próximos passos conhecidos
 - Moldura física de TV editável por cima do CRT (precisa de passe de sobreposição depois do filtro).
 - Templates Deluxe (meta ≥ 8): arte rasterizada pintada (personagem, tecidos), mais camadas de profundidade, fumaça de chaminé, cortinas com movimento.

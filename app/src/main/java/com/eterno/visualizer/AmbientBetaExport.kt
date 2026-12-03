@@ -29,8 +29,21 @@ internal object AmbientBetaExport {
     /** Output widths offered (16:9). 1440p only when the device's AVC encoder declares the size. */
     val WIDTHS=listOf(1280,1920,2560)
     /** Lengths offered when no audio is attached (the loop is repeated, not re-rendered). */
-    val SILENT_SECONDS=listOf(15,30,600,1800,3600,7200,10800)
+    val SILENT_SECONDS=listOf(15,30,600,1800,3600,7200,10800,14400,16800)
+    /** silentSeconds value meaning "as long as the playlist" (video without its audio). */
+    const val PLAYLIST_LENGTH=0
     fun bitrateFor(width:Int)=when { width>=2560 -> 9_000_000; width>=1920 -> 4_500_000; else -> 2_500_000 }
+    /**
+     * Android 10 and older write MP4 with 32-bit offsets and stop at 4 GB (AOSP MPEG4Writer,
+     * android-10: kMax32BitFileSize). There, long videos get a lower bitrate so the file stays
+     * under ~3.8 GB instead of being cut. Android 11+ follows the file system's limit.
+     */
+    fun bitrateFor(width:Int,durationUs:Long,sdk:Int=android.os.Build.VERSION.SDK_INT):Int {
+        val wanted=bitrateFor(width)
+        if(sdk>=30 || durationUs<=0) return wanted
+        val budget=(3_800_000_000L*8L*1_000_000L/durationUs - 200_000L).coerceAtLeast(800_000L)
+        return minOf(wanted.toLong(),budget).toInt()
+    }
     fun supports(width:Int):Boolean = width<=1920 || EternoEncoderSupport.encodersFor(ExportCodec.AVC)
         .any { EternoEncoderSupport.fit(it,ExportCodec.AVC,width,width*9/16,FPS)!=EncoderFit.NONE }
     fun framePts(frame:Long)=frame*1_000_000L/FPS
@@ -57,25 +70,26 @@ internal object AmbientBetaExport {
         require(supports(width)) { "O encoder deste aparelho não declara suporte a ${width}×${width*9/16}." }
         val height=width*9/16
         // Always re-measure: durations saved in old projects may come from inaccurate metadata.
-        val tracks=if(includeAudio) cfg.playlist.map { t ->
+        // The playlist sets the timing when its audio goes in, or when the silent video follows its length.
+        val timed=includeAudio || (silentSeconds==PLAYLIST_LENGTH && cfg.playlist.isNotEmpty())
+        val tracks=if(timed) cfg.playlist.map { t ->
             AmbientPlaylistAudio.durationUs(context,t.uri).takeIf { it>0 }?.let { t.copy(sourceDurationUs=it) } ?: t
         } else emptyList()
         require(tracks.all { it.durationUs>0 }) { "Não foi possível ler a duração de uma das músicas." }
-        val bitrate=bitrateFor(width)
         var photo:Bitmap?=null
         var track:ExportAudioTrack?=null
         val sprites=AndroidAmbientSprites(context)
         try {
-            if(tracks.isNotEmpty()) {
+            if(includeAudio && tracks.isNotEmpty()) {
                 progress(0,"Preparando áudio")
                 val only=tracks.singleOrNull()
                 track=if(only!=null && only.untouched && cfg.gapMs==0)
                     // Whole file: copy to its real end, never to a (possibly short) declared duration.
-                    ExportAudioTrackBuilder.prepare(context,Uri.parse(only.uri),0L,AmbientPlaylistPlan.MAX_TOTAL_US,192_000,700_000)
+                    ExportAudioTrackBuilder.prepare(context,Uri.parse(only.uri),0L,AmbientPlaylistPlan.MAX_TOTAL_US,192_000,800_000)
                 else AmbientPlaylistAudio.build(context,tracks,cfg.gapMs,192_000) { p -> progress(p*15/100,"Mixando a playlist") }
             }
             val planned=when {
-                tracks.isEmpty() -> silentSeconds.coerceIn(cfg.loopSeconds,10800)*1_000_000L
+                tracks.isEmpty() -> silentSeconds.coerceIn(cfg.loopSeconds,(AmbientPlaylistPlan.MAX_TOTAL_US/1_000_000L).toInt())*1_000_000L
                 tracks.size==1 -> tracks[0].durationUs
                 else -> AmbientPlaylistPlan.totalUs(tracks,cfg.gapMs)
             }
@@ -83,6 +97,7 @@ internal object AmbientBetaExport {
             val audioEnd=track?.samples?.lastOrNull()?.ptsUs?.plus(23_220L) ?: 0L
             val durationUs=maxOf(planned,audioEnd).coerceAtMost(AmbientPlaylistPlan.MAX_TOTAL_US)
             require(durationUs>0) { "Duração inválida." }
+            val bitrate=bitrateFor(width,durationUs)
             val segments=AmbientPlaylistPlan.segments(tracks,cfg.markers,cfg.gapMs)
             val dynamic=cfg.highlight!=AmbientHighlight.OFF && segments.isNotEmpty()
             val sections=AmbientExportPlan.sections(segments,durationUs,cfg.loopSeconds,dynamic)
@@ -91,7 +106,7 @@ internal object AmbientBetaExport {
                 "Armazenamento interno insuficiente para preparar os loops."
             }
             // Music bars change every frame: analyse the audio once, then render every frame.
-            val spectrum=if(cfg.barsEnabled && tracks.isNotEmpty())
+            val spectrum=if(cfg.barsEnabled && cfg.barsSource==AmbientBarsSource.AUDIO && tracks.isNotEmpty())
                 AmbientPlaylistAudio.spectrum(context,tracks,cfg.gapMs) { p -> progress(15+p*5/100,"Analisando a música para as barras") }
                 else null
             progress(20,"Preparando composição")

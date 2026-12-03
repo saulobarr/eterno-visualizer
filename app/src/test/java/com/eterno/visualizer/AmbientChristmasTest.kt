@@ -168,7 +168,7 @@ class AmbientChristmasTest {
     }
 
     @Test fun silentExportsReuseTheLoopForLongDurations() {
-        assertEquals(listOf(15, 30, 600, 1800, 3600, 7200, 10800), AmbientBetaExport.SILENT_SECONDS)
+        assertEquals(listOf(15, 30, 600, 1800, 3600, 7200, 10800, 14400, 16800), AmbientBetaExport.SILENT_SECONDS)
         assertEquals(108_000L, AmbientBetaExport.framesFor(3_600_000_000L))
         assertTrue(AmbientBetaExport.bitrateFor(2560) > AmbientBetaExport.bitrateFor(1920))
         assertTrue(AmbientBetaExport.bitrateFor(1920) > AmbientBetaExport.bitrateFor(1280))

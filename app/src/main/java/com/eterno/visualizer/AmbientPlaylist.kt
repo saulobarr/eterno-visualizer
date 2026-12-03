@@ -52,7 +52,8 @@ internal enum class AmbientHighlight(val label: String) {
  */
 internal object AmbientPlaylistPlan {
     const val MAX_TRACKS = 200
-    const val MAX_TOTAL_US = 3_600_000_000L * 3
+    /** Longest video (with or without audio): 280 minutes. */
+    const val MAX_TOTAL_US = 280L * 60 * 1_000_000
 
     fun segments(tracks: List<AmbientTrack>, markers: List<AmbientMarker>, gapMs: Int = 0): List<AmbientSegment> {
         if (tracks.isEmpty()) return emptyList()

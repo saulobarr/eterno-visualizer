@@ -118,6 +118,29 @@ class AmbientArtistTemplateTest {
     }
 }
 
+class AmbientAutoBarsTest {
+    @Test fun autoBarsMoveCloseTheLoopAndStayInRange() {
+        val a = FloatArray(48); val b = FloatArray(48); val c = FloatArray(48)
+        for (loop in intArrayOf(5, 15, 16, 30)) for (speed in floatArrayOf(.2f, 1f, 3f)) for (bpm in intArrayOf(40, 96, 200)) {
+            AmbientBarsAuto.levels(0.0, loop, speed, .7f, .5f, bpm, 7, a)
+            AmbientBarsAuto.levels(1.0, loop, speed, .7f, .5f, bpm, 7, b)
+            for (i in 0 until 48) assertEquals("loop $loop speed $speed bpm $bpm band $i", a[i], b[i], 1e-4f)
+            AmbientBarsAuto.levels(.37, loop, speed, .7f, .5f, bpm, 7, c)
+            assertTrue(c.all { it in 0f..1f })
+            assertTrue("moves", (0 until 48).any { abs(c[it] - a[it]) > .02f })
+        }
+        AmbientBarsAuto.levels(.2, 15, 1f, .7f, .5f, 96, 8, b); AmbientBarsAuto.levels(.2, 15, 1f, .7f, .5f, 96, 7, a)
+        assertTrue("seed varies the pattern", (0 until 48).any { abs(a[it] - b[it]) > .02f })
+    }
+
+    @Test fun autoBarsRoundTripAndDefaultToLive() {
+        val cfg = AmbientConfig.preset(AmbientArt.ARTIST).copy(barsSource = AmbientBarsSource.AUTO, barsAutoSpeed = 1.7f,
+            barsAutoEnergy = .4f, barsAutoBeat = .9f, barsAutoBpm = 120, barsAutoSeed = 42)
+        assertEquals(cfg, AmbientConfig.fromJson(cfg.json()))
+        assertEquals(AmbientBarsSource.AUDIO, AmbientConfig.preset(AmbientArt.ARTIST).barsSource)
+    }
+}
+
 class AmbientCameraTest {
     @Test fun cameraIsPeriodicAndNeverShowsTheEdges() {
         val a = FloatArray(4); val b = FloatArray(4)
@@ -146,9 +169,19 @@ class AmbientClockTest {
         assertNull(AmbientPlaylistPlan.parseClock("abc"))
     }
 
-    @Test fun exportLimitIsThreeHours() {
-        assertEquals(3L * 3600 * 1_000_000, AmbientPlaylistPlan.MAX_TOTAL_US)
-        assertTrue(AmbientBetaExport.SILENT_SECONDS.max() == 10_800)
+    @Test fun exportLimitIs280Minutes() {
+        assertEquals(280L * 60 * 1_000_000, AmbientPlaylistPlan.MAX_TOTAL_US)
+        assertEquals(16_800, AmbientBetaExport.SILENT_SECONDS.max())
+        assertTrue(AmbientBetaExport.SILENT_SECONDS.contains(14_400))
+    }
+
+    @Test fun oldAndroidKeepsLongVideosUnder4GB() {
+        val d = AmbientPlaylistPlan.MAX_TOTAL_US
+        val br = AmbientBetaExport.bitrateFor(1920, d, sdk = 29)
+        val bytes = (br + 192_000L) * (d / 1_000_000L) / 8
+        assertTrue("$bytes", bytes < 3_900_000_000L)
+        assertEquals(AmbientBetaExport.bitrateFor(1920), AmbientBetaExport.bitrateFor(1920, d, sdk = 30))
+        assertEquals(AmbientBetaExport.bitrateFor(1920), AmbientBetaExport.bitrateFor(1920, 600_000_000L, sdk = 29))
     }
 
     @Test fun songNamesLiveInTheTextTabOnly() {

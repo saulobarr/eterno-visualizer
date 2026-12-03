@@ -123,6 +123,13 @@ internal data class AmbientConfig(
     val barsGlow: Float = .3f,
     val barsReflection: Boolean = false,
     val barsSensitivity: Float = 1f,
+    /** Music (live, from the audio) or automatic (seamless pattern, no audio needed). */
+    val barsSource: AmbientBarsSource = AmbientBarsSource.AUDIO,
+    val barsAutoSpeed: Float = 1f,
+    val barsAutoEnergy: Float = .7f,
+    val barsAutoBeat: Float = .5f,
+    val barsAutoBpm: Int = 96,
+    val barsAutoSeed: Int = 7,
     // ---- Artist block (name + kicker) and title colours, for artist playlists.
     val artistName: String = "",
     val artistKicker: String = "",
@@ -175,6 +182,8 @@ internal data class AmbientConfig(
         put("barsX0",barsX0.toDouble()); put("barsX1",barsX1.toDouble()); put("barsY",barsY.toDouble()); put("barsHeight",barsHeight.toDouble())
         put("barsColor",barsColor); put("barsOpacity",barsOpacity.toDouble()); put("barsGlow",barsGlow.toDouble())
         put("barsReflection",barsReflection); put("barsSensitivity",barsSensitivity.toDouble())
+        put("barsSource",barsSource.name); put("barsAutoSpeed",barsAutoSpeed.toDouble()); put("barsAutoEnergy",barsAutoEnergy.toDouble())
+        put("barsAutoBeat",barsAutoBeat.toDouble()); put("barsAutoBpm",barsAutoBpm); put("barsAutoSeed",barsAutoSeed)
         put("artistName",artistName); put("artistKicker",artistKicker); put("artistFont",artistFont.name)
         put("artistColor",artistColor); put("artistOutline",artistOutline); put("artistX",artistX.toDouble())
         put("artistY",artistY.toDouble()); put("artistScale",artistScale.toDouble())
@@ -269,6 +278,10 @@ internal data class AmbientConfig(
                 barsColor=j.optString("barsColor",d.barsColor).take(16),barsOpacity=f("barsOpacity",d.barsOpacity,0f,1f),
                 barsGlow=f("barsGlow",d.barsGlow,0f,1f),barsReflection=j.optBoolean("barsReflection",d.barsReflection),
                 barsSensitivity=f("barsSensitivity",d.barsSensitivity,.3f,3f),
+                barsSource=AmbientBarsSource.values().firstOrNull { it.name==j.optString("barsSource") } ?: d.barsSource,
+                barsAutoSpeed=f("barsAutoSpeed",d.barsAutoSpeed,.2f,3f),barsAutoEnergy=f("barsAutoEnergy",d.barsAutoEnergy,.1f,1f),
+                barsAutoBeat=f("barsAutoBeat",d.barsAutoBeat,0f,1f),barsAutoBpm=j.optInt("barsAutoBpm",d.barsAutoBpm).coerceIn(40,200),
+                barsAutoSeed=j.optInt("barsAutoSeed",d.barsAutoSeed).coerceIn(0,999),
                 artistName=j.optString("artistName",d.artistName).take(60),artistKicker=j.optString("artistKicker",d.artistKicker).take(60),
                 artistFont=AmbientTypeface.values().firstOrNull { it.name==j.optString("artistFont") } ?: d.artistFont,
                 artistColor=j.optString("artistColor",d.artistColor).take(16),artistOutline=j.optString("artistOutline",d.artistOutline).take(16),
@@ -662,7 +675,7 @@ internal class AmbientPainter(private val cfg: AmbientConfig, private val photo:
             solid(Color.WHITE);c.drawBitmap(comp.overlay,0f,0f,p)
             c.drawBitmap(textBitmap,0f,0f,p)
             drawDynamicList(c,timeSeconds,active,enter)
-            c.save();c.scale(width/w,height/h);comp.drawFront(c,timeSeconds);drawBars(c,levels);c.restore()
+            c.save();c.scale(width/w,height/h);comp.drawFront(c,timeSeconds);drawBars(c,timeSeconds,levels);c.restore()
             return
         }
         c.save();c.scale(width/w,height/h)
@@ -693,7 +706,7 @@ internal class AmbientPainter(private val cfg: AmbientConfig, private val photo:
         if(moving) c.restore() // camera covered background and particles; text and bars stay still
         solid(Color.WHITE);c.drawBitmap(textBitmap,0f,0f,p)
         drawDynamicList(c,timeSeconds,active,enter)
-        c.save();c.scale(width/w,height/h);drawBars(c,levels);c.restore()
+        c.save();c.scale(width/w,height/h);drawBars(c,timeSeconds,levels);c.restore()
     }
 
     private val cam=FloatArray(4)
@@ -703,8 +716,14 @@ internal class AmbientPainter(private val cfg: AmbientConfig, private val photo:
     private val barPath=Path()
 
     /** Music bars from the spectrum levels of this frame (design space). Pure function of [levels]. */
-    private fun drawBars(c:Canvas,levels:FloatArray?) {
-        if(!cfg.barsEnabled || levels==null) return
+    private val autoLevels=FloatArray(AmbientBarsAuto.BANDS)
+
+    private fun drawBars(c:Canvas,timeSeconds:Double,audioLevels:FloatArray?) {
+        if(!cfg.barsEnabled) return
+        val levels=if(cfg.barsSource==AmbientBarsSource.AUTO) {
+            AmbientBarsAuto.levels(AmbientMotion.phase(timeSeconds,cfg.loopSeconds),cfg.loopSeconds,cfg.barsAutoSpeed,cfg.barsAutoEnergy,
+                cfg.barsAutoBeat,cfg.barsAutoBpm,cfg.barsAutoSeed,autoLevels); autoLevels
+        } else audioLevels ?: return
         val n=cfg.barsCount.coerceIn(8,160)
         val mirror=cfg.barsStyle==AmbientBarsStyle.MIRROR
         if(mirror) { // symmetric: low frequencies in the centre

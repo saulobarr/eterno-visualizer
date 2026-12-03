@@ -30,7 +30,10 @@ class AmbientFramePlanExportTest {
     }
 
     private fun bars(cfg: AmbientConfig, t: Double): JSONArray {
-        val levels = FloatArray(demoSpectrum.bands); demoSpectrum.levels((t * 30).toLong(), levels)
+        val levels = FloatArray(demoSpectrum.bands)
+        if (cfg.barsSource == AmbientBarsSource.AUTO) AmbientBarsAuto.levels(AmbientMotion.phase(t, cfg.loopSeconds), cfg.loopSeconds,
+            cfg.barsAutoSpeed, cfg.barsAutoEnergy, cfg.barsAutoBeat, cfg.barsAutoBpm, cfg.barsAutoSeed, levels)
+        else demoSpectrum.levels((t * 30).toLong(), levels)
         val n = cfg.barsCount; val out = FloatArray(n)
         if (cfg.barsStyle == AmbientBarsStyle.MIRROR) {
             val half = (n + 1) / 2; val tmp = FloatArray(half)
@@ -41,8 +44,9 @@ class AmbientFramePlanExportTest {
 
     @Test fun exportFramePlans() {
         val dir = File("build/ambient-preview").apply { mkdirs() }
-        for (art in AmbientArt.values().filter { AmbientConfig.preset(it).layered }) {
-            val cfg = AmbientConfig.preset(art)
+        val variants = AmbientArt.values().filter { AmbientConfig.preset(it).layered }.map { it.name.lowercase() to AmbientConfig.preset(it) } +
+            ("artist_auto" to AmbientConfig.preset(AmbientArt.ARTIST).copy(barsSource = AmbientBarsSource.AUTO, barsStyle = AmbientBarsStyle.MIRROR))
+        for ((fileName, cfg) in variants) {
             val frames = JSONArray()
             for (t in doubleArrayOf(0.0, 3.7, 7.5, 11.2)) {
                 val u = AmbientMotion.phase(t, cfg.loopSeconds)
@@ -67,7 +71,7 @@ class AmbientFramePlanExportTest {
             val names = cfg.trackTitles
             val plan = if (cfg.listTop >= 0f) AmbientText.layout(names.size, cfg.listTop * 900f, cfg.listBottom * 900f,
                 (cfg.textRight - (if (cfg.listLeft >= 0f) cfg.listLeft else cfg.textLeft)) * 1600f, cfg.trackScale) else null
-            File(dir, art.name.lowercase() + ".json").writeText(JSONObject().apply {
+            File(dir, "$fileName.json").writeText(JSONObject().apply {
                 put("config", JSONObject(cfg.json())); put("frames", frames); put("names", JSONArray(names))
                 put("demoActive", 2) // review frames show the third song as "now playing"
                 if (plan != null) put("listPlan", JSONObject().apply {

@@ -212,9 +212,9 @@ internal fun AmbientBetaScreen(onBack:()->Unit) {
     // Music bars: the playlist is analysed once (cached); preview = playback without gaps.
     val spectrum=remember { AmbientSpectrumHolder() }
     var spectrumProgress by remember { mutableIntStateOf(-1) }
-    LaunchedEffect(cfg.barsEnabled,cfg.playlist,cfg.gapMs) {
+    LaunchedEffect(cfg.barsEnabled,cfg.barsSource,cfg.playlist,cfg.gapMs) {
         spectrum.setTimeline(null,emptyList(),0)
-        if(!cfg.barsEnabled || cfg.playlist.isEmpty() || cfg.playlist.any { it.durationUs<=0 }) { spectrumProgress=-1; return@LaunchedEffect }
+        if(!cfg.barsEnabled || cfg.barsSource!=AmbientBarsSource.AUDIO || cfg.playlist.isEmpty() || cfg.playlist.any { it.durationUs<=0 }) { spectrumProgress=-1; return@LaunchedEffect }
         spectrumProgress=0
         // Same timeline (and cache) as the export, gaps included; levelsAt maps the gapless player position.
         val t=withContext(Dispatchers.IO) { runCatching { AmbientPlaylistAudio.spectrum(ctx,cfg.playlist,cfg.gapMs) { p -> spectrumProgress=p } }.getOrNull() }
@@ -323,7 +323,7 @@ internal fun AmbientBetaScreen(onBack:()->Unit) {
         }
         val previewLevels:()->FloatArray? = {
             // Same timeline + frame index as the export (frame = position × 30 fps).
-            if(!latestCfg.barsEnabled) null
+            if(!latestCfg.barsEnabled || latestCfg.barsSource!=AmbientBarsSource.AUDIO) null
             else spectrum.levelsAt(if(latestCfg.playlist.isEmpty()) -1L else playback.estimatedPositionUs())
         }
         val previewModifier=Modifier.fillMaxWidth().aspectRatio(16f/9f).clip(RoundedCornerShape(10.dp))
@@ -445,11 +445,22 @@ internal fun AmbientBetaScreen(onBack:()->Unit) {
                     AmbientSection("Barras de música",initiallyOpen=cfg.barsEnabled) {
                         AmbientToggle("Mostrar barras que reagem à música",cfg.barsEnabled){update(cfg.copy(barsEnabled=it))}
                         if(cfg.barsEnabled) {
+                            Text("Movimento",fontSize=12.sp,color=EternoColors.Muted)
+                            AmbientChoices(AmbientBarsSource.values().toList(),cfg.barsSource,{it.label}){update(cfg.copy(barsSource=it))}
+                            if(cfg.barsSource==AmbientBarsSource.AUTO) {
+                                Text("Automático: as barras dançam sozinhas, sem depender do áudio, e o loop fecha sem emenda. A exportação continua rápida.",fontSize=11.sp,color=EternoColors.Muted)
+                                AmbientSlider("Velocidade",cfg.barsAutoSpeed,.2f..3f){update(cfg.copy(barsAutoSpeed=it))}
+                                AmbientSlider("Energia",cfg.barsAutoEnergy,.1f..1f){update(cfg.copy(barsAutoEnergy=it))}
+                                AmbientSlider("Batida",cfg.barsAutoBeat,0f..1f){update(cfg.copy(barsAutoBeat=it))}
+                                AmbientSlider("Ritmo (BPM)",cfg.barsAutoBpm.toFloat(),40f..200f){update(cfg.copy(barsAutoBpm=it.roundToInt()))}
+                                OutlinedButton(onClick={update(cfg.copy(barsAutoSeed=(cfg.barsAutoSeed*7+13)%1000))},modifier=Modifier.fillMaxWidth()){Text("Variar padrão")}
+                            }
+                            Text("Estilo",fontSize=12.sp,color=EternoColors.Muted)
                             AmbientChoices(AmbientBarsStyle.values().toList(),cfg.barsStyle,{it.label}){update(cfg.copy(barsStyle=it))}
                             AmbientField("Cor das barras · HEX",cfg.barsColor){update(cfg.copy(barsColor=it.take(16)))}
                             AmbientSlider("Quantidade de barras",cfg.barsCount.toFloat(),16f..160f){update(cfg.copy(barsCount=it.roundToInt()))}
                             AmbientSlider("Altura máxima",cfg.barsHeight,.03f.. .4f){update(cfg.copy(barsHeight=it))}
-                            AmbientSlider("Sensibilidade",cfg.barsSensitivity,.3f..3f){update(cfg.copy(barsSensitivity=it))}
+                            if(cfg.barsSource==AmbientBarsSource.AUDIO) AmbientSlider("Sensibilidade",cfg.barsSensitivity,.3f..3f){update(cfg.copy(barsSensitivity=it))}
                             AmbientSlider("Opacidade",cfg.barsOpacity,.1f..1f){update(cfg.copy(barsOpacity=it))}
                             AmbientSlider("Brilho",cfg.barsGlow,0f..1f){update(cfg.copy(barsGlow=it))}
                             AmbientToggle("Reflexo abaixo",cfg.barsReflection){update(cfg.copy(barsReflection=it))}
@@ -458,7 +469,7 @@ internal fun AmbientBetaScreen(onBack:()->Unit) {
                                 AmbientSlider("Início (esquerda)",cfg.barsX0,0f.. .8f){update(cfg.copy(barsX0=it.coerceAtMost(cfg.barsX1-.1f)))}
                                 AmbientSlider("Fim (direita)",cfg.barsX1,.2f..1f){update(cfg.copy(barsX1=it.coerceAtLeast(cfg.barsX0+.1f)))}
                             }
-                            Text("As barras seguem a música na prévia e no MP4. Com barras, a exportação desenha todos os quadros: é mais lenta (pode levar perto do tempo da música).",
+                            if(cfg.barsSource==AmbientBarsSource.AUDIO) Text("As barras seguem a música na prévia e no MP4. Com barras ao vivo, a exportação desenha todos os quadros: é mais lenta (pode levar perto do tempo da música).",
                                 fontSize=11.sp,color=EternoColors.Muted)
                         }
                     }
@@ -492,19 +503,30 @@ internal fun AmbientBetaScreen(onBack:()->Unit) {
                     Text("MP4 · H.264 · 30 FPS · 16:9",fontWeight=FontWeight.SemiBold,color=EternoColors.Text)
                     AmbientChoices(widths,width,{when(it){2560->"1440p";1920->"1080p";else->"720p"}}){width=it}
                     if(AmbientBetaExport.WIDTHS.size>widths.size) Text("1440p não aparece porque o encoder deste aparelho não declara esse tamanho.",fontSize=11.sp,color=EternoColors.Muted)
-                    AmbientToggle("Incluir a playlist",withAudio){withAudio=it}
+                    Text("Áudio no vídeo",fontWeight=FontWeight.SemiBold,color=EternoColors.Text)
+                    AmbientChoices(listOf(true,false),withAudio,{ if(it) "Com áudio" else "Sem áudio (só imagem)" }){withAudio=it}
                     val withSound=withAudio && cfg.playlist.isNotEmpty()
+                    if(withAudio && cfg.playlist.isEmpty()) Text("Nenhuma música na playlist: o vídeo sai sem áudio.",fontSize=12.sp,color=EternoColors.Muted)
+                    val followPlaylist=!withSound && cfg.playlist.isNotEmpty() && silentSeconds==AmbientBetaExport.PLAYLIST_LENGTH
                     if(!withSound) {
-                        Text("Duração sem áudio",fontWeight=FontWeight.SemiBold,color=EternoColors.Text)
-                        AmbientChoices(AmbientBetaExport.SILENT_SECONDS.filter{it>=cfg.loopSeconds},silentSeconds,{if(it<60)"${it}s" else "${it/60} min"}){silentSeconds=it}
+                        Text("Duração do vídeo",fontWeight=FontWeight.SemiBold,color=EternoColors.Text)
+                        val options=(if(cfg.playlist.isNotEmpty()) listOf(AmbientBetaExport.PLAYLIST_LENGTH) else emptyList()) +
+                            AmbientBetaExport.SILENT_SECONDS.filter{it>=cfg.loopSeconds}
+                        AmbientChoices(options,silentSeconds,{ when {
+                            it==AmbientBetaExport.PLAYLIST_LENGTH -> "Igual à playlist (${AmbientPlaylistPlan.clock(AmbientPlaylistPlan.totalUs(cfg.playlist,cfg.gapMs))})"
+                            it<60 -> "${it}s"
+                            else -> "${it/60} min" } }){silentSeconds=it}
                     }
-                    val dynamic=withSound && cfg.highlight!=AmbientHighlight.OFF && segments.isNotEmpty()
-                    if(cfg.barsEnabled && !withSound) Text("Sem áudio, as barras de música não aparecem no MP4.",fontSize=12.sp,color=EternoColors.Warning)
-                    if(withSound && totalUs>AmbientPlaylistPlan.MAX_TOTAL_US) Text("A playlist passa de 3 horas: o vídeo termina em 3:00:00.",fontSize=12.sp,color=EternoColors.Warning)
+                    val liveBars=cfg.barsEnabled && cfg.barsSource==AmbientBarsSource.AUDIO
+                    val timed=withSound || followPlaylist
+                    val dynamic=timed && cfg.highlight!=AmbientHighlight.OFF && segments.isNotEmpty()
+                    if(liveBars && !timed) Text("Sem a playlist, as barras ao vivo não aparecem no MP4. Use o movimento Automático nas barras ou a duração \"Igual à playlist\".",fontSize=12.sp,color=EternoColors.Warning)
+                    if(timed && AmbientPlaylistPlan.totalUs(cfg.playlist,cfg.gapMs)>AmbientPlaylistPlan.MAX_TOTAL_US) Text("A playlist passa de 280 minutos: o vídeo termina em 4:40:00.",fontSize=12.sp,color=EternoColors.Warning)
+                    if(android.os.Build.VERSION.SDK_INT<30) Text("Android 10 ou anterior: vídeos muito longos saem com qualidade um pouco menor para o arquivo não passar de 4 GB.",fontSize=11.sp,color=EternoColors.Muted)
                     Text(when {
-                        cfg.barsEnabled && withSound -> "Barras de música ligadas: analisa o áudio e desenha cada quadro do vídeo (${AmbientPlaylistPlan.clock(totalUs)}). Mais lento que o modo loop; mantenha o aparelho carregando em vídeos longos."
+                        liveBars && timed -> "Barras ao vivo: analisa a música e desenha cada quadro do vídeo (${AmbientPlaylistPlan.clock(totalUs)}). Mais lento que o modo loop; mantenha o aparelho carregando em vídeos longos."
                         dynamic -> "Destaque da música atual: renderiza 1 s de entrada + 1 loop de ${cfg.loopSeconds}s por música (${segments.size} músicas) e reutiliza o vídeo até o fim de cada faixa."
-                        withSound -> "Renderiza um loop de ${cfg.loopSeconds}s e reutiliza o vídeo codificado até o fim da playlist (${AmbientPlaylistPlan.clock(totalUs)})."
+                        timed -> "Renderiza um loop de ${cfg.loopSeconds}s e reutiliza o vídeo codificado até o fim da playlist (${AmbientPlaylistPlan.clock(totalUs)})."
                         else -> "Renderiza um loop de ${cfg.loopSeconds}s e repete o vídeo codificado até ${if(silentSeconds<60)"${silentSeconds}s" else "${silentSeconds/60} min"}."
                     },color=EternoColors.Text,fontSize=13.sp)
                     Text("Cortes, volumes e fades da aba Música entram no MP4. O arquivo final ainda exige espaço de armazenamento.",fontSize=12.sp,color=EternoColors.Muted)

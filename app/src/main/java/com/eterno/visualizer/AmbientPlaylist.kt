@@ -52,7 +52,8 @@ internal enum class AmbientHighlight(val label: String) {
  */
 internal object AmbientPlaylistPlan {
     const val MAX_TRACKS = 200
-    const val MAX_TOTAL_US = 3_600_000_000L * 3
+    /** Longest video (with or without audio): 280 minutes. */
+    const val MAX_TOTAL_US = 280L * 60 * 1_000_000
 
     fun segments(tracks: List<AmbientTrack>, markers: List<AmbientMarker>, gapMs: Int = 0): List<AmbientSegment> {
         if (tracks.isEmpty()) return emptyList()
@@ -99,6 +100,14 @@ internal object AmbientPlaylistPlan {
         val total = max(0L, us / 1_000_000L)
         val h = total / 3600; val m = (total % 3600) / 60; val s = total % 60
         return if (h > 0 || forceHours) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
+    }
+
+    /** "m:ss", "mm:ss" or "h:mm:ss" to milliseconds; null when incomplete or invalid. */
+    fun parseClock(text: String): Long? {
+        val m = Regex("^\\s*(?:(\\d{1,2}):)?(\\d{1,3}):(\\d{2})\\s*$").find(text) ?: return null
+        val sec = m.groupValues[3].toLong(); if (sec >= 60) return null
+        val h = m.groupValues[1].toLongOrNull() ?: 0L
+        return ((h * 60 + m.groupValues[2].toLong()) * 60 + sec) * 1000
     }
 
     /** Parses "mm:ss Title" / "h:mm:ss - Title" lines into markers (used for pre-mixed files). */

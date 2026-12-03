@@ -87,6 +87,7 @@ internal object AmbientChristmas {
         AmbientArt.SUPER8 -> super8()
         AmbientArt.VINTAGE_50S -> vintage50s()
         AmbientArt.GOLDEN -> golden()
+        AmbientArt.ARTIST -> artist()
         else -> AmbientConfig.preset(art)
     }
 
@@ -125,6 +126,56 @@ internal object AmbientChristmas {
             lights = s.lights.filter { it.id != "key-light" },
             particleLayers = listOf(AmbientParticleLayer("snow", AmbientParticleKind.SNOW, AmbientDepth.MID, 45, .8f, 2f, 4f,
                 turbulence = .6f, opacity = .9f, color = 0xFFFFFFFF.toInt(), seed = 91)))
+    }
+
+    /** Element id of the artist photo (the Texto tab replaces its image). */
+    const val ARTIST_PHOTO = "artist-photo"
+
+    /**
+     * Artist Christmas album: deep red velvet, big title top-left, tracklist under it,
+     * the artist's photo on the right fading into the red, the name bottom-right,
+     * holly and bells in the top corner, music bars along the bottom edge.
+     */
+    private fun artist(): AmbientConfig {
+        val photo = AmbientElement(ARTIST_PHOTO, "Foto do artista", "builtin:artist_placeholder", .765f, 1.0f, .96f,
+            pivotX = .5f, pivotY = 1f, fade = .6f)
+        val holly = sprite("holly", "Azevinho", .972f, .05f, .22f, py = .5f, anim = AmbientAnim.SWAY, amount = .25f, speed = .6f, shadow = .3f)
+            .copy(rotation = -14f)
+        val bellA = sprite("bell", "Sino", .885f, .0f, .2f, py = .05f, anim = AmbientAnim.PENDULUM,
+            amount = .45f, speed = .85f, glint = .8f, shadow = .35f, asset = "bell")
+        val bellB = bellA.copy(id = "bell-2", name = "Sino 2", x = .94f, y = .02f, scale = .165f, animPhase = 1.1f, animSpeed = .9f)
+        val bow = sprite("bow", "Laço", .912f, .035f, .12f, py = .37f, anim = AmbientAnim.SWAY, amount = .35f, speed = .85f, phase = -.6f, shadow = .25f)
+        return AmbientConfig(
+            art = AmbientArt.ARTIST, effect = AmbientEffect.SNOW, layout = AmbientLayout.EDITORIAL, font = AmbientFont.SERIF,
+            title = "Christmas Favorites", subtitle = "TIMELESS SONGS FOR THE HOLIDAYS", tracks = christmasTracks, brand = "",
+            bg = "#A3211B", bgBottom = "#3A0806", accent = "#F1C98E", ink = "#FFF5E8", particleColor = "#FFF7EC",
+            grain = .08f, dim = 0f, loopSeconds = 16, textLeft = .05f, textRight = .54f, textY = -.035f, autoNumber = true,
+            listLeft = .05f, listTop = .39f, listBottom = .83f, trackScale = 1f, frame = false,
+            titleFont = AmbientTypeface.DM_SERIF, subtitleFont = AmbientTypeface.OSWALD, listFont = AmbientTypeface.BASKERVILLE,
+            titleScale = 1.05f, titleTracking = -.01f, subtitleTracking = .28f, titleShadow = .55f, titleOutline = .5f,
+            titleColor = "#FFFFFF", titleOutlineColor = "#5C0B08", divider = AmbientDivider.NONE,
+            numberStyle = AmbientNumberStyle.values().first(), listSpacing = 1.05f,
+            highlight = AmbientHighlight.MINIMAL, activeColor = "#FFE2A8", inactiveOpacity = .78f,
+            artistName = "Artist Name", artistKicker = "THE CHRISTMAS ALBUM", artistFont = AmbientTypeface.DM_SERIF,
+            artistColor = "#FFFFFF", artistOutline = "#5C0B08", artistX = .955f, artistY = .865f, artistScale = 1f,
+            barsEnabled = true, barsStyle = AmbientBarsStyle.ROUND, barsCount = 84, barsX0 = .035f, barsX1 = .965f,
+            barsY = .975f, barsHeight = .1f, barsColor = "#FFE9D2", barsOpacity = .62f, barsGlow = .25f, barsSensitivity = 1.2f,
+            cameraMotion = AmbientCameraMotion.PUSH, cameraAmount = .35f,
+            elements = listOf(photo, holly, bow, bellA, bellB),
+            lights = listOf(
+                // Warm studio key behind the artist so the photo sits in light, not on a flat red.
+                AmbientLights("key-light", "Luz do artista", floatArrayOf(.76f, .42f), radius = 160f, mode = AmbientLightMode.BREATHE,
+                    palette = AmbientLightPalette.CANDLE, intensity = .3f, speed = .25f, seed = 4),
+                AmbientLights("title-light", "Luz do título", floatArrayOf(.2f, .18f), radius = 120f, mode = AmbientLightMode.BREATHE,
+                    palette = AmbientLightPalette.WARM, intensity = .14f, speed = .2f, seed = 6)),
+            particleLayers = listOf(
+                AmbientParticleLayer("snow-far", AmbientParticleKind.SNOW_FAR, AmbientDepth.BACK, 90, .7f, 1f, 2f, turbulence = .4f, opacity = .4f, seed = 31),
+                AmbientParticleLayer("sparkles", AmbientParticleKind.SPARKLES, AmbientDepth.MID, 8, .7f, 2f, 3f, opacity = .6f,
+                    color = 0xFFFFE6B5.toInt(), seed = 32, area = floatArrayOf(.55f, .05f, 1f, .55f)),
+                AmbientParticleLayer("snow", AmbientParticleKind.SNOW, AmbientDepth.MID, 34, .9f, 2f, 3.6f, turbulence = .6f, opacity = .6f, seed = 33),
+                AmbientParticleLayer("bokeh", AmbientParticleKind.BOKEH, AmbientDepth.FRONT, 5, .5f, 18f, 30f, opacity = .1f,
+                    blur = 1f, color = 0xFFFFD9B0.toInt(), seed = 34, area = floatArrayOf(.55f, 0f, 1f, 1f)))
+        )
     }
 
     /** Emerald and restrained gold: luxe serif, bells, baubles, warm grade, slow gold dust. */

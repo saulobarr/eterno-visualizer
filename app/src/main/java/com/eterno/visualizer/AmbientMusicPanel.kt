@@ -187,7 +187,7 @@ internal fun AmbientMusicPanel(cfg: AmbientConfig, onChange: (AmbientConfig) -> 
             OutlinedButton(enabled = i > 0, onClick = { set(AmbientPlaylistEdit.move(cfg.playlist, t.id, -1)) }) { Text("Subir") }
             OutlinedButton(enabled = i < cfg.playlist.lastIndex, onClick = { set(AmbientPlaylistEdit.move(cfg.playlist, t.id, +1)) }) { Text("Descer") }
         }
-        AmbientField("Nome na lista", t.title) { set(AmbientPlaylistEdit.update(cfg.playlist, t.copy(title = it.take(120)))) }
+        Text("Os nomes das músicas ficam na aba Texto.", fontSize = 11.sp, color = EternoColors.Muted)
         if (t.sourceDurationUs > 0) {
             val sec = t.sourceDurationUs / 1e6f
             Text("Corte: ${AmbientPlaylistPlan.clock(t.startUs)} – ${AmbientPlaylistPlan.clock(t.effectiveEndUs)} (${AmbientPlaylistPlan.clock(t.durationUs)})",
@@ -207,17 +207,56 @@ internal fun AmbientMusicPanel(cfg: AmbientConfig, onChange: (AmbientConfig) -> 
         }
     }
 
-    if (cfg.playlist.size == 1) AmbientSection("Capítulos do arquivo mixado") {
-        Text("Uma linha por música: \"0:00 Título\". Elas viram a lista do vídeo, o destaque e os timestamps.", fontSize = 12.sp, color = EternoColors.Muted)
-        var text by remember { mutableStateOf(cfg.markers.joinToString("\n") { AmbientPlaylistPlan.clock(it.startMs * 1000) + " " + it.title }) }
-        AmbientField("Capítulos", text, false) { text = it; onChange(cfg.copy(markers = AmbientPlaylistPlan.parseMarkers(it))) }
-    }
+}
 
-    AmbientSection("Lista do vídeo e timestamps do YouTube") {
-        AmbientToggle("A lista do vídeo segue a playlist", cfg.autoTracklist) { onChange(cfg.copy(autoTracklist = it)) }
+/**
+ * Texto → "Nomes das músicas": one field per song, or chapter rows (time + name) for a single
+ * pre-mixed file, and the YouTube timestamps. Rows keep partial input (e.g. "1:") while the
+ * user types; only valid rows become markers, so nothing disappears mid-edit.
+ */
+@Composable
+internal fun AmbientSongNamesSection(cfg: AmbientConfig, onChange: (AmbientConfig) -> Unit) {
+    val ctx = LocalContext.current
+    AmbientSection("Nomes das músicas", initiallyOpen = cfg.playlist.isNotEmpty()) {
+        AmbientToggle("A lista do vídeo usa estes nomes", cfg.autoTracklist) { onChange(cfg.copy(autoTracklist = it)) }
+        when {
+            cfg.playlist.isEmpty() -> Text("Adicione músicas na aba Música; os nomes aparecem aqui.", fontSize = 12.sp, color = EternoColors.Muted)
+            cfg.playlist.size > 1 -> cfg.playlist.forEachIndexed { i, t ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("%02d".format(i + 1), Modifier.width(30.dp), fontSize = 12.sp, color = EternoColors.Muted)
+                    OutlinedTextField(value = t.title, onValueChange = { v ->
+                        onChange(cfg.copy(playlist = AmbientPlaylistEdit.update(cfg.playlist, t.copy(title = v.take(120))))) },
+                        singleLine = true, modifier = Modifier.weight(1f))
+                }
+            }
+            else -> {
+                Text("Arquivo único: um capítulo por música (tempo de início e nome).", fontSize = 12.sp, color = EternoColors.Muted)
+                val rows = remember { mutableStateListOf<Pair<String, String>>().apply {
+                    addAll(cfg.markers.map { AmbientPlaylistPlan.clock(it.startMs * 1000) to it.title })
+                    if (isEmpty()) add("0:00" to "")
+                } }
+                fun push() { onChange(cfg.copy(markers = rows.mapNotNull { (time, title) ->
+                    AmbientPlaylistPlan.parseClock(time)?.let { AmbientMarker(title.trim().ifBlank { "Faixa" }.take(120), it) } })) }
+                rows.forEachIndexed { i, (time, title) ->
+                    val valid = AmbientPlaylistPlan.parseClock(time) != null
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedTextField(value = time, onValueChange = { v -> rows[i] = v.take(9) to title; push() }, singleLine = true,
+                            isError = !valid, label = { Text("Início") }, modifier = Modifier.width(96.dp))
+                        OutlinedTextField(value = title, onValueChange = { v -> rows[i] = time to v.take(120); push() }, singleLine = true,
+                            label = { Text("Música ${i + 1}") }, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { rows.removeAt(i); push() }) { Text("✕") }
+                    }
+                }
+                OutlinedButton(onClick = {
+                    val last = rows.lastOrNull()?.first?.let { AmbientPlaylistPlan.parseClock(it) } ?: 0L
+                    rows.add(AmbientPlaylistPlan.clock((last + 180_000) * 1000) to ""); push()
+                }) { Text("Adicionar capítulo") }
+            }
+        }
+        val segments = AmbientPlaylistPlan.segments(cfg.playlist, cfg.markers, cfg.gapMs)
         val stamps = AmbientPlaylistPlan.youtubeTimestamps(segments)
-        if (stamps.isBlank()) Text("Adicione músicas para gerar os timestamps.", fontSize = 12.sp, color = EternoColors.Muted)
-        else {
+        if (stamps.isNotBlank()) {
+            Text("Timestamps para a descrição do YouTube", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = EternoColors.Text)
             Text(stamps, fontSize = 12.sp, color = EternoColors.Text)
             Button(onClick = {
                 (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Timestamps", stamps))

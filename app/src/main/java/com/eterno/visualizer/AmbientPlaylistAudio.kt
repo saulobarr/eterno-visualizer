@@ -23,13 +23,61 @@ internal object AmbientPlaylistAudio {
     const val RATE = 44_100
     private const val CHANNELS = 2
 
-    /** Measures a file's duration in microseconds (0 when unknown). */
-    fun durationUs(context: Context, uri: String): Long = runCatching {
-        val r = MediaMetadataRetriever()
-        try { r.setDataSource(context, Uri.parse(uri))
-            (r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L) * 1000L
-        } finally { r.release() }
-    }.getOrDefault(0L)
+    /**
+     * Real duration in microseconds (0 when unknown). Metadata durations are estimates and
+     * are badly wrong for VBR MP3 without a Xing header (a 1 h file reported as ~40 min cut
+     * the founder's export). We walk the compressed samples to the last timestamp instead:
+     * no decoding, a second or two even for long files. Falls back to metadata.
+     */
+    fun durationUs(context: Context, uri: String): Long {
+        val scanned = runCatching {
+            val ex = MediaExtractor()
+            try {
+                ex.setDataSource(context, Uri.parse(uri), null)
+                val ti = (0 until ex.trackCount).first { ex.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true }
+                val fmt = ex.getTrackFormat(ti); ex.selectTrack(ti)
+                val rate = if (fmt.containsKey(MediaFormat.KEY_SAMPLE_RATE)) fmt.getInteger(MediaFormat.KEY_SAMPLE_RATE) else 44_100
+                var last = 0L; var prev = 0L; var frame = 0L
+                while (true) {
+                    val t = ex.sampleTime; if (t < 0) break
+                    if (t > last) { frame = t - prev; prev = t; last = t }
+                    if (!ex.advance()) break
+                }
+                last + frame.coerceIn(0L, 1_000_000L * 1152 / rate.coerceAtLeast(8000) * 4)
+            } finally { ex.release() }
+        }.getOrDefault(0L)
+        if (scanned > 0) return scanned
+        return runCatching {
+            val r = MediaMetadataRetriever()
+            try { r.setDataSource(context, Uri.parse(uri))
+                (r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L) * 1000L
+            } finally { r.release() }
+        }.getOrDefault(0L)
+    }
+
+    /** Spectrum timeline of the playlist (what the music bars show), cached in memory and on disk. */
+    suspend fun spectrum(context: Context, tracks: List<AmbientTrack>, gapMs: Int, progress: (Int) -> Unit = {}): AmbientSpectrumTimeline {
+        val key = AmbientSpectrumCache.key(tracks, gapMs)
+        AmbientSpectrumCache.get(context, key)?.let { return it }
+        val analyzer = AmbientSpectrumAnalyzer()
+        var mono = FloatArray(8192)
+        val total = AmbientPlaylistPlan.totalUs(tracks, gapMs).coerceAtLeast(1L)
+        var done = 0L; var reported = 0L
+        tracks.forEachIndexed { index, track ->
+            decodeTrack(context, track) { pcm, frames ->
+                if (mono.size < frames) mono = FloatArray(frames)
+                for (k in 0 until frames) mono[k] = (pcm[k * 2] + pcm[k * 2 + 1]) * .5f
+                analyzer.feed(mono, frames)
+                done += frames.toLong() * 1_000_000L / RATE
+                if (done - reported >= 2_000_000L) { reported = done; progress((done * 100 / total).toInt().coerceIn(0, 99)) }
+            }
+            if (index < tracks.lastIndex && gapMs > 0) {
+                val gap = FloatArray(gapMs * RATE / 1000); analyzer.feed(gap, gap.size)
+            }
+        }
+        analyzer.padTo(AmbientBetaExport.framesFor(total).toInt())
+        return analyzer.finish().also { AmbientSpectrumCache.put(context, key, it); progress(100) }
+    }
 
     suspend fun build(context: Context, tracks: List<AmbientTrack>, gapMs: Int, bitrate: Int,
                       progress: (Int) -> Unit): ExportAudioTrack {
@@ -129,7 +177,7 @@ internal object AmbientPlaylistAudio {
     }
 
     /** Decodes [track]'s trimmed range and emits 44.1 kHz stereo floats with gain applied. */
-    private suspend fun decodeTrack(context: Context, track: AmbientTrack,
+    internal suspend fun decodeTrack(context: Context, track: AmbientTrack,
                                     emit: suspend (FloatArray, Int) -> Unit) {
         val extractor = MediaExtractor()
         try {
@@ -140,7 +188,8 @@ internal object AmbientPlaylistAudio {
             val inFormat = extractor.getTrackFormat(ti)
             extractor.selectTrack(ti)
             if (track.startUs > 0) extractor.seekTo(track.startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
-            val endUs = track.effectiveEndUs.takeIf { it > 0 } ?: Long.MAX_VALUE
+            // No explicit trim end: read to the real end of file (metadata durations can be short).
+            val endUs = if (track.endUs > 0) track.effectiveEndUs else Long.MAX_VALUE
             val decoder = MediaCodec.createDecoderByType(inFormat.getString(MediaFormat.KEY_MIME)!!)
             val info = MediaCodec.BufferInfo()
             var rate = inFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
@@ -271,5 +320,22 @@ internal object AmbientWaveform {
         } finally { ex.release() }
         synchronized(cache) { cache[uri] = out }
         return out
+    }
+}
+
+/** Spectrum timelines by playlist content (files, trims, gains, gap): memory + disk. */
+internal object AmbientSpectrumCache {
+    private val memory = object : LinkedHashMap<String, AmbientSpectrumTimeline>(4, .75f, true) {
+        override fun removeEldestEntry(e: MutableMap.MutableEntry<String, AmbientSpectrumTimeline>?) = size > 2
+    }
+    fun key(tracks: List<AmbientTrack>, gapMs: Int): String {
+        val raw = tracks.joinToString("|") { "${it.uri}#${it.startUs}-${it.endUs}-${it.volume}-${it.fadeInMs}-${it.fadeOutMs}" } + "|gap=$gapMs|v2"
+        return java.security.MessageDigest.getInstance("SHA-256").digest(raw.toByteArray()).take(12).joinToString("") { "%02x".format(it) }
+    }
+    private fun file(context: Context, key: String) = File(File(context.cacheDir, "ambient_spectrum").apply { mkdirs() }, "$key.bin")
+    @Synchronized fun get(context: Context, key: String): AmbientSpectrumTimeline? =
+        memory[key] ?: AmbientSpectrumTimeline.read(file(context, key))?.also { memory[key] = it }
+    @Synchronized fun put(context: Context, key: String, t: AmbientSpectrumTimeline) {
+        memory[key] = t; runCatching { t.write(file(context, key)) }
     }
 }

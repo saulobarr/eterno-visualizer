@@ -57,6 +57,8 @@ internal data class AmbientElement(
     val shadow: Float = 0f,
     /** ARGB multiply tint, 0 = none. */
     val tint: Int = 0,
+    /** Soft fade of the image edges into the scene (photos without a cut-out), 0..1. */
+    val fade: Float = 0f,
     val visible: Boolean = true,
     val locked: Boolean = false
 )
@@ -136,7 +138,7 @@ internal object AmbientCompositionJson {
             put("anim", e.anim.name); put("animAmount", e.animAmount.toDouble())
             put("animSpeed", e.animSpeed.toDouble()); put("animPhase", e.animPhase.toDouble())
             put("glint", e.glint.toDouble()); put("shadow", e.shadow.toDouble()); put("tint", e.tint)
-            put("visible", e.visible); put("locked", e.locked)
+            put("fade", e.fade.toDouble()); put("visible", e.visible); put("locked", e.locked)
         }) }
     }
 
@@ -159,7 +161,7 @@ internal object AmbientCompositionJson {
                 anim = enumOr(o.optString("anim"), AmbientAnim.NONE), animAmount = o.f("animAmount", 1f, 0f, 2f),
                 animSpeed = o.f("animSpeed", 1f, .1f, 3f), animPhase = o.f("animPhase", 0f, -10f, 10f),
                 glint = o.f("glint", 0f, 0f, 1f), shadow = o.f("shadow", 0f, 0f, 1f), tint = o.optInt("tint", 0),
-                visible = o.optBoolean("visible", true), locked = o.optBoolean("locked", false)
+                fade = o.f("fade", 0f, 0f, 1f), visible = o.optBoolean("visible", true), locked = o.optBoolean("locked", false)
             )
         }
         return out
@@ -254,6 +256,15 @@ internal object AmbientEdit {
         if (cfg.elements.size >= AmbientCompositionJson.MAX_ELEMENTS) return cfg
         val id = uniqueId("image", cfg.elements.map { it.id })
         return cfg.copy(elements = cfg.elements + AmbientElement(id, "Imagem", uri, .5f, .5f, .35f))
+    }
+
+    /** Puts [uri] in the artist photo slot (adds the slot on the right when the template has none). */
+    fun setArtistPhoto(cfg: AmbientConfig, uri: String): AmbientConfig {
+        val id = AmbientChristmas.ARTIST_PHOTO
+        if (cfg.elements.any { it.id == id }) return cfg.copy(elements = cfg.elements.map { if (it.id == id) it.copy(asset = uri, visible = true) else it })
+        if (cfg.elements.size >= AmbientCompositionJson.MAX_ELEMENTS) return cfg
+        val photo = AmbientElement(id, "Foto do artista", uri, .765f, 1f, .96f, pivotX = .5f, pivotY = 1f, fade = .6f)
+        return cfg.copy(elements = listOf(photo) + cfg.elements) // behind the decorations
     }
 
     fun duplicate(cfg: AmbientConfig, id: String): AmbientConfig {

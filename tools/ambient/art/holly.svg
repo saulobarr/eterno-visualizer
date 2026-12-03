@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 300" width="520" height="300">
+  <!-- Eterno original: holly spray for a corner. Stem point = (260, 150). -->
+  <defs>
+    <linearGradient id="leafA" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4C8C63"/><stop offset="1" stop-color="#173F2C"/>
+    </linearGradient>
+    <linearGradient id="leafB" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3B7652"/><stop offset="1" stop-color="#123323"/>
+    </linearGradient>
+    <radialGradient id="berry" cx="35%" cy="30%" r="70%">
+      <stop offset="0" stop-color="#FF9A88"/><stop offset=".45" stop-color="#C8231C"/><stop offset="1" stop-color="#5E0807"/>
+    </radialGradient>
+  </defs>
+  <g id="leaf">
+    <path d="M260 150 C225 118 170 100 112 104 C122 116 112 126 124 134 C108 140 118 154 106 164 C122 166 120 180 134 182 C176 190 226 178 260 150 Z" fill="url(#leafA)"/>
+    <path d="M258 150 C210 138 160 136 120 146" stroke="#A8D2B2" stroke-width="2.2" fill="none" opacity=".55"/>
+  </g>
+  <path d="M260 150 C295 118 350 100 408 104 C398 116 408 126 396 134 C412 140 402 154 414 164 C398 166 400 180 386 182 C344 190 294 178 260 150 Z" fill="url(#leafB)"/>
+  <path d="M262 150 C310 138 360 136 400 146" stroke="#A8D2B2" stroke-width="2.2" fill="none" opacity=".5"/>
+  <path d="M260 150 C240 190 236 236 252 290 C262 280 272 284 280 276 C276 262 290 256 286 242 C296 236 288 222 296 212 C292 186 278 166 260 150 Z" fill="url(#leafA)" opacity=".95"/>
+  <path d="M261 152 C258 190 262 230 268 270" stroke="#A8D2B2" stroke-width="2" fill="none" opacity=".45"/>
+  <path d="M260 150 C246 112 250 66 274 22 C280 34 292 32 298 42 C290 54 302 62 296 74 C306 82 294 92 300 104 C290 124 276 140 260 150 Z" fill="url(#leafB)" opacity=".9"/>
+  <circle cx="246" cy="146" r="17" fill="url(#berry)"/>
+  <circle cx="274" cy="140" r="16" fill="url(#berry)"/>
+  <circle cx="262" cy="166" r="16" fill="url(#berry)"/>
+  <circle cx="241" cy="141" r="4" fill="#FFE1D8" opacity=".75"/>
+  <circle cx="269" cy="135" r="3.6" fill="#FFE1D8" opacity=".75"/>
+  <circle cx="257" cy="161" r="3.6" fill="#FFE1D8" opacity=".7"/>
+</svg>

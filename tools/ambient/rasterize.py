@@ -16,7 +16,8 @@ OUT = os.path.join(ROOT, "..", "..", "app", "src", "main", "assets", "ambient", 
 SIZES = {"room": 1920, "santa": 900, "tree": 900, "garland": 1400, "fireplace": 760,
          "village_far": 1920, "village_mid": 1920, "ground": 1920, "window_view": 420,
          "bell": 360, "bow": 420, "bauble": 260, "gifts": 640, "logs": 440, "stocking": 200,
-         "candle": 140, "star": 260, "lamp": 120}
+         "candle": 140, "star": 260, "lamp": 120,
+         "holly": 420, "artist_placeholder": 700}
 
 def grain(img, amount=10, seed=7):
     """Monochrome noise multiplied into RGB only where the sprite is opaque."""

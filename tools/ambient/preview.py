@@ -91,6 +91,15 @@ def draw_element(cv, e, pose, loop, u):
     big.paste(im, (int(pad - px), int(pad - py)))
     big = big.rotate(-angle, resample=Image.BICUBIC, center=(pad, pad))
     X, Y = e["x"] * W, (e["y"] + lift) * H
+    if e.get("fade", 0) > 0:  # soft edges (bottom strongest, sides, a little top), in sprite space
+        f = e["fade"]; a = np.asarray(im, np.float32).copy(); hh, ww = a.shape[:2]
+        yy = np.linspace(0, 1, hh, dtype=np.float32)[:, None]; xx = np.linspace(0, 1, ww, dtype=np.float32)[None, :]
+        m = np.clip((1 - yy) / max(1e-3, .42 * f), 0, 1) * np.clip(xx / max(1e-3, .3 * f), 0, 1) \
+            * np.clip((1 - xx) / max(1e-3, .3 * f), 0, 1) * np.clip(yy / max(1e-3, .12 * f), 0, 1)
+        a[..., 3] *= m
+        im = Image.fromarray(a.clip(0, 255).astype(np.uint8), "RGBA")
+        big = Image.new("RGBA", (pad * 2, pad * 2)); big.paste(im, (int(pad - px), int(pad - py)))
+        big = big.rotate(-angle, resample=Image.BICUBIC, center=(pad, pad))
     if e["shadow"] > 0:
         sh = np.asarray(big).copy(); sh[..., :3] = 0
         sh[..., 3] = (sh[..., 3] * e["opacity"] * e["shadow"] * 110 / 255).astype(np.uint8)
@@ -244,6 +253,8 @@ def text(cv, cfg, names, plan, active=-1, u=0.0):
             if cfg.get("titleShadow", 0) > 0: draw_text(dd, (X + 2.5, Y + 4), s, ft, (0, 0, 0, int(cfg["titleShadow"] * 170)), tracking)
             st = int(2 + cfg.get("titleOutline", 0) * 5) if cfg.get("titleOutline", 0) > 0 else 0
             base = hexcol(cfg["bg"]); sf = tuple(c // 2 for c in base) + (230,)
+            if cfg.get("titleOutlineColor"): sf = hexcol(cfg["titleOutlineColor"]) + (230,)
+            if cfg.get("titleColor"): color = hexcol(cfg["titleColor"])
             draw_text(dd, (X, Y), s, ft, color + (alpha,), tracking, st, sf)
         else:
             draw_text(dd, (X + 1, Y + 2), s, ft, (0, 0, 0, int(alpha * .5)), tracking)
@@ -310,8 +321,51 @@ def text(cv, cfg, names, plan, active=-1, u=0.0):
             if hl == "UNDERLINE": d.line([(X, yb + dy + size * .24), (X + w, yb + dy + size * .24)], fill=act + (230,), width=3)
         else:
             put(names[i], yb, size, ink, list_face, cx=cx, mw=avail, xx=xx, alpha=inactive)
+    if cfg.get("artistName"):  # right-aligned name with outline, kicker above
+        right, base, sz = cfg["artistX"] * W, cfg["artistY"] * H, 86 * cfg["artistScale"]
+        ft = font(cfg["artistFont"], sz); w = d.textlength(cfg["artistName"], font=ft)
+        mw = min(right - 40, W * .55)
+        if w > mw: ft = font(cfg["artistFont"], sz * mw / w); w = d.textlength(cfg["artistName"], font=ft)
+        asc = ft.getmetrics()[0]; X, Y = right - w, base - asc
+        d.text((X + 3, Y + 5), cfg["artistName"], font=ft, fill=(0, 0, 0, 110))
+        d.text((X, Y), cfg["artistName"], font=ft, fill=hexcol(cfg["artistColor"]) + (255,),
+               stroke_width=max(1, int(ft.size * .035)), stroke_fill=hexcol(cfg["artistOutline"]) + (255,))
+        if cfg.get("artistKicker"):
+            k = cfg["artistKicker"]; kf = font(cfg.get("subtitleFont", "OSWALD"), sz * .34)
+            kw = text_w(d, k, kf, .06)
+            if kw > w: kf = font(cfg.get("subtitleFont", "OSWALD"), sz * .34 * w / kw); kw = text_w(d, k, kf, .06)
+            ky = base - kf.size * .2 - sz * .82 - kf.getmetrics()[0]
+            draw_text(d, (right - kw + 2, ky + 3), k, kf, (0, 0, 0, 110), .06)
+            draw_text(d, (right - kw, ky), k, kf, hexcol(cfg["artistColor"]) + (235,), .06)
     if glow.getbbox():
         cv.layer(glow.filter(ImageFilter.GaussianBlur(10)), 0, 0, "screen")
+    cv.layer(img, 0, 0)
+
+def bars(cv, cfg, frame):
+    from PIL import ImageFilter
+    lv = frame.get("bars")
+    if not cfg.get("barsEnabled") or lv is None: return
+    n = len(lv); x0, x1 = cfg["barsX0"] * W, cfg["barsX1"] * W; base = cfg["barsY"] * H; hmax = cfg["barsHeight"] * H
+    col = hexcol(cfg["barsColor"]); alpha = int(cfg["barsOpacity"] * 255); style = cfg["barsStyle"]
+    img = Image.new("RGBA", (W, H)); d = ImageDraw.Draw(img)
+    slot = (x1 - x0) / n
+    pts = []
+    for i, v in enumerate(lv):
+        gap = 0 if style == "LINE" else (.3 if style == "DOTS" else .35)
+        bx = x0 + i * slot + slot * gap / 2; bw = slot * (1 - gap); bh = max(3, v * hmax)
+        if style == "LINE": pts.append((bx + bw / 2, base - max(2, v * hmax)))
+        elif style == "DOTS":
+            r = bw / 2
+            for k in range(max(1, int(v * hmax / (bw * 1.35)))): d.ellipse([bx, base - 2 * r - k * bw * 1.35, bx + bw, base - k * bw * 1.35], fill=col + (alpha,))
+        elif style == "BARS": d.rectangle([bx, base - bh, bx + bw, base], fill=col + (alpha,))
+        else: d.rounded_rectangle([bx, base - bh, bx + bw, base], radius=bw / 2, fill=col + (alpha,))
+        if cfg.get("barsReflection") and style != "LINE":
+            d.rectangle([bx, base + 3, bx + bw, base + 3 + min(H - base, max(2, v * hmax * .35))], fill=col + (int(alpha * .22),))
+    if pts: d.line(pts, fill=col + (alpha,), width=3, joint="curve")
+    if cfg.get("barsGlow", 0) > 0:
+        g = np.asarray(img.filter(ImageFilter.GaussianBlur(6 + cfg["barsGlow"] * 16)), np.float32)
+        g[..., 3] *= cfg["barsGlow"] * .55 * 2
+        cv.layer(Image.fromarray(g.clip(0, 255).astype(np.uint8), "RGBA"), 0, 0, "screen")
     cv.layer(img, 0, 0)
 
 
@@ -393,6 +447,7 @@ def render(plan, frame):
     overlay(cv, cfg)
     text(cv, cfg, plan["names"], plan.get("listPlan"), plan.get("demoActive", -1), u)
     draw_particles(cv, cfg, frame, "FRONT")
+    bars(cv, cfg, frame)
     return apply_filter(stamp(cv.image(), cfg), cfg, frame["t"])
 
 if __name__ == "__main__":

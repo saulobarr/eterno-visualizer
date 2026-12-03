@@ -229,3 +229,24 @@ internal object AmbientMotion {
 
 /** Design space shared by preview and export (16:9). */
 internal object AmbientDesign { const val W = 1600f; const val H = 900f }
+
+/** Slow camera move over the scene layers (the text stays still). */
+internal enum class AmbientCameraMotion(val label: String) {
+    NONE("Parada"), PUSH("Aproximação suave"), DRIFT("Deriva lateral"), FLOAT("Flutuar"), ORBIT("Órbita lenta")
+}
+
+internal object AmbientCamera {
+    /** {scale, dx, dy, rotation°} at loop phase [u] — periodic, so the loop stays seamless. */
+    fun pose(motion: AmbientCameraMotion, amount: Float, u: Double, out: FloatArray) {
+        val a = amount.coerceIn(0f, 1f); val t = 2 * Math.PI * u
+        out[0] = 1f; out[1] = 0f; out[2] = 0f; out[3] = 0f
+        when (motion) {
+            AmbientCameraMotion.NONE -> Unit
+            AmbientCameraMotion.PUSH -> out[0] = 1f + a * .05f * (.5f - .5f * kotlin.math.cos(t)).toFloat()
+            AmbientCameraMotion.DRIFT -> { out[0] = 1f + .03f * a; out[1] = (a * 18 * kotlin.math.sin(t)).toFloat() }
+            AmbientCameraMotion.FLOAT -> { out[0] = 1f + .025f * a; out[2] = (a * 9 * kotlin.math.sin(t)).toFloat(); out[1] = (a * 5 * kotlin.math.sin(2 * t)).toFloat() }
+            AmbientCameraMotion.ORBIT -> { out[0] = 1f + .04f * a; out[1] = (a * 14 * kotlin.math.cos(t)).toFloat()
+                out[2] = (a * 8 * kotlin.math.sin(t)).toFloat(); out[3] = (a * .6 * kotlin.math.sin(t)).toFloat() }
+        }
+    }
+}

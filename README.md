@@ -1,77 +1,160 @@
-# Eterno Studio / Eterno Visualizer
+# Eterno Studio
 
-Editor e visualizador musical nativo para Android, em Kotlin, Jetpack Compose, OpenGL ES 3.0 e MediaCodec. Destinado a composições em camadas, espectros reativos, templates, edição de projetos e exportação MP4.
+**A music visualizer and video studio that runs entirely on an Android phone.**
 
-> **Estado:** desenvolvimento experimental, uso pessoal. A `main` está na 0.6.5.1 (versionCode 44), com os templates Feline e Phonk Pulse, exportação TikTok e fila de músicas. O marco congelado da Fase 0 é a branch `baseline/0.6.5.1`. O renderizador `.viz` continua experimental e não é idêntico ao Avee.
+Eterno Studio turns a song into a finished music video, with reactive spectrums, layered scenes, kinetic lyrics and an MP4 export, without a desktop computer, an account or an internet connection.
 
-## Base técnica verificada
+> **Project status: early and experimental.** Eterno Studio is built and tested by one person on a single mid-range phone (Redmi Note 14). It has bugs, rough edges and features that change quickly. It is not yet the quality it is aiming for. Expect breaking changes and treat every build as a preview.
 
-- `minSdk 26`, `compileSdk 36`, `targetSdk 35`, Java 17, Gradle **8.14.2**, AGP 8.13.0, Kotlin 2.3.20, Compose BOM 2026.04.01 e Media3 1.10.1.
-- Player com Media3; análise de áudio BeatSync por PCM/FFT; tempo de mídia determinístico.
-- Renderização GPU em OpenGL ES 3.0; exportação por EGL/MediaCodec e MediaMuxer.
-- Projetos locais e backups; importação/editoração de grafos Avee `.viz` na linha experimental.
-- Versão atual: `0.6.5.1-rain` (versionCode 44). Estado detalhado em `ETERNO_STATE.md`.
+---
 
-## Compilação
+## Why this exists
 
-Pré-requisitos: JDK 17 e Android SDK com API 36. O Gradle Wrapper 8.14.2 é o mecanismo preferido para builds reprodutíveis.
+I started editing videos and making music as a kid, teaching myself on whatever hardware I had. Today I'm a computer engineering student in Cabo Verde. I develop on an old laptop with 4 GB of RAM and test everything on my phone.
+
+Most professional audiovisual tools assume a powerful computer and a paid license. Eterno Studio starts from the opposite assumption. The phone in your pocket already has a capable GPU and a hardware video encoder, and that should be enough to make something beautiful.
+
+The constraints shape the engineering. Heavy work is split into small steps, the renderer is deterministic, and every effect has to fit a phone's thermal and memory budget.
+
+## What it does today
+
+Everything below is in the `main` branch (version `1.0.0-revolution`). Items marked *in review* live in open pull requests and are not merged yet.
+
+**Audio analysis**
+- Offline analysis of the whole track (kick, snare, hi-hat, drops, BPM and a beat grid) with microsecond timestamps, independent of the frame rate (`BeatSyncCore`, `BeatSyncRhythmCore`).
+- Results are cached per track. Kicks can be edited by hand, and output latency can be calibrated.
+
+**Rendering**
+- An OpenGL ES 3.0 renderer. **The same renderer draws the live preview and the exported video**, and everything animates from media time, so the preview matches the MP4.
+- Templates and scenes, including Feline, Feline Reborn, Phonk Pulse, Cyber Reactor, and four SDF/raymarched "generative worlds" driven by four audio bands.
+- A post-processing chain: tone mapping, flares, camera shake, transitions.
+- Every GLSL shader is compiled in CI with `glslang`, so a broken shader fails the build.
+
+**Editing**
+- Layers with pose keyframes and easing curves, an Energy × Chaos XY pad, undo/redo.
+- Projects are saved locally as versioned JSON, plus a portable JSON backup that excludes media.
+
+**Lyrics Studio**
+- Timed lyrics with kinetic animation (position, size, rotation, glow, spacing, shadow).
+- Export to `.lrc` and `.srt`.
+
+**Export**
+- MP4 (H.264 + AAC) through MediaCodec/MediaMuxer in a foreground service.
+- Presets from 1080p up to 4K, offered only when the device's encoder reports support. Vertical (9:16) and batch exports.
+- An output validator checks the finished file.
+
+**Experimental `.viz` import**
+- Opens visualizer templates in the `.viz` format and rebuilds their scene graph on the GPU.
+- This is an **approximate, independent reconstruction**. Many effects are missing or look different. Imported files and their images stay on the device.
+
+**Ambient Studio** *(in review)*
+- Long-form ambient and playlist videos: layered Christmas scenes, seamless loops, audio-reactive or automatic bars, exports up to 280 minutes.
+
+**Privacy**
+- The app does not request the `INTERNET` permission. Nothing you load leaves your phone.
+
+## Architecture
+
+```
+audio file ──► BeatSync (PCM decode → FFT → onset/BPM) ──► event timeline (µs)
+                                                              │
+project JSON ──► composition model (layers, keyframes) ───────┤
+                                                              ▼
+                                    EternoGpuRenderer (OpenGL ES 3.0)
+                                      │                     │
+                               live preview          EGL surface → MediaCodec
+                            (player position)        (fixed frame time) → MP4
+```
+
+| Area | Where to look |
+|---|---|
+| Audio analysis | `BeatSync*.kt`, `AudioBandSplitter.kt` |
+| Renderer and shaders | `EternoGpuPreview.kt`, `*Shader.kt`, `CinemaEngine.kt`, `LyricsRenderer.kt` |
+| Composition model | `CompositionModel.kt`, `KeyframeLanes.kt` |
+| Export | `EternoExportEngine.kt`, `EternoExportForegroundService.kt`, `ExportAudioTrack.kt`, `ExportAudioSpool.kt` |
+| `.viz` import | `AveeViz*.kt`, `AveeGles*.kt`, `AveeCompositionGraph.kt` |
+| Tools | `tools/shaders/check_shaders.py` (GLSL inside Kotlin → glslang), `tools/sync_audit/` (A/V sync measurement) |
+
+**Stack:** Kotlin, Jetpack Compose (Material 3), OpenGL ES 3.0, MediaCodec/MediaMuxer, AndroidX Media3. `minSdk 26`, `targetSdk 35`, `compileSdk 36`, Java 17, Gradle 8.14.2, AGP 8.13. There are no native libraries and no network dependencies.
+
+A more detailed map is in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). The development log (in Portuguese) is in [`ETERNO_STATE.md`](ETERNO_STATE.md) and [`CHANGELOG.md`](CHANGELOG.md).
+
+## Building
+
+Requirements: JDK 17 and the Android SDK with API 36.
 
 ```bash
+git clone https://github.com/saulobarr/eterno-visualizer.git
+cd eterno-visualizer
 ./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
 
-No Windows: `gradlew.bat :app:testDebugUnitTest :app:assembleDebug`.
+The debug APK is written to `app/build/outputs/apk/debug/` and installs as `com.eterno.visualizer.beta`, next to any other build.
 
-A configuração de desenvolvimento instala o app como `com.eterno.visualizer.beta`, separado do pacote estável. Os APKs Beta distribuídos para atualização sobre instalações anteriores **precisam da assinatura persistente** configurada em GitHub Secrets; um APK debug local não tem essa garantia.
+`gradle.properties` caps Gradle at two workers. On a low-memory machine, close other apps and add `--no-daemon`.
 
-### GitHub Actions
+Shader check (needs `glslang-tools`):
 
-O workflow `.github/workflows/build.yml` executa testes unitários, exige relatórios JUnit e compila o APK. O artefato Beta só é publicado quando os Secrets de assinatura persistente estão configurados. Veja `docs/BETA_SIGNING_AND_BACKUP.md`. Nunca suba keystores ou senhas ao Git.
+```bash
+python3 tools/shaders/check_shaders.py app/src/main/java
+```
 
-## Organização atual
+CI (`.github/workflows/build.yml`) does the following:
+- verifies the Gradle Wrapper checksum;
+- compiles every shader;
+- runs the unit tests and refuses a build where no tests ran;
+- builds the APK.
 
-- `app/src/main/java/com/eterno/visualizer/BeatSync*`, `SpectrumEngine`: análise e sincronização.
-- `EternoGpuPreview`, `AveeGles*`, `Aura*`: renderizadores e efeitos GPU.
-- `CompositionModel`, `AveeCompositionGraph`, `AveeRenderPlan`: grafos e camadas.
-- `EternoExport*`, `ExportAudioTrack`: exportação de áudio e vídeo.
-- `StudioWorkspace`, `VisualizerEditor`, `AveeCompositionsPanel`: interface e edição.
-- `VisualizerProjectStore`, `StudioProjectLibrary`, `AveeSceneEditStore`: projetos e compatibilidade.
+Signing keys live only in encrypted GitHub Secrets and are never committed.
 
-A migração já iniciou com `render/AveeVizCircleGeometry.kt`; a maior parte dos arquivos ainda está em `com.eterno.visualizer`. A migração gradual aos pacotes `audio/`, `render/`, `effects/`, `templates/`, `export/`, `project/` e `ui/` é controlada por testes — não será feita como mudança massiva de comportamento.
+## Using it
 
-## Como desenvolver
+1. Install the preview APK from the [Releases](https://github.com/saulobarr/eterno-visualizer/releases) page, or build it yourself. The release is an **experimental debug build**.
+2. Pick a song from your device and choose a template.
+3. Adjust it in the editor. The preview is what the export will look like.
+4. Export to MP4. Long or high-resolution exports run in a foreground service.
 
-**Novo efeito:** criar implementação de passe GPU em classe própria; definir parâmetros com limites e valores padrão; suportar a ordem do grafo; usar tempo de mídia e saída RGBA premultiplicada; testar composição, persistência e exportação. Não marcar suporte `.viz` como fiel sem comparação de quadro.
+## Roadmap
 
-**Novo template:** compor camadas e efeitos declarados (não apenas trocar cores), com propriedades editáveis; serializar de maneira versionada; testar prévia, exportação e abertura de projetos antigos.
+Rough order, subject to change:
 
-**Novo codec:** consultar as capacidades de `MediaCodecList` no dispositivo; habilitar apenas combinações realmente suportadas; manter H.264/MP4 como fallback testado; validar o arquivo após a exportação.
+- Test and merge Ambient Studio (long ambient and playlist videos).
+- Automation of more parameters (colours, effect strength), not only pose keyframes.
+- Manual editing of detected beat events (BeatSync 2.0).
+- An export queue that can resume, and short test renders.
+- Extract reusable pieces (beat analysis, spectrum, MediaCodec export helpers, the shader checker) into small standalone libraries for other Android developers.
 
-## Compatibilidade e limites
+## Known limitations
 
-- Não apagar `VisualizerProjectStore` nem a chave `active_visual`; exigir teste de migração antes de trocar schema.
-- Não alterar assinatura Beta, perder projetos ou mesclar experiências experimentais no ramo estável sem testes no Android.
-- Compatibilidade visual com Avee não é equivalência ao Avee moderno. A prévia experimental e a reconstrução aproximada devem ser identificadas como tal.
-- Não executar dependências não verificadas e respeitar licenças de terceiros. Consulte `THIRD_PARTY_NOTICES.md`.
+- Tested mainly on **one device** (Redmi Note 14). Other GPUs and encoders may behave differently, and reports are very welcome.
+- `.viz` import is approximate. Several effect types are missing or differ visibly.
+- High-resolution and long exports are heavy on mid-range phones (heat, time, storage).
+- The interface is in Portuguese only, for now.
+- Some recent versions have passed CI but have not yet been verified on the device; `CHANGELOG.md` marks them.
 
-## Plano de desenvolvimento
+## How it is built
 
-O **Prompt Mestre V2** é a referência para as fases, com status mantido em `ETERNO_STATE.md` e mudanças em `CHANGELOG.md`.
+Eterno Studio is a solo project. Much of the code is written together with an AI coding assistant (Claude), and the commits show that co-authorship. Design decisions, testing on the device and the final call on every change are mine.
 
-0. Infraestrutura e organização sem regressões.
-1. Nitidez real da exportação, geometria, pipeline de passes.
-2. Biblioteca editável de efeitos e RANDOMDISPLACEMENT.
-3. Imagem/logo/transições e 5 templates avançados.
-4. Sincronização de áudio medida.
-5. Exportação profissional adaptada ao dispositivo.
-6. Identidade visual e interface.
-7. Verificação final.
+## Contributing
 
-Cada fase usa branch própria, testes e CI; validação visual no Redmi não pode ser substituída por CI.
+Bug reports from other phones are the most useful contribution right now.
+- [CONTRIBUTING.md](CONTRIBUTING.md): how to report bugs and send changes.
+- [Code of Conduct](CODE_OF_CONDUCT.md): please read it first.
+- [SECURITY.md](SECURITY.md): how to report a vulnerability privately.
 
+## License
 
-## Eterno Studio V2 — versão candidata de teste
+Eterno Studio is free software, released under the **GNU General Public License v3.0** (SPDX: `GPL-3.0-only`). See [`LICENSE`](LICENSE).
 
-Desenvolvimento incremental em PRs encadeados, sem mesclar à versão estável. A documentação de engenharia está em `ETERNO_STATE.md` e `CHANGELOG.md`. Para ver a evolução e limitações, consulte [Notas da V2](docs/V2_RELEASE_NOTES.md); para a última rodada no Redmi, consulte [Matriz de QA V2](docs/V2_FINAL_QA_REDMI.md).
+Copyright (C) 2026 Saulo (saulobarr) and the Eterno Studio contributors.
 
-**Importante:** Build/JUnit aprovado não comprova fidelidade visual do Avee nem estabilidade de renderização 2K no aparelho. Faça o teste da Beta assinada antes de aprovar a release.
+You may use, study, modify and redistribute the app. If you distribute a modified version, it must stay under the GPL-3.0, with its source code available.
+
+Third-party code and fonts keep their own licences, listed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). The name "Eterno Studio" and the ∞ logo are not covered by any code licence.
+
+---
+
+### Em português
+
+O Eterno Studio é um estúdio de visualização musical e vídeo que roda inteiro no Android, sem computador e sem internet. É um projeto pessoal em fase inicial de testes, com bugs conhecidos. O histórico de desenvolvimento, em português, está em `ETERNO_STATE.md` e `CHANGELOG.md`.

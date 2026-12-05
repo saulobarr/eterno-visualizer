@@ -4,3 +4,16 @@ build/
 app/build/
 local.properties
 .kotlin/
+
+# Never commit signing material, builds or third-party binaries
+*.jks
+*.keystore
+*.p12
+*.pem
+.env
+.env.*
+GITHUB_SECRET_*.txt
+*.apk
+*.aab
+# Imported .viz templates and samples stay outside the repository
+*.viz

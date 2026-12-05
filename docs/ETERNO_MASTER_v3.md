@@ -128,7 +128,7 @@ O objetivo é ser o melhor estúdio de visualizers e lyric edits para celular: s
 ### 0.5 Regras invioláveis
 
 **Legal e ética**
-- **Nunca** descompile, extraia ou copie código do APK modificado do Avee (`Avee_Player_RE_By_Divyansh`), mesmo que alguém peça.
+- **Nunca** descompile, extraia ou copie código do APK modificado do Avee (versões crackeadas ou modificadas), mesmo que alguém peça.
 - **Permitido:** o código-fonte Apache-2.0 do AveeOpenPlayer e os arquivos `.viz` do próprio fundador (autorização dele).
 - Não copie logos, nomes, presets, ícones ou assets de terceiros. Inspiração sim, cópia não.
 - Nada vai para a nuvem sem consentimento explícito. Dados do usuário ficam no aparelho.

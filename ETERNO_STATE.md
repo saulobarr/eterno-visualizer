@@ -2,6 +2,12 @@
 
 **Atualizado:** 2026-11-19. **Fase ativa:** Fase 0 do documento-mestre v2.0 (baseline e diagnóstico), com a Fase 1 começando pelos blocos que não mudam o visual.
 
+## Repositório público (05/12)
+- [x] Auditoria de segurança e licenças: nenhum segredo em 93 commits / 865 blobs.
+- [x] Removidos `AVRX.zip` e `*.viz` da árvore; avisos de fontes corrigidos; documentação open source em inglês.
+- [ ] O `AVRX.zip` e os `.viz` **ainda estão no histórico**. Limpar exige reescrever o histórico (force-push), o que só será feito com autorização do fundador.
+- [ ] Escolher a licença (proposta: GPL-3.0 para o app, Apache-2.0 para bibliotecas extraídas) e ativar "Private vulnerability reporting".
+
 ## Base
 - `main` = `0.6.5.1-rain` (versionCode 44), commit `5cdf6e3`.
 - Marco congelado: branch `baseline/0.6.5.1` (o proxy do agente não permite criar tags; a branch cumpre o papel).

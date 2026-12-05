@@ -2,6 +2,17 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [Repositório · preparação para open source] — 2026-12-05
+
+- Removidos do repositório o `AVRX.zip` (APK de terceiros) e as cinco amostras `.viz` da raiz (imagens de origem desconhecida). Nenhum código os usava. **Atenção:** continuam no histórico do Git.
+- `.gitignore`: chaves de assinatura (`*.jks`, `*.keystore`, `*.p12`, `*.pem`), `.env`, kits `GITHUB_SECRET_*.txt`, `*.apk`/`*.aab` e `*.viz`.
+- `THIRD_PARTY_NOTICES.md` unificado com o arquivo empacotado no APK.
+  - Permanent Marker corrigido para Apache-2.0.
+  - Copyright de cada família de fonte, incluindo Montserrat, Oswald e Poppins, que não trazem metadados.
+- README em inglês, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md` e modelos de bug, sugestão e PR.
+- `docs/ETERNO_MASTER_v3.md` não cita mais o nome de um APK modificado.
+- Sem mudança no app: código, versão e comportamento iguais.
+
 ## [1.0.0-revolution · Eterno Studio Revolution — Mundos Generativos SDF, Lyrics Cinético & Pad XY] — 2026-11-26
 
 - **Motor Visual Generativo (`AudioBandSplitter.kt` + `GenerativeWorldShader.kt` + `StudioScene.GENERATIVE_WORLD`)**: ruptura autoral além de barras comuns, usando separação em 4 bandas físicas (Sub-bass 20–90 Hz, Kick/Punch 90–250 Hz, Vocais/Médios, Agudos/Hi-hats) com escalonamento `ECO`/`BALANCED`/`HIGH` e pós-processamento compartilhado (`PostCamera` + `CinemaEngine`):

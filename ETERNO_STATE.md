@@ -6,7 +6,8 @@
 - [x] Auditoria de segurança e licenças: nenhum segredo em 93 commits / 865 blobs.
 - [x] Removidos `AVRX.zip` e `*.viz` da árvore; avisos de fontes corrigidos; documentação open source em inglês.
 - [ ] O `AVRX.zip` e os `.viz` **ainda estão no histórico**. Limpar exige reescrever o histórico (force-push), o que só será feito com autorização do fundador.
-- [ ] Escolher a licença (proposta: GPL-3.0 para o app, Apache-2.0 para bibliotecas extraídas) e ativar "Private vulnerability reporting".
+- [x] Licença do app: **GPL-3.0-only**, escolhida pelo fundador em 05/12. Bibliotecas extraídas no futuro: proposta Apache-2.0.
+- [ ] Ativar "Private vulnerability reporting", Dependabot alerts e secret scanning (Settings → Security; o token do agente não tem permissão).
 
 ## Base
 - `main` = `0.6.5.1-rain` (versionCode 44), commit `5cdf6e3`.

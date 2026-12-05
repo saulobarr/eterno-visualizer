@@ -145,7 +145,11 @@ Bug reports from other phones are the most useful contribution right now.
 
 ## License
 
-A licence has not been chosen yet. Until a `LICENSE` file is added, the code is visible for review, but no reuse rights are granted.
+Eterno Studio is free software, released under the **GNU General Public License v3.0** (SPDX: `GPL-3.0-only`). See [`LICENSE`](LICENSE).
+
+Copyright (C) 2026 Saulo (saulobarr) and the Eterno Studio contributors.
+
+You may use, study, modify and redistribute the app. If you distribute a modified version, it must stay under the GPL-3.0, with its source code available.
 
 Third-party code and fonts keep their own licences, listed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). The name "Eterno Studio" and the ∞ logo are not covered by any code licence.
 

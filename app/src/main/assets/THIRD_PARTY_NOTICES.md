@@ -1,6 +1,6 @@
 # Third-party notices
 
-Eterno Studio's own code is original unless listed here. This file lists every third-party component that is bundled in the app or adapted into its source, with its licence. The same file is packaged in the APK (`app/src/main/assets/THIRD_PARTY_NOTICES.md`).
+Eterno Studio is licensed under the GNU General Public License v3.0 (see `LICENSE`). Its own code is original unless listed here; the components below keep their own licences, all compatible with GPL-3.0. This file lists every third-party component that is bundled in the app or adapted into its source, with its licence. The same file is packaged in the APK (`app/src/main/assets/THIRD_PARTY_NOTICES.md`).
 
 ## Libraries (Gradle dependencies)
 

@@ -53,4 +53,4 @@ Thanks for taking the time. Eterno Studio is maintained by one person in their s
 
 ## Licensing of contributions
 
-The project licence has not been chosen yet. Until a `LICENSE` file is added, please open an issue before contributing code, so the terms are clear for everyone. Once it exists, contributions are accepted under that licence.
+Eterno Studio is licensed under the GNU General Public License v3.0 (`GPL-3.0-only`, see `LICENSE`). By submitting a contribution, you agree that it is licensed under the same terms, and that you have the right to submit it.

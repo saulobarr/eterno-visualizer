@@ -11,6 +11,7 @@ Mudanças técnicas registradas em ordem cronológica, separando código, CI e t
   - Copyright de cada família de fonte, incluindo Montserrat, Oswald e Poppins, que não trazem metadados.
 - README em inglês, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md` e modelos de bug, sugestão e PR.
 - `docs/ETERNO_MASTER_v3.md` não cita mais o nome de um APK modificado.
+- **Licença GPL-3.0** (`LICENSE`, texto oficial do gnu.org), escolhida pelo fundador. As partes de terceiros mantêm as suas licenças (Apache-2.0 e OFL-1.1, compatíveis com a GPL-3.0).
 - Sem mudança no app: código, versão e comportamento iguais.
 
 ## [1.0.0-revolution · Eterno Studio Revolution — Mundos Generativos SDF, Lyrics Cinético & Pad XY] — 2026-11-26

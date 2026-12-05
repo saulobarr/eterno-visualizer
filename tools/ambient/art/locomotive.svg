@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 260" width="420" height="260">
+<!-- Eterno original: toy locomotive, facing right. Rails at y=252; chimney top centre (336, 46). -->
+<defs>
+  <linearGradient id="enamelRed" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#D8473C"/><stop offset=".45" stop-color="#A82A22"/><stop offset="1" stop-color="#5E1410"/>
+  </linearGradient>
+  <linearGradient id="enamelGreen" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#3E8A64"/><stop offset=".5" stop-color="#1F5C42"/><stop offset="1" stop-color="#0E2F21"/>
+  </linearGradient>
+  <linearGradient id="boiler" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#4A4F55"/><stop offset=".22" stop-color="#2A2E33"/><stop offset=".7" stop-color="#15181B"/><stop offset="1" stop-color="#08090A"/>
+  </linearGradient>
+  <linearGradient id="brass" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#F3DDA0"/><stop offset=".5" stop-color="#C9A25A"/><stop offset="1" stop-color="#7A5A26"/>
+  </linearGradient>
+  <linearGradient id="roof" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#2B2F33"/><stop offset="1" stop-color="#0E1012"/>
+  </linearGradient>
+  <radialGradient id="glow" cx="50%" cy="50%" r="60%">
+    <stop offset="0" stop-color="#FFF1C4"/><stop offset=".6" stop-color="#F7C66A"/><stop offset="1" stop-color="#C9822E"/>
+  </radialGradient>
+  <radialGradient id="wheel" cx="40%" cy="35%" r="70%">
+    <stop offset="0" stop-color="#D8473C"/><stop offset=".7" stop-color="#8E211B"/><stop offset="1" stop-color="#4A0F0C"/>
+  </radialGradient>
+</defs>
+<rect x="28" y="188" width="356" height="24" rx="4" fill="#15181B"/>
+<rect x="28" y="188" width="356" height="5" fill="#3A3F45"/>
+<rect x="36" y="66" width="120" height="126" rx="6" fill="url(#enamelRed)"/>
+<path d="M24 60 Q96 40 168 60 L168 74 L24 74 Z" fill="url(#roof)"/>
+<rect x="58" y="88" width="76" height="52" rx="7" fill="url(#glow)"/>
+<rect x="58" y="88" width="76" height="52" rx="7" fill="none" stroke="#4A0F0C" stroke-width="5"/>
+<line x1="96" y1="88" x2="96" y2="140" stroke="#4A0F0C" stroke-width="4"/>
+<rect x="46" y="150" width="100" height="34" rx="6" fill="none" stroke="#E8C987" stroke-width="2" opacity=".85"/>
+<rect x="150" y="106" width="214" height="84" rx="38" fill="url(#boiler)"/>
+<rect x="150" y="110" width="214" height="10" rx="5" fill="#6B7178" opacity=".45"/>
+<rect x="196" y="104" width="9" height="88" rx="3" fill="url(#brass)"/>
+<rect x="252" y="104" width="9" height="88" rx="3" fill="url(#brass)"/>
+<rect x="308" y="104" width="9" height="88" rx="3" fill="url(#brass)"/>
+<path d="M226 108 Q226 80 252 80 Q278 80 278 108 Z" fill="url(#brass)"/>
+<path d="M232 104 Q234 88 248 86" stroke="#FFF1C4" stroke-width="3" fill="none" opacity=".6"/>
+<path d="M318 108 L324 66 L310 46 L362 46 L348 66 L354 108 Z" fill="url(#boiler)"/>
+<rect x="306" y="42" width="60" height="9" rx="3" fill="url(#brass)"/>
+<rect x="352" y="112" width="20" height="74" rx="6" fill="#0E1012"/>
+<circle cx="374" cy="100" r="13" fill="url(#brass)"/>
+<circle cx="377" cy="100" r="8" fill="url(#glow)"/>
+<path d="M366 192 L408 242 L358 242 Z" fill="url(#enamelRed)"/>
+<line x1="368" y1="196" x2="374" y2="240" stroke="#5E1410" stroke-width="2"/>
+<line x1="377" y1="196" x2="385" y2="240" stroke="#5E1410" stroke-width="2"/>
+<line x1="386" y1="196" x2="396" y2="240" stroke="#5E1410" stroke-width="2"/>
+<line x1="395" y1="196" x2="407" y2="240" stroke="#5E1410" stroke-width="2"/>
+<circle cx="98" cy="218" r="34" fill="#121416"/>
+<circle cx="98" cy="218" r="29.2" fill="url(#wheel)"/>
+<line x1="98" y1="218" x2="124.7" y2="223.4" stroke="#5E1410" stroke-width="3.1"/>
+<line x1="98" y1="218" x2="113.0" y2="240.7" stroke="#5E1410" stroke-width="3.1"/>
+<line x1="98" y1="218" x2="92.6" y2="244.7" stroke="#5E1410" stroke-width="3.1"/>
+<line x1="98" y1="218" x2="75.3" y2="233.0" stroke="#5E1410" stroke-width="3.1"/>
+<line x1="98" y1="218" x2="71.3" y2="212.6" stroke="#5E1410" stroke-width="3.1"/>
+<line x1="98" y1="218" x2="83.0" y2="195.3" stroke="#5E1410" stroke-width="3.1"/>
+<line x1="98" y1="218" x2="103.4" y2="191.3" stroke="#5E1410" stroke-width="3.1"/>
+<line x1="98" y1="218" x2="120.7" y2="203.0" stroke="#5E1410" stroke-width="3.1"/>
+<circle cx="98" cy="218" r="29.2" fill="none" stroke="url(#brass)" stroke-width="2.4"/>
+<circle cx="98" cy="218" r="6.8" fill="url(#brass)"/>
+<path d="M72.5 207.8 A27.2 27.2 0 0 1 94.6 190.8" stroke="#FFD9B0" stroke-width="2.0" fill="none" opacity=".5"/>
+<circle cx="176" cy="218" r="34" fill="#121416"/>
+<circle cx="176" cy="218" r="29.2" fill="url(#wheel)"/>
+<line x1="176" y1="218" x2="202.7" y2="223.4" stroke="#5E1410" stroke-width="3.1"/>
+<line x1="176" y1="218" x2="191.0" y2="240.7" stroke="#5E1410" stroke-width="3.1"/>
+<line x1="176" y1="218" x2="170.6" y2="244.7" stroke="#5E1410" stroke-width="3.1"/>
+<line x1="176" y1="218" x2="153.3" y2="233.0" stroke="#5E1410" stroke-width="3.1"/>
+<line x1="176" y1="218" x2="149.3" y2="212.6" stroke="#5E1410" stroke-width="3.1"/>
+<line x1="176" y1="218" x2="161.0" y2="195.3" stroke="#5E1410" stroke-width="3.1"/>
+<line x1="176" y1="218" x2="181.4" y2="191.3" stroke="#5E1410" stroke-width="3.1"/>
+<line x1="176" y1="218" x2="198.7" y2="203.0" stroke="#5E1410" stroke-width="3.1"/>
+<circle cx="176" cy="218" r="29.2" fill="none" stroke="url(#brass)" stroke-width="2.4"/>
+<circle cx="176" cy="218" r="6.8" fill="url(#brass)"/>
+<path d="M150.5 207.8 A27.2 27.2 0 0 1 172.6 190.8" stroke="#FFD9B0" stroke-width="2.0" fill="none" opacity=".5"/>
+<circle cx="254" cy="218" r="34" fill="#121416"/>
+<circle cx="254" cy="218" r="29.2" fill="url(#wheel)"/>
+<line x1="254" y1="218" x2="280.7" y2="223.4" stroke="#5E1410" stroke-width="3.1"/>
+<line x1="254" y1="218" x2="269.0" y2="240.7" stroke="#5E1410" stroke-width="3.1"/>
+<line x1="254" y1="218" x2="248.6" y2="244.7" stroke="#5E1410" stroke-width="3.1"/>
+<line x1="254" y1="218" x2="231.3" y2="233.0" stroke="#5E1410" stroke-width="3.1"/>
+<line x1="254" y1="218" x2="227.3" y2="212.6" stroke="#5E1410" stroke-width="3.1"/>
+<line x1="254" y1="218" x2="239.0" y2="195.3" stroke="#5E1410" stroke-width="3.1"/>
+<line x1="254" y1="218" x2="259.4" y2="191.3" stroke="#5E1410" stroke-width="3.1"/>
+<line x1="254" y1="218" x2="276.7" y2="203.0" stroke="#5E1410" stroke-width="3.1"/>
+<circle cx="254" cy="218" r="29.2" fill="none" stroke="url(#brass)" stroke-width="2.4"/>
+<circle cx="254" cy="218" r="6.8" fill="url(#brass)"/>
+<path d="M228.5 207.8 A27.2 27.2 0 0 1 250.6 190.8" stroke="#FFD9B0" stroke-width="2.0" fill="none" opacity=".5"/>
+<circle cx="334" cy="232" r="20" fill="#121416"/>
+<circle cx="334" cy="232" r="17.2" fill="url(#wheel)"/>
+<line x1="334" y1="232" x2="349.7" y2="235.2" stroke="#5E1410" stroke-width="1.8"/>
+<line x1="334" y1="232" x2="339.1" y2="247.2" stroke="#5E1410" stroke-width="1.8"/>
+<line x1="334" y1="232" x2="323.4" y2="244.0" stroke="#5E1410" stroke-width="1.8"/>
+<line x1="334" y1="232" x2="318.3" y2="228.8" stroke="#5E1410" stroke-width="1.8"/>
+<line x1="334" y1="232" x2="328.9" y2="216.8" stroke="#5E1410" stroke-width="1.8"/>
+<line x1="334" y1="232" x2="344.6" y2="220.0" stroke="#5E1410" stroke-width="1.8"/>
+<circle cx="334" cy="232" r="17.2" fill="none" stroke="url(#brass)" stroke-width="1.5"/>
+<circle cx="334" cy="232" r="4.0" fill="url(#brass)"/>
+<path d="M319.0 226.0 A16.0 16.0 0 0 1 332.0 216.0" stroke="#FFD9B0" stroke-width="1.2" fill="none" opacity=".5"/>
+<line x1="98" y1="226" x2="254" y2="226" stroke="url(#brass)" stroke-width="7" stroke-linecap="round"/>
+<circle cx="98" cy="226" r="5" fill="#7A5A26"/><circle cx="176" cy="226" r="5" fill="#7A5A26"/><circle cx="254" cy="226" r="5" fill="#7A5A26"/>
+<circle cx="362" cy="150" r="12" fill="none" stroke="#1F5C42" stroke-width="6"/>
+<circle cx="356" cy="160" r="3.2" fill="#D8473C"/><circle cx="363" cy="162" r="3.2" fill="#D8473C"/>
+</svg>

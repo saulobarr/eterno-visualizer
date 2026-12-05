@@ -6,7 +6,9 @@ import org.json.JSONObject
 /** How an element moves. All motions are seamless inside the loop (see [AmbientMotion]). */
 internal enum class AmbientAnim(val label: String) {
     NONE("Parado"), PENDULUM("Pêndulo"), CHIME("Badalada"), SWAY("Balanço suave"),
-    FLOAT("Flutuar"), BREATHE("Respirar"), FLICKER("Chama")
+    FLOAT("Flutuar"), BREATHE("Respirar"), FLICKER("Chama"),
+    /** Goes round an ellipse (a circle seen in perspective), like a toy train around the tree. */
+    ORBIT("Trilho em volta")
 }
 
 internal enum class AmbientLightMode(val label: String) {
@@ -25,7 +27,9 @@ internal enum class AmbientLightPalette(val label: String, val colors: IntArray)
 internal enum class AmbientParticleKind(val label: String) {
     SNOW_FAR("Neve distante"), SNOW("Neve"), SNOW_NEAR("Neve próxima"), SNOW_WIND("Neve com vento"),
     BLIZZARD("Tempestade"), GOLD_DUST("Poeira dourada"), EMBERS("Brasas"), BOKEH("Bokeh"),
-    STARS("Estrelas"), SPARKLES("Brilhos")
+    STARS("Estrelas"), SPARKLES("Brilhos"),
+    /** Snow swirling inside a glass globe: stays in the circle inscribed in the layer's area. */
+    GLOBE_SNOW("Neve do globo")
 }
 
 /** Depth plane: drawn behind the scene, between scene and text, or in front of everything. */
@@ -59,6 +63,14 @@ internal data class AmbientElement(
     val tint: Int = 0,
     /** Soft fade of the image edges into the scene (photos without a cut-out), 0..1. */
     val fade: Float = 0f,
+    /** ORBIT radii as fractions of the design width / height (x, y = centre of the track). */
+    val orbitRx: Float = 0f, val orbitRy: Float = 0f,
+    /** Smoke puffs from a chimney (toy locomotive), 0..1. */
+    val smoke: Float = 0f,
+    /** Drawn in depth order with the other depth-sorted elements (by the current base line). */
+    val ysort: Boolean = false,
+    /** Drawn after the middle particles (glass in front of the snow inside a globe). */
+    val front: Boolean = false,
     val visible: Boolean = true,
     val locked: Boolean = false
 )
@@ -138,7 +150,9 @@ internal object AmbientCompositionJson {
             put("anim", e.anim.name); put("animAmount", e.animAmount.toDouble())
             put("animSpeed", e.animSpeed.toDouble()); put("animPhase", e.animPhase.toDouble())
             put("glint", e.glint.toDouble()); put("shadow", e.shadow.toDouble()); put("tint", e.tint)
-            put("fade", e.fade.toDouble()); put("visible", e.visible); put("locked", e.locked)
+            put("fade", e.fade.toDouble()); put("visible", e.visible)
+            put("orbitRx", e.orbitRx.toDouble()); put("orbitRy", e.orbitRy.toDouble()); put("smoke", e.smoke.toDouble())
+            put("ysort", e.ysort); put("front", e.front); put("locked", e.locked)
         }) }
     }
 
@@ -161,7 +175,10 @@ internal object AmbientCompositionJson {
                 anim = enumOr(o.optString("anim"), AmbientAnim.NONE), animAmount = o.f("animAmount", 1f, 0f, 2f),
                 animSpeed = o.f("animSpeed", 1f, .1f, 3f), animPhase = o.f("animPhase", 0f, -10f, 10f),
                 glint = o.f("glint", 0f, 0f, 1f), shadow = o.f("shadow", 0f, 0f, 1f), tint = o.optInt("tint", 0),
-                fade = o.f("fade", 0f, 0f, 1f), visible = o.optBoolean("visible", true), locked = o.optBoolean("locked", false)
+                fade = o.f("fade", 0f, 0f, 1f),
+                orbitRx = o.f("orbitRx", 0f, 0f, .6f), orbitRy = o.f("orbitRy", 0f, 0f, .6f), smoke = o.f("smoke", 0f, 0f, 1f),
+                ysort = o.optBoolean("ysort", false), front = o.optBoolean("front", false),
+                visible = o.optBoolean("visible", true), locked = o.optBoolean("locked", false)
             )
         }
         return out

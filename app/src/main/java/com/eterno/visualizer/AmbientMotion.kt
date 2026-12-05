@@ -79,9 +79,67 @@ internal object AmbientMotion {
             AmbientAnim.FLOAT -> lift = floatOffset(u, loopSeconds, e.animAmount, e.animSpeed, e.animPhase)
             AmbientAnim.BREATHE -> scale = 1f + .025f * e.animAmount * (breathe(u, loopSeconds, e.animSpeed, e.animPhase) - .5f) * 2f
             AmbientAnim.FLICKER -> alpha = flicker(u, loopSeconds, e.animSpeed, e.animPhase).coerceAtMost(1f)
-            AmbientAnim.NONE -> Unit
+            AmbientAnim.NONE, AmbientAnim.ORBIT -> Unit
         }
         out[0] = angle; out[1] = lift; out[2] = scale; out[3] = alpha
+    }
+
+    /**
+     * ORBIT pose at loop phase [u] into [out] = {x px, y px (base line), scale multiplier,
+     * signed horizontal scale (facing × foreshortening), rotation°, depth −1 (back) .. 1 (front)}.
+     * The track is a circle seen from a low angle: uniform angle = uniform speed, so cars
+     * keep their spacing; the front half moves right, the back half left; at the two ends
+     * the car turns towards/away from the camera and narrows.
+     */
+    fun orbitPose(e: AmbientElement, u: Double, loopSeconds: Int, out: FloatArray) {
+        val laps = cycles(loopSeconds, e.animSpeed, 14f)
+        val th = PI / 2 + e.animPhase - TAU * laps * u
+        val rx = e.orbitRx * AmbientDesign.W; val ry = e.orbitRy * AmbientDesign.H
+        val s = kotlin.math.sin(th); val c = kotlin.math.cos(th)
+        out[0] = (e.x * AmbientDesign.W + rx * c).toFloat()
+        out[1] = (e.y * AmbientDesign.H + ry * s).toFloat()
+        out[2] = (.74 + .26 * (s + 1) / 2).toFloat()
+        val facing = if (s >= 0) 1f else -1f
+        out[3] = facing * (.28f + .72f * abs(s).toFloat())
+        // Screen direction of travel; a mirrored sprite measures its tilt from 180°.
+        val vx = rx * s; val vy = -ry * c
+        var deg = Math.toDegrees(kotlin.math.atan2(vy, vx))
+        if (facing < 0) deg = if (deg > 0) deg - 180 else deg + 180
+        out[4] = (e.rotation + deg.coerceIn(-14.0, 14.0) * abs(s)).toFloat()
+        out[5] = s.toFloat()
+    }
+
+    /** Puffs alive at once and puffs per loop for a locomotive chimney. */
+    const val SMOKE_ALIVE = 10
+    /** Chimney top of the bundled locomotive, in sprite heights from the base centre (locomotive.svg). */
+    const val CHIMNEY_X = .48f
+    const val CHIMNEY_Y = .8f
+    fun smokePuffsPerLoop(loopSeconds: Int, speed: Float): Int = cycles(loopSeconds, speed, .5f)
+
+    /**
+     * Smoke puff [j] (0 = youngest) of a locomotive at [u] into [out] = {x, y, radius, alpha}.
+     * Each puff starts where the chimney was when it was emitted (so the smoke trails
+     * behind the train), rises, grows and fades. Emission times are on a grid of whole
+     * puffs per loop, so the loop closes without a seam.
+     */
+    fun smokePuff(e: AmbientElement, j: Int, u: Double, loopSeconds: Int, work: FloatArray, out: FloatArray) {
+        val per = smokePuffsPerLoop(loopSeconds, e.animSpeed)
+        val slots = u * per
+        val slot = floor(slots)
+        val f = slots - slot
+        val emitU = (slot - j) / per
+        val age = ((j + f) / SMOKE_ALIVE).toFloat()
+        orbitPose(e, emitU, loopSeconds, work)
+        val h = e.scale * AmbientDesign.H * work[2]
+        // Chimney: ahead of the centre and near the top of the locomotive (sprite faces right).
+        val cx = work[0] + CHIMNEY_X * h * work[3]
+        val cy = work[1] - CHIMNEY_Y * h
+        val sway = (sin(TAU * (emitU * 3 + j * .37)) * 4.0).toFloat()
+        out[0] = cx + sway * age
+        out[1] = cy - age * h * 1.25f
+        out[2] = h * (.07f + .2f * age)
+        val born = smoothstep(0.0, .1, age.toDouble()).toFloat()
+        out[3] = (e.smoke * .6f * born * (1f - age) * (1f - age)).coerceIn(0f, 1f)
     }
 
     /** Vertical offset (fraction of the design height) for FLOAT. */
@@ -186,6 +244,25 @@ internal object AmbientMotion {
                 val a = TAU * (u + offset)
                 out[0] = cx + (r * sin(a)).toFloat(); out[1] = cy + (r * .6 * sin(2 * a + swayPhase)).toFloat()
                 out[2] = size; out[3] = (alpha * (.6f + .4f * sin(a + swayPhase).toFloat())).coerceIn(0f, 1f); out[4] = 0f
+                return
+            }
+            AmbientParticleKind.GLOBE_SNOW -> {
+                // Inside the globe: falls slowly while the water swirls it side to side.
+                val gcx = (x0 + x1) / 2; val gcy = (yTop + yBottom) / 2
+                val r = minOf(x1 - x0, yBottom - yTop) / 2
+                val c = max(1, (cycles(loopSeconds, layer.speed, 9f) * (.7f + .6f * z)).roundToInt())
+                val p = ((u * c + offset) % 1.0 + 1.0) % 1.0
+                val y = gcy - r * .94 + r * 1.88 * p
+                val dy = y - gcy
+                val half = kotlin.math.sqrt(max(0.0, (r * r - dy * dy).toDouble())) * .9
+                val k = (1 + (hash(i, 7, s) * 2).toInt()) * (if (hash(i, 9, s) > .5f) 1 else -1)
+                val reach = .25 + .7 * hash(i, 5, s)
+                val swirl = sin(TAU * k * u + swayPhase) * reach + .12 * layer.turbulence * sin(TAU * 3 * k * u + 2 * swayPhase)
+                out[0] = (gcx + half * swirl).toFloat()
+                out[1] = y.toFloat()
+                out[2] = size
+                out[3] = (alpha * smoothstep(0.0, .1, p) * (1 - smoothstep(.86, 1.0, p))).toFloat().coerceIn(0f, 1f)
+                out[4] = swayPhase.toFloat()
                 return
             }
             else -> Unit

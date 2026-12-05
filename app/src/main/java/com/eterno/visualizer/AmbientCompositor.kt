@@ -68,7 +68,15 @@ internal class AmbientCompositor(
     private val add = PorterDuffXfermode(PorterDuff.Mode.ADD)
     private val dst = RectF()
     private val pts = FloatArray(2)
-    private val pose = FloatArray(4)
+    private val pose = FloatArray(6)
+    private val work = FloatArray(6)
+    private val puff = FloatArray(4)
+    /** Depth-sorted group (toy train, tree, gifts): drawn where its first member is listed. */
+    private val ysortIdx = cfg.elements.indices.filter { cfg.elements[it].ysort && cfg.elements[it].visible }.toIntArray()
+    private val ysortOrder = IntArray(ysortIdx.size)
+    private val ysortY = FloatArray(ysortIdx.size)
+    /** Circular clips of the globe-snow layers (built once). */
+    private val globeClips = HashMap<String, Path>()
     /** Elements baked into the background (static, before the first moving one, no back particles). */
     private val baked: Int
     val overlay: Bitmap
@@ -79,8 +87,14 @@ internal class AmbientCompositor(
             sprites?.load(e.asset, maxPx)?.let { bitmaps[e.asset] = it }
         }
         val hasBack = cfg.particleLayers.any { it.visible && it.depth == AmbientDepth.BACK && it.density > 0 }
-        baked = if (hasBack) 0 else cfg.elements.indexOfFirst { it.visible && (it.anim != AmbientAnim.NONE || it.asset.startsWith("proc:")) }
+        baked = if (hasBack) 0 else cfg.elements.indexOfFirst { it.visible &&
+                (it.anim != AmbientAnim.NONE || it.asset.startsWith("proc:") || it.ysort || it.front) }
             .let { if (it < 0) cfg.elements.size else it }
+        for (layer in cfg.particleLayers) if (layer.kind == AmbientParticleKind.GLOBE_SNOW) {
+            val a = layer.area; val w = AmbientDesign.W; val h = AmbientDesign.H
+            val r = minOf((a[2] - a[0]) * w, (a[3] - a[1]) * h) / 2
+            globeClips[layer.id] = Path().apply { addCircle((a[0] + a[2]) / 2 * w, (a[1] + a[3]) / 2 * h, r, Path.Direction.CW) }
+        }
         overlay = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888).also { bakeOverlay(Canvas(it)) }
     }
 
@@ -113,9 +127,33 @@ internal class AmbientCompositor(
     fun drawScene(c: Canvas, t: Double) {
         val u = AmbientMotion.phase(t, cfg.loopSeconds)
         drawParticles(c, AmbientDepth.BACK, u)
-        for (i in baked until cfg.elements.size) drawElement(c, cfg.elements[i], u)
+        val firstSorted = if (ysortIdx.isEmpty()) -1 else ysortIdx[0]
+        for (i in baked until cfg.elements.size) {
+            val e = cfg.elements[i]
+            if (e.front) continue
+            if (e.ysort) { if (i == firstSorted) drawSorted(c, u); continue }
+            drawElement(c, e, u)
+        }
         for (l in cfg.lights) if (l.visible) drawLights(c, l, u)
         drawParticles(c, AmbientDepth.MID, u)
+        for (i in baked until cfg.elements.size) if (cfg.elements[i].front && !cfg.elements[i].ysort) drawElement(c, cfg.elements[i], u)
+    }
+
+    /** Painter's algorithm for the depth-sorted group: farther base line first (no allocation). */
+    private fun drawSorted(c: Canvas, u: Double) {
+        val n = ysortIdx.size
+        for (k in 0 until n) {
+            val e = cfg.elements[ysortIdx[k]]
+            ysortY[k] = if (e.anim == AmbientAnim.ORBIT) { AmbientMotion.orbitPose(e, u, cfg.loopSeconds, work); work[1] }
+                else e.y * AmbientDesign.H
+            ysortOrder[k] = k
+        }
+        for (a in 1 until n) { // insertion sort, stable for equal base lines (keeps list order)
+            val v = ysortOrder[a]; var b = a - 1
+            while (b >= 0 && ysortY[ysortOrder[b]] > ysortY[v]) { ysortOrder[b + 1] = ysortOrder[b]; b-- }
+            ysortOrder[b + 1] = v
+        }
+        for (k in 0 until n) drawElement(c, cfg.elements[ysortIdx[ysortOrder[k]]], u)
     }
 
     fun drawFront(c: Canvas, t: Double) = drawParticles(c, AmbientDepth.FRONT, AmbientMotion.phase(t, cfg.loopSeconds))
@@ -124,6 +162,7 @@ internal class AmbientCompositor(
         if (!e.visible || e.opacity <= 0f) return
         if (e.asset == "proc:fire") { drawFire(c, e, u); return }
         val b = bitmaps[e.asset] ?: return
+        if (e.anim == AmbientAnim.ORBIT) { drawOrbiting(c, e, b, u); return }
         AmbientMotion.elementPose(e, u, cfg.loopSeconds, pose)
         val angle = pose[0]; val lift = pose[1]; val scaleMul = pose[2]; val alphaMul = pose[3]
         val heightDesign = e.scale * AmbientDesign.H * scaleMul
@@ -163,6 +202,43 @@ internal class AmbientCompositor(
             p.reset(); p.isFilterBitmap = true; p.xfermode = screen; p.colorFilter = filter(0xFFFFF4D6.toInt())
             p.alpha = (e.glint * (55 + 120 * abs(swing).coerceAtMost(1f)) * e.opacity).toInt().coerceIn(0, 255)
             dst.set(pts[0] - r, pts[1] - r * 1.4f, pts[0] + r, pts[1] + r * 1.4f)
+            c.drawBitmap(soft, null, dst, p)
+        }
+    }
+
+    /** A car going round the track: foreshortened at the ends, mirrored on the far side, with smoke. */
+    private fun drawOrbiting(c: Canvas, e: AmbientElement, b: Bitmap, u: Double) {
+        if (e.smoke > 0f) drawSmoke(c, e, u)
+        AmbientMotion.orbitPose(e, u, cfg.loopSeconds, pose)
+        val hd = e.scale * AmbientDesign.H * pose[2]
+        val s = hd / b.height
+        m.reset()
+        m.postTranslate(-e.pivotX * b.width, -e.pivotY * b.height)
+        m.postScale(s * pose[3], s)
+        m.postRotate(pose[4])
+        m.postTranslate(pose[0], pose[1])
+        if (e.shadow > 0f) { // contact shadow on the floor, squashed under the car
+            p.reset(); p.isFilterBitmap = true; p.colorFilter = shadowFilter
+            p.alpha = (e.opacity * e.shadow * 120).toInt().coerceIn(0, 255)
+            val w = b.width * s * abs(pose[3])
+            dst.set(pose[0] - w * .52f, pose[1] - hd * .05f, pose[0] + w * .52f, pose[1] + hd * .07f)
+            c.drawBitmap(soft, null, dst, p)
+        }
+        p.reset(); p.isFilterBitmap = true; p.isAntiAlias = true
+        if (e.tint != 0) p.colorFilter = filter(e.tint)
+        // The far side sits in the tree's shade.
+        p.alpha = (e.opacity * (.82f + .18f * (pose[5] + 1) / 2) * 255).toInt().coerceIn(0, 255)
+        c.drawBitmap(b, m, p)
+    }
+
+    private fun drawSmoke(c: Canvas, e: AmbientElement, u: Double) {
+        for (j in AmbientMotion.SMOKE_ALIVE - 1 downTo 0) {
+            AmbientMotion.smokePuff(e, j, u, cfg.loopSeconds, work, puff)
+            if (puff[3] <= .01f) continue
+            val r = puff[2]
+            p.reset(); p.isFilterBitmap = true; p.colorFilter = filter(0xFFF1EEE8.toInt())
+            p.alpha = (puff[3] * 255).toInt().coerceIn(0, 255)
+            dst.set(puff[0] - r, puff[1] - r * .85f, puff[0] + r, puff[1] + r * .85f)
             c.drawBitmap(soft, null, dst, p)
         }
     }
@@ -244,6 +320,8 @@ internal class AmbientCompositor(
             if (!layer.visible || layer.depth != depth || layer.density <= 0) continue
             val softDraw = layer.blur > .05f || layer.kind == AmbientParticleKind.BOKEH
             val colorFilter = filter(layer.color)
+            val clip = globeClips[layer.id]
+            if (clip != null) { c.save(); c.clipPath(clip) }
             for (i in 0 until layer.density.coerceAtMost(AmbientCompositionJson.MAX_PARTICLES)) {
                 AmbientMotion.particle(layer, i, u, cfg.loopSeconds, state)
                 val a = state[3]
@@ -275,6 +353,7 @@ internal class AmbientCompositor(
                     }
                 }
             }
+            if (clip != null) c.restore()
         }
     }
 

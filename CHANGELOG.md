@@ -2,6 +2,18 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.1.0-cover · Capa · YouTube — dois templates novos na aba Spectrum] — 2026-12-07
+
+- **Removidos da galeria:** Estúdio Noturno · Cinema, Void Singularity, Liquid Chrome, Cyber Overdrive e VHS Analog Hell. A cena `GENERATIVE_WORLD` continua no código: projetos salvos abrem com o mundo e os ajustes intactos (aparecem como "Mundos Generativos (legado)"), e os fundos do Lyrics Studio não mudam. O Cinema Engine continua disponível nas cenas GPU.
+- **Nova cena `COVER_STAGE`** (`CoverStage.kt`, `CoverStageShader.kt`, `CoverArtTexture.kt`, `CoverStagePanel.kt`): a capa nítida no centro, sobre ela mesma ampliada e desfocada. Uma passada GLSL ES 3.00 + o POST compartilhado.
+  - **Capa em Destaque · YouTube** (pedido do fundador): o visual da referência, com beat e deriva leves.
+  - **Vitrine Eterna · YouTube** (criação própria): capa em 3D sobre piso de vidro, reflexo, ecos no kick, espectro na cor média da capa, poeira de luz e luz vazada.
+- Imagem da capa: a escolhida pelo criador → a capa embutida na música → um cartão gerado com o nome. Textura com mipmaps (máx. 1024 px); o desfoque lê os níveis menores (disco de ângulo áureo, 12 amostras; 7 no Econômico).
+- Tudo ajustável no painel Visual: tamanho, cantos, sombra, halo, borda e cor, ângulo 3D; desfoque, ampliação, brilho, saturação e vinheta do fundo; reação ao beat (fundo, capa, os dois ou nenhum) com força e pulso; efeitos do fundo no kick com liga/desliga (zoom, clarão, foco, onda de choque, separação RGB); movimento aleatório (fundo, capa ou os dois) com quantidade, velocidade e rotação; distorções leves (onda, líquido, redemoinho, calor) e extras (poeira, luz vazada, brilho, ecos, reflexo, espectro, granulado).
+- Determinismo: movimento e beat são funções puras do tempo de mídia e do kick analisado (`CoverStageMath`); sem análise de beat, o kick fica desligado. Projeto JSON ganha o objeto `cover` (chaves ausentes = padrão).
+- Testes: `CoverStageTest` (galeria, presets, JSON, sanitização, alvo do beat, envelope, deriva limitada/contínua, retrato, fonte da capa, contrato do shader). `GenerativeWorldTest` e `CinemaEngineTest` reescritos sem os presets removidos.
+- Revisão visual feita só em WebGL2 (Chromium headless, SwiftShader) com o mesmo shader. **Não testado no Redmi.**
+
 ## [Repositório · preparação para open source] — 2026-12-05
 
 - Removidos do repositório o `AVRX.zip` (APK de terceiros) e as cinco amostras `.viz` da raiz (imagens de origem desconhecida). Nenhum código os usava. **Atenção:** continuam no histórico do Git.

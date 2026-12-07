@@ -234,6 +234,7 @@ internal object VisualizerProjectStore {
             })
             put("exportSize", s.exportSize.name)
             put("exportFps", s.exportFps)
+            put("cover", CoverStageJson.write(s.cover))
             put("templateId", s.templateId)
             put("templateTransition", s.templateTransition.name)
             put("templateTransitionDurationMs", s.templateTransitionDurationMs)
@@ -440,6 +441,7 @@ internal object VisualizerProjectStore {
                         motionLevel = param("motionLevel", defaults.motionLevel)
                     ).sanitized()
                 } ?: CrimsonControls(),
+                cover = CoverStageJson.read(json.optJSONObject("cover")),
                 exportSize = runCatching { enumValueOf<ExportSize>(json.optString("exportSize")) }
                     .getOrDefault(d.exportSize),
                 exportFps = json.optInt("exportFps", d.exportFps).let { if (it in listOf(24,30,60)) it else 30 },

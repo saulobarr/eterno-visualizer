@@ -1,0 +1,210 @@
+package com.eterno.visualizer
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.abs
+
+class CoverStageTest {
+    private val removed = listOf("REBORN_CINEMA", "VOID_SINGULARITY", "LIQUID_CHROME",
+        "CYBER_OVERDRIVE", "VHS_ANALOG_HELL")
+
+    @Test
+    fun removedTemplatesAreGoneFromEnumAndGallery() {
+        val names = StudioPreset.values().map { it.name }
+        removed.forEach { assertFalse(it, it in names) }
+        assertEquals(StudioPreset.COVER_SPOTLIGHT, MainScreensLogic.gallery[0])
+        assertEquals(StudioPreset.COVER_VITRINE, MainScreensLogic.gallery[1])
+        assertTrue(StudioPreset.COVER_SPOTLIGHT in MainScreensLogic.featured)
+        assertTrue(StudioPreset.COVER_VITRINE in MainScreensLogic.featured)
+    }
+
+    @Test
+    fun coverPresetsApplyTheirSceneAndStyle() {
+        val spot = StudioPreset.COVER_SPOTLIGHT.apply()
+        val vit = StudioPreset.COVER_VITRINE.apply()
+        assertEquals(StudioScene.COVER_STAGE, spot.scene)
+        assertEquals(StudioScene.COVER_STAGE, vit.scene)
+        assertEquals(CoverLayout.SPOTLIGHT, spot.cover.layout)
+        assertEquals(CoverLayout.VITRINE, vit.cover.layout)
+        listOf(spot, vit).forEach {
+            assertTrue(it.gpuPreviewEnabled)
+            assertEquals(CameraShakePreset.OFF, it.cameraPreset)
+            assertFalse(it.centerTextEnabled)
+            assertFalse(it.showTimecode)
+            assertEquals(0f, it.vignetteStrength, 0f)
+        }
+    }
+
+    @Test
+    fun curatedCoverTemplateKeepsCreatorImageButHidesTitle() {
+        val current = VisualizerSettings(backgroundImageUri = "content://cover/1", centerText = "MINHA MUSICA")
+        val next = StudioPreset.COVER_VITRINE.curatedFor(current)
+        assertEquals("content://cover/1", next.backgroundImageUri)
+        assertEquals("MINHA MUSICA", next.centerText)
+        assertFalse(next.centerTextEnabled)
+        assertEquals(StudioScene.COVER_STAGE, next.scene)
+    }
+
+    @Test
+    fun projectJsonRoundTripKeepsEveryCoverControl() {
+        val custom = CoverStageControls.vitrine().copy(
+            beatTarget = CoverBeatTarget.BACKGROUND, motionTarget = CoverMotionTarget.COVER,
+            bgBeatFx = false, coverBorder = .3f, coverBorderColor = "#FF8800",
+            distortHeat = .4f, distortSwirl = .2f, bgZoom = 2.2f)
+        val settings = StudioPreset.COVER_VITRINE.apply().copy(cover = custom,
+            templateId = StudioPreset.COVER_VITRINE.name)
+        val back = VisualizerProjectStore.deserialize(VisualizerProjectStore.serialize(settings))
+        assertEquals(StudioScene.COVER_STAGE, back.scene)
+        assertEquals(StudioPreset.COVER_VITRINE.name, back.templateId)
+        assertEquals(custom.sanitized(), back.cover)
+    }
+
+    @Test
+    fun legacyProjectWithoutCoverObjectGetsDefaults() {
+        val json = org.json.JSONObject(VisualizerProjectStore.serialize(VisualizerSettings()))
+            .apply { remove("cover") }.toString()
+        assertEquals(CoverStageControls(), VisualizerProjectStore.deserialize(json).cover)
+    }
+
+    @Test
+    fun projectOfARemovedTemplateKeepsItsScene() {
+        val legacy = org.json.JSONObject(VisualizerProjectStore.serialize(
+            VisualizerSettings(scene = StudioScene.GENERATIVE_WORLD,
+                generativeWorld = GenerativeWorld.LIQUID_CHROME)))
+            .put("templateId", "LIQUID_CHROME").toString()
+        val back = VisualizerProjectStore.deserialize(legacy)
+        assertEquals(StudioScene.GENERATIVE_WORLD, back.scene)
+        assertEquals(GenerativeWorld.LIQUID_CHROME, back.generativeWorld)
+        assertEquals("", back.templateId)
+        assertEquals("Mundos Generativos (legado)", MainScreensLogic.sceneLabel(StudioScene.GENERATIVE_WORLD))
+    }
+
+    @Test
+    fun sanitizeClampsAndRepairsBadValues() {
+        val bad = CoverStageControls(coverSize = 9f, bgZoom = Float.NaN, bgBlur = -1f,
+            beatAmount = 7f, coverBorderColor = "verde", fxEcho = Float.POSITIVE_INFINITY)
+        val s = bad.sanitized()
+        assertEquals(1f, s.coverSize, 0f)
+        assertEquals(CoverStageControls().bgZoom, s.bgZoom, 0f)
+        assertEquals(0f, s.bgBlur, 0f)
+        assertEquals(1.5f, s.beatAmount, 0f)
+        assertEquals("#FFFFFF", s.coverBorderColor)
+        assertEquals(0f, s.fxEcho, 0f)
+        assertEquals(CoverStageControls.vitrine(), CoverStageControls.vitrine().sanitized())
+        assertEquals(CoverStageControls.spotlight(), CoverStageControls.spotlight().sanitized())
+    }
+
+    @Test
+    fun beatTargetGatesBackgroundAndCover() {
+        val out = FloatArray(2)
+        val base = CoverStageControls(beatAmount = 1f)
+        CoverStageMath.beatResponse(base.copy(beatTarget = CoverBeatTarget.BOTH), 1f, 0f, out)
+        assertEquals(1f, out[0], 1e-6f); assertEquals(1f, out[1], 1e-6f)
+        CoverStageMath.beatResponse(base.copy(beatTarget = CoverBeatTarget.BACKGROUND), 1f, 0f, out)
+        assertEquals(1f, out[0], 1e-6f); assertEquals(0f, out[1], 0f)
+        CoverStageMath.beatResponse(base.copy(beatTarget = CoverBeatTarget.COVER), 1f, 0f, out)
+        assertEquals(0f, out[0], 0f); assertEquals(1f, out[1], 1e-6f)
+        CoverStageMath.beatResponse(base.copy(beatTarget = CoverBeatTarget.NONE), 1f, 1f, out)
+        assertEquals(0f, out[0], 0f); assertEquals(0f, out[1], 0f)
+        // Drive is bounded even with a full kick and full bass.
+        CoverStageMath.beatResponse(base.copy(beatAmount = 1.5f), 1f, 1f, out)
+        assertEquals(1.8f, out[0], 1e-5f)
+    }
+
+    @Test
+    fun kickEnvelopeDecaysAndIsZeroWithoutKick() {
+        assertEquals(0f, CoverStageMath.kickEnvelope(-1f, 1f), 0f)
+        assertEquals(0f, CoverStageMath.kickEnvelope(Float.NaN, 1f), 0f)
+        assertEquals(.8f, CoverStageMath.kickEnvelope(0f, .8f), 1e-6f)
+        val a = CoverStageMath.kickEnvelope(50f, 1f)
+        val b = CoverStageMath.kickEnvelope(300f, 1f)
+        assertTrue(a in 0f..1f && b < a && b < .2f)
+    }
+
+    @Test
+    fun driftIsBoundedDeterministicAndContinuous() {
+        val a = FloatArray(3); val b = FloatArray(3); val prev = FloatArray(3)
+        CoverStageMath.drift(0f, 1f, 1, prev)
+        var t = 0f
+        while (t < 600f) {
+            CoverStageMath.drift(t, 1f, 1, a)
+            CoverStageMath.drift(t, 1f, 1, b)
+            for (i in 0..2) {
+                assertTrue(a[i] in -1f..1f)
+                assertEquals(a[i], b[i], 0f)
+                // 1/60 s apart at full speed: never a visible jump.
+                assertTrue(abs(a[i] - prev[i]) < .05f)
+            }
+            a.copyInto(prev)
+            t += 1f / 60f
+        }
+    }
+
+    @Test
+    fun motionTargetsAreRespectedAndStayLight() {
+        val bg = FloatArray(3); val cov = FloatArray(5)
+        val off = CoverStageControls(motionTarget = CoverMotionTarget.OFF, coverTilt = .5f)
+        CoverStageMath.backgroundMotion(off, 12f, bg)
+        CoverStageMath.coverMotion(off, 12f, cov)
+        assertTrue(bg.all { it == 0f })
+        assertEquals(0f, cov[0], 0f); assertEquals(0f, cov[1], 0f); assertEquals(0f, cov[2], 0f)
+        assertEquals(.15f, cov[3], 1e-6f) // the static 3D angle stays
+
+        val full = CoverStageControls(motionTarget = CoverMotionTarget.BOTH, motionAmount = 1f,
+            motionRotation = 1f, motionSpeed = 1f)
+        var t = 0f
+        while (t < 120f) {
+            CoverStageMath.backgroundMotion(full, t, bg)
+            CoverStageMath.coverMotion(full, t, cov)
+            assertTrue(abs(bg[0]) <= .045f && abs(bg[1]) <= .030f && abs(bg[2]) <= .0437f)
+            assertTrue(abs(cov[0]) <= .022f && abs(cov[1]) <= .018f && abs(cov[2]) <= .0524f)
+            t += .37f
+        }
+        val bgOnly = full.copy(motionTarget = CoverMotionTarget.BACKGROUND)
+        CoverStageMath.coverMotion(bgOnly, 5f, cov)
+        assertEquals(0f, cov[0], 0f)
+    }
+
+    @Test
+    fun squareFitsPortraitFrames() {
+        val c = CoverStageControls(coverSize = 1f)
+        assertEquals(1f, CoverStageMath.coverSide(c, 16f / 9f), 0f)
+        val portrait = CoverStageMath.coverSide(c, 9f / 16f)
+        assertTrue(portrait <= 9f / 16f * .8f + 1e-6f)
+        assertEquals(0f, CoverStageMath.coverCenterY(c, 16f / 9f), 0f)
+        assertTrue(CoverStageMath.coverCenterY(CoverStageControls.vitrine(), 16f / 9f) > 0f)
+    }
+
+    @Test
+    fun coverArtSourceRules() {
+        assertEquals(CoverArtSource.CUSTOM, CoverArtSource.pick("content://x", true))
+        assertEquals(CoverArtSource.ALBUM, CoverArtSource.pick("", true))
+        assertEquals(CoverArtSource.PLACEHOLDER, CoverArtSource.pick("file:///x", false))
+        assertEquals(1, CoverArtSource.sampleSize(1000, 1000))
+        assertEquals(4, CoverArtSource.sampleSize(3000, 3000))
+        assertEquals(9f, CoverArtSource.mipLevels(512, 512), 0f)
+        assertEquals(10f, CoverArtSource.mipLevels(1024, 600), 0f)
+        val crop = FloatArray(2)
+        CoverArtSource.crop(1000, 500, crop)
+        assertEquals(.5f, crop[0], 1e-6f); assertEquals(1f, crop[1], 1e-6f)
+    }
+
+    @Test
+    fun shaderDeclaresEveryUniformTheRendererSets() {
+        val fs = CoverStageShader.FRAGMENT
+        listOf("uCover", "uSpec", "uAspect", "uCoverCrop", "uCoverLods", "uCoverTexel", "uTime",
+            "uQuality", "uKickBg", "uKickCover", "uKickAge", "uEchoGate", "uBgMotion", "uCoverMotion",
+            "uTilt", "uCoverSize", "uCoverY", "uCoverRadius", "uCoverShadow", "uCoverBorder",
+            "uBorderColor", "uCoverGlow", "uCoverPulse", "uBgBlur", "uBgZoom", "uBgBright", "uBgSat",
+            "uBgVignette", "uFxZoom", "uFxFlash", "uFxFocus", "uFxShock", "uFxSplit", "uDWave",
+            "uDLiquid", "uDSwirl", "uDHeat", "uDSpeed", "uDust", "uLeak", "uSheen", "uGrain",
+            "uEcho", "uReflect", "uSpectrum").forEach {
+            assertTrue(it, Regex("uniform \\w+ $it;").containsMatchIn(fs))
+        }
+        assertTrue(fs.startsWith("#version 300 es"))
+        // Animated only by uniforms (media time): no wall-clock inputs in the shader.
+        assertFalse(fs.contains("gl_FragCoord.xy + uTime"))
+    }
+}

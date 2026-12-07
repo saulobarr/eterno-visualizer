@@ -204,6 +204,13 @@ internal class EternoGpuRenderer(
     private var felinePostProgram = 0
     private var sparkProgram = 0
     private var generativeWorldProgram = 0
+    // Cover Stage (1.1.0): one pass over the cover texture, then the shared POST.
+    private var coverStageProgram = 0
+    private val coverArt = CoverArtTexture(appContext)
+    private val coverBeat = FloatArray(2)
+    private val coverBgMotion = FloatArray(3)
+    private val coverMotion = FloatArray(5)
+    private val coverCrop = FloatArray(2)
     private val postCamera = FloatArray(PostCamera.SIZE)
     private val cinemaParams = FloatArray(CinemaEngine.SIZE)
     private val audioBands4 = FloatArray(AudioBandSplitter.SIZE)
@@ -324,6 +331,8 @@ internal class EternoGpuRenderer(
         cyberMaskProgram = 0
         cyberComposeProgram = 0
         generativeWorldProgram = 0
+        coverStageProgram = 0
+        coverArt.resetContext()
         rebornFxProgram = 0
         felineLowTexture = 0
         // GL objects died with the old context; just forget them.
@@ -409,7 +418,8 @@ internal class EternoGpuRenderer(
         }
         val feline = s.scene == StudioScene.FELINE || s.scene == StudioScene.PHONK_PULSE ||
             s.scene == StudioScene.FELINE_REBORN || s.scene == StudioScene.CYBER_REACTOR ||
-            s.scene == StudioScene.GENERATIVE_WORLD
+            s.scene == StudioScene.GENERATIVE_WORLD || s.scene == StudioScene.COVER_STAGE
+        val coverStage = s.scene == StudioScene.COVER_STAGE
         if (s.scene == StudioScene.CRIMSON || s.scene == StudioScene.REFERENCE ||
             feline || s.templateId.isNotBlank()) {
             if (crimsonTitleTexture == 0 || s.centerText != cachedCrimsonTitle) {
@@ -429,7 +439,8 @@ internal class EternoGpuRenderer(
                 referenceNameTexture = createImportedCrimsonLogo(s.profileNameImageUri)
                 cachedReferenceNameUri = s.profileNameImageUri
             }
-            if (feline && s.backgroundImageUri != cachedFelineBackgroundUri) {
+            // Cover Stage reads its image through CoverArtTexture, not this texture.
+            if (feline && !coverStage && s.backgroundImageUri != cachedFelineBackgroundUri) {
                 if (felineBackgroundTexture != 0) GLES30.glDeleteTextures(1,
                     intArrayOf(felineBackgroundTexture), 0)
                 felineBackgroundTexture = createFelineBackground(s.backgroundImageUri)
@@ -614,7 +625,8 @@ internal class EternoGpuRenderer(
             uniform1i(compositeProgram, "uBloom", 1)
             uniform1f(compositeProgram, "uBloomStrength", if (b != null) s.glowStrength * 0.9f else 0f)
             // Feline: RGB split bursts on each kick (phonk edit look).
-            val felineSplit = if (feline && engine.kickAgeMs >= 0f)
+            // Cover Stage has its own (gated) RGB split; never add the Feline one.
+            val felineSplit = if (feline && !coverStage && engine.kickAgeMs >= 0f)
                 kotlin.math.exp(-engine.kickAgeMs * .006f) * engine.kickConfidence *
                     s.crimson.sanitized().kickRippleLevel * .45f *
                     beatFrame.intensity.coerceIn(0f, 1f) *
@@ -713,6 +725,10 @@ internal class EternoGpuRenderer(
         }
         if (s.scene == StudioScene.GENERATIVE_WORLD) {
             drawGenerativeWorld(s)
+            return
+        }
+        if (s.scene == StudioScene.COVER_STAGE) {
+            drawCoverStage(s)
             return
         }
         if (s.scene == StudioScene.FELINE || s.scene == StudioScene.PHONK_PULSE ||
@@ -1395,6 +1411,165 @@ internal class EternoGpuRenderer(
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
     }
 
+    /**
+     * Cover Stage (1.1.0): the cover in the centre over itself, enlarged and blurred.
+     * All motion and beat inputs come from media time and the analysed kick
+     * ([CoverStageMath]); then the shared POST pass (PostCamera + Cinema Engine).
+     */
+    private fun drawCoverStage(s: VisualizerSettings) {
+        if (coverStageProgram == 0) {
+            coverStageProgram = runCatching { link(FULLSCREEN_VS, CoverStageShader.FRAGMENT) }
+                .onFailure { Log.e("EternoCover", "Cover Stage shader unavailable", it) }
+                .getOrDefault(-1)
+        }
+        if (felinePostProgram == 0) {
+            felinePostProgram = runCatching { link(FULLSCREEN_VS, FelineAveeShader.POST) }
+                .onFailure { Log.e("EternoCover", "POST shader unavailable", it) }
+                .getOrDefault(-1)
+        }
+        if (coverStageProgram <= 0 || felinePostProgram <= 0) {
+            GLES30.glClearColor(.02f, .015f, .03f, 1f)
+            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+            return
+        }
+        val previousFbo = IntArray(1)
+        val viewport = IntArray(4)
+        GLES30.glGetIntegerv(GLES30.GL_FRAMEBUFFER_BINDING, previousFbo, 0)
+        GLES30.glGetIntegerv(GLES30.GL_VIEWPORT, viewport, 0)
+        val fullW = max(16, viewport[2])
+        val fullH = max(16, viewport[3])
+        val scaleDiv = if (s.quality == RenderQuality.ECO) 2 else 1
+        val targetW = max(16, fullW / scaleDiv)
+        val targetH = max(16, fullH / scaleDiv)
+        if (felineCompose == null || felineCompose?.w != targetW || felineCompose?.h != targetH) {
+            felineCompose?.destroy()
+            felineCompose = GpuTarget.create(targetW, targetH)
+        }
+        val compose = felineCompose ?: return
+
+        coverArt.ensure(s.backgroundImageUri, s.centerText)
+        if (auraSpectrumTexture == 0) auraSpectrumTexture = createAuraSpectrumTexture()
+        auraSpectrumBytes.clear()
+        for (i in 0 until 64) {
+            val value = spectrumFrame[i].takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
+            auraSpectrumBytes.put((value * 255f).toInt().toByte())
+        }
+        auraSpectrumBytes.flip()
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE3)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, auraSpectrumTexture)
+        GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, 64, 1,
+            GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, auraSpectrumBytes)
+
+        val c = s.cover.sanitized()
+        val now = beatFrame.mediaTimeUs
+        val mediaSec = mediaTimeMs / 1000f
+        val aspect = fullW.toFloat() / fullH
+        val kickValid = beatOfflineReady && engine.kickAgeMs >= 0f
+        val kickAge = if (kickValid) engine.kickAgeMs * .001f else -1f
+        val kickEnv = if (kickValid)
+            CoverStageMath.kickEnvelope(engine.kickAgeMs, engine.kickConfidence) else 0f
+        CoverStageMath.beatResponse(c, kickEnv, engine.bass, coverBeat)
+        CoverStageMath.backgroundMotion(c, mediaSec, coverBgMotion)
+        CoverStageMath.coverMotion(c, mediaSec, coverMotion)
+        CoverArtSource.crop(coverArt.width, coverArt.height, coverCrop)
+        val bgFx = c.bgBeatFx && c.beatTarget.background
+        val coverBeatOn = c.beatTarget.cover && c.beatAmount > 0f
+
+        GLES30.glDisable(GLES30.GL_BLEND)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, compose.fbo)
+        GLES30.glViewport(0, 0, compose.w, compose.h)
+        texture(4, coverArt.id)
+        texture(3, auraSpectrumTexture)
+        var p = coverStageProgram
+        GLES30.glUseProgram(p)
+        uniform1i(p, "uCover", 4)
+        uniform1i(p, "uSpec", 3)
+        uniform2f(p, "uAspect", fullW.toFloat(), fullH.toFloat())
+        uniform2f(p, "uCoverCrop", coverCrop[0], coverCrop[1])
+        uniform1f(p, "uCoverLods", coverArt.lods)
+        uniform1f(p, "uCoverTexel", 1f / max(1, kotlin.math.min(coverArt.width, coverArt.height)))
+        uniform1f(p, "uTime", mediaSec)
+        uniform1f(p, "uQuality", when (s.quality) {
+            RenderQuality.ECO -> 0f
+            RenderQuality.BALANCED -> 0.5f
+            RenderQuality.HIGH -> 1f
+        })
+        uniform1f(p, "uKickBg", coverBeat[0])
+        uniform1f(p, "uKickCover", coverBeat[1])
+        uniform1f(p, "uKickAge", kickAge)
+        uniform1f(p, "uEchoGate", if (coverBeatOn) 1f else 0f)
+        uniform3f(p, "uBgMotion", coverBgMotion[0], coverBgMotion[1], coverBgMotion[2])
+        uniform3f(p, "uCoverMotion", coverMotion[0], coverMotion[1], coverMotion[2])
+        uniform2f(p, "uTilt", coverMotion[3], coverMotion[4])
+        uniform1f(p, "uCoverSize", CoverStageMath.coverSide(c, aspect))
+        uniform1f(p, "uCoverY", CoverStageMath.coverCenterY(c, aspect))
+        uniform1f(p, "uCoverRadius", c.coverRadius)
+        uniform1f(p, "uCoverShadow", c.coverShadow)
+        uniform1f(p, "uCoverBorder", c.coverBorder)
+        val border = StudioHex.color(c.coverBorderColor, androidx.compose.ui.graphics.Color.White)
+        uniform3f(p, "uBorderColor", border.red, border.green, border.blue)
+        uniform1f(p, "uCoverGlow", c.coverGlow)
+        uniform1f(p, "uCoverPulse", if (coverBeatOn) c.coverPulse else 0f)
+        uniform1f(p, "uBgBlur", c.bgBlur)
+        uniform1f(p, "uBgZoom", c.bgZoom)
+        uniform1f(p, "uBgBright", c.bgBrightness)
+        uniform1f(p, "uBgSat", c.bgSaturation)
+        uniform1f(p, "uBgVignette", c.bgVignette)
+        uniform1f(p, "uFxZoom", if (bgFx) c.bgBeatZoom else 0f)
+        uniform1f(p, "uFxFlash", if (bgFx) c.bgBeatFlash else 0f)
+        uniform1f(p, "uFxFocus", if (bgFx) c.bgBeatFocus else 0f)
+        uniform1f(p, "uFxShock", if (bgFx && kickValid) c.bgBeatShock else 0f)
+        uniform1f(p, "uFxSplit", if (bgFx) c.bgBeatSplit else 0f)
+        uniform1f(p, "uDWave", c.distortWave)
+        uniform1f(p, "uDLiquid", c.distortLiquid)
+        uniform1f(p, "uDSwirl", c.distortSwirl)
+        uniform1f(p, "uDHeat", c.distortHeat)
+        uniform1f(p, "uDSpeed", c.distortSpeed)
+        uniform1f(p, "uDust", c.fxDust)
+        uniform1f(p, "uLeak", c.fxLightLeak)
+        uniform1f(p, "uSheen", c.fxSheen)
+        uniform1f(p, "uGrain", c.fxGrain)
+        uniform1f(p, "uEcho", c.fxEcho)
+        uniform1f(p, "uReflect", c.fxReflection)
+        uniform1f(p, "uSpectrum", c.fxSpectrum)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+
+        // Shared POST pass: the creator can still add a camera preset or Cinema Engine.
+        val time = engine.time * s.sceneSpeed
+        val beat = (if (beatFrame.beat > 0f) beatFrame.beat else engine.beat * .6f).coerceIn(0f, 1f)
+        val dropEnv = beatSync.events().envelope(MusicEventKind.DROP, now,
+            FelineRebornShader.DROP_RESPONSE).coerceIn(0f, 1f)
+        val kick = engine.beat.coerceIn(0f, 1f)
+        val controls = s.crimson.sanitized()
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, previousFbo[0])
+        GLES30.glViewport(viewport[0], viewport[1], viewport[2], viewport[3])
+        texture(0, compose.texture)
+        p = felinePostProgram
+        GLES30.glUseProgram(p)
+        uniform1i(p, "uScene", 0)
+        uniform2f(p, "uAspect", fullW.toFloat(), fullH.toFloat())
+        PostCamera.compute(mediaSec, time, beat, kick, kickAge,
+            beatFrame.snare, controls.kickRippleLevel * s.beatSyncImpact, controls.motionLevel,
+            s.cameraPreset, postCamera, s.effectStack)
+        CinemaEngine.compute(mediaSec, beat, kick, kickAge,
+            dropEnv, s.cinemaMode, s.cinemaFlare, s.cinemaBars, s.quality, cinemaParams)
+        uniform2f(p, "uShake", postCamera[0] + cinemaParams[4], postCamera[1] + cinemaParams[5])
+        uniform1f(p, "uRoll", postCamera[2])
+        uniform1f(p, "uZoom", postCamera[3] + cinemaParams[6])
+        uniform1f(p, "uAmount", postCamera[4])
+        uniform2f(p, "uSplit", postCamera[5], postCamera[6])
+        uniform2f(p, "uVel", postCamera[7], postCamera[8])
+        uniform1f(p, "uImpactFrame", if (s.impactFrames) beatSync.impactAt(now) *
+            s.effectStack.gain(StackEffect.IMPACT).coerceIn(0f, 1f) else 0f)
+        uniform1f(p, "uCinemaFlare", cinemaParams[0])
+        uniform3f(p, "uCinemaFlareColor", cinemaParams[1], cinemaParams[2], cinemaParams[3])
+        uniform1f(p, "uCinemaCa", cinemaParams[7])
+        uniform1f(p, "uCinemaFilmic", cinemaParams[8])
+        uniform1f(p, "uCinemaLetterbox", cinemaParams[9])
+        uniform1f(p, "uCinemaDrop", dropEnv)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+    }
+
     /** Background photo: bounded size, mipmapped so the shader can blur cheaply. */
     private fun createFelineBackground(uriString: String): Int {
         val context = appContext ?: return 0
@@ -1908,7 +2083,7 @@ internal class EternoGpuRenderer(
         // Feline Reborn does the same, so it must not stack a title pass on top.
         if (s.scene == StudioScene.FELINE || s.scene == StudioScene.FELINE_REBORN ||
             s.scene == StudioScene.CYBER_REACTOR || s.scene == StudioScene.GENERATIVE_WORLD ||
-            s.scene == StudioScene.PHONK_PULSE) return
+            s.scene == StudioScene.PHONK_PULSE || s.scene == StudioScene.COVER_STAGE) return
         // Text identity off: the logo image (if any) is drawn by its own path.
         if (!s.centerNameTextEnabled) return
         GLES30.glEnable(GLES30.GL_BLEND)

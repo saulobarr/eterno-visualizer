@@ -113,6 +113,8 @@ data class VisualizerSettings(
     val generativeWorld: GenerativeWorld = GenerativeWorld.VOID_SINGULARITY,
     val worldEnergy: Float = 1f,
     val worldChaos: Float = 0.65f,
+    /** Cover Stage (1.1.0): the YouTube cover templates. */
+    val cover: CoverStageControls = CoverStageControls(),
     // Rodada C: when a track is imported into a project, its analysis chooses
     // the template. Off by default: nothing changes until the creator asks.
     val autoPresetOnImport: Boolean = false,
@@ -201,6 +203,8 @@ enum class StudioScene {
     CYBER_REACTOR,
     /** Eterno Studio 1.0: SDF raymarched & domain-warped generative worlds (4-band audio reactive). */
     GENERATIVE_WORLD,
+    /** Cover Stage (1.1.0): the song cover, sharp in the centre over itself enlarged and blurred. */
+    COVER_STAGE,
     /** Lyrics Studio project: background + animated text only (no spectrum). */
     LYRICS
 }
@@ -247,11 +251,8 @@ enum class StudioPreset(val label: String, val subtitle: String) {
     PHONK_PULSE("Phonk Pulse", "Espectro líquido, halo de luz e impacto de edit no beat"),
     FELINE("Feline · Avee Style", "Orelhas reativas, chuva, fumaça e dois logos alternando"),
     FELINE_REBORN("Feline Reborn", "Espectro radial espelhado, orelhas, raios, ondas de choque e granulado"),
-    REBORN_CINEMA("Estúdio Noturno · Cinema", "Reborn âmbar #F8910E, flare anamórfico, filme ACES e impacto no drop"),
-    VOID_SINGULARITY("Void Singularity", "Buraco negro SDF, lente gravitacional e disco de acreção reativo"),
-    LIQUID_CHROME("Liquid Chrome", "Escultura 3D em mercúrio líquido iridescente (SDF raymarching)"),
-    CYBER_OVERDRIVE("Cyber Overdrive", "Túnel hiperespacial hexagonal 3D movido pelo sub-grave"),
-    VHS_ANALOG_HELL("VHS Analog Hell", "Plasma sombrio, glitch magnético de fita e glifo sagrado Phonk"),
+    COVER_SPOTLIGHT("Capa em Destaque · YouTube", "A capa nítida no centro sobre ela mesma, ampliada e desfocada"),
+    COVER_VITRINE("Vitrine Eterna · YouTube", "Capa em 3D sobre piso de vidro, reflexo, ecos no kick e espectro na cor da capa"),
     CYBER_REACTOR("Cyber Reactor", "Anel duplo em contra-rotação, núcleo 3D e raios volumétricos"),
     NIGHTDRIVE("Nightdrive", "Neon limpo e espacial"),
     IMPACT("Impact", "Graves fortes e movimento"),
@@ -275,17 +276,15 @@ enum class StudioPreset(val label: String, val subtitle: String) {
         val fresh = apply()
         val clean = CompositionProject()
         val keepsIdentity = this == FELINE || this == PHONK_PULSE || this == FELINE_REBORN ||
-            this == REBORN_CINEMA || this == CYBER_REACTOR ||
-            this == VOID_SINGULARITY || this == LIQUID_CHROME ||
-            this == CYBER_OVERDRIVE || this == VHS_ANALOG_HELL
+            this == CYBER_REACTOR || this == COVER_SPOTLIGHT || this == COVER_VITRINE
         fun noTitle(project: CompositionProject) = project.withLayer(
             project.layer(LayerId.TITLE).copy(visible = false))
         fun subduedSpectrum(project: CompositionProject, opacity: Float) = project.withLayer(
             project.layer(LayerId.SPECTRUM).copy(opacity = opacity,
                 audioRoute = AudioRoute.KICK, reactivity = .55f))
         val composition = when (this) {
-            FELINE, PHONK_PULSE, FELINE_REBORN, REBORN_CINEMA, CYBER_REACTOR,
-            VOID_SINGULARITY, LIQUID_CHROME, CYBER_OVERDRIVE, VHS_ANALOG_HELL -> clean // The shaders own spectrum, rain, fog and identity.
+            FELINE, PHONK_PULSE, FELINE_REBORN, CYBER_REACTOR -> clean // The shaders own spectrum, rain, fog and identity.
+            COVER_SPOTLIGHT, COVER_VITRINE -> clean // The cover is the whole picture; no bars, no title.
             NIGHTDRIVE, IMPACT, SILK -> clean // preserve the familiar original looks
             MINIMAL -> noTitle(clean).withLayer(clean.layer(LayerId.PARTICLES).copy(visible = false))
             CHROME_PULSE -> noTitle(clean).withLayer(clean.layer(LayerId.PARTICLES).copy(opacity = .45f))
@@ -311,7 +310,7 @@ enum class StudioPreset(val label: String, val subtitle: String) {
             profileNameImageUri = if (keepsIdentity) current.profileNameImageUri else fresh.profileNameImageUri,
             backgroundImageUri = if (keepsIdentity) current.backgroundImageUri else fresh.backgroundImageUri,
             backgroundMirrored = if (keepsIdentity) current.backgroundMirrored else fresh.backgroundMirrored,
-            centerTextEnabled = keepsIdentity || this == NIGHTDRIVE || this == IMPACT || this == SILK ||
+            centerTextEnabled = (keepsIdentity && !fresh.isCoverStage) || this == NIGHTDRIVE || this == IMPACT || this == SILK ||
                 this == CRIMSON || this == AVEE_REFERENCE,
             templateTransition = fresh.templateTransition,
             composition = composition,
@@ -358,63 +357,8 @@ enum class StudioPreset(val label: String, val subtitle: String) {
             showPerformanceHud = false, centerText = "SAULO SONGS",
             centerTextEnabled = true, logoPeriodSeconds = 4f, showTimecode = true
         )
-        REBORN_CINEMA -> FELINE_REBORN.apply().copy(
-            scene = StudioScene.FELINE_REBORN,
-            colorMode = StudioColorMode.GRADIENT,
-            customColorTop = "#FFF2DE", customColorMiddle = "#F8910E",
-            customColorBottom = "#160C05",
-            felineEarStyle = FelineEarStyle.ORGANIC,
-            rebornBackground = RebornBackground.GRID,
-            rebornFloorReflection = true,
-            rebornDolly = .28f,
-            rebornAccent = RebornAccent.CYAN,
-            rebornAccentMix = .45f,
-            rebornSweep = .45f,
-            sparkEmitter = SparkEmitter.DISC,
-            sparkDensity = .65f,
-            cinemaMode = CinemaMode.NOCTURNE_AMBER,
-            cinemaFlare = .85f,
-            cinemaBars = true,
-            timerFx = TimerFx.CINEMA,
-            timerProgress = true,
-            centerText = "ETERNO STUDIO"
-        )
-        VOID_SINGULARITY -> REBORN_CINEMA.apply().copy(
-            scene = StudioScene.GENERATIVE_WORLD,
-            generativeWorld = GenerativeWorld.VOID_SINGULARITY,
-            worldEnergy = 1.15f, worldChaos = 0.70f,
-            customColorTop = "#FFF2DE", customColorMiddle = "#F8910E",
-            customColorBottom = "#100B07",
-            cinemaMode = CinemaMode.NOCTURNE_AMBER,
-            cinemaFlare = 0.90f, cinemaBars = true
-        )
-        LIQUID_CHROME -> REBORN_CINEMA.apply().copy(
-            scene = StudioScene.GENERATIVE_WORLD,
-            generativeWorld = GenerativeWorld.LIQUID_CHROME,
-            worldEnergy = 1.10f, worldChaos = 0.85f,
-            customColorTop = "#F5FAFF", customColorMiddle = "#58E5ED",
-            customColorBottom = "#141022",
-            cinemaMode = CinemaMode.ANAMORPHIC_EDM,
-            cinemaFlare = 0.75f, cinemaBars = true
-        )
-        CYBER_OVERDRIVE -> REBORN_CINEMA.apply().copy(
-            scene = StudioScene.GENERATIVE_WORLD,
-            generativeWorld = GenerativeWorld.CYBER_OVERDRIVE,
-            worldEnergy = 1.25f, worldChaos = 0.90f,
-            customColorTop = "#58E5ED", customColorMiddle = "#F8910E",
-            customColorBottom = "#0A0710",
-            cinemaMode = CinemaMode.ANAMORPHIC_EDM,
-            cinemaFlare = 0.95f, cinemaBars = false
-        )
-        VHS_ANALOG_HELL -> REBORN_CINEMA.apply().copy(
-            scene = StudioScene.GENERATIVE_WORLD,
-            generativeWorld = GenerativeWorld.VHS_ANALOG_HELL,
-            worldEnergy = 1.35f, worldChaos = 1.15f,
-            customColorTop = "#FF3B30", customColorMiddle = "#F8910E",
-            customColorBottom = "#120406",
-            cinemaMode = CinemaMode.PHONK_OVERDRIVE,
-            cinemaFlare = 0.80f, cinemaBars = true
-        )
+        COVER_SPOTLIGHT -> coverStageBase(CoverStageControls.spotlight())
+        COVER_VITRINE -> coverStageBase(CoverStageControls.vitrine())
         CYBER_REACTOR -> FELINE.apply().copy(
             scene = StudioScene.CYBER_REACTOR,
             colorMode = StudioColorMode.GRADIENT,
@@ -553,4 +497,23 @@ enum class StudioPreset(val label: String, val subtitle: String) {
             vignetteStrength = 0.12f, trailStrength = 0f
         )
     }
+
+    /**
+     * Cover Stage base: the cover shader owns blur, vignette, grain and beat, so the
+     * generic composite stays neutral (no camera kick, no bars, no title, no timecode).
+     */
+    private fun coverStageBase(cover: CoverStageControls) = VisualizerSettings(
+        scene = StudioScene.COVER_STAGE, gpuPreviewEnabled = true,
+        cover = cover,
+        glowStrength = .12f, bassStrength = .60f,
+        shakeStrength = 0f, shakeMode = ShakeMode.CLASSIC,
+        cameraPreset = CameraShakePreset.OFF,
+        zoomStrength = 0f, chromaticStrength = 0f, trailStrength = 0f,
+        vignetteStrength = 0f, filmGrain = 0f, flashStrength = 0f,
+        particlesEnabled = false, showPerformanceHud = false,
+        centerTextEnabled = false, showTimecode = false
+    )
 }
+
+/** True for the Cover Stage templates. */
+val VisualizerSettings.isCoverStage: Boolean get() = scene == StudioScene.COVER_STAGE

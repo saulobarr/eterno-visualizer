@@ -68,14 +68,12 @@ class CinemaEngineTest {
     }
 
     @Test
-    fun rebornCinemaPresetAndProjectStoreRoundTrip() {
-        val preset = StudioPreset.REBORN_CINEMA.apply()
+    fun cinemaSettingsProjectStoreRoundTrip() {
+        // The "Estúdio Noturno · Cinema" template was removed in 1.1.0; the Cinema
+        // Engine itself stays available on every GPU scene and must persist.
+        val preset = StudioPreset.FELINE_REBORN.apply().copy(
+            cinemaMode = CinemaMode.NOCTURNE_AMBER, cinemaFlare = .85f, cinemaBars = true)
         assertEquals(StudioScene.FELINE_REBORN, preset.scene)
-        assertEquals(CinemaMode.NOCTURNE_AMBER, preset.cinemaMode)
-        assertEquals(FelineEarStyle.ORGANIC, preset.felineEarStyle)
-        assertEquals(RebornBackground.GRID, preset.rebornBackground)
-        assertTrue(preset.cinemaBars)
-        assertEquals("#F8910E", preset.customColorMiddle)
 
         val restored = VisualizerProjectStore.deserialize(VisualizerProjectStore.serialize(preset))
         assertEquals(CinemaMode.NOCTURNE_AMBER, restored.cinemaMode)

@@ -480,7 +480,7 @@ internal fun VisualizerEditor(
                             it == StudioScene.CLASSIC || it == StudioScene.AURA ||
                                 it == StudioScene.FELINE || it == StudioScene.PHONK_PULSE ||
                                 it == StudioScene.FELINE_REBORN || it == StudioScene.CYBER_REACTOR ||
-                                it == StudioScene.GENERATIVE_WORLD ||
+                                it == StudioScene.COVER_STAGE ||
                                 it == StudioScene.REFERENCE || it == settings.scene
                         }.chunked(2).forEach { pair ->
                             Row(Modifier.fillMaxWidth().padding(bottom = 8.dp),
@@ -501,7 +501,8 @@ internal fun VisualizerEditor(
                                             StudioScene.FELINE -> "Feline"
                                             StudioScene.FELINE_REBORN -> "Feline Reborn"
                                             StudioScene.CYBER_REACTOR -> "Cyber Reactor"
-                                            StudioScene.GENERATIVE_WORLD -> "Mundos Generativos"
+                                            StudioScene.GENERATIVE_WORLD -> "Mundos Generativos (legado)"
+                                            StudioScene.COVER_STAGE -> "Capa · YouTube"
                                             StudioScene.PHONK_PULSE -> "Phonk Pulse"
                                             StudioScene.LYRICS -> "Lyrics"
                                         },
@@ -519,6 +520,7 @@ internal fun VisualizerEditor(
                                             StudioScene.FELINE_REBORN -> "Espectro radial, raios e grão"
                                             StudioScene.CYBER_REACTOR -> "Anel duplo, núcleo 3D e raios"
                                             StudioScene.GENERATIVE_WORLD -> "SDF 3D, lente e plasma 4 bandas"
+                                            StudioScene.COVER_STAGE -> "Capa nítida sobre ela mesma desfocada"
                                             StudioScene.PHONK_PULSE -> "Espectro líquido e impacto"
                                             StudioScene.LYRICS -> "Letra animada"
                                         },

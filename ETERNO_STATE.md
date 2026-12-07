@@ -2,6 +2,11 @@
 
 **Atualizado:** 2026-11-19. **Fase ativa:** Fase 0 do documento-mestre v2.0 (baseline e diagnóstico), com a Fase 1 começando pelos blocos que não mudam o visual.
 
+## Capa · YouTube — 1.1.0-cover (07/12)
+- [x] Removidos da galeria: Estúdio Noturno · Cinema, Void Singularity, Liquid Chrome, Cyber Overdrive, VHS Analog Hell (projetos antigos continuam abrindo).
+- [x] Cena `COVER_STAGE` com dois templates: Capa em Destaque (do fundador) e Vitrine Eterna (criação do agente). Testes JVM e revisão em WebGL2.
+- [ ] Teste no Redmi: prévia, exportação 1080p/4K, capa embutida vs. imagem escolhida, desempenho no Econômico. **Limite de blocos sem teste no aparelho já ultrapassado.**
+
 ## Repositório público (05/12)
 - [x] Auditoria de segurança e licenças: nenhum segredo em 93 commits / 865 blobs.
 - [x] Removidos `AVRX.zip` e `*.viz` da árvore; avisos de fontes corrigidos; documentação open source em inglês.

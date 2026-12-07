@@ -101,7 +101,10 @@ internal fun EternoPersonalizationPanel(
         CompositionLocalProvider(LocalKeyframeTiming provides KeyframeTiming(timeMs, songMs, onSeekTo)) {
         when (PanelTab.values()[tab]) {
             // VISUAL: base look and geometry, no camera effects.
-            PanelTab.VISUAL -> {
+            PanelTab.VISUAL -> if (settings.isCoverStage) {
+                // Cover Stage: the cover is the palette; every control lives here.
+                CoverStagePanel(settings, onSettingsChange, onPickBackground)
+            } else {
                 PersonalizationGroup("01","Cores","Uma identidade aplicada a toda a composição",true) {
                     val active=settings.artPalette()
                     Box(Modifier.fillMaxWidth().height(12.dp).background(
@@ -780,7 +783,7 @@ internal fun EternoPersonalizationPanel(
 }
 
 @Composable
-private fun PersonalizationGroup(
+internal fun PersonalizationGroup(
     number:String,
     title:String,
     description:String,
@@ -849,7 +852,7 @@ private fun AnimLevel(
 }
 
 @Composable
-private fun CompactLevel(
+internal fun CompactLevel(
     label:String,value:Float,range:ClosedFloatingPointRange<Float>,
     display:String="${(value*100f).roundToInt()}%",
     default:Float?=null,
@@ -892,7 +895,7 @@ private fun CompactLevel(
 }
 
 @Composable
-private fun CompactToggle(label:String,checked:Boolean,change:(Boolean)->Unit){
+internal fun CompactToggle(label:String,checked:Boolean,change:(Boolean)->Unit){
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
         Text(label,color=PanelText,fontSize=12.sp,modifier=Modifier.weight(1f))
         Switch(checked=checked,onCheckedChange=change,colors=com.eterno.visualizer.ui.components.eternoSwitchColors())
@@ -900,13 +903,13 @@ private fun CompactToggle(label:String,checked:Boolean,change:(Boolean)->Unit){
 }
 
 @Composable
-private fun HexSetting(label:String,value:String,onChange:(String)->Unit){
+internal fun HexSetting(label:String,value:String,onChange:(String)->Unit){
     OutlinedTextField(value=value,onValueChange={ onChange(it.take(9)) },
         label={Text(label)},singleLine=true,modifier=Modifier.fillMaxWidth())
 }
 
 @Composable
-private fun FelineImageRow(label: String, uri: String, onPick: () -> Unit, onRemove: () -> Unit) {
+internal fun FelineImageRow(label: String, uri: String, onPick: () -> Unit, onRemove: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(1f)) {

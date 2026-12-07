@@ -6,22 +6,15 @@ import org.junit.Test
 
 class GenerativeWorldTest {
     @Test
-    fun allFourGenerativePresetsConfigureSceneAndRoundTrip() {
-        val presets = listOf(
-            StudioPreset.VOID_SINGULARITY to GenerativeWorld.VOID_SINGULARITY,
-            StudioPreset.LIQUID_CHROME to GenerativeWorld.LIQUID_CHROME,
-            StudioPreset.CYBER_OVERDRIVE to GenerativeWorld.CYBER_OVERDRIVE,
-            StudioPreset.VHS_ANALOG_HELL to GenerativeWorld.VHS_ANALOG_HELL
-        )
-        for ((preset, expectedWorld) in presets) {
-            val s = preset.apply()
-            assertEquals(StudioScene.GENERATIVE_WORLD, s.scene)
-            assertEquals(expectedWorld, s.generativeWorld)
-            assertTrue(s.worldEnergy in 0.2f..2f)
-            assertTrue(s.worldChaos in 0f..2f)
+    fun legacyGenerativeWorldProjectsStillRoundTrip() {
+        // The four generative templates left the gallery in 1.1.0; saved projects
+        // (and Lyrics backgrounds) still use the scene and must keep every world.
+        for (world in GenerativeWorld.values()) {
+            val s = VisualizerSettings(scene = StudioScene.GENERATIVE_WORLD, generativeWorld = world,
+                worldEnergy = 1.2f, worldChaos = .8f, gpuPreviewEnabled = true)
             val restored = VisualizerProjectStore.deserialize(VisualizerProjectStore.serialize(s))
             assertEquals(StudioScene.GENERATIVE_WORLD, restored.scene)
-            assertEquals(expectedWorld, restored.generativeWorld)
+            assertEquals(world, restored.generativeWorld)
             assertEquals(s.worldEnergy, restored.worldEnergy, 1e-4f)
             assertEquals(s.worldChaos, restored.worldChaos, 1e-4f)
         }

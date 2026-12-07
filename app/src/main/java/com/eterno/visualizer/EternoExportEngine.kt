@@ -176,6 +176,7 @@ internal object EternoExportEngine {
             var framesEmitted = 0L
             val emptyFlow = MutableStateFlow(List(64) { 0f })
             val renderer = EternoGpuRenderer(emptyFlow, beatSync, context.applicationContext)
+            renderer.albumArtPin = AlbumArtStore.current
             renderer.settings = settings.copy(
                 gpuPreviewEnabled = true, beatSyncEnabled = true,
                 // Keep preview geometry, particle counts and smoothing choices.

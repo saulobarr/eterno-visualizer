@@ -1,0 +1,197 @@
+package com.eterno.visualizer
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.eterno.visualizer.ui.components.EternoChip
+import com.eterno.visualizer.ui.theme.EternoColors
+import kotlin.math.roundToInt
+
+/**
+ * Every Cover Stage control, grouped the way a creator thinks about the picture:
+ * the cover, the blurred background, the beat, the drift, the distortions and the
+ * extras. Each value is read by the same shader in the preview and in the MP4.
+ */
+@Composable
+internal fun CoverStagePanel(
+    settings: VisualizerSettings,
+    onSettingsChange: (VisualizerSettings) -> Unit,
+    onPickImage: () -> Unit
+) {
+    val c = settings.cover
+    // Double-tap / ↺ restores the value of the current style, not a global default.
+    val d = if (c.layout == CoverLayout.VITRINE) CoverStageControls.vitrine() else CoverStageControls.spotlight()
+    val haptics = com.eterno.visualizer.ui.theme.rememberEternoHaptics()
+    // Sliders are range-bound; the renderer and the project store sanitize the rest.
+    fun set(next: CoverStageControls) = onSettingsChange(settings.copy(cover = next))
+    val muted = EternoColors.Muted
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        PersonalizationGroup("01", "Capa", "O quadrado nítido no centro", true) {
+            Text("Estilo", color = EternoColors.Text, fontSize = 12.sp)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                CoverLayout.values().forEach { layout ->
+                    EternoChip(label = layout.label, selected = c.layout == layout, onClick = {
+                        haptics.tick(); set(c.copy(layout = layout))
+                    })
+                }
+            }
+            Text(c.layout.subtitle, color = muted, fontSize = 11.sp)
+            TextButton(onClick = {
+                haptics.tick()
+                set(if (c.layout == CoverLayout.VITRINE) CoverStageControls.vitrine()
+                    else CoverStageControls.spotlight())
+            }) { Text("Restaurar todos os ajustes deste estilo", fontSize = 12.sp) }
+            FelineImageRow("Imagem da capa", settings.backgroundImageUri, onPickImage) {
+                onSettingsChange(settings.copy(backgroundImageUri = ""))
+            }
+            Text(if (settings.backgroundImageUri.isBlank())
+                "Sem imagem escolhida: usa a capa embutida na música (ou um cartão com o nome dela)."
+                else "A imagem escolhida vale para o quadrado e para o fundo.",
+                color = muted, fontSize = 11.sp)
+            CompactLevel("Tamanho", c.coverSize, .35f..1f, default = d.coverSize) { set(c.copy(coverSize = it)) }
+            CompactLevel("Cantos arredondados", c.coverRadius, 0f..1f, default = d.coverRadius) {
+                set(c.copy(coverRadius = it))
+            }
+            CompactLevel("Sombra", c.coverShadow, 0f..1f, default = d.coverShadow) { set(c.copy(coverShadow = it)) }
+            CompactLevel("Halo na cor da capa", c.coverGlow, 0f..1f, default = d.coverGlow) {
+                set(c.copy(coverGlow = it))
+            }
+            CompactLevel("Ângulo 3D", c.coverTilt, 0f..1f, default = d.coverTilt) { set(c.copy(coverTilt = it)) }
+            CompactLevel("Borda", c.coverBorder, 0f..1f, default = d.coverBorder) { set(c.copy(coverBorder = it)) }
+            if (c.coverBorder > 0f) {
+                HexSetting("Cor da borda (#RRGGBB)", c.coverBorderColor) {
+                    // Keep typing free; the saved value is validated by sanitized().
+                    onSettingsChange(settings.copy(cover = c.copy(coverBorderColor = it)))
+                }
+            }
+        }
+
+        PersonalizationGroup("02", "Fundo desfocado", "A própria capa, ampliada atrás do quadrado", true) {
+            CompactLevel("Desfoque", c.bgBlur, 0f..1f, default = d.bgBlur) { set(c.copy(bgBlur = it)) }
+            CompactLevel("Ampliação", c.bgZoom, 1f..2.5f, display = "×" + "%.2f".format(c.bgZoom),
+                default = d.bgZoom) { set(c.copy(bgZoom = it)) }
+            CompactLevel("Brilho", c.bgBrightness, .1f..1.2f, default = d.bgBrightness) {
+                set(c.copy(bgBrightness = it))
+            }
+            CompactLevel("Saturação", c.bgSaturation, 0f..1.6f, default = d.bgSaturation) {
+                set(c.copy(bgSaturation = it))
+            }
+            CompactLevel("Vinheta", c.bgVignette, 0f..1f, default = d.bgVignette) { set(c.copy(bgVignette = it)) }
+        }
+
+        PersonalizationGroup("03", "Reação ao beat", "Quem pulsa no kick: o fundo, a capa ou os dois", true) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                CoverBeatTarget.values().forEach { target ->
+                    EternoChip(label = target.label, selected = c.beatTarget == target, onClick = {
+                        haptics.tick(); set(c.copy(beatTarget = target))
+                    })
+                }
+            }
+            if (c.beatTarget != CoverBeatTarget.NONE) {
+                CompactLevel("Força geral", c.beatAmount, 0f..1.5f, default = d.beatAmount) {
+                    set(c.copy(beatAmount = it))
+                }
+            }
+            if (c.beatTarget.cover) {
+                CompactLevel("Pulso da capa", c.coverPulse, 0f..1f, default = d.coverPulse) {
+                    set(c.copy(coverPulse = it))
+                }
+            }
+            if (c.beatTarget.background) {
+                CompactToggle("Efeitos do fundo no beat", c.bgBeatFx) { set(c.copy(bgBeatFx = it)) }
+                if (c.bgBeatFx) {
+                    CompactLevel("Zoom no kick", c.bgBeatZoom, 0f..1f, default = d.bgBeatZoom) {
+                        set(c.copy(bgBeatZoom = it))
+                    }
+                    CompactLevel("Clarão", c.bgBeatFlash, 0f..1f, default = d.bgBeatFlash) {
+                        set(c.copy(bgBeatFlash = it))
+                    }
+                    CompactLevel("Foco (o desfoque abre no kick)", c.bgBeatFocus, 0f..1f, default = d.bgBeatFocus) {
+                        set(c.copy(bgBeatFocus = it))
+                    }
+                    CompactLevel("Onda de choque", c.bgBeatShock, 0f..1f, default = d.bgBeatShock) {
+                        set(c.copy(bgBeatShock = it))
+                    }
+                    CompactLevel("Separação RGB", c.bgBeatSplit, 0f..1f, default = d.bgBeatSplit) {
+                        set(c.copy(bgBeatSplit = it))
+                    }
+                } else {
+                    Text("Efeitos desligados: os valores ficam guardados para quando ligar de novo.",
+                        color = muted, fontSize = 11.sp)
+                }
+            }
+        }
+
+        PersonalizationGroup("04", "Movimento aleatório", "Deriva lenta e suave, sempre igual na exportação") {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                CoverMotionTarget.values().forEach { target ->
+                    EternoChip(label = target.label, selected = c.motionTarget == target, onClick = {
+                        haptics.tick(); set(c.copy(motionTarget = target))
+                    })
+                }
+            }
+            if (c.motionTarget != CoverMotionTarget.OFF) {
+                CompactLevel("Quantidade", c.motionAmount, 0f..1f, default = d.motionAmount) {
+                    set(c.copy(motionAmount = it))
+                }
+                CompactLevel("Velocidade", c.motionSpeed, 0f..1f, default = d.motionSpeed) {
+                    set(c.copy(motionSpeed = it))
+                }
+                CompactLevel("Rotação", c.motionRotation, 0f..1f, default = d.motionRotation) {
+                    set(c.copy(motionRotation = it))
+                }
+            }
+        }
+
+        PersonalizationGroup("05", "Distorção do fundo", "Leves; em 0% cada uma desliga") {
+            CompactLevel("Onda", c.distortWave, 0f..1f, default = d.distortWave) { set(c.copy(distortWave = it)) }
+            CompactLevel("Líquido", c.distortLiquid, 0f..1f, default = d.distortLiquid) {
+                set(c.copy(distortLiquid = it))
+            }
+            CompactLevel("Redemoinho", c.distortSwirl, 0f..1f, default = d.distortSwirl) {
+                set(c.copy(distortSwirl = it))
+            }
+            CompactLevel("Calor (miragem)", c.distortHeat, 0f..1f, default = d.distortHeat) {
+                set(c.copy(distortHeat = it))
+            }
+            CompactLevel("Velocidade", c.distortSpeed, 0f..1f, default = d.distortSpeed) {
+                set(c.copy(distortSpeed = it))
+            }
+        }
+
+        PersonalizationGroup("06", "Efeitos extras", "Adicione o que quiser; em 0% fica desligado") {
+            CompactLevel("Poeira de luz", c.fxDust, 0f..1f, default = d.fxDust) { set(c.copy(fxDust = it)) }
+            CompactLevel("Luz vazada", c.fxLightLeak, 0f..1f, default = d.fxLightLeak) {
+                set(c.copy(fxLightLeak = it))
+            }
+            CompactLevel("Brilho passando na capa", c.fxSheen, 0f..1f, default = d.fxSheen) {
+                set(c.copy(fxSheen = it))
+            }
+            CompactLevel("Ecos da capa no kick", c.fxEcho, 0f..1f, default = d.fxEcho) { set(c.copy(fxEcho = it)) }
+            CompactLevel("Reflexo no piso", c.fxReflection, 0f..1f, default = d.fxReflection) {
+                set(c.copy(fxReflection = it))
+            }
+            CompactLevel("Espectro ao lado da capa", c.fxSpectrum, 0f..1f, default = d.fxSpectrum) {
+                set(c.copy(fxSpectrum = it))
+            }
+            CompactLevel("Granulado", c.fxGrain, 0f..1f, default = d.fxGrain) { set(c.copy(fxGrain = it)) }
+            if (c.fxEcho > 0f && !c.beatTarget.cover)
+                Text("Os ecos só aparecem quando a capa reage ao beat.", color = muted, fontSize = 11.sp)
+            Text("${(c.fxGrain * 100).roundToInt()}% de granulado ajuda o YouTube a não criar faixas no desfoque.",
+                color = muted, fontSize = 11.sp)
+        }
+    }
+}

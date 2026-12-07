@@ -26,7 +26,7 @@ Everything below is in the `main` branch (version `1.0.0-revolution`). Items mar
 
 **Rendering**
 - An OpenGL ES 3.0 renderer. **The same renderer draws the live preview and the exported video**, and everything animates from media time, so the preview matches the MP4.
-- Templates and scenes, including Feline, Feline Reborn, Phonk Pulse, Cyber Reactor, and four SDF/raymarched "generative worlds" driven by four audio bands.
+- Templates and scenes, including Feline, Feline Reborn, Phonk Pulse, Cyber Reactor and two YouTube cover templates (the song cover over a blurred copy of itself, with beat, drift and distortion controls). Four SDF/raymarched "generative worlds" remain for existing projects and Lyrics backgrounds.
 - A post-processing chain: tone mapping, flares, camera shake, transitions.
 - Every GLSL shader is compiled in CI with `glslang`, so a broken shader fails the build.
 

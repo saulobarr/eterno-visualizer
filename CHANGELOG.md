@@ -17,7 +17,7 @@ Mudanças técnicas registradas em ordem cronológica, separando código, CI e t
   - sem `pow()` de base negativa; derivadas fora de `if`; VAO vazio próprio; bitmap forçado a ARGB_8888; granulado em espaço do quadro;
   - a exportação fixa a capa da música com que começou (`albumArtPin`); a capa e a versão são publicadas juntas; imagem própria ilegível cai para a capa embutida; a prévia recarrega a capa da música aberta ao fim de uma exportação;
   - templates de capa não herdam a foto de fundo do Feline.
-- Revisão visual feita só em WebGL2 (Chromium headless, SwiftShader) com o mesmo shader. **Não testado no Redmi.**
+- Revisão visual em WebGL2 (Chromium headless, SwiftShader) com o mesmo shader. **Testado no Redmi pelo fundador em 07/12: aprovado.**
 
 ## [Repositório · preparação para open source] — 2026-12-05
 

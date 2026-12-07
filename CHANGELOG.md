@@ -2,6 +2,17 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.2.0-cover-texts · Capa · YouTube — nome da música, assinatura, entrada e saída] — 2026-12-07
+
+- Nos dois templates de capa (Capa em Destaque e Vitrine Eterna):
+  - **Nome da música e artista** num canto: liga/desliga, canto, tamanho, distância da borda, opacidade e efeito (fixo, entra suave, respira, pulsa no beat, brilho passando). Fontes do app (Montserrat Bold e Inter Medium) com sombra suave. Botão para usar o nome do arquivo.
+  - **Assinatura do autor** ("Saulo Xongs" por padrão), pequena, num canto, com os mesmos ajustes e efeitos.
+  - **Entrada e saída automáticas:** a cena surge do preto com um leve zoom no início e some no fim da música (durações ajustáveis; sem duração conhecida, não há saída).
+  - **Barra de progresso** fina no rodapé, desligada por padrão.
+- Tudo calculado pelo tempo de mídia (`CoverStageMath.show`, `textAlpha`, `textRect`); textos em textura com mipmap (`CoverTextTexture`), refeita só quando o texto muda. O cartão da música genérico não aparece por cima na cena de capa.
+- Testes novos em `CoverStageTest` (padrões, entrada/saída contínua, efeitos, posição nos cantos, JSON).
+- Revisão visual em WebGL2 (Chromium headless). **Não testado no Redmi.**
+
 ## [1.1.0-cover · Capa · YouTube — dois templates novos na aba Spectrum] — 2026-12-07
 
 - **Removidos da galeria:** Estúdio Noturno · Cinema, Void Singularity, Liquid Chrome, Cyber Overdrive e VHS Analog Hell. A cena `GENERATIVE_WORLD` continua no código: projetos salvos abrem com o mundo e os ajustes intactos (aparecem como "Mundos Generativos (legado)"), e os fundos do Lyrics Studio não mudam. O Cinema Engine continua disponível nas cenas GPU.

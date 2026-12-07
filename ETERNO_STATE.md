@@ -2,6 +2,10 @@
 
 **Atualizado:** 2026-11-19. **Fase ativa:** Fase 0 do documento-mestre v2.0 (baseline e diagnóstico), com a Fase 1 começando pelos blocos que não mudam o visual.
 
+## Capa · YouTube — textos, 1.2.0-cover-texts (07/12)
+- [x] Nome da música/artista e assinatura nos cantos, entrada e saída automáticas, barra de progresso (desligada). Nos dois templates.
+- [ ] Teste no Redmi.
+
 ## Capa · YouTube — 1.1.0-cover (07/12)
 - [x] Removidos da galeria: Estúdio Noturno · Cinema, Void Singularity, Liquid Chrome, Cyber Overdrive, VHS Analog Hell (projetos antigos continuam abrindo).
 - [x] Cena `COVER_STAGE` com dois templates: Capa em Destaque (do fundador) e Vitrine Eterna (criação do agente). Testes JVM e revisão em WebGL2.

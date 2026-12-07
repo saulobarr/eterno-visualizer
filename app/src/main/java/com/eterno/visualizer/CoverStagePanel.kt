@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,7 +26,8 @@ import kotlin.math.roundToInt
 internal fun CoverStagePanel(
     settings: VisualizerSettings,
     onSettingsChange: (VisualizerSettings) -> Unit,
-    onPickImage: () -> Unit
+    onPickImage: () -> Unit,
+    musicName: String = ""
 ) {
     val c = settings.cover
     // Double-tap / ↺ restores the value of the current style, not a global default.
@@ -172,7 +174,68 @@ internal fun CoverStagePanel(
             }
         }
 
-        PersonalizationGroup("06", "Efeitos extras", "Adicione o que quiser; em 0% fica desligado") {
+        PersonalizationGroup("06", "Nome da música", "Música e artista num canto da tela", true) {
+            CompactToggle("Mostrar", c.songTextEnabled) { set(c.copy(songTextEnabled = it)) }
+            if (c.songTextEnabled) {
+                OutlinedTextField(value = settings.songTitle,
+                    onValueChange = { onSettingsChange(settings.copy(songTitle = it.take(40))) },
+                    label = { Text("Música") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = settings.songArtist,
+                    onValueChange = { onSettingsChange(settings.copy(songArtist = it.take(40))) },
+                    label = { Text("Artista") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                val fromFile = musicName.substringBeforeLast('.').trim()
+                if (settings.songTitle.isBlank() && fromFile.isNotEmpty()) {
+                    TextButton(onClick = { onSettingsChange(settings.copy(songTitle = fromFile.take(40))) }) {
+                        Text("Usar o nome do arquivo: $fromFile", fontSize = 12.sp)
+                    }
+                }
+                CornerChips(c.songCorner) { set(c.copy(songCorner = it)) }
+                CompactLevel("Tamanho", c.songSize, 0f..1f, default = d.songSize) { set(c.copy(songSize = it)) }
+                CompactLevel("Distância da borda", c.songMargin, 0f..1f, default = d.songMargin) {
+                    set(c.copy(songMargin = it))
+                }
+                CompactLevel("Opacidade", c.songOpacity, 0f..1f, default = d.songOpacity) {
+                    set(c.copy(songOpacity = it))
+                }
+                FxChips(c.songFx) { set(c.copy(songFx = it)) }
+            }
+        }
+
+        PersonalizationGroup("07", "Assinatura", "O seu nome, pequeno, num canto") {
+            CompactToggle("Mostrar", c.authorEnabled) { set(c.copy(authorEnabled = it)) }
+            if (c.authorEnabled) {
+                OutlinedTextField(value = c.authorText,
+                    onValueChange = { onSettingsChange(settings.copy(cover = c.copy(
+                        authorText = it.replace('\n', ' ').take(CoverStageControls.MAX_AUTHOR)))) },
+                    label = { Text("Texto") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                CornerChips(c.authorCorner) { set(c.copy(authorCorner = it)) }
+                CompactLevel("Tamanho", c.authorSize, 0f..1f, default = d.authorSize) { set(c.copy(authorSize = it)) }
+                CompactLevel("Distância da borda", c.authorMargin, 0f..1f, default = d.authorMargin) {
+                    set(c.copy(authorMargin = it))
+                }
+                CompactLevel("Opacidade", c.authorOpacity, 0f..1f, default = d.authorOpacity) {
+                    set(c.copy(authorOpacity = it))
+                }
+                FxChips(c.authorFx) { set(c.copy(authorFx = it)) }
+            }
+        }
+
+        PersonalizationGroup("08", "Entrada e saída", "A capa surge no início e some no fim") {
+            CompactToggle("Ativar", c.introOutro) { set(c.copy(introOutro = it)) }
+            if (c.introOutro) {
+                CompactLevel("Duração da entrada", c.introSeconds, .5f..6f,
+                    display = "%.1f s".format(c.introSeconds), default = d.introSeconds) {
+                    set(c.copy(introSeconds = it))
+                }
+                CompactLevel("Duração da saída", c.outroSeconds, .5f..8f,
+                    display = "%.1f s".format(c.outroSeconds), default = d.outroSeconds) {
+                    set(c.copy(outroSeconds = it))
+                }
+            }
+            CompactToggle("Barra de progresso", c.progressBar) { set(c.copy(progressBar = it)) }
+        }
+
+        PersonalizationGroup("09", "Efeitos extras", "Adicione o que quiser; em 0% fica desligado") {
             CompactLevel("Poeira de luz", c.fxDust, 0f..1f, default = d.fxDust) { set(c.copy(fxDust = it)) }
             CompactLevel("Luz vazada", c.fxLightLeak, 0f..1f, default = d.fxLightLeak) {
                 set(c.copy(fxLightLeak = it))
@@ -192,6 +255,32 @@ internal fun CoverStagePanel(
                 Text("Os ecos só aparecem quando a capa reage ao beat.", color = muted, fontSize = 11.sp)
             Text("${(c.fxGrain * 100).roundToInt()}% de granulado ajuda o YouTube a não criar faixas no desfoque.",
                 color = muted, fontSize = 11.sp)
+        }
+    }
+}
+
+@Composable
+private fun CornerChips(selected: CoverCorner, onPick: (CoverCorner) -> Unit) {
+    val haptics = com.eterno.visualizer.ui.theme.rememberEternoHaptics()
+    Text("Canto", color = EternoColors.Text, fontSize = 12.sp)
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        CoverCorner.values().forEach { corner ->
+            EternoChip(label = corner.label, selected = selected == corner,
+                onClick = { haptics.tick(); onPick(corner) })
+        }
+    }
+}
+
+@Composable
+private fun FxChips(selected: CoverTextFx, onPick: (CoverTextFx) -> Unit) {
+    val haptics = com.eterno.visualizer.ui.theme.rememberEternoHaptics()
+    Text("Efeito", color = EternoColors.Text, fontSize = 12.sp)
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        CoverTextFx.values().forEach { fx ->
+            EternoChip(label = fx.label, selected = selected == fx,
+                onClick = { haptics.tick(); onPick(fx) })
         }
     }
 }

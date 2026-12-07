@@ -201,7 +201,9 @@ class CoverStageTest {
             "uBorderColor", "uCoverGlow", "uCoverPulse", "uBgZoom", "uBgBright", "uBgSat",
             "uBgVignette", "uFxZoom", "uFxFlash", "uFxShock", "uFxSplit", "uDWave",
             "uDLiquid", "uDSwirl", "uDHeat", "uDSpeed", "uDust", "uLeak", "uSheen", "uGrain",
-            "uEcho", "uReflect", "uSpectrum").forEach {
+            "uEcho", "uReflect", "uSpectrum", "uShow", "uSongTex", "uSongRect", "uSongAlpha",
+            "uSongSheen", "uAuthorTex", "uAuthorRect", "uAuthorAlpha", "uAuthorSheen",
+            "uProgress").forEach {
             assertTrue(it, Regex("uniform \\w+ $it;").containsMatchIn(fs))
         }
         assertTrue(fs.startsWith("#version 300 es"))
@@ -232,5 +234,80 @@ class CoverStageTest {
     fun coverTemplateDoesNotInheritAFelineBackgroundPhoto() {
         val feline = StudioPreset.FELINE.apply().copy(backgroundImageUri = "content://photo/9")
         assertEquals("", StudioPreset.COVER_SPOTLIGHT.curatedFor(feline).backgroundImageUri)
+    }
+
+    @Test
+    fun textAndIntroDefaultsMatchTheRequest() {
+        listOf(CoverStageControls.spotlight(), CoverStageControls.vitrine()).forEach {
+            assertTrue(it.songTextEnabled)
+            assertTrue(it.authorEnabled)
+            assertEquals("Saulo Xongs", it.authorText)
+            assertTrue(it.introOutro)
+            assertFalse(it.progressBar) // available, off by default
+        }
+    }
+
+    @Test
+    fun introOutroFadesInAndOutAndSkipsUnknownDuration() {
+        val c = CoverStageControls(introSeconds = 2f, outroSeconds = 3f)
+        assertEquals(0f, CoverStageMath.show(c, 0f, 200f), 0f)
+        assertTrue(CoverStageMath.show(c, 1f, 200f) in .1f..0.9f)
+        assertEquals(1f, CoverStageMath.show(c, 2f, 200f), 0f)
+        assertEquals(1f, CoverStageMath.show(c, 100f, 200f), 0f)
+        assertTrue(CoverStageMath.show(c, 198.5f, 200f) < 1f)
+        assertEquals(0f, CoverStageMath.show(c, 200f, 200f), 0f)
+        // Unknown duration: no outro, never stuck black.
+        assertEquals(1f, CoverStageMath.show(c, 100f, 0f), 0f)
+        assertEquals(1f, CoverStageMath.show(c.copy(introOutro = false), 0f, 200f), 0f)
+        // Continuous: no visible jump between frames.
+        var t = 0f; var prev = CoverStageMath.show(c, 0f, 200f)
+        while (t < 200f) {
+            val v = CoverStageMath.show(c, t, 200f)
+            assertTrue(abs(v - prev) < .03f); prev = v; t += 1f / 60f
+        }
+    }
+
+    @Test
+    fun textAlphaEffects() {
+        val c = CoverStageControls(introSeconds = 2f)
+        assertEquals(.8f, CoverStageMath.textAlpha(CoverTextFx.NONE, .8f, c, 50f, 0f, 1f), 1e-6f)
+        assertEquals(0f, CoverStageMath.textAlpha(CoverTextFx.NONE, .8f, c, 50f, 0f, 0f), 0f)
+        assertEquals(0f, CoverStageMath.textAlpha(CoverTextFx.FADE_IN, 1f, c, .5f, 0f, 1f), 0f)
+        assertEquals(1f, CoverStageMath.textAlpha(CoverTextFx.FADE_IN, 1f, c, 10f, 0f, 1f), 0f)
+        val beatLow = CoverStageMath.textAlpha(CoverTextFx.BEAT, 1f, c, 10f, 0f, 1f)
+        val beatHigh = CoverStageMath.textAlpha(CoverTextFx.BEAT, 1f, c, 10f, 1f, 1f)
+        assertTrue(beatHigh > beatLow)
+        var t = 0f
+        while (t < 30f) {
+            assertTrue(CoverStageMath.textAlpha(CoverTextFx.BREATHE, 1f, c, t, 0f, 1f) in .6f..1f)
+            t += .25f
+        }
+    }
+
+    @Test
+    fun textRectSitsInsideTheChosenCorner() {
+        val r = FloatArray(4)
+        val aspect = 16f / 9f
+        CoverStageMath.textRect(CoverCorner.BOTTOM_LEFT, .12f, .5f, 4f, aspect, r)
+        assertTrue(r[0] > -aspect / 2 && r[1] > -.5f && r[2] < 0f && r[3] < 0f)
+        assertEquals(.12f, r[3] - r[1], 1e-5f)
+        CoverStageMath.textRect(CoverCorner.TOP_RIGHT, .05f, .5f, 4f, aspect, r)
+        assertTrue(r[2] < aspect / 2 && r[3] < .5f && r[0] > 0f && r[1] > 0f)
+        // A very long text shrinks to the frame width instead of leaving it.
+        CoverStageMath.textRect(CoverCorner.BOTTOM_LEFT, .2f, 0f, 40f, aspect, r)
+        assertTrue(r[2] <= aspect / 2 + 1e-5f)
+    }
+
+    @Test
+    fun newCoverFieldsRoundTripAndAuthorIsSanitized() {
+        val custom = CoverStageControls.spotlight().copy(songCorner = CoverCorner.TOP_LEFT,
+            songFx = CoverTextFx.SHEEN, authorText = "Outro Nome", authorCorner = CoverCorner.BOTTOM_RIGHT,
+            authorFx = CoverTextFx.BEAT, introSeconds = 4f, outroSeconds = 6f, progressBar = true,
+            songTextEnabled = false)
+        val back = CoverStageJson.read(CoverStageJson.write(custom))
+        assertEquals(custom.sanitized(), back)
+        val long = CoverStageControls(authorText = "a\nb" + "x".repeat(100)).sanitized()
+        assertFalse(long.authorText.contains('\n'))
+        assertTrue(long.authorText.length <= CoverStageControls.MAX_AUTHOR)
     }
 }

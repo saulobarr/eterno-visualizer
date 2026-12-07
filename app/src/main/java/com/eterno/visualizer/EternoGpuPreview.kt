@@ -215,6 +215,9 @@ internal class EternoGpuRenderer(
     private var coverRaw: CoverStageControls? = null
     private var coverClean = CoverStageControls()
     private var coverBorder = androidx.compose.ui.graphics.Color.White
+    private val coverSongText = CoverTextTexture(appContext, 6)
+    private val coverAuthorText = CoverTextTexture(appContext, 7)
+    private val coverRects = FloatArray(8)
     private val coverArt = CoverArtTexture(appContext)
     /**
      * Export pins the song cover it started with, so changing songs in the app (or a
@@ -350,6 +353,8 @@ internal class EternoGpuRenderer(
         coverBlur = null
         coverVao = 0
         coverArt.resetContext()
+        coverSongText.resetContext()
+        coverAuthorText.resetContext()
         rebornFxProgram = 0
         felineLowTexture = 0
         // GL objects died with the old context; just forget them.
@@ -569,7 +574,8 @@ internal class EternoGpuRenderer(
                     if ((s.scene == StudioScene.CRIMSON || feline ||
                         s.scene == StudioScene.REFERENCE) && s.showTimecode)
                         drawCrimsonTimecode(s)
-                    if (s.songCardEnabled) drawSongCard(s)
+                    // Cover Stage draws its own song name in the corner.
+                    if (s.songCardEnabled && s.scene != StudioScene.COVER_STAGE) drawSongCard(s)
                 }
                 else -> if (key.startsWith("el")) {
                     s.composition.elements.firstOrNull { it.key == key }?.let { element ->
@@ -1534,11 +1540,38 @@ internal class EternoGpuRenderer(
         texture(4, coverArt.id)
         texture(3, auraSpectrumTexture)
         texture(5, blur.texture)
+        // Overlay texts and the intro/outro, all from media time.
+        val duration = beatSync.trackDurationSeconds()
+        val show = CoverStageMath.show(c, mediaSec, duration)
+        val songOn = c.songTextEnabled &&
+            coverSongText.ensureSong(s.songTitle, s.songArtist, c.songCorner.left)
+        val authorOn = c.authorEnabled && coverAuthorText.ensureAuthor(c.authorText, c.authorCorner.left)
+        CoverStageMath.textRect(c.songCorner, CoverStageMath.songHeight(c) * coverSongText.heightScale,
+            c.songMargin, coverSongText.aspect, aspect, coverRects, 0)
+        CoverStageMath.textRect(c.authorCorner, CoverStageMath.authorHeight(c) * coverAuthorText.heightScale,
+            c.authorMargin, coverAuthorText.aspect, aspect, coverRects, 4)
+        texture(6, if (songOn) coverSongText.id else coverArt.id)
+        texture(7, if (authorOn) coverAuthorText.id else coverArt.id)
         p = coverStageProgram
         GLES30.glUseProgram(p)
         uniform1i(p, "uCover", 4)
         uniform1i(p, "uSpec", 3)
         uniform1i(p, "uBlur", 5)
+        uniform1i(p, "uSongTex", 6)
+        uniform1i(p, "uAuthorTex", 7)
+        uniform1f(p, "uShow", show)
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uSongRect"),
+            coverRects[0], coverRects[1], coverRects[2], coverRects[3])
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uAuthorRect"),
+            coverRects[4], coverRects[5], coverRects[6], coverRects[7])
+        uniform1f(p, "uSongAlpha", if (songOn)
+            CoverStageMath.textAlpha(c.songFx, c.songOpacity, c, mediaSec, kickEnv, show) else 0f)
+        uniform1f(p, "uAuthorAlpha", if (authorOn)
+            CoverStageMath.textAlpha(c.authorFx, c.authorOpacity, c, mediaSec, kickEnv, show) else 0f)
+        uniform1f(p, "uSongSheen", if (c.songFx == CoverTextFx.SHEEN) 1f else 0f)
+        uniform1f(p, "uAuthorSheen", if (c.authorFx == CoverTextFx.SHEEN) 1f else 0f)
+        uniform1f(p, "uProgress", if (c.progressBar && duration > 0f)
+            (mediaSec / duration).coerceIn(0f, 1f) else -1f)
         uniform2f(p, "uAspect", fullW.toFloat(), fullH.toFloat())
         uniform2f(p, "uCoverCrop", coverCrop[0], coverCrop[1])
         uniform1f(p, "uCoverLods", coverArt.lods)

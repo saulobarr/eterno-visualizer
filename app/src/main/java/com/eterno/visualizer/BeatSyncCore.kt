@@ -25,6 +25,10 @@ import kotlin.math.sqrt
  *    calm down gradually after a drop instead of stopping abruptly;
  *  - the 64-band spectrum is in decibels against track-wide levels, with an
  *    instant attack and ~130 ms release, like a player visualizer (Avee).
+ * v10 (Analisador 3.1, slowed + reverb phonk): onset novelty is the rise over the
+ *    loudest of the previous 23-58 ms (a rippling 808 no longer fakes onsets), an
+ *    808 returning after a gap counts as a hit, and kicks off a clear beat grid
+ *    react softer ([KickPicker.emphasizeGrid]).
  */
 internal data class BeatSyncTimeline(
     val timesUs: LongArray,
@@ -220,6 +224,7 @@ internal class BeatSyncAnalyzer(private val sampleRate: Int, private val initial
     private val times = ArrayList<Long>()
     private val bassDb = ArrayList<Float>()
     private val scores = ArrayList<Float>()
+    private val sharpScores = ArrayList<Float>()
     private val snareNovelty = RhythmFloatBuffer()
     private val hatNovelty = RhythmFloatBuffer()
     private var previousSnare = -95f
@@ -248,10 +253,8 @@ internal class BeatSyncAnalyzer(private val sampleRate: Int, private val initial
     private val lowFrames = ArrayList<FloatArray>()
     private val lowTimes = ArrayList<Long>()
     private val punchDb = ArrayList<Float>()
+    private val clickDb = ArrayList<Float>()
     private val midDb = ArrayList<Float>()
-    private var previousLow = -95f
-    private var previousPunch = -95f
-    private var previousClick = -95f
 
     init { require(sampleRate in 8000..192000) }
 
@@ -288,24 +291,48 @@ internal class BeatSyncAnalyzer(private val sampleRate: Int, private val initial
         val click = bandDb(2500f, 6000f)
         val snareBand = bandDb(600f, 2500f)
         val hatBand = bandDb(4500f, 11500f)
-        val nLow = ((low - previousLow).coerceAtLeast(0f) / 7f).coerceAtMost(1.8f)
-        val nPunch = ((punch - previousPunch).coerceAtLeast(0f) / 7f).coerceAtMost(1.8f)
-        val nClick = ((click - previousClick).coerceAtLeast(0f) / 7f).coerceAtMost(1.8f)
+        // The previous per-hop novelty (v5), kept as the attack-sharpness test for a
+        // punchless onset: a slow swell or two bass notes beating rise over many hops.
+        val sharp = if (bassDb.isEmpty()) 0f else {
+            val sL = ((low - bassDb.last()).coerceAtLeast(0f) / 7f).coerceAtMost(1.8f)
+            val sP = ((punch - punchDb.last()).coerceAtLeast(0f) / 7f).coerceAtMost(1.8f)
+            val sC = ((click - clickDb.last()).coerceAtLeast(0f) / 7f).coerceAtMost(1.8f)
+            if (sL + sP > .22f && (sP >= .30f || (sL >= .42f && sC >= .25f))) .62f * sL + .30f * sP + .08f * sC else 0f
+        }
+        val nLow = (lagRise(bassDb, low) / 7f).coerceAtMost(1.8f)
+        val nPunch = (lagRise(punchDb, punch) / 7f).coerceAtMost(1.8f)
+        val nClick = (lagRise(clickDb, click) / 7f).coerceAtMost(1.8f)
         val novelty = if (times.isNotEmpty() && nLow + nPunch > .22f &&
             (nPunch >= .30f || (nLow >= .42f && nClick >= .25f))) (.62f * nLow + .30f * nPunch + .08f * nClick) else 0f
         val centerSample = totalSamples - size / 2
         times.add(initialTimeUs + centerSample * 1_000_000L / sampleRate)
         bassDb.add(low)
         punchDb.add(punch)
+        clickDb.add(click)
         midDb.add(snareBand)
         scores.add(novelty)
+        sharpScores.add(sharp)
         snareNovelty.add(((snareBand-previousSnare).coerceAtLeast(0f)/7f).coerceAtMost(3f))
         hatNovelty.add(((hatBand-previousHat).coerceAtLeast(0f)/7f).coerceAtMost(3f))
         previousSnare=snareBand
         previousHat=hatBand
-        previousLow = low
-        previousPunch = punch
-        previousClick = click
+    }
+
+    /**
+     * Rise of [current] over the loudest of the frames 2..5 hops back (~23-58 ms).
+     * Slowed + reverb phonk: a distorted 808 makes the low band ripple ~20 times a
+     * second, and a per-hop difference turned every ripple into a fake onset. The max
+     * over a full ripple cycle ignores it; skipping the previous hop lets a slowed,
+     * stretched attack (spread over two or three hops) count in full.
+     */
+    private fun lagRise(history: ArrayList<Float>, current: Float): Float {
+        val n = history.size
+        if (n == 0) return 0f
+        var ref = -200f
+        // history ends at the previous hop (i-1): look at i-5..i-2 (just i-1 at the start).
+        val last = if (n >= 2) n - 2 else n - 1
+        for (k in max(0, n - 5)..last) ref = max(ref, history[k])
+        return (current - ref).coerceAtLeast(0f)
     }
 
     /** Spectral flux of 15-8000 Hz (bass weighted x2) and level, for the continuous beat. */
@@ -418,9 +445,16 @@ internal class BeatSyncAnalyzer(private val sampleRate: Int, private val initial
         // Absolute loudness of the low end (kick + bass body), 0..1 per track.
         val loudness = BeatSyncLevels.loudness(bassDb, punchDb)
         val picked = KickPicker.pick(timestamps, scores, bassDb, punchDb, midDb,
-            sampleRate.toFloat() / hop)
-        val kickTimes = picked.timesUs.toList()
-        val strengths = picked.strengths.toList()
+            sampleRate.toFloat() / hop, sharpScores)
+        val rhythm = BeatSyncRhythmDetector.analyze(timestamps, snareNovelty.toArray(),
+            hatNovelty.toArray(), picked.timesUs, bassLevels, scores.toFloatArray())
+        val emphasized = KickPicker.emphasizeGrid(picked.timesUs, picked.strengths, rhythm.beatGridUs)
+        val kickTimes = ArrayList<Long>()
+        val strengths = ArrayList<Float>()
+        for (k in picked.timesUs.indices) if (emphasized[k] >= KickPicker.MIN_STRENGTH) {
+            kickTimes.add(picked.timesUs[k])
+            strengths.add(emphasized[k])
+        }
         val hopSeconds = hop.toFloat() / sampleRate
         val spectrogram = BeatSyncLevels.spectrogram(bandAmplitudes, hopSeconds)
         val intensity = BeatSyncLevels.intensity(timestamps, loudness,
@@ -435,9 +469,7 @@ internal class BeatSyncAnalyzer(private val sampleRate: Int, private val initial
             sampleRate,
             max(0L, totalSamples * 1_000_000L / sampleRate),
             spectrogram,
-            BeatSyncRhythmDetector.analyze(timestamps,snareNovelty.toArray(),
-                hatNovelty.toArray(),LongArray(kickTimes.size) { kickTimes[it] },bassLevels,
-                scores.toFloatArray()),
+            rhythm,
             intensity, lowSpectrum, beat
         )
     }
@@ -706,6 +738,18 @@ internal object KickPicker {
     const val SNARE_MID_DB = -32f
     const val DB_PER_UNIT = 18f
     const val MIN_STRENGTH = .06f
+    /**
+     * An 808 that comes back after a gap is a hit even without a 120-300 Hz punch
+     * (slowed tracks pitch the punch down out of that band): the sub must jump at least
+     * [BIG_SUB_RISE_DB] over the loudest of the previous 23-58 ms, and the 60-150 ms
+     * before must be a real gap, [GAP_DB] under the hit. A bass note right after a
+     * kick (its tail still sounding) or a legato note change is not.
+     */
+    const val BIG_SUB_RISE_DB = 12f
+    const val GAP_DB = 24f
+    /** Off-grid kicks keep this share of their strength when the beat grid is clear. */
+    const val OFF_GRID_WEIGHT = .6f
+    const val GRID_TOLERANCE_US = 45_000L
 
     const val LOCAL_WINDOW_US = 6_000_000L
     const val LOCAL_SPAN_DB = 9f
@@ -724,8 +768,67 @@ internal object KickPicker {
 
     class Result(val timesUs: LongArray, val strengths: FloatArray, val bassNotesUs: LongArray)
 
+    private fun returnsAfterGap(i: Int, lowPeak: Float, lowDb: List<Float>, subRise: FloatArray,
+                                f60: Int, f150: Int): Boolean {
+        if (i - f150 < 0) return false // no history at the very start: not enough evidence
+        var rise = 0f
+        for (k in i..min(subRise.size - 1, i + 2)) rise = max(rise, subRise[k])
+        if (rise < BIG_SUB_RISE_DB) return false
+        var power = 0.0
+        for (k in i - f150..i - f60) power += 10.0.pow(lowDb[k] / 10.0)
+        val gap = (10.0 * log10(power / (f150 - f60 + 1) + 1e-12)).toFloat()
+        return lowPeak - gap >= GAP_DB
+    }
+
+    /**
+     * Beat-grid emphasis. Slowed + reverb phonk leaves extra low-end bumps between the
+     * beats (reverb swells, 808 ripples); reacting to all of them at full strength makes
+     * the shake feel random. When the tracked grid clearly holds the kicks (at least
+     * [MIN_ON_GRID] of the firm ones sit on a beat or half-beat, [GRID_MARGIN] above chance),
+     * kicks off that grid keep [OFF_GRID_WEIGHT] of their strength. A weak stray bump
+     * then falls under the default floor; a real off-beat hit still moves the picture.
+     * Without a clear grid nothing changes. Pure function, unit tested.
+     */
+    fun emphasizeGrid(kicks: LongArray, strengths: FloatArray, beats: LongArray): FloatArray {
+        val out = strengths.copyOf()
+        if (kicks.size < 16 || beats.size < 8) return out
+        val positions = LongArray(beats.size * 2 - 1) { j ->
+            if (j % 2 == 0) beats[j / 2] else (beats[j / 2] + beats[j / 2 + 1]) / 2
+        }
+        fun onGrid(t: Long): Boolean {
+            var lo = 0
+            var hi = positions.size - 1
+            while (lo < hi) { val mid = (lo + hi) ushr 1; if (positions[mid] < t) lo = mid + 1 else hi = mid }
+            var best = kotlin.math.abs(positions[lo] - t)
+            if (lo > 0) best = min(best, kotlin.math.abs(positions[lo - 1] - t))
+            return best <= GRID_TOLERANCE_US
+        }
+        var firm = 0
+        var firmOn = 0
+        for (k in kicks.indices) if (strengths[k] >= .5f && kicks[k] in beats.first()..beats.last()) {
+            firm++
+            if (onGrid(kicks[k])) firmOn++
+        }
+        if (firm < 12) return out
+        val gaps = LongArray(beats.size - 1) { beats[it + 1] - beats[it] }.also { it.sort() }
+        val halfBeat = gaps[gaps.size / 2] / 2.0
+        val chance = (2.0 * GRID_TOLERANCE_US / halfBeat).coerceAtMost(1.0)
+        val share = firmOn.toDouble() / firm
+        if (share < max(MIN_ON_GRID, chance + GRID_MARGIN)) return out
+        for (k in kicks.indices) {
+            val t = kicks[k]
+            if (t < beats.first() - GRID_TOLERANCE_US || t > beats.last() + GRID_TOLERANCE_US) continue
+            if (!onGrid(t)) out[k] = strengths[k] * OFF_GRID_WEIGHT
+        }
+        return out
+    }
+
+    const val MIN_ON_GRID = .50
+    /** The firm kicks must beat chance (a random time near a grid position) by this much. */
+    const val GRID_MARGIN = .30
+
     fun pick(times: LongArray, scores: List<Float>, lowDb: List<Float>, punchDb: List<Float>,
-             midDb: List<Float>, framesPerSecond: Float): Result {
+             midDb: List<Float>, framesPerSecond: Float, sharp: List<Float>? = null): Result {
         val n = times.size
         val combined = FloatArray(n) { i ->
             (10.0 * log10(10.0.pow(lowDb[i] / 10.0) + 10.0.pow(punchDb[i] / 10.0) + 1e-12)).toFloat()
@@ -735,9 +838,19 @@ internal object KickPicker {
         val localFrames = max(3, (framesPerSecond / 2f).toInt())
         val f80 = max(1, (.08f * framesPerSecond).roundToInt())
         val f260 = max(f80, (.26f * framesPerSecond).roundToInt())
+        val f60 = max(1, (.06f * framesPerSecond).roundToInt())
+        val f150 = max(f60 + 1, (.15f * framesPerSecond).roundToInt())
         val candTimes = ArrayList<Long>()
         val candPeaks = ArrayList<Float>()
         val bassNotes = ArrayList<Long>()
+        // Sub-bass rise against the loudest of frames i-5..i-2, the same lag as the novelty.
+        val subRise = FloatArray(n) { i ->
+            if (i < 2) 0f else {
+                var ref = -200f
+                for (k in max(0, i - 5)..i - 2) ref = max(ref, lowDb[k])
+                (lowDb[i] - ref).coerceAtLeast(0f)
+            }
+        }
         var lastAccepted = Long.MIN_VALUE / 2
         for (i in 2 until n - 2) {
             val score = scores[i]
@@ -777,7 +890,11 @@ internal object KickPicker {
             val moment = times[i].coerceAtLeast(0L)
             // Snare/clap: body above the sub and a noisy mid burst. Not a kick.
             if (punchPeak - lowPeak > SNARE_PUNCH_DB && midPeak - peak > SNARE_MID_DB) continue
-            if (punchPeak - lowPeak < NO_PUNCH_DB && (peak - after < SUSTAIN_DB || score < NO_PUNCH_MIN_SCORE)) {
+            // Attack sharpness for a punchless onset: the per-hop sub rise when known.
+            var attack = score
+            if (sharp != null) { attack = 0f; for (k in max(0, i - 1)..min(n - 1, i + 1)) attack = max(attack, sharp[k]) }
+            if (punchPeak - lowPeak < NO_PUNCH_DB && (peak - after < SUSTAIN_DB || attack < NO_PUNCH_MIN_SCORE) &&
+                !returnsAfterGap(i, lowPeak, lowDb, subRise, f60, f150)) {
                 bassNotes.add(moment)
                 continue
             }

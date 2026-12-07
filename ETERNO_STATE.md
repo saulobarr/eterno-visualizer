@@ -2,6 +2,11 @@
 
 **Atualizado:** 2026-11-19. **Fase ativa:** Fase 0 do documento-mestre v2.0 (baseline e diagnóstico), com a Fase 1 começando pelos blocos que não mudam o visual.
 
+## Analisador 3.1 — phonk slowed + reverb, 1.3.0-slowed-sync (07/12)
+- [x] Kicks em faixas slowed: subida contra o pico recente (ignora o tremor do 808), 808 que volta depois do silêncio conta como golpe, prioridade para a batida. Cache `beatsync-v10`.
+- [x] Estudado com 4 faixas do fundador e sintéticos com kicks conhecidos. MONTAGEM e CHOD ainda têm poucos kicks visíveis.
+- [ ] Teste no Redmi com as 4 faixas: o shake deve seguir a batida e não disparar solto.
+
 ## Capa · YouTube — 1.1.0-cover (07/12)
 - [x] Removidos da galeria: Estúdio Noturno · Cinema, Void Singularity, Liquid Chrome, Cyber Overdrive, VHS Analog Hell (projetos antigos continuam abrindo).
 - [x] Cena `COVER_STAGE` com dois templates: Capa em Destaque (do fundador) e Vitrine Eterna (criação do agente). Testes JVM e revisão em WebGL2.

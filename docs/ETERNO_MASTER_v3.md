@@ -57,7 +57,7 @@ O app tem **dois estúdios separados**, que partem da tela inicial: **Spectrum**
 
 **Spectrum Studio**
 - **Templates:** Feline (a base aprovada: barras brancas estilo Avee ao redor do disco), Phonk Pulse (halo líquido), Classic/Aura (o motor Aura antigo, preservado) e importação/renderização de `.viz`.
-- **BeatSync:** análise offline com cache (`beatsync-v9`), grade alinhada aos kicks, impactos, rajadas de faíscas e visão geral de energia na timeline.
+- **BeatSync:** análise offline com cache (`beatsync-v10`), grade alinhada aos kicks, impactos, rajadas de faíscas e visão geral de energia na timeline.
 - **Pilha de efeitos** (`EffectStack`): solo/mudo/nível por efeito; tranco, zoom, RGB split, motion blur, flash de impacto e faíscas (`Particles2`).
 - **Câmera:** calculada na CPU uma vez por quadro (`PostCamera`). O motion blur segue só o tranco do kick, decisão que baixou o custo do passe de pós.
 - **Keyframes** (`Automation`):

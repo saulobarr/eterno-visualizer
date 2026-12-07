@@ -5,7 +5,7 @@
 ## Capa · YouTube — 1.1.0-cover (07/12)
 - [x] Removidos da galeria: Estúdio Noturno · Cinema, Void Singularity, Liquid Chrome, Cyber Overdrive, VHS Analog Hell (projetos antigos continuam abrindo).
 - [x] Cena `COVER_STAGE` com dois templates: Capa em Destaque (do fundador) e Vitrine Eterna (criação do agente). Testes JVM e revisão em WebGL2.
-- [ ] Teste no Redmi: prévia, exportação 1080p/4K, capa embutida vs. imagem escolhida, desempenho no Econômico. **Limite de blocos sem teste no aparelho já ultrapassado.**
+- [x] Testado no Redmi pelo fundador em 07/12 com o APK 1.1.0: aprovado ("ficou excelente"). Detalhes do teste (prévia, exportação 1080p/4K, vertical) não foram registrados. Mesclado no PR #133.
 
 ## Repositório público (05/12)
 - [x] Auditoria de segurança e licenças: nenhum segredo em 93 commits / 865 blobs.

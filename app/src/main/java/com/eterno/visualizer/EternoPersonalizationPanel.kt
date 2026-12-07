@@ -103,7 +103,7 @@ internal fun EternoPersonalizationPanel(
             // VISUAL: base look and geometry, no camera effects.
             PanelTab.VISUAL -> if (settings.isCoverStage) {
                 // Cover Stage: the cover is the palette; every control lives here.
-                CoverStagePanel(settings, onSettingsChange, onPickBackground)
+                CoverStagePanel(settings, onSettingsChange, onPickBackground, musicName)
             } else {
                 PersonalizationGroup("01","Cores","Uma identidade aplicada a toda a composição",true) {
                     val active=settings.artPalette()

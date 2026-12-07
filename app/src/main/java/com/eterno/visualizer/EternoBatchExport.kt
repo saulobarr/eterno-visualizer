@@ -24,9 +24,11 @@ internal object EternoBatchExport {
     fun settingsFor(base: VisualizerSettings, musicName: String): VisualizerSettings {
         val title = musicName.substringBeforeLast('.')
             .replace(Regex("\\s*[\\(\\[]\\d+[\\)\\]]"), "").trim().take(40)
+        // The Cover Stage draws its own song name from the same fields.
+        val perTrack = base.songCardEnabled || (base.isCoverStage && base.cover.songTextEnabled)
         return base.copy(showTimecode = false,
-            songTitle = if (base.songCardEnabled) title else base.songTitle,
-            songArtist = if (base.songCardEnabled) "" else base.songArtist)
+            songTitle = if (perTrack) title else base.songTitle,
+            songArtist = if (perTrack) "" else base.songArtist)
     }
 
     /** Overall 0..100 across the queue. */

@@ -24,35 +24,50 @@ internal class CoverTextTexture(private val context: Context?, private val unit:
     /** Bitmap height relative to a full two-line block (single line < 1). */
     var heightScale = 1f
         private set
-    private var key: String? = null
+    // Last request, compared field by field so a steady frame allocates nothing.
+    private var kind = 0
+    private var lastA: String? = null
+    private var lastB: String? = null
+    private var lastLeft = false
 
-    fun resetContext() { id = 0; key = null }
+    fun resetContext() { id = 0; kind = 0; lastA = null; lastB = null }
+
+    /** Frees the GPU memory when the text is switched off. GL thread only. */
+    fun release() {
+        if (id != 0) GLES30.glDeleteTextures(1, intArrayOf(id), 0)
+        resetContext()
+    }
+
+    private fun same(k: Int, a: String, b: String?, left: Boolean) =
+        id != 0 && kind == k && lastA == a && lastB == b && lastLeft == left
+
+    private fun remember(k: Int, a: String, b: String?, left: Boolean) {
+        kind = k; lastA = a; lastB = b; lastLeft = left
+    }
 
     /** True when there is something to draw. */
     fun ensureSong(title: String, artist: String, left: Boolean): Boolean {
+        if (title.isBlank() && artist.isBlank()) return false
+        if (same(1, title, artist, left)) return true
         val t = title.trim().take(80)
         val a = artist.trim().take(80)
-        if (t.isEmpty() && a.isEmpty()) return false
-        val k = "s|$t|$a|$left"
-        if (k == key && id != 0) return true
         val main = if (t.isNotEmpty()) t else a
         val second = if (t.isNotEmpty()) a else ""
         upload(render(listOf(
             Line(main, font(R.font.montserrat_bold, Typeface.BOLD), 96f, 0xFFFFFFFF.toInt()),
             Line(second, font(R.font.inter_medium, Typeface.NORMAL), 58f, 0xD9FFFFFF.toInt())
         ), left, SONG_FULL_HEIGHT))
-        key = k
+        remember(1, title, artist, left)
         return true
     }
 
     fun ensureAuthor(text: String, left: Boolean): Boolean {
+        if (text.isBlank()) return false
+        if (same(2, text, null, left)) return true
         val t = text.trim()
-        if (t.isEmpty()) return false
-        val k = "a|$t|$left"
-        if (k == key && id != 0) return true
         upload(render(listOf(Line(t, font(R.font.inter_semibold, Typeface.BOLD), 64f, 0xFFFFFFFF.toInt(),
             spacing = .06f)), left, AUTHOR_FULL_HEIGHT))
-        key = k
+        remember(2, text, null, left)
         return true
     }
 
@@ -112,6 +127,8 @@ internal class CoverTextTexture(private val context: Context?, private val unit:
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
         GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, bitmap, 0)
         GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
+        // Leave unit 0 active: later code may bind without selecting a unit.
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         aspect = bitmap.width / max(1f, bitmap.height.toFloat())
         bitmap.recycle()
     }

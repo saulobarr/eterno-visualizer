@@ -2,6 +2,7 @@ package com.eterno.visualizer
 
 import kotlin.math.PI
 import kotlin.math.exp
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
@@ -44,11 +45,23 @@ enum class CoverCorner(val label: String, val left: Boolean, val top: Boolean) {
 
 /** Light effects for the overlay texts; all driven by media time and the analysed kick. */
 enum class CoverTextFx(val label: String) {
+    /** Broadcast-style: an accent line draws first, then the text rises and wipes in. */
+    REVEAL("Revelar"),
     NONE("Fixo"),
     FADE_IN("Entra suave"),
     BREATHE("Respira"),
     BEAT("Pulsa no beat"),
     SHEEN("Brilho passando")
+}
+
+/** When the song name is on screen. */
+enum class CoverTextTiming(val label: String) {
+    ALWAYS("Sempre"),
+    START("No início"),
+    END("No final"),
+    START_END("Início e final"),
+    REPEAT("Repetir"),
+    AT_TIME("Num momento")
 }
 
 /**
@@ -120,7 +133,14 @@ data class CoverStageControls(
     val songSize: Float = .35f,
     val songMargin: Float = .45f,
     val songOpacity: Float = .92f,
-    val songFx: CoverTextFx = CoverTextFx.FADE_IN,
+    val songFx: CoverTextFx = CoverTextFx.REVEAL,
+    val songTiming: CoverTextTiming = CoverTextTiming.START_END,
+    /** Seconds the name stays on screen each time it appears (2..30). */
+    val songShowSeconds: Float = 8f,
+    /** REPEAT: seconds between appearances (20..600). */
+    val songRepeatSeconds: Float = 90f,
+    /** AT_TIME: media second where it appears (0..3600). */
+    val songAtSeconds: Float = 30f,
     // The video author's small signature.
     val authorEnabled: Boolean = true,
     val authorText: String = "Saulo Xongs",
@@ -174,6 +194,9 @@ data class CoverStageControls(
         songSize = songSize.unit(.35f),
         songMargin = songMargin.unit(.45f),
         songOpacity = songOpacity.unit(.92f),
+        songShowSeconds = songShowSeconds.valid(2f, 30f, 8f),
+        songRepeatSeconds = songRepeatSeconds.valid(20f, 600f, 90f),
+        songAtSeconds = songAtSeconds.valid(0f, 3600f, 30f),
         authorText = authorText.replace('\n', ' ').trim().take(MAX_AUTHOR),
         authorSize = authorSize.unit(.30f),
         authorMargin = authorMargin.unit(.45f),
@@ -306,11 +329,42 @@ internal object CoverStageMath {
         return v
     }
 
+    /** Seconds for the song name to come in or go out. */
+    const val TEXT_TRANSITION = .9f
+
+    /**
+     * How much the song name is on screen (0 hidden .. 1 shown) for its timing.
+     * Every appearance has a [TEXT_TRANSITION] in and out, all from media time.
+     */
+    fun songVisibility(c: CoverStageControls, timeSec: Float, durationSec: Float): Float {
+        val first = if (c.introOutro) c.introSeconds * .6f else .4f
+        val len = c.songShowSeconds
+        // The last appearance ends a little before the outro starts.
+        val lastEnd = if (durationSec > 0f)
+            durationSec - (if (c.introOutro) c.outroSeconds else 0f) - .5f else -1f
+        fun window(start: Float, length: Float) =
+            smooth((timeSec - start) / TEXT_TRANSITION) * smooth((start + length - timeSec) / TEXT_TRANSITION)
+        return when (c.songTiming) {
+            CoverTextTiming.ALWAYS -> smooth((timeSec - first) / TEXT_TRANSITION)
+            CoverTextTiming.START -> window(first, len)
+            CoverTextTiming.END -> if (lastEnd > len) window(lastEnd - len, len) else 0f
+            CoverTextTiming.START_END -> max(window(first, len),
+                if (lastEnd > first + 2f * len) window(lastEnd - len, len) else 0f)
+            CoverTextTiming.REPEAT -> {
+                val period = c.songRepeatSeconds.coerceAtLeast(len + 2f * TEXT_TRANSITION)
+                val k = kotlin.math.floor((timeSec - first) / period).coerceAtLeast(0f)
+                val start = first + k * period
+                if (lastEnd > 0f && start + len > lastEnd + TEXT_TRANSITION) 0f else window(start, len)
+            }
+            CoverTextTiming.AT_TIME -> window(c.songAtSeconds, len)
+        }
+    }
+
     /** Opacity of an overlay text: its own fade, its effect and the intro/outro. */
     fun textAlpha(fx: CoverTextFx, opacity: Float, c: CoverStageControls, timeSec: Float,
                   kickEnv: Float, show: Float): Float {
         val effect = when (fx) {
-            CoverTextFx.NONE, CoverTextFx.SHEEN -> 1f
+            CoverTextFx.NONE, CoverTextFx.SHEEN, CoverTextFx.REVEAL -> 1f
             CoverTextFx.FADE_IN -> {
                 // Arrives a little after the picture, so the cover is seen first.
                 val start = if (c.introOutro) c.introSeconds * .6f else .4f
@@ -402,6 +456,10 @@ internal object CoverStageJson {
         put("songMargin", c.songMargin.toDouble())
         put("songOpacity", c.songOpacity.toDouble())
         put("songFx", c.songFx.name)
+        put("songTiming", c.songTiming.name)
+        put("songShowSeconds", c.songShowSeconds.toDouble())
+        put("songRepeatSeconds", c.songRepeatSeconds.toDouble())
+        put("songAtSeconds", c.songAtSeconds.toDouble())
         put("authorEnabled", c.authorEnabled)
         put("authorText", c.authorText)
         put("authorCorner", c.authorCorner.name)
@@ -460,20 +518,27 @@ internal object CoverStageJson {
             fxEcho = f("fxEcho", d.fxEcho),
             fxReflection = f("fxReflection", d.fxReflection),
             fxSpectrum = f("fxSpectrum", d.fxSpectrum),
-            songTextEnabled = o.optBoolean("songTextEnabled", d.songTextEnabled),
+            songTextEnabled = o.optBoolean("songTextEnabled", false),
             songCorner = CoverCorner.values().firstOrNull { it.name == o.optString("songCorner") } ?: d.songCorner,
             songSize = f("songSize", d.songSize),
             songMargin = f("songMargin", d.songMargin),
             songOpacity = f("songOpacity", d.songOpacity),
             songFx = CoverTextFx.values().firstOrNull { it.name == o.optString("songFx") } ?: d.songFx,
-            authorEnabled = o.optBoolean("authorEnabled", d.authorEnabled),
+            songTiming = CoverTextTiming.values().firstOrNull { it.name == o.optString("songTiming") }
+                ?: d.songTiming,
+            songShowSeconds = f("songShowSeconds", d.songShowSeconds),
+            songRepeatSeconds = f("songRepeatSeconds", d.songRepeatSeconds),
+            songAtSeconds = f("songAtSeconds", d.songAtSeconds),
+            // Projects saved before these keys existed keep their look: no
+            // signature, no fades, no song name unless the user turns them on.
+            authorEnabled = o.optBoolean("authorEnabled", false),
             authorText = o.optString("authorText", d.authorText),
             authorCorner = CoverCorner.values().firstOrNull { it.name == o.optString("authorCorner") } ?: d.authorCorner,
             authorSize = f("authorSize", d.authorSize),
             authorMargin = f("authorMargin", d.authorMargin),
             authorOpacity = f("authorOpacity", d.authorOpacity),
             authorFx = CoverTextFx.values().firstOrNull { it.name == o.optString("authorFx") } ?: d.authorFx,
-            introOutro = o.optBoolean("introOutro", d.introOutro),
+            introOutro = o.optBoolean("introOutro", false),
             introSeconds = f("introSeconds", d.introSeconds),
             outroSeconds = f("outroSeconds", d.outroSeconds),
             progressBar = o.optBoolean("progressBar", d.progressBar)

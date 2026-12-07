@@ -197,7 +197,26 @@ internal fun CoverStagePanel(
                 CompactLevel("Opacidade", c.songOpacity, 0f..1f, default = d.songOpacity) {
                     set(c.copy(songOpacity = it))
                 }
-                FxChips(c.songFx) { set(c.copy(songFx = it)) }
+                FxChips(c.songFx, CoverTextFx.values().toList()) { set(c.copy(songFx = it)) }
+                TimingChips(c.songTiming) { set(c.copy(songTiming = it)) }
+                if (c.songTiming != CoverTextTiming.ALWAYS) {
+                    CompactLevel("Tempo na tela", c.songShowSeconds, 2f..30f,
+                        display = "%.0f s".format(c.songShowSeconds), default = d.songShowSeconds) {
+                        set(c.copy(songShowSeconds = it))
+                    }
+                }
+                if (c.songTiming == CoverTextTiming.REPEAT) {
+                    CompactLevel("Repetir a cada", c.songRepeatSeconds, 20f..600f,
+                        display = clock(c.songRepeatSeconds), default = d.songRepeatSeconds) {
+                        set(c.copy(songRepeatSeconds = it))
+                    }
+                }
+                if (c.songTiming == CoverTextTiming.AT_TIME) {
+                    CompactLevel("Momento", c.songAtSeconds, 0f..1800f,
+                        display = clock(c.songAtSeconds), default = d.songAtSeconds) {
+                        set(c.copy(songAtSeconds = it))
+                    }
+                }
             }
         }
 
@@ -216,7 +235,10 @@ internal fun CoverStagePanel(
                 CompactLevel("Opacidade", c.authorOpacity, 0f..1f, default = d.authorOpacity) {
                     set(c.copy(authorOpacity = it))
                 }
-                FxChips(c.authorFx) { set(c.copy(authorFx = it)) }
+                // Revelar is drawn for the song name only.
+                FxChips(c.authorFx, CoverTextFx.values().filter { it != CoverTextFx.REVEAL }) {
+                    set(c.copy(authorFx = it))
+                }
             }
         }
 
@@ -273,14 +295,33 @@ private fun CornerChips(selected: CoverCorner, onPick: (CoverCorner) -> Unit) {
 }
 
 @Composable
-private fun FxChips(selected: CoverTextFx, onPick: (CoverTextFx) -> Unit) {
+private fun FxChips(selected: CoverTextFx, options: List<CoverTextFx>, onPick: (CoverTextFx) -> Unit) {
     val haptics = com.eterno.visualizer.ui.theme.rememberEternoHaptics()
     Text("Efeito", color = EternoColors.Text, fontSize = 12.sp)
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        CoverTextFx.values().forEach { fx ->
+        options.forEach { fx ->
             EternoChip(label = fx.label, selected = selected == fx,
                 onClick = { haptics.tick(); onPick(fx) })
         }
     }
+}
+
+@Composable
+private fun TimingChips(selected: CoverTextTiming, onPick: (CoverTextTiming) -> Unit) {
+    val haptics = com.eterno.visualizer.ui.theme.rememberEternoHaptics()
+    Text("Quando aparece", color = EternoColors.Text, fontSize = 12.sp)
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        CoverTextTiming.values().forEach { timing ->
+            EternoChip(label = timing.label, selected = selected == timing,
+                onClick = { haptics.tick(); onPick(timing) })
+        }
+    }
+}
+
+/** 95 -> "1:35". */
+private fun clock(seconds: Float): String {
+    val s = seconds.toInt().coerceAtLeast(0)
+    return "%d:%02d".format(s / 60, s % 60)
 }

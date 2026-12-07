@@ -69,6 +69,8 @@ uniform sampler2D uSongTex;   // song name + artist (premultiplied, row 0 = top)
 uniform vec4 uSongRect;       // x0, y0, x1, y1 in frame-height units
 uniform float uSongAlpha;     // 0 = hidden
 uniform float uSongSheen;
+uniform float uSongReveal;    // REVEAL effect progress 0..1, < 0 = effect off
+uniform float uSongLeft;      // 1 = text aligned left (reveal from the left)
 uniform sampler2D uAuthorTex;
 uniform vec4 uAuthorRect;
 uniform float uAuthorAlpha;
@@ -367,7 +369,37 @@ void main() {
         float head = smoothstep(th * 2.4 + px, th * 2.4, length(P - vec2(xp, ly)));
         col = mix(col, vec3(1.0), head * uShow * 0.9);
     }
-    col = drawText(col, uSongTex, uSongRect, uSongAlpha, uSongSheen, P, t);
+    if (uSongReveal >= 0.0) {
+        // Broadcast reveal: the accent line grows first, then the text rises from
+        // below while a soft wipe opens from the aligned side; out is the reverse.
+        float rv = clamp(uSongReveal, 0.0, 1.0);
+        float lineK = smoothstep(0.0, 0.45, rv);
+        float textK = smoothstep(0.25, 1.0, rv);
+        float ease = 1.0 - (1.0 - textK) * (1.0 - textK);
+        vec2 size = uSongRect.zw - uSongRect.xy;
+        vec4 r = uSongRect + vec4(0.0, -1.0, 0.0, -1.0) * size.y * 0.30 * (1.0 - ease);
+        float gap = size.y * 0.10;
+        float bx = uSongLeft > 0.5 ? r.x + gap * 0.6 : r.z - gap * 0.6;
+        float bw = max(size.y * 0.025, 1.5 / max(uAspect.y, 1.0));
+        float bh = size.y * 0.62 * lineK;
+        float by = uSongRect.y + size.y * 0.5;
+        float bar = smoothstep(bw, bw * 0.4, abs(P.x - bx)) * step(abs(P.y - by), bh * 0.5);
+        col = mix(col, mix(vec3(1.0), tint, 0.65), bar * uSongAlpha);
+        vec2 uv = (P - r.xy) / max(size, vec2(1e-4));
+        float along = uSongLeft > 0.5 ? uv.x : 1.0 - uv.x;
+        float wipe = smoothstep(ease * 1.25, ease * 1.25 - 0.25, along);
+        // Leave room for the line inside the same rect: scale the text down a touch
+        // (aspect kept, centred vertically) instead of pushing it past the margin.
+        float room = gap * 1.6;
+        float k = max(size.x - room, 1e-4) / max(size.x, 1e-4);
+        float cy = (r.y + r.w) * 0.5;
+        float hh = size.y * k * 0.5;
+        vec4 tr = uSongLeft > 0.5 ? vec4(r.x + room, cy - hh, r.z, cy + hh)
+                                  : vec4(r.x, cy - hh, r.z - room, cy + hh);
+        col = drawText(col, uSongTex, tr, uSongAlpha * wipe * textK, uSongSheen, P, t);
+    } else {
+        col = drawText(col, uSongTex, uSongRect, uSongAlpha, uSongSheen, P, t);
+    }
     col = drawText(col, uAuthorTex, uAuthorRect, uAuthorAlpha, uAuthorSheen, P, t);
 
     // ---------- 5. grain ----------

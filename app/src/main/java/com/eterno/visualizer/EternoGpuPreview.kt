@@ -1546,6 +1546,8 @@ internal class EternoGpuRenderer(
         val songOn = c.songTextEnabled &&
             coverSongText.ensureSong(s.songTitle, s.songArtist, c.songCorner.left)
         val authorOn = c.authorEnabled && coverAuthorText.ensureAuthor(c.authorText, c.authorCorner.left)
+        if (!songOn) coverSongText.release()
+        if (!authorOn) coverAuthorText.release()
         CoverStageMath.textRect(c.songCorner, CoverStageMath.songHeight(c) * coverSongText.heightScale,
             c.songMargin, coverSongText.aspect, aspect, coverRects, 0)
         CoverStageMath.textRect(c.authorCorner, CoverStageMath.authorHeight(c) * coverAuthorText.heightScale,
@@ -1564,8 +1566,12 @@ internal class EternoGpuRenderer(
             coverRects[0], coverRects[1], coverRects[2], coverRects[3])
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uAuthorRect"),
             coverRects[4], coverRects[5], coverRects[6], coverRects[7])
-        uniform1f(p, "uSongAlpha", if (songOn)
-            CoverStageMath.textAlpha(c.songFx, c.songOpacity, c, mediaSec, kickEnv, show) else 0f)
+        val songVis = CoverStageMath.songVisibility(c, mediaSec, duration)
+        val reveal = c.songFx == CoverTextFx.REVEAL
+        uniform1f(p, "uSongAlpha", if (songOn) CoverStageMath.textAlpha(c.songFx, c.songOpacity, c,
+            mediaSec, kickEnv, show) * (if (reveal) 1f else songVis) else 0f)
+        uniform1f(p, "uSongReveal", if (reveal) songVis else -1f)
+        uniform1f(p, "uSongLeft", if (c.songCorner.left) 1f else 0f)
         uniform1f(p, "uAuthorAlpha", if (authorOn)
             CoverStageMath.textAlpha(c.authorFx, c.authorOpacity, c, mediaSec, kickEnv, show) else 0f)
         uniform1f(p, "uSongSheen", if (c.songFx == CoverTextFx.SHEEN) 1f else 0f)

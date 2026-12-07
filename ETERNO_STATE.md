@@ -4,6 +4,8 @@
 
 ## Capa · YouTube — textos, 1.2.0-cover-texts (07/12)
 - [x] Nome da música/artista e assinatura nos cantos, entrada e saída automáticas, barra de progresso (desligada). Nos dois templates.
+- [x] Nome da música com "Quando aparece" (início e final por padrão, 8 s) e efeito "Revelar" estilo legenda de TV.
+- [ ] Decisão do fundador: em clipes (TikTok, intervalo, prévia rápida), entrada/saída e barra contam a música inteira, não o trecho.
 - [ ] Teste no Redmi.
 
 ## Capa · YouTube — 1.1.0-cover (07/12)

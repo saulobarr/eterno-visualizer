@@ -203,7 +203,7 @@ class CoverStageTest {
             "uDLiquid", "uDSwirl", "uDHeat", "uDSpeed", "uDust", "uLeak", "uSheen", "uGrain",
             "uEcho", "uReflect", "uSpectrum", "uShow", "uSongTex", "uSongRect", "uSongAlpha",
             "uSongSheen", "uAuthorTex", "uAuthorRect", "uAuthorAlpha", "uAuthorSheen",
-            "uProgress").forEach {
+            "uProgress", "uSongReveal", "uSongLeft").forEach {
             assertTrue(it, Regex("uniform \\w+ $it;").containsMatchIn(fs))
         }
         assertTrue(fs.startsWith("#version 300 es"))
@@ -303,11 +303,81 @@ class CoverStageTest {
         val custom = CoverStageControls.spotlight().copy(songCorner = CoverCorner.TOP_LEFT,
             songFx = CoverTextFx.SHEEN, authorText = "Outro Nome", authorCorner = CoverCorner.BOTTOM_RIGHT,
             authorFx = CoverTextFx.BEAT, introSeconds = 4f, outroSeconds = 6f, progressBar = true,
-            songTextEnabled = false)
+            songTextEnabled = false, songTiming = CoverTextTiming.REPEAT, songShowSeconds = 12f,
+            songRepeatSeconds = 120f, songAtSeconds = 75f)
         val back = CoverStageJson.read(CoverStageJson.write(custom))
         assertEquals(custom.sanitized(), back)
         val long = CoverStageControls(authorText = "a\nb" + "x".repeat(100)).sanitized()
         assertFalse(long.authorText.contains('\n'))
         assertTrue(long.authorText.length <= CoverStageControls.MAX_AUTHOR)
+    }
+
+    @Test
+    fun songNameRevealsAtStartAndEndByDefault() {
+        val c = CoverStageControls.spotlight()
+        assertEquals(CoverTextFx.REVEAL, c.songFx)
+        assertEquals(CoverTextTiming.START_END, c.songTiming)
+        assertEquals(8f, c.songShowSeconds, 0f)
+        val dur = 240f
+        // Hidden under the intro, then shown, then gone in the middle of the song.
+        assertEquals(0f, CoverStageMath.songVisibility(c, 0f, dur), 1e-4f)
+        assertEquals(1f, CoverStageMath.songVisibility(c, 5f, dur), 1e-4f)
+        assertEquals(0f, CoverStageMath.songVisibility(c, 120f, dur), 1e-4f)
+        // Back before the outro: last appearance ends at dur - outro - .5.
+        val lastEnd = dur - c.outroSeconds - .5f
+        assertEquals(1f, CoverStageMath.songVisibility(c, lastEnd - 4f, dur), 1e-4f)
+        assertEquals(0f, CoverStageMath.songVisibility(c, lastEnd + .1f, dur), 1e-4f)
+    }
+
+    @Test
+    fun songTimingModes() {
+        val base = CoverStageControls.spotlight().copy(songShowSeconds = 6f)
+        fun vis(t: CoverTextTiming, time: Float, dur: Float = 300f, c: CoverStageControls = base) =
+            CoverStageMath.songVisibility(c.copy(songTiming = t), time, dur)
+        assertEquals(1f, vis(CoverTextTiming.ALWAYS, 150f), 1e-4f)
+        assertEquals(1f, vis(CoverTextTiming.START, 4f), 1e-4f)
+        assertEquals(0f, vis(CoverTextTiming.START, 290f), 1e-4f)
+        assertEquals(0f, vis(CoverTextTiming.END, 4f), 1e-4f)
+        assertEquals(1f, vis(CoverTextTiming.END, 300f - base.outroSeconds - 3f), 1e-4f)
+        // Unknown duration: END never shows, START_END keeps only the start.
+        assertEquals(0f, vis(CoverTextTiming.END, 50f, dur = 0f), 1e-4f)
+        assertEquals(1f, vis(CoverTextTiming.START_END, 4f, dur = 0f), 1e-4f)
+        val at = base.copy(songAtSeconds = 60f)
+        assertEquals(0f, vis(CoverTextTiming.AT_TIME, 59f, c = at), 1e-4f)
+        assertEquals(1f, vis(CoverTextTiming.AT_TIME, 63f, c = at), 1e-4f)
+        assertEquals(0f, vis(CoverTextTiming.AT_TIME, 67f, c = at), 1e-4f)
+        val rep = base.copy(songRepeatSeconds = 60f)
+        val first = base.introSeconds * .6f
+        assertEquals(1f, vis(CoverTextTiming.REPEAT, first + 3f, c = rep), 1e-4f)
+        assertEquals(0f, vis(CoverTextTiming.REPEAT, first + 30f, c = rep), 1e-4f)
+        assertEquals(1f, vis(CoverTextTiming.REPEAT, first + 63f, c = rep), 1e-4f)
+        // A repeat that would run into the outro is skipped.
+        assertEquals(0f, vis(CoverTextTiming.REPEAT, first + 243f, dur = 248f, c = rep), 1e-4f)
+    }
+
+    @Test
+    fun songVisibilityIsContinuous() {
+        CoverTextTiming.values().forEach { timing ->
+            val c = CoverStageControls.spotlight().copy(songTiming = timing, songRepeatSeconds = 30f)
+            var prev = CoverStageMath.songVisibility(c, 0f, 200f)
+            var t = 0f
+            while (t < 200f) {
+                t += 1f / 60f
+                val v = CoverStageMath.songVisibility(c, t, 200f)
+                assertTrue("$timing at $t", kotlin.math.abs(v - prev) < .05f)
+                assertTrue(v in 0f..1f)
+                prev = v
+            }
+        }
+    }
+
+    @Test
+    fun oldProjectsKeepTheirLook() {
+        // A cover object saved before the text keys existed.
+        val old = org.json.JSONObject().put("layout", CoverLayout.values().first().name)
+        val c = CoverStageJson.read(old)
+        assertFalse(c.songTextEnabled)
+        assertFalse(c.authorEnabled)
+        assertFalse(c.introOutro)
     }
 }

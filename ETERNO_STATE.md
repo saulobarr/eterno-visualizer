@@ -6,11 +6,16 @@
 - [x] Kicks em faixas slowed: subida contra o pico recente (ignora o tremor do 808), 808 que volta depois do silêncio conta como golpe, prioridade para a batida. Cache `beatsync-v10`.
 - [x] Estudado com 4 faixas do fundador e sintéticos com kicks conhecidos. MONTAGEM e CHOD ainda têm poucos kicks visíveis.
 - [ ] Teste no Redmi com as 4 faixas: o shake deve seguir a batida e não disparar solto.
+## Capa · YouTube — textos, 1.2.0-cover-texts (07/12)
+- [x] Nome da música/artista e assinatura nos cantos, entrada e saída automáticas, barra de progresso (desligada). Nos dois templates.
+- [x] Nome da música com "Quando aparece" (início e final por padrão, 8 s) e efeito "Revelar" estilo legenda de TV.
+- [ ] Decisão do fundador: em clipes (TikTok, intervalo, prévia rápida), entrada/saída e barra contam a música inteira, não o trecho.
+- [ ] Teste no Redmi.
 
 ## Capa · YouTube — 1.1.0-cover (07/12)
 - [x] Removidos da galeria: Estúdio Noturno · Cinema, Void Singularity, Liquid Chrome, Cyber Overdrive, VHS Analog Hell (projetos antigos continuam abrindo).
 - [x] Cena `COVER_STAGE` com dois templates: Capa em Destaque (do fundador) e Vitrine Eterna (criação do agente). Testes JVM e revisão em WebGL2.
-- [ ] Teste no Redmi: prévia, exportação 1080p/4K, capa embutida vs. imagem escolhida, desempenho no Econômico. **Limite de blocos sem teste no aparelho já ultrapassado.**
+- [x] Testado no Redmi pelo fundador em 07/12 com o APK 1.1.0: aprovado ("ficou excelente"). Detalhes do teste (prévia, exportação 1080p/4K, vertical) não foram registrados. Mesclado no PR #133.
 
 ## Repositório público (05/12)
 - [x] Auditoria de segurança e licenças: nenhum segredo em 93 commits / 865 blobs.

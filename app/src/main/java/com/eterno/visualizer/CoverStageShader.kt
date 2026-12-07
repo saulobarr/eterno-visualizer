@@ -64,6 +64,18 @@ uniform float uGrain;
 uniform float uEcho;
 uniform float uReflect;
 uniform float uSpectrum;
+uniform float uShow;          // intro/outro: 0 = black, 1 = shown
+uniform sampler2D uSongTex;   // song name + artist (premultiplied, row 0 = top)
+uniform vec4 uSongRect;       // x0, y0, x1, y1 in frame-height units
+uniform float uSongAlpha;     // 0 = hidden
+uniform float uSongSheen;
+uniform float uSongReveal;    // REVEAL effect progress 0..1, < 0 = effect off
+uniform float uSongLeft;      // 1 = text aligned left (reveal from the left)
+uniform sampler2D uAuthorTex;
+uniform vec4 uAuthorRect;
+uniform float uAuthorAlpha;
+uniform float uAuthorSheen;
+uniform float uProgress;      // 0..1, < 0 = no progress line
 
 float hash12(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -99,6 +111,23 @@ vec2 coverUv(vec2 uv) {
 
 vec3 background(vec2 uv) {
     return textureLod(uBlur, mirrorUv(uv), 0.0).rgb;
+}
+
+// Overlay text: derivatives first (uniform control flow), then the masked read.
+vec3 drawText(vec3 col, sampler2D tex, vec4 rect, float alpha, float sheen, vec2 P, float t) {
+    vec2 uv = (P - rect.xy) / max(rect.zw - rect.xy, vec2(1e-4));
+    vec2 tuv = vec2(uv.x, 1.0 - uv.y);
+    vec2 dx = dFdx(tuv);
+    vec2 dy = dFdy(tuv);
+    if (alpha <= 0.002 || uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return col;
+    vec4 tx = textureGrad(tex, tuv, dx, dy);
+    vec3 rgb = tx.rgb;
+    if (sheen > 0.5) {
+        float pos = mix(-0.4, 1.4, fract(t / 5.0));
+        float xs = (uv.x - pos - (uv.y - 0.5) * 0.3) * 7.0;
+        rgb += tx.a * vec3(0.5) * exp(-xs * xs);
+    }
+    return col * (1.0 - tx.a * alpha) + rgb * alpha;
 }
 
 float sdRoundBox(vec2 q, float r) {
@@ -192,7 +221,7 @@ void main() {
         shock = band * fade * uFxShock * min(uKickBg * 2.0 + 0.35, 1.0);
         bp -= (P / max(r, 1e-4)) * shock * 0.035;
     }
-    float zoom = uBgZoom * (1.0 + uKickBg * uFxZoom * 0.085);
+    float zoom = uBgZoom * (1.0 + uKickBg * uFxZoom * 0.085) * (1.0 + 0.08 * (1.0 - uShow));
     vec2 buv = bp / (zoom * max(aspect, 1.0)) + 0.5;
     // The blur (and its kick focus) is done once per frame by BLUR into a small target.
     vec3 bg = background(buv);
@@ -223,7 +252,7 @@ void main() {
     bg *= mix(1.0, vig * vig, uBgVignette);
 
     // ---------- 2. stage around the square ----------
-    float S = uCoverSize * (1.0 + min(uKickCover, 1.4) * uCoverPulse * 0.07);
+    float S = uCoverSize * (1.0 + min(uKickCover, 1.4) * uCoverPulse * 0.07) * mix(0.94, 1.0, uShow);
     vec2 C = vec2(0.0, uCoverY) + uCoverMotion.xy;
     float rz = uCoverMotion.z;
     float rr = uCoverRadius * 0.12;
@@ -323,12 +352,62 @@ void main() {
         col = mix(col, art, inside);
     }
 
-    // ---------- 4. grain ----------
+    // ---------- 4. intro/outro, progress line and texts ----------
+    col *= uShow;
+    if (uProgress >= 0.0) {
+        float px = 1.0 / max(uAspect.y, 1.0);
+        float x0 = -aspect * 0.5 + 0.045;
+        float x1 = -x0;
+        float ly = -0.5 + 0.03;
+        float th = max(0.0018, 1.2 * px);
+        float lineMask = smoothstep(th + px, th, abs(P.y - ly)) *
+            smoothstep(x0 - px, x0, P.x) * smoothstep(x1 + px, x1, P.x);
+        float xp = mix(x0, x1, clamp(uProgress, 0.0, 1.0));
+        float filled = smoothstep(xp + px, xp - px, P.x);
+        vec3 lc = mix(vec3(0.85), tint, 0.35 * filled);
+        col = mix(col, lc, lineMask * uShow * mix(0.22, 0.85, filled));
+        float head = smoothstep(th * 2.4 + px, th * 2.4, length(P - vec2(xp, ly)));
+        col = mix(col, vec3(1.0), head * uShow * 0.9);
+    }
+    if (uSongReveal >= 0.0) {
+        // Broadcast reveal: the accent line grows first, then the text rises from
+        // below while a soft wipe opens from the aligned side; out is the reverse.
+        float rv = clamp(uSongReveal, 0.0, 1.0);
+        float lineK = smoothstep(0.0, 0.45, rv);
+        float textK = smoothstep(0.25, 1.0, rv);
+        float ease = 1.0 - (1.0 - textK) * (1.0 - textK);
+        vec2 size = uSongRect.zw - uSongRect.xy;
+        vec4 r = uSongRect + vec4(0.0, -1.0, 0.0, -1.0) * size.y * 0.30 * (1.0 - ease);
+        float gap = size.y * 0.10;
+        float bx = uSongLeft > 0.5 ? r.x + gap * 0.6 : r.z - gap * 0.6;
+        float bw = max(size.y * 0.025, 1.5 / max(uAspect.y, 1.0));
+        float bh = size.y * 0.62 * lineK;
+        float by = uSongRect.y + size.y * 0.5;
+        float bar = smoothstep(bw, bw * 0.4, abs(P.x - bx)) * step(abs(P.y - by), bh * 0.5);
+        col = mix(col, mix(vec3(1.0), tint, 0.65), bar * uSongAlpha);
+        vec2 uv = (P - r.xy) / max(size, vec2(1e-4));
+        float along = uSongLeft > 0.5 ? uv.x : 1.0 - uv.x;
+        float wipe = smoothstep(ease * 1.25, ease * 1.25 - 0.25, along);
+        // Leave room for the line inside the same rect: scale the text down a touch
+        // (aspect kept, centred vertically) instead of pushing it past the margin.
+        float room = gap * 1.6;
+        float k = max(size.x - room, 1e-4) / max(size.x, 1e-4);
+        float cy = (r.y + r.w) * 0.5;
+        float hh = size.y * k * 0.5;
+        vec4 tr = uSongLeft > 0.5 ? vec4(r.x + room, cy - hh, r.z, cy + hh)
+                                  : vec4(r.x, cy - hh, r.z - room, cy + hh);
+        col = drawText(col, uSongTex, tr, uSongAlpha * wipe * textK, uSongSheen, P, t);
+    } else {
+        col = drawText(col, uSongTex, uSongRect, uSongAlpha, uSongSheen, P, t);
+    }
+    col = drawText(col, uAuthorTex, uAuthorRect, uAuthorAlpha, uAuthorSheen, P, t);
+
+    // ---------- 5. grain ----------
     if (uGrain > 0.001) {
         // Cells in frame space (540 per height): same grain in the preview and the MP4.
         float seed = mod(floor(t * 24.0), 997.0);
         float n = hash12(floor(vUv * vec2(aspect, 1.0) * 540.0) + seed * vec2(91.7, 37.3)) - 0.5;
-        col += n * uGrain * 0.10;
+        col += n * uGrain * 0.10 * uShow;
     }
     frag = vec4(clamp(col, 0.0, 1.0), 1.0);
 }

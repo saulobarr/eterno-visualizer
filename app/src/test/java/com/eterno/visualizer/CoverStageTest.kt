@@ -39,7 +39,8 @@ class CoverStageTest {
 
     @Test
     fun curatedCoverTemplateKeepsCreatorImageButHidesTitle() {
-        val current = VisualizerSettings(backgroundImageUri = "content://cover/1", centerText = "MINHA MUSICA")
+        val current = StudioPreset.COVER_SPOTLIGHT.apply()
+            .copy(backgroundImageUri = "content://cover/1", centerText = "MINHA MUSICA")
         val next = StudioPreset.COVER_VITRINE.curatedFor(current)
         assertEquals("content://cover/1", next.backgroundImageUri)
         assertEquals("MINHA MUSICA", next.centerText)
@@ -194,17 +195,42 @@ class CoverStageTest {
     @Test
     fun shaderDeclaresEveryUniformTheRendererSets() {
         val fs = CoverStageShader.FRAGMENT
-        listOf("uCover", "uSpec", "uAspect", "uCoverCrop", "uCoverLods", "uCoverTexel", "uTime",
-            "uQuality", "uKickBg", "uKickCover", "uKickAge", "uEchoGate", "uBgMotion", "uCoverMotion",
+        listOf("uCover", "uBlur", "uSpec", "uAspect", "uCoverCrop", "uCoverLods", "uTime",
+            "uKickBg", "uKickCover", "uKickAge", "uEchoGate", "uBgMotion", "uCoverMotion",
             "uTilt", "uCoverSize", "uCoverY", "uCoverRadius", "uCoverShadow", "uCoverBorder",
-            "uBorderColor", "uCoverGlow", "uCoverPulse", "uBgBlur", "uBgZoom", "uBgBright", "uBgSat",
-            "uBgVignette", "uFxZoom", "uFxFlash", "uFxFocus", "uFxShock", "uFxSplit", "uDWave",
+            "uBorderColor", "uCoverGlow", "uCoverPulse", "uBgZoom", "uBgBright", "uBgSat",
+            "uBgVignette", "uFxZoom", "uFxFlash", "uFxShock", "uFxSplit", "uDWave",
             "uDLiquid", "uDSwirl", "uDHeat", "uDSpeed", "uDust", "uLeak", "uSheen", "uGrain",
             "uEcho", "uReflect", "uSpectrum").forEach {
             assertTrue(it, Regex("uniform \\w+ $it;").containsMatchIn(fs))
         }
         assertTrue(fs.startsWith("#version 300 es"))
-        // Animated only by uniforms (media time): no wall-clock inputs in the shader.
-        assertFalse(fs.contains("gl_FragCoord.xy + uTime"))
+        val blur = CoverStageShader.BLUR
+        assertTrue(blur.startsWith("#version 300 es"))
+        listOf("uCover", "uCoverCrop", "uCoverTexel", "uLod").forEach {
+            assertTrue(it, Regex("uniform \\w+ $it;").containsMatchIn(blur))
+        }
+        // pow() with a negative base is undefined in GLSL ES (NaN on some Mali drivers).
+        assertFalse(fs.contains("pow(")); assertFalse(blur.contains("pow("))
+        // Grain is seeded in frame space, not pixel space: same look in preview and MP4.
+        assertFalse(fs.contains("gl_FragCoord"))
+    }
+
+    @Test
+    fun blurLodFollowsBlurAndFocusOnlyWithBackgroundFx() {
+        val c = CoverStageControls(bgBlur = .5f, bgBeatFocus = 1f)
+        assertEquals(.5f * 7.5f, CoverStageMath.blurLod(c, 0f, true, 9f), 1e-5f)
+        assertTrue(CoverStageMath.blurLod(c, 1f, true, 9f) < CoverStageMath.blurLod(c, 0f, true, 9f))
+        assertEquals(CoverStageMath.blurLod(c, 0f, true, 9f), CoverStageMath.blurLod(c, 1f, false, 9f), 0f)
+        assertEquals(0f, CoverStageMath.blurLod(c.copy(bgBlur = 0f), 0f, true, 9f), 0f)
+        assertEquals(0f, CoverStageMath.blurLod(c, 0f, true, 0f), 0f)
+        assertEquals(1024, CoverStageMath.blurTargetSide(c.copy(bgBlur = .1f)))
+        assertEquals(512, CoverStageMath.blurTargetSide(c))
+    }
+
+    @Test
+    fun coverTemplateDoesNotInheritAFelineBackgroundPhoto() {
+        val feline = StudioPreset.FELINE.apply().copy(backgroundImageUri = "content://photo/9")
+        assertEquals("", StudioPreset.COVER_SPOTLIGHT.curatedFor(feline).backgroundImageUri)
     }
 }

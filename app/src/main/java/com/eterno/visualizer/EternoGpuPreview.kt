@@ -206,7 +206,21 @@ internal class EternoGpuRenderer(
     private var generativeWorldProgram = 0
     // Cover Stage (1.1.0): one pass over the cover texture, then the shared POST.
     private var coverStageProgram = 0
+    private var coverBlurProgram = 0
+    private var coverBlur: GpuTarget? = null
+    /** Empty VAO for the attribute-less full-screen passes (lesson 0.6). */
+    private var coverVao = 0
+    private val coverFbo = IntArray(1)
+    private val coverViewport = IntArray(4)
+    private var coverRaw: CoverStageControls? = null
+    private var coverClean = CoverStageControls()
+    private var coverBorder = androidx.compose.ui.graphics.Color.White
     private val coverArt = CoverArtTexture(appContext)
+    /**
+     * Export pins the song cover it started with, so changing songs in the app (or a
+     * batch item) can never swap the cover in the middle of an MP4. Null = live store.
+     */
+    @Volatile var albumArtPin: AlbumArtStore.Snapshot? = null
     private val coverBeat = FloatArray(2)
     private val coverBgMotion = FloatArray(3)
     private val coverMotion = FloatArray(5)
@@ -332,6 +346,9 @@ internal class EternoGpuRenderer(
         cyberComposeProgram = 0
         generativeWorldProgram = 0
         coverStageProgram = 0
+        coverBlurProgram = 0
+        coverBlur = null
+        coverVao = 0
         coverArt.resetContext()
         rebornFxProgram = 0
         felineLowTexture = 0
@@ -1427,13 +1444,23 @@ internal class EternoGpuRenderer(
                 .onFailure { Log.e("EternoCover", "POST shader unavailable", it) }
                 .getOrDefault(-1)
         }
-        if (coverStageProgram <= 0 || felinePostProgram <= 0) {
+        if (coverBlurProgram == 0) {
+            coverBlurProgram = runCatching { link(FULLSCREEN_VS, CoverStageShader.BLUR) }
+                .onFailure { Log.e("EternoCover", "Cover blur shader unavailable", it) }
+                .getOrDefault(-1)
+        }
+        if (coverStageProgram <= 0 || coverBlurProgram <= 0 || felinePostProgram <= 0) {
             GLES30.glClearColor(.02f, .015f, .03f, 1f)
             GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
             return
         }
-        val previousFbo = IntArray(1)
-        val viewport = IntArray(4)
+        if (coverVao == 0) {
+            val ids = IntArray(1)
+            GLES30.glGenVertexArrays(1, ids, 0)
+            coverVao = ids[0]
+        }
+        val previousFbo = coverFbo
+        val viewport = coverViewport
         GLES30.glGetIntegerv(GLES30.GL_FRAMEBUFFER_BINDING, previousFbo, 0)
         GLES30.glGetIntegerv(GLES30.GL_VIEWPORT, viewport, 0)
         val fullW = max(16, viewport[2])
@@ -1447,7 +1474,7 @@ internal class EternoGpuRenderer(
         }
         val compose = felineCompose ?: return
 
-        coverArt.ensure(s.backgroundImageUri, s.centerText)
+        coverArt.ensure(s.backgroundImageUri, s.centerText, albumArtPin ?: AlbumArtStore.current)
         if (auraSpectrumTexture == 0) auraSpectrumTexture = createAuraSpectrumTexture()
         auraSpectrumBytes.clear()
         for (i in 0 until 64) {
@@ -1460,7 +1487,13 @@ internal class EternoGpuRenderer(
         GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, 64, 1,
             GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, auraSpectrumBytes)
 
-        val c = s.cover.sanitized()
+        // Sanitize (and parse the border colour) only when the controls change.
+        if (s.cover !== coverRaw) {
+            coverRaw = s.cover
+            coverClean = s.cover.sanitized()
+            coverBorder = StudioHex.color(coverClean.coverBorderColor, androidx.compose.ui.graphics.Color.White)
+        }
+        val c = coverClean
         val now = beatFrame.mediaTimeUs
         val mediaSec = mediaTimeMs / 1000f
         val aspect = fullW.toFloat() / fullH
@@ -1476,24 +1509,40 @@ internal class EternoGpuRenderer(
         val coverBeatOn = c.beatTarget.cover && c.beatAmount > 0f
 
         GLES30.glDisable(GLES30.GL_BLEND)
+        GLES30.glBindVertexArray(coverVao)
+        // Pass 1: the background blur, once per frame, into a small square target.
+        val blurSide = CoverStageMath.blurTargetSide(c)
+        if (coverBlur?.w != blurSide) {
+            coverBlur?.destroy()
+            coverBlur = GpuTarget.create(blurSide, blurSide)
+        }
+        val blur = coverBlur ?: run { GLES30.glBindVertexArray(0); return }
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, blur.fbo)
+        GLES30.glViewport(0, 0, blur.w, blur.h)
+        texture(4, coverArt.id)
+        var p = coverBlurProgram
+        GLES30.glUseProgram(p)
+        uniform1i(p, "uCover", 4)
+        uniform2f(p, "uCoverCrop", coverCrop[0], coverCrop[1])
+        uniform1f(p, "uCoverTexel", 1f / max(1, kotlin.math.min(coverArt.width, coverArt.height)))
+        uniform1f(p, "uLod", CoverStageMath.blurLod(c, coverBeat[0], bgFx, coverArt.lods))
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+
+        // Pass 2: the whole stage.
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, compose.fbo)
         GLES30.glViewport(0, 0, compose.w, compose.h)
         texture(4, coverArt.id)
         texture(3, auraSpectrumTexture)
-        var p = coverStageProgram
+        texture(5, blur.texture)
+        p = coverStageProgram
         GLES30.glUseProgram(p)
         uniform1i(p, "uCover", 4)
         uniform1i(p, "uSpec", 3)
+        uniform1i(p, "uBlur", 5)
         uniform2f(p, "uAspect", fullW.toFloat(), fullH.toFloat())
         uniform2f(p, "uCoverCrop", coverCrop[0], coverCrop[1])
         uniform1f(p, "uCoverLods", coverArt.lods)
-        uniform1f(p, "uCoverTexel", 1f / max(1, kotlin.math.min(coverArt.width, coverArt.height)))
         uniform1f(p, "uTime", mediaSec)
-        uniform1f(p, "uQuality", when (s.quality) {
-            RenderQuality.ECO -> 0f
-            RenderQuality.BALANCED -> 0.5f
-            RenderQuality.HIGH -> 1f
-        })
         uniform1f(p, "uKickBg", coverBeat[0])
         uniform1f(p, "uKickCover", coverBeat[1])
         uniform1f(p, "uKickAge", kickAge)
@@ -1506,18 +1555,15 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uCoverRadius", c.coverRadius)
         uniform1f(p, "uCoverShadow", c.coverShadow)
         uniform1f(p, "uCoverBorder", c.coverBorder)
-        val border = StudioHex.color(c.coverBorderColor, androidx.compose.ui.graphics.Color.White)
-        uniform3f(p, "uBorderColor", border.red, border.green, border.blue)
+        uniform3f(p, "uBorderColor", coverBorder.red, coverBorder.green, coverBorder.blue)
         uniform1f(p, "uCoverGlow", c.coverGlow)
         uniform1f(p, "uCoverPulse", if (coverBeatOn) c.coverPulse else 0f)
-        uniform1f(p, "uBgBlur", c.bgBlur)
         uniform1f(p, "uBgZoom", c.bgZoom)
         uniform1f(p, "uBgBright", c.bgBrightness)
         uniform1f(p, "uBgSat", c.bgSaturation)
         uniform1f(p, "uBgVignette", c.bgVignette)
         uniform1f(p, "uFxZoom", if (bgFx) c.bgBeatZoom else 0f)
         uniform1f(p, "uFxFlash", if (bgFx) c.bgBeatFlash else 0f)
-        uniform1f(p, "uFxFocus", if (bgFx) c.bgBeatFocus else 0f)
         uniform1f(p, "uFxShock", if (bgFx && kickValid) c.bgBeatShock else 0f)
         uniform1f(p, "uFxSplit", if (bgFx) c.bgBeatSplit else 0f)
         uniform1f(p, "uDWave", c.distortWave)
@@ -1568,6 +1614,7 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uCinemaLetterbox", cinemaParams[9])
         uniform1f(p, "uCinemaDrop", dropEnv)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        GLES30.glBindVertexArray(0)
     }
 
     /** Background photo: bounded size, mipmapped so the shader can blur cheaply. */

@@ -232,6 +232,18 @@ internal object CoverStageMath {
     fun coverSide(c: CoverStageControls, aspect: Float): Float =
         min(c.coverSize, aspect * .80f).coerceAtLeast(.1f)
 
+    /**
+     * Blur size as a mip level of the cover ([lods] = index of its 1x1 level). On the
+     * kick the background focus effect briefly shrinks it.
+     */
+    fun blurLod(c: CoverStageControls, kickBg: Float, bgFx: Boolean, lods: Float): Float {
+        val focus = if (bgFx) (1f - kickBg * c.bgBeatFocus * .65f).coerceIn(0f, 1f) else 1f
+        return c.bgBlur * focus * (lods - 1.5f).coerceAtLeast(0f)
+    }
+
+    /** Side of the pre-blur target: a sharp background needs more pixels. */
+    fun blurTargetSide(c: CoverStageControls): Int = if (c.bgBlur < .2f) 1024 else 512
+
     /** Square centre height: the Vitrine lifts it to leave room for the floor. */
     fun coverCenterY(c: CoverStageControls, aspect: Float): Float =
         if (c.layout == CoverLayout.VITRINE) .07f * min(1f, coverSide(c, aspect) / .56f) else 0f

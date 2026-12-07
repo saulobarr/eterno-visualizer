@@ -12,6 +12,11 @@ Mudanças técnicas registradas em ordem cronológica, separando código, CI e t
 - Tudo ajustável no painel Visual: tamanho, cantos, sombra, halo, borda e cor, ângulo 3D; desfoque, ampliação, brilho, saturação e vinheta do fundo; reação ao beat (fundo, capa, os dois ou nenhum) com força e pulso; efeitos do fundo no kick com liga/desliga (zoom, clarão, foco, onda de choque, separação RGB); movimento aleatório (fundo, capa ou os dois) com quantidade, velocidade e rotação; distorções leves (onda, líquido, redemoinho, calor) e extras (poeira, luz vazada, brilho, ecos, reflexo, espectro, granulado).
 - Determinismo: movimento e beat são funções puras do tempo de mídia e do kick analisado (`CoverStageMath`); sem análise de beat, o kick fica desligado. Projeto JSON ganha o objeto `cover` (chaves ausentes = padrão).
 - Testes: `CoverStageTest` (galeria, presets, JSON, sanitização, alvo do beat, envelope, deriva limitada/contínua, retrato, fonte da capa, contrato do shader). `GenerativeWorldTest` e `CinemaEngineTest` reescritos sem os presets removidos.
+- Revisões de determinismo e GLES aplicadas:
+  - desfoque do fundo pré-calculado uma vez por quadro numa textura de 512² (1024² com pouco desfoque), custo constante em qualquer resolução de exportação;
+  - sem `pow()` de base negativa; derivadas fora de `if`; VAO vazio próprio; bitmap forçado a ARGB_8888; granulado em espaço do quadro;
+  - a exportação fixa a capa da música com que começou (`albumArtPin`); a capa e a versão são publicadas juntas; imagem própria ilegível cai para a capa embutida; a prévia recarrega a capa da música aberta ao fim de uma exportação;
+  - templates de capa não herdam a foto de fundo do Feline.
 - Revisão visual feita só em WebGL2 (Chromium headless, SwiftShader) com o mesmo shader. **Não testado no Redmi.**
 
 ## [Repositório · preparação para open source] — 2026-12-05

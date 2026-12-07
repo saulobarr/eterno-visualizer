@@ -23,13 +23,12 @@ in vec2 vUv;
 out vec4 frag;
 
 uniform sampler2D uCover;     // mipmapped cover art (row 0 = top of the image)
+uniform sampler2D uBlur;      // the cropped cover, pre-blurred by BLUR (square space, y up)
 uniform sampler2D uSpec;      // 64x1 spectrum, red channel
 uniform vec2 uAspect;         // frame size in pixels
 uniform vec2 uCoverCrop;      // uv scale that crops non-square art to its centre square
 uniform float uCoverLods;     // index of the smallest mip level
-uniform float uCoverTexel;    // 1 / longest side of the cover texture
 uniform float uTime;          // media seconds
-uniform float uQuality;       // 0 ECO, 0.5 balanced, 1 high
 uniform float uKickBg;        // beat response of the background (0..~1.8)
 uniform float uKickCover;     // beat response of the square
 uniform float uKickAge;       // seconds since the last kick, < 0 = none
@@ -45,14 +44,12 @@ uniform float uCoverBorder;
 uniform vec3 uBorderColor;
 uniform float uCoverGlow;
 uniform float uCoverPulse;
-uniform float uBgBlur;
 uniform float uBgZoom;
 uniform float uBgBright;
 uniform float uBgSat;
 uniform float uBgVignette;
 uniform float uFxZoom;
 uniform float uFxFlash;
-uniform float uFxFocus;
 uniform float uFxShock;
 uniform float uFxSplit;
 uniform float uDWave;
@@ -100,21 +97,8 @@ vec2 coverUv(vec2 uv) {
     return vec2(uv.x, 1.0 - uv.y);
 }
 
-vec3 blurred(vec2 uv, float lod, int taps) {
-    if (lod < 0.05) return textureLod(uCover, coverUv(mirrorUv(uv)), 0.0).rgb;
-    float radius = 1.7 * exp2(lod) * uCoverTexel;
-    float level = max(lod - 0.6, 0.0);
-    vec3 acc = vec3(0.0);
-    float n = float(taps);
-    for (int i = 0; i < 12; i++) {
-        if (i >= taps) break;
-        float fi = float(i);
-        float r = sqrt((fi + 0.5) / n) * radius;
-        float a = fi * 2.39996323;
-        vec2 o = vec2(cos(a), sin(a)) * r;
-        acc += textureLod(uCover, coverUv(mirrorUv(uv + o)), level).rgb;
-    }
-    return acc / n;
+vec3 background(vec2 uv) {
+    return textureLod(uBlur, mirrorUv(uv), 0.0).rgb;
 }
 
 float sdRoundBox(vec2 q, float r) {
@@ -172,7 +156,6 @@ void main() {
     vec2 P = (vUv - 0.5) * vec2(aspect, 1.0);
     float t = uTime;
     float ds = t * (0.25 + 1.5 * uDSpeed);
-    int taps = uQuality > 0.25 ? 12 : 7;
 
     // Mean colour of the cover (smallest mip): halo, leaks, dust and spectrum.
     vec3 mean = textureLod(uCover, vec2(0.5), uCoverLods).rgb;
@@ -203,23 +186,23 @@ void main() {
     if (uFxShock > 0.001 && uKickAge >= 0.0 && uKickAge < 1.2) {
         float R = uKickAge * 1.25;
         float r = length(P);
-        float band = exp(-pow((r - R) * 9.0, 2.0));
+        float x = (r - R) * 9.0;
+        float band = exp(-x * x);
         float fade = 1.0 - smoothstep(0.45, 1.2, uKickAge);
         shock = band * fade * uFxShock * min(uKickBg * 2.0 + 0.35, 1.0);
         bp -= (P / max(r, 1e-4)) * shock * 0.035;
     }
     float zoom = uBgZoom * (1.0 + uKickBg * uFxZoom * 0.085);
     vec2 buv = bp / (zoom * max(aspect, 1.0)) + 0.5;
-    float focus = clamp(1.0 - uKickBg * uFxFocus * 0.65, 0.0, 1.0);
-    float lod = uBgBlur * focus * max(uCoverLods - 1.5, 0.0);
-    vec3 bg = blurred(buv, lod, taps);
+    // The blur (and its kick focus) is done once per frame by BLUR into a small target.
+    vec3 bg = background(buv);
     // RGB split only right after a kick (never from the bass breath), with the
-    // same taps as the main blur so a grey cover stays grey between kicks.
+    // same blurred source, so a grey cover stays grey.
     if (uFxSplit > 0.001 && uKickAge >= 0.0 && uKickAge < 0.35 && uKickBg > 0.01) {
         float amt = uKickBg * uFxSplit * 0.014 * exp(-uKickAge * 9.0);
         vec2 dir = (P / max(length(P), 0.05)) * amt;
-        bg.r = blurred(buv + dir, lod, taps).r;
-        bg.b = blurred(buv - dir, lod, taps).b;
+        bg.r = background(buv + dir).r;
+        bg.b = background(buv - dir).b;
     }
     float luma = dot(bg, vec3(0.299, 0.587, 0.114));
     bg = mix(vec3(luma), bg, uBgSat);
@@ -256,7 +239,8 @@ void main() {
             float fi = float(i);
             float grow = 1.0 + uKickAge * 0.55 + fi * 0.075;
             float de = sdRoundBox(local / grow, rr) * S * grow;
-            float line = exp(-pow(de * 160.0, 2.0));
+            float xe = de * 160.0;
+            float line = exp(-xe * xe);
             col += tint * line * life * life * (1.0 - fi * 0.3) * uEcho * uEchoGate * 0.55;
         }
     }
@@ -290,14 +274,18 @@ void main() {
             col += tint * 1.15 * barMask * fade * (up + dn * (0.12 + 0.3 * uReflect));
         }
     }
+    // Derivatives are taken in uniform control flow (outside the per-pixel ifs).
+    vec2 lm = coverLocal(vec2(P.x, 2.0 * floorY - P.y), C, S, rz);
+    float dm = sdRoundBox(lm, rr);
+    float fwm = max(fwidth(dm), 1e-5);
+    vec2 artUv = coverUv(clamp(local + 0.5, 0.0, 1.0));
+    vec2 artDx = dFdx(artUv);
+    vec2 artDy = dFdy(artUv);
     if (uReflect > 0.001 && P.y < floorY) {
         float depth = floorY - P.y;
         col *= mix(1.0, 0.80, uReflect * smoothstep(0.0, 0.05, depth));
-        vec2 Pm = vec2(P.x, 2.0 * floorY - P.y);
-        vec2 lm = coverLocal(Pm, C, S, rz);
-        float dm = sdRoundBox(lm, rr);
         if (dm < 0.02) {
-            float edge = clamp(0.5 - dm / max(fwidth(dm), 1e-5), 0.0, 1.0);
+            float edge = clamp(0.5 - dm / fwm, 0.0, 1.0);
             vec3 mirrored = textureLod(uCover, coverUv(clamp(lm + 0.5, 0.0, 1.0)), 1.2 + depth * 14.0).rgb;
             float k = uReflect * 0.70 * exp(-depth * 4.5) * edge;
             col = mix(col, mirrored * 0.85, k);
@@ -309,15 +297,17 @@ void main() {
     float fw = max(fwidth(d), 1e-5);
     float inside = clamp(0.5 - d / fw, 0.0, 1.0);
     if (inside > 0.0) {
-        vec3 art = texture(uCover, coverUv(clamp(local + 0.5, 0.0, 1.0))).rgb;
+        vec3 art = textureGrad(uCover, artUv, artDx, artDy).rgb;
         art *= 1.0 + min(uKickCover, 1.4) * 0.05;
         if (uSheen > 0.001) {
             float diag = local.x * 0.8 + local.y;
             float pos = mix(-1.5, 1.5, fract(t / 6.5));
-            float band = exp(-pow((diag - pos) * 6.0, 2.0));
+            float xs = (diag - pos) * 6.0;
+            float band = exp(-xs * xs);
             float kickBand = 0.0;
             if (uKickAge >= 0.0 && uKickAge < 0.6) {
-                kickBand = exp(-pow((diag - (-1.2 + uKickAge * 4.5)) * 7.0, 2.0)) * (1.0 - uKickAge / 0.6) * min(uKickCover + 0.3, 1.0) * uEchoGate;
+                float xk = (diag - (-1.2 + uKickAge * 4.5)) * 7.0;
+                kickBand = exp(-xk * xk) * (1.0 - uKickAge / 0.6) * min(uKickCover + 0.3, 1.0) * uEchoGate;
             }
             art += vec3(1.0) * (band * 0.22 + kickBand * 0.30) * uSheen;
         }
@@ -335,10 +325,56 @@ void main() {
 
     // ---------- 4. grain ----------
     if (uGrain > 0.001) {
-        float n = hash12(gl_FragCoord.xy + floor(t * 24.0) * vec2(91.7, 37.3)) - 0.5;
+        // Cells in frame space (540 per height): same grain in the preview and the MP4.
+        float seed = mod(floor(t * 24.0), 997.0);
+        float n = hash12(floor(vUv * vec2(aspect, 1.0) * 540.0) + seed * vec2(91.7, 37.3)) - 0.5;
         col += n * uGrain * 0.10;
     }
     frag = vec4(clamp(col, 0.0, 1.0), 1.0);
+}
+"""
+
+    /**
+     * Pre-blur of the background: the cropped cover, blurred once per frame into a
+     * small target (constant cost at any export size). The main pass reads it with
+     * one tap (three during the RGB split). vUv is square space, y up.
+     */
+    const val BLUR = """#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 frag;
+uniform sampler2D uCover;
+uniform vec2 uCoverCrop;
+uniform float uCoverTexel;    // 1 / shortest side of the cover texture (the cropped square)
+uniform float uLod;           // blur size as a mip level, 0 = sharp
+
+vec2 mirrorUv(vec2 uv) {
+    vec2 m = mod(uv, 2.0);
+    return mix(m, 2.0 - m, step(1.0, m));
+}
+
+vec2 coverUv(vec2 uv) {
+    uv = (uv - 0.5) * uCoverCrop + 0.5;
+    return vec2(uv.x, 1.0 - uv.y);
+}
+
+void main() {
+    if (uLod < 0.05) {
+        frag = vec4(textureLod(uCover, coverUv(vUv), 0.0).rgb, 1.0);
+        return;
+    }
+    // Golden-angle disc; 16 taps read close to the disc's own mip level, so the
+    // footprints overlap and no ghost of the cover shows at high blur.
+    float radius = 1.7 * exp2(uLod) * uCoverTexel;
+    float level = max(uLod - 0.25, 0.0);
+    vec3 acc = vec3(0.0);
+    for (int i = 0; i < 16; i++) {
+        float fi = float(i);
+        float r = sqrt((fi + 0.5) / 16.0) * radius;
+        float a = fi * 2.39996323;
+        acc += textureLod(uCover, coverUv(mirrorUv(vUv + vec2(cos(a), sin(a)) * r)), level).rgb;
+    }
+    frag = vec4(acc / 16.0, 1.0);
 }
 """
 }

@@ -308,7 +308,10 @@ enum class StudioPreset(val label: String, val subtitle: String) {
             // The creator's logos and background follow them into Feline.
             centerLogoUri = if (keepsIdentity) current.centerLogoUri else fresh.centerLogoUri,
             profileNameImageUri = if (keepsIdentity) current.profileNameImageUri else fresh.profileNameImageUri,
-            backgroundImageUri = if (keepsIdentity) current.backgroundImageUri else fresh.backgroundImageUri,
+            // A Feline background photo is not a song cover: cover templates keep only
+            // an image already picked in a cover template.
+            backgroundImageUri = if (keepsIdentity && (!fresh.isCoverStage || current.isCoverStage))
+                current.backgroundImageUri else fresh.backgroundImageUri,
             backgroundMirrored = if (keepsIdentity) current.backgroundMirrored else fresh.backgroundMirrored,
             centerTextEnabled = (keepsIdentity && !fresh.isCoverStage) || this == NIGHTDRIVE || this == IMPACT || this == SILK ||
                 this == CRIMSON || this == AVEE_REFERENCE,

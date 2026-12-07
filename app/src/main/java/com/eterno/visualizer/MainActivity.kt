@@ -97,13 +97,15 @@ internal fun EternoApp(viewModel: EternoAppViewModel) {
         workspaceProjects = StudioProjectLibrary.list(context)
     }
     // .viz album-art images show the cover embedded in the chosen song.
-    LaunchedEffect(selectedMusicUri) {
+    val serviceExportStatus by EternoExportMonitor.status.collectAsState()
+    // An export (or a batch) loads its own songs into the store; when it stops,
+    // reload the cover of the song open in the editor.
+    LaunchedEffect(selectedMusicUri, serviceExportStatus.running) {
         val uri = selectedMusicUri
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             AlbumArtStore.loadFrom(context.applicationContext, uri)
         }
     }
-    val serviceExportStatus by EternoExportMonitor.status.collectAsState()
     LaunchedEffect(serviceExportStatus) {
         if(serviceExportStatus.running || serviceExportStatus.completed ||
             serviceExportStatus.message.isNotBlank())

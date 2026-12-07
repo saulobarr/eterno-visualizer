@@ -51,30 +51,31 @@ internal class CoverArtTexture(private val context: Context?) {
     }
 
     /** Makes sure the texture matches the current source; cheap when nothing changed. */
-    fun ensure(customUri: String, placeholderTitle: String) {
-        val album = AlbumArtStore.picture
-        val source = CoverArtSource.pick(customUri, album != null)
-        val wanted = when (source) {
-            CoverArtSource.CUSTOM -> "u:$customUri"
-            CoverArtSource.ALBUM -> "a:${AlbumArtStore.version}"
-            CoverArtSource.PLACEHOLDER -> "p:$placeholderTitle"
-        }
+    fun ensure(customUri: String, placeholderTitle: String, album: AlbumArtStore.Snapshot) {
+        val source = CoverArtSource.pick(customUri, album.picture != null)
+        // The key names the request, not the result: a failed custom image is not retried
+        // every frame, and a new album snapshot or title triggers a fresh load.
+        val wanted = "${source.name}|$customUri|${album.version}|$placeholderTitle"
         if (wanted == key && id != 0) return
-        val bitmap = when (source) {
-            CoverArtSource.CUSTOM -> decodeUri(customUri)
-            CoverArtSource.ALBUM -> album?.let { decodeBytes(it) }
-            CoverArtSource.PLACEHOLDER -> null
-        } ?: placeholder(placeholderTitle)
+        // A custom image that cannot be read falls back to the song's own cover.
+        val bitmap = (if (source == CoverArtSource.CUSTOM) decodeUri(customUri) else null)
+            ?: (if (source != CoverArtSource.PLACEHOLDER) album.picture?.let { decodeBytes(it) } else null)
+            ?: placeholder(placeholderTitle)
         upload(bitmap)
         key = wanted
     }
 
-    private fun upload(bitmap: Bitmap) {
+    private fun upload(source: Bitmap) {
+        // 16-bit PNG / 10-bit HEIF decode to F16 or 1010102; ES 3.0 may not mipmap those.
+        val bitmap = if (source.config == Bitmap.Config.ARGB_8888) source
+            else source.copy(Bitmap.Config.ARGB_8888, false).also { source.recycle() }
         if (id == 0) {
             val ids = IntArray(1)
             GLES30.glGenTextures(1, ids, 0)
             id = ids[0]
         }
+        // Unit 4 is the cover's unit in the renderer: never clobber another binding.
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE4)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, id)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER,
             GLES30.GL_LINEAR_MIPMAP_LINEAR)
@@ -98,6 +99,7 @@ internal class CoverArtTexture(private val context: Context?) {
             ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
             val options = BitmapFactory.Options().apply {
                 inSampleSize = CoverArtSource.sampleSize(bounds.outWidth, bounds.outHeight)
+                inPreferredConfig = Bitmap.Config.ARGB_8888
             }
             ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
         }.onFailure { Log.w("EternoCover", "Imagem da capa inacessível", it) }.getOrNull()
@@ -108,6 +110,7 @@ internal class CoverArtTexture(private val context: Context?) {
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         val options = BitmapFactory.Options().apply {
             inSampleSize = CoverArtSource.sampleSize(bounds.outWidth, bounds.outHeight)
+            inPreferredConfig = Bitmap.Config.ARGB_8888
         }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
     }.onFailure { Log.w("EternoCover", "Capa embutida ilegível", it) }.getOrNull()
@@ -136,11 +139,8 @@ internal class CoverArtTexture(private val context: Context?) {
         paint.textSize = size * .11f
         val fit = (size * .82f) / max(1f, paint.measureText(text))
         if (fit < 1f) paint.textSize *= fit
+        // No UI hint here: this bitmap ends up in the exported video.
         canvas.drawText(text, size / 2f, size * .54f, paint)
-        paint.color = 0x99FFFFFF.toInt()
-        paint.textSize = size * .035f
-        paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
-        canvas.drawText("adicione a capa da música", size / 2f, size * .64f, paint)
         return bitmap
     }
 }

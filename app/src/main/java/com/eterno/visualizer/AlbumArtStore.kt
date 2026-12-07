@@ -11,11 +11,13 @@ import android.util.Log
  * (preview and export use the same song) for the .viz image pass.
  */
 internal object AlbumArtStore {
-    @Volatile var picture: ByteArray? = null
+    /** Picture and version are published together, so a reader never pairs new and old. */
+    class Snapshot(val picture: ByteArray?, val version: Int)
+    @Volatile var current: Snapshot = Snapshot(null, 0)
         private set
+    val picture: ByteArray? get() = current.picture
     /** Bumped on every change so the GL side re-uploads its texture. */
-    @Volatile var version: Int = 0
-        private set
+    val version: Int get() = current.version
     @Volatile private var sourceKey: String = ""
 
     /** Blocking (call off the main thread). Clears the art when the song has none. */
@@ -27,8 +29,7 @@ internal object AlbumArtStore {
                 try { setDataSource(context, uri); embeddedPicture } finally { release() }
             }
         }.onFailure { Log.w("EternoAlbumArt", "capa indisponível", it) }.getOrNull()
-        picture = bytes
+        current = Snapshot(bytes, current.version + 1)
         sourceKey = key
-        version++
     }
 }

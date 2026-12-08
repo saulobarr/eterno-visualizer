@@ -2,10 +2,15 @@
 
 **Atualizado:** 2026-11-19. **Fase ativa:** Fase 0 do documento-mestre v2.0 (baseline e diagnóstico), com a Fase 1 começando pelos blocos que não mudam o visual.
 
+## Capa · YouTube — thumbnail automática, 1.11.0-cover-thumbnail (08/12)
+- [x] Na tela de exportação: "Thumbnail do YouTube · 1280×720". A própria cena, desenhada pelo mesmo motor do MP4, no golpe mais forte logo após o drop (ou onde o player parou), com o título grande por cima.
+- [x] Fundador aprovou no Redmi os blocos 6 e 7 ("o resto está perfeito"); o áudio ainda será refinado.
+- [ ] Teste no Redmi.
+
 ## Capa · YouTube — posição livre dos textos e do logo, 1.10.0-text-position (08/12)
 - [x] Música, assinatura e logo ganham "Posição horizontal" e "Posição vertical" (de 0% no canto até 100% no outro lado). Nunca saem da tela e guardam a borda de segurança.
 - [x] Projetos antigos ficam no canto (0%). Os looks prontos não mexem na posição; o kit do canal guarda a posição.
-- [ ] Teste no Redmi (blocos 6 e 7).
+- [x] Teste no Redmi: aprovado.
 
 ## Analisador 3.2 — som direto, 1.9.0-audio-direct (08/12)
 - [x] Sinal direto por banda (Kick, Grave, Médio, Tudo), filtrado no tempo a 44,1 kHz e guardado por quadro (cache v5, `beatsync-v11`).

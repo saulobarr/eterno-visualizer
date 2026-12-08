@@ -65,7 +65,10 @@ internal fun EternoExportScreen(
     /** Drop window (ms) for a clip length; null when the analysis is not ready. */
     dropWindow: (Long) -> LongRange? = { null },
     /** E2.2: in-app 5 s preview (null hides it: no song or no analysis). */
-    quickPreview: (suspend (EternoExportOptions, (Int) -> Unit) -> android.net.Uri)? = null
+    quickPreview: (suspend (EternoExportOptions, (Int) -> Unit) -> android.net.Uri)? = null,
+    /** Block 8: renders the Cover Stage thumbnail into the chosen file (null hides it). */
+    thumbnail: (suspend (android.net.Uri, ThumbOptions) -> Unit)? = null,
+    thumbnailName: String = "Eterno_thumb.jpg"
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -520,6 +523,7 @@ internal fun EternoExportScreen(
                     suffix = { Text(codec.extension, color = ExportDim) },
                     modifier = Modifier.fillMaxWidth(), enabled = idle)
             }
+            if (thumbnail != null) ThumbnailGroup(thumbnail, thumbnailName, beatSyncReady)
             if (!beatSyncReady) {
                 Text("Aguardando a análise da música (BeatSync) terminar para liberar a exportação.",
                     color = ExportWarn, fontSize = 12.sp)
@@ -882,4 +886,68 @@ internal object ExportSizeEstimate {
         return if (mb >= 1000) " · ≈ " + String.format(java.util.Locale.US, "%.1f", mb / 1024) + " GB"
             else " · ≈ " + kotlin.math.max(1, kotlin.math.round(mb).toInt()) + " MB"
     }
+}
+
+/**
+ * Block 8 — the YouTube thumbnail of the Cover Stage: one 1280x720 frame drawn by the
+ * same renderer as the video, with the song title on top, saved where the user picks.
+ */
+@Composable
+private fun ThumbnailGroup(render: suspend (android.net.Uri, ThumbOptions) -> Unit, name: String, ready: Boolean) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var options by remember { mutableStateOf(ThumbOptions()) }
+    var working by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var result by remember { mutableStateOf<android.net.Uri?>(null) }
+    val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/jpeg")) { uri ->
+        if (uri != null) {
+            working = true; error = null
+            scope.launch {
+                runCatching { render(uri, options) }
+                    .onSuccess { result = uri }
+                    .onFailure {
+                        runCatching { context.contentResolver.delete(uri, null, null) }
+                        error = "Thumbnail não gerada: " + (it.message ?: "erro")
+                    }
+                working = false
+            }
+        }
+    }
+    Group("Thumbnail do YouTube · 1280×720") {
+        Text("Uma imagem da própria cena, no tamanho certo para o YouTube, com o nome da música em destaque.",
+            color = ExportDim, fontSize = 11.sp)
+        Text("Momento", color = ExportDim, fontSize = 12.sp)
+        ChipRow {
+            ThumbMoment.values().forEach { m ->
+                EternoOptionChip(m.label, options.moment == m, !working) { options = options.copy(moment = m) }
+            }
+        }
+        Text(options.moment.subtitle, color = ExportDim, fontSize = 11.sp)
+        Row(Modifier.fillMaxWidth().clickable(enabled = !working) { options = options.copy(title = !options.title) },
+            verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = options.title, onCheckedChange = { options = options.copy(title = it) }, enabled = !working)
+            Text("Título grande (nome e artista da música)", color = Color.White, fontSize = 13.sp)
+        }
+        if (options.title) {
+            ChipRow {
+                ThumbTitlePlace.values().forEach { p ->
+                    EternoOptionChip(p.label, options.place == p, !working) { options = options.copy(place = p) }
+                }
+            }
+            ChipRow {
+                ThumbFont.values().forEach { f ->
+                    EternoOptionChip(f.label, options.font == f, !working) { options = options.copy(font = f) }
+                }
+            }
+        }
+        Button(onClick = { saver.launch(name) }, enabled = ready && !working,
+            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = ExportAccent)) {
+            Text(if (working) "Gerando thumbnail…" else "Gerar thumbnail", color = ExportBg, fontWeight = FontWeight.Bold)
+        }
+        if (!ready) Text("Disponível quando a análise da música terminar.", color = ExportWarn, fontSize = 11.sp)
+        error?.let { Text(it, color = ExportWarn, fontSize = 12.sp) }
+    }
+    result?.let { uri -> ThumbnailResultDialog(uri) { result = null } }
 }

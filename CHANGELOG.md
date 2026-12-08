@@ -2,6 +2,30 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.11.0-cover-thumbnail · Capa · YouTube — thumbnail automática do vídeo] — 2026-12-08
+
+- **Thumbnail do YouTube** (tela de exportação, só na cena Capa · YouTube):
+  - Gera um JPEG de 1280×720 com até 2 MB, o limite do YouTube. A qualidade desce de 93 até 70 só se for preciso.
+  - **O quadro:** é a própria cena, desenhada fora da tela (EGL pbuffer) pelo mesmo `EternoGpuRenderer` do MP4, num tempo de mídia fixo.
+  - **Momento "No drop":** o kick mais forte nos 4 s depois do drop (a mesma busca do "Só o drop"), 45 ms depois do golpe, quando o pulso e o brilho estão no auge.
+    - Sem drop, usa o kick mais forte do meio da música; sem kicks, o quadro mais intenso.
+    - Nunca cai na entrada nem na saída.
+  - **Momento "Onde parei":** usa o ponto atual do player.
+  - **Uma foto parada:** sem tremida, sem flash de transição e sem fade de entrada e saída.
+- **Título grande:**
+  - Mostra o nome da música (ou o nome do arquivo) em maiúsculas, em até 2 linhas equilibradas, e o artista menor.
+  - Posição: esquerda, embaixo ou centro.
+  - Fontes já incluídas no app (OFL): Anton, Montserrat Black e Bebas Neue.
+  - Contorno preto, brilho e artista na cor de destaque tirada da própria imagem, e uma sombra suave atrás para ler em qualquer capa.
+  - Com o título ligado, o nome pequeno da cena sai da thumbnail para não aparecer duas vezes.
+- O arquivo é salvo onde o usuário escolher. Um diálogo mostra a imagem e tem o botão Compartilhar.
+- Testes novos em `CoverThumbnailTest` (7 casos):
+  - momento no drop, sem drop e sem kicks;
+  - nunca na entrada ou saída;
+  - divisão do título;
+  - cor de destaque;
+  - qualidades do JPEG.
+
 ## [1.10.0-text-position · Capa · YouTube — posição livre dos textos e do logo] — 2026-12-08
 
 - Grupos "Nome da música", "12 Assinatura" e "13 Logo do canal" ganham dois controles: **Posição horizontal (← →)** e **Posição vertical (↓ ↑)**.

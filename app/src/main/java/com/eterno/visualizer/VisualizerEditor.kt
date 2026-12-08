@@ -275,7 +275,10 @@ internal fun VisualizerEditor(
             onBatchExport=onBatchExport,
             dropWindow={ clip -> beatSync.dropWindowMs(durationMs, clip) },
             quickPreview=musicUri?.takeIf { beatSync.hasTimeline() }?.let { music ->
-                { opts, progress -> QuickPreview.render(context, music, settings, beatSync, opts, progress) } })
+                { opts, progress -> QuickPreview.render(context, music, settings, beatSync, opts, progress) } },
+            thumbnail=if (settings.isCoverStage) { uri, opts ->
+                CoverThumbnail.render(context, uri, settings, beatSync, opts, positionMs, musicName) } else null,
+            thumbnailName=CoverThumbnail.fileName(settings, musicName))
         return
     }
 

@@ -477,7 +477,8 @@ internal class EternoGpuRenderer(
                 crimsonTitleTexture = createCrimsonTitle(s.centerText)
                 cachedCrimsonTitle = s.centerText
             }
-            if (s.centerLogoUri != cachedCrimsonLogoUri) {
+            // Cover Stage draws its logo through CoverLogoTexture: no second copy on the GPU.
+            if (!coverStage && s.centerLogoUri != cachedCrimsonLogoUri) {
                 if (crimsonLogoTexture != 0) GLES30.glDeleteTextures(1, intArrayOf(crimsonLogoTexture), 0)
                 crimsonLogoTexture = createImportedCrimsonLogo(s.centerLogoUri)
                 cachedCrimsonLogoUri = s.centerLogoUri
@@ -1633,7 +1634,8 @@ internal class EternoGpuRenderer(
         CoverStageMath.textRect(c.authorCorner, CoverStageMath.authorHeight(c) * coverAuthorText.heightScale,
             c.authorMargin, coverAuthorText.aspect, aspect, coverRects, 4)
         val logoOn = c.logoEnabled && coverLogo.ensure(s.centerLogoUri)
-        if (!c.logoEnabled && coverLogo.ready) coverLogo.release()
+        // Also forgets a failed image, so switching the logo back on retries it.
+        if (!c.logoEnabled) coverLogo.release()
         if (logoOn) {
             CoverLogo.motion(c, mediaSec, kickEnv, coverLogoFx)
             CoverStageMath.textRect(c.logoCorner, CoverLogo.height(c), c.logoMargin, coverLogo.aspect,
@@ -1657,6 +1659,7 @@ internal class EternoGpuRenderer(
         uniform1i(p, "uSongTex", 6)
         uniform1i(p, "uAuthorTex", 7)
         uniform1i(p, "uLogoTex", 2)
+        uniform1f(p, "uLogoHaloLod", coverLogo.haloLod)
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uLogoRect"),
             coverLogoRect[0], coverLogoRect[1], coverLogoRect[2], coverLogoRect[3])
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uLogoFx"),

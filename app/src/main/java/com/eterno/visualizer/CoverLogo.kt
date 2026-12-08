@@ -26,6 +26,9 @@ enum class CoverLogoAnim(val label: String, val subtitle: String, val shaderValu
 }
 
 internal object CoverLogo {
+    fun haloLod(w: Int, h: Int): Float =
+        (kotlin.math.ln(max(1f, max(w, h) * .06f)) / kotlin.math.ln(2f)).coerceIn(0f, 8f)
+
     /** scale, rotation (rad), y offset (frame-height), glow, glitch. */
     const val SIZE = 5
 
@@ -54,6 +57,9 @@ internal class CoverLogoTexture(private val context: Context?) {
     var id = 0
         private set
     var aspect = 1f
+        private set
+    /** Mip level whose texel is ~6% of the logo: the same halo at any image size. */
+    var haloLod = 3.5f
         private set
     private var key: String? = null
 
@@ -90,7 +96,9 @@ internal class CoverLogoTexture(private val context: Context?) {
         // Android bitmaps are premultiplied; the stage shader composites premultiplied.
         GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, bitmap, 0)
         GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         aspect = bitmap.width / max(1f, bitmap.height.toFloat())
+        haloLod = CoverLogo.haloLod(bitmap.width, bitmap.height)
         bitmap.recycle()
         return true
     }

@@ -67,6 +67,14 @@ class CoverLooksTest {
         CoverLogo.motion(glitch, 1f, 1f, out); assertEquals(.5f, out[4], 1e-6f)
     }
 
+    @Test fun haloIsTheSameShareOfAnyLogoSize() {
+        // The halo texel stays ~6% of the logo: 2^lod / side.
+        listOf(128, 512, 1024).forEach { side ->
+            val lod = CoverLogo.haloLod(side, side / 2)
+            assertEquals(.06f, Math.pow(2.0, lod.toDouble()).toFloat() / side, 1e-4f)
+        }
+    }
+
     @Test fun logoSettingsRoundTripAndOldProjectsStayOff() {
         val old = CoverStageJson.read(JSONObject().put("fxGrain", .1))
         assertEquals(false, old.logoEnabled)

@@ -2,10 +2,15 @@
 
 **Atualizado:** 2026-11-19. **Fase ativa:** Fase 0 do documento-mestre v2.0 (baseline e diagnóstico), com a Fase 1 começando pelos blocos que não mudam o visual.
 
+## Capa · YouTube — looks prontos, kit do canal e logo animado, 1.8.0-cover-logo (08/12)
+- [x] 6 looks de um toque; kit do canal aplicado a todo projeto novo da Capa; logo no canto com 6 animações.
+- [ ] **Parada para o teste no Redmi** (blocos 3, 4 e 5: #139, #140 e este).
+- [ ] Depois do teste: thumbnail automática, Shorts do drop, fundo alternativo, exportação profissional, keyframes, kick contra o 808.
+
 ## Capa · YouTube — partículas e visualizador em volta da capa, 1.7.0-cover-particles (08/12)
 - [x] Partículas no kick (faíscas, brasas, fumaça, chuva neon, raios) e visualizador em volta da capa (barras, onda, contorno, pontos), tudo pelo tempo de mídia.
 - [x] Conferido em render WebGL2 sem tela (os 9 estilos).
-- [ ] Próximo: bloco 5, presets por canal + logo animado. Depois, parada para o teste no Redmi (blocos 3, 4 e 5).
+- [x] Bloco 5 feito em seguida (1.8.0).
 - [ ] Teste no Redmi.
 
 ## Capa · YouTube — trechos da música e transições, 1.6.0-cover-sections (08/12)

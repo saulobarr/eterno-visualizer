@@ -90,6 +90,9 @@ uniform float uBeatColorMode; // 0 = cover tint, 1 = rgb, 2 = saturation
 uniform vec2 uTransition;     // section transition: white flash, black dip (0..1)
 uniform vec4 uRing;           // ring style (0 off, 1 bars, 2 wave, 3 glow, 4 dots), amount, gap, bass
 uniform vec4 uRingColor;      // rgb, w = 1: use the cover tint
+uniform sampler2D uLogoTex;   // channel logo (premultiplied, row 0 = top), unit 2
+uniform vec4 uLogoRect;       // x0, y0, x1, y1 in frame-height units (scale and float applied)
+uniform vec4 uLogoFx;         // alpha, rotation (rad), glow, glitch
 
 float hash12(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -140,6 +143,45 @@ vec3 drawText(vec3 col, sampler2D tex, vec4 rect, float alpha, float sheen, vec2
         float pos = mix(-0.4, 1.4, fract(t / 5.0));
         float xs = (uv.x - pos - (uv.y - 0.5) * 0.3) * 7.0;
         rgb += tx.a * vec3(0.5) * exp(-xs * xs);
+    }
+    return col * (1.0 - tx.a * alpha) + rgb * alpha;
+}
+
+// Channel logo: rotated about its centre; derivatives first (uniform control flow).
+vec3 drawLogo(vec3 col, vec2 P, float t) {
+    vec2 c = (uLogoRect.xy + uLogoRect.zw) * 0.5;
+    vec2 size = max(uLogoRect.zw - uLogoRect.xy, vec2(1e-4));
+    vec2 q = rot(P - c, -uLogoFx.y);
+    vec2 uv = q / size + 0.5;
+    float glitch = uLogoFx.w;
+    // Glitch: a few slices slide sideways for an instant (same cells in preview and MP4).
+    float slice = floor(uv.y * 9.0);
+    float seed = mod(floor(t * 24.0), 997.0);
+    uv.x += glitch * 0.08 * (fract(sin((slice + seed) * 78.233) * 43758.5453) - 0.5) *
+        step(0.55, fract(sin((slice * 3.1 + seed) * 12.9898) * 43758.5453));
+    vec2 tuv = vec2(uv.x, 1.0 - uv.y);
+    vec2 dx = dFdx(tuv);
+    vec2 dy = dFdy(tuv);
+    float alpha = uLogoFx.x;
+    // The glow halo reaches a little outside the rect.
+    float pad = uLogoFx.z > 0.001 ? 0.06 : 0.0;
+    if (alpha <= 0.002 || uv.x < -pad || uv.y < -pad || uv.x > 1.0 + pad || uv.y > 1.0 + pad) return col;
+    vec4 tx = vec4(0.0);
+    if (uv.x >= 0.0 && uv.y >= 0.0 && uv.x <= 1.0 && uv.y <= 1.0) {
+        tx = textureGrad(uLogoTex, tuv, dx, dy);
+        if (glitch > 0.001) {
+            float o = 0.025 * glitch;
+            float r = textureGrad(uLogoTex, tuv + vec2(o, 0.0), dx, dy).r;
+            float b = textureGrad(uLogoTex, tuv - vec2(o, 0.0), dx, dy).b;
+            tx.rgb = vec3(r, tx.g, b);
+        }
+    }
+    vec3 rgb = tx.rgb;
+    if (uLogoFx.z > 0.001) {
+        // Soft halo: a blurred copy of the logo, 14% larger, so it never reads past the edge.
+        float halo = textureLod(uLogoTex, 0.5 + (tuv - 0.5) * 0.88, 3.5).a;
+        col += vec3(1.0) * halo * uLogoFx.z * 0.45 * alpha * (1.0 - tx.a);
+        rgb += tx.a * vec3(0.35) * uLogoFx.z;
     }
     return col * (1.0 - tx.a * alpha) + rgb * alpha;
 }
@@ -579,6 +621,7 @@ void main() {
         col = drawText(col, uSongTex, uSongRect, uSongAlpha, uSongSheen, P, t);
     }
     col = drawText(col, uAuthorTex, uAuthorRect, uAuthorAlpha, uAuthorSheen, P, t);
+    col = drawLogo(col, P, t);
 
     // ---------- 5. grain ----------
     if (uGrain > 0.001) {

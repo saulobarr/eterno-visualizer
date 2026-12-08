@@ -2,6 +2,29 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.8.0-cover-logo · Capa · YouTube — looks prontos, kit do canal e logo animado] — 2026-12-08
+
+- **Looks prontos** (grupo "★" no topo do painel):
+  - Seis looks: Phonk Drift, VHS 90, Neon Club, Lo-fi calmo, Brasa e Tempestade.
+  - Um toque troca todos os efeitos: beat, tremida, VHS, cor, trechos, partículas e anel.
+  - A capa, o fundo (geometria) e a identidade do canal ficam como estavam: textos, assinatura, logo, entrada e saída (`CoverLooks.merge`).
+- **Kit do canal:**
+  - "Salvar como kit" guarda os efeitos, a assinatura, os textos, o logo e a imagem do logo.
+  - Todo projeto novo da Capa (Destaque ou Vitrine) já começa com o kit, cada um na própria geometria.
+  - Também dá para "Aplicar kit" num projeto aberto ou "Apagar kit".
+- **Logo do canal** (grupo novo "13"):
+  - Usa a mesma imagem de logo das outras cenas.
+  - Ajustes: canto, tamanho, distância e opacidade.
+  - Animações: parado, pulsar no kick, flutuar, balançar, brilho no kick e glitch no kick. Todas saem do tempo de mídia e do kick analisado.
+  - Fica no próprio passe da cena (unidade 2, `uLogoRect`, `uLogoFx`). O halo é uma cópia borrada e ampliada do próprio logo.
+  - Um aviso aparece quando o logo e a assinatura estão no mesmo canto.
+- Tudo vem desligado. Projetos antigos não mudam.
+- Testes novos em `CoverLooksTest`:
+  - looks preservam a geometria e a identidade;
+  - o kit veste um projeto novo;
+  - movimento do logo;
+  - JSON.
+
 ## [1.7.0-cover-particles · Capa · YouTube — partículas no kick e visualizador em volta da capa] — 2026-12-08
 
 - **Partículas** (grupo novo "07 Partículas e anel"):

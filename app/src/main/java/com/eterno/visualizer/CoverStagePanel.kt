@@ -10,6 +10,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -27,8 +32,11 @@ internal fun CoverStagePanel(
     settings: VisualizerSettings,
     onSettingsChange: (VisualizerSettings) -> Unit,
     onPickImage: () -> Unit,
-    musicName: String = ""
+    musicName: String = "",
+    onPickLogo: () -> Unit = {}
 ) {
+    val context = LocalContext.current
+    var hasKit by remember { mutableStateOf(CoverChannelKit.load(context) != null) }
     val c = settings.cover
     // Double-tap / ↺ restores the value of the current style, not a global default.
     val d = if (c.layout == CoverLayout.VITRINE) CoverStageControls.vitrine() else CoverStageControls.spotlight()
@@ -38,6 +46,37 @@ internal fun CoverStagePanel(
     val muted = EternoColors.Muted
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        PersonalizationGroup("★", "Looks prontos e kit do canal",
+            "Um toque troca todos os efeitos; a capa, o fundo, os textos e o logo ficam", true) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                CoverLook.values().forEach { look ->
+                    EternoChip(label = look.label, selected = false, onClick = {
+                        haptics.tick(); set(CoverLooks.apply(look, c))
+                    })
+                }
+            }
+            Text(CoverLook.values().joinToString("\n") { "${it.label}: ${it.subtitle}" },
+                color = muted, fontSize = 11.sp)
+            Text("Kit do canal", color = EternoColors.Text, fontSize = 12.sp)
+            Text("Salve o seu visual (efeitos, assinatura, logo e textos) uma vez: todo projeto novo da Capa " +
+                "já começa com ele.", color = muted, fontSize = 11.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                TextButton(onClick = {
+                    haptics.tick(); CoverChannelKit.save(context, settings); hasKit = true
+                }) { Text(if (hasKit) "Atualizar kit" else "Salvar como kit", fontSize = 12.sp) }
+                if (hasKit) {
+                    TextButton(onClick = {
+                        haptics.tick()
+                        CoverChannelKit.load(context)?.let { onSettingsChange(CoverChannelKit.applyTo(it, settings)) }
+                    }) { Text("Aplicar kit", fontSize = 12.sp) }
+                    TextButton(onClick = {
+                        haptics.tick(); CoverChannelKit.clear(context); hasKit = false
+                    }) { Text("Apagar kit", fontSize = 12.sp) }
+                }
+            }
+        }
+
         PersonalizationGroup("01", "Capa", "O quadrado nítido no centro", true) {
             Text("Estilo", color = EternoColors.Text, fontSize = 12.sp)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -513,7 +552,44 @@ internal fun CoverStagePanel(
             }
         }
 
-        PersonalizationGroup("13", "Entrada e saída", "A capa surge no início e some no fim") {
+        PersonalizationGroup("13", "Logo do canal", "A sua imagem num canto, animada com a música") {
+            CompactToggle("Mostrar", c.logoEnabled) { set(c.copy(logoEnabled = it)) }
+            if (c.logoEnabled) {
+                FelineImageRow("Imagem do logo", settings.centerLogoUri, onPickLogo) {
+                    onSettingsChange(settings.copy(centerLogoUri = ""))
+                }
+                Text(if (settings.centerLogoUri.isBlank()) "Escolha uma imagem; PNG com fundo transparente fica melhor."
+                    else "A mesma imagem do logo usada nas outras cenas.", color = muted, fontSize = 11.sp)
+                CornerChips(c.logoCorner) { set(c.copy(logoCorner = it)) }
+                CompactLevel("Tamanho", c.logoSize, 0f..1f, default = d.logoSize) { set(c.copy(logoSize = it)) }
+                CompactLevel("Distância da borda", c.logoMargin, 0f..1f, default = d.logoMargin) {
+                    set(c.copy(logoMargin = it))
+                }
+                CompactLevel("Opacidade", c.logoOpacity, 0f..1f, default = d.logoOpacity) {
+                    set(c.copy(logoOpacity = it))
+                }
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CoverLogoAnim.values().forEach { anim ->
+                        EternoChip(label = anim.label, selected = c.logoAnim == anim, onClick = {
+                            haptics.tick(); set(c.copy(logoAnim = anim))
+                        })
+                    }
+                }
+                Text(c.logoAnim.subtitle, color = muted, fontSize = 11.sp)
+                if (c.logoAnim != CoverLogoAnim.STATIC) {
+                    CompactLevel("Força da animação", c.logoAnimAmount, 0f..1f, default = d.logoAnimAmount) {
+                        set(c.copy(logoAnimAmount = it))
+                    }
+                }
+                if (c.logoCorner == c.authorCorner && c.authorEnabled) {
+                    Text("A assinatura está no mesmo canto: escolha outro para não sobrepor.",
+                        color = EternoColors.Warning, fontSize = 11.sp)
+                }
+            }
+        }
+
+        PersonalizationGroup("14", "Entrada e saída", "A capa surge no início e some no fim") {
             CompactToggle("Ativar", c.introOutro) { set(c.copy(introOutro = it)) }
             if (c.introOutro) {
                 CompactLevel("Duração da entrada", c.introSeconds, .5f..6f,
@@ -528,7 +604,7 @@ internal fun CoverStagePanel(
             CompactToggle("Barra de progresso", c.progressBar) { set(c.copy(progressBar = it)) }
         }
 
-        PersonalizationGroup("14", "Efeitos extras", "Adicione o que quiser; em 0% fica desligado") {
+        PersonalizationGroup("15", "Efeitos extras", "Adicione o que quiser; em 0% fica desligado") {
             CompactLevel("Poeira de luz", c.fxDust, 0f..1f, default = d.fxDust) { set(c.copy(fxDust = it)) }
             CompactLevel("Luz vazada", c.fxLightLeak, 0f..1f, default = d.fxLightLeak) {
                 set(c.copy(fxLightLeak = it))

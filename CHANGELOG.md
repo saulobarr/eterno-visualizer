@@ -2,6 +2,20 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.3.0-slowed-sync · Analisador 3.1 — kicks em phonk slowed + reverb] — 2026-12-07
+
+Estudo com os quatro áudios "Hyper Slowed + Reverb" enviados pelo fundador (CALABRIA 2007 HARDTEKK, CHOD L TEKK, MONTAGEM SETHRON ALT VERSION, ZANY - JAYLO).
+- **Causa principal:** o 808 distorcido e lento faz o grave "tremer" umas 20 vezes por segundo. O detector media a subida de um quadro para o outro (11,6 ms), então cada tremida parecia um começo de golpe e os kicks reais ficavam escondidos.
+- **Subida contra o pico recente:** a novidade agora compara o grave atual com o mais alto dos quadros de 23 a 58 ms antes (`lagRise`). O tremor some, e um ataque esticado pelo slowed conta inteiro. Para grave sem punch, o ataque ainda precisa ser rápido (a regra antiga, por quadro), para que um 808 "respirando" não vire kick.
+- **808 que volta depois de um silêncio é golpe** (`KickPicker.returnsAfterGap`): o sub sobe 12 dB ou mais e os 60 a 150 ms anteriores estavam pelo menos 24 dB abaixo. Antes isso era descartado como "nota de baixo", porque o slowed empurra o punch do kick para baixo da faixa de 120 a 300 Hz.
+- **Prioridade para a batida** (`KickPicker.emphasizeGrid`): quando a grade de batidas explica claramente os kicks (pelo menos 50% dos firmes na batida ou no contratempo, 30 pontos acima do acaso), os kicks fora dela ficam com 60% da força. Sem grade clara, nada muda.
+- Cache da análise `beatsync-v9` → `beatsync-v10`: músicas já analisadas são analisadas de novo com o detector novo.
+- **Medições** (kicks que passam o piso padrão):
+  - Sintéticos slowed + reverb com kicks conhecidos: F1 de 0,85 para 0,87, de 0,76 para 0,79 e de 0,66 para 0,82. A música normal continua em 1,00.
+  - ZANY: os kicks agora cobrem 71% das batidas, contra 55% antes.
+  - CALABRIA: mais kicks caem na grade.
+  - MONTAGEM e CHOD quase não mudaram: o kick é pouco visível embaixo do 808, e isso continua sendo um limite.
+- Testes novos em `SlowedPhonkKickTest`: tremor do 808 sozinho, kicks slowed com reverb sobre o 808, 808 que volta depois do silêncio (o detector antigo achava 0 de 6) e prioridade da grade. **Não testado no Redmi.**
 ## [1.2.0-cover-texts · Capa · YouTube — nome da música, assinatura, entrada e saída] — 2026-12-07
 
 - Nos dois templates de capa (Capa em Destaque e Vitrine Eterna):

@@ -88,6 +88,8 @@ uniform float uBeatVig;       // beat vignette, already shaped by the music (0..
 uniform vec4 uBeatColor;      // rgb, amount (already shaped by the kick)
 uniform float uBeatColorMode; // 0 = cover tint, 1 = rgb, 2 = saturation
 uniform vec2 uTransition;     // section transition: white flash, black dip (0..1)
+uniform vec4 uRing;           // ring style (0 off, 1 bars, 2 wave, 3 glow, 4 dots), amount, gap, bass
+uniform vec4 uRingColor;      // rgb, w = 1: use the cover tint
 
 float hash12(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -384,6 +386,56 @@ void main() {
     if (uCoverGlow > 0.001) {
         float halo = exp(-max(dScreen, 0.0) * 13.0) * step(0.0, dScreen);
         col += tint * halo * uCoverGlow * (0.30 + 0.45 * min(uKickCover, 1.4));
+    }
+    if (uRing.x > 0.5 && uRing.y > 0.001) {
+        // Audio ring: the spectrum mirrored around the square, bass at the bottom.
+        // The square's border point along the ray from its centre gives an even
+        // perimeter parameter on the straight sides.
+        vec2 e = local / max(max(abs(local.x), abs(local.y)), 1e-4);
+        float per = abs(e.y) >= abs(e.x) ? (e.y > 0.0 ? e.x * 0.125 : 0.5 - e.x * 0.125)
+                                         : (e.x > 0.0 ? 0.25 - e.y * 0.125 : 0.75 + e.y * 0.125);
+        per = fract(per);
+        float sm = 1.0 - 2.0 * min(per, 1.0 - per);
+        float o = dScreen - (0.004 + 0.045 * uRing.z);
+        float kick = min(uKickCover, 1.4);
+        vec3 rc = uRingColor.w > 0.5 ? tint * 1.15 : uRingColor.rgb;
+        float nb = 36.0;
+        float ring = 0.0;
+        if (uRing.x < 1.5 || uRing.x > 3.5) {
+            float bi = min(floor(sm * nb), nb - 1.0);
+            float lv = textureLod(uSpec, vec2(0.03 + (bi + 0.5) / nb * 0.62, 0.5), 0.0).r;
+            float bx = fract(sm * nb);
+            float h = (0.006 + lv * 0.11 * (1.0 + kick * 0.3)) * uRing.y;
+            if (uRing.x < 1.5) {
+                float bar = smoothstep(0.0, 0.18, bx) * smoothstep(1.0, 0.82, bx);
+                ring = bar * smoothstep(-0.0012, 0.0, o) * smoothstep(h, h - 0.0025, o);
+                ring *= 0.55 + 0.45 * smoothstep(0.0, h, o + 0.002);
+            } else {
+                // Rays spread outwards: the spacing between bands grows with the distance.
+                float bw = 4.0 * (S + 2.0 * max(h, 0.0)) / (2.0 * nb);
+                float r = bw * 0.30 * (0.7 + 0.6 * lv);
+                float dd = length(vec2((bx - 0.5) * bw, o - h));
+                ring = smoothstep(r, r * 0.55, dd);
+            }
+        } else if (uRing.x < 2.5) {
+            // Wave: the levels of neighbouring bands blended into one line.
+            float fx = sm * nb - 0.5;
+            float b0 = clamp(floor(fx), 0.0, nb - 1.0);
+            float b1 = min(b0 + 1.0, nb - 1.0);
+            float l0 = textureLod(uSpec, vec2(0.03 + (b0 + 0.5) / nb * 0.62, 0.5), 0.0).r;
+            float l1 = textureLod(uSpec, vec2(0.03 + (b1 + 0.5) / nb * 0.62, 0.5), 0.0).r;
+            float lv = mix(l0, l1, smoothstep(0.0, 1.0, clamp(fx - b0, 0.0, 1.0)));
+            float h = (0.004 + lv * 0.085 * (1.0 + kick * 0.3)) * uRing.y;
+            float x = (o - h) / 0.0022;
+            ring = exp(-x * x) + 0.18 * step(0.0, o) * step(o, h);
+        } else {
+            // Glow: an outline that swells with the bass and flares on the kick.
+            float w = 0.0025 + 0.010 * uRing.w * uRing.y + 0.006 * kick * uRing.y;
+            float x = o / w;
+            ring = exp(-x * x) * (0.55 + 0.45 * uRing.w) + exp(-max(o, 0.0) * 30.0) * step(0.0, o) * 0.25 * kick;
+            ring *= min(uRing.y * 1.6, 1.0);
+        }
+        col += rc * ring;
     }
     if (uSpectrum > 0.001) {
         float ax = abs(Pc.x - C.x);

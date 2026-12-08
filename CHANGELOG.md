@@ -2,6 +2,25 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.7.0-cover-particles · Capa · YouTube — partículas no kick e visualizador em volta da capa] — 2026-12-08
+
+- **Partículas** (grupo novo "07 Partículas e anel"):
+  - Cinco estilos: faíscas, brasas, fumaça, chuva neon e raios.
+  - Saem das bordas da capa a cada kick analisado; a chuva cai pela tela toda. Os raios só aparecem nos kicks mais fortes.
+  - Kick mais forte solta mais partículas.
+  - Ajustes: quantidade, tamanho, velocidade e cor (da capa, branco ou escolhida).
+  - Sem estado entre quadros: cada partícula é calculada no vertex shader pela idade, força e semente do kick (como o Particle System 2.0). Prévia = MP4.
+  - O passe instanciado (até 288 instâncias) desenha antes do POST, então a tremida da câmera leva as partículas junto.
+  - Nos trechos calmos, a quantidade segue o nível do trecho.
+- **Visualizador em volta da capa:**
+  - Quatro estilos: barras, onda, contorno e pontos.
+  - O espectro fica espelhado em volta do quadrado, com o grave embaixo.
+  - Ajustes: altura, distância da capa e cor.
+  - Fica no próprio passe da cena (`uRing`, `uRingColor`). O espectro é lido com `textureLod`, fora do controle uniforme.
+  - Nos trechos calmos o visualizador fica mais fraco, mas não some.
+- Tudo vem desligado. Projetos antigos não mudam.
+- Testes novos em `CoverParticlesTest`: filtro de kicks por estilo (vida, força mínima, limite de 6), modos de cor, JSON e projetos antigos.
+
 ## [1.6.0-cover-sections · Capa · YouTube — visual por trecho da música e transições] — 2026-12-08
 
 - **Trechos da música** (grupo novo "06"):

@@ -291,7 +291,82 @@ internal fun CoverStagePanel(
             }
         }
 
-        PersonalizationGroup("07", "Movimento aleatório", "Movimento lento e suave, sempre igual na exportação") {
+        PersonalizationGroup("07", "Partículas e anel",
+            "Faíscas, brasas, fumaça, chuva ou raios no kick, e um visualizador em volta da capa", true) {
+            if (!settings.beatSyncEnabled) {
+                Text("As partículas saem dos kicks analisados: ligue o Beat Sync.",
+                    color = EternoColors.Warning, fontSize = 11.sp)
+            }
+            Text("Partículas", color = EternoColors.Text, fontSize = 12.sp)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                CoverParticleStyle.values().forEach { style ->
+                    EternoChip(label = style.label, selected = c.particleStyle == style, onClick = {
+                        haptics.tick(); set(c.copy(particleStyle = style))
+                    })
+                }
+            }
+            Text(c.particleStyle.subtitle, color = muted, fontSize = 11.sp)
+            if (c.particleStyle != CoverParticleStyle.OFF) {
+                CompactLevel("Quantidade", c.particleAmount, 0f..1f, default = d.particleAmount) {
+                    set(c.copy(particleAmount = it))
+                }
+                CompactLevel("Tamanho", c.particleSize, 0f..1f, default = d.particleSize) {
+                    set(c.copy(particleSize = it))
+                }
+                CompactLevel("Velocidade", c.particleSpeed, 0f..1f, default = d.particleSpeed) {
+                    set(c.copy(particleSpeed = it))
+                }
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CoverFxColor.values().forEach { mode ->
+                        EternoChip(label = mode.label, selected = c.particleColor == mode, onClick = {
+                            haptics.tick(); set(c.copy(particleColor = mode))
+                        })
+                    }
+                }
+                if (c.particleColor == CoverFxColor.CUSTOM) {
+                    HexSetting("Cor das partículas (#RRGGBB)", c.particleColorHex) {
+                        onSettingsChange(settings.copy(cover = c.copy(particleColorHex = it)))
+                    }
+                }
+                Text("Kicks mais fortes soltam mais partículas. Os raios só aparecem nos kicks mais fortes.",
+                    color = muted, fontSize = 11.sp)
+            }
+            Text("Visualizador em volta da capa", color = EternoColors.Text, fontSize = 12.sp)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                CoverRingStyle.values().forEach { style ->
+                    EternoChip(label = style.label, selected = c.ringStyle == style, onClick = {
+                        haptics.tick(); set(c.copy(ringStyle = style))
+                    })
+                }
+            }
+            Text(c.ringStyle.subtitle, color = muted, fontSize = 11.sp)
+            if (c.ringStyle != CoverRingStyle.OFF) {
+                CompactLevel("Altura", c.ringAmount, 0f..1f, default = d.ringAmount) {
+                    set(c.copy(ringAmount = it))
+                }
+                CompactLevel("Distância da capa", c.ringGap, 0f..1f, default = d.ringGap) {
+                    set(c.copy(ringGap = it))
+                }
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CoverFxColor.values().forEach { mode ->
+                        EternoChip(label = mode.label, selected = c.ringColor == mode, onClick = {
+                            haptics.tick(); set(c.copy(ringColor = mode))
+                        })
+                    }
+                }
+                if (c.ringColor == CoverFxColor.CUSTOM) {
+                    HexSetting("Cor do visualizador (#RRGGBB)", c.ringColorHex) {
+                        onSettingsChange(settings.copy(cover = c.copy(ringColorHex = it)))
+                    }
+                }
+            }
+        }
+
+        PersonalizationGroup("08", "Movimento aleatório", "Movimento lento e suave, sempre igual na exportação") {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 CoverMotionTarget.values().forEach { target ->
@@ -323,7 +398,7 @@ internal fun CoverStagePanel(
             }
         }
 
-        PersonalizationGroup("08", "Distorção do fundo", "Leves; em 0% cada uma desliga") {
+        PersonalizationGroup("09", "Distorção do fundo", "Leves; em 0% cada uma desliga") {
             CompactLevel("Onda", c.distortWave, 0f..1f, default = d.distortWave) { set(c.copy(distortWave = it)) }
             CompactLevel("Líquido", c.distortLiquid, 0f..1f, default = d.distortLiquid) {
                 set(c.copy(distortLiquid = it))
@@ -339,7 +414,7 @@ internal fun CoverStagePanel(
             }
         }
 
-        PersonalizationGroup("09", "VHS e tela", "Fita antiga, lente e tela de tubo; em 0% cada um desliga") {
+        PersonalizationGroup("10", "VHS e tela", "Fita antiga, lente e tela de tubo; em 0% cada um desliga") {
             Text("Onde aparecem", color = EternoColors.Text, fontSize = 12.sp)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -370,7 +445,7 @@ internal fun CoverStagePanel(
             CompactLevel("Mosaico no kick", c.fxMosaic, 0f..1f, default = d.fxMosaic) { set(c.copy(fxMosaic = it)) }
         }
 
-        PersonalizationGroup("10", "Nome da música", "Música e artista num canto da tela", true) {
+        PersonalizationGroup("11", "Nome da música", "Música e artista num canto da tela", true) {
             CompactToggle("Mostrar", c.songTextEnabled) { set(c.copy(songTextEnabled = it)) }
             if (c.songTextEnabled) {
                 OutlinedTextField(value = settings.songTitle,
@@ -416,7 +491,7 @@ internal fun CoverStagePanel(
             }
         }
 
-        PersonalizationGroup("11", "Assinatura", "O seu nome, pequeno, num canto") {
+        PersonalizationGroup("12", "Assinatura", "O seu nome, pequeno, num canto") {
             CompactToggle("Mostrar", c.authorEnabled) { set(c.copy(authorEnabled = it)) }
             if (c.authorEnabled) {
                 OutlinedTextField(value = c.authorText,
@@ -438,7 +513,7 @@ internal fun CoverStagePanel(
             }
         }
 
-        PersonalizationGroup("12", "Entrada e saída", "A capa surge no início e some no fim") {
+        PersonalizationGroup("13", "Entrada e saída", "A capa surge no início e some no fim") {
             CompactToggle("Ativar", c.introOutro) { set(c.copy(introOutro = it)) }
             if (c.introOutro) {
                 CompactLevel("Duração da entrada", c.introSeconds, .5f..6f,
@@ -453,7 +528,7 @@ internal fun CoverStagePanel(
             CompactToggle("Barra de progresso", c.progressBar) { set(c.copy(progressBar = it)) }
         }
 
-        PersonalizationGroup("13", "Efeitos extras", "Adicione o que quiser; em 0% fica desligado") {
+        PersonalizationGroup("14", "Efeitos extras", "Adicione o que quiser; em 0% fica desligado") {
             CompactLevel("Poeira de luz", c.fxDust, 0f..1f, default = d.fxDust) { set(c.copy(fxDust = it)) }
             CompactLevel("Luz vazada", c.fxLightLeak, 0f..1f, default = d.fxLightLeak) {
                 set(c.copy(fxLightLeak = it))

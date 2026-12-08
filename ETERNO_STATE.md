@@ -2,11 +2,15 @@
 
 **Atualizado:** 2026-11-19. **Fase ativa:** Fase 0 do documento-mestre v2.0 (baseline e diagnóstico), com a Fase 1 começando pelos blocos que não mudam o visual.
 
+## Capa · YouTube — VHS, tela, vinheta e cor no beat, 1.5.0-cover-fx (08/12)
+- [x] Vinheta do fundo que sobe só com batida forte e sai suave; cor no beat (capa, escolhida, arco-íris, saturar); sensibilidade.
+- [x] VHS (tracking, linhas, cor vazando, varredura, chuvisco/falhas, cor de fita, reação ao kick), aberração de lente, CRT, mosaico no kick. Camada: fundo e capa, ou só fundo.
+- [ ] Teste no Redmi (desempenho com vários efeitos juntos em 4K).
+
 ## Capa · YouTube — tremida no beat e movimentos, 1.4.0-cover-motion (08/12)
 - [x] Tremida só nas batidas escolhidas (kick, kick forte, caixa, tempo, 1º tempo, 2 e 4; a cada 1/2/4/8), com força, frequência, duração e rotação.
 - [x] 6 estilos: Soco, Tremor, Chicote, Giro, Quique, Glitch. Alvo: câmera inteira (com overscan), só a capa ou só o fundo.
 - [x] Movimento aleatório: Deriva (igual), Flutuar, Órbita, Oito, Pêndulo, Câmera na mão, Respirar.
-- [ ] Bloco seguinte: VHS e efeitos novos com camada (frente de tudo ou só fundo), vinheta e cor que reagem ao beat.
 - [ ] Teste no Redmi.
 
 ## Analisador 3.1 — phonk slowed + reverb, 1.3.0-slowed-sync (07/12)

@@ -10,7 +10,10 @@ package com.eterno.visualizer
  * 2. kick echo frames, the drop shadow, the colour halo, the side spectrum and
  *    the glass-floor reflection;
  * 3. the sharp cover square (flat or in 3D perspective) with border and sheen;
- * 4. film grain.
+ * 3b. screen effects (VHS, lens, CRT, mosaic, beat colour) over the background
+ *    only or over the background and the square; the texts always stay clean;
+ * 4. intro/outro, progress line and texts;
+ * 5. film grain.
  *
  * Every animated input is a uniform computed from media time on the CPU
  * ([CoverStageMath]), so preview and MP4 match. The output feeds FelineAveeShader.POST.
@@ -77,6 +80,13 @@ uniform vec4 uAuthorRect;
 uniform float uAuthorAlpha;
 uniform float uAuthorSheen;
 uniform float uProgress;      // 0..1, < 0 = no progress line
+uniform float uFxLayer;       // screen effects: 1 = background and square, 0 = background only
+uniform vec4 uVhsA;           // VHS tracking, line jitter, colour bleed, scanlines
+uniform vec4 uFxB;            // VHS snow, tape colour, lens aberration, CRT curve
+uniform float uMosaic;        // blocks right after a kick (0 = off)
+uniform float uBeatVig;       // beat vignette, already shaped by the music (0..1)
+uniform vec4 uBeatColor;      // rgb, amount (already shaped by the kick)
+uniform float uBeatColorMode; // 0 = cover tint, 1 = rgb, 2 = saturation
 
 float hash12(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -181,11 +191,86 @@ float dust(vec2 p, float t) {
     return acc;
 }
 
+// Colour-only screen effects; frame-space cells, so preview and MP4 match.
+vec3 screenColor(vec3 c, vec3 tint, vec2 uv, float aspect, float lineId, float frameStep) {
+    if (uVhsA.w > 0.001) {
+        // 270 lines per frame height; where pixels are too few to draw them (ECO,
+        // small previews) they fade to their mean instead of beating into moiré.
+        float sl = 0.5 + 0.5 * cos(uv.y * 270.0 * 6.2831853);
+        sl = mix(sl, 0.5, smoothstep(0.35, 0.7, fwidth(uv.y * 270.0)));
+        c *= (1.0 - uVhsA.w * 0.30 * sl) * (1.0 + uVhsA.w * 0.10);
+    }
+    if (uFxB.y > 0.001) {
+        float l = dot(c, vec3(0.299, 0.587, 0.114));
+        vec3 tape = mix(vec3(l), c, 0.72) * 0.90 + 0.055;
+        tape *= vec3(1.05, 1.0, 0.92);
+        tape += vec3(-0.01, 0.02, 0.035) * (1.0 - l);
+        c = mix(c, tape, uFxB.y);
+    }
+    if (uFxB.x > 0.001) {
+        float snow = hash12(floor(uv * vec2(aspect, 1.0) * 360.0) + mod(frameStep * vec2(13.1, 71.7), 289.0));
+        c = mix(c, vec3(snow), uFxB.x * 0.16);
+        float drop = hash12(vec2(lineId * 1.37, frameStep * 0.71));
+        if (drop > 1.0 - 0.012 * uFxB.x) {
+            float seg = smoothstep(0.35, 0.65, vnoise(vec2(uv.x * 18.0, lineId + frameStep)));
+            c = mix(c, vec3(0.92), seg * 0.75);
+        }
+    }
+    if (uBeatColor.a > 0.001) {
+        float l = dot(c, vec3(0.299, 0.587, 0.114));
+        float k = uBeatColor.a;
+        if (uBeatColorMode > 1.5) {
+            c = max(mix(vec3(l), c, 1.0 + 0.9 * k), 0.0);
+        } else {
+            vec3 hue = uBeatColorMode > 0.5 ? uBeatColor.rgb : tint;
+            c = mix(c, l * hue * 1.7 + hue * 0.04, 0.55 * k);
+        }
+    }
+    return c;
+}
+
 void main() {
     float aspect = uAspect.x / max(uAspect.y, 1.0);
     vec2 P = (vUv - 0.5) * vec2(aspect, 1.0);
     float t = uTime;
     float ds = t * (0.25 + 1.5 * uDSpeed);
+
+    // ---------- 0. screen geometry: CRT curve, VHS lines, kick mosaic ----------
+    // G is the warped frame point; the square uses it only when the layer is "all".
+    float frameStep = mod(floor(t * 24.0), 997.0);
+    float lineId = floor(vUv.y * 240.0);
+    vec2 G = P;
+    if (uFxB.w > 0.001) {
+        vec2 q = P / vec2(aspect * 0.5, 0.5);
+        G = P * (1.0 + uFxB.w * 0.075 * dot(q, q));
+    }
+    // Smooth point (CRT only) for texture gradients and edge widths: the line
+    // jitter and the mosaic jump between pixels and would blur the cover's mips.
+    vec2 Gs = G;
+    if (uVhsA.y > 0.001) {
+        G.x += (hash12(vec2(lineId, frameStep)) - 0.5) * 0.007 * uVhsA.y;
+    }
+    if (uVhsA.x > 0.001) {
+        // A band of bad tracking rolls down the frame; the bottom strip is the head switch.
+        float by = fract(-t * 0.09);
+        float dy = abs(vUv.y - by);
+        dy = min(dy, 1.0 - dy);
+        float band = smoothstep(0.07, 0.0, dy);
+        float head = smoothstep(0.035, 0.012, vUv.y);
+        float wob = vnoise(vec2(lineId * 0.45, t * 31.0)) - 0.5;
+        G.x += wob * (0.055 * band + 0.035 * head) * uVhsA.x;
+    }
+    // Pixels per mosaic block: the block reads the mip that averages its own area.
+    float mosaicPx = 1.0;
+    if (uMosaic > 0.001) {
+        float cells = mix(260.0, 22.0, uMosaic);
+        G = (floor(G * cells) + 0.5) / cells;
+        mosaicPx = max(uAspect.y / cells, 1.0);
+    }
+    vec2 Pc = uFxLayer > 0.5 ? G : P;
+    vec2 Ps = uFxLayer > 0.5 ? Gs : P;
+    // Colour bleed (sideways) plus lens aberration (towards the edges), frame units.
+    vec2 chroma = vec2(uVhsA.z * 0.010, 0.0) + G * length(G) * uFxB.z * 0.020;
 
     // Mean colour of the cover (smallest mip): halo, leaks, dust and spectrum.
     vec3 mean = textureLod(uCover, vec2(0.5), uCoverLods).rgb;
@@ -193,7 +278,7 @@ void main() {
     tint = mix(vec3(1.0), tint, 0.85);
 
     // ---------- 1. background ----------
-    vec2 bp = rot(P - uBgMotion.xy, uBgMotion.z);
+    vec2 bp = rot(G - uBgMotion.xy, uBgMotion.z);
     if (uDSwirl > 0.001) {
         float r = length(bp);
         bp = rot(bp, uDSwirl * 1.1 * exp(-r * 1.8) * sin(ds * 0.7));
@@ -228,11 +313,14 @@ void main() {
     vec3 bg = background(buv);
     // RGB split only right after a kick (never from the bass breath), with the
     // same blurred source, so a grey cover stays grey.
+    vec2 so = chroma / (zoom * max(aspect, 1.0));
     if (uFxSplit > 0.001 && uKickAge >= 0.0 && uKickAge < 0.35 && uKickBg > 0.01) {
         float amt = uKickBg * uFxSplit * 0.014 * exp(-uKickAge * 9.0);
-        vec2 dir = (P / max(length(P), 0.05)) * amt;
-        bg.r = background(buv + dir).r;
-        bg.b = background(buv - dir).b;
+        so += (P / max(length(P), 0.05)) * amt;
+    }
+    if (dot(so, so) > 1e-10) {
+        bg.r = background(buv + so).r;
+        bg.b = background(buv - so).b;
     }
     float luma = dot(bg, vec3(0.299, 0.587, 0.114));
     bg = mix(vec3(luma), bg, uBgSat);
@@ -241,23 +329,35 @@ void main() {
     if (uLeak > 0.001) {
         vec2 c1 = vec2(-aspect * 0.42 + 0.18 * sin(t * 0.13), 0.32 * cos(t * 0.11));
         vec2 c2 = vec2(aspect * 0.45 + 0.15 * cos(t * 0.09 + 1.0), -0.28 + 0.2 * sin(t * 0.12));
-        float l1 = exp(-dot(P - c1, P - c1) * 3.2);
-        float l2 = exp(-dot(P - c2, P - c2) * 4.0);
+        float l1 = exp(-dot(G - c1, G - c1) * 3.2);
+        float l2 = exp(-dot(G - c2, G - c2) * 4.0);
         bg += uLeak * (l1 * tint * 0.55 + l2 * vec3(1.0, 0.62, 0.32) * 0.30) * (0.8 + 0.4 * min(uKickBg, 1.0));
     }
     if (uDust > 0.001) {
-        bg += tint * dust(P, t) * uDust * 0.75 * (1.0 + 0.6 * min(uKickBg, 1.0));
+        bg += tint * dust(G, t) * uDust * 0.75 * (1.0 + 0.6 * min(uKickBg, 1.0));
+    }
+    if (uFxLayer < 0.5) {
+        bg = screenColor(bg, tint, vUv, aspect, lineId, frameStep);
+        if (uFxB.w > 0.001) {
+            vec2 e = abs(G / vec2(aspect * 0.5, 0.5));
+            bg *= smoothstep(1.0, 0.985, e.x) * smoothstep(1.0, 0.975, e.y);
+        }
     }
     vec2 vq = (vUv - 0.5) * 2.0;
     float vig = smoothstep(1.55, 0.30, length(vq * vec2(1.0, 0.92)));
     bg *= mix(1.0, vig * vig, uBgVignette);
+    if (uBeatVig > 0.001) {
+        // Closes in only while the beat is strong; uBeatVig rises and falls smoothly.
+        float vb = smoothstep(1.25, 0.15, length(vq * vec2(1.0, 0.92)));
+        bg *= mix(1.0, vb * vb, uBeatVig);
+    }
 
     // ---------- 2. stage around the square ----------
     float S = uCoverSize * uStageZoom.y * (1.0 + min(uKickCover, 1.4) * uCoverPulse * 0.07) * mix(0.94, 1.0, uShow);
     vec2 C = vec2(0.0, uCoverY) + uCoverMotion.xy;
     float rz = uCoverMotion.z;
     float rr = uCoverRadius * 0.12;
-    vec2 local = coverLocal(P, C, S, rz);
+    vec2 local = coverLocal(Pc, C, S, rz);
     float d = sdRoundBox(local, rr);
     float dScreen = d * S;
     float floorY = C.y - 0.5 * S;
@@ -275,7 +375,7 @@ void main() {
         }
     }
     if (uCoverShadow > 0.001) {
-        vec2 sl = coverLocal(P + vec2(0.0, 0.028), C, S, rz);
+        vec2 sl = coverLocal(Pc + vec2(0.0, 0.028), C, S, rz);
         float sd = sdRoundBox(sl, rr) * S;
         float shadow = 1.0 - smoothstep(-0.02, 0.085, sd);
         col *= 1.0 - shadow * uCoverShadow * 0.8;
@@ -285,7 +385,7 @@ void main() {
         col += tint * halo * uCoverGlow * (0.30 + 0.45 * min(uKickCover, 1.4));
     }
     if (uSpectrum > 0.001) {
-        float ax = abs(P.x - C.x);
+        float ax = abs(Pc.x - C.x);
         float inner = 0.5 * S + 0.014;
         float W = min(S * 1.45, aspect * 0.5 - 0.02);
         // No room beside the square (tall frames): no spectrum, never slivers.
@@ -297,7 +397,7 @@ void main() {
             float bx = fract(s * nb);
             float barMask = smoothstep(0.0, 0.14, bx) * smoothstep(1.0, 0.86, bx);
             float h = (0.005 + level * 0.12 * (1.0 + min(uKickCover, 1.4) * 0.25)) * uSpectrum;
-            float y = P.y - floorY;
+            float y = Pc.y - floorY;
             float up = smoothstep(h, h - 0.0025, y) * smoothstep(-0.0015, 0.0, y);
             float dn = smoothstep(-h * 0.55, -h * 0.55 + 0.0025, y) * smoothstep(0.0015, 0.0, y);
             float fade = 1.0 - s * 0.45;
@@ -305,14 +405,18 @@ void main() {
         }
     }
     // Derivatives are taken in uniform control flow (outside the per-pixel ifs).
-    vec2 lm = coverLocal(vec2(P.x, 2.0 * floorY - P.y), C, S, rz);
+    vec2 lm = coverLocal(vec2(Pc.x, 2.0 * floorY - Pc.y), C, S, rz);
     float dm = sdRoundBox(lm, rr);
-    float fwm = max(fwidth(dm), 1e-5);
+    vec2 lms = coverLocal(vec2(Ps.x, 2.0 * floorY - Ps.y), C, S, rz);
+    float fwm = max(fwidth(sdRoundBox(lms, rr)), 1e-5);
     vec2 artUv = coverUv(clamp(local + 0.5, 0.0, 1.0));
-    vec2 artDx = dFdx(artUv);
-    vec2 artDy = dFdy(artUv);
-    if (uReflect > 0.001 && P.y < floorY) {
-        float depth = floorY - P.y;
+    vec2 localS = coverLocal(Ps, C, S, rz);
+    vec2 artUvS = coverUv(clamp(localS + 0.5, 0.0, 1.0));
+    vec2 artDx = dFdx(artUvS) * mosaicPx;
+    vec2 artDy = dFdy(artUvS) * mosaicPx;
+    float fwS = fwidth(sdRoundBox(localS, rr));
+    if (uReflect > 0.001 && Pc.y < floorY) {
+        float depth = floorY - Pc.y;
         col *= mix(1.0, 0.80, uReflect * smoothstep(0.0, 0.05, depth));
         if (dm < 0.02) {
             float edge = clamp(0.5 - dm / fwm, 0.0, 1.0);
@@ -320,14 +424,19 @@ void main() {
             float k = uReflect * 0.70 * exp(-depth * 4.5) * edge;
             col = mix(col, mirrored * 0.85, k);
         }
-        col += tint * uReflect * 0.06 * exp(-depth * 90.0) * smoothstep(aspect * 0.55, 0.0, abs(P.x - C.x));
+        col += tint * uReflect * 0.06 * exp(-depth * 90.0) * smoothstep(aspect * 0.55, 0.0, abs(Pc.x - C.x));
     }
 
     // ---------- 3. the square ----------
-    float fw = max(fwidth(d), 1e-5);
+    float fw = max(fwS, 1e-5);
     float inside = clamp(0.5 - d / fw, 0.0, 1.0);
     if (inside > 0.0) {
         vec3 art = textureGrad(uCover, artUv, artDx, artDy).rgb;
+        if (uFxLayer > 0.5 && dot(chroma, chroma) > 1e-10) {
+            vec2 oL = rot(chroma, -rz) / S;
+            art.r = textureGrad(uCover, coverUv(clamp(local + 0.5 + oL, 0.0, 1.0)), artDx, artDy).r;
+            art.b = textureGrad(uCover, coverUv(clamp(local + 0.5 - oL, 0.0, 1.0)), artDx, artDy).b;
+        }
         art *= 1.0 + min(uKickCover, 1.4) * 0.05;
         if (uSheen > 0.001) {
             float diag = local.x * 0.8 + local.y;
@@ -351,6 +460,15 @@ void main() {
             art = mix(art, uBorderColor, ring);
         }
         col = mix(col, art, inside);
+    }
+
+    // ---------- 3b. screen effects over the background and the square ----------
+    if (uFxLayer > 0.5) {
+        col = screenColor(col, tint, vUv, aspect, lineId, frameStep);
+        if (uFxB.w > 0.001) {
+            vec2 e = abs(G / vec2(aspect * 0.5, 0.5));
+            col *= smoothstep(1.0, 0.985, e.x) * smoothstep(1.0, 0.975, e.y);
+        }
     }
 
     // ---------- 4. intro/outro, progress line and texts ----------

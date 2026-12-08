@@ -2,6 +2,34 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.5.0-cover-fx · Capa · YouTube — VHS, efeitos de tela, vinheta e cor no beat] — 2026-12-08
+
+- Nos dois templates de capa:
+  - **Vinheta e cor no beat** (grupo novo "05"):
+    - **Vinheta no beat (só no fundo):** fecha só enquanto a batida está forte, ou seja, quando há uma sequência de kicks e o trecho está alto. Sobe aos poucos e sai devagar quando a batida some, sem corte. A suavidade da saída vai de 0,35 a 1,6 s.
+    - **Cor no beat:** cor da capa, cor escolhida, arco-íris (gira devagar, sem salto entre kicks) ou saturar. A duração vai de 140 a 700 ms.
+    - **Sensibilidade:** escolhe quais kicks contam (todos ou só os fortes).
+  - **VHS e tela** (grupo novo "08"), cada efeito liga e desliga sozinho:
+    - VHS: faixa de tracking rolando com a faixa de troca de cabeça no rodapé, linhas tremendo, cor vazando, linhas de varredura, chuvisco e falhas da fita, cor de fita.
+    - "VHS reage ao kick": tracking, tremor e vazamento crescem no golpe.
+    - Efeitos novos: aberração de lente, tela de tubo (CRT, curvatura e cantos) e mosaico no kick.
+  - **Onde aparecem:** no fundo e na capa, ou só no fundo. O nome da música e a assinatura ficam sempre limpos.
+- **Como é calculado:**
+  - Pela GPU numa passada só, com geometria e cor no espaço do quadro (`CoverStageShader`, bloco 0 e 3b).
+  - Os envelopes dos kicks analisados vêm de `CoverFx.drives` (`MusicEventBus.envelope`): a vinheta junta uma sequência lenta de kicks (ataque de 900 ms) com a intensidade do trecho, passando por um joelho suave.
+  - Tudo depende só do tempo de mídia: prévia e MP4 iguais.
+- Tudo vem desligado. Templates e projetos antigos não mudam.
+- Testes novos em `CoverFxTest`:
+  - projetos antigos;
+  - vinheta: sobe com a batida, sai sem corte a 60 fps e não aparece em batida fraca e baixa;
+  - sensibilidade;
+  - cor seguindo cada kick;
+  - mosaico e VHS só logo depois do kick;
+  - arco-íris contínuo;
+  - mesmo quadro em qualquer FPS;
+  - JSON.
+- **Não testado no Redmi.**
+
 ## [1.4.0-cover-motion · Capa · YouTube — tremida no beat e novos movimentos] — 2026-12-08
 
 - Nos dois templates de capa (Capa em Destaque e Vitrine Eterna):

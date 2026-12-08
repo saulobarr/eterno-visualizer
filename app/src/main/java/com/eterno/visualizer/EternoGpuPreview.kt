@@ -215,6 +215,11 @@ internal class EternoGpuRenderer(
     private var coverRaw: CoverStageControls? = null
     private var coverClean = CoverStageControls()
     private var coverBorder = androidx.compose.ui.graphics.Color.White
+    private var coverFxPlan = CoverFx.Plan(CoverStageControls())
+    private val coverFxDrives = FloatArray(CoverFx.DRIVES)
+    private val coverVhs = FloatArray(3)
+    private val coverBeatRgb = FloatArray(4)
+    private val coverBeatCustom = FloatArray(3)
     private val coverSongText = CoverTextTexture(appContext, 6)
     private val coverAuthorText = CoverTextTexture(appContext, 7)
     private val coverRects = FloatArray(8)
@@ -1505,6 +1510,9 @@ internal class EternoGpuRenderer(
             coverRaw = s.cover
             coverClean = s.cover.sanitized()
             coverBorder = StudioHex.color(coverClean.coverBorderColor, androidx.compose.ui.graphics.Color.White)
+            coverFxPlan = CoverFx.Plan(coverClean)
+            val beatRgb = StudioHex.color(coverClean.beatColorHex, androidx.compose.ui.graphics.Color.Magenta)
+            coverBeatCustom[0] = beatRgb.red; coverBeatCustom[1] = beatRgb.green; coverBeatCustom[2] = beatRgb.blue
         }
         val c = coverClean
         val now = beatFrame.mediaTimeUs
@@ -1530,6 +1538,12 @@ internal class EternoGpuRenderer(
         }
         if (beatOfflineReady) CoverShake.evaluate(c, coverShakeHits, now, coverShake, coverShakeScratch)
         else coverShake.fill(0f)
+        // Screen and beat effects: envelopes of the analysed kicks at this media time.
+        if (beatOfflineReady && beatSync.hasTimeline())
+            CoverFx.drives(shakeBus, coverFxPlan, c, now, beatFrame.intensity, coverFxDrives)
+        else coverFxDrives.fill(0f)
+        CoverFx.vhs(c, coverFxDrives[2], coverVhs)
+        CoverFx.beatColor(c, coverBeatCustom, mediaSec, coverBeatRgb)
         var bgScale = CoverStageMath.motionZoom(c, mediaSec, cover = false)
         var coverScale = CoverStageMath.motionZoom(c, mediaSec, cover = true)
         when (c.shakeTarget) {
@@ -1623,6 +1637,14 @@ internal class EternoGpuRenderer(
         uniform3f(p, "uCoverMotion", coverMotion[0], coverMotion[1], coverMotion[2])
         uniform2f(p, "uTilt", coverMotion[3], coverMotion[4])
         uniform2f(p, "uStageZoom", bgScale, coverScale)
+        uniform1f(p, "uFxLayer", c.fxLayer.shaderValue)
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uVhsA"), coverVhs[0], coverVhs[1], coverVhs[2], c.vhsScanlines)
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uFxB"), c.vhsNoise, c.vhsTape, c.fxLens, c.fxCrt)
+        uniform1f(p, "uMosaic", CoverFx.mosaic(c, coverFxDrives[2]))
+        uniform1f(p, "uBeatVig", c.beatVignette * coverFxDrives[0])
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uBeatColor"),
+            coverBeatRgb[0], coverBeatRgb[1], coverBeatRgb[2], c.beatColor * coverFxDrives[1])
+        uniform1f(p, "uBeatColorMode", coverBeatRgb[3])
         uniform1f(p, "uCoverSize", CoverStageMath.coverSide(c, aspect))
         uniform1f(p, "uCoverY", CoverStageMath.coverCenterY(c, aspect))
         uniform1f(p, "uCoverRadius", c.coverRadius)

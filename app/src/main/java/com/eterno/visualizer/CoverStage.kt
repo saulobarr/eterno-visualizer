@@ -153,6 +153,38 @@ data class CoverStageControls(
     val fxReflection: Float = 0f,
     /** Thin spectrum on both sides of the square, in the cover's colour. */
     val fxSpectrum: Float = 0f,
+    // Screen effects (1.5.0, 0 = off) and where they show.
+    val fxLayer: CoverFxLayer = CoverFxLayer.ALL,
+    /** VHS: a rolling band of bad tracking plus the head-switching strip at the bottom. */
+    val vhsTracking: Float = 0f,
+    /** VHS: every line wobbles sideways a little. */
+    val vhsJitter: Float = 0f,
+    /** VHS: colour bleeds sideways off the picture. */
+    val vhsChroma: Float = 0f,
+    val vhsScanlines: Float = 0f,
+    /** VHS: snow and tape dropouts. */
+    val vhsNoise: Float = 0f,
+    /** VHS: washed tape colour (lifted blacks, warm highlights, teal shadows). */
+    val vhsTape: Float = 0f,
+    /** How much a kick pushes tracking, jitter and colour bleed. */
+    val vhsBeat: Float = .50f,
+    /** Lens chromatic aberration towards the frame edges. */
+    val fxLens: Float = 0f,
+    /** Curved CRT screen with rounded corners. */
+    val fxCrt: Float = 0f,
+    /** The picture breaks into blocks on each kick. */
+    val fxMosaic: Float = 0f,
+    // Beat effects that rise and fall with the music (0 = off).
+    /** Background vignette that closes in only while the beat is strong. */
+    val beatVignette: Float = 0f,
+    /** How slowly the vignette leaves when the beat stops (0..1). */
+    val beatVignetteSmooth: Float = .50f,
+    val beatColor: Float = 0f,
+    val beatColorMode: CoverBeatColorMode = CoverBeatColorMode.COVER,
+    val beatColorHex: String = "#FF2D6F",
+    val beatColorSmooth: Float = .35f,
+    /** Which kicks drive the beat effects: 1 = all, 0 = only the strongest. */
+    val beatSensitivity: Float = .60f,
     // Song name and artist (the strings are VisualizerSettings.songTitle / songArtist).
     val songTextEnabled: Boolean = true,
     val songCorner: CoverCorner = CoverCorner.BOTTOM_LEFT,
@@ -223,6 +255,22 @@ data class CoverStageControls(
         fxEcho = fxEcho.unit(0f),
         fxReflection = fxReflection.unit(0f),
         fxSpectrum = fxSpectrum.unit(0f),
+        vhsTracking = vhsTracking.unit(0f),
+        vhsJitter = vhsJitter.unit(0f),
+        vhsChroma = vhsChroma.unit(0f),
+        vhsScanlines = vhsScanlines.unit(0f),
+        vhsNoise = vhsNoise.unit(0f),
+        vhsTape = vhsTape.unit(0f),
+        vhsBeat = vhsBeat.unit(.50f),
+        fxLens = fxLens.unit(0f),
+        fxCrt = fxCrt.unit(0f),
+        fxMosaic = fxMosaic.unit(0f),
+        beatVignette = beatVignette.unit(0f),
+        beatVignetteSmooth = beatVignetteSmooth.unit(.50f),
+        beatColor = beatColor.unit(0f),
+        beatColorHex = StudioHex.safe(beatColorHex, "#FF2D6F"),
+        beatColorSmooth = beatColorSmooth.unit(.35f),
+        beatSensitivity = beatSensitivity.unit(.60f),
         songSize = songSize.unit(.35f),
         songMargin = songMargin.unit(.45f),
         songOpacity = songOpacity.unit(.92f),
@@ -547,6 +595,24 @@ internal object CoverStageJson {
         put("fxEcho", c.fxEcho.toDouble())
         put("fxReflection", c.fxReflection.toDouble())
         put("fxSpectrum", c.fxSpectrum.toDouble())
+        put("fxLayer", c.fxLayer.name)
+        put("vhsTracking", c.vhsTracking.toDouble())
+        put("vhsJitter", c.vhsJitter.toDouble())
+        put("vhsChroma", c.vhsChroma.toDouble())
+        put("vhsScanlines", c.vhsScanlines.toDouble())
+        put("vhsNoise", c.vhsNoise.toDouble())
+        put("vhsTape", c.vhsTape.toDouble())
+        put("vhsBeat", c.vhsBeat.toDouble())
+        put("fxLens", c.fxLens.toDouble())
+        put("fxCrt", c.fxCrt.toDouble())
+        put("fxMosaic", c.fxMosaic.toDouble())
+        put("beatVignette", c.beatVignette.toDouble())
+        put("beatVignetteSmooth", c.beatVignetteSmooth.toDouble())
+        put("beatColor", c.beatColor.toDouble())
+        put("beatColorMode", c.beatColorMode.name)
+        put("beatColorHex", c.beatColorHex)
+        put("beatColorSmooth", c.beatColorSmooth.toDouble())
+        put("beatSensitivity", c.beatSensitivity.toDouble())
         put("songTextEnabled", c.songTextEnabled)
         put("songCorner", c.songCorner.name)
         put("songSize", c.songSize.toDouble())
@@ -629,6 +695,25 @@ internal object CoverStageJson {
             fxEcho = f("fxEcho", d.fxEcho),
             fxReflection = f("fxReflection", d.fxReflection),
             fxSpectrum = f("fxSpectrum", d.fxSpectrum),
+            fxLayer = CoverFxLayer.values().firstOrNull { it.name == o.optString("fxLayer") } ?: d.fxLayer,
+            vhsTracking = f("vhsTracking", d.vhsTracking),
+            vhsJitter = f("vhsJitter", d.vhsJitter),
+            vhsChroma = f("vhsChroma", d.vhsChroma),
+            vhsScanlines = f("vhsScanlines", d.vhsScanlines),
+            vhsNoise = f("vhsNoise", d.vhsNoise),
+            vhsTape = f("vhsTape", d.vhsTape),
+            vhsBeat = f("vhsBeat", d.vhsBeat),
+            fxLens = f("fxLens", d.fxLens),
+            fxCrt = f("fxCrt", d.fxCrt),
+            fxMosaic = f("fxMosaic", d.fxMosaic),
+            beatVignette = f("beatVignette", d.beatVignette),
+            beatVignetteSmooth = f("beatVignetteSmooth", d.beatVignetteSmooth),
+            beatColor = f("beatColor", d.beatColor),
+            beatColorMode = CoverBeatColorMode.values().firstOrNull { it.name == o.optString("beatColorMode") }
+                ?: d.beatColorMode,
+            beatColorHex = o.optString("beatColorHex", d.beatColorHex),
+            beatColorSmooth = f("beatColorSmooth", d.beatColorSmooth),
+            beatSensitivity = f("beatSensitivity", d.beatSensitivity),
             songTextEnabled = o.optBoolean("songTextEnabled", false),
             songCorner = CoverCorner.values().firstOrNull { it.name == o.optString("songCorner") } ?: d.songCorner,
             songSize = f("songSize", d.songSize),

@@ -208,7 +208,50 @@ internal fun CoverStagePanel(
             }
         }
 
-        PersonalizationGroup("05", "Movimento aleatório", "Movimento lento e suave, sempre igual na exportação") {
+        PersonalizationGroup("05", "Vinheta e cor no beat",
+            "Sobem quando a batida fica forte e somem devagar quando ela vai embora", true) {
+            if (!settings.beatSyncEnabled) {
+                Text("Ligue o Beat Sync: vinheta, cor, VHS no kick e mosaico seguem a análise da música.",
+                    color = EternoColors.Warning, fontSize = 11.sp)
+            }
+            CompactLevel("Vinheta no beat (fundo)", c.beatVignette, 0f..1f, default = d.beatVignette) {
+                set(c.copy(beatVignette = it))
+            }
+            if (c.beatVignette > 0f) {
+                CompactLevel("Saída da vinheta (suavidade)", c.beatVignetteSmooth, 0f..1f,
+                    display = "%.1f s".format(.35f + 1.25f * c.beatVignetteSmooth),
+                    default = d.beatVignetteSmooth) { set(c.copy(beatVignetteSmooth = it)) }
+            }
+            CompactLevel("Cor no beat", c.beatColor, 0f..1f, default = d.beatColor) { set(c.copy(beatColor = it)) }
+            if (c.beatColor > 0f) {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CoverBeatColorMode.values().forEach { mode ->
+                        EternoChip(label = mode.label, selected = c.beatColorMode == mode, onClick = {
+                            haptics.tick(); set(c.copy(beatColorMode = mode))
+                        })
+                    }
+                }
+                if (c.beatColorMode == CoverBeatColorMode.CUSTOM) {
+                    HexSetting("Cor (#RRGGBB)", c.beatColorHex) {
+                        onSettingsChange(settings.copy(cover = c.copy(beatColorHex = it)))
+                    }
+                }
+                CompactLevel("Duração da cor", c.beatColorSmooth, 0f..1f,
+                    display = "%.0f ms".format(140f + 560f * c.beatColorSmooth), default = d.beatColorSmooth) {
+                    set(c.copy(beatColorSmooth = it))
+                }
+                Text(if (c.fxLayer == CoverFxLayer.ALL) "A cor aparece no fundo e na capa (troque em \"VHS e tela\")."
+                    else "A cor aparece só no fundo (troque em \"VHS e tela\").", color = muted, fontSize = 11.sp)
+            }
+            CompactLevel("Sensibilidade", c.beatSensitivity, 0f..1f, default = d.beatSensitivity) {
+                set(c.copy(beatSensitivity = it))
+            }
+            Text("Sensibilidade alta: qualquer kick conta. Baixa: só os mais fortes. Vale para vinheta, cor, " +
+                "VHS no beat e mosaico.", color = muted, fontSize = 11.sp)
+        }
+
+        PersonalizationGroup("06", "Movimento aleatório", "Movimento lento e suave, sempre igual na exportação") {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 CoverMotionTarget.values().forEach { target ->
@@ -240,7 +283,7 @@ internal fun CoverStagePanel(
             }
         }
 
-        PersonalizationGroup("06", "Distorção do fundo", "Leves; em 0% cada uma desliga") {
+        PersonalizationGroup("07", "Distorção do fundo", "Leves; em 0% cada uma desliga") {
             CompactLevel("Onda", c.distortWave, 0f..1f, default = d.distortWave) { set(c.copy(distortWave = it)) }
             CompactLevel("Líquido", c.distortLiquid, 0f..1f, default = d.distortLiquid) {
                 set(c.copy(distortLiquid = it))
@@ -256,7 +299,38 @@ internal fun CoverStagePanel(
             }
         }
 
-        PersonalizationGroup("07", "Nome da música", "Música e artista num canto da tela", true) {
+        PersonalizationGroup("08", "VHS e tela", "Fita antiga, lente e tela de tubo; em 0% cada um desliga") {
+            Text("Onde aparecem", color = EternoColors.Text, fontSize = 12.sp)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                CoverFxLayer.values().forEach { layer ->
+                    EternoChip(label = layer.label, selected = c.fxLayer == layer, onClick = {
+                        haptics.tick(); set(c.copy(fxLayer = layer))
+                    })
+                }
+            }
+            Text("O nome da música e a assinatura ficam sempre limpos.", color = muted, fontSize = 11.sp)
+            CompactLevel("Faixa de tracking", c.vhsTracking, 0f..1f, default = d.vhsTracking) {
+                set(c.copy(vhsTracking = it))
+            }
+            CompactLevel("Linhas tremendo", c.vhsJitter, 0f..1f, default = d.vhsJitter) { set(c.copy(vhsJitter = it)) }
+            CompactLevel("Cor vazando", c.vhsChroma, 0f..1f, default = d.vhsChroma) { set(c.copy(vhsChroma = it)) }
+            CompactLevel("Linhas de varredura", c.vhsScanlines, 0f..1f, default = d.vhsScanlines) {
+                set(c.copy(vhsScanlines = it))
+            }
+            CompactLevel("Chuvisco e falhas da fita", c.vhsNoise, 0f..1f, default = d.vhsNoise) {
+                set(c.copy(vhsNoise = it))
+            }
+            CompactLevel("Cor de fita", c.vhsTape, 0f..1f, default = d.vhsTape) { set(c.copy(vhsTape = it)) }
+            if (c.vhsTracking > 0f || c.vhsJitter > 0f || c.vhsChroma > 0f) {
+                CompactLevel("VHS reage ao kick", c.vhsBeat, 0f..1f, default = d.vhsBeat) { set(c.copy(vhsBeat = it)) }
+            }
+            CompactLevel("Aberração de lente", c.fxLens, 0f..1f, default = d.fxLens) { set(c.copy(fxLens = it)) }
+            CompactLevel("Tela de tubo (CRT)", c.fxCrt, 0f..1f, default = d.fxCrt) { set(c.copy(fxCrt = it)) }
+            CompactLevel("Mosaico no kick", c.fxMosaic, 0f..1f, default = d.fxMosaic) { set(c.copy(fxMosaic = it)) }
+        }
+
+        PersonalizationGroup("09", "Nome da música", "Música e artista num canto da tela", true) {
             CompactToggle("Mostrar", c.songTextEnabled) { set(c.copy(songTextEnabled = it)) }
             if (c.songTextEnabled) {
                 OutlinedTextField(value = settings.songTitle,
@@ -302,7 +376,7 @@ internal fun CoverStagePanel(
             }
         }
 
-        PersonalizationGroup("08", "Assinatura", "O seu nome, pequeno, num canto") {
+        PersonalizationGroup("10", "Assinatura", "O seu nome, pequeno, num canto") {
             CompactToggle("Mostrar", c.authorEnabled) { set(c.copy(authorEnabled = it)) }
             if (c.authorEnabled) {
                 OutlinedTextField(value = c.authorText,
@@ -324,7 +398,7 @@ internal fun CoverStagePanel(
             }
         }
 
-        PersonalizationGroup("09", "Entrada e saída", "A capa surge no início e some no fim") {
+        PersonalizationGroup("11", "Entrada e saída", "A capa surge no início e some no fim") {
             CompactToggle("Ativar", c.introOutro) { set(c.copy(introOutro = it)) }
             if (c.introOutro) {
                 CompactLevel("Duração da entrada", c.introSeconds, .5f..6f,
@@ -339,7 +413,7 @@ internal fun CoverStagePanel(
             CompactToggle("Barra de progresso", c.progressBar) { set(c.copy(progressBar = it)) }
         }
 
-        PersonalizationGroup("10", "Efeitos extras", "Adicione o que quiser; em 0% fica desligado") {
+        PersonalizationGroup("12", "Efeitos extras", "Adicione o que quiser; em 0% fica desligado") {
             CompactLevel("Poeira de luz", c.fxDust, 0f..1f, default = d.fxDust) { set(c.copy(fxDust = it)) }
             CompactLevel("Luz vazada", c.fxLightLeak, 0f..1f, default = d.fxLightLeak) {
                 set(c.copy(fxLightLeak = it))

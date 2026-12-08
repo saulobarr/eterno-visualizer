@@ -239,7 +239,7 @@ void main() {
     vec2 G = P;
     if (uFxB.w > 0.001) {
         vec2 q = P / vec2(aspect * 0.5, 0.5);
-        G = P * (1.0 + uFxB.w * 0.12 * dot(q, q));
+        G = P * (1.0 + uFxB.w * 0.075 * dot(q, q));
     }
     if (uVhsA.y > 0.001) {
         G.x += (hash12(vec2(lineId, frameStep)) - 0.5) * 0.007 * uVhsA.y;

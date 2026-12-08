@@ -194,7 +194,10 @@ float dust(vec2 p, float t) {
 // Colour-only screen effects; frame-space cells, so preview and MP4 match.
 vec3 screenColor(vec3 c, vec3 tint, vec2 uv, float aspect, float lineId, float frameStep) {
     if (uVhsA.w > 0.001) {
+        // 270 lines per frame height; where pixels are too few to draw them (ECO,
+        // small previews) they fade to their mean instead of beating into moiré.
         float sl = 0.5 + 0.5 * cos(uv.y * 270.0 * 6.2831853);
+        sl = mix(sl, 0.5, smoothstep(0.35, 0.7, fwidth(uv.y * 270.0)));
         c *= (1.0 - uVhsA.w * 0.30 * sl) * (1.0 + uVhsA.w * 0.10);
     }
     if (uFxB.y > 0.001) {
@@ -205,7 +208,7 @@ vec3 screenColor(vec3 c, vec3 tint, vec2 uv, float aspect, float lineId, float f
         c = mix(c, tape, uFxB.y);
     }
     if (uFxB.x > 0.001) {
-        float snow = hash12(floor(uv * vec2(aspect, 1.0) * 360.0) + frameStep * vec2(13.1, 71.7));
+        float snow = hash12(floor(uv * vec2(aspect, 1.0) * 360.0) + mod(frameStep * vec2(13.1, 71.7), 289.0));
         c = mix(c, vec3(snow), uFxB.x * 0.16);
         float drop = hash12(vec2(lineId * 1.37, frameStep * 0.71));
         if (drop > 1.0 - 0.012 * uFxB.x) {
@@ -241,6 +244,9 @@ void main() {
         vec2 q = P / vec2(aspect * 0.5, 0.5);
         G = P * (1.0 + uFxB.w * 0.075 * dot(q, q));
     }
+    // Smooth point (CRT only) for texture gradients and edge widths: the line
+    // jitter and the mosaic jump between pixels and would blur the cover's mips.
+    vec2 Gs = G;
     if (uVhsA.y > 0.001) {
         G.x += (hash12(vec2(lineId, frameStep)) - 0.5) * 0.007 * uVhsA.y;
     }
@@ -254,11 +260,15 @@ void main() {
         float wob = vnoise(vec2(lineId * 0.45, t * 31.0)) - 0.5;
         G.x += wob * (0.055 * band + 0.035 * head) * uVhsA.x;
     }
+    // Pixels per mosaic block: the block reads the mip that averages its own area.
+    float mosaicPx = 1.0;
     if (uMosaic > 0.001) {
         float cells = mix(260.0, 22.0, uMosaic);
         G = (floor(G * cells) + 0.5) / cells;
+        mosaicPx = max(uAspect.y / cells, 1.0);
     }
     vec2 Pc = uFxLayer > 0.5 ? G : P;
+    vec2 Ps = uFxLayer > 0.5 ? Gs : P;
     // Colour bleed (sideways) plus lens aberration (towards the edges), frame units.
     vec2 chroma = vec2(uVhsA.z * 0.010, 0.0) + G * length(G) * uFxB.z * 0.020;
 
@@ -319,14 +329,20 @@ void main() {
     if (uLeak > 0.001) {
         vec2 c1 = vec2(-aspect * 0.42 + 0.18 * sin(t * 0.13), 0.32 * cos(t * 0.11));
         vec2 c2 = vec2(aspect * 0.45 + 0.15 * cos(t * 0.09 + 1.0), -0.28 + 0.2 * sin(t * 0.12));
-        float l1 = exp(-dot(P - c1, P - c1) * 3.2);
-        float l2 = exp(-dot(P - c2, P - c2) * 4.0);
+        float l1 = exp(-dot(G - c1, G - c1) * 3.2);
+        float l2 = exp(-dot(G - c2, G - c2) * 4.0);
         bg += uLeak * (l1 * tint * 0.55 + l2 * vec3(1.0, 0.62, 0.32) * 0.30) * (0.8 + 0.4 * min(uKickBg, 1.0));
     }
     if (uDust > 0.001) {
-        bg += tint * dust(P, t) * uDust * 0.75 * (1.0 + 0.6 * min(uKickBg, 1.0));
+        bg += tint * dust(G, t) * uDust * 0.75 * (1.0 + 0.6 * min(uKickBg, 1.0));
     }
-    if (uFxLayer < 0.5) bg = screenColor(bg, tint, vUv, aspect, lineId, frameStep);
+    if (uFxLayer < 0.5) {
+        bg = screenColor(bg, tint, vUv, aspect, lineId, frameStep);
+        if (uFxB.w > 0.001) {
+            vec2 e = abs(G / vec2(aspect * 0.5, 0.5));
+            bg *= smoothstep(1.0, 0.985, e.x) * smoothstep(1.0, 0.975, e.y);
+        }
+    }
     vec2 vq = (vUv - 0.5) * 2.0;
     float vig = smoothstep(1.55, 0.30, length(vq * vec2(1.0, 0.92)));
     bg *= mix(1.0, vig * vig, uBgVignette);
@@ -391,10 +407,14 @@ void main() {
     // Derivatives are taken in uniform control flow (outside the per-pixel ifs).
     vec2 lm = coverLocal(vec2(Pc.x, 2.0 * floorY - Pc.y), C, S, rz);
     float dm = sdRoundBox(lm, rr);
-    float fwm = max(fwidth(dm), 1e-5);
+    vec2 lms = coverLocal(vec2(Ps.x, 2.0 * floorY - Ps.y), C, S, rz);
+    float fwm = max(fwidth(sdRoundBox(lms, rr)), 1e-5);
     vec2 artUv = coverUv(clamp(local + 0.5, 0.0, 1.0));
-    vec2 artDx = dFdx(artUv);
-    vec2 artDy = dFdy(artUv);
+    vec2 localS = coverLocal(Ps, C, S, rz);
+    vec2 artUvS = coverUv(clamp(localS + 0.5, 0.0, 1.0));
+    vec2 artDx = dFdx(artUvS) * mosaicPx;
+    vec2 artDy = dFdy(artUvS) * mosaicPx;
+    float fwS = fwidth(sdRoundBox(localS, rr));
     if (uReflect > 0.001 && Pc.y < floorY) {
         float depth = floorY - Pc.y;
         col *= mix(1.0, 0.80, uReflect * smoothstep(0.0, 0.05, depth));
@@ -408,7 +428,7 @@ void main() {
     }
 
     // ---------- 3. the square ----------
-    float fw = max(fwidth(d), 1e-5);
+    float fw = max(fwS, 1e-5);
     float inside = clamp(0.5 - d / fw, 0.0, 1.0);
     if (inside > 0.0) {
         vec3 art = textureGrad(uCover, artUv, artDx, artDy).rgb;

@@ -210,6 +210,10 @@ internal fun CoverStagePanel(
 
         PersonalizationGroup("05", "Vinheta e cor no beat",
             "Sobem quando a batida fica forte e somem devagar quando ela vai embora", true) {
+            if (!settings.beatSyncEnabled) {
+                Text("Ligue o Beat Sync: vinheta, cor, VHS no kick e mosaico seguem a análise da música.",
+                    color = EternoColors.Warning, fontSize = 11.sp)
+            }
             CompactLevel("Vinheta no beat (fundo)", c.beatVignette, 0f..1f, default = d.beatVignette) {
                 set(c.copy(beatVignette = it))
             }

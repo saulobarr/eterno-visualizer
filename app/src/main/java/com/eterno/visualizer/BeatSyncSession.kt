@@ -39,12 +39,16 @@ internal class BeatSyncBridge {
         val current = timeline.get() ?: return null
         return TimelineOverview.from(current).also { overview.compareAndSet(null, it) }
     }
-    private val sections = AtomicReference<SectionMap?>(null)
-    /** Cover Stage 1.6.0: calm and heavy sections of the track, built once per timeline. */
+    private val sections = AtomicReference<Pair<BeatSyncTimeline, SectionMap>?>(null)
+    /**
+     * Cover Stage 1.6.0: calm and heavy sections of the track. Keyed by the analysed
+     * timeline itself: kick edits do not rebuild it (sections come from intensity and
+     * the beat grid only), and a map can never outlive the track it was built from.
+     */
     fun sections(): SectionMap {
-        sections.get()?.let { return it }
-        val current = timeline.get() ?: return SectionMap.NONE
-        return SectionMap.from(current).also { sections.compareAndSet(null, it) }
+        val source = rawTimeline.get() ?: return SectionMap.NONE
+        sections.get()?.let { if (it.first === source) return it.second }
+        return SectionMap.from(source).also { sections.set(source to it) }
     }
     /** Item 507: the beat grid for snapping lyrics (empty until the analysis is ready). */
     fun beatGridUs(): LongArray = timeline.get()?.rhythm?.beatGridUs ?: LongArray(0)
@@ -91,7 +95,6 @@ internal class BeatSyncBridge {
         flash.set(null)
         impact.set(null)
         overview.set(null)
-        sections.set(null)
     }
     /** Item 526: comfort-limited flash amount (0..1) at a media time. */
     fun flashAt(timeUs: Long): Float {

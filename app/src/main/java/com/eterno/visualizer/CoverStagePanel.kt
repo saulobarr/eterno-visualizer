@@ -263,7 +263,8 @@ internal fun CoverStagePanel(
                     set(c.copy(sectionCalm = it))
                 }
                 Text("Tremida, reação ao beat, vinheta, cor e VHS ficam nessa fração nos trechos calmos " +
-                    "e voltam inteiros no drop. Ao sair do drop, acalmam em 1,2 s.", color = muted, fontSize = 11.sp)
+                    "e voltam inteiros no drop. Ao sair do drop, acalmam em 1,2 s. Numa música sem contraste " +
+                    "(mesmo volume do início ao fim) não há trechos: tudo fica inteiro.", color = muted, fontSize = 11.sp)
                 Text("Transição", color = EternoColors.Text, fontSize = 12.sp)
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)) {

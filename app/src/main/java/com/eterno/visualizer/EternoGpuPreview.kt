@@ -1729,7 +1729,9 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uRoll", postCamera[2] + if (cam) coverShake[2] else 0f)
         val punch = coverSection[3]
         uniform1f(p, "uZoom", (postCamera[3] + cinemaParams[6]) * camZoom * (1f + .12f * punch))
-        uniform1f(p, "uAmount", postCamera[4] + shakeAmount + .25f * punch)
+        // Like the shake: a fading punch below 1% is not worth the 10-tap blur.
+        val punchAmount = if (.25f * punch >= .01f) .25f * punch else 0f
+        uniform1f(p, "uAmount", postCamera[4] + shakeAmount + punchAmount)
         val glitchSplit = .010f * coverSection[4]
         uniform2f(p, "uSplit", postCamera[5] + split + glitchSplit, postCamera[6] - split * .4f)
         uniform2f(p, "uVel", velX, velY)

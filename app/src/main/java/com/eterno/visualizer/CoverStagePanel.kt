@@ -147,6 +147,10 @@ internal fun CoverStagePanel(
                     })
                 }
             }
+            if (c.shakeTrigger != CoverShakeTrigger.OFF && !settings.beatSyncEnabled) {
+                Text("Ligue o Beat Sync: a tremida segue a análise da música e fica parada sem ela.",
+                    color = EternoColors.Warning, fontSize = 11.sp)
+            }
             if (c.shakeTrigger != CoverShakeTrigger.OFF) {
                 Text("Estilo", color = EternoColors.Text, fontSize = 12.sp)
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),

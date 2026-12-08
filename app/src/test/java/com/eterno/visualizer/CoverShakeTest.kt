@@ -133,7 +133,7 @@ class CoverShakeTest {
         for (aspect in floatArrayOf(16f / 9f, 1f, 9f / 16f)) {
             val k = CoverShake.overscan(c, aspect)
             // Half the visible frame after zoom must still fit inside the frame after the largest shift.
-            val shiftUv = CoverShake.travel(c) * maxOf(1f, 1f / aspect)
+            val shiftUv = maxOf(CoverShake.travel(c) / aspect, CoverShake.travel(c))
             assertTrue("aspect $aspect overscan $k", .5f / k + shiftUv <= .5f)
         }
     }

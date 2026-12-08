@@ -115,7 +115,8 @@ internal object CoverShake {
     fun overscan(c: CoverStageControls, aspect: Float): Float {
         if (c.shakeTrigger == CoverShakeTrigger.OFF || c.shakeTarget != CoverShakeTarget.CAMERA) return 1f
         val a = aspect.coerceIn(.3f, 3f)
-        val shiftUv = travel(c) * max(1f, 1f / a) * 1.15f
+        // Each axis needs its own margin: x travel is divided by the aspect in UV.
+        val shiftUv = max(travel(c) / a, travel(c)) * 1.15f
         val roll = maxRoll(c) * 1.1f
         return 1f + 2f * shiftUv + roll * (a + 1f / a) * .5f
     }

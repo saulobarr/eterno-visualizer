@@ -1518,7 +1518,8 @@ internal class EternoGpuRenderer(
         CoverStageMath.backgroundMotion(c, mediaSec, coverBgMotion)
         CoverStageMath.coverMotion(c, mediaSec, coverMotion)
         // Beat shake: the hit list is rebuilt only when the analysis or the trigger changes.
-        val shakeBus = beatSync.events()
+        // Without a timeline events() makes a new empty bus each call: keep the cache.
+        val shakeBus = if (beatSync.hasTimeline()) beatSync.events() else coverShakeBus ?: beatSync.events()
         if (shakeBus !== coverShakeBus || c.shakeTrigger != coverShakeTrigger ||
             c.shakeThreshold != coverShakeThreshold || c.shakeEvery != coverShakeEvery) {
             coverShakeBus = shakeBus
@@ -1677,15 +1678,20 @@ internal class EternoGpuRenderer(
         val camX = if (cam) coverShake[0] / aspect else 0f
         val camY = if (cam) coverShake[1] else 0f
         val camZoom = if (cam) CoverShake.overscan(c, aspect) * (1f + coverShake[3]) else 1f
-        var velX = postCamera[7] + if (cam) coverShake[4] / aspect * .5f else 0f
-        var velY = postCamera[8] + if (cam) coverShake[5] * .5f else 0f
-        val velLen = kotlin.math.sqrt(velX * velX + velY * velY)
-        if (velLen > .02f) { velX *= .02f / velLen; velY *= .02f / velLen }
+        // Only the shake's own smear is limited; the preset's smear stays as before.
+        var shakeVx = if (cam) coverShake[4] / aspect * .5f else 0f
+        var shakeVy = if (cam) coverShake[5] * .5f else 0f
+        val shakeVlen = kotlin.math.sqrt(shakeVx * shakeVx + shakeVy * shakeVy)
+        if (shakeVlen > .02f) { shakeVx *= .02f / shakeVlen; shakeVy *= .02f / shakeVlen }
+        val velX = postCamera[7] + shakeVx
+        val velY = postCamera[8] + shakeVy
+        // A tiny zoom hit is not worth the 10-tap radial blur path.
+        val shakeAmount = if (cam && coverShake[3] * .8f >= .01f) coverShake[3] * .8f else 0f
         val split = if (cam) coverShake[6] else 0f
         uniform2f(p, "uShake", postCamera[0] + cinemaParams[4] + camX, postCamera[1] + cinemaParams[5] + camY)
         uniform1f(p, "uRoll", postCamera[2] + if (cam) coverShake[2] else 0f)
         uniform1f(p, "uZoom", (postCamera[3] + cinemaParams[6]) * camZoom)
-        uniform1f(p, "uAmount", postCamera[4] + if (cam) (coverShake[3] * .8f).coerceAtLeast(0f) else 0f)
+        uniform1f(p, "uAmount", postCamera[4] + shakeAmount)
         uniform2f(p, "uSplit", postCamera[5] + split, postCamera[6] - split * .4f)
         uniform2f(p, "uVel", velX, velY)
         uniform1f(p, "uImpactFrame", if (s.impactFrames) beatSync.impactAt(now) *

@@ -35,7 +35,7 @@ enum class CoverFxColor(val label: String) {
 }
 
 internal object CoverParticles {
-    const val MAX_BURSTS = 6
+    const val MAX_BURSTS = 10
     const val PER_BURST = 48
     const val INSTANCES = MAX_BURSTS * PER_BURST
 
@@ -92,9 +92,9 @@ uniform float uCoverS;       // square side
 uniform float uCoverRot;     // square rotation (rad)
 uniform int uStyle;          // 1 sparks, 2 embers, 3 smoke, 4 rain, 5 lightning
 uniform int uBursts;
-uniform float uAge[6];
-uniform float uStrength[6];
-uniform float uSeed[6];
+uniform float uAge[10];
+uniform float uStrength[10];
+uniform float uSeed[10];
 uniform float uDensity;      // 0..1
 uniform float uSize;         // 0..1
 uniform float uSpeed;        // 0..1
@@ -102,6 +102,10 @@ out vec2 vQuad;
 out float vLife;
 out float vAlpha;
 flat out int vRound;
+flat out vec3 vBase;
+uniform sampler2D uCover;    // for the cover's mean colour
+uniform float uCoverLods;
+uniform vec4 uColor;         // rgb, w = 1: use the cover tint
 const int PER = 48;
 float h(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
 vec2 rot(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
@@ -114,15 +118,21 @@ vec2 edgePoint(float t) {
     return uCoverC + rot(q * uCoverS, uCoverRot);
 }
 void main() {
-    vAlpha = 0.0; vLife = 1.0; vQuad = vec2(0.0); vRound = 1;
+    vAlpha = 0.0; vLife = 1.0; vQuad = vec2(0.0); vRound = 1; vBase = uColor.rgb;
     gl_Position = vec4(2.0, 2.0, 0.0, 1.0);
     int b = gl_InstanceID / PER;
     int k = gl_InstanceID - b * PER;
     if (b >= uBursts) return;
+    if (uColor.w > 0.5) {
+        // The cover's mean colour: one fetch per vertex, not per fragment.
+        vec3 mean = textureLod(uCover, vec2(0.5), uCoverLods).rgb;
+        vBase = mix(vec3(1.0), mean / max(max(mean.r, max(mean.g, mean.b)), 0.06), 0.85);
+    }
     float st = uStrength[b];
     float fk = float(k);
     float t = uAge[b];
-    float sd = uSeed[b] * 13.1 + fk * 0.713;
+    // Kept small: big sin() arguments reduce differently on each GPU driver.
+    float sd = fract(uSeed[b] * 0.1031) * 97.0 + fk * 0.713;
     float aspect = uAspect.x / max(uAspect.y, 1.0);
     float sp = 0.6 + 0.8 * uSpeed;
     float sz = 0.5 + uSize;
@@ -234,9 +244,7 @@ in vec2 vQuad;
 in float vLife;
 in float vAlpha;
 flat in int vRound;
-uniform sampler2D uCover;    // for the cover's mean colour
-uniform float uCoverLods;
-uniform vec4 uColor;         // rgb, w = 1: use the cover tint
+flat in vec3 vBase;
 uniform int uStyle;
 out vec4 frag;
 void main() {
@@ -251,11 +259,7 @@ void main() {
         a = across * mix(0.15, 1.0, head * head);
     }
     a *= vAlpha;
-    vec3 base = uColor.rgb;
-    if (uColor.w > 0.5) {
-        vec3 mean = textureLod(uCover, vec2(0.5), uCoverLods).rgb;
-        base = mix(vec3(1.0), mean / max(max(mean.r, max(mean.g, mean.b)), 0.06), 0.85);
-    }
+    vec3 base = vBase;
     vec3 c;
     if (uStyle == 2) {
         // Embers: hot white-yellow core cooling into the colour.

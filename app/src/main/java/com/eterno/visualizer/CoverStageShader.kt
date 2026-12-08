@@ -387,7 +387,9 @@ void main() {
         float halo = exp(-max(dScreen, 0.0) * 13.0) * step(0.0, dScreen);
         col += tint * halo * uCoverGlow * (0.30 + 0.45 * min(uKickCover, 1.4));
     }
-    if (uRing.x > 0.5 && uRing.y > 0.001) {
+    float ringO = dScreen - (0.004 + 0.045 * uRing.z);
+    // Only the band around the square pays for the ring (the glow halo fades by ~0.15).
+    if (uRing.x > 0.5 && uRing.y > 0.001 && ringO > -0.012 && ringO < max(0.17 * uRing.y + 0.02, 0.15)) {
         // Audio ring: the spectrum mirrored around the square, bass at the bottom.
         // The square's border point along the ray from its centre gives an even
         // perimeter parameter on the straight sides.
@@ -396,7 +398,7 @@ void main() {
                                          : (e.x > 0.0 ? 0.25 - e.y * 0.125 : 0.75 + e.y * 0.125);
         per = fract(per);
         float sm = 1.0 - 2.0 * min(per, 1.0 - per);
-        float o = dScreen - (0.004 + 0.045 * uRing.z);
+        float o = ringO;
         float kick = min(uKickCover, 1.4);
         vec3 rc = uRingColor.w > 0.5 ? tint * 1.15 : uRingColor.rgb;
         float nb = 36.0;

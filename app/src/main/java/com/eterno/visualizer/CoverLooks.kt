@@ -25,7 +25,9 @@ internal object CoverLooks {
         "coverBorderColor", "coverGlow", "coverTilt", "bgBlur", "bgZoom", "bgBrightness", "bgSaturation",
         "bgVignette")
     /** Texts, signature, logo and the intro/outro: the channel's identity. */
-    private val IDENTITY_PREFIXES = listOf("song", "author", "logo", "intro", "outro", "progress")
+    private val IDENTITY_PREFIXES = listOf("song", "author", "logo", "intro", "outro", "progress",
+        // How the picture follows the audio is the creator's tuning, not part of a look.
+        "react")
 
     private fun isGeometry(key: String) = key in GEOMETRY
     private fun isIdentity(key: String) = IDENTITY_PREFIXES.any { key.startsWith(it) }

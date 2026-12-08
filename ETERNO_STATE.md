@@ -2,9 +2,16 @@
 
 **Atualizado:** 2026-11-19. **Fase ativa:** Fase 0 do documento-mestre v2.0 (baseline e diagnóstico), com a Fase 1 começando pelos blocos que não mudam o visual.
 
+## Analisador 3.2 — som direto, 1.9.0-audio-direct (08/12)
+- [x] Sinal direto por banda (Kick, Grave, Médio, Tudo), filtrado no tempo a 44,1 kHz e guardado por quadro (cache v5, `beatsync-v11`).
+- [x] A Capa reage ao som de verdade em cada golpe, não só aos kicks detectados. Modos: som direto, kicks detectados, misto.
+- [x] Avanço de exibição na prévia (2 quadros, 8–50 ms) para o visual não chegar atrasado na tela. O MP4 não usa.
+- [x] Conferido nas 4 músicas de estudo (gráfico JVM): pulsos em golpes que o detector antigo perdia.
+- [ ] Teste no Redmi.
+
 ## Capa · YouTube — looks prontos, kit do canal e logo animado, 1.8.0-cover-logo (08/12)
 - [x] 6 looks de um toque; kit do canal aplicado a todo projeto novo da Capa; logo no canto com 6 animações.
-- [ ] **Parada para o teste no Redmi** (blocos 3, 4 e 5: #139, #140 e este).
+- [x] Teste no Redmi aprovado pelo fundador (blocos 3, 4 e 5).
 - [ ] Depois do teste: thumbnail automática, Shorts do drop, fundo alternativo, exportação profissional, keyframes, kick contra o 808.
 
 ## Capa · YouTube — partículas e visualizador em volta da capa, 1.7.0-cover-particles (08/12)

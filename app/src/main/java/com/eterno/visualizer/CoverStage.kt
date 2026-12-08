@@ -185,6 +185,14 @@ data class CoverStageControls(
     val beatColorSmooth: Float = .35f,
     /** Which kicks drive the beat effects: 1 = all, 0 = only the strongest. */
     val beatSensitivity: Float = .60f,
+    // Analisador 3.2 (1.9.0): what the continuous reactions follow. New projects get the
+    // direct signal; projects saved before keep the detected kicks (see CoverStageJson.read).
+    val reactMode: CoverReactMode = CoverReactMode.DIRECT,
+    val reactBand: PunchBand = PunchBand.KICK,
+    /** 0 = the band's level (like a spectrum bar), 1 = only the attacks. */
+    val reactHit: Float = .65f,
+    val reactRelease: Float = .25f,
+    val reactGain: Float = .50f,
     // Song sections (1.6.0): calm parts hold back, drops get everything.
     val sectionsEnabled: Boolean = false,
     /** Share of the effects kept in calm parts (0 = none, 1 = no difference). */
@@ -299,6 +307,9 @@ data class CoverStageControls(
         beatColorHex = StudioHex.safe(beatColorHex, "#FF2D6F"),
         beatColorSmooth = beatColorSmooth.unit(.35f),
         beatSensitivity = beatSensitivity.unit(.60f),
+        reactHit = reactHit.unit(.65f),
+        reactRelease = reactRelease.unit(.25f),
+        reactGain = reactGain.unit(.50f),
         sectionCalm = sectionCalm.unit(.30f),
         transitionStrength = transitionStrength.unit(.75f),
         particleAmount = particleAmount.unit(.60f),
@@ -654,6 +665,11 @@ internal object CoverStageJson {
         put("beatColorHex", c.beatColorHex)
         put("beatColorSmooth", c.beatColorSmooth.toDouble())
         put("beatSensitivity", c.beatSensitivity.toDouble())
+        put("reactMode", c.reactMode.name)
+        put("reactBand", c.reactBand.name)
+        put("reactHit", c.reactHit.toDouble())
+        put("reactRelease", c.reactRelease.toDouble())
+        put("reactGain", c.reactGain.toDouble())
         put("sectionsEnabled", c.sectionsEnabled)
         put("sectionCalm", c.sectionCalm.toDouble())
         put("transitionStyle", c.transitionStyle.name)
@@ -778,6 +794,13 @@ internal object CoverStageJson {
             beatColorHex = o.optString("beatColorHex", d.beatColorHex),
             beatColorSmooth = f("beatColorSmooth", d.beatColorSmooth),
             beatSensitivity = f("beatSensitivity", d.beatSensitivity),
+            // Saved before 1.9.0: keep the detected kicks so the video does not change.
+            reactMode = CoverReactMode.values().firstOrNull { it.name == o.optString("reactMode") }
+                ?: CoverReactMode.EVENTS,
+            reactBand = PunchBand.values().firstOrNull { it.name == o.optString("reactBand") } ?: d.reactBand,
+            reactHit = f("reactHit", d.reactHit),
+            reactRelease = f("reactRelease", d.reactRelease),
+            reactGain = f("reactGain", d.reactGain),
             sectionsEnabled = o.optBoolean("sectionsEnabled", d.sectionsEnabled),
             sectionCalm = f("sectionCalm", d.sectionCalm),
             transitionStyle = CoverTransitionStyle.values().firstOrNull { it.name == o.optString("transitionStyle") }

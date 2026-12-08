@@ -25,14 +25,40 @@ class CoverTextPositionTest {
         assertEquals(base[3] - base[1], moved[3] - moved[1], 1e-5f)
     }
 
-    @Test fun neverLeavesTheFrame() {
+    @Test fun keepsTheSafeEdgeInsideTheFrame() {
+        val m = .02f + .08f * .45f
+        val inset = minOf(CoverStageMath.SAFE_EDGE, m)
         for (corner in CoverCorner.values()) for (x in listOf(-1f, -.5f, 0f, .5f, 1f)) for (y in listOf(-1f, 0f, 1f)) {
             val r = rect(corner, x, y)
-            assertTrue(r[0] >= -aspect / 2f - 1e-5f && r[2] <= aspect / 2f + 1e-5f)
-            assertTrue(r[1] >= -.5f - 1e-5f && r[3] <= .5f + 1e-5f)
+            assertTrue(r[0] >= -aspect / 2f + inset - 1e-5f && r[2] <= aspect / 2f - inset + 1e-5f)
+            assertTrue(r[1] >= -.5f + inset - 1e-5f && r[3] <= .5f - inset + 1e-5f)
         }
-        // Full right from the left corner lands on the right edge.
-        assertEquals(aspect / 2f, rect(CoverCorner.TOP_LEFT, 1f)[2], 1e-5f)
+        // Full right from the left corner lands at the right safe edge.
+        assertEquals(aspect / 2f - inset, rect(CoverCorner.TOP_LEFT, 1f)[2], 1e-5f)
+    }
+
+    @Test fun motionPadKeepsRoomForTheLogoUpToTheCornerMargin() {
+        val big = .02f + .08f * 1f
+        val r = FloatArray(4).also { CoverStageMath.textRect(CoverCorner.TOP_LEFT, .15f, 1f, 1f, aspect, it, 0, 1f, -1f, .04f) }
+        assertEquals(aspect / 2f - minOf(CoverStageMath.SAFE_EDGE + .04f, big), r[2], 1e-5f)
+        assertEquals(-.5f + minOf(CoverStageMath.SAFE_EDGE + .04f, big), r[1], 1e-5f)
+    }
+
+    @Test fun moveOnOneAxisDoesNotShiftTheOther() {
+        for (corner in CoverCorner.values()) {
+            val base = rect(corner)
+            val dx = if (corner.left) .3f else -.3f
+            assertEquals(base[1], rect(corner, dx, 0f)[1], 1e-6f)
+            val dy = if (corner.top) -.2f else .2f
+            assertEquals(base[0], rect(corner, 0f, dy)[0], 1e-6f)
+        }
+    }
+
+    @Test fun sliderRangesPointAwayFromTheCorner() {
+        assertEquals(0f..1f, CoverStageMath.offsetRangeX(CoverCorner.BOTTOM_LEFT))
+        assertEquals(-1f..0f, CoverStageMath.offsetRangeX(CoverCorner.TOP_RIGHT))
+        assertEquals(-1f..0f, CoverStageMath.offsetRangeY(CoverCorner.TOP_LEFT))
+        assertEquals(0f..1f, CoverStageMath.offsetRangeY(CoverCorner.BOTTOM_RIGHT))
     }
 
     @Test fun invalidOffsetsAreSanitised() {

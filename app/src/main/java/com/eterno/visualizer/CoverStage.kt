@@ -580,20 +580,35 @@ internal object CoverStageMath {
      * Rectangle (x0, y0, x1, y1) of an overlay text in frame-height units, centre 0,
      * y up. [texAspect] = texture width / height; [height] = text block height.
      * [moveX] / [moveY] (-1..1) slide it from its corner by that share of the frame
-     * width / height (x right, y up); it always stays whole inside the frame.
+     * width / height (x right, y up). A moved item keeps the corner's own inset from
+     * every edge, up to [SAFE_EDGE] + [motionPad] (room for the logo's pulse and
+     * swing), so the camera zoom and the CRT edge do not cut it.
      */
     fun textRect(corner: CoverCorner, height: Float, margin: Float, texAspect: Float,
                  aspect: Float, out: FloatArray, offset: Int = 0,
-                 moveX: Float = 0f, moveY: Float = 0f) {
+                 moveX: Float = 0f, moveY: Float = 0f, motionPad: Float = 0f) {
         val m = .02f + .08f * margin
         val w = min(height * texAspect, aspect - 2f * m)
         val h = w / texAspect.coerceAtLeast(.01f)
-        val cornerX = if (corner.left) -aspect / 2f + m else aspect / 2f - m - w
-        val cornerY = if (corner.top) .5f - m - h else -.5f + m
-        val x0 = (cornerX + moveX.coerceIn(-1f, 1f) * aspect).coerceIn(-aspect / 2f, max(-aspect / 2f, aspect / 2f - w))
-        val y0 = (cornerY + moveY.coerceIn(-1f, 1f)).coerceIn(-.5f, max(-.5f, .5f - h))
+        var x0 = if (corner.left) -aspect / 2f + m else aspect / 2f - m - w
+        var y0 = if (corner.top) .5f - m - h else -.5f + m
+        // The same inset as the corner itself (up to the safe edge plus the motion room),
+        // so a corner item is unchanged and moving it never jumps on the other axis.
+        if (moveX != 0f || moveY != 0f) {
+            val inset = min(SAFE_EDGE + motionPad.coerceAtLeast(0f), m)
+            x0 = (x0 + moveX.coerceIn(-1f, 1f) * aspect)
+                .coerceIn(-aspect / 2f + inset, max(-aspect / 2f + inset, aspect / 2f - inset - w))
+            y0 = (y0 + moveY.coerceIn(-1f, 1f)).coerceIn(-.5f + inset, max(-.5f + inset, .5f - inset - h))
+        }
         out[offset] = x0; out[offset + 1] = y0; out[offset + 2] = x0 + w; out[offset + 3] = y0 + h
     }
+
+    /** Inset kept from the frame edge by a moved text or logo (camera zoom + CRT edge). */
+    const val SAFE_EDGE = .035f
+
+    /** Slider range of a position offset: always away from the chosen corner. */
+    fun offsetRangeX(corner: CoverCorner) = if (corner.left) 0f..1f else -1f..0f
+    fun offsetRangeY(corner: CoverCorner) = if (corner.top) -1f..0f else 0f..1f
 
     /** Panel label of a position offset: "+12%", "-30%" or "0%" (the corner). */
     fun offsetLabel(v: Float): String {

@@ -1652,7 +1652,9 @@ internal class EternoGpuRenderer(
             // Gain above 1x is for the cover pulse; the logo keeps its 0..1 look.
             CoverLogo.motion(c, mediaSec, react.coerceAtMost(1f), coverLogoFx)
             CoverStageMath.textRect(c.logoCorner, CoverLogo.height(c), c.logoMargin, coverLogo.aspect,
-                aspect, coverLogoRect, 0, c.logoOffsetX, c.logoOffsetY)
+                aspect, coverLogoRect, 0, c.logoOffsetX, c.logoOffsetY,
+                // Room for the pulse (up to 1.16x), the float and the swing.
+                CoverLogo.height(c) * .12f + .012f)
             // Pulse grows about the centre; float moves it up and down.
             val cx = (coverLogoRect[0] + coverLogoRect[2]) * .5f
             val cy = (coverLogoRect[1] + coverLogoRect[3]) * .5f + coverLogoFx[2]

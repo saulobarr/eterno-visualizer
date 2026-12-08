@@ -534,12 +534,15 @@ internal fun CoverStagePanel(
                         Text("Usar o nome do arquivo: $fromFile", fontSize = 12.sp)
                     }
                 }
-                CornerChips(c.songCorner) { set(c.copy(songCorner = it)) }
+                CornerChips(c.songCorner) {
+                    // A new corner starts from that corner again.
+                    if (it != c.songCorner) set(c.copy(songCorner = it, songOffsetX = 0f, songOffsetY = 0f))
+                }
                 CompactLevel("Tamanho", c.songSize, 0f..1f, default = d.songSize) { set(c.copy(songSize = it)) }
                 CompactLevel("Distância da borda", c.songMargin, 0f..1f, default = d.songMargin) {
                     set(c.copy(songMargin = it))
                 }
-                PositionLevels(c.songOffsetX, c.songOffsetY) { x, y -> set(c.copy(songOffsetX = x, songOffsetY = y)) }
+                PositionLevels(c.songCorner, c.songOffsetX, c.songOffsetY) { x, y -> set(c.copy(songOffsetX = x, songOffsetY = y)) }
                 CompactLevel("Opacidade", c.songOpacity, 0f..1f, default = d.songOpacity) {
                     set(c.copy(songOpacity = it))
                 }
@@ -573,12 +576,15 @@ internal fun CoverStagePanel(
                     onValueChange = { onSettingsChange(settings.copy(cover = c.copy(
                         authorText = it.replace('\n', ' ').take(CoverStageControls.MAX_AUTHOR)))) },
                     label = { Text("Texto") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                CornerChips(c.authorCorner) { set(c.copy(authorCorner = it)) }
+                CornerChips(c.authorCorner) {
+                    // A new corner starts from that corner again.
+                    if (it != c.authorCorner) set(c.copy(authorCorner = it, authorOffsetX = 0f, authorOffsetY = 0f))
+                }
                 CompactLevel("Tamanho", c.authorSize, 0f..1f, default = d.authorSize) { set(c.copy(authorSize = it)) }
                 CompactLevel("Distância da borda", c.authorMargin, 0f..1f, default = d.authorMargin) {
                     set(c.copy(authorMargin = it))
                 }
-                PositionLevels(c.authorOffsetX, c.authorOffsetY) { x, y -> set(c.copy(authorOffsetX = x, authorOffsetY = y)) }
+                PositionLevels(c.authorCorner, c.authorOffsetX, c.authorOffsetY) { x, y -> set(c.copy(authorOffsetX = x, authorOffsetY = y)) }
                 CompactLevel("Opacidade", c.authorOpacity, 0f..1f, default = d.authorOpacity) {
                     set(c.copy(authorOpacity = it))
                 }
@@ -597,12 +603,15 @@ internal fun CoverStagePanel(
                 }
                 Text(if (settings.centerLogoUri.isBlank()) "Escolha uma imagem; PNG com fundo transparente fica melhor."
                     else "A mesma imagem do logo usada nas outras cenas.", color = muted, fontSize = 11.sp)
-                CornerChips(c.logoCorner) { set(c.copy(logoCorner = it)) }
+                CornerChips(c.logoCorner) {
+                    // A new corner starts from that corner again.
+                    if (it != c.logoCorner) set(c.copy(logoCorner = it, logoOffsetX = 0f, logoOffsetY = 0f))
+                }
                 CompactLevel("Tamanho", c.logoSize, 0f..1f, default = d.logoSize) { set(c.copy(logoSize = it)) }
                 CompactLevel("Distância da borda", c.logoMargin, 0f..1f, default = d.logoMargin) {
                     set(c.copy(logoMargin = it))
                 }
-                PositionLevels(c.logoOffsetX, c.logoOffsetY) { x, y -> set(c.copy(logoOffsetX = x, logoOffsetY = y)) }
+                PositionLevels(c.logoCorner, c.logoOffsetX, c.logoOffsetY) { x, y -> set(c.copy(logoOffsetX = x, logoOffsetY = y)) }
                 CompactLevel("Opacidade", c.logoOpacity, 0f..1f, default = d.logoOpacity) {
                     set(c.copy(logoOpacity = it))
                 }
@@ -669,14 +678,18 @@ internal fun CoverStagePanel(
 }
 
 /**
- * Free position from the chosen corner: two sliders (-100%..+100% of the frame),
- * 0 = the corner itself. The text or logo never leaves the frame.
+ * Free position from the chosen corner: two sliders that only move away from it
+ * (0% = the corner, 100% = the far side of the frame). The item never leaves the frame.
  */
 @Composable
-private fun PositionLevels(x: Float, y: Float, onChange: (Float, Float) -> Unit) {
+private fun PositionLevels(corner: CoverCorner, x: Float, y: Float, onChange: (Float, Float) -> Unit) {
     fun shown(v: Float) = CoverStageMath.offsetLabel(v)
-    CompactLevel("Posição horizontal (← →)", x, -1f..1f, display = shown(x), default = 0f) { onChange(it, y) }
-    CompactLevel("Posição vertical (↓ ↑)", y, -1f..1f, display = shown(y), default = 0f) { onChange(x, it) }
+    CompactLevel("Posição horizontal (← →)", x, CoverStageMath.offsetRangeX(corner), display = shown(x), default = 0f) {
+        onChange(it, y)
+    }
+    CompactLevel("Posição vertical (↓ ↑)", y, CoverStageMath.offsetRangeY(corner), display = shown(y), default = 0f) {
+        onChange(x, it)
+    }
     if (x != 0f || y != 0f) {
         TextButton(onClick = { onChange(0f, 0f) }) { Text("Voltar ao canto", fontSize = 12.sp) }
     }

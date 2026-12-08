@@ -39,6 +39,13 @@ internal class BeatSyncBridge {
         val current = timeline.get() ?: return null
         return TimelineOverview.from(current).also { overview.compareAndSet(null, it) }
     }
+    private val sections = AtomicReference<SectionMap?>(null)
+    /** Cover Stage 1.6.0: calm and heavy sections of the track, built once per timeline. */
+    fun sections(): SectionMap {
+        sections.get()?.let { return it }
+        val current = timeline.get() ?: return SectionMap.NONE
+        return SectionMap.from(current).also { sections.compareAndSet(null, it) }
+    }
     /** Item 507: the beat grid for snapping lyrics (empty until the analysis is ready). */
     fun beatGridUs(): LongArray = timeline.get()?.rhythm?.beatGridUs ?: LongArray(0)
 
@@ -84,6 +91,7 @@ internal class BeatSyncBridge {
         flash.set(null)
         impact.set(null)
         overview.set(null)
+        sections.set(null)
     }
     /** Item 526: comfort-limited flash amount (0..1) at a media time. */
     fun flashAt(timeUs: Long): Float {

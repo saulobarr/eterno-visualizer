@@ -87,6 +87,7 @@ uniform float uMosaic;        // blocks right after a kick (0 = off)
 uniform float uBeatVig;       // beat vignette, already shaped by the music (0..1)
 uniform vec4 uBeatColor;      // rgb, amount (already shaped by the kick)
 uniform float uBeatColorMode; // 0 = cover tint, 1 = rgb, 2 = saturation
+uniform vec2 uTransition;     // section transition: white flash, black dip (0..1)
 
 float hash12(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -470,6 +471,10 @@ void main() {
             col *= smoothstep(1.0, 0.985, e.x) * smoothstep(1.0, 0.975, e.y);
         }
     }
+
+    // Section transitions: under the texts, so the name stays readable.
+    col = mix(col, vec3(1.0), clamp(uTransition.x, 0.0, 1.0) * 0.85);
+    col *= 1.0 - clamp(uTransition.y, 0.0, 1.0) * 0.92;
 
     // ---------- 4. intro/outro, progress line and texts ----------
     col *= uShow;

@@ -185,6 +185,13 @@ data class CoverStageControls(
     val beatColorSmooth: Float = .35f,
     /** Which kicks drive the beat effects: 1 = all, 0 = only the strongest. */
     val beatSensitivity: Float = .60f,
+    // Song sections (1.6.0): calm parts hold back, drops get everything.
+    val sectionsEnabled: Boolean = false,
+    /** Share of the effects kept in calm parts (0 = none, 1 = no difference). */
+    val sectionCalm: Float = .30f,
+    val transitionStyle: CoverTransitionStyle = CoverTransitionStyle.OFF,
+    val transitionWhen: CoverTransitionWhen = CoverTransitionWhen.DROPS,
+    val transitionStrength: Float = .75f,
     // Song name and artist (the strings are VisualizerSettings.songTitle / songArtist).
     val songTextEnabled: Boolean = true,
     val songCorner: CoverCorner = CoverCorner.BOTTOM_LEFT,
@@ -271,6 +278,8 @@ data class CoverStageControls(
         beatColorHex = StudioHex.safe(beatColorHex, "#FF2D6F"),
         beatColorSmooth = beatColorSmooth.unit(.35f),
         beatSensitivity = beatSensitivity.unit(.60f),
+        sectionCalm = sectionCalm.unit(.30f),
+        transitionStrength = transitionStrength.unit(.75f),
         songSize = songSize.unit(.35f),
         songMargin = songMargin.unit(.45f),
         songOpacity = songOpacity.unit(.92f),
@@ -613,6 +622,11 @@ internal object CoverStageJson {
         put("beatColorHex", c.beatColorHex)
         put("beatColorSmooth", c.beatColorSmooth.toDouble())
         put("beatSensitivity", c.beatSensitivity.toDouble())
+        put("sectionsEnabled", c.sectionsEnabled)
+        put("sectionCalm", c.sectionCalm.toDouble())
+        put("transitionStyle", c.transitionStyle.name)
+        put("transitionWhen", c.transitionWhen.name)
+        put("transitionStrength", c.transitionStrength.toDouble())
         put("songTextEnabled", c.songTextEnabled)
         put("songCorner", c.songCorner.name)
         put("songSize", c.songSize.toDouble())
@@ -714,6 +728,13 @@ internal object CoverStageJson {
             beatColorHex = o.optString("beatColorHex", d.beatColorHex),
             beatColorSmooth = f("beatColorSmooth", d.beatColorSmooth),
             beatSensitivity = f("beatSensitivity", d.beatSensitivity),
+            sectionsEnabled = o.optBoolean("sectionsEnabled", d.sectionsEnabled),
+            sectionCalm = f("sectionCalm", d.sectionCalm),
+            transitionStyle = CoverTransitionStyle.values().firstOrNull { it.name == o.optString("transitionStyle") }
+                ?: d.transitionStyle,
+            transitionWhen = CoverTransitionWhen.values().firstOrNull { it.name == o.optString("transitionWhen") }
+                ?: d.transitionWhen,
+            transitionStrength = f("transitionStrength", d.transitionStrength),
             songTextEnabled = o.optBoolean("songTextEnabled", false),
             songCorner = CoverCorner.values().firstOrNull { it.name == o.optString("songCorner") } ?: d.songCorner,
             songSize = f("songSize", d.songSize),

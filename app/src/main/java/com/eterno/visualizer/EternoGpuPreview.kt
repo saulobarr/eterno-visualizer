@@ -227,6 +227,13 @@ internal class EternoGpuRenderer(
     private val coverBeat = FloatArray(2)
     private val coverBgMotion = FloatArray(3)
     private val coverMotion = FloatArray(5)
+    private val coverShake = FloatArray(CoverShake.SIZE)
+    private val coverShakeScratch = FloatArray(CoverShake.SCRATCH)
+    private var coverShakeHits = CoverShakeHits.EMPTY
+    private var coverShakeBus: MusicEventBus? = null
+    private var coverShakeTrigger = CoverShakeTrigger.OFF
+    private var coverShakeThreshold = -1f
+    private var coverShakeEvery = 0
     private val coverCrop = FloatArray(2)
     private val postCamera = FloatArray(PostCamera.SIZE)
     private val cinemaParams = FloatArray(CinemaEngine.SIZE)
@@ -1510,6 +1517,32 @@ internal class EternoGpuRenderer(
         CoverStageMath.beatResponse(c, kickEnv, engine.bass, coverBeat)
         CoverStageMath.backgroundMotion(c, mediaSec, coverBgMotion)
         CoverStageMath.coverMotion(c, mediaSec, coverMotion)
+        // Beat shake: the hit list is rebuilt only when the analysis or the trigger changes.
+        // Without a timeline events() makes a new empty bus each call: keep the cache.
+        val shakeBus = if (beatSync.hasTimeline()) beatSync.events() else coverShakeBus ?: beatSync.events()
+        if (shakeBus !== coverShakeBus || c.shakeTrigger != coverShakeTrigger ||
+            c.shakeThreshold != coverShakeThreshold || c.shakeEvery != coverShakeEvery) {
+            coverShakeBus = shakeBus
+            coverShakeTrigger = c.shakeTrigger
+            coverShakeThreshold = c.shakeThreshold
+            coverShakeEvery = c.shakeEvery
+            coverShakeHits = CoverShakeHits.build(shakeBus, c.shakeTrigger, c.shakeThreshold, c.shakeEvery)
+        }
+        if (beatOfflineReady) CoverShake.evaluate(c, coverShakeHits, now, coverShake, coverShakeScratch)
+        else coverShake.fill(0f)
+        var bgScale = CoverStageMath.motionZoom(c, mediaSec, cover = false)
+        var coverScale = CoverStageMath.motionZoom(c, mediaSec, cover = true)
+        when (c.shakeTarget) {
+            CoverShakeTarget.CAMERA -> Unit
+            CoverShakeTarget.COVER -> {
+                coverMotion[0] += coverShake[0]; coverMotion[1] += coverShake[1]
+                coverMotion[2] += coverShake[2]; coverScale *= 1f + coverShake[3]
+            }
+            CoverShakeTarget.BACKGROUND -> {
+                coverBgMotion[0] += coverShake[0]; coverBgMotion[1] += coverShake[1]
+                coverBgMotion[2] += coverShake[2]; bgScale *= 1f + coverShake[3]
+            }
+        }
         CoverArtSource.crop(coverArt.width, coverArt.height, coverCrop)
         val bgFx = c.bgBeatFx && c.beatTarget.background
         val coverBeatOn = c.beatTarget.cover && c.beatAmount > 0f
@@ -1589,6 +1622,7 @@ internal class EternoGpuRenderer(
         uniform3f(p, "uBgMotion", coverBgMotion[0], coverBgMotion[1], coverBgMotion[2])
         uniform3f(p, "uCoverMotion", coverMotion[0], coverMotion[1], coverMotion[2])
         uniform2f(p, "uTilt", coverMotion[3], coverMotion[4])
+        uniform2f(p, "uStageZoom", bgScale, coverScale)
         uniform1f(p, "uCoverSize", CoverStageMath.coverSide(c, aspect))
         uniform1f(p, "uCoverY", CoverStageMath.coverCenterY(c, aspect))
         uniform1f(p, "uCoverRadius", c.coverRadius)
@@ -1638,12 +1672,28 @@ internal class EternoGpuRenderer(
             s.cameraPreset, postCamera, s.effectStack)
         CinemaEngine.compute(mediaSec, beat, kick, kickAge,
             dropEnv, s.cinemaMode, s.cinemaFlare, s.cinemaBars, s.quality, cinemaParams)
-        uniform2f(p, "uShake", postCamera[0] + cinemaParams[4], postCamera[1] + cinemaParams[5])
-        uniform1f(p, "uRoll", postCamera[2])
-        uniform1f(p, "uZoom", postCamera[3] + cinemaParams[6])
-        uniform1f(p, "uAmount", postCamera[4])
-        uniform2f(p, "uSplit", postCamera[5], postCamera[6])
-        uniform2f(p, "uVel", postCamera[7], postCamera[8])
+        // The camera beat shake rides on top of the creator's camera preset. Frame-height
+        // units become UV: x is divided by the aspect; the overscan hides the edges.
+        val cam = c.shakeTarget == CoverShakeTarget.CAMERA
+        val camX = if (cam) coverShake[0] / aspect else 0f
+        val camY = if (cam) coverShake[1] else 0f
+        val camZoom = if (cam) CoverShake.overscan(c, aspect) * (1f + coverShake[3]) else 1f
+        // Only the shake's own smear is limited; the preset's smear stays as before.
+        var shakeVx = if (cam) coverShake[4] / aspect * .5f else 0f
+        var shakeVy = if (cam) coverShake[5] * .5f else 0f
+        val shakeVlen = kotlin.math.sqrt(shakeVx * shakeVx + shakeVy * shakeVy)
+        if (shakeVlen > .02f) { shakeVx *= .02f / shakeVlen; shakeVy *= .02f / shakeVlen }
+        val velX = postCamera[7] + shakeVx
+        val velY = postCamera[8] + shakeVy
+        // A tiny zoom hit is not worth the 10-tap radial blur path.
+        val shakeAmount = if (cam && coverShake[3] * .8f >= .01f) coverShake[3] * .8f else 0f
+        val split = if (cam) coverShake[6] else 0f
+        uniform2f(p, "uShake", postCamera[0] + cinemaParams[4] + camX, postCamera[1] + cinemaParams[5] + camY)
+        uniform1f(p, "uRoll", postCamera[2] + if (cam) coverShake[2] else 0f)
+        uniform1f(p, "uZoom", (postCamera[3] + cinemaParams[6]) * camZoom)
+        uniform1f(p, "uAmount", postCamera[4] + shakeAmount)
+        uniform2f(p, "uSplit", postCamera[5] + split, postCamera[6] - split * .4f)
+        uniform2f(p, "uVel", velX, velY)
         uniform1f(p, "uImpactFrame", if (s.impactFrames) beatSync.impactAt(now) *
             s.effectStack.gain(StackEffect.IMPACT).coerceIn(0f, 1f) else 0f)
         uniform1f(p, "uCinemaFlare", cinemaParams[0])

@@ -136,7 +136,79 @@ internal fun CoverStagePanel(
             }
         }
 
-        PersonalizationGroup("04", "Movimento aleatório", "Deriva lenta e suave, sempre igual na exportação") {
+        PersonalizationGroup("04", "Tremida no beat",
+            "Treme só nas batidas que você escolher, nunca aleatório", true) {
+            Text("Quando treme", color = EternoColors.Text, fontSize = 12.sp)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                CoverShakeTrigger.values().forEach { trigger ->
+                    EternoChip(label = trigger.label, selected = c.shakeTrigger == trigger, onClick = {
+                        haptics.tick(); set(c.copy(shakeTrigger = trigger))
+                    })
+                }
+            }
+            if (c.shakeTrigger != CoverShakeTrigger.OFF && !settings.beatSyncEnabled) {
+                Text("Ligue o Beat Sync: a tremida segue a análise da música e fica parada sem ela.",
+                    color = EternoColors.Warning, fontSize = 11.sp)
+            }
+            if (c.shakeTrigger != CoverShakeTrigger.OFF) {
+                Text("Estilo", color = EternoColors.Text, fontSize = 12.sp)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CoverShakeStyle.values().forEach { style ->
+                        EternoChip(label = style.label, selected = c.shakeStyle == style, onClick = {
+                            haptics.tick(); set(c.copy(shakeStyle = style))
+                        })
+                    }
+                }
+                Text(c.shakeStyle.subtitle, color = muted, fontSize = 11.sp)
+                Text("O que treme", color = EternoColors.Text, fontSize = 12.sp)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CoverShakeTarget.values().forEach { target ->
+                        EternoChip(label = target.label, selected = c.shakeTarget == target, onClick = {
+                            haptics.tick(); set(c.copy(shakeTarget = target))
+                        })
+                    }
+                }
+                Text("A cada", color = EternoColors.Text, fontSize = 12.sp)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CoverStageControls.SHAKE_EVERY.forEach { n ->
+                        EternoChip(label = if (n == 1) "Toda batida" else "$n batidas",
+                            selected = c.shakeEvery == n, onClick = {
+                                haptics.tick(); set(c.copy(shakeEvery = n))
+                            })
+                    }
+                }
+                if (c.shakeTrigger == CoverShakeTrigger.STRONG_KICK) {
+                    CompactLevel("Só kicks acima de", c.shakeThreshold, 0f..1f, default = d.shakeThreshold) {
+                        set(c.copy(shakeThreshold = it))
+                    }
+                }
+                CompactLevel("Força", c.shakeStrength, 0f..1f, default = d.shakeStrength) {
+                    set(c.copy(shakeStrength = it))
+                }
+                CompactLevel("Frequência", c.shakeFrequency, 0f..1f,
+                    display = "%.0f Hz".format(CoverShake.frequencyHz(c)), default = d.shakeFrequency) {
+                    set(c.copy(shakeFrequency = it))
+                }
+                CompactLevel("Duração", c.shakeDecay, 0f..1f,
+                    display = "%.0f ms".format(CoverShake.decaySec(c) * 1000f), default = d.shakeDecay) {
+                    set(c.copy(shakeDecay = it))
+                }
+                CompactLevel("Rotação", c.shakeRotation, 0f..1f, default = d.shakeRotation) {
+                    set(c.copy(shakeRotation = it))
+                }
+                Text(if (c.shakeTrigger == CoverShakeTrigger.KICK || c.shakeTrigger == CoverShakeTrigger.STRONG_KICK ||
+                        c.shakeTrigger == CoverShakeTrigger.SNARE)
+                    "Usa os golpes analisados da música (inclusive as suas correções no editor de kicks)."
+                    else "Usa a grade de tempos da música; compasso em 4/4 contado a partir do primeiro tempo.",
+                    color = muted, fontSize = 11.sp)
+            }
+        }
+
+        PersonalizationGroup("05", "Movimento aleatório", "Movimento lento e suave, sempre igual na exportação") {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 CoverMotionTarget.values().forEach { target ->
@@ -146,6 +218,16 @@ internal fun CoverStagePanel(
                 }
             }
             if (c.motionTarget != CoverMotionTarget.OFF) {
+                Text("Tipo", color = EternoColors.Text, fontSize = 12.sp)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CoverMotionStyle.values().forEach { style ->
+                        EternoChip(label = style.label, selected = c.motionStyle == style, onClick = {
+                            haptics.tick(); set(c.copy(motionStyle = style))
+                        })
+                    }
+                }
+                Text(c.motionStyle.subtitle, color = muted, fontSize = 11.sp)
                 CompactLevel("Quantidade", c.motionAmount, 0f..1f, default = d.motionAmount) {
                     set(c.copy(motionAmount = it))
                 }
@@ -158,7 +240,7 @@ internal fun CoverStagePanel(
             }
         }
 
-        PersonalizationGroup("05", "Distorção do fundo", "Leves; em 0% cada uma desliga") {
+        PersonalizationGroup("06", "Distorção do fundo", "Leves; em 0% cada uma desliga") {
             CompactLevel("Onda", c.distortWave, 0f..1f, default = d.distortWave) { set(c.copy(distortWave = it)) }
             CompactLevel("Líquido", c.distortLiquid, 0f..1f, default = d.distortLiquid) {
                 set(c.copy(distortLiquid = it))
@@ -174,7 +256,7 @@ internal fun CoverStagePanel(
             }
         }
 
-        PersonalizationGroup("06", "Nome da música", "Música e artista num canto da tela", true) {
+        PersonalizationGroup("07", "Nome da música", "Música e artista num canto da tela", true) {
             CompactToggle("Mostrar", c.songTextEnabled) { set(c.copy(songTextEnabled = it)) }
             if (c.songTextEnabled) {
                 OutlinedTextField(value = settings.songTitle,
@@ -220,7 +302,7 @@ internal fun CoverStagePanel(
             }
         }
 
-        PersonalizationGroup("07", "Assinatura", "O seu nome, pequeno, num canto") {
+        PersonalizationGroup("08", "Assinatura", "O seu nome, pequeno, num canto") {
             CompactToggle("Mostrar", c.authorEnabled) { set(c.copy(authorEnabled = it)) }
             if (c.authorEnabled) {
                 OutlinedTextField(value = c.authorText,
@@ -242,7 +324,7 @@ internal fun CoverStagePanel(
             }
         }
 
-        PersonalizationGroup("08", "Entrada e saída", "A capa surge no início e some no fim") {
+        PersonalizationGroup("09", "Entrada e saída", "A capa surge no início e some no fim") {
             CompactToggle("Ativar", c.introOutro) { set(c.copy(introOutro = it)) }
             if (c.introOutro) {
                 CompactLevel("Duração da entrada", c.introSeconds, .5f..6f,
@@ -257,7 +339,7 @@ internal fun CoverStagePanel(
             CompactToggle("Barra de progresso", c.progressBar) { set(c.copy(progressBar = it)) }
         }
 
-        PersonalizationGroup("09", "Efeitos extras", "Adicione o que quiser; em 0% fica desligado") {
+        PersonalizationGroup("10", "Efeitos extras", "Adicione o que quiser; em 0% fica desligado") {
             CompactLevel("Poeira de luz", c.fxDust, 0f..1f, default = d.fxDust) { set(c.copy(fxDust = it)) }
             CompactLevel("Luz vazada", c.fxLightLeak, 0f..1f, default = d.fxLightLeak) {
                 set(c.copy(fxLightLeak = it))

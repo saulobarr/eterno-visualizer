@@ -36,6 +36,7 @@ uniform float uEchoGate;      // 1 when the square answers the beat
 uniform vec3 uBgMotion;       // x, y (frame-height units), rotation (rad)
 uniform vec3 uCoverMotion;    // x, y, rotation
 uniform vec2 uTilt;           // yaw, pitch (rad)
+uniform vec2 uStageZoom;      // extra scale of the background and the square (1 = none)
 uniform float uCoverSize;     // side, frame-height units
 uniform float uCoverY;        // centre height
 uniform float uCoverRadius;
@@ -221,7 +222,7 @@ void main() {
         shock = band * fade * uFxShock * min(uKickBg * 2.0 + 0.35, 1.0);
         bp -= (P / max(r, 1e-4)) * shock * 0.035;
     }
-    float zoom = uBgZoom * (1.0 + uKickBg * uFxZoom * 0.085) * (1.0 + 0.08 * (1.0 - uShow));
+    float zoom = uBgZoom * uStageZoom.x * (1.0 + uKickBg * uFxZoom * 0.085) * (1.0 + 0.08 * (1.0 - uShow));
     vec2 buv = bp / (zoom * max(aspect, 1.0)) + 0.5;
     // The blur (and its kick focus) is done once per frame by BLUR into a small target.
     vec3 bg = background(buv);
@@ -252,7 +253,7 @@ void main() {
     bg *= mix(1.0, vig * vig, uBgVignette);
 
     // ---------- 2. stage around the square ----------
-    float S = uCoverSize * (1.0 + min(uKickCover, 1.4) * uCoverPulse * 0.07) * mix(0.94, 1.0, uShow);
+    float S = uCoverSize * uStageZoom.y * (1.0 + min(uKickCover, 1.4) * uCoverPulse * 0.07) * mix(0.94, 1.0, uShow);
     vec2 C = vec2(0.0, uCoverY) + uCoverMotion.xy;
     float rz = uCoverMotion.z;
     float rr = uCoverRadius * 0.12;

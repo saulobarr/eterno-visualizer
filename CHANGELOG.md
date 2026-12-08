@@ -2,6 +2,32 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.4.0-cover-motion · Capa · YouTube — tremida no beat e novos movimentos] — 2026-12-08
+
+- Nos dois templates de capa (Capa em Destaque e Vitrine Eterna):
+  - **Tremida no beat** (grupo novo "04 Tremida no beat"). Ela treme só nas batidas escolhidas, nunca em hora aleatória:
+    - Quando treme: todo kick, só kicks fortes (com limite ajustável), caixa/palma, todo tempo da grade, 1º tempo do compasso, ou tempos 2 e 4.
+    - "A cada": toda batida, 2, 4 ou 8 batidas.
+    - Ajustes de força, frequência (3 a 18 Hz), duração (60 a 600 ms) e rotação.
+  - **6 estilos de tremida novos** (`CoverShakeStyle`):
+    - Soco: tranco seco numa direção, com sobra e zoom de impacto.
+    - Tremor: vibração grave e densa.
+    - Chicote: puxão lateral que alterna os lados.
+    - Giro: torção que alterna o sentido.
+    - Quique: cai e quica.
+    - Glitch: saltos travados com separação RGB.
+  - **O que treme:** a câmera inteira, só a capa ou só o fundo.
+    - Na câmera inteira há um zoom fixo de margem (overscan) para a borda nunca aparecer, e um rastro de movimento.
+    - Batidas próximas se somam com limitador suave e nunca passam da força escolhida.
+  - **Movimento aleatório com 6 tipos novos** (`CoverMotionStyle`): Flutuar, Órbita, Oito, Pêndulo, Câmera na mão e Respirar (zoom lento). "Deriva" continua sendo o movimento de antes, idêntico.
+- Tudo é função pura do tempo de mídia e dos eventos analisados (`CoverShakeHits`, `CoverShake.evaluate`, `CoverStageMath.motionShape`/`motionZoom`):
+  - A lista de batidas é montada uma vez por análise ou ajuste.
+  - Usa os kicks já corrigidos no editor de kicks.
+  - O compasso assume 4/4 a partir do primeiro tempo da grade.
+- Shader: um uniform novo, `uStageZoom` (escala extra do fundo e da capa).
+- A tremida vem desligada. Projetos salvos antes desta versão e os dois templates continuam iguais.
+- Testes novos em `CoverShakeTest`: desligado e projetos antigos, cada gatilho, filtro de kicks fortes e "a cada N", mesmo quadro em qualquer FPS, limite de força com batidas sobrepostas, força e frequência, overscan, JSON, continuidade dos movimentos e "Deriva" inalterada. **Não testado no Redmi.**
+
 ## [1.3.0-slowed-sync · Analisador 3.1 — kicks em phonk slowed + reverb] — 2026-12-07
 
 Estudo com os quatro áudios "Hyper Slowed + Reverb" enviados pelo fundador (CALABRIA 2007 HARDTEKK, CHOD L TEKK, MONTAGEM SETHRON ALT VERSION, ZANY - JAYLO).

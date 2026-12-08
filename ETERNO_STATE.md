@@ -2,6 +2,11 @@
 
 **Atualizado:** 2026-11-19. **Fase ativa:** Fase 0 do documento-mestre v2.0 (baseline e diagnóstico), com a Fase 1 começando pelos blocos que não mudam o visual.
 
+## Capa · YouTube — posição livre dos textos e do logo, 1.10.0-text-position (08/12)
+- [x] Música, assinatura e logo ganham "Posição horizontal" e "Posição vertical" (−100% a +100% do quadro, a partir do canto). Nunca saem da tela.
+- [x] Projetos antigos ficam no canto (0%). Os looks prontos não mexem na posição; o kit do canal guarda a posição.
+- [ ] Teste no Redmi (blocos 6 e 7).
+
 ## Analisador 3.2 — som direto, 1.9.0-audio-direct (08/12)
 - [x] Sinal direto por banda (Kick, Grave, Médio, Tudo), filtrado no tempo a 44,1 kHz e guardado por quadro (cache v5, `beatsync-v11`).
 - [x] A Capa reage ao som de verdade em cada golpe, não só aos kicks detectados. Modos: som direto, kicks detectados, misto.

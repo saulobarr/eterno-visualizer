@@ -1642,9 +1642,9 @@ internal class EternoGpuRenderer(
         if (!songOn) coverSongText.release()
         if (!authorOn) coverAuthorText.release()
         CoverStageMath.textRect(c.songCorner, CoverStageMath.songHeight(c) * coverSongText.heightScale,
-            c.songMargin, coverSongText.aspect, aspect, coverRects, 0)
+            c.songMargin, coverSongText.aspect, aspect, coverRects, 0, c.songOffsetX, c.songOffsetY)
         CoverStageMath.textRect(c.authorCorner, CoverStageMath.authorHeight(c) * coverAuthorText.heightScale,
-            c.authorMargin, coverAuthorText.aspect, aspect, coverRects, 4)
+            c.authorMargin, coverAuthorText.aspect, aspect, coverRects, 4, c.authorOffsetX, c.authorOffsetY)
         val logoOn = c.logoEnabled && coverLogo.ensure(s.centerLogoUri)
         // Also forgets a failed image, so switching the logo back on retries it.
         if (!c.logoEnabled) coverLogo.release()
@@ -1652,7 +1652,7 @@ internal class EternoGpuRenderer(
             // Gain above 1x is for the cover pulse; the logo keeps its 0..1 look.
             CoverLogo.motion(c, mediaSec, react.coerceAtMost(1f), coverLogoFx)
             CoverStageMath.textRect(c.logoCorner, CoverLogo.height(c), c.logoMargin, coverLogo.aspect,
-                aspect, coverLogoRect, 0)
+                aspect, coverLogoRect, 0, c.logoOffsetX, c.logoOffsetY)
             // Pulse grows about the centre; float moves it up and down.
             val cx = (coverLogoRect[0] + coverLogoRect[2]) * .5f
             val cy = (coverLogoRect[1] + coverLogoRect[3]) * .5f + coverLogoFx[2]

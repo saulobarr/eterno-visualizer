@@ -202,7 +202,9 @@ internal object CoverThumbnail {
 
             val renderer = EternoGpuRenderer(MutableStateFlow(List(64) { 0f }), beatSync, context.applicationContext)
             renderer.albumArtPin = AlbumArtStore.current
-            renderer.settings = settings.copy(gpuPreviewEnabled = true, beatSyncEnabled = true, showPerformanceHud = false)
+            // A still is cheap: always full quality, never the ECO half-size pass.
+            renderer.settings = settings.copy(gpuPreviewEnabled = true, beatSyncEnabled = true, showPerformanceHud = false,
+                quality = RenderQuality.HIGH)
             renderer.onSurfaceCreated(null, null)
             renderer.onSurfaceChanged(null, w, h)
             renderer.fixedMediaTimeUs = timeUs
@@ -211,7 +213,14 @@ internal object CoverThumbnail {
             renderer.onDrawFrame(null)
             check(renderer.hasNativeRasterTarget()) { "A GPU não renderizou em 1280×720" }
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+            // An opaque picture: alpha forced to 1 (the fallback path blends into this buffer).
+            GLES30.glColorMask(false, false, false, true)
+            GLES30.glClearColor(0f, 0f, 0f, 1f)
+            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+            GLES30.glColorMask(true, true, true, true)
             GLES30.glFinish()
+            // Old errors from the passes are not this read's: drain them first.
+            while (GLES30.glGetError() != GLES30.GL_NO_ERROR) { }
             val buffer = ByteBuffer.allocateDirect(w * h * 4).order(ByteOrder.nativeOrder())
             GLES30.glReadPixels(0, 0, w, h, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, buffer)
             check(GLES30.glGetError() == GLES30.GL_NO_ERROR) { "Falha ao ler a imagem da GPU" }

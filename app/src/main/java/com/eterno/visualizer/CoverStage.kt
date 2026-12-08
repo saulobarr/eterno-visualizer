@@ -35,6 +35,17 @@ enum class CoverMotionTarget(val label: String, val background: Boolean, val cov
     BOTH("Os dois", true, true)
 }
 
+/** Shape of the slow random motion (1.4.0). Every style is a pure function of media time. */
+enum class CoverMotionStyle(val label: String, val subtitle: String) {
+    DRIFT("Deriva", "Passeio lento e irregular que nunca se repete"),
+    FLOAT("Flutuar", "Sobe e desce devagar, como se estivesse na água"),
+    ORBIT("Órbita", "Gira em círculo suave em volta do centro"),
+    FIGURE8("Oito", "Desenha um oito deitado, fluido e contínuo"),
+    PENDULUM("Pêndulo", "Balança de um lado ao outro num arco"),
+    HANDHELD("Câmera na mão", "Pequenas correções orgânicas de quem segura a câmera"),
+    BREATHE("Respirar", "Aproxima e afasta devagar, como uma respiração")
+}
+
 /** Corner of the frame for an overlay text. */
 enum class CoverCorner(val label: String, val left: Boolean, val top: Boolean) {
     TOP_LEFT("Sup. esq.", true, true),
@@ -110,6 +121,21 @@ data class CoverStageControls(
     val motionAmount: Float = .30f,
     val motionSpeed: Float = .40f,
     val motionRotation: Float = .25f,
+    val motionStyle: CoverMotionStyle = CoverMotionStyle.DRIFT,
+    // Beat shake (off by default: the templates and old projects keep their look).
+    val shakeTrigger: CoverShakeTrigger = CoverShakeTrigger.OFF,
+    val shakeStyle: CoverShakeStyle = CoverShakeStyle.PUNCH,
+    val shakeTarget: CoverShakeTarget = CoverShakeTarget.CAMERA,
+    val shakeStrength: Float = .50f,
+    /** Oscillation speed of a hit: 3..18 Hz. */
+    val shakeFrequency: Float = .45f,
+    /** How long a hit rings: 60..600 ms. */
+    val shakeDecay: Float = .35f,
+    val shakeRotation: Float = .40f,
+    /** Shake on one hit out of [shakeEvery] (1, 2, 4 or 8). */
+    val shakeEvery: Int = 1,
+    /** STRONG_KICK: how strong a kick must be. */
+    val shakeThreshold: Float = .50f,
     // Light background distortions (0 = off).
     val distortWave: Float = 0f,
     val distortLiquid: Float = .12f,
@@ -179,6 +205,12 @@ data class CoverStageControls(
         motionAmount = motionAmount.unit(.30f),
         motionSpeed = motionSpeed.unit(.40f),
         motionRotation = motionRotation.unit(.25f),
+        shakeStrength = shakeStrength.unit(.50f),
+        shakeFrequency = shakeFrequency.unit(.45f),
+        shakeDecay = shakeDecay.unit(.35f),
+        shakeRotation = shakeRotation.unit(.40f),
+        shakeEvery = if (shakeEvery in SHAKE_EVERY) shakeEvery else 1,
+        shakeThreshold = shakeThreshold.unit(.50f),
         distortWave = distortWave.unit(0f),
         distortLiquid = distortLiquid.unit(.12f),
         distortSwirl = distortSwirl.unit(0f),
@@ -207,6 +239,7 @@ data class CoverStageControls(
 
     companion object {
         const val MAX_AUTHOR = 40
+        val SHAKE_EVERY = listOf(1, 2, 4, 8)
 
         /** The founder's template: the reference look, lively but clean. */
         fun spotlight() = CoverStageControls()
@@ -272,10 +305,64 @@ internal object CoverStageMath {
         }
     }
 
+    /**
+     * Bounded (-1..1) x, y and rotation for a motion [style]. DRIFT is the 1.1.0
+     * motion, unchanged, so saved projects move exactly as before.
+     */
+    fun motionShape(style: CoverMotionStyle, timeSec: Float, speed: Float, seed: Int,
+                    out: FloatArray, offset: Int = 0) {
+        if (style == CoverMotionStyle.DRIFT) { drift(timeSec, speed, seed, out, offset); return }
+        // One cycle every 12 s (slowest) to 2.2 s (fastest).
+        val hz = 1f / (12f - 9.8f * speed.coerceIn(0f, 1f))
+        val tau = 2f * PI.toFloat()
+        // The square runs a little behind the background, so the two never move as one.
+        val w = tau * hz * timeSec + (seed - 1) * 1.1f
+        var x: Float; var y: Float; var r: Float
+        when (style) {
+            CoverMotionStyle.DRIFT -> { x = 0f; y = 0f; r = 0f }
+            CoverMotionStyle.FLOAT -> {
+                x = .35f * sin(w * .5f + 1f)
+                y = sin(w)
+                r = .40f * sin(w * .5f + 2f)
+            }
+            CoverMotionStyle.ORBIT -> { x = kotlin.math.cos(w); y = sin(w); r = .30f * sin(w) }
+            CoverMotionStyle.FIGURE8 -> { x = sin(w); y = .80f * sin(2f * w); r = .30f * kotlin.math.cos(w) }
+            CoverMotionStyle.PENDULUM -> {
+                val swing = sin(w)
+                x = .70f * swing
+                // The bob rises at both ends of the arc.
+                y = .45f * swing * swing - .22f
+                r = swing
+            }
+            CoverMotionStyle.HANDHELD -> {
+                val t = timeSec.toDouble() * (.3 + 1.2 * speed.coerceIn(0f, 1f))
+                x = .70f * SeededNoise.value(seed * 7 + 1, t) + .30f * SeededNoise.value(seed * 7 + 2, t * 2.3)
+                y = .70f * SeededNoise.value(seed * 7 + 3, t * 1.1) + .30f * SeededNoise.value(seed * 7 + 4, t * 2.1)
+                r = .75f * SeededNoise.value(seed * 7 + 5, t * .8) + .25f * SeededNoise.value(seed * 7 + 6, t * 1.9)
+            }
+            CoverMotionStyle.BREATHE -> { x = 0f; y = .15f * sin(w); r = 0f }
+        }
+        out[offset] = x.coerceIn(-1f, 1f)
+        out[offset + 1] = y.coerceIn(-1f, 1f)
+        out[offset + 2] = r.coerceIn(-1f, 1f)
+    }
+
+    /**
+     * Extra scale from the motion (1 = none): only [CoverMotionStyle.BREATHE] zooms.
+     * [cover] picks the square (true) or the background (false).
+     */
+    fun motionZoom(c: CoverStageControls, timeSec: Float, cover: Boolean): Float {
+        if (c.motionStyle != CoverMotionStyle.BREATHE || c.motionAmount <= 0f) return 1f
+        if (if (cover) !c.motionTarget.cover else !c.motionTarget.background) return 1f
+        val hz = 1f / (12f - 9.8f * c.motionSpeed)
+        val w = 2f * PI.toFloat() * hz * timeSec + (if (cover) 1.1f else 0f)
+        return 1f + (if (cover) .045f else .060f) * c.motionAmount * (.5f + .5f * sin(w))
+    }
+
     /** Background drift in frame-height units and radians. */
     fun backgroundMotion(c: CoverStageControls, timeSec: Float, out: FloatArray) {
         if (!c.motionTarget.background || c.motionAmount <= 0f) { out.fill(0f, 0, 3); return }
-        drift(timeSec, c.motionSpeed, 1, out)
+        motionShape(c.motionStyle, timeSec, c.motionSpeed, 1, out)
         out[0] *= .045f * c.motionAmount
         out[1] *= .030f * c.motionAmount
         out[2] *= (2.5f * PI.toFloat() / 180f) * c.motionRotation * c.motionAmount
@@ -287,7 +374,7 @@ internal object CoverStageMath {
         if (!c.motionTarget.cover || c.motionAmount <= 0f) {
             out.fill(0f, 0, 5); out[3] = tiltBase; out[4] = -tiltBase * .25f; return
         }
-        drift(timeSec, c.motionSpeed, 2, out)
+        motionShape(c.motionStyle, timeSec, c.motionSpeed, 2, out)
         val a = c.motionAmount
         val sway0 = out[0]; val sway1 = out[1]
         out[0] *= .022f * a
@@ -438,6 +525,16 @@ internal object CoverStageJson {
         put("motionAmount", c.motionAmount.toDouble())
         put("motionSpeed", c.motionSpeed.toDouble())
         put("motionRotation", c.motionRotation.toDouble())
+        put("motionStyle", c.motionStyle.name)
+        put("shakeTrigger", c.shakeTrigger.name)
+        put("shakeStyle", c.shakeStyle.name)
+        put("shakeTarget", c.shakeTarget.name)
+        put("shakeStrength", c.shakeStrength.toDouble())
+        put("shakeFrequency", c.shakeFrequency.toDouble())
+        put("shakeDecay", c.shakeDecay.toDouble())
+        put("shakeRotation", c.shakeRotation.toDouble())
+        put("shakeEvery", c.shakeEvery)
+        put("shakeThreshold", c.shakeThreshold.toDouble())
         put("distortWave", c.distortWave.toDouble())
         put("distortLiquid", c.distortLiquid.toDouble())
         put("distortSwirl", c.distortSwirl.toDouble())
@@ -506,6 +603,20 @@ internal object CoverStageJson {
             motionAmount = f("motionAmount", d.motionAmount),
             motionSpeed = f("motionSpeed", d.motionSpeed),
             motionRotation = f("motionRotation", d.motionRotation),
+            motionStyle = CoverMotionStyle.values().firstOrNull { it.name == o.optString("motionStyle") }
+                ?: d.motionStyle,
+            shakeTrigger = CoverShakeTrigger.values().firstOrNull { it.name == o.optString("shakeTrigger") }
+                ?: d.shakeTrigger,
+            shakeStyle = CoverShakeStyle.values().firstOrNull { it.name == o.optString("shakeStyle") }
+                ?: d.shakeStyle,
+            shakeTarget = CoverShakeTarget.values().firstOrNull { it.name == o.optString("shakeTarget") }
+                ?: d.shakeTarget,
+            shakeStrength = f("shakeStrength", d.shakeStrength),
+            shakeFrequency = f("shakeFrequency", d.shakeFrequency),
+            shakeDecay = f("shakeDecay", d.shakeDecay),
+            shakeRotation = f("shakeRotation", d.shakeRotation),
+            shakeEvery = o.optInt("shakeEvery", d.shakeEvery),
+            shakeThreshold = f("shakeThreshold", d.shakeThreshold),
             distortWave = f("distortWave", d.distortWave),
             distortLiquid = f("distortLiquid", d.distortLiquid),
             distortSwirl = f("distortSwirl", d.distortSwirl),

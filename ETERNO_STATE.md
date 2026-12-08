@@ -2,15 +2,22 @@
 
 **Atualizado:** 2026-11-19. **Fase ativa:** Fase 0 do documento-mestre v2.0 (baseline e diagnóstico), com a Fase 1 começando pelos blocos que não mudam o visual.
 
+## Capa · YouTube — tremida no beat e movimentos, 1.4.0-cover-motion (08/12)
+- [x] Tremida só nas batidas escolhidas (kick, kick forte, caixa, tempo, 1º tempo, 2 e 4; a cada 1/2/4/8), com força, frequência, duração e rotação.
+- [x] 6 estilos: Soco, Tremor, Chicote, Giro, Quique, Glitch. Alvo: câmera inteira (com overscan), só a capa ou só o fundo.
+- [x] Movimento aleatório: Deriva (igual), Flutuar, Órbita, Oito, Pêndulo, Câmera na mão, Respirar.
+- [ ] Bloco seguinte: VHS e efeitos novos com camada (frente de tudo ou só fundo), vinheta e cor que reagem ao beat.
+- [ ] Teste no Redmi.
+
 ## Analisador 3.1 — phonk slowed + reverb, 1.3.0-slowed-sync (07/12)
 - [x] Kicks em faixas slowed: subida contra o pico recente (ignora o tremor do 808), 808 que volta depois do silêncio conta como golpe, prioridade para a batida. Cache `beatsync-v10`.
 - [x] Estudado com 4 faixas do fundador e sintéticos com kicks conhecidos. MONTAGEM e CHOD ainda têm poucos kicks visíveis.
-- [ ] Teste no Redmi com as 4 faixas: o shake deve seguir a batida e não disparar solto.
+- [x] Testado no Redmi pelo fundador (08/12): aprovado ("está bom"). Mesclado no PR #136.
 ## Capa · YouTube — textos, 1.2.0-cover-texts (07/12)
 - [x] Nome da música/artista e assinatura nos cantos, entrada e saída automáticas, barra de progresso (desligada). Nos dois templates.
 - [x] Nome da música com "Quando aparece" (início e final por padrão, 8 s) e efeito "Revelar" estilo legenda de TV.
 - [ ] Decisão do fundador: em clipes (TikTok, intervalo, prévia rápida), entrada/saída e barra contam a música inteira, não o trecho.
-- [ ] Teste no Redmi.
+- [x] Testado no Redmi pelo fundador: aprovado.
 
 ## Capa · YouTube — 1.1.0-cover (07/12)
 - [x] Removidos da galeria: Estúdio Noturno · Cinema, Void Singularity, Liquid Chrome, Cyber Overdrive, VHS Analog Hell (projetos antigos continuam abrindo).

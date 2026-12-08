@@ -1559,7 +1559,7 @@ internal class EternoGpuRenderer(
         // Analisador 3.2: the continuous reactions follow the sound itself (or the kicks).
         val punchSignal = if (beatOfflineReady) beatSync.punch() else null
         val react = CoverReact.drive(c, punchSignal, now, kickEnv)
-        val directOn = punchSignal != null && c.reactMode != CoverReactMode.EVENTS
+        val directOn = punchSignal?.available == true && c.reactMode != CoverReactMode.EVENTS
         // The direct signal already carries the bass; the old bass share stays for kicks only.
         CoverStageMath.beatResponse(c, react, if (directOn) 0f else engine.bass, coverBeat)
         coverBeat[0] *= level; coverBeat[1] *= level
@@ -1649,7 +1649,8 @@ internal class EternoGpuRenderer(
         // Also forgets a failed image, so switching the logo back on retries it.
         if (!c.logoEnabled) coverLogo.release()
         if (logoOn) {
-            CoverLogo.motion(c, mediaSec, react, coverLogoFx)
+            // Gain above 1x is for the cover pulse; the logo keeps its 0..1 look.
+            CoverLogo.motion(c, mediaSec, react.coerceAtMost(1f), coverLogoFx)
             CoverStageMath.textRect(c.logoCorner, CoverLogo.height(c), c.logoMargin, coverLogo.aspect,
                 aspect, coverLogoRect, 0)
             // Pulse grows about the centre; float moves it up and down.

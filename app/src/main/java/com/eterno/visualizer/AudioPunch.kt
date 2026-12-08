@@ -209,7 +209,13 @@ internal class PunchSignal(private val timesUs: LongArray, punch: ByteArray) {
                 for (k in max(0, i - 5)..last) ref = max(ref, v[k])
                 rise[i] = (v[i] - ref).coerceAtLeast(0f)
             }
-            val positive = rise.filter { it > 0f }.sorted()
+            // Primitive array: no boxing when this runs on the render thread at first use.
+            var count = 0
+            for (r in rise) if (r > 0f) count++
+            val positive = FloatArray(count)
+            count = 0
+            for (r in rise) if (r > 0f) positive[count++] = r
+            positive.sort()
             val p = if (positive.isEmpty()) 1f else positive[((positive.size - 1) * .97f).toInt()].coerceAtLeast(1e-3f)
             return FloatArray(v.size) { ((rise[it] / p - HIT_GATE) / (1f - HIT_GATE)).coerceIn(0f, 1f) }
         }

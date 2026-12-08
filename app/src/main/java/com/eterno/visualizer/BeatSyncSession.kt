@@ -179,6 +179,10 @@ internal class BeatSyncBridge {
      * refreshes on Android). The player's position is what is heard now, so without
      * this lead every reaction would show up that much late. The export never reads it.
      */
+    /** Builds the direct signal on the caller's (analysis) thread, so the GL thread never does it. */
+    fun preparePunch(source: BeatSyncTimeline) {
+        if (source.punch.isNotEmpty()) punch.set(source to PunchSignal(source.timesUs, source.punch))
+    }
     @Volatile var displayLeadUs: Long = 0L
 
     fun sample(sensitivity: Float, offsetMs: Int, out: BeatSyncFrame, strictness: Float = .70f): Boolean {
@@ -222,7 +226,8 @@ internal class BeatSyncSession(private val context: Context) {
                 val timeline = withContext(analysisDispatcher) {
                     val key=BeatSyncCache.fingerprint(context,uri)
                     val cached=key?.let { BeatSyncCache.load(context,it) }
-                    cached ?: BeatSyncDecoder.analyze(context, uri) { value ->
+                    // Cached or fresh, the direct signal is built here on the analysis thread.
+                    (cached ?: BeatSyncDecoder.analyze(context, uri) { value ->
                         val progress = (value * 100f).toInt().coerceIn(0, 100)
                         if (progress % 5 == 0) {
                             status.value = BeatSyncStatus(BeatSyncPhase.ANALYZING, progress, 0,
@@ -230,7 +235,7 @@ internal class BeatSyncSession(private val context: Context) {
                         }
                     }.also { ready ->
                         if(key!=null)BeatSyncCache.save(context,key,ready)
-                    }
+                    }).also { bridge.preparePunch(it) }
                 }
                 bridge.replaceTimeline(timeline)
                 status.value = BeatSyncStatus(BeatSyncPhase.READY, 100, timeline.kickTimesUs.size,

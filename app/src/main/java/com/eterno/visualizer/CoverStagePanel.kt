@@ -215,6 +215,24 @@ internal fun CoverStagePanel(
                     set(c.copy(coverRadius = it))
                 }
             }
+            if (!c.playerOn) {
+                CompactToggle("Quebrar no drop", c.shatterEnabled) { set(c.copy(shatterEnabled = it)) }
+                if (c.shatterEnabled) {
+                    Text("Em cada drop a capa se quebra em cacos de vidro que voam em 3D e voltam ao lugar. " +
+                        "Precisa da análise da música.", color = muted, fontSize = 11.sp)
+                    CompactLevel("Cacos", c.shatterPieces, 0f..1f,
+                        display = "${CoverShatter.grid(c) * CoverShatter.grid(c) * 2}", default = d.shatterPieces) {
+                        set(c.copy(shatterPieces = it))
+                    }
+                    CompactLevel("Força da explosão", c.shatterForce, 0f..1f, default = d.shatterForce) {
+                        set(c.copy(shatterForce = it))
+                    }
+                    CompactLevel("Duração", c.shatterTime, 0f..1f,
+                        display = "%.1f s".format(CoverShatter.lengthSec(c)), default = d.shatterTime) {
+                        set(c.copy(shatterTime = it))
+                    }
+                }
+            }
             CompactLevel("Sombra", c.coverShadow, 0f..1f, default = d.coverShadow) { set(c.copy(coverShadow = it)) }
             CompactLevel("Halo na cor da capa", c.coverGlow, 0f..1f, default = d.coverGlow) {
                 set(c.copy(coverGlow = it))

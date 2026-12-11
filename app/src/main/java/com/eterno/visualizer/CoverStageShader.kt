@@ -42,6 +42,7 @@ uniform vec2 uTilt;           // yaw, pitch (rad)
 uniform vec2 uStageZoom;      // extra scale of the background and the square (1 = none)
 uniform float uCoverSize;     // side, frame-height units
 uniform float uHideCover;     // 1 = the Shorts player draws the cover (1.13.0)
+uniform float uShatter;       // 1 = the cover is in shards (1.29.0): its own pass draws them
 uniform float uCoverY;        // centre height
 uniform float uCoverX;        // centre across (1.19.0), frame-height units
 uniform float uCoverRadius;
@@ -794,11 +795,11 @@ void main() {
         vec2 sl = coverLocal(Pc + vec2(0.0, 0.028), C, S, rz);
         float sd = sdCover(sl, rr) * S;
         float shadow = 1.0 - smoothstep(-0.02, 0.085, sd);
-        col *= 1.0 - shadow * uCoverShadow * 0.8;
+        col *= 1.0 - shadow * uCoverShadow * 0.8 * (1.0 - uShatter);
     }
     if (uCoverGlow > 0.001) {
         float halo = exp(-max(dScreen, 0.0) * 13.0) * step(0.0, dScreen);
-        col += tint * halo * uCoverGlow * (0.30 + 0.45 * min(uKickCover, 1.4));
+        col += tint * halo * uCoverGlow * (0.30 + 0.45 * min(uKickCover, 1.4)) * (1.0 - uShatter);
     }
     float ringO = dScreen - (0.004 + 0.045 * uRing.z);
     float kickR = min(uKickCover, 1.4);
@@ -964,7 +965,7 @@ void main() {
             col += rc * ring * min(uRing.y * 1.6, 1.0);
         }
     }
-    if (uOutline.x > 0.001 && uHideCover < 0.5 && dScreen > -0.01) {
+    if (uOutline.x > 0.001 && uHideCover < 0.5 && uShatter < 0.5 && dScreen > -0.01) {
         col += xc * liquidOutline(local, dScreen, S);
     }
     if (uSpectrum > 0.001) {
@@ -1040,7 +1041,7 @@ void main() {
             } else {
                 mirrored = textureLod(uCover, coverUv(clamp(lm + 0.5, 0.0, 1.0)), 1.2 + depth * 14.0).rgb;
             }
-            float k = uReflect * 0.70 * exp(-depth * 4.5) * edge;
+            float k = uReflect * 0.70 * exp(-depth * 4.5) * edge * (1.0 - uShatter);
             col = mix(col, mirrored * 0.85, k);
         }
         col += tint * uReflect * 0.06 * exp(-depth * 90.0) * smoothstep(aspect * 0.55, 0.0, abs(Pc.x - C.x));
@@ -1048,7 +1049,7 @@ void main() {
 
     // ---------- 3. the square ----------
     float fw = max(fwS, 1e-5);
-    float inside = clamp(0.5 - d / fw, 0.0, 1.0) * (1.0 - uHideCover);
+    float inside = clamp(0.5 - d / fw, 0.0, 1.0) * (1.0 - uHideCover) * (1.0 - uShatter);
     if (inside > 0.0) {
         vec3 art;
         if (uVinyl.x > 2.5) art = cassette(local, labUv, labDx, labDy, fw, tint, min(uKickCover, 1.4), uVinyl.y, uVinyl.w);

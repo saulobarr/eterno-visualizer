@@ -2,6 +2,17 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.29.0-cover-shatter · Capa quebrando no drop] — 2026-12-11
+
+- **Quebrar no drop:** novo ajuste na Capa.
+  - Em cada drop analisado a capa trinca, vira cacos de vidro que voam em 3D (giram, viram e chegam perto da câmera) e voltam ao lugar.
+  - Controles: quantidade de cacos (18 a 162), força da explosão e duração (0,9 a 2,5 s).
+  - Os cacos usam a mesma perspectiva da inclinação 3D da capa e seguem o contorno do formato (quadrado, vinil, CD ou fita).
+  - Enquanto os cacos estão fora, a sombra, o halo, a borda e o reflexo da capa somem junto.
+- **Tempo de mídia:** cada caco é calculado no shader a partir do índice, da semente do drop e do tempo desde o drop. A prévia e o MP4 ficam iguais.
+- **Render:** novo passe `CoverShatterShader` (triângulos gerados por `gl_VertexID`, VAO vazio), antes das partículas e do POST.
+- **Testes:** `CoverShatterTest` (curva de abertura, drop mais recente, trinca antes de abrir, salvar e limites, regras dos shaders).
+
 ## [1.28.0-cd-cassette · Capa em CD e em fita cassete] — 2026-12-11
 
 - **Formato da capa:** ganhou **CD** e **Fita cassete**, ao lado de Quadrado e Vinil.

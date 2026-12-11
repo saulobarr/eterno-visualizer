@@ -273,6 +273,8 @@ data class CoverStageControls(
     val playerControls: Boolean = true,
     /** The player opens at the start and closes at the end. */
     val playerIntro: Boolean = true,
+    /** Prévia 30s: the song's bars on the tape (off = only the window filling). */
+    val playerBars: Boolean = true,
     // YouTube end screen (1.14.0): a still card over the last seconds (off by default).
     val endEnabled: Boolean = false,
     /** Length of the end screen, 5..20 s (the YouTube end screen limit is 20 s). */
@@ -835,6 +837,7 @@ internal object CoverStageJson {
         put("playerMotion", c.playerMotion.toDouble())
         put("playerControls", c.playerControls)
         put("playerIntro", c.playerIntro)
+        put("playerBars", c.playerBars)
         put("endEnabled", c.endEnabled)
         put("endSeconds", c.endSeconds.toDouble())
         put("endLayout", c.endLayout.name)
@@ -998,6 +1001,7 @@ internal object CoverStageJson {
             playerMotion = f("playerMotion", d.playerMotion),
             playerControls = o.optBoolean("playerControls", d.playerControls),
             playerIntro = o.optBoolean("playerIntro", d.playerIntro),
+            playerBars = o.optBoolean("playerBars", d.playerBars),
             // Projects saved before 1.14.0 have no end screen.
             endEnabled = o.optBoolean("endEnabled", d.endEnabled),
             endSeconds = f("endSeconds", d.endSeconds),

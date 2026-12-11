@@ -1615,6 +1615,7 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uTotal", duration.coerceAtLeast(0f))
         GLES30.glUniform1fv(GLES30.glGetUniformLocation(p, "uTape"), coverPlayerTape.size, coverPlayerTape, 0)
         uniform1f(p, "uTapeShift", shift)
+        uniform1f(p, "uBars", if (c.playerBars) 1f else 0f)
         val t = coverPlayerText
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRowA"), t.rowAspect[0], t.rowAspect[1], t.rowAspect[2], t.rowAspect[3])
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRowW"), t.rowWidth[0], t.rowWidth[1], t.rowWidth[2], t.rowWidth[3])

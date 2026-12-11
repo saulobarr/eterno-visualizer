@@ -80,6 +80,20 @@ class CoverPlayerTest {
         assertEquals("#FFFFFF", c.copy(playerAccentHex = "nope").sanitized().playerAccentHex)
     }
 
+    @Test fun previewBarsCanBeSwitchedOffAndOldProjectsKeepThem() {
+        val off = CoverStageControls.shortPreview().copy(playerBars = false)
+        assertFalse(CoverStageJson.read(CoverStageJson.write(off)).playerBars)
+        val old = CoverStageJson.write(CoverStageControls.shortPreview()).apply { remove("playerBars") }
+        assertTrue(CoverStageJson.read(old).playerBars)
+        // A look never removes the choice (player keys are layout).
+        assertFalse(CoverLooks.apply(CoverLook.VHS_90, off).playerBars)
+        // Only the bars go: the window and its fill stay.
+        val shader = CoverPlayerShader.FRAGMENT
+        assertTrue(shader.contains("bar * max(edgeFade, inW) * open * uBars"))
+        assertTrue(shader.contains("o = over(o, vec3(0.97), filled * open);"))
+        assertTrue(src("EternoGpuPreview.kt").contains("uniform1f(p, \"uBars\", if (c.playerBars) 1f else 0f)"))
+    }
+
     @Test fun looksKeepThePlayerAndTemplatesStartWithIt() {
         val short = CoverStageControls.shortGlass()
         val looked = CoverLooks.apply(CoverLook.VHS_90, short)

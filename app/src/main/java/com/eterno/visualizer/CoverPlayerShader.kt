@@ -42,6 +42,7 @@ uniform float uElapsed;       // seconds
 uniform float uTotal;         // song length, seconds
 uniform float uTape[48];      // Prévia 30s bar levels 0..1
 uniform float uTapeShift;     // scroll phase of one bar 0..1
+uniform float uBars;          // Prévia 30s: 1 = bars on the tape, 0 = only the window filling
 uniform vec4 uRowA;           // text width / height per atlas row (row 3 = one glyph cell)
 uniform vec4 uRowW;           // share of the atlas width per row
 
@@ -215,7 +216,7 @@ vec4 preview(vec2 q, float halfW) {
     o = over(o, vec3(0.42), strokeq(dW, 0.004) * open);
     vec3 barC = mix(vec3(0.80), vec3(1.0) * (1.0 + 0.15 * k), inW);
     barC = mix(barC, vec3(0.10), filled);
-    o = over(o, min(barC, vec3(1.0)), bar * max(edgeFade, inW) * open);
+    o = over(o, min(barC, vec3(1.0)), bar * max(edgeFade, inW) * open * uBars);
     // Signature under the tape.
     o = over(o, vec3(0.88), textMask(2, q, vec2(0.0, -0.375), 0.040, 0.5) * open);
     o = over(o, vec3(0.30), fillq(sdSeg(q, vec2(-0.09, -0.405), vec2(0.09, -0.405)) - 0.0012) * open);

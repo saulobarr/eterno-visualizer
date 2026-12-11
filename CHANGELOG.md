@@ -2,6 +2,17 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.17.0-create-categories · Criar por categoria] — 2026-12-11
+
+- A aba **Criar** agora separa os templates em três categorias, escolhidas por botões no topo:
+  - **Vídeos longos** (YouTube, 16:9): Capa em Destaque e Vitrine Eterna.
+  - **Shorts** (9:16): Prévia 30s, Player de vidro e Cápsula de ondas.
+  - **Spectrum**: "Spectrum em branco", "Começar por uma música" e os templates de visualizador.
+- Cada botão mostra quantos templates a categoria tem. A escolha continua igual ao girar a tela. A tela abre em Vídeos longos.
+- O cartão **Lyrics** continua no topo. Nenhum template ou botão saiu da aba.
+- Teste JVM em `MainScreensLogicTest`: cada template da galeria está em exatamente uma categoria.
+- Redmi: ainda não testado no aparelho.
+
 ## [1.16.2-sharp-shorts · Shorts — capa e nomes nítidos na prévia] — 2026-12-11
 
 - **Correção:** na prévia do app, a capa e os nomes dos templates Shorts saíam desfocados. O MP4 já saía nítido, como o fundador confirmou.

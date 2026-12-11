@@ -50,6 +50,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -188,6 +189,22 @@ internal object MainScreensLogic {
         StudioPreset.CYBER_REACTOR,
         StudioPreset.FELINE_REBORN, StudioPreset.PHONK_PULSE, StudioPreset.FELINE,
         StudioPreset.AURA, StudioPreset.AVEE_REFERENCE)
+
+    /** Criar (1.17.0): the gallery split by what the video is for. */
+    enum class CreateCategory(val label: String, val title: String, val subtitle: String) {
+        LONG("Vídeos longos", "Vídeos longos · YouTube", "16:9 com a capa, o nome da música e a tela final"),
+        SHORTS("Shorts", "Shorts · Reels · TikTok", "9:16 com o player, a capa e a música correndo"),
+        SPECTRUM("Spectrum", "Spectrum", "Visualizadores que reagem ao som, do zero ou por template")
+    }
+
+    fun categoryOf(preset: StudioPreset): CreateCategory = when {
+        preset.isShort -> CreateCategory.SHORTS
+        preset.isCoverLong -> CreateCategory.LONG
+        else -> CreateCategory.SPECTRUM
+    }
+
+    /** The gallery's templates of one category, in gallery order. */
+    fun templates(category: CreateCategory): List<StudioPreset> = gallery.filter { categoryOf(it) == category }
 }
 
 private val Bg = EternoColors.Background
@@ -516,6 +533,11 @@ private fun TemplateCard(preset: StudioPreset, index: Int, onClick: () -> Unit) 
 @Composable
 internal fun CreateTab(onNew: () -> Unit, onImport: () -> Unit, onTemplate: (StudioPreset) -> Unit,
                        onNewLyrics: () -> Unit = {}) {
+    // 1.17.0: the templates by category (long videos, Shorts, spectrum); the choice survives rotation.
+    var categoryName by rememberSaveable { mutableStateOf(MainScreensLogic.CreateCategory.LONG.name) }
+    val category = MainScreensLogic.CreateCategory.values().firstOrNull { it.name == categoryName }
+        ?: MainScreensLogic.CreateCategory.LONG
+    val templates = MainScreensLogic.templates(category)
     LazyVerticalGrid(GridCells.Fixed(2), Modifier.fillMaxSize(),
         contentPadding = PaddingValues(20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -524,15 +546,27 @@ internal fun CreateTab(onNew: () -> Unit, onImport: () -> Unit, onTemplate: (Stu
                 ScreenHeader("Criar", "Escolha por onde começar")
                 CreateKindCard("Lyrics", "Letra animada: estilos, efeitos, sincronia e ritmo", EternoIcons.Content,
                     false, onNewLyrics, Modifier.fillMaxWidth())
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SectionTitle("Spectrum")
-                    SignatureButton("Spectrum em branco", onNew, Modifier.fillMaxWidth(), icon = EternoIcons.Waveform)
-                    GhostButton("Começar por uma música", onImport, Modifier.fillMaxWidth(), icon = EternoIcons.Music)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    MainScreensLogic.CreateCategory.values().forEach { c ->
+                        EternoChip(c.label + " · " + MainScreensLogic.templates(c).size, c == category,
+                            { categoryName = c.name })
+                    }
                 }
-                Text("Ou escolha um template", color = Dim, fontSize = 13.sp)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    SectionTitle(category.title)
+                    Text(category.subtitle, color = Dim, fontSize = 13.sp)
+                }
+                if (category == MainScreensLogic.CreateCategory.SPECTRUM) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SignatureButton("Spectrum em branco", onNew, Modifier.fillMaxWidth(), icon = EternoIcons.Waveform)
+                        GhostButton("Começar por uma música", onImport, Modifier.fillMaxWidth(), icon = EternoIcons.Music)
+                    }
+                    Text("Ou escolha um template", color = Dim, fontSize = 13.sp)
+                }
             }
         }
-        itemsIndexed(MainScreensLogic.gallery) { i, preset ->
+        itemsIndexed(templates, key = { _, p -> p.name }) { i, preset ->
             TemplateCard(preset, 4 + i) { onTemplate(preset) }
         }
     }

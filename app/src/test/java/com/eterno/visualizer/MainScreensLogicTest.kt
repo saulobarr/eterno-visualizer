@@ -1,6 +1,7 @@
 package com.eterno.visualizer
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MainScreensLogicTest {
@@ -29,5 +30,17 @@ class MainScreensLogicTest {
 
     @Test fun everySceneHasAThumbnail() {
         for (scene in StudioScene.values()) MainScreensLogic.presetFor(scene)
+    }
+
+    /** 1.17.0: Criar by category. Every gallery template is in exactly one, none is lost. */
+    @Test fun createCategoriesCoverTheWholeGallery() {
+        val cats = MainScreensLogic.CreateCategory.values()
+        val listed = cats.flatMap { MainScreensLogic.templates(it) }
+        assertEquals(MainScreensLogic.gallery.sorted(), listed.sorted())
+        assertEquals(listed.size, listed.toSet().size)
+        assertTrue(cats.all { MainScreensLogic.templates(it).isNotEmpty() })
+        assertTrue(MainScreensLogic.templates(MainScreensLogic.CreateCategory.SHORTS).all { it.isShort })
+        assertTrue(MainScreensLogic.templates(MainScreensLogic.CreateCategory.LONG).all { it.apply().isCoverStage && !it.isShort })
+        assertTrue(MainScreensLogic.templates(MainScreensLogic.CreateCategory.SPECTRUM).none { it.apply().isCoverStage })
     }
 }

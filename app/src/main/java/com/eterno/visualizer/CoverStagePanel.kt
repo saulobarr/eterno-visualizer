@@ -270,7 +270,10 @@ internal fun CoverStagePanel(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     CoverShakeStyle.values().forEach { style ->
                         EternoChip(label = style.label, selected = c.shakeStyle == style, onClick = {
-                            haptics.tick(); set(c.copy(shakeStyle = style))
+                            haptics.tick()
+                            // A 3D style starts with some depth, so it shows what it does.
+                            set(c.copy(shakeStyle = style,
+                                shakeDepth = if (style.depth3d && c.shakeDepth == 0f) .60f else c.shakeDepth))
                         })
                     }
                 }
@@ -313,6 +316,11 @@ internal fun CoverStagePanel(
                 CompactLevel("Rotação", c.shakeRotation, 0f..1f, default = d.shakeRotation) {
                     set(c.copy(shakeRotation = it))
                 }
+                CompactLevel("Profundidade 3D", c.shakeDepth, 0f..1f, default = d.shakeDepth) {
+                    set(c.copy(shakeDepth = it))
+                }
+                Text("Inclina a capa em 3D e separa fundo e capa em camadas. Em 0% o tremor fica plano, como antes.",
+                    color = muted, fontSize = 11.sp)
                 Text(if (c.shakeTrigger == CoverShakeTrigger.KICK || c.shakeTrigger == CoverShakeTrigger.STRONG_KICK ||
                         c.shakeTrigger == CoverShakeTrigger.SNARE)
                     "Usa os golpes analisados da música (inclusive as suas correções no editor de kicks)."

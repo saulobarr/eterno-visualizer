@@ -2,6 +2,10 @@
 
 **Atualizado:** 2026-11-19. **Fase ativa:** Fase 0 do documento-mestre v2.0 (baseline e diagnóstico), com a Fase 1 começando pelos blocos que não mudam o visual.
 
+## Shakes com profundidade, 1.22.0-depth-shakes (11/12)
+- [x] Pancada 3D, Porta 3D, Paralaxe, Terremoto, Dolly zoom e Espiral, com o controle "Profundidade 3D".
+- [ ] Teste no Redmi.
+
 ## Visualizadores em volta da capa, 1.21.0-cover-rings (11/12)
 - [x] Espinhos, LED, Onda dupla, Círculo de barras, Órbita e Ondas sonoras. Espessura e giro ajustáveis.
 - [ ] Teste no Redmi.

@@ -1828,15 +1828,32 @@ internal class EternoGpuRenderer(
         var bgScale = CoverStageMath.motionZoom(c, mediaSec, cover = false)
         var coverScale = CoverStageMath.motionZoom(c, mediaSec, cover = true)
         when (c.shakeTarget) {
-            CoverShakeTarget.CAMERA -> Unit
+            CoverShakeTarget.CAMERA -> {
+                // Depth (1.22.0): the cover travels further than the camera and the
+                // background less, so the layers separate like a real lens.
+                val par = coverShake[9]
+                if (par > 0f) {
+                    coverMotion[0] += coverShake[0] * par; coverMotion[1] += coverShake[1] * par
+                    coverScale *= 1f + coverShake[3] * par
+                    coverBgMotion[0] -= coverShake[0] * .5f * par; coverBgMotion[1] -= coverShake[1] * .5f * par
+                    bgScale *= 1f - coverShake[3] * .35f * par
+                }
+            }
             CoverShakeTarget.COVER -> {
                 coverMotion[0] += coverShake[0]; coverMotion[1] += coverShake[1]
                 coverMotion[2] += coverShake[2]; coverScale *= 1f + coverShake[3]
+                // The pushed square leans away from the background (depth only, no shift).
+                coverBgMotion[0] -= coverShake[0] * .35f * coverShake[9]
+                coverBgMotion[1] -= coverShake[1] * .35f * coverShake[9]
             }
             CoverShakeTarget.BACKGROUND -> {
                 coverBgMotion[0] += coverShake[0]; coverBgMotion[1] += coverShake[1]
                 coverBgMotion[2] += coverShake[2]; bgScale *= 1f + coverShake[3]
             }
+        }
+        if (c.shakeTarget != CoverShakeTarget.BACKGROUND) {
+            // 3D lean of the square (yaw, pitch), added to its own tilt.
+            coverMotion[3] += coverShake[7]; coverMotion[4] += coverShake[8]
         }
         CoverArtSource.crop(coverArt.width, coverArt.height, coverCrop)
         val bgFx = c.bgBeatFx && c.beatTarget.background

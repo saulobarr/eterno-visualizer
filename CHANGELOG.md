@@ -2,6 +2,30 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.22.0-depth-shakes · Shakes com profundidade 3D] — 2026-12-11
+
+- **Shakes novos** (aba Capa → Tremida no beat):
+  - **Pancada 3D:** a capa vem para cima da câmera, inclina para frente e volta com mola.
+  - **Porta 3D:** a capa gira no eixo como uma porta batendo, alternando os lados.
+  - **Paralaxe:** fundo e capa se movem em profundidades diferentes, como uma câmera real.
+  - **Terremoto:** tremor pesado e lento, com a capa balançando em 3D.
+  - **Dolly zoom:** um empurrão de câmera em que a capa cresce e o fundo recua, sem tremer.
+  - **Espiral:** um pequeno giro em espiral que se fecha.
+- **Profundidade 3D (controle novo):**
+  - Inclina a capa em 3D e separa o fundo e a capa em camadas.
+  - Vale também nos shakes antigos: a capa se inclina para o lado do tranco.
+  - Em 0% tudo fica plano, como antes.
+  - Ao escolher um estilo 3D, a profundidade começa em 60%.
+- **Tempo:** tudo é calculado a partir dos golpes analisados e do tempo da música, então a prévia e o MP4 ficam iguais.
+- **Visualizadores do 1.21.0** (correção feita depois da revisão):
+  - Espinhos e LED não são mais cortados no kick forte.
+  - A frente das Ondas sonoras não some mais no meio do caminho.
+  - As linhas finas não ficam mais finas que um pixel na prévia.
+  - Os visualizadores em círculo acompanham a inclinação 3D da capa.
+- **Projetos antigos:** abrem iguais, com a profundidade em 0%.
+- **Testes:** novo `CoverDepthShakeTest` (5 casos).
+- **Redmi:** ainda não testado no aparelho.
+
 ## [1.21.0-cover-rings · 6 visualizadores novos em volta da capa] — 2026-12-11
 
 - **Visualizadores novos que seguem a borda da capa** (aba Capa → Partículas e anel):

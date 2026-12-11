@@ -149,6 +149,8 @@ data class CoverStageControls(
     /** How long a hit rings: 60..600 ms. */
     val shakeDecay: Float = .35f,
     val shakeRotation: Float = .40f,
+    // 1.22.0: how much the shake tilts the cover in 3D and splits the layers (0 = flat).
+    val shakeDepth: Float = 0f,
     /** Shake on one hit out of [shakeEvery] (1, 2, 4 or 8). */
     val shakeEvery: Int = 1,
     /** STRONG_KICK: how strong a kick must be. */
@@ -371,6 +373,7 @@ data class CoverStageControls(
         shakeFrequency = shakeFrequency.unit(.45f),
         shakeDecay = shakeDecay.unit(.35f),
         shakeRotation = shakeRotation.unit(.40f),
+        shakeDepth = shakeDepth.unit(0f),
         shakeEvery = if (shakeEvery in SHAKE_EVERY) shakeEvery else 1,
         shakeThreshold = shakeThreshold.unit(.50f),
         distortWave = distortWave.unit(0f),
@@ -1008,6 +1011,7 @@ internal object CoverStageJson {
         put("shakeFrequency", c.shakeFrequency.toDouble())
         put("shakeDecay", c.shakeDecay.toDouble())
         put("shakeRotation", c.shakeRotation.toDouble())
+        put("shakeDepth", c.shakeDepth.toDouble())
         put("shakeEvery", c.shakeEvery)
         put("shakeThreshold", c.shakeThreshold.toDouble())
         put("distortWave", c.distortWave.toDouble())
@@ -1184,6 +1188,7 @@ internal object CoverStageJson {
             shakeFrequency = f("shakeFrequency", d.shakeFrequency),
             shakeDecay = f("shakeDecay", d.shakeDecay),
             shakeRotation = f("shakeRotation", d.shakeRotation),
+            shakeDepth = f("shakeDepth", d.shakeDepth),
             shakeEvery = o.optInt("shakeEvery", d.shakeEvery),
             shakeThreshold = f("shakeThreshold", d.shakeThreshold),
             distortWave = f("distortWave", d.distortWave),

@@ -230,6 +230,9 @@ data class CoverStageControls(
     val ringGap: Float = .30f,
     val ringColor: CoverFxColor = CoverFxColor.COVER,
     val ringColorHex: String = "#7FE8FF",
+    // 1.21.0: line or bar thickness, and the spin of the circular visualizers.
+    val ringThickness: Float = .50f,
+    val ringSpin: Float = .30f,
     // Channel logo (1.8.0): the image is VisualizerSettings.centerLogoUri.
     val logoEnabled: Boolean = false,
     val logoCorner: CoverCorner = CoverCorner.TOP_LEFT,
@@ -427,6 +430,8 @@ data class CoverStageControls(
         ringAmount = ringAmount.unit(.60f),
         ringGap = ringGap.unit(.30f),
         ringColorHex = StudioHex.safe(ringColorHex, "#7FE8FF"),
+        ringThickness = ringThickness.unit(.50f),
+        ringSpin = ringSpin.valid(-1f, 1f, .30f),
         logoSize = logoSize.unit(.35f),
         logoMargin = logoMargin.unit(.45f),
         logoOffsetX = logoOffsetX.valid(-1f, 1f, 0f),
@@ -944,6 +949,16 @@ internal object CoverStageMath {
         }
     }
 
+    /**
+     * Spin of the circular visualizers in turns (0..1), from media time only:
+     * "Giro" -1..1 is up to 0.12 turn per second either way. Computed in double so
+     * a long song keeps its precision.
+     */
+    fun ringSpinTurns(c: CoverStageControls, mediaSec: Float): Float {
+        val turns = mediaSec.toDouble().coerceAtLeast(0.0) * c.ringSpin.coerceIn(-1f, 1f) * .12
+        return (turns - kotlin.math.floor(turns)).toFloat()
+    }
+
     /** Wave line centre height (frame-height units) and half width, from the sliders. */
     fun waveLineY(c: CoverStageControls): Float = c.waveLineY.coerceIn(-1f, 1f) * .42f
     fun waveLineHalfWidth(c: CoverStageControls, aspect: Float): Float =
@@ -1046,6 +1061,8 @@ internal object CoverStageJson {
         put("ringGap", c.ringGap.toDouble())
         put("ringColor", c.ringColor.name)
         put("ringColorHex", c.ringColorHex)
+        put("ringThickness", c.ringThickness.toDouble())
+        put("ringSpin", c.ringSpin.toDouble())
         put("logoEnabled", c.logoEnabled)
         put("logoCorner", c.logoCorner.name)
         put("logoSize", c.logoSize.toDouble())
@@ -1227,6 +1244,8 @@ internal object CoverStageJson {
             ringGap = f("ringGap", d.ringGap),
             ringColor = CoverFxColor.values().firstOrNull { it.name == o.optString("ringColor") } ?: d.ringColor,
             ringColorHex = o.optString("ringColorHex", d.ringColorHex),
+            ringThickness = f("ringThickness", d.ringThickness),
+            ringSpin = f("ringSpin", d.ringSpin),
             logoEnabled = o.optBoolean("logoEnabled", d.logoEnabled),
             logoCorner = CoverCorner.values().firstOrNull { it.name == o.optString("logoCorner") } ?: d.logoCorner,
             logoSize = f("logoSize", d.logoSize),

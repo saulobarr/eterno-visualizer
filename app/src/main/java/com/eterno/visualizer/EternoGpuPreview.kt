@@ -1966,6 +1966,7 @@ internal class EternoGpuRenderer(
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRing"), if (noSquare) 0f else c.ringStyle.shaderValue,
             c.ringAmount * (.4f + .6f * level), c.ringGap,
             (if (directOn) react else engine.bass).coerceIn(0f, 1f))
+        uniform2f(p, "uRing2", c.ringThickness, CoverStageMath.ringSpinTurns(c, mediaSec))
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRingColor"),
             coverRingRgb[0], coverRingRgb[1], coverRingRgb[2], coverRingRgb[3])
         uniform1f(p, "uBeatColorMode", coverBeatRgb[3])

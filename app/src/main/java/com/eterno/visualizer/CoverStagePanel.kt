@@ -451,6 +451,15 @@ internal fun CoverStagePanel(
                 CompactLevel("Distância da capa", c.ringGap, 0f..1f, default = d.ringGap) {
                     set(c.copy(ringGap = it))
                 }
+                CompactLevel("Espessura", c.ringThickness, 0f..1f, default = d.ringThickness) {
+                    set(c.copy(ringThickness = it))
+                }
+                if (c.ringStyle.circular) {
+                    CompactLevel(if (c.ringStyle == CoverRingStyle.SOUND_WAVES) "Velocidade das ondas" else "Giro",
+                        c.ringSpin, -1f..1f, display = CoverStageMath.offsetLabel(c.ringSpin), default = d.ringSpin) {
+                        set(c.copy(ringSpin = it))
+                    }
+                }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     CoverFxColor.values().forEach { mode ->

@@ -2,6 +2,10 @@
 
 **Atualizado:** 2026-11-19. **Fase ativa:** Fase 0 do documento-mestre v2.0 (baseline e diagnóstico), com a Fase 1 começando pelos blocos que não mudam o visual.
 
+## Visualizadores em volta da capa, 1.21.0-cover-rings (11/12)
+- [x] Espinhos, LED, Onda dupla, Círculo de barras, Órbita e Ondas sonoras. Espessura e giro ajustáveis.
+- [ ] Teste no Redmi.
+
 ## Tamanho da capa, 1.20.0-cover-size (11/12)
 - [x] Tamanho de 12% a 125%, largura máxima de 40% a 100%, atalhos e cartão dos Shorts até 40%.
 - [ ] Teste no Redmi.

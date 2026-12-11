@@ -6,19 +6,19 @@
 - [x] Transições: Chicote, Rodopio, Virada 3D, Rebobinar VHS, Choque RGB e Estrobo.
 - [x] Efeitos: Fita ondulando, Barra de interferência, Profundidade de campo, Brilho estourado, Duotone e Retícula.
 - [x] Looks: Sonho 3D e Fita gasta.
-- [ ] Teste no Redmi (lote dos blocos 20–23).
+- [x] Teste no Redmi: aprovado pelo fundador (blocos 20–23, APK 1.23.0).
 
 ## Shakes com profundidade, 1.22.0-depth-shakes (11/12)
 - [x] Pancada 3D, Porta 3D, Paralaxe, Terremoto, Dolly zoom e Espiral, com o controle "Profundidade 3D".
-- [ ] Teste no Redmi.
+- [x] Teste no Redmi: aprovado no lote dos blocos 20–23.
 
 ## Visualizadores em volta da capa, 1.21.0-cover-rings (11/12)
 - [x] Espinhos, LED, Onda dupla, Círculo de barras, Órbita e Ondas sonoras. Espessura e giro ajustáveis.
-- [ ] Teste no Redmi.
+- [x] Teste no Redmi: aprovado no lote dos blocos 20–23.
 
 ## Tamanho da capa, 1.20.0-cover-size (11/12)
 - [x] Tamanho de 12% a 125%, largura máxima de 40% a 100%, atalhos e cartão dos Shorts até 40%.
-- [ ] Teste no Redmi.
+- [x] Teste no Redmi: aprovado no lote dos blocos 20–23.
 
 ## Templates 2.0 — 6 templates novos, 1.19.0-templates-2 (11/12)
 - [x] Longos: Neon Lateral, Horizonte (sem capa) e Contorno Líquido. Shorts: Pôster neon, Aurora de vidro e Horizonte (sem capa).

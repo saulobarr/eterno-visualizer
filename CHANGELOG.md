@@ -30,7 +30,7 @@ Mudanças técnicas registradas em ordem cronológica, separando código, CI e t
   - A Retícula fica mais suave numa prévia pequena (menos de ~500 px de altura) do que no MP4, para não criar moiré. É o mesmo compromisso das linhas de varredura.
   - Com Profundidade de campo ligada, a separação de cores do fundo também fica desfocada longe da capa.
 - **Testes:** novo `CoverScreenFx2Test` (8 casos). O teste de saltos das transições não vale para o Estrobo, que é feito de pulsos secos de propósito.
-- **Redmi:** ainda não testado no aparelho.
+- **Redmi:** aprovado pelo fundador no APK 1.23.0 (lote dos blocos 20–23).
 
 ## [1.22.0-depth-shakes · Shakes com profundidade 3D] — 2026-12-11
 
@@ -54,7 +54,7 @@ Mudanças técnicas registradas em ordem cronológica, separando código, CI e t
   - Os visualizadores em círculo acompanham a inclinação 3D da capa.
 - **Projetos antigos:** abrem iguais, com a profundidade em 0%.
 - **Testes:** novo `CoverDepthShakeTest` (5 casos).
-- **Redmi:** ainda não testado no aparelho.
+- **Redmi:** aprovado pelo fundador no APK 1.23.0 (lote dos blocos 20–23).
 
 ## [1.21.0-cover-rings · 6 visualizadores novos em volta da capa] — 2026-12-11
 
@@ -72,7 +72,7 @@ Mudanças técnicas registradas em ordem cronológica, separando código, CI e t
 - **Tempo:** o giro segue só o tempo da música, então a prévia e o MP4 ficam iguais.
 - **Projetos antigos:** os estilos antigos ficam iguais, porque a espessura padrão é 50%.
 - **Testes:** novo `CoverRingsTest` (4 casos). Render no PC dos 6 estilos, sem erros de GL.
-- **Redmi:** ainda não testado no aparelho.
+- **Redmi:** aprovado pelo fundador no APK 1.23.0 (lote dos blocos 20–23).
 
 ## [1.20.0-cover-size · Mais liberdade no tamanho da capa] — 2026-12-11
 
@@ -87,7 +87,7 @@ Mudanças técnicas registradas em ordem cronológica, separando código, CI e t
 - **Looks:** aplicar um look não mexe mais no tamanho, na posição, na visibilidade da capa nem no tipo de fundo.
 - **Projetos antigos:** abrem iguais, com a largura máxima em 80%.
 - **Testes:** novo `CoverSizeTest` (5 casos).
-- **Redmi:** ainda não testado no aparelho.
+- **Redmi:** aprovado pelo fundador no APK 1.23.0 (lote dos blocos 20–23).
 
 ## [1.19.0-templates-2 · Templates 2.0 — 6 templates novos, longos e Shorts] — 2026-12-11
 

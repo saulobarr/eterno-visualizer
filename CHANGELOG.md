@@ -2,6 +2,24 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.21.0-cover-rings · 6 visualizadores novos em volta da capa] — 2026-12-11
+
+- **Visualizadores novos que seguem a borda da capa** (aba Capa → Partículas e anel):
+  - **Espinhos:** agulhas finas com a ponta acesa.
+  - **LED:** um medidor de blocos acesos, mais quente no topo.
+  - **Onda dupla:** duas linhas em contrafase, com uma fita de luz entre elas.
+- **Visualizadores novos em círculo**, em volta de um círculo que envolve a capa:
+  - **Círculo de barras:** espectro em círculo, espelhado dos dois lados.
+  - **Órbita:** dois anéis de pontos girando em sentidos opostos. Cada ponto tem o tamanho da sua faixa.
+  - **Ondas sonoras:** círculos saindo da capa, dobrados pelo espectro, com uma frente acesa em cada kick.
+- **Ajustes novos:**
+  - **Espessura:** vale para todos os estilos, inclusive os antigos.
+  - **Giro:** só nos estilos em círculo, nos dois sentidos. Nas Ondas sonoras ele vira "Velocidade das ondas".
+- **Tempo:** o giro segue só o tempo da música, então a prévia e o MP4 ficam iguais.
+- **Projetos antigos:** os estilos antigos ficam iguais, porque a espessura padrão é 50%.
+- **Testes:** novo `CoverRingsTest` (4 casos). Render no PC dos 6 estilos, sem erros de GL.
+- **Redmi:** ainda não testado no aparelho.
+
 ## [1.20.0-cover-size · Mais liberdade no tamanho da capa] — 2026-12-11
 
 - **Tamanho da capa:**

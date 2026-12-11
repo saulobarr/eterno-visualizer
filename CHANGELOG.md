@@ -2,6 +2,30 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.18.0-effects-2 · Efeitos 2.0 — fundo, capa e frente, também nos Shorts] — 2026-12-11
+
+- Novo grupo **"✦ Efeitos 2.0 · fundo, capa e frente"** na aba Capa. Cada efeito tem um controle próprio e em 0% fica desligado.
+  - **Fundo:**
+    - **Grade neon:** piso e teto em perspectiva, correndo para a câmera, com brilho no horizonte. Pulsa no kick.
+    - **Poeira flutuante:** pontos de luz subindo devagar, em três profundidades. O tamanho é ajustável.
+    - **Aurora:** duas faixas de luz suaves fluindo no alto da tela.
+  - **Capa:**
+    - **Contorno líquido:** uma linha fina em volta da capa, com ondas suaves que crescem com o grave e o kick. O tamanho das ondas é ajustável.
+    - Nos Shorts, o contorno fica em volta da capa do player, nos 3 estilos.
+  - **Frente:**
+    - **Raios de luz:** feixes vindos do alto, por cima de tudo.
+    - **Bokeh:** luzes grandes desfocadas passando na frente da câmera.
+  - **Ajustes em comum:** cor (cor da capa, branco ou cor escolhida), velocidade e reação ao som.
+- **Efeitos nos Shorts com fundo preto:**
+  - Os efeitos de fundo agora aparecem sobre o preto, e a capa desfocada continua escondida.
+  - A poeira antiga, a luz vazada, o grão, o logo do canal e o VHS também passam a aparecer.
+  - As partículas do kick também aparecem, atrás do cartão.
+  - Se nada disso estiver ligado, o fundo continua só preto, sem custo a mais. É o caso dos 3 templates Shorts como vêm.
+- **Tempo e reação:** tudo segue o tempo da música e a análise do áudio, então a prévia e o MP4 ficam iguais.
+- **Projetos e looks:** projetos antigos abrem com os efeitos novos desligados. Um look troca esses efeitos como troca os antigos.
+- **Testes:** novo `CoverExtrasTest` (6 casos). Render no PC em 16:9 e 9:16, com o cartão de vidro, sem erros de GL.
+- **Redmi:** ainda não testado no aparelho.
+
 ## [1.17.0-create-categories · Criar por categoria] — 2026-12-11
 
 - A aba **Criar** agora separa os templates em três categorias, escolhidas por botões no topo:

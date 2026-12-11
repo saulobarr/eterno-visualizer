@@ -325,8 +325,14 @@ internal class EternoGpuRenderer(
     private var felineLite = false
     /** Cover Stage with a Shorts player: stage size / frame size in the preview (1.17.0). */
     private var coverStageRatio = 1f
+    /** Stage target height / 1080: keeps the neon grid look in frame units (preview = MP4). */
+    private var coverStageGridPx = 1f
     /** ECO in effect for this frame (the auto-lite quality in the preview, the project's in an export). */
     private var coverStageEco = false
+    // Efeitos 2.0 (1.18.0): colour (rgb + cover flag) and drive (time, kick, bass) of the frame.
+    private val coverExtraRgb = FloatArray(4)
+    private val coverExtraDrive = FloatArray(3)
+    private var coverFrontProgram = 0
     /** Rain is integrated (never t * speed): changing speed can't run it backwards. */
     private val rain = RainMotion()
 
@@ -397,6 +403,7 @@ internal class EternoGpuRenderer(
         coverBlurProgram = 0
         coverParticleProgram = 0
         coverPlayerProgram = 0
+        coverFrontProgram = 0
         coverPlayerText.resetContext()
         coverEndProgram = 0
         coverEndText.resetContext()
@@ -1649,6 +1656,10 @@ internal class EternoGpuRenderer(
         GLES30.glUniform1fv(GLES30.glGetUniformLocation(p, "uTape"), coverPlayerTape.size, coverPlayerTape, 0)
         uniform1f(p, "uTapeShift", shift)
         uniform1f(p, "uBars", if (c.playerBars) 1f else 0f)
+        uniform2f(p, "uOutline", c.fxOutline, c.fxOutlineWave)
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uExtra"),
+            coverExtraRgb[0], coverExtraRgb[1], coverExtraRgb[2], coverExtraRgb[3])
+        uniform3f(p, "uExtraDrive", coverExtraDrive[0], coverExtraDrive[1], coverExtraDrive[2])
         val t = coverPlayerText
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRowA"), t.rowAspect[0], t.rowAspect[1], t.rowAspect[2], t.rowAspect[3])
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRowW"), t.rowWidth[0], t.rowWidth[1], t.rowWidth[2], t.rowWidth[3])
@@ -1656,6 +1667,34 @@ internal class EternoGpuRenderer(
         // the POST graded it), so flashes and the letterbox still reach the black around.
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        GLES30.glDisable(GLES30.GL_BLEND)
+    }
+
+    /** Efeitos 2.0 (1.18.0): additive light (rays, bokeh) over the whole frame. */
+    private fun drawCoverFront(c: CoverStageControls, fbo: Int, viewport: IntArray, show: Float) {
+        if (coverFrontProgram == 0) {
+            coverFrontProgram = runCatching { link(FULLSCREEN_VS, CoverFrontShader.FRAGMENT) }
+                .onFailure { Log.e("EternoCover", "Cover front shader unavailable", it) }
+                .getOrDefault(-1)
+        }
+        val p = coverFrontProgram
+        if (p <= 0) return
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo)
+        GLES30.glViewport(viewport[0], viewport[1], viewport[2], viewport[3])
+        texture(4, coverArt.id)
+        GLES30.glUseProgram(p)
+        uniform1i(p, "uCover", 4)
+        uniform1f(p, "uCoverLods", coverArt.lods)
+        uniform2f(p, "uAspect", viewport[2].toFloat(), viewport[3].toFloat())
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uExtra"),
+            coverExtraRgb[0], coverExtraRgb[1], coverExtraRgb[2], coverExtraRgb[3])
+        uniform3f(p, "uExtraDrive", coverExtraDrive[0], coverExtraDrive[1], coverExtraDrive[2])
+        uniform2f(p, "uFront", c.fxRays, c.fxBokeh)
+        uniform1f(p, "uShow", show)
+        uniform1f(p, "uLetterbox", cinemaParams[9])
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         GLES30.glDisable(GLES30.GL_BLEND)
     }
@@ -1700,6 +1739,7 @@ internal class EternoGpuRenderer(
         val scaleDiv = if (coverStageEco) 2 else 1
         val targetW = max(16, (fullW * coverStageRatio).toInt() / scaleDiv)
         val targetH = max(16, (fullH * coverStageRatio).toInt() / scaleDiv)
+        coverStageGridPx = targetH / 1080f
         if (felineCompose == null || felineCompose?.w != targetW || felineCompose?.h != targetH) {
             felineCompose?.destroy()
             felineCompose = GpuTarget.create(targetW, targetH)
@@ -1733,6 +1773,7 @@ internal class EternoGpuRenderer(
             coverRingCustom[0] = ringRgb.red; coverRingCustom[1] = ringRgb.green; coverRingCustom[2] = ringRgb.blue
             CoverParticles.color(coverClean.particleColor, coverPartCustom, coverPartRgb)
             CoverParticles.color(coverClean.ringColor, coverRingCustom, coverRingRgb)
+            CoverExtras.color(coverClean, coverExtraRgb)
         }
         val c = coverClean
         val now = beatFrame.mediaTimeUs
@@ -1753,6 +1794,9 @@ internal class EternoGpuRenderer(
         val directOn = punchSignal?.available == true && c.reactMode != CoverReactMode.EVENTS
         // The direct signal already carries the bass; the old bass share stays for kicks only.
         CoverStageMath.beatResponse(c, react, if (directOn) 0f else engine.bass, coverBeat)
+        coverExtraDrive[0] = CoverExtras.time(c, mediaSec)
+        coverExtraDrive[1] = CoverExtras.kick(c, react)
+        coverExtraDrive[2] = CoverExtras.bass(c, if (directOn) react else engine.bass)
         coverBeat[0] *= level; coverBeat[1] *= level
         CoverStageMath.backgroundMotion(c, mediaSec, coverBgMotion)
         CoverStageMath.coverMotion(c, mediaSec, coverMotion)
@@ -1950,8 +1994,16 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uEcho", if (player) 0f else c.fxEcho)
         uniform1f(p, "uReflect", if (player) 0f else c.fxReflection)
         uniform1f(p, "uSpectrum", if (player) 0f else c.fxSpectrum)
-        if (player && c.playerBackdrop) {
-            // The player paints the whole frame black: skip the stage pass entirely.
+        val onBlack = player && c.playerBackdrop
+        uniform1f(p, "uBlackBg", if (onBlack) 1f else 0f)
+        uniform1f(p, "uGridPx", coverStageGridPx)
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uBgFx"), c.fxGrid, c.fxFloaters, c.fxAurora, c.fxFloaterSize)
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uExtra"),
+            coverExtraRgb[0], coverExtraRgb[1], coverExtraRgb[2], coverExtraRgb[3])
+        uniform3f(p, "uExtraDrive", coverExtraDrive[0], coverExtraDrive[1], coverExtraDrive[2])
+        uniform2f(p, "uOutline", c.fxOutline, c.fxOutlineWave)
+        if (onBlack && !CoverExtras.stageOnBlack(c)) {
+            // Black backdrop with nothing to show on it: a plain clear (as before 1.18.0).
             GLES30.glClearColor(0f, 0f, 0f, 1f)
             GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
         } else {
@@ -1959,9 +2011,8 @@ internal class EternoGpuRenderer(
         }
 
         // Pass 3: kick particles over the stage, before the POST so the camera carries them.
-        // An opaque player (black backdrop) would cover the particles: skip them.
-        if (!(player && c.playerBackdrop) &&
-            c.particleStyle != CoverParticleStyle.OFF && beatOfflineReady && c.particleAmount * level > .01f) {
+        // 1.18.0: also behind a Shorts card (the card is drawn after the POST, over them).
+        if (c.particleStyle != CoverParticleStyle.OFF && beatOfflineReady && c.particleAmount * level > .01f) {
             if (coverParticleProgram == 0) {
                 coverParticleProgram = runCatching { link(CoverParticlesShader.VS, CoverParticlesShader.FS) }
                     .onFailure { Log.e("EternoCover", "Cover particles shader unavailable", it) }
@@ -2063,6 +2114,8 @@ internal class EternoGpuRenderer(
         // Pass 4: the Shorts player card at the frame's full size (never resampled).
         if (player) drawCoverPlayer(s, c, previousFbo[0], viewport[0], viewport[1], viewport[2],
             viewport[3], aspect, mediaSec, duration, show, react, postShakeX, postShakeY, postRoll, postZoom)
+        // Efeitos 2.0 front layer: light over the stage, the card and the texts.
+        if (CoverExtras.frontOn(c)) drawCoverFront(c, previousFbo[0], viewport, show)
         GLES30.glBindVertexArray(0)
     }
 

@@ -95,6 +95,13 @@ uniform sampler2D uLogoTex;   // channel logo (premultiplied, row 0 = top), unit
 uniform vec4 uLogoRect;       // x0, y0, x1, y1 in frame-height units (scale and float applied)
 uniform vec4 uLogoFx;         // alpha, rotation (rad), glow, glitch
 uniform float uLogoHaloLod;   // mip level for the glow halo (depends on the image size)
+// Efeitos 2.0 (1.18.0). All inputs come from media time and the analysis (CPU).
+uniform float uBlackBg;       // 1 = Shorts black backdrop: no blurred cover behind
+uniform vec4 uBgFx;           // grid, floaters, aurora, floater size (0..1)
+uniform vec4 uExtra;          // colour of the new effects, w = 1: the cover tint
+uniform vec3 uExtraDrive;     // effect time (s), kick drive (0..~1.4), bass (0..1)
+uniform vec2 uOutline;        // liquid outline: amount, wave size
+uniform float uGridPx;        // stage target height / 1080: neon grid look in frame units
 
 float hash12(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -227,6 +234,82 @@ vec2 coverLocal(vec2 P, vec2 C, float S, float rz) {
     return rot(local, -rz);
 }
 
+// Neon floor (and a fainter ceiling) in perspective, lines running towards the camera.
+// Called in uniform control flow only (fwidth inside). Ps is the undistorted point (no VHS
+// jitter or mosaic) so the line width never jumps at row or block edges.
+float neonGrid(vec2 P, vec2 Ps, float T, float kick) {
+    float dy = abs(P.y);
+    float floorSide = P.y < 0.0 ? 1.0 : 0.45;
+    float z = 0.30 / max(dy, 0.004);
+    // Half a cell sideways: no line runs straight down the middle of the frame.
+    vec2 g = vec2(P.x * z * 1.7 + 0.5, z + T * 0.85);
+    float zs = 0.30 / max(abs(Ps.y), 0.004);
+    vec2 fw = fwidth(vec2(Ps.x * zs * 1.7, zs));
+    // Look in frame units (as on a 1080-line frame): same width and fade in preview and MP4;
+    // only the antialiasing edge follows the real pixels.
+    vec2 fwRef = fw * uGridPx;
+    vec2 dl = 0.5 - abs(fract(g) - 0.5);
+    vec2 ln = 1.0 - smoothstep(vec2(0.0), max(fwRef * 1.3 + 0.012, fw), dl);
+    // Where the lines get denser than the pixels they fade instead of beating into moire.
+    ln *= 1.0 - smoothstep(0.18, 0.45, fwRef);
+    float grid = max(ln.x, ln.y) * smoothstep(0.0, 0.16, dy) * floorSide;
+    float horizon = exp(-dy * dy * 700.0) * 0.55;
+    return (grid * 0.65 + horizon) * (0.65 + 0.55 * kick);
+}
+
+// Glowing dust rising through the frame; three depths, each cell owns one grain.
+float floaters(vec2 P, float T, float size) {
+    float acc = 0.0;
+    for (int l = 0; l < 3; l++) {
+        float fl = float(l);
+        float sc = (10.0 - fl * 2.8) / (0.55 + size * 0.9);
+        vec2 q = vec2(P.x * sc + sin(T * 0.11 + fl * 2.0) * 0.5 + fl * 7.3, P.y * sc - T * (0.30 + fl * 0.20));
+        vec2 id = floor(q);
+        vec2 f = fract(q) - 0.5;
+        float h = hash12(id + fl * 31.0);
+        if (h > 0.55) {
+            vec2 o = (vec2(hash12(id + 5.3), hash12(id + 9.1)) - 0.5) * 0.36;
+            o.x += sin(T * (0.5 + h) + h * 30.0) * 0.07;
+            float d = length(f - o);
+            float r = 0.05 + 0.06 * hash12(id + 2.7);
+            float core = smoothstep(r, r * 0.25, d);
+            float halo = exp(-d * d / (r * r * 2.2)) * 0.35;
+            float tw = 0.6 + 0.4 * sin(T * (1.1 + 2.0 * h) + h * 50.0);
+            acc += (core + halo) * tw * (0.35 + fl * 0.30);
+        }
+    }
+    return acc;
+}
+
+// Two soft bands of light flowing over the top, with faint curtains.
+vec3 aurora(vec2 P, float T, vec3 c1) {
+    vec3 c2 = clamp(c1.gbr * 0.85 + 0.15, 0.0, 1.5);
+    float n1 = vnoise(vec2(P.x * 1.3 + T * 0.12, T * 0.05));
+    float y1 = 0.22 + 0.20 * (n1 - 0.5) + 0.04 * sin(P.x * 2.1 + T * 0.3);
+    float e1 = (P.y - y1) / 0.09;
+    float b1 = exp(-e1 * e1) * (0.45 + 0.55 * vnoise(vec2(P.x * 3.0 - T * 0.2, 1.7)));
+    float n2 = vnoise(vec2(P.x * 0.9 - T * 0.09, 4.2));
+    float y2 = 0.34 + 0.24 * (n2 - 0.5);
+    float e2 = (P.y - y2) / 0.12;
+    float b2 = exp(-e2 * e2) * (0.40 + 0.60 * vnoise(vec2(P.x * 2.2 + T * 0.15, 8.3)));
+    float cur = 0.78 + 0.22 * sin(P.x * 38.0 + vnoise(vec2(P.x * 5.0, T * 0.3)) * 6.0);
+    return (c1 * b1 + c2 * b2 * 0.8) * cur;
+}
+
+// Liquid outline around the square: smooth lobes that swell with the bass.
+float liquidOutline(vec2 local, float dScreen, float S) {
+    if (dot(local, local) < 1e-8) return 0.0;
+    float ang = atan(local.y, local.x);
+    float T = uExtraDrive.x;
+    float w = 0.55 * sin(2.0 * ang + T * 0.9) + 0.30 * sin(3.0 * ang - T * 1.3 + 1.7)
+            + 0.15 * sin(5.0 * ang + T * 2.1);
+    float amp = S * (0.04 + 0.30 * uOutline.y) * (0.35 + 0.65 * uExtraDrive.z + 0.40 * min(uExtraDrive.y, 1.0));
+    float off = S * 0.035 + amp * (0.5 + 0.5 * w);
+    float lw = 0.0018;            // frame units: the same line in preview and MP4
+    float x = (dScreen - off) / lw;
+    return exp(-x * x) * min(uOutline.x * 1.4, 1.0);
+}
+
 float dust(vec2 p, float t) {
     float acc = 0.0;
     for (int l = 0; l < 3; l++) {
@@ -333,7 +416,16 @@ void main() {
     vec3 tint = mean / max(max(mean.r, max(mean.g, mean.b)), 0.06);
     tint = mix(vec3(1.0), tint, 0.85);
 
+    // Colour and drive of the new effects (Efeitos 2.0).
+    vec3 xc = uExtra.w > 0.5 ? tint * 1.1 : uExtra.rgb;
+    float xT = uExtraDrive.x;
+    float xk = min(uExtraDrive.y, 1.4);
+
     // ---------- 1. background ----------
+    // Shorts black backdrop: nothing of the blurred cover, only the effects over black.
+    vec3 bg = vec3(0.0);
+    float shock = 0.0;
+    if (uBlackBg < 0.5) {
     vec2 bp = rot(G - uBgMotion.xy, uBgMotion.z);
     if (uDSwirl > 0.001) {
         float r = length(bp);
@@ -353,7 +445,6 @@ void main() {
         float n2 = vnoise(vec2(bp.y * 13.0 + 5.0, ds * 2.3)) - 0.5;
         bp.x += (n1 * 0.7 + n2 * 0.3) * 0.022 * uDHeat;
     }
-    float shock = 0.0;
     if (uFxShock > 0.001 && uKickAge >= 0.0 && uKickAge < 1.2) {
         float R = uKickAge * 1.25;
         float r = length(P);
@@ -366,7 +457,7 @@ void main() {
     float zoom = uBgZoom * uStageZoom.x * (1.0 + uKickBg * uFxZoom * 0.085) * (1.0 + 0.08 * (1.0 - uShow));
     vec2 buv = bp / (zoom * max(aspect, 1.0)) + 0.5;
     // The blur (and its kick focus) is done once per frame by BLUR into a small target.
-    vec3 bg = background(buv);
+    bg = background(buv);
     // RGB split only right after a kick (never from the bass breath), with the
     // same blurred source, so a grey cover stays grey.
     vec2 so = chroma / (zoom * max(aspect, 1.0));
@@ -382,6 +473,7 @@ void main() {
     bg = mix(vec3(luma), bg, uBgSat);
     bg *= uBgBright * (1.0 + uKickBg * uFxFlash * 0.55);
     bg += tint * shock * 0.12;
+    }
     if (uLeak > 0.001) {
         vec2 c1 = vec2(-aspect * 0.42 + 0.18 * sin(t * 0.13), 0.32 * cos(t * 0.11));
         vec2 c2 = vec2(aspect * 0.45 + 0.15 * cos(t * 0.09 + 1.0), -0.28 + 0.2 * sin(t * 0.12));
@@ -392,6 +484,9 @@ void main() {
     if (uDust > 0.001) {
         bg += tint * dust(G, t) * uDust * 0.75 * (1.0 + 0.6 * min(uKickBg, 1.0));
     }
+    if (uBgFx.z > 0.001) bg += aurora(G, xT, xc) * uBgFx.z * (0.55 + 0.35 * uExtraDrive.z);
+    if (uBgFx.x > 0.001) bg += xc * neonGrid(G, Gs, xT, xk) * uBgFx.x;
+    if (uBgFx.y > 0.001) bg += xc * floaters(G, xT, uBgFx.w) * uBgFx.y * (0.8 + 0.5 * xk);
     if (uFxLayer < 0.5) {
         bg = screenColor(bg, tint, vUv, aspect, lineId, frameStep);
         if (uFxB.w > 0.001) {
@@ -491,6 +586,9 @@ void main() {
             ring *= min(uRing.y * 1.6, 1.0);
         }
         col += rc * ring;
+    }
+    if (uOutline.x > 0.001 && uHideCover < 0.5 && dScreen > -0.01) {
+        col += xc * liquidOutline(local, dScreen, S);
     }
     if (uSpectrum > 0.001) {
         float ax = abs(Pc.x - C.x);

@@ -273,6 +273,9 @@ vec3 deepBg(vec2 P, vec3 c) {
 vec3 waveLine(vec2 P, vec3 c, float T, float kick) {
     float ax = abs(P.x) / max(uWave.z, 1e-3);
     if (ax >= 1.0) return vec3(0.0);
+    // Far from the line (beyond the largest swing plus the glow) nothing shows: skip.
+    float y = P.y - uWave.y;
+    if (abs(y) > 0.21 * (0.35 + 0.65 * uWave.w) + 0.12) return vec3(0.0);
     float nb = 48.0;
     float fx = ax * (nb - 1.0);
     float b0 = floor(fx);
@@ -283,7 +286,6 @@ vec3 waveLine(vec2 P, vec3 c, float T, float kick) {
     float amp = (0.010 + lv * 0.15 * (0.75 + 0.35 * kick)) * (0.35 + 0.65 * uWave.w) * taper;
     float k = 22.0;
     float ph = P.x * k - T * 2.4;
-    float y = P.y - uWave.y;
     float w = 0.0024 + 0.0016 * kick;
     vec3 acc = vec3(0.0);
     for (int i = 0; i < 2; i++) {
@@ -298,7 +300,7 @@ vec3 waveLine(vec2 P, vec3 c, float T, float kick) {
     float off3 = amp * 0.55 * sin(P.x * k * 1.7 + T * 1.3);
     float d3 = (y - off3) / 0.0016;
     acc += c * exp(-d3 * d3) * 0.45;
-    acc += c * step(abs(y), abs(amp * sin(ph))) * 0.07;
+    acc += c * smoothstep(0.0015, -0.0015, abs(y) - abs(amp * sin(ph))) * 0.07;
     // The quiet base line keeps the shape readable in silence.
     float xb = y / 0.0015;
     acc += c * exp(-xb * xb) * 0.25 * (1.0 - ax);

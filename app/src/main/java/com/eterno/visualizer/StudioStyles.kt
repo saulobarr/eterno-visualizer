@@ -19,12 +19,13 @@ internal object StudioStyles {
     /** The look only: strips what belongs to one song. */
     fun capture(settings: VisualizerSettings): VisualizerSettings =
         settings.copy(songTitle = "", songArtist = "",
-            cover = settings.cover.copy(openTitle = "", openSubtitle = ""))
+            cover = settings.cover.copy(openTitle = "", openSubtitle = "", trackList = ""))
 
     /** Applies a style but keeps the current song's texts. */
     fun apply(current: VisualizerSettings, style: StudioStyle): VisualizerSettings =
         style.settings.copy(songTitle = current.songTitle, songArtist = current.songArtist,
-            cover = style.settings.cover.copy(openTitle = current.cover.openTitle, openSubtitle = current.cover.openSubtitle))
+            cover = style.settings.cover.copy(openTitle = current.cover.openTitle, openSubtitle = current.cover.openSubtitle,
+                trackList = current.cover.trackList))
 
     fun encode(styles: List<StudioStyle>): String = JSONArray().apply {
         styles.forEach {

@@ -72,6 +72,18 @@ class CoverTrackListTest {
     }
 
     @Test
+    fun theListBelongsToTheMix() {
+        val c = CoverStageControls(trackEnabled = true, trackList = text)
+        val style = StudioStyles.capture(VisualizerSettings(cover = c))
+        assertEquals("", style.cover.trackList)
+        val single = EternoBatchExport.settingsFor(VisualizerSettings(cover = c), "song.mp3")
+        assertTrue(!single.cover.trackEnabled)
+        // The safe-zone guide sees the panel and can push it out of a band.
+        val box = CoverSafeZones.boxes(c, 9f / 16f)[CoverSafeZones.Item.TRACKS]!!
+        assertTrue(box[3] <= .5f && box[1] < box[3])
+    }
+
+    @Test
     fun panelStaysInTheFrame() {
         val box = FloatArray(4)
         for (corner in CoverCorner.values()) for (a in floatArrayOf(9f / 16f, 16f / 9f)) {

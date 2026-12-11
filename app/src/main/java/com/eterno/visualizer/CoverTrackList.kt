@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.text.TextPaint
+import android.text.TextUtils
 import android.opengl.GLES30
 import android.opengl.GLUtils
 import kotlin.math.abs
@@ -130,6 +132,26 @@ internal object CoverTrackList {
     /** Row text in the atlas: number and title. */
     fun label(tracks: List<Track>, i: Int): String = "%02d   %s".format(i + 1, tracks[i].title)
 
+    /** Width / height of the widest label, estimated without the atlas (safe-zone guide). */
+    fun estimateAspect(tracks: List<Track>): Float {
+        var n = 0
+        for (i in tracks.indices) n = max(n, label(tracks, i).length)
+        return n * .55f
+    }
+
+    /** Panel box in frame units (centre origin, y up) for the safe-zone guide; null when empty. */
+    fun frameBox(c: CoverStageControls, aspect: Float): FloatArray? {
+        val tracks = parse(c.trackList)
+        if (tracks.isEmpty()) return null
+        val b = FloatArray(4)
+        box(c, aspect, estimateAspect(tracks), b)
+        val x0 = (b[0] - .5f) * aspect
+        return floatArrayOf(x0, .5f - b[1] - b[3], x0 + b[2] * aspect, .5f - b[1])
+    }
+
+    /** Push (0..1) that puts the panel's outer side [distance] frame units from its frame edge. */
+    fun pushFor(distance: Float): Float = ((distance - MARGIN) / PUSH).coerceIn(0f, 1f)
+
     /** Row height in frame heights. */
     fun rowHeight(c: CoverStageControls): Float = .032f + .032f * c.trackSize.coerceIn(0f, 1f)
 
@@ -175,44 +197,57 @@ internal class CoverTrackText(private val context: Context?, private val unit: I
     private var lastTracks: List<CoverTrackList.Track>? = null
     private var lastStart = -1
     private var lastRows = -1
+    // Kept between rebuilds so a track change only redraws and re-uploads (no new 7 MB bitmap).
+    private var paint: TextPaint? = null
+    private var bitmap: Bitmap? = null
+    private var allocated = false
 
-    fun resetContext() { id = 0; lastTracks = null; lastStart = -1; lastRows = -1 }
+    fun resetContext() { id = 0; allocated = false; lastTracks = null; lastStart = -1; lastRows = -1 }
 
     fun release() {
         if (id != 0) GLES30.glDeleteTextures(1, intArrayOf(id), 0)
+        bitmap?.recycle()
+        bitmap = null
         resetContext()
     }
 
+    private fun paint(): TextPaint = paint ?: TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = context?.let { runCatching { it.resources.getFont(R.font.inter_semibold) }.getOrNull() }
+            ?: Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        textSize = TEXT; color = 0xFFFFFFFF.toInt(); fontFeatureSettings = "tnum"
+    }.also { paint = it }
+
+    /** The row's label, cut with "…" to the atlas width. */
+    private fun fitted(p: TextPaint, text: String): String =
+        TextUtils.ellipsize(text, p, W - 2 * PAD, TextUtils.TruncateAt.END).toString()
+
     fun ensure(tracks: List<CoverTrackList.Track>, start: Int, rows: Int) {
         if (id != 0 && tracks === lastTracks && start == lastStart && rows == lastRows) return
-        val typeface = context?.let { runCatching { it.resources.getFont(R.font.inter_semibold) }.getOrNull() }
-            ?: Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            this.typeface = typeface; textSize = TEXT; color = 0xFFFFFFFF.toInt(); fontFeatureSettings = "tnum"
-        }
+        val p = paint()
         if (tracks !== lastTracks) {
             var widest = 0f
             for (i in tracks.indices) widest = max(widest, min(p.measureText(CoverTrackList.label(tracks, i)), W - 2 * PAD))
             maxAspect = widest / (TEXT * 1.0f)
         }
-        val bitmap = Bitmap.createBitmap(W, ROW * CoverTrackList.SLOTS, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
+        val bmp = bitmap ?: Bitmap.createBitmap(W, ROW * CoverTrackList.SLOTS, Bitmap.Config.ARGB_8888).also { bitmap = it }
+        bmp.eraseColor(0)
+        val canvas = Canvas(bmp)
         rowAspect.fill(0f); rowWidth.fill(0f)
         for (r in 0 until rows.coerceAtMost(CoverTrackList.SLOTS)) {
             val i = start + r
             if (i !in tracks.indices) break
-            val text = CoverTrackList.label(tracks, i)
+            val text = fitted(p, CoverTrackList.label(tracks, i))
             val w = p.measureText(text).coerceAtMost(W - 2 * PAD)
             val y = r * ROW + ROW * .5f - (p.descent() + p.ascent()) * .5f
             canvas.save()
             canvas.clipRect(0f, (r * ROW).toFloat(), W.toFloat(), ((r + 1) * ROW).toFloat())
             canvas.drawText(text, PAD, y, p)
             canvas.restore()
-            // The text height the shader scales is the font size (TEXT), centred in the row.
+            // The shader reads a BOX-px band centred in the row (accents and descenders fit).
             rowWidth[r] = (w + 2 * PAD) / W
-            rowAspect[r] = (w + 2 * PAD) / TEXT
+            rowAspect[r] = (w + 2 * PAD) / BOX
         }
-        upload(bitmap)
+        upload(bmp)
         lastTracks = tracks; lastStart = start; lastRows = rows
     }
 
@@ -228,10 +263,10 @@ internal class CoverTrackText(private val context: Context?, private val unit: I
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
-        GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, bitmap, 0)
+        if (allocated) GLUtils.texSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, bitmap)
+        else { GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, bitmap, 0); allocated = true }
         GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
-        bitmap.recycle()
     }
 
     private fun min(a: Float, b: Float) = if (a < b) a else b
@@ -241,6 +276,8 @@ internal class CoverTrackText(private val context: Context?, private val unit: I
         const val ROW = 96
         const val TEXT = 62f
         const val PAD = 16f
+        /** Band of the row the shader reads: the font plus room for accents and descenders. */
+        const val BOX = 84f
     }
 }
 
@@ -262,6 +299,7 @@ uniform vec4 uState;        // scroll, current row, previous row (-1 none), high
 uniform vec2 uProg;         // progress in the current track, 1 = the first track has started
 uniform vec3 uAccent;
 uniform float uPanel;       // backdrop opacity 0..1
+uniform float uShow;        // the stage's intro/outro (and the opening card), 0..1
 uniform float uSlots;       // atlas rows
 uniform float uRowA[9];     // text width / font size per atlas row
 uniform float uRowW[9];     // share of the atlas width per row
@@ -282,24 +320,25 @@ void main() {
     vec4 o = vec4(0.0);
     vec2 hs = uBox.zw * 0.5;
     float d = sdBox(lp - hs, hs, min(uRowH * 0.35, hs.y));
-    if (d > 1.0) { frag = o; return; }
+    if (d > 1.0 || uShow <= 0.0) { frag = o; return; }
     over(o, vec3(0.02, 0.02, 0.03), clamp(0.5 - d, 0.0, 1.0) * uPanel * 0.62);
     float pad = uRowH * 0.55;
     float top = lp.y - pad;
     float bottom = uBox.w - pad - lp.y;
     // Rows that scroll past the panel's top and bottom fade out.
     float edge = smoothstep(-0.05, 0.45, top / uRowH) * smoothstep(-0.05, 0.45, bottom / uRowH);
-    if (edge <= 0.0) { frag = o; return; }
+    if (edge <= 0.0) { frag = o * uShow; return; }
     float ry = top / uRowH + uState.x;
     float rowF = floor(ry);
-    if (rowF < 0.0 || rowF >= uSlots) { frag = o; return; }
+    if (rowF < 0.0 || rowF >= uSlots) { frag = o * uShow; return; }
     int row = int(rowF);
     float fy = ry - rowF;
     float cur = uState.y;
     float hl = (rowF == cur ? uState.w : 0.0) + (rowF == uState.z ? 1.0 - uState.w : 0.0);
     hl *= uProg.y;
     // Text: bigger and white on the playing track, dimmer on the others (more on past ones).
-    float th = uRowH * mix(0.52, 0.64, hl);
+    // th is the read band (84 of the 96 px row); the font itself is 62/84 of it.
+    float th = uRowH * mix(0.70, 0.86, hl);
     float x0 = pad + uRowH * 0.35;
     float avail = uBox.z - x0 - pad;
     float a = uRowA[row];
@@ -307,9 +346,9 @@ void main() {
         float tw = th * a;
         vec2 l = vec2((lp.x - x0) / tw, (fy * uRowH - (uRowH - th) * 0.5) / th);
         if (l.x >= 0.0 && l.x <= 1.0 && l.y >= 0.0 && l.y <= 1.0) {
-            // The atlas row is 96 px with the 62 px font centred: map the font box into it.
-            float v = (rowF + 0.5 + (l.y - 0.5) * (62.0 / 96.0)) / uSlots;
-            float lod = max(log2(62.0 / th), 0.0);
+            // The atlas row is 96 px with an 84 px band (62 px font, accents, descenders) centred.
+            float v = (rowF + 0.5 + (l.y - 0.5) * (84.0 / 96.0)) / uSlots;
+            float lod = max(log2(84.0 / th), 0.0);
             float ta = textureLod(uText, vec2(l.x * uRowW[row], v), lod).a;
             float fadeR = smoothstep(avail, avail - th * 1.2, l.x * tw);
             float dim = rowF < cur ? 0.38 : 0.58;
@@ -328,7 +367,7 @@ void main() {
         float done = clamp(x0 + avail * uProg.x - lp.x + 0.5, 0.0, 1.0);
         over(o, uAccent, base * done * hl * edge);
     }
-    frag = o;
+    frag = o * uShow;
 }
 """
 }

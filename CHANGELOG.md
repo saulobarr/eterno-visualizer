@@ -14,7 +14,14 @@ Mudanças técnicas registradas em ordem cronológica, separando código, CI e t
   - começar em 0:00;
   - pelo menos 3 capítulos;
   - cada um com 10 s ou mais.
-- **Desempenho:** a lista só é lida de novo quando o texto muda; o atlas de texto só é refeito quando a janela visível muda (no máximo uma vez por faixa).
+- **Convivência:**
+  - a lista entra e sai junto com o palco (depois do cartão de abertura);
+  - a guia de área segura dos Shorts conhece a lista e pode empurrá-la para fora das faixas;
+  - o painel avisa quando a assinatura, o logo ou a etiqueta estão no mesmo canto;
+  - a exportação em lote (uma música por vídeo) desliga a lista;
+  - os estilos salvos não levam a lista do mix.
+- **Desempenho:** a lista só é lida de novo quando o texto muda. O atlas de texto só é redesenhado quando a janela visível muda (no máximo uma vez por faixa), reaproveitando a mesma imagem e a mesma textura.
+- **Texto:** acentos e pernas das letras (É, Ã, Ç, g, j) aparecem inteiros; títulos longos terminam em "…".
 - **Testes:** `CoverTrackListTest` (leitura das linhas, regras de capítulos, destaque e rolagem pelo tempo de mídia, salvar e limites, painel dentro do quadro).
 
 ## [1.30.0-opening-card · Cartão de abertura] — 2026-12-11

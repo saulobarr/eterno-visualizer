@@ -1685,9 +1685,13 @@ internal class EternoGpuRenderer(
             coverVao = ids[0]
         }
         val mediaSec = mediaTimeMs / 1000f
+        val duration = beatSync.trackDurationSeconds()
+        // Comes in and goes out with the stage (after the opening card), like the tags.
+        val show = CoverStageMath.show(c, mediaSec, duration)
+        if (show <= 0f) return
         val rows = CoverTrackList.rows(c)
         val st = coverTrackState
-        CoverTrackList.state(tracks, rows, mediaSec, beatSync.trackDurationSeconds(), st)
+        CoverTrackList.state(tracks, rows, mediaSec, duration, st)
         coverTrackText.ensure(tracks, st[5].toInt(), st[6].toInt())
         if (c.trackColorHex != coverTrackColorHex) {
             coverTrackColorHex = c.trackColorHex
@@ -1711,6 +1715,7 @@ internal class EternoGpuRenderer(
         uniform2f(p, "uProg", st[4], st[7])
         uniform3f(p, "uAccent", coverTrackAccent[0], coverTrackAccent[1], coverTrackAccent[2])
         uniform1f(p, "uPanel", c.trackPanel)
+        uniform1f(p, "uShow", show)
         uniform1f(p, "uSlots", CoverTrackList.SLOTS.toFloat())
         GLES30.glUniform1fv(GLES30.glGetUniformLocation(p, "uRowA"), CoverTrackList.SLOTS, coverTrackText.rowAspect, 0)
         GLES30.glUniform1fv(GLES30.glGetUniformLocation(p, "uRowW"), CoverTrackList.SLOTS, coverTrackText.rowWidth, 0)

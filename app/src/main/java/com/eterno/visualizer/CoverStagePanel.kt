@@ -1017,8 +1017,12 @@ internal fun CoverStagePanel(
                         })
                     }
                 }
-                if (c.tagEnabled && c.tagCorner == c.trackCorner) {
-                    Text("A etiqueta de BPM e tom está no mesmo canto; escolha outro canto para uma delas.",
+                val sameCorner = listOfNotNull(
+                    "a etiqueta de BPM e tom".takeIf { c.tagEnabled && c.tagCorner == c.trackCorner },
+                    "a assinatura".takeIf { c.authorEnabled && c.authorCorner == c.trackCorner },
+                    "o logo".takeIf { c.logoEnabled && c.logoCorner == c.trackCorner })
+                if (sameCorner.isNotEmpty()) {
+                    Text("No mesmo canto: ${sameCorner.joinToString(", ")}. Escolha outro canto para a lista ou para eles.",
                         color = EternoColors.Text, fontSize = 11.sp)
                 }
                 CompactLevel("Linhas visíveis", c.trackRows.toFloat(),

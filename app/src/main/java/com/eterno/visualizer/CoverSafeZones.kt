@@ -19,7 +19,7 @@ internal object CoverSafeZones {
 
     enum class Item(val label: String) {
         COVER("Capa"), SONG("Nome da música"), AUTHOR("Assinatura"), LOGO("Logo"), WAVE("Linha de onda"),
-        SUBSCRIBE("Botão Inscreva-se"), TAG("Etiqueta BPM/tom")
+        SUBSCRIBE("Botão Inscreva-se"), TAG("Etiqueta BPM/tom"), TRACKS("Lista de faixas")
     }
 
     data class Hit(val item: Item, val zones: List<SafeZones.Zone>)
@@ -68,6 +68,7 @@ internal object CoverSafeZones {
         }
         if (c.subEnabled) out[Item.SUBSCRIBE] = CoverSubscribe.box(c, aspect)
         if (c.tagEnabled && (c.tagBpm || c.tagKey)) out[Item.TAG] = CoverTags.box(c, aspect)
+        if (c.trackEnabled) CoverTrackList.frameBox(c, aspect)?.let { out[Item.TRACKS] = it }
         return out
     }
 
@@ -158,6 +159,13 @@ internal object CoverSafeZones {
                 // Distance from the tag's own (top or bottom) frame edge to its outer side.
                 val edge = if (n.tagCorner.top) .5f - (y0 + (r[3] - r[1])) else y0 + .5f
                 n = n.copy(tagOffsetY = CoverTags.pushFor(n, edge))
+            }
+        }
+        boxes(n, aspect)[Item.TRACKS]?.let { r ->
+            val y0 = clampBlock(r[1], r[3] - r[1], span)
+            if (moved(y0, r[1])) {
+                val edge = if (n.trackCorner.top) .5f - (y0 + (r[3] - r[1])) else y0 + .5f
+                n = n.copy(trackOffsetY = CoverTrackList.pushFor(edge))
             }
         }
         return n

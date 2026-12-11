@@ -342,7 +342,8 @@ internal object VisualizerProjectStore {
                 quality = enumOr(json.optString("quality", d.quality.name), RenderQuality.values(), d.quality),
                 gpuPreviewEnabled = json.optBoolean("gpuPreviewEnabled", d.gpuPreviewEnabled),
                 showPerformanceHud = json.optBoolean("showPerformanceHud", d.showPerformanceHud),
-                beatSyncEnabled = json.optBoolean("beatSyncEnabled", d.beatSyncEnabled),
+                // Obsolete since 1.16.0: old "false" values must never come back to life.
+                beatSyncEnabled = true,
                 beatSyncSensitivity = number("beatSyncSensitivity", d.beatSyncSensitivity).coerceIn(.5f, 2f),
                 beatSyncImpact = number("beatSyncImpact", d.beatSyncImpact).coerceIn(0f, 1.6f),
                 spectrumPunch = number("spectrumPunch", d.spectrumPunch).coerceIn(0f, 2.5f),

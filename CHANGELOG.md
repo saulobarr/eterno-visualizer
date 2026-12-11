@@ -11,7 +11,9 @@ Mudanças técnicas registradas em ordem cronológica, separando código, CI e t
     - os golpes tonais sobem de 0 a 2 dB, na maioria 0,1 a 0,5 s depois de um kick;
     - a regra enfraqueceu 14 a 27% dos golpes em 3 músicas e não mexeu na quarta (hardtekk);
     - nenhum golpe foi apagado.
-  - A análise das músicas já analisadas é refeita (cache `beatsync-v12`).
+  - A regra só enfraquece: um golpe tonal fraco fica no piso da força e nunca é apagado. Um kick com um 808 começando em cima mantém o clique que tinha.
+  - A análise das músicas já analisadas é refeita (cache `beatsync-v12`). Por isso, a próxima exportação de um projeto antigo pode reagir um pouco diferente de um MP4 exportado antes.
+  - O valor antigo do botão nos projetos salvos é ignorado ao abrir.
 - **Prévia = MP4 na reação:** o MP4 sempre usou a análise da música, mas a prévia trocava para o analisador ao vivo quando o "Kick independente (PCM)" estava desligado. Com isso, a prévia reagia diferente do vídeo.
   - Agora a prévia usa a análise sempre que ela está pronta.
   - O botão saiu do editor, porque nunca mudou o MP4. Também saíram os 5 avisos "Ligue o Beat Sync" da aba Capa.

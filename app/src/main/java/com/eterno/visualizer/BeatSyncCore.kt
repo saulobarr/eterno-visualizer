@@ -935,7 +935,8 @@ internal object KickPicker {
                     if (peak > previous) {
                         candTimes[candTimes.lastIndex] = moment
                         candPeaks[candPeaks.lastIndex] = peak
-                        candClick[candClick.lastIndex] = clickRise(clickDb, i, n)
+                        // A kick with an 808 starting on top keeps the click it had.
+                        candClick[candClick.lastIndex] = max(candClick.last(), clickRise(clickDb, i, n))
                         candTonal[candTonal.lastIndex] = peak - after < SUSTAIN_DB
                         lastAccepted = moment
                     }
@@ -964,9 +965,10 @@ internal object KickPicker {
             val ref = max(local, reference - LOCAL_SPAN_DB)
             val strength = (1f + (candPeaks[k] - ref) / DB_PER_UNIT).coerceAtMost(1f) *
                 (1f - .25f * ((reference - ref) / LOCAL_SPAN_DB).coerceIn(0f, 1f))
+            if (strength < MIN_STRENGTH) continue
+            // Rule 7 softens, never removes: a weak tonal hit stays at the floor.
             val tonal = clickNorm && candTonal[k] && candClick[k] < CLICK_RISE_DB
-            val weighted = if (tonal) strength * TONAL_WEIGHT else strength
-            if (weighted < MIN_STRENGTH) continue
+            val weighted = if (tonal) (strength * TONAL_WEIGHT).coerceAtLeast(MIN_STRENGTH) else strength
             keptTimes.add(candTimes[k])
             keptStrengths.add(weighted)
         }

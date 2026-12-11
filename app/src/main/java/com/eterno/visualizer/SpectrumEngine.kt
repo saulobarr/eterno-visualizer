@@ -77,9 +77,13 @@ internal class SpectrumEngine {
         beat = 0f
     }
 
-    fun update(levels: List<Float>, settings: VisualizerSettings, seconds: Float) {
+    /**
+     * Live-FFT fallback. [mediaTimeUs] pins the shader clock to the song (preview player
+     * or export time); only the smoothing below still uses [seconds].
+     */
+    fun update(levels: List<Float>, settings: VisualizerSettings, seconds: Float, mediaTimeUs: Long? = null) {
         val dt = seconds.coerceIn(0.001f, 0.05f)
-        time += dt
+        time = if (mediaTimeUs != null) mediaTimeUs.coerceAtLeast(0L) / 1_000_000f else time + dt
         val n = renderBarCount(settings)
         val attackSpeed = 9f + settings.attack.coerceIn(0f, 1f) * 62f
         val releaseSpeed = 2f + settings.release.coerceIn(0f, 1f) * 23f

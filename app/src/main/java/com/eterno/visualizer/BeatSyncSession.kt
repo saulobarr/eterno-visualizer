@@ -151,7 +151,8 @@ internal class BeatSyncBridge {
      * clock is slewed: small errors are corrected gradually, while seeks,
      * pauses and speed changes snap immediately. Main-thread only writer.
      */
-    fun publishPlayback(positionMs: Long, playing: Boolean, speed: Float) {
+    fun publishPlayback(positionMs: Long, playing: Boolean, speed: Float, hasMedia: Boolean = true) {
+        this.hasMedia = hasMedia
         val now = System.nanoTime()
         val measuredUs = positionMs.coerceAtLeast(0L) * 1000L
         val rate = speed.coerceIn(.1f, 4f)
@@ -184,14 +185,29 @@ internal class BeatSyncBridge {
         if (source.punch.isNotEmpty()) punch.set(source to PunchSignal(source.timesUs, source.punch))
     }
     @Volatile var displayLeadUs: Long = 0L
+    /** False while the player holds no song (empty editor). Main-thread writer. */
+    @Volatile var hasMedia: Boolean = false
+        private set
+
+    /**
+     * Preview only: the player's position for a frame drawn now (anchor + elapsed +
+     * display lead), with the listener offset. Needs no analysis, so the preview
+     * follows the song even before (or without) the PCM timeline. Null with no song
+     * loaded, so an empty editor keeps its idle animation.
+     */
+    fun playbackUs(offsetMs: Int): Long? {
+        if (!hasMedia) return null
+        val p = anchor.get()
+        val positionUs = PlaybackClock.positionUs(p.posUs, p.sampledAtNs, System.nanoTime(),
+            p.speed, p.playing, displayLeadUs)
+        return MusicTimebase.adjustedUs(positionUs, offsetMs)
+    }
 
     fun sample(sensitivity: Float, offsetMs: Int, out: BeatSyncFrame, strictness: Float = .70f): Boolean {
         val current = timeline.get() ?: return false
         val p = anchor.get()
-        val deltaNs = if (p.playing)
-            (System.nanoTime() - p.sampledAtNs).coerceIn(0L, 120_000_000L) else 0L
-        val lead = if (p.playing) displayLeadUs.coerceIn(0L, MAX_DISPLAY_LEAD_US) else 0L
-        val positionUs = p.posUs + (deltaNs / 1000.0 * p.speed).toLong() + (lead * p.speed).toLong()
+        val positionUs = PlaybackClock.positionUs(p.posUs, p.sampledAtNs, System.nanoTime(),
+            p.speed, p.playing, displayLeadUs)
         out.mediaTimeUs = MusicTimebase.adjustedUs(positionUs, offsetMs)
         current.sample(out.mediaTimeUs, sensitivity, out, strictness)
         if (!p.playing) {
@@ -202,6 +218,28 @@ internal class BeatSyncBridge {
         }
         return true
     }
+}
+
+/** Pure clock math shared by the preview paths (with and without analysis). */
+internal object PlaybackClock {
+    /** Longest gap trusted between player reports before the clock stops extrapolating. */
+    const val MAX_EXTRAPOLATION_NS = 120_000_000L
+
+    fun positionUs(posUs: Long, sampledAtNs: Long, nowNs: Long, speed: Float,
+                   playing: Boolean, displayLeadUs: Long): Long {
+        if (!playing) return posUs
+        val deltaNs = (nowNs - sampledAtNs).coerceIn(0L, MAX_EXTRAPOLATION_NS)
+        val lead = displayLeadUs.coerceIn(0L, BeatSyncBridge.MAX_DISPLAY_LEAD_US)
+        return posUs + (deltaNs / 1000.0 * speed).toLong() + (lead * speed).toLong()
+    }
+
+    /**
+     * The one media time a frame is drawn at. Analysis time wins (it already holds the
+     * player position or the export time); then a host-requested time (export, loop,
+     * thumbnail); then the live player. Null only when no song is loaded at all.
+     */
+    fun frameUs(analysisUs: Long?, requestedUs: Long?, playbackUs: Long?): Long? =
+        (analysisUs ?: requestedUs ?: playbackUs)?.coerceAtLeast(0L)
 }
 
 internal class BeatSyncSession(private val context: Context) {

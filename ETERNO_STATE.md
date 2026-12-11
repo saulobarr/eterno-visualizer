@@ -2,6 +2,11 @@
 
 **Atualizado:** 2026-11-19. **Fase ativa:** Fase 0 do documento-mestre v2.0 (baseline e diagnóstico), com a Fase 1 começando pelos blocos que não mudam o visual.
 
+## Prévia segue a música sem PCM, 1.12.1-preview-clock (11/12)
+- [x] Sem o "Kick independente (PCM)" ou durante a análise, a prévia agora segue a posição do player (pausa, pulo, velocidade), não um relógio próprio. Editor sem música mantém a animação livre.
+- [x] Exportação sem PCM: o tempo dos shaders segue o quadro exportado, não a velocidade do render.
+- [ ] Teste no Redmi (junto com 1.11.0 e 1.12.0).
+
 ## Capa · YouTube — letra em cima da capa, 1.12.0-cover-lyrics (11/12)
 - [x] Personalizar da Capa ganha "Capa e efeitos | Letra". A letra usa o próprio Lyrics Studio (texto, sincronia, linha do tempo, estilo, animação, efeitos, ritmo), sem a aba Fundo: o fundo é a capa.
 - [x] Desenhada no mesmo alvo da cena, antes da composição final: aparece na prévia e no MP4 igual. A thumbnail não leva letra (o título grande é o texto dela).

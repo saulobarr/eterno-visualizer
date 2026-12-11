@@ -611,7 +611,10 @@ internal fun EternoApp(viewModel: EternoAppViewModel) {
                     }
                 }
                 val fromTemplate = { preset: StudioPreset ->
-                    createProject(preset.label, preset.curatedFor(VisualizerSettings()))
+                    val fresh = preset.curatedFor(VisualizerSettings())
+                    // The channel kit dresses every new Cover Stage project.
+                    createProject(preset.label,
+                        if (fresh.isCoverStage) CoverChannelKit.applyTo(CoverChannelKit.load(context), fresh) else fresh)
                 }
                 val exportingId = if (exportStatus.running) exportingProjectId else null
                 when (mainTab) {

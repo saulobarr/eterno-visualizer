@@ -230,6 +230,10 @@ internal class EternoGpuRenderer(
     private val coverRingRgb = FloatArray(4)
     private val coverPartCustom = FloatArray(3)
     private val coverRingCustom = FloatArray(3)
+    // Channel logo (1.8.0).
+    private val coverLogo = CoverLogoTexture(appContext)
+    private val coverLogoFx = FloatArray(CoverLogo.SIZE)
+    private val coverLogoRect = FloatArray(4)
     private val coverSongText = CoverTextTexture(appContext, 6)
     private val coverAuthorText = CoverTextTexture(appContext, 7)
     private val coverRects = FloatArray(8)
@@ -378,6 +382,7 @@ internal class EternoGpuRenderer(
         coverArt.resetContext()
         coverSongText.resetContext()
         coverAuthorText.resetContext()
+        coverLogo.resetContext()
         rebornFxProgram = 0
         felineLowTexture = 0
         // GL objects died with the old context; just forget them.
@@ -472,7 +477,8 @@ internal class EternoGpuRenderer(
                 crimsonTitleTexture = createCrimsonTitle(s.centerText)
                 cachedCrimsonTitle = s.centerText
             }
-            if (s.centerLogoUri != cachedCrimsonLogoUri) {
+            // Cover Stage draws its logo through CoverLogoTexture: no second copy on the GPU.
+            if (!coverStage && s.centerLogoUri != cachedCrimsonLogoUri) {
                 if (crimsonLogoTexture != 0) GLES30.glDeleteTextures(1, intArrayOf(crimsonLogoTexture), 0)
                 crimsonLogoTexture = createImportedCrimsonLogo(s.centerLogoUri)
                 cachedCrimsonLogoUri = s.centerLogoUri
@@ -1627,6 +1633,22 @@ internal class EternoGpuRenderer(
             c.songMargin, coverSongText.aspect, aspect, coverRects, 0)
         CoverStageMath.textRect(c.authorCorner, CoverStageMath.authorHeight(c) * coverAuthorText.heightScale,
             c.authorMargin, coverAuthorText.aspect, aspect, coverRects, 4)
+        val logoOn = c.logoEnabled && coverLogo.ensure(s.centerLogoUri)
+        // Also forgets a failed image, so switching the logo back on retries it.
+        if (!c.logoEnabled) coverLogo.release()
+        if (logoOn) {
+            CoverLogo.motion(c, mediaSec, kickEnv, coverLogoFx)
+            CoverStageMath.textRect(c.logoCorner, CoverLogo.height(c), c.logoMargin, coverLogo.aspect,
+                aspect, coverLogoRect, 0)
+            // Pulse grows about the centre; float moves it up and down.
+            val cx = (coverLogoRect[0] + coverLogoRect[2]) * .5f
+            val cy = (coverLogoRect[1] + coverLogoRect[3]) * .5f + coverLogoFx[2]
+            val hw = (coverLogoRect[2] - coverLogoRect[0]) * .5f * coverLogoFx[0]
+            val hh = (coverLogoRect[3] - coverLogoRect[1]) * .5f * coverLogoFx[0]
+            coverLogoRect[0] = cx - hw; coverLogoRect[1] = cy - hh
+            coverLogoRect[2] = cx + hw; coverLogoRect[3] = cy + hh
+        }
+        texture(2, if (logoOn) coverLogo.id else coverArt.id)
         texture(6, if (songOn) coverSongText.id else coverArt.id)
         texture(7, if (authorOn) coverAuthorText.id else coverArt.id)
         p = coverStageProgram
@@ -1636,6 +1658,12 @@ internal class EternoGpuRenderer(
         uniform1i(p, "uBlur", 5)
         uniform1i(p, "uSongTex", 6)
         uniform1i(p, "uAuthorTex", 7)
+        uniform1i(p, "uLogoTex", 2)
+        uniform1f(p, "uLogoHaloLod", coverLogo.haloLod)
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uLogoRect"),
+            coverLogoRect[0], coverLogoRect[1], coverLogoRect[2], coverLogoRect[3])
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uLogoFx"),
+            if (logoOn) c.logoOpacity * show else 0f, coverLogoFx[1], coverLogoFx[3], coverLogoFx[4])
         uniform1f(p, "uShow", show)
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uSongRect"),
             coverRects[0], coverRects[1], coverRects[2], coverRects[3])

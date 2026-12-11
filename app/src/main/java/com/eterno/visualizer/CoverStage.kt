@@ -205,6 +205,14 @@ data class CoverStageControls(
     val ringGap: Float = .30f,
     val ringColor: CoverFxColor = CoverFxColor.COVER,
     val ringColorHex: String = "#7FE8FF",
+    // Channel logo (1.8.0): the image is VisualizerSettings.centerLogoUri.
+    val logoEnabled: Boolean = false,
+    val logoCorner: CoverCorner = CoverCorner.TOP_LEFT,
+    val logoSize: Float = .35f,
+    val logoMargin: Float = .45f,
+    val logoOpacity: Float = .90f,
+    val logoAnim: CoverLogoAnim = CoverLogoAnim.PULSE,
+    val logoAnimAmount: Float = .50f,
     // Song name and artist (the strings are VisualizerSettings.songTitle / songArtist).
     val songTextEnabled: Boolean = true,
     val songCorner: CoverCorner = CoverCorner.BOTTOM_LEFT,
@@ -300,6 +308,10 @@ data class CoverStageControls(
         ringAmount = ringAmount.unit(.60f),
         ringGap = ringGap.unit(.30f),
         ringColorHex = StudioHex.safe(ringColorHex, "#7FE8FF"),
+        logoSize = logoSize.unit(.35f),
+        logoMargin = logoMargin.unit(.45f),
+        logoOpacity = logoOpacity.unit(.90f),
+        logoAnimAmount = logoAnimAmount.unit(.50f),
         songSize = songSize.unit(.35f),
         songMargin = songMargin.unit(.45f),
         songOpacity = songOpacity.unit(.92f),
@@ -658,6 +670,13 @@ internal object CoverStageJson {
         put("ringGap", c.ringGap.toDouble())
         put("ringColor", c.ringColor.name)
         put("ringColorHex", c.ringColorHex)
+        put("logoEnabled", c.logoEnabled)
+        put("logoCorner", c.logoCorner.name)
+        put("logoSize", c.logoSize.toDouble())
+        put("logoMargin", c.logoMargin.toDouble())
+        put("logoOpacity", c.logoOpacity.toDouble())
+        put("logoAnim", c.logoAnim.name)
+        put("logoAnimAmount", c.logoAnimAmount.toDouble())
         put("songTextEnabled", c.songTextEnabled)
         put("songCorner", c.songCorner.name)
         put("songSize", c.songSize.toDouble())
@@ -779,6 +798,13 @@ internal object CoverStageJson {
             ringGap = f("ringGap", d.ringGap),
             ringColor = CoverFxColor.values().firstOrNull { it.name == o.optString("ringColor") } ?: d.ringColor,
             ringColorHex = o.optString("ringColorHex", d.ringColorHex),
+            logoEnabled = o.optBoolean("logoEnabled", d.logoEnabled),
+            logoCorner = CoverCorner.values().firstOrNull { it.name == o.optString("logoCorner") } ?: d.logoCorner,
+            logoSize = f("logoSize", d.logoSize),
+            logoMargin = f("logoMargin", d.logoMargin),
+            logoOpacity = f("logoOpacity", d.logoOpacity),
+            logoAnim = CoverLogoAnim.values().firstOrNull { it.name == o.optString("logoAnim") } ?: d.logoAnim,
+            logoAnimAmount = f("logoAnimAmount", d.logoAnimAmount),
             songTextEnabled = o.optBoolean("songTextEnabled", false),
             songCorner = CoverCorner.values().firstOrNull { it.name == o.optString("songCorner") } ?: d.songCorner,
             songSize = f("songSize", d.songSize),

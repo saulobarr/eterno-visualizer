@@ -39,12 +39,18 @@ internal object CoverPlayerMath {
     /** Frames narrower than this use the compact (Shorts 9:16, square) arrangement. */
     fun compact(aspect: Float): Boolean = aspect < 1.2f
 
-    /** Size of a design unit in frame heights: the card fits the frame, then the slider. */
+    /**
+     * Size of a design unit in frame heights: the card fits the frame, then the slider
+     * (-0.5..1 since 1.20.0: 0.40x .. 1.30x of the fitted card; 0..1 is unchanged).
+     */
     fun scale(style: CoverPlayerStyle, aspect: Float, size: Float): Float {
         val (w, h) = design(style, compact(aspect))
         val fit = min(aspect.coerceAtLeast(.2f) * .94f / w, .94f / h)
-        return fit * (.70f + .60f * size.coerceIn(0f, 1f))
+        return fit * (.70f + .60f * size.coerceIn(-.5f, 1f))
     }
+
+    /** Card size factor shown in the panel (1 = the fitted card). */
+    fun sizeFactor(size: Float): Float = .70f + .60f * size.coerceIn(-.5f, 1f)
 
     /** Vertical position of the card centre in frame heights (slider -1..1). */
     fun offsetY(y: Float): Float = y.coerceIn(-1f, 1f) * .25f

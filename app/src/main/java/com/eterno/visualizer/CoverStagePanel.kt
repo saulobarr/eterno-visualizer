@@ -111,7 +111,23 @@ internal fun CoverStagePanel(
                 Text("Sem o quadrado: o fundo, os efeitos e o nome ocupam a tela. A imagem ainda colore o fundo e os efeitos.",
                     color = muted, fontSize = 11.sp)
             }
-            CompactLevel("Tamanho", c.coverSize, .35f..1f, default = d.coverSize) { set(c.copy(coverSize = it)) }
+            Text("Tamanho", color = EternoColors.Text, fontSize = 12.sp)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                // Quick sizes; the sliders below fine-tune them.
+                listOf("Mini" to (.22f to .80f), "Pequena" to (.40f to .80f), "Média" to (.62f to .80f),
+                    "Grande" to (.84f to .80f), "Enorme" to (1f to .92f), "Tela toda" to (1.25f to 1f)).forEach { (name, v) ->
+                    EternoChip(label = name, selected = c.coverSize == v.first && c.coverFit == v.second, onClick = {
+                        haptics.tick(); set(c.copy(coverSize = v.first, coverFit = v.second))
+                    })
+                }
+            }
+            CompactLevel("Tamanho", c.coverSize, CoverStageControls.MIN_COVER..CoverStageControls.MAX_COVER,
+                display = "${(c.coverSize * 100).toInt()}% da altura", default = d.coverSize) { set(c.copy(coverSize = it)) }
+            CompactLevel("Largura máxima", c.coverFit, CoverStageControls.MIN_FIT..1f,
+                display = "${(c.coverFit * 100).toInt()}% da largura", default = d.coverFit) { set(c.copy(coverFit = it)) }
+            Text("A capa usa o menor dos dois: em tela deitada manda o tamanho; nos Shorts (em pé), a largura máxima.",
+                color = muted, fontSize = 11.sp)
             if (!c.playerOn) {
                 CompactLevel("Posição horizontal", c.coverX, -1f..1f, display = CoverStageMath.offsetLabel(c.coverX),
                     default = 0f) { set(c.copy(coverX = it)) }
@@ -939,7 +955,10 @@ private fun CoverPlayerGroup(c: CoverStageControls, set: (CoverStageControls) ->
                 if (!c.playerBars) Text("Sem as barras, fica só o quadro enchendo com o progresso.",
                     color = muted, fontSize = 11.sp)
             }
-            CompactLevel("Tamanho", c.playerSize, 0f..1f, default = d.playerSize) { set(c.copy(playerSize = it)) }
+            CompactLevel("Tamanho", c.playerSize, -.5f..1f,
+                display = "${(CoverPlayerMath.sizeFactor(c.playerSize) * 100).toInt()}%", default = d.playerSize) {
+                set(c.copy(playerSize = it))
+            }
             CompactLevel("Altura na tela", c.playerY, -1f..1f, default = d.playerY,
                 display = when {
                     c.playerY > .02f -> "↑ ${(c.playerY * 100).toInt()}%"

@@ -21,7 +21,8 @@ enum class CoverLook(val label: String, val subtitle: String) {
 
 internal object CoverLooks {
     /** The square and the background: a look never moves them. */
-    private val GEOMETRY = setOf("layout", "coverSize", "coverRadius", "coverShadow", "coverBorder",
+    private val GEOMETRY = setOf("layout", "coverSize", "coverFit", "coverVisible", "coverX", "coverY", "bgMode",
+        "coverRadius", "coverShadow", "coverBorder",
         "coverBorderColor", "coverGlow", "coverTilt", "bgBlur", "bgZoom", "bgBrightness", "bgSaturation",
         "bgVignette")
     /** Texts, signature, logo and the intro/outro: the channel's identity. */

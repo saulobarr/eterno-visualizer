@@ -2,6 +2,21 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.20.0-cover-size · Mais liberdade no tamanho da capa] — 2026-12-11
+
+- **Tamanho da capa:**
+  - A faixa vai de 12% a 125% da altura da tela. Antes ia de 35% a 100%.
+  - O valor aparece em "% da altura".
+- **Largura máxima (novo):** é o quanto da largura da tela a capa pode ocupar, de 40% a 100%.
+  - Antes era fixo em 80%, e por isso a capa travava cedo nos Shorts.
+  - Agora a capa pode ocupar quase toda a largura em 9:16.
+- **Atalhos:** Mini, Pequena, Média, Grande, Enorme e Tela toda. Os controles deslizantes continuam valendo para o ajuste fino.
+- **Cartão do player nos Shorts:** pode ficar bem menor, até 40% do tamanho encaixado. Antes o mínimo era 70%. O máximo continua 130%.
+- **Looks:** aplicar um look não mexe mais no tamanho, na posição, na visibilidade da capa nem no tipo de fundo.
+- **Projetos antigos:** abrem iguais, com a largura máxima em 80%.
+- **Testes:** novo `CoverSizeTest` (5 casos).
+- **Redmi:** ainda não testado no aparelho.
+
 ## [1.19.0-templates-2 · Templates 2.0 — 6 templates novos, longos e Shorts] — 2026-12-11
 
 - **Templates novos para vídeos longos** (aba Criar → Vídeos longos):

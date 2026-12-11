@@ -99,6 +99,8 @@ data class CoverStageControls(
     // Cover square.
     /** Side of the square as a fraction of the frame height (.35..1). */
     val coverSize: Float = .84f,
+    // Share of the frame width the square may take (1.20.0); .80 is the old limit.
+    val coverFit: Float = .80f,
     val coverRadius: Float = 0f,
     val coverShadow: Float = .70f,
     val coverBorder: Float = 0f,
@@ -339,7 +341,8 @@ data class CoverStageControls(
     val waveLineHeight: Float = .50f
 ) {
     fun sanitized() = copy(
-        coverSize = coverSize.valid(.35f, 1f, .84f),
+        coverSize = coverSize.valid(MIN_COVER, MAX_COVER, .84f),
+        coverFit = coverFit.valid(MIN_FIT, 1f, .80f),
         coverRadius = coverRadius.unit(0f),
         coverShadow = coverShadow.unit(.70f),
         coverBorder = coverBorder.unit(0f),
@@ -446,7 +449,7 @@ data class CoverStageControls(
         authorOpacity = authorOpacity.unit(.60f),
         introSeconds = introSeconds.valid(.5f, 6f, 2f),
         outroSeconds = outroSeconds.valid(.5f, 8f, 2.5f),
-        playerSize = playerSize.unit(.50f),
+        playerSize = playerSize.valid(-.5f, 1f, .50f),
         playerY = playerY.valid(-1f, 1f, 0f),
         playerAccentHex = StudioHex.safe(playerAccentHex, "#FFFFFF"),
         playerGlitch = playerGlitch.unit(.55f),
@@ -463,6 +466,10 @@ data class CoverStageControls(
 
     companion object {
         const val MAX_AUTHOR = 40
+        /** Square side range in frame heights (1.20.0: was .35..1). */
+        const val MIN_COVER = .12f
+        const val MAX_COVER = 1.25f
+        const val MIN_FIT = .40f
         val SHAKE_EVERY = listOf(1, 2, 4, 8)
 
         /** The founder's template: the reference look, lively but clean. */
@@ -718,11 +725,12 @@ internal object CoverStageMath {
     }
 
     /**
-     * Square side (frame-height units) for a frame of aspect [aspect] (w/h). In a
-     * portrait frame the square is limited by the width, so it never leaves the frame.
+     * Square side (frame-height units) for a frame of aspect [aspect] (w/h). It is
+     * limited by "Largura máxima" (share of the frame width, .80 before 1.20.0), so a
+     * portrait frame can now take a square almost as wide as itself.
      */
     fun coverSide(c: CoverStageControls, aspect: Float): Float =
-        min(c.coverSize, aspect * .80f).coerceAtLeast(.1f)
+        min(c.coverSize, aspect * c.coverFit.coerceIn(CoverStageControls.MIN_FIT, 1f)).coerceAtLeast(.05f)
 
     /**
      * Blur size as a mip level of the cover ([lods] = index of its 1x1 level). On the
@@ -952,6 +960,7 @@ internal object CoverStageJson {
     fun write(c: CoverStageControls): org.json.JSONObject = org.json.JSONObject().apply {
         put("layout", c.layout.name)
         put("coverSize", c.coverSize.toDouble())
+        put("coverFit", c.coverFit.toDouble())
         put("coverRadius", c.coverRadius.toDouble())
         put("coverShadow", c.coverShadow.toDouble())
         put("coverBorder", c.coverBorder.toDouble())
@@ -1119,6 +1128,7 @@ internal object CoverStageJson {
         return CoverStageControls(
             layout = CoverLayout.values().firstOrNull { it.name == o.optString("layout") } ?: d.layout,
             coverSize = f("coverSize", d.coverSize),
+            coverFit = f("coverFit", d.coverFit),
             coverRadius = f("coverRadius", d.coverRadius),
             coverShadow = f("coverShadow", d.coverShadow),
             coverBorder = f("coverBorder", d.coverBorder),

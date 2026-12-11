@@ -90,6 +90,20 @@ internal class LyricsRenderer(private val context: Context?) {
         if (logo.enabled && logo.front) drawLogo(logo, width, height, 1f + .12f * bgEnv * bgBeat.logoPulse, timeMs)
     }
 
+    /**
+     * Block 9: only the lyrics, over a frame another scene already drew (the Cover
+     * Stage), into the framebuffer and viewport bound now: the scene's own target, so
+     * the frame's final composite (preview and export) carries the text. No background,
+     * particles or logo; the text blends premultiplied as in the Lyrics scene.
+     */
+    fun drawOverlay(track: LyricsTrack, timeMs: Long, width: Int, height: Int, clockFor: (Float) -> LyricBeatClock) {
+        if (!track.enabled || track.lines.isEmpty() || width <= 0 || height <= 0) return
+        GLES30.glDisable(GLES30.GL_BLEND)
+        if (textProgram == 0) textProgram = runCatching { link(TEXT_VS, TEXT_FS) }.onFailure { Log.e(TAG, "Texto: shader recusado", it) }.getOrDefault(-1)
+        drawLyrics(track, timeMs, width, height, clockFor(track.beat.threshold))
+        GLES30.glDisable(GLES30.GL_BLEND)
+    }
+
     private fun drawLyrics(track: LyricsTrack, timeMs: Long, width: Int, height: Int, clock: LyricBeatClock) {
         if (!track.enabled || track.lines.isEmpty() || textProgram <= 0) return
         prepareFont(track)
@@ -127,7 +141,7 @@ internal class LyricsRenderer(private val context: Context?) {
             shadowLen = fx(LyricFxType.LONG_SHADOW)?.let { 1f + it.p1 * 9f } ?: 1f,
             scanAmt = amt(fx(LyricFxType.SCAN_LINES)),
             scanDensity = fx(LyricFxType.SCAN_LINES)?.let { .4f + it.p1 * 1.2f } ?: .7f)
-        drawText(track.style, frame, trails, look)
+        drawText(track.style, frame, trails, look, height)
     }
 
     private fun f2(x: Float) = x * x
@@ -377,7 +391,8 @@ internal class LyricsRenderer(private val context: Context?) {
         atlasTex = ids[0]
     }
 
-    private fun drawText(style: LyricTextStyle, frame: LyricsFrame, trails: List<Pair<LyricsFrame, Float>>, look: FxLook) {
+    private fun drawText(style: LyricTextStyle, frame: LyricsFrame, trails: List<Pair<LyricsFrame, Float>>, look: FxLook,
+                         targetHeightPx: Int) {
         if (vao == 0) {
             val ids = IntArray(1)
             GLES30.glGenVertexArrays(1, ids, 0); vao = ids[0]
@@ -413,7 +428,9 @@ internal class LyricsRenderer(private val context: Context?) {
         GLES30.glUniform1f(u("uGlowAmt"), look.glow)
         GLES30.glUniform1f(u("uScanAmt"), look.scanAmt)
         GLES30.glUniform1f(u("uScanDensity"), look.scanDensity)
-        GLES30.glUniform1f(u("uScanPx"), frame.height)
+        // Scan lines count against the real target height (gl_FragCoord is in target pixels), so a
+        // half-size preview target and a native export draw the same number of lines.
+        GLES30.glUniform1f(u("uScanPx"), targetHeightPx.toFloat())
         GLES30.glUniform1f(u("uGlowLod"), 1.5f + 2.5f * look.glowReach)
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)

@@ -2,6 +2,31 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.12.0-cover-lyrics · Capa · YouTube — letra em cima da capa] — 2026-12-11
+
+- **A letra da música agora pode aparecer nos vídeos da Capa · YouTube.**
+  - Antes ela só existia nos projetos Lyrics, porque o renderizador só desenhava letra na cena LYRICS.
+- **Editor:** a aba Personalizar da Capa ganha a escolha "Capa e efeitos | Letra".
+  - "Letra" abre o próprio painel do Lyrics Studio ("Letra na capa"): colar ou importar a letra, marcar o tempo, linha do tempo de blocos, estilos, animações, efeitos e ritmo da letra.
+  - Fica sem a aba Fundo, porque o fundo é a capa, e sem o grupo de ritmo do fundo.
+  - "Mostrar a letra no vídeo" liga e desliga. A primeira letra colada já liga sozinha.
+  - A letra sincronizada de outra versão do projeto com a mesma música pode ser reaproveitada (cache por música do L2.3).
+- **Render:**
+  - `LyricsRenderer.drawOverlay` desenha só o texto, sem fundo, partículas ou logo.
+  - O texto vai para o mesmo alvo da cena, logo depois da Capa e antes das camadas do Studio e da composição final.
+  - A tremida interna da Capa (POST) não mexe na letra. Os efeitos da composição final, se ligados, pegam a letra junto, como pegam a capa: sacudida não clássica, bloom, grão e lente.
+  - Também funciona com a camada de fundo oculta.
+  - As linhas de TV (efeito "Linhas de TV") agora contam pela altura real do alvo: a prévia em meia resolução e o MP4 nativo mostram o mesmo número de linhas, o que conserta também a cena Lyrics.
+  - "Experimentar" na letra da Capa só mexe na letra: sair do editor da letra descarta o teste, e "Aplicar" nunca desfaz mudanças da capa.
+  - Mesmo tempo de mídia: prévia = MP4.
+- A thumbnail (1.11.0) não leva a letra.
+- Projetos antigos não mudam: a letra começa desligada.
+- Testes novos em `CoverLyricsTest` (4 casos):
+  - quando aparece;
+  - liga na primeira colagem e respeita quem desligou;
+  - salvar e abrir o projeto;
+  - o overlay entra depois da cena, sem trocar de framebuffer, e a thumbnail não leva letra.
+
 ## [1.11.0-cover-thumbnail · Capa · YouTube — thumbnail automática do vídeo] — 2026-12-08
 
 - **Thumbnail do YouTube** (tela de exportação, só na cena Capa · YouTube):

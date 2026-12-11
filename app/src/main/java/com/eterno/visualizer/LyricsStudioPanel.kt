@@ -75,11 +75,19 @@ internal fun LyricsStudioPanel(
     /** L2.5: guide over the preview + warning when the lyrics sit under it. */
     safeZone: SafeZones.Platform = SafeZones.Platform.NONE,
     onSafeZone: (SafeZones.Platform) -> Unit = {},
+    /** Block 9: lyrics over the Cover Stage. The cover is the background: no Fundo tab. */
+    overlay: Boolean = false,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    val tabs = LyricsTab.values().filter { !overlay || it != LyricsTab.BACKGROUND }
+    if (tab !in tabs.indices) tab = 0
     val track = settings.lyrics
     val haptics = com.eterno.visualizer.ui.theme.rememberEternoHaptics()
-    fun set(t: LyricsTrack) = onSettingsChange(settings.copy(lyrics = t.sanitized()))
+    fun set(t: LyricsTrack) {
+        // Over the cover, the first lines pasted switch the lyrics on (they start off).
+        val on = if (overlay) CoverLyrics.onEdit(track, t) else t
+        onSettingsChange(settings.copy(lyrics = on.sanitized()))
+    }
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         // Header: the Lyrics Studio has its own identity (iris → cyan), not the spectrum chrome.
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -89,7 +97,7 @@ internal fun LyricsStudioPanel(
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("Lyrics Studio", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = LText,
+                Text(if (overlay) "Letra na capa" else "Lyrics Studio", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = LText,
                     fontFamily = com.eterno.visualizer.ui.theme.EternoFonts.Display)
                 Text(if (track.lines.isEmpty()) "Comece pela letra" else "${track.timedCount}/${track.lines.size} linhas no tempo",
                     color = LMuted, fontSize = 11.sp)
@@ -99,11 +107,11 @@ internal fun LyricsStudioPanel(
             IconBtn(EternoIcons.Redo, "Refazer", canRedo, onRedo)
         }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            LyricsTab.values().forEach { item ->
-                val selected = item.ordinal == tab
+            tabs.forEachIndexed { index, item ->
+                val selected = index == tab
                 Row(Modifier.clip(RoundedCornerShape(14.dp))
                     .then(if (selected) Modifier.background(LGlow) else Modifier.background(EternoColors.Surface).border(1.dp, LEdge, RoundedCornerShape(14.dp)))
-                    .clickable { haptics.tick(); tab = item.ordinal }.padding(horizontal = 14.dp, vertical = 10.dp),
+                    .clickable { haptics.tick(); tab = index }.padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Icon(item.icon, null, tint = if (selected) EternoColors.OnAccent else LMuted, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(7.dp))
@@ -122,14 +130,19 @@ internal fun LyricsStudioPanel(
                 }
             }
         }
-        TryBar(trying, canTry, LyricsTab.values()[tab] != LyricsTab.TEXT, onTryStart, onTryApply, onTryDiscard)
-        when (LyricsTab.values()[tab]) {
+        if (overlay) {
+            Toggle("Mostrar a letra no vídeo", track.enabled) { set(track.copy(enabled = it)) }
+            if (track.lines.isEmpty()) Text("Cole a letra na aba Letra e marque o tempo de cada linha. Ela aparece por cima da capa, na prévia e no MP4.",
+                color = LMuted, fontSize = 12.sp)
+        }
+        TryBar(trying, canTry, tabs[tab] != LyricsTab.TEXT, onTryStart, onTryApply, onTryDiscard)
+        when (tabs[tab]) {
             LyricsTab.TEXT -> TextTab(track, timeMs, songMs, beatGridUs, onSeekTo, advanced, ::set, songName)
             LyricsTab.STYLE -> StyleTab(track, advanced, ::set, safeZone = safeZone, onSafeZone = onSafeZone, k =
                 KeyCtx(settings, timeMs, onSettingsChange))
             LyricsTab.MOTION -> MotionTab(track, advanced, ::set)
             LyricsTab.FX -> FxTab(track, ::set)
-            LyricsTab.BEAT -> BeatTab(track, ::set)
+            LyricsTab.BEAT -> BeatTab(track, ::set, overlay)
             LyricsTab.BACKGROUND -> BackgroundTab(track, advanced, ::set, KeyCtx(settings, timeMs, onSettingsChange))
         }
         Spacer(Modifier.height(12.dp))
@@ -548,10 +561,11 @@ private fun FxTab(track: LyricsTrack, set: (LyricsTrack) -> Unit) {
 /* =================================================================== RITMO */
 
 @Composable
-private fun BeatTab(track: LyricsTrack, set: (LyricsTrack) -> Unit) {
+private fun BeatTab(track: LyricsTrack, set: (LyricsTrack) -> Unit, overlay: Boolean = false) {
     val b = track.beat
     fun s(v: LyricBeat) = set(track.copy(beat = v))
-    Text("Letra e fundo reagem ao beat separadamente: ligue só um, os dois ou nenhum. Desligado, tudo é artificial e segue só o tempo.",
+    Text(if (overlay) "A letra reage ao beat por conta própria; a capa segue os ajustes dela. Desligado, a letra segue só o tempo."
+        else "Letra e fundo reagem ao beat separadamente: ligue só um, os dois ou nenhum. Desligado, tudo é artificial e segue só o tempo.",
         color = LMuted, fontSize = 12.sp)
     Group("01", "Letra", if (b.enabled) "Reage ao beat" else "Artificial", true) {
         Toggle("A letra reage ao beat", b.enabled) { s(b.copy(enabled = it)) }
@@ -564,6 +578,7 @@ private fun BeatTab(track: LyricsTrack, set: (LyricsTrack) -> Unit) {
             Level("Força mínima do kick", b.threshold, 0f..0.95f, default = .55f) { s(b.copy(threshold = it)) }
         }
     }
+    if (overlay) return
     val g = track.background.beat
     fun bg(v: BgBeat) = set(track.copy(background = track.background.copy(beat = v)))
     Group("02", "Fundo, partículas e logo", if (g.enabled) "Reage ao beat" else "Artificial", true) {

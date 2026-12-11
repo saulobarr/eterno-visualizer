@@ -115,6 +115,7 @@ internal fun VisualizerEditor(
     }
     val editorScope = rememberCoroutineScope()
     var selectedTab by rememberSaveable { mutableIntStateOf(storedLayout?.tab ?: 0) }
+    var coverLyricsMode by rememberSaveable { mutableStateOf(false) }
     var importMessage by remember { mutableStateOf("") }
     var sceneGraph by remember { mutableStateOf<AveeCompositionGraph?>(null) }
     var sceneGraphLoading by remember { mutableStateOf(false) }
@@ -173,6 +174,10 @@ internal fun VisualizerEditor(
     // L2.2 "Experimentar": temporary Lyrics settings (never saved, not in history) and the phrase loop.
     var trialSettings by remember { mutableStateOf<VisualizerSettings?>(null) }
     var trialLoop by remember { mutableStateOf<LongRange?>(null) }
+    // Block 9: leaving the cover's lyrics editor ends a running "Experimentar" (it is lyrics-only).
+    LaunchedEffect(coverLyricsMode, selectedTab, settings.isCoverStage) {
+        if (settings.isCoverStage && (!coverLyricsMode || selectedTab != 6)) { trialSettings = null; trialLoop = null }
+    }
     val editorHaptics = com.eterno.visualizer.ui.theme.rememberEternoHaptics()
     var savedMessage by remember { mutableStateOf("") }
     // Undo/redo and saved styles for Personalizar; survives switching editor tabs.
@@ -1229,7 +1234,9 @@ internal fun VisualizerEditor(
                                 onSettingsChange(styled)
                             }, onDismiss = { showStyles = false })
                         }
-                        if (settings.scene == StudioScene.LYRICS) LyricsStudioPanel(
+                        // Block 9: the Cover Stage edits its lyrics with the same Lyrics Studio panel.
+                        if (settings.isCoverStage) CoverEditorSwitch(coverLyricsMode, settings.lyrics.enabled) { coverLyricsMode = it }
+                        if (settings.scene == StudioScene.LYRICS || (settings.isCoverStage && coverLyricsMode)) LyricsStudioPanel(
                             settings = trialSettings ?: settings, timeMs = positionMs, songMs = durationMs,
                             beatGridUs = { beatSync.beatGridUs() }, onSeekTo = onSeekTo,
                             advanced = advancedMode,
@@ -1256,7 +1263,9 @@ internal fun VisualizerEditor(
                                 if (trialLoop != null) trialSettings = settings
                             },
                             onTryApply = {
-                                trialSettings?.let { tried ->
+                                trialSettings?.let { trial ->
+                                    // Over the cover, a trial only ever changes the lyrics.
+                                    val tried = if (settings.isCoverStage) settings.copy(lyrics = trial.lyrics) else trial
                                     if (tried != settings) { history.checkpoint(settings); historyTick++; onSettingsChange(tried) }
                                 }
                                 trialSettings = null; trialLoop = null
@@ -1265,6 +1274,7 @@ internal fun VisualizerEditor(
                             songName = musicName,
                             safeZone = safeZone,
                             onSafeZone = { z -> safeZone = z; editorPreferences.edit().putString("safeZone", z.name).apply() },
+                            overlay = settings.isCoverStage,
                         ) else EternoPersonalizationPanel(
                             timeMs = positionMs,
                             songMs = durationMs,

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -738,4 +739,18 @@ private fun TimingChips(selected: CoverTextTiming, onPick: (CoverTextTiming) -> 
 private fun clock(seconds: Float): String {
     val s = seconds.toInt().coerceAtLeast(0)
     return "%d:%02d".format(s / 60, s % 60)
+}
+
+/**
+ * Block 9: Personalizar of the Cover Stage holds two editors, the cover itself and
+ * its lyrics (the Lyrics Studio panel without its background).
+ */
+@Composable
+internal fun CoverEditorSwitch(lyrics: Boolean, lyricsOn: Boolean, onChange: (Boolean) -> Unit) {
+    val haptics = com.eterno.visualizer.ui.theme.rememberEternoHaptics()
+    Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(false to "Capa e efeitos", true to if (lyricsOn) "Letra · ligada" else "Letra").forEach { (mode, label) ->
+            EternoChip(label = label, selected = lyrics == mode, onClick = { haptics.tick(); onChange(mode) })
+        }
+    }
 }

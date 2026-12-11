@@ -27,13 +27,22 @@ enum class CoverShakeTrigger(val label: String) {
 }
 
 /** How one hit moves the picture. */
-enum class CoverShakeStyle(val label: String, val subtitle: String) {
+enum class CoverShakeStyle(val label: String, val subtitle: String, val depth3d: Boolean) {
     PUNCH("Soco", "Um tranco seco numa direção, volta com uma leve sobra e zoom de impacto"),
     RUMBLE("Tremor", "Vibração grave e densa, como um subwoofer sacudindo a câmera"),
     WHIP("Chicote", "Puxão lateral rápido que balança de volta, alternando os lados"),
     TWIST("Giro", "Torção rápida da imagem, alternando o sentido a cada batida"),
     BOUNCE("Quique", "A imagem cai e quica como uma bola, cada quique menor"),
-    GLITCH("Glitch", "Saltos travados de posição com separação RGB, estilo vídeo corrompido")
+    GLITCH("Glitch", "Saltos travados de posição com separação RGB, estilo vídeo corrompido"),
+    // 1.22.0: shakes with depth (they tilt the cover in 3D and split the layers).
+    SLAM("Pancada 3D", "A capa vem para cima da câmera, inclina para frente e volta com mola", true),
+    SWING("Porta 3D", "A capa gira no eixo como uma porta batendo, alternando os lados", true),
+    PARALLAX("Paralaxe", "Fundo e capa se movem em profundidades diferentes, como câmera real", true),
+    QUAKE("Terremoto", "Tremor pesado e lento de baixo para cima, com a capa balançando em 3D", true),
+    DOLLY("Dolly zoom", "Empurrão de câmera: a capa cresce e o fundo recua, sem tremer", true),
+    SPIRAL("Espiral", "A imagem faz um pequeno giro em espiral que se fecha, com inclinação 3D", true);
+
+    constructor(label: String, subtitle: String) : this(label, subtitle, false)
 }
 
 /** What the shake moves. */
@@ -92,8 +101,13 @@ internal class CoverShakeHits(val timesUs: LongArray, val gains: FloatArray) {
 }
 
 internal object CoverShake {
-    /** out: x, y (frame-height units), roll (rad), zoom (fraction), velocity x, y, RGB split. */
-    const val SIZE = 7
+    /**
+     * out: x, y (frame-height units), roll (rad), zoom (fraction), velocity x, y, RGB split,
+     * then (1.22.0) cover yaw, pitch (rad) and layer parallax (0..~1.6).
+     */
+    const val SIZE = 10
+    /** Values one unit hit writes: x, y, roll, zoom, yaw, pitch, parallax. */
+    const val HIT = 7
     /** How many recent hits may still be ringing at once. */
     const val OVERLAP = 3
     private const val FRAME_SEC = 1f / 30f
@@ -104,9 +118,15 @@ internal object CoverShake {
     fun travel(c: CoverStageControls) = .055f * c.shakeStrength
     fun maxRoll(c: CoverStageControls) = (7f * PI.toFloat() / 180f) * c.shakeRotation * c.shakeStrength
     fun maxZoom(c: CoverStageControls) = .09f * c.shakeStrength
+    /** Peak 3D tilt of the cover (rad), scaled by "Profundidade 3D". */
+    fun maxTilt(c: CoverStageControls) = .42f * c.shakeStrength * c.shakeDepth
 
     /** Seconds after which a hit no longer moves anything (< 0.3%). */
-    fun tailSec(c: CoverStageControls) = decaySec(c) * (if (c.shakeStyle == CoverShakeStyle.RUMBLE) 7.5f else 6f)
+    fun tailSec(c: CoverStageControls) = decaySec(c) * when (c.shakeStyle) {
+        CoverShakeStyle.RUMBLE -> 7.5f
+        CoverShakeStyle.QUAKE -> 8f
+        else -> 6f
+    }
 
     /**
      * Fixed camera overscan while the camera shake is on, so a jolt never shows the
@@ -129,11 +149,11 @@ internal object CoverShake {
                  scratch: FloatArray = FloatArray(SCRATCH)) {
         out.fill(0f, 0, SIZE)
         if (c.shakeTrigger == CoverShakeTrigger.OFF || c.shakeStrength <= 0f || hits.size == 0) return
-        sum(c, hits, timeUs, out, 0, scratch)
+        sum(c, hits, timeUs, out, 0, scratch, full = true)
         // Velocity since the previous video frame, for the camera's motion smear.
-        sum(c, hits, timeUs - (FRAME_SEC * 1_000_000f).toLong(), scratch, 4, scratch)
-        out[4] = out[0] - scratch[4]
-        out[5] = out[1] - scratch[5]
+        sum(c, hits, timeUs - (FRAME_SEC * 1_000_000f).toLong(), scratch, HIT, scratch, full = false)
+        out[4] = out[0] - scratch[HIT]
+        out[5] = out[1] - scratch[HIT + 1]
         // The glitch stays crisp (no smear) and splits the colour channels while it jumps.
         if (c.shakeStyle == CoverShakeStyle.GLITCH) {
             out[4] = 0f; out[5] = 0f
@@ -141,20 +161,22 @@ internal object CoverShake {
         }
     }
 
-    const val SCRATCH = 8
+    const val SCRATCH = HIT + 4
 
     private fun sum(c: CoverStageControls, hits: CoverShakeHits, timeUs: Long, out: FloatArray, at: Int,
-                    sample: FloatArray) {
+                    sample: FloatArray, full: Boolean) {
         val tail = tailSec(c)
         var i = MusicEventBus.floor(hits.timesUs, timeUs)
         var used = 0
         var x = 0f; var y = 0f; var r = 0f; var z = 0f
+        var yaw = 0f; var pitch = 0f; var par = 0f
         while (i >= 0 && used < OVERLAP) {
             val age = (timeUs - hits.timesUs[i]) / 1_000_000f
             if (age > tail) break
             hit(c, age, i, sample)
             val g = hits.gains[i]
             x += sample[0] * g; y += sample[1] * g; r += sample[2] * g; z += sample[3] * g
+            yaw += sample[4] * g; pitch += sample[5] * g; par = max(par, sample[6] * g)
             i--; used++
         }
         // Overlapping hits never add up past the chosen strength.
@@ -162,11 +184,20 @@ internal object CoverShake {
         out[at + 1] = soft(y) * travel(c)
         out[at + 2] = soft(r) * maxRoll(c)
         out[at + 3] = soft(z).coerceAtLeast(-.5f) * maxZoom(c)
+        if (full) {
+            out[7] = soft(yaw) * maxTilt(c)
+            out[8] = soft(pitch) * maxTilt(c)
+            out[9] = par.coerceIn(0f, 1.6f) * c.shakeDepth
+        }
     }
 
-    /** One unit hit [age] seconds after it landed: x, y, roll, zoom, each about -1..1. */
+    /**
+     * One unit hit [age] seconds after it landed: x, y, roll, zoom, yaw, pitch (each
+     * about -1..1) and parallax (0..~1.6). The flat styles get their depth from their
+     * own motion: the cover leans the way it is pushed.
+     */
     fun hit(c: CoverStageControls, age: Float, index: Int, out: FloatArray) {
-        out.fill(0f, 0, 4)
+        out.fill(0f, 0, HIT)
         if (age < 0f) return
         val f = frequencyHz(c)
         val d = decaySec(c)
@@ -226,6 +257,70 @@ internal object CoverShake {
                 }
                 out[2] = 0f
             }
+            CoverShakeStyle.SLAM -> {
+                val spring = cos(tau * .40f * f * age)
+                out[0] = .15f * side * a * spring
+                out[1] = -.30f * a * spring
+                out[2] = side * .20f * a * spring
+                out[3] = 1.30f * a * spring
+                out[5] = -a * spring
+                out[6] = 1.3f * a
+            }
+            CoverShakeStyle.SWING -> {
+                val swing = cos(tau * .5f * f * age)
+                out[0] = .30f * side * a * swing
+                out[2] = -side * .15f * a * swing
+                out[3] = .15f * a
+                out[4] = side * a * swing
+                out[6] = .8f * a
+            }
+            CoverShakeStyle.PARALLAX -> {
+                val theta = hash(index, 19) * tau
+                val spring = cos(tau * .35f * f * age)
+                out[0] = cos(theta) * a * spring
+                out[1] = sin(theta) * .7f * a * spring
+                out[3] = .20f * a
+                out[4] = .45f * cos(theta) * a * spring
+                out[5] = -.45f * sin(theta) * a * spring
+                out[6] = 1.6f * a
+            }
+            CoverShakeStyle.QUAKE -> {
+                val aq = (1f - exp(-age / .02f)) * exp(-age / (d * 1.3f))
+                val p = hash(index, 23) * tau
+                val lf = .35f * f
+                out[0] = aq * .45f * sin(tau * lf * 1.3f * age + p)
+                out[1] = aq * (sin(tau * lf * age + p) + .5f * sin(tau * lf * 2.2f * age + 1.9f * p)) / 1.5f
+                out[2] = aq * .45f * sin(tau * lf * .8f * age + 2.4f * p)
+                out[3] = .15f * aq
+                out[4] = aq * .5f * sin(tau * lf * .9f * age + .7f * p)
+                out[5] = aq * .7f * sin(tau * lf * 1.1f * age + 1.3f * p)
+                out[6] = .9f * aq
+            }
+            CoverShakeStyle.DOLLY -> {
+                // Smooth push in and ease back (no spring): the picture travels in depth.
+                val rise = 1f - exp(-age / .06f)
+                val back = exp(-age / (d * 1.4f))
+                val k = rise * back
+                out[3] = 1.4f * k
+                out[5] = -.25f * k
+                out[6] = 1.6f * k
+            }
+            CoverShakeStyle.SPIRAL -> {
+                val turn = tau * .5f * f * age * side
+                out[0] = a * cos(turn)
+                out[1] = a * sin(turn)
+                out[2] = side * .6f * a
+                out[3] = .30f * a
+                out[4] = .6f * a * sin(turn)
+                out[5] = -.6f * a * cos(turn)
+                out[6] = .9f * a
+            }
+        }
+        if (!c.shakeStyle.depth3d) {
+            // Flat styles: with "Profundidade 3D" up, the cover leans with the push.
+            out[4] = .9f * out[0]
+            out[5] = -.9f * out[1]
+            out[6] = .7f * abs(a)
         }
     }
 

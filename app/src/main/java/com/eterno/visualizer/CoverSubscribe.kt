@@ -23,6 +23,16 @@ internal object CoverSubscribe {
     const val MAX_AT = 3600f
     const val MAX_TEXT = 24
 
+    /** Ready-made texts (button, after the tap); the user can still edit both. */
+    enum class Language(val label: String, val text: String, val done: String) {
+        PT("Português", "INSCREVA-SE", "INSCRITO"),
+        EN("English", "SUBSCRIBE", "SUBSCRIBED")
+    }
+
+    /** The preset whose texts match [c], or null for custom texts. */
+    fun languageOf(c: CoverStageControls): Language? =
+        Language.values().firstOrNull { it.text == c.subText && it.done == c.subDoneText }
+
     // Timeline (seconds after the appearance starts).
     private const val POP = .45f
     private const val CURSOR_IN = .35f
@@ -102,6 +112,27 @@ internal object CoverSubscribe {
         val cy = .5f - c.subY.coerceIn(0f, 1f)
         val hh = h * .5f + h * .12f
         return floatArrayOf(cx - w * .5f, cy - hh, cx + w * .5f, cy + hh)
+    }
+
+    /**
+     * Pixel rect (left, top, right, bottom; y down) that holds everything the shader
+     * can draw, for a scissor: the same layout as the shader from the real text widths
+     * ([rowA] = atlas width/height of rows 0 and 1), plus the pop overshoot, the
+     * shadow, the pointer's path and the click ripple.
+     */
+    fun scissor(c: CoverStageControls, w: Int, h: Int, rowA0: Float, rowA1: Float, out: IntArray) {
+        val h0 = height(c) * h
+        val th = h0 * .60f
+        val pillW = max(max(rowA0 * th, rowA1 * th + h0 * .42f) + h0 * .55f, h0 * 2.2f)
+        val groupW = pillW + (if (c.subBell) h0 * 1.22f else 0f)
+        val cx = c.subX.coerceIn(0f, 1f) * w
+        val cy = c.subY.coerceIn(0f, 1f) * h
+        val k = 1.15f // backOut overshoot and slack
+        val half = groupW * .5f * k
+        out[0] = (cx - half - h0 * .6f).toInt().coerceIn(0, w)
+        out[2] = (cx + half + h0 * 2.8f).toInt().coerceIn(0, w)
+        out[1] = (cy - h0 * 1.3f).toInt().coerceIn(0, h)
+        out[3] = (cy + h0 * 3.4f).toInt().coerceIn(0, h)
     }
 
     private fun smooth(x: Float): Float {
@@ -184,7 +215,8 @@ float textRow(int row, vec2 px, float x0, float cy, float h) {
     vec2 l = (px - vec2(x0, cy - h * 0.5)) / vec2(w, h);
     if (l.x < 0.0 || l.y < 0.0 || l.x > 1.0 || l.y > 1.0) return 0.0;
     vec2 uv = vec2(l.x * uRowW[row], (float(row) + l.y) * 0.25);
-    return textureLod(uText, uv, max(log2(160.0 / h), 0.0)).a;
+    // Mip from the on-screen height (the pop scales the text).
+    return textureLod(uText, uv, max(log2(160.0 / max(h * uStateA.y, 1.0)), 0.0)).a;
 }
 
 // Bell in units of its size (y down, origin at the bell's centre), signed distance.

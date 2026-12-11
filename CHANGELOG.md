@@ -10,14 +10,15 @@ Mudanças técnicas registradas em ordem cronológica, separando código, CI e t
   - **Aparece em:** o segundo da música em que surge.
   - **Repetir:** só uma vez, ou a cada 10 a 300 s.
   - **Tamanho**, **posição horizontal** e **posição vertical**.
-  - **Texto do botão** e **texto depois do clique**, até 24 letras cada.
+  - **Idioma:** Português ("INSCREVA-SE" / "INSCRITO") ou English ("SUBSCRIBE" / "SUBSCRIBED").
+  - **Texto do botão** e **texto depois do clique**, até 24 letras cada, para qualquer outro texto.
   - **Sino** e **seta clicando**, cada um com liga/desliga.
   - **Cor do botão.**
 - **Onde aparece:** por cima de tudo e parado, sem tremer com os shakes, igual à tela final. Vale para vídeos longos e Shorts.
 - **Área segura dos Shorts:** o botão entra nos avisos, e "Mover para a área segura" também tira ele de baixo da legenda.
 - **Tempo:** tudo vem do tempo da música, então a prévia e o MP4 ficam iguais.
 - **Projetos antigos:** abrem sem o botão.
-- **Testes:** novo `CoverSubscribeTest` (9 casos).
+- **Testes:** novo `CoverSubscribeTest` (10 casos).
 - **Redmi:** ainda não testado no aparelho.
 
 ## [1.25.0-vinyl · Capa em vinil girando] — 2026-12-11

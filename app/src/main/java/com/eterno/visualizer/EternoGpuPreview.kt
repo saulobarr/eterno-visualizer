@@ -239,6 +239,7 @@ internal class EternoGpuRenderer(
     private var coverSubProgram = 0
     private val coverSubText = CoverPlayerText(appContext, 7)
     private val coverSubState = FloatArray(8)
+    private val coverSubRect = IntArray(4)
     private val coverSubColor = FloatArray(3)
     private var coverSubColorHex = ""
     private val coverPartAge = FloatArray(SparkBursts.MAX_BURSTS)
@@ -1608,8 +1609,9 @@ internal class EternoGpuRenderer(
     /** Animated subscribe button (1.26.0): one premultiplied pass into [fbo], from media time only. */
     private fun drawCoverSubscribe(c: CoverStageControls, fbo: Int, w: Int, h: Int) {
         val mediaSec = mediaTimeMs / 1000f
-        // Off screen: no atlas kept until the next appearance.
-        if (CoverSubscribe.state(c, mediaSec, coverSubState) <= 0f) { coverSubText.release(); return }
+        // Off screen: nothing to draw. The atlas stays (released only when the button is
+        // turned off), so a repeat does not rebuild it on the GL thread at each pop-in.
+        if (CoverSubscribe.state(c, mediaSec, coverSubState) <= 0f) return
         if (coverSubProgram == 0) {
             coverSubProgram = runCatching { link(FULLSCREEN_VS, CoverSubscribeShader.FRAGMENT) }
                 .onFailure { Log.e("EternoCover", "Subscribe shader unavailable", it) }
@@ -1644,10 +1646,17 @@ internal class EternoGpuRenderer(
         val t = coverSubText
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRowA"), t.rowAspect[0], t.rowAspect[1], t.rowAspect[2], t.rowAspect[3])
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRowW"), t.rowWidth[0], t.rowWidth[1], t.rowWidth[2], t.rowWidth[3])
+        // Only the button's rect is shaded, not the whole frame.
+        val r = coverSubRect
+        CoverSubscribe.scissor(c, w, h, t.rowAspect[0], t.rowAspect[1], r)
+        if (r[2] <= r[0] || r[3] <= r[1]) { GLES30.glBindVertexArray(0); return }
+        GLES30.glEnable(GLES30.GL_SCISSOR_TEST)
+        GLES30.glScissor(r[0], h - r[3], r[2] - r[0], r[3] - r[1])
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         GLES30.glDisable(GLES30.GL_BLEND)
+        GLES30.glDisable(GLES30.GL_SCISSOR_TEST)
         GLES30.glBindVertexArray(0)
     }
 

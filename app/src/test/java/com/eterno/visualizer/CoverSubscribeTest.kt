@@ -108,4 +108,13 @@ class CoverSubscribeTest {
         listOf("uText", "uRes", "uStateA", "uStateB", "uPos", "uColor", "uFlags", "uRowA", "uRowW")
             .forEach { assertTrue(it, src.contains("uniform") && Regex("uniform \\w+ $it;").containsMatchIn(src)) }
     }
+
+    @Test
+    fun languagePresetsSetBothTexts() {
+        assertEquals(CoverSubscribe.Language.PT, CoverSubscribe.languageOf(on))
+        val en = on.copy(subText = CoverSubscribe.Language.EN.text, subDoneText = CoverSubscribe.Language.EN.done)
+        assertEquals(CoverSubscribe.Language.EN, CoverSubscribe.languageOf(en))
+        assertEquals("SUBSCRIBE", en.sanitized().subText)
+        assertEquals(null, CoverSubscribe.languageOf(on.copy(subText = "SIGA")))
+    }
 }

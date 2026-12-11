@@ -912,6 +912,14 @@ internal fun CoverStagePanel(
             if (c.subEnabled) {
                 Text("Desenhado do zero, sem marca de nenhuma plataforma. Uma seta entra, clica, " +
                     "o botão vira \"inscrito\" e o sino balança.", color = EternoColors.Muted, fontSize = 11.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val current = CoverSubscribe.languageOf(c)
+                    CoverSubscribe.Language.values().forEach { lang ->
+                        EternoChip(label = lang.label, selected = current == lang, onClick = {
+                            haptics.tick(); set(c.copy(subText = lang.text, subDoneText = lang.done))
+                        })
+                    }
+                }
                 CompactLevel("Aparece em", c.subAt, 0f..300f, display = formatSubTime(c.subAt), default = d.subAt) {
                     set(c.copy(subAt = kotlin.math.round(it)))
                 }

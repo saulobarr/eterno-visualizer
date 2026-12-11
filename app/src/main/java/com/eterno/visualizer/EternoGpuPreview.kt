@@ -323,6 +323,10 @@ internal class EternoGpuRenderer(
     private var autoLiteKey = ""
     private var previewTargetFps = 30
     private var felineLite = false
+    /** Cover Stage with a Shorts player: stage size / frame size in the preview (1.17.0). */
+    private var coverStageRatio = 1f
+    /** ECO in effect for this frame (the auto-lite quality in the preview, the project's in an export). */
+    private var coverStageEco = false
     /** Rain is integrated (never t * speed): changing speed can't run it backwards. */
     private val rain = RainMotion()
 
@@ -592,11 +596,24 @@ internal class EternoGpuRenderer(
         // draws its frame at the screen's own size (no upscale), so the card stays sharp.
         // The heavy stage under it still follows the quality (ECO halves it in drawCoverStage).
         val sharpCard = coverStage && s.cover.playerOn
-        val scale = if (sharpCard) 1.0f else when (quality) {
+        val qualityScale = when (quality) {
             RenderQuality.ECO -> 0.65f
             RenderQuality.BALANCED -> 0.80f
             RenderQuality.HIGH -> 1.0f
         }
+        val scale = if (sharpCard) 1.0f else qualityScale
+        // The stage keeps the size it would have had (scale and cap of the quality in
+        // effect, auto-lite included): only the card gains the screen's resolution.
+        coverStageRatio = if (sharpCard && requestedUs == null) {
+            val cap = when (quality) {
+                RenderQuality.ECO -> 960
+                RenderQuality.BALANCED -> 1280
+                RenderQuality.HIGH -> 1600
+            }
+            AuraTargetSizing.calculate(max(1, width), max(1, height), qualityScale, cap).width /
+                max(1, width).toFloat()
+        } else 1f
+        coverStageEco = quality == RenderQuality.ECO
         val auraTargets = s.scene == StudioScene.AURA ||
             s.scene == StudioScene.CRIMSON || s.scene == StudioScene.REFERENCE || feline
         val targetProfile = if (auraTargets) "aura:$quality:${requestedUs != null}:$sharpCard" else "legacy"
@@ -1611,6 +1628,7 @@ internal class EternoGpuRenderer(
         uniform2f(p, "uCamShake", camShakeX, camShakeY)
         uniform1f(p, "uCamRoll", camRoll)
         uniform1f(p, "uCamZoom", camZoom)
+        uniform1f(p, "uLetterbox", cinemaParams[9])
         uniform2f(p, "uCoverCrop", coverCrop[0], coverCrop[1])
         uniform1f(p, "uCoverTexels", kotlin.math.max(1, kotlin.math.min(coverArt.width, coverArt.height)).toFloat())
         GLES30.glUniform1i(GLES30.glGetUniformLocation(p, "uStyle"), style.shaderValue)
@@ -1679,9 +1697,9 @@ internal class EternoGpuRenderer(
         GLES30.glGetIntegerv(GLES30.GL_VIEWPORT, viewport, 0)
         val fullW = max(16, viewport[2])
         val fullH = max(16, viewport[3])
-        val scaleDiv = if (s.quality == RenderQuality.ECO) 2 else 1
-        val targetW = max(16, fullW / scaleDiv)
-        val targetH = max(16, fullH / scaleDiv)
+        val scaleDiv = if (coverStageEco) 2 else 1
+        val targetW = max(16, (fullW * coverStageRatio).toInt() / scaleDiv)
+        val targetH = max(16, (fullH * coverStageRatio).toInt() / scaleDiv)
         if (felineCompose == null || felineCompose?.w != targetW || felineCompose?.h != targetH) {
             felineCompose?.destroy()
             felineCompose = GpuTarget.create(targetW, targetH)

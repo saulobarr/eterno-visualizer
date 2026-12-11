@@ -32,6 +32,7 @@ uniform float uCompact;       // 1 = tall frame arrangement
 uniform vec2 uCamShake;       // the POST camera: shift (uv), roll, zoom
 uniform float uCamRoll;
 uniform float uCamZoom;
+uniform float uLetterbox;     // Cinema Engine bars (screen edge share), as in the POST
 uniform vec3 uAccent;
 uniform float uTime;          // media seconds
 uniform float uShow;          // stage intro/outro fade
@@ -449,6 +450,11 @@ void main() {
     else if (uStyle == 2) o = glass(q);
     else if (uStyle == 3) o = capsule(q);
     o *= uShow;
+    // The Cinema Engine bars still cover the card (same mask as the POST's cinemaGrade).
+    if (uLetterbox > 0.001) {
+        float edge = min(vUv.y, 1.0 - vUv.y);
+        o *= smoothstep(uLetterbox - 0.002, uLetterbox + 0.002, edge);
+    }
     frag = o;
 }
 """

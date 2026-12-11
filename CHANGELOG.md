@@ -10,6 +10,8 @@ Mudanças técnicas registradas em ordem cronológica, separando código, CI e t
   - Com o player ligado, a prévia desenha o quadro no tamanho da tela. O palco pesado embaixo continua seguindo a qualidade escolhida.
   - O cartão continua acompanhando o tremor, o giro e o zoom da câmera. O shader refaz a mesma conta do passe da câmera, então nada é reamostrado.
   - O borrão de movimento e a separação RGB da câmera não passam mais pelo cartão.
+  - O palco embaixo do cartão continua no tamanho de antes na prévia: a escala e o limite da qualidade em uso, incluindo a redução automática quando o aparelho fica lento. Só o cartão ganha a resolução da tela.
+  - As faixas pretas do Cinema Engine continuam cobrindo o cartão. O tom filmic, o flare e o quadro de impacto do passe da câmera não passam mais por ele.
 - Teste JVM em `CoverPlayerTest` (ordem dos passes e mapeamento igual ao da câmera). Render no PC: 9:16 com e sem câmera, sem erros de GL.
 - Redmi: aprovado pelo fundador até 1.16.1. Esta correção ainda não foi testada no aparelho.
 

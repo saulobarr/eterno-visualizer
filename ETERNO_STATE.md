@@ -12,6 +12,9 @@ Pedido do fundador: "O resto pode implementar". Fica fora o Shorts do drop, que 
 - [ ] Teste no Redmi do lote 24–27.
 - [ ] Próximos lotes: fundo alternativo, keyframes na Capa, cassete/CD, cubo 3D, capa quebrando no drop, cartão de abertura, lista de faixas, karaokê nos Shorts, loop perfeito.
 
+## Merge (11/12)
+- [x] PRs #139 a #159 (1.6.0 a 1.23.0) mesclados na `main` em ordem, com autorização do fundador ("pode mesclar todos que passaram da aprovação").
+
 ## Transições e efeitos de tela, 1.23.0-screen-fx (11/12)
 - [x] Transições: Chicote, Rodopio, Virada 3D, Rebobinar VHS, Choque RGB e Estrobo.
 - [x] Efeitos: Fita ondulando, Barra de interferência, Profundidade de campo, Brilho estourado, Duotone e Retícula.
@@ -46,7 +49,7 @@ Pedido do fundador: "O resto pode implementar". Fica fora o Shorts do drop, que 
 
 ## Shorts — capa e nomes nítidos na prévia, 1.16.2-sharp-shorts (11/12)
 - [x] O cartão do player é desenhado depois do passe da câmera, no tamanho da tela. Só a prévia estava desfocada; o MP4 já saía nítido.
-- [ ] Teste no Redmi.
+- [x] Teste no Redmi: aprovado no lote dos blocos 16–19.
 
 ## Shorts — Prévia 30s sem barras, 1.16.1-preview-bars (11/12)
 - [x] Botão "Barras da música" (só no Prévia 30s): desligado, fica só o quadro enchendo.
@@ -112,13 +115,13 @@ Pedido do fundador: "O resto pode implementar". Fica fora o Shorts do drop, que 
 - [x] Partículas no kick (faíscas, brasas, fumaça, chuva neon, raios) e visualizador em volta da capa (barras, onda, contorno, pontos), tudo pelo tempo de mídia.
 - [x] Conferido em render WebGL2 sem tela (os 9 estilos).
 - [x] Bloco 5 feito em seguida (1.8.0).
-- [ ] Teste no Redmi.
+- [x] Teste no Redmi: aprovado junto com os blocos 3 e 5 (ver 1.8.0).
 
 ## Capa · YouTube — trechos da música e transições, 1.6.0-cover-sections (08/12)
 - [x] Trechos calmo/pesado detectados uma vez por análise; efeitos reduzidos no calmo e inteiros no drop; transições clarão, preto, zoom e glitch.
 - [x] Conferido nas 4 faixas do fundador contra o perfil de energia.
 - [ ] Plano aprovado ("pode implementar tudo"): bloco 4 partículas + visualizador em volta da capa; bloco 5 presets por canal + logo animado; depois do teste no Redmi: thumbnail automática, Shorts do drop, fundo alternativo, exportação profissional, keyframes, kick contra o 808.
-- [ ] Teste no Redmi.
+- [x] Teste no Redmi: aprovado junto com os blocos 4 e 5 (ver 1.8.0).
 
 ## Capa · YouTube — VHS, tela, vinheta e cor no beat, 1.5.0-cover-fx (08/12)
 - [x] Vinheta do fundo que sobe só com batida forte e sai suave; cor no beat (capa, escolhida, arco-íris, saturar); sensibilidade.

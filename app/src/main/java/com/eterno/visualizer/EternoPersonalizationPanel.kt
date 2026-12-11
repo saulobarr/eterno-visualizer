@@ -64,7 +64,11 @@ internal fun EternoPersonalizationPanel(
     timeMs: Long = 0L,
     songMs: Long = 0L,
     beatGridUs: () -> LongArray = { LongArray(0) },
-    onSeekTo: (Long) -> Unit = {}
+    onSeekTo: (Long) -> Unit = {},
+    /** 1.24.0: safe-zone guide of the preview, shared with the Lyrics Studio. */
+    safeZone: SafeZones.Platform = SafeZones.Platform.NONE,
+    onSafeZone: (SafeZones.Platform) -> Unit = {},
+    previewPortrait: Boolean = false
 ) {
     var tab by rememberSaveable { mutableIntStateOf(PanelTab.VISUAL.ordinal) }
     val isSource = settings.scene == StudioScene.REFERENCE
@@ -103,7 +107,8 @@ internal fun EternoPersonalizationPanel(
             // VISUAL: base look and geometry, no camera effects.
             PanelTab.VISUAL -> if (settings.isCoverStage) {
                 // Cover Stage: the cover is the palette; every control lives here.
-                CoverStagePanel(settings, onSettingsChange, onPickBackground, musicName, onPickLogo)
+                CoverStagePanel(settings, onSettingsChange, onPickBackground, musicName, onPickLogo,
+                    safeZone = safeZone, onSafeZone = onSafeZone, portrait = previewPortrait)
             } else {
                 PersonalizationGroup("01","Cores","Uma identidade aplicada a toda a composição",true) {
                     val active=settings.artPalette()

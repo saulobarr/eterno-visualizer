@@ -1275,6 +1275,9 @@ internal fun VisualizerEditor(
                             onSafeZone = { z -> safeZone = z; editorPreferences.edit().putString("safeZone", z.name).apply() },
                             overlay = settings.isCoverStage,
                         ) else EternoPersonalizationPanel(
+                            safeZone = safeZone,
+                            onSafeZone = { z -> safeZone = z; editorPreferences.edit().putString("safeZone", z.name).apply() },
+                            previewPortrait = previewLayout == ExportLayout.PORTRAIT,
                             timeMs = positionMs,
                             songMs = durationMs,
                             beatGridUs = { beatSync.beatGridUs() },

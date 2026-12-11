@@ -2,6 +2,12 @@
 
 **Atualizado:** 2026-11-19. **Fase ativa:** Fase 0 do documento-mestre v2.0 (baseline e diagnóstico), com a Fase 1 começando pelos blocos que não mudam o visual.
 
+## Capa · YouTube — partículas e visualizador em volta da capa, 1.7.0-cover-particles (08/12)
+- [x] Partículas no kick (faíscas, brasas, fumaça, chuva neon, raios) e visualizador em volta da capa (barras, onda, contorno, pontos), tudo pelo tempo de mídia.
+- [x] Conferido em render WebGL2 sem tela (os 9 estilos).
+- [ ] Próximo: bloco 5, presets por canal + logo animado. Depois, parada para o teste no Redmi (blocos 3, 4 e 5).
+- [ ] Teste no Redmi.
+
 ## Capa · YouTube — trechos da música e transições, 1.6.0-cover-sections (08/12)
 - [x] Trechos calmo/pesado detectados uma vez por análise; efeitos reduzidos no calmo e inteiros no drop; transições clarão, preto, zoom e glitch.
 - [x] Conferido nas 4 faixas do fundador contra o perfil de energia.

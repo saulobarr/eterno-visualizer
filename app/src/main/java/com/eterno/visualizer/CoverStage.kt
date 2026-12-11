@@ -192,6 +192,19 @@ data class CoverStageControls(
     val transitionStyle: CoverTransitionStyle = CoverTransitionStyle.OFF,
     val transitionWhen: CoverTransitionWhen = CoverTransitionWhen.DROPS,
     val transitionStrength: Float = .75f,
+    // Particles on the kick and the audio ring around the square (1.7.0).
+    val particleStyle: CoverParticleStyle = CoverParticleStyle.OFF,
+    val particleAmount: Float = .60f,
+    val particleSize: Float = .50f,
+    val particleSpeed: Float = .50f,
+    val particleColor: CoverFxColor = CoverFxColor.COVER,
+    val particleColorHex: String = "#FFB347",
+    val ringStyle: CoverRingStyle = CoverRingStyle.OFF,
+    val ringAmount: Float = .60f,
+    /** Space between the square and the ring (0 = touching). */
+    val ringGap: Float = .30f,
+    val ringColor: CoverFxColor = CoverFxColor.COVER,
+    val ringColorHex: String = "#7FE8FF",
     // Song name and artist (the strings are VisualizerSettings.songTitle / songArtist).
     val songTextEnabled: Boolean = true,
     val songCorner: CoverCorner = CoverCorner.BOTTOM_LEFT,
@@ -280,6 +293,13 @@ data class CoverStageControls(
         beatSensitivity = beatSensitivity.unit(.60f),
         sectionCalm = sectionCalm.unit(.30f),
         transitionStrength = transitionStrength.unit(.75f),
+        particleAmount = particleAmount.unit(.60f),
+        particleSize = particleSize.unit(.50f),
+        particleSpeed = particleSpeed.unit(.50f),
+        particleColorHex = StudioHex.safe(particleColorHex, "#FFB347"),
+        ringAmount = ringAmount.unit(.60f),
+        ringGap = ringGap.unit(.30f),
+        ringColorHex = StudioHex.safe(ringColorHex, "#7FE8FF"),
         songSize = songSize.unit(.35f),
         songMargin = songMargin.unit(.45f),
         songOpacity = songOpacity.unit(.92f),
@@ -627,6 +647,17 @@ internal object CoverStageJson {
         put("transitionStyle", c.transitionStyle.name)
         put("transitionWhen", c.transitionWhen.name)
         put("transitionStrength", c.transitionStrength.toDouble())
+        put("particleStyle", c.particleStyle.name)
+        put("particleAmount", c.particleAmount.toDouble())
+        put("particleSize", c.particleSize.toDouble())
+        put("particleSpeed", c.particleSpeed.toDouble())
+        put("particleColor", c.particleColor.name)
+        put("particleColorHex", c.particleColorHex)
+        put("ringStyle", c.ringStyle.name)
+        put("ringAmount", c.ringAmount.toDouble())
+        put("ringGap", c.ringGap.toDouble())
+        put("ringColor", c.ringColor.name)
+        put("ringColorHex", c.ringColorHex)
         put("songTextEnabled", c.songTextEnabled)
         put("songCorner", c.songCorner.name)
         put("songSize", c.songSize.toDouble())
@@ -735,6 +766,19 @@ internal object CoverStageJson {
             transitionWhen = CoverTransitionWhen.values().firstOrNull { it.name == o.optString("transitionWhen") }
                 ?: d.transitionWhen,
             transitionStrength = f("transitionStrength", d.transitionStrength),
+            particleStyle = CoverParticleStyle.values().firstOrNull { it.name == o.optString("particleStyle") }
+                ?: d.particleStyle,
+            particleAmount = f("particleAmount", d.particleAmount),
+            particleSize = f("particleSize", d.particleSize),
+            particleSpeed = f("particleSpeed", d.particleSpeed),
+            particleColor = CoverFxColor.values().firstOrNull { it.name == o.optString("particleColor") }
+                ?: d.particleColor,
+            particleColorHex = o.optString("particleColorHex", d.particleColorHex),
+            ringStyle = CoverRingStyle.values().firstOrNull { it.name == o.optString("ringStyle") } ?: d.ringStyle,
+            ringAmount = f("ringAmount", d.ringAmount),
+            ringGap = f("ringGap", d.ringGap),
+            ringColor = CoverFxColor.values().firstOrNull { it.name == o.optString("ringColor") } ?: d.ringColor,
+            ringColorHex = o.optString("ringColorHex", d.ringColorHex),
             songTextEnabled = o.optBoolean("songTextEnabled", false),
             songCorner = CoverCorner.values().firstOrNull { it.name == o.optString("songCorner") } ?: d.songCorner,
             songSize = f("songSize", d.songSize),

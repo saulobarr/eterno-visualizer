@@ -221,6 +221,15 @@ internal class EternoGpuRenderer(
     private val coverBeatRgb = FloatArray(4)
     private val coverBeatCustom = FloatArray(3)
     private val coverSection = FloatArray(CoverSectionFx.SIZE)
+    // Particles and ring (1.7.0).
+    private var coverParticleProgram = 0
+    private val coverPartAge = FloatArray(SparkBursts.MAX_BURSTS)
+    private val coverPartStrength = FloatArray(SparkBursts.MAX_BURSTS)
+    private val coverPartSeed = FloatArray(SparkBursts.MAX_BURSTS)
+    private val coverPartRgb = FloatArray(4)
+    private val coverRingRgb = FloatArray(4)
+    private val coverPartCustom = FloatArray(3)
+    private val coverRingCustom = FloatArray(3)
     private val coverSongText = CoverTextTexture(appContext, 6)
     private val coverAuthorText = CoverTextTexture(appContext, 7)
     private val coverRects = FloatArray(8)
@@ -363,6 +372,7 @@ internal class EternoGpuRenderer(
         generativeWorldProgram = 0
         coverStageProgram = 0
         coverBlurProgram = 0
+        coverParticleProgram = 0
         coverBlur = null
         coverVao = 0
         coverArt.resetContext()
@@ -1514,6 +1524,12 @@ internal class EternoGpuRenderer(
             coverFxPlan = CoverFx.Plan(coverClean)
             val beatRgb = StudioHex.color(coverClean.beatColorHex, androidx.compose.ui.graphics.Color.Magenta)
             coverBeatCustom[0] = beatRgb.red; coverBeatCustom[1] = beatRgb.green; coverBeatCustom[2] = beatRgb.blue
+            val partRgb = StudioHex.color(coverClean.particleColorHex, androidx.compose.ui.graphics.Color.White)
+            coverPartCustom[0] = partRgb.red; coverPartCustom[1] = partRgb.green; coverPartCustom[2] = partRgb.blue
+            val ringRgb = StudioHex.color(coverClean.ringColorHex, androidx.compose.ui.graphics.Color.White)
+            coverRingCustom[0] = ringRgb.red; coverRingCustom[1] = ringRgb.green; coverRingCustom[2] = ringRgb.blue
+            CoverParticles.color(coverClean.particleColor, coverPartCustom, coverPartRgb)
+            CoverParticles.color(coverClean.ringColor, coverRingCustom, coverRingRgb)
         }
         val c = coverClean
         val now = beatFrame.mediaTimeUs
@@ -1659,6 +1675,11 @@ internal class EternoGpuRenderer(
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uBeatColor"),
             coverBeatRgb[0], coverBeatRgb[1], coverBeatRgb[2], c.beatColor * coverFxDrives[1] * level)
         uniform2f(p, "uTransition", coverSection[1], coverSection[2])
+        // The ring is a visualizer: calm parts dim it, but never switch it off.
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRing"), c.ringStyle.shaderValue,
+            c.ringAmount * (.4f + .6f * level), c.ringGap, engine.bass.coerceIn(0f, 1f))
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRingColor"),
+            coverRingRgb[0], coverRingRgb[1], coverRingRgb[2], coverRingRgb[3])
         uniform1f(p, "uBeatColorMode", coverBeatRgb[3])
         uniform1f(p, "uCoverSize", CoverStageMath.coverSide(c, aspect))
         uniform1f(p, "uCoverY", CoverStageMath.coverCenterY(c, aspect))
@@ -1689,6 +1710,48 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uReflect", c.fxReflection)
         uniform1f(p, "uSpectrum", c.fxSpectrum)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+
+        // Pass 3: kick particles over the stage, before the POST so the camera carries them.
+        if (c.particleStyle != CoverParticleStyle.OFF && beatOfflineReady && c.particleAmount * level > .01f) {
+            if (coverParticleProgram == 0) {
+                coverParticleProgram = runCatching { link(CoverParticlesShader.VS, CoverParticlesShader.FS) }
+                    .onFailure { Log.e("EternoCover", "Cover particles shader unavailable", it) }
+                    .getOrDefault(-1)
+            }
+            val found = if (coverParticleProgram > 0)
+                beatSync.sparkBursts(now, coverPartAge, coverPartStrength, coverPartSeed) else 0
+            val bursts = CoverParticles.filter(c.particleStyle, found, coverPartAge, coverPartStrength, coverPartSeed)
+            if (bursts > 0) {
+                val pp = coverParticleProgram
+                GLES30.glUseProgram(pp)
+                // Same square as the stage pass (tilt aside): centre, side and rotation.
+                val pulse = if (coverBeatOn) 1f + kotlin.math.min(coverBeat[1], 1.4f) * c.coverPulse * .07f else 1f
+                val side = CoverStageMath.coverSide(c, aspect) * coverScale * pulse * (.94f + .06f * show)
+                uniform2f(pp, "uAspect", fullW.toFloat(), fullH.toFloat())
+                uniform2f(pp, "uCoverC", coverMotion[0], CoverStageMath.coverCenterY(c, aspect) + coverMotion[1])
+                uniform1f(pp, "uCoverS", side)
+                uniform1f(pp, "uCoverRot", coverMotion[2])
+                GLES30.glUniform1i(GLES30.glGetUniformLocation(pp, "uStyle"), c.particleStyle.shaderValue)
+                GLES30.glUniform1i(GLES30.glGetUniformLocation(pp, "uBursts"), bursts)
+                GLES30.glUniform1fv(GLES30.glGetUniformLocation(pp, "uAge"), bursts, coverPartAge, 0)
+                GLES30.glUniform1fv(GLES30.glGetUniformLocation(pp, "uStrength"), bursts, coverPartStrength, 0)
+                GLES30.glUniform1fv(GLES30.glGetUniformLocation(pp, "uSeed"), bursts, coverPartSeed, 0)
+                uniform1f(pp, "uDensity", c.particleAmount * level * show)
+                uniform1f(pp, "uSize", c.particleSize)
+                uniform1f(pp, "uSpeed", c.particleSpeed)
+                uniform1i(pp, "uCover", 4)
+                uniform1f(pp, "uCoverLods", coverArt.lods)
+                GLES30.glUniform4f(GLES30.glGetUniformLocation(pp, "uColor"),
+                    coverPartRgb[0], coverPartRgb[1], coverPartRgb[2], coverPartRgb[3])
+                GLES30.glEnable(GLES30.GL_BLEND)
+                // Smoke darkens a little (premultiplied over); light adds.
+                if (c.particleStyle == CoverParticleStyle.SMOKE)
+                    GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+                else GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE)
+                GLES30.glDrawArraysInstanced(GLES30.GL_TRIANGLES, 0, 6, bursts * CoverParticles.PER_BURST)
+                GLES30.glDisable(GLES30.GL_BLEND)
+            }
+        }
 
         // Shared POST pass: the creator can still add a camera preset or Cinema Engine.
         val time = engine.time * s.sceneSpeed

@@ -43,9 +43,10 @@ class CoverLyricsTest {
         fun root(): File { val here = File(".").canonicalFile; return if (File(here, "README.md").isFile) here else File("..").canonicalFile }
         val src = File(root(), "app/src/main/java/com/eterno/visualizer")
         val preview = File(src, "EternoGpuPreview.kt").readText()
-        val branch = preview.substringAfter("if (s.scene == StudioScene.COVER_STAGE) {").substringBefore("return")
-        assertTrue(branch.contains("drawCoverStage(s)"))
-        assertTrue(branch.indexOf("drawCoverStage(s)") < branch.indexOf("lyricsRenderer.drawOverlay"))
+        // After the background (the stage) and before the Studio layers and the final composite.
+        val frame = preview.substringAfter("drawBackground(s)\n        } else {")
+        val overlayAt = frame.indexOf("lyricsRenderer.drawOverlay")
+        assertTrue(overlayAt in 0 until frame.indexOf("orderedVisualKeys()"))
         // The overlay never binds the window framebuffer: the stage's target carries the text.
         val renderer = File(src, "LyricsRenderer.kt").readText()
         val overlay = renderer.substringAfter("fun drawOverlay(").substringBefore("private fun drawLyrics(")

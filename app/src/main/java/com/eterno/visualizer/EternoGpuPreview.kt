@@ -357,7 +357,8 @@ internal class EternoGpuRenderer(
     private var lastScale = -1f
     private var lastTargetProfile = ""
     private var mediaTimeMs = 0L
-    private val coverLyricsViewport = IntArray(4)
+    /** One lambda for the lyrics' beat clock (no allocation per frame). */
+    private val lyricClockFor: (Float) -> LyricBeatClock = { threshold -> beatSync.lyricClock(threshold) }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         GLES30.glDisable(GLES30.GL_DEPTH_TEST)
@@ -593,6 +594,13 @@ internal class EternoGpuRenderer(
             GLES30.glClearColor(0.004f, 0.005f, 0.011f, 1f)
             GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
         }
+        // Block 9: the song's lyrics over the Cover Stage, from the Lyrics Studio engine, into the
+        // frame's scene target (still bound: the stage restores it), before the final composite.
+        if (CoverLyrics.visible(s)) {
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, target?.fbo ?: 0)
+            GLES30.glViewport(0, 0, target?.w ?: width, target?.h ?: height)
+            lyricsRenderer.drawOverlay(s.lyrics, mediaTimeMs, target?.w ?: width, target?.h ?: height, lyricClockFor)
+        }
         // The native VIZ pipeline already draws the imported scene in graph order.
         // Never paint the old synthetic Aura/Crimson layers on top of it.
         // On imported .viz we skip only the old synthetic background-companion
@@ -788,14 +796,6 @@ internal class EternoGpuRenderer(
         }
         if (s.scene == StudioScene.COVER_STAGE) {
             drawCoverStage(s)
-            // Block 9: the song's lyrics over the cover, from the Lyrics Studio engine, into the
-            // target the stage just drew (drawCoverStage restores its framebuffer and viewport).
-            if (CoverLyrics.visible(s)) {
-                GLES30.glGetIntegerv(GLES30.GL_VIEWPORT, coverLyricsViewport, 0)
-                lyricsRenderer.drawOverlay(s.lyrics, mediaTimeMs, coverLyricsViewport[2], coverLyricsViewport[3]) { threshold ->
-                    beatSync.lyricClock(threshold)
-                }
-            }
             return
         }
         if (s.scene == StudioScene.FELINE || s.scene == StudioScene.PHONK_PULSE ||

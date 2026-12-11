@@ -174,6 +174,10 @@ internal fun VisualizerEditor(
     // L2.2 "Experimentar": temporary Lyrics settings (never saved, not in history) and the phrase loop.
     var trialSettings by remember { mutableStateOf<VisualizerSettings?>(null) }
     var trialLoop by remember { mutableStateOf<LongRange?>(null) }
+    // Block 9: leaving the cover's lyrics editor ends a running "Experimentar" (it is lyrics-only).
+    LaunchedEffect(coverLyricsMode, selectedTab, settings.isCoverStage) {
+        if (settings.isCoverStage && (!coverLyricsMode || selectedTab != 6)) { trialSettings = null; trialLoop = null }
+    }
     val editorHaptics = com.eterno.visualizer.ui.theme.rememberEternoHaptics()
     var savedMessage by remember { mutableStateOf("") }
     // Undo/redo and saved styles for Personalizar; survives switching editor tabs.
@@ -1259,7 +1263,9 @@ internal fun VisualizerEditor(
                                 if (trialLoop != null) trialSettings = settings
                             },
                             onTryApply = {
-                                trialSettings?.let { tried ->
+                                trialSettings?.let { trial ->
+                                    // Over the cover, a trial only ever changes the lyrics.
+                                    val tried = if (settings.isCoverStage) settings.copy(lyrics = trial.lyrics) else trial
                                     if (tried != settings) { history.checkpoint(settings); historyTick++; onSettingsChange(tried) }
                                 }
                                 trialSettings = null; trialLoop = null

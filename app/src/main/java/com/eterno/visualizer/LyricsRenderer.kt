@@ -141,7 +141,7 @@ internal class LyricsRenderer(private val context: Context?) {
             shadowLen = fx(LyricFxType.LONG_SHADOW)?.let { 1f + it.p1 * 9f } ?: 1f,
             scanAmt = amt(fx(LyricFxType.SCAN_LINES)),
             scanDensity = fx(LyricFxType.SCAN_LINES)?.let { .4f + it.p1 * 1.2f } ?: .7f)
-        drawText(track.style, frame, trails, look)
+        drawText(track.style, frame, trails, look, height)
     }
 
     private fun f2(x: Float) = x * x
@@ -391,7 +391,8 @@ internal class LyricsRenderer(private val context: Context?) {
         atlasTex = ids[0]
     }
 
-    private fun drawText(style: LyricTextStyle, frame: LyricsFrame, trails: List<Pair<LyricsFrame, Float>>, look: FxLook) {
+    private fun drawText(style: LyricTextStyle, frame: LyricsFrame, trails: List<Pair<LyricsFrame, Float>>, look: FxLook,
+                         targetHeightPx: Int) {
         if (vao == 0) {
             val ids = IntArray(1)
             GLES30.glGenVertexArrays(1, ids, 0); vao = ids[0]
@@ -427,7 +428,9 @@ internal class LyricsRenderer(private val context: Context?) {
         GLES30.glUniform1f(u("uGlowAmt"), look.glow)
         GLES30.glUniform1f(u("uScanAmt"), look.scanAmt)
         GLES30.glUniform1f(u("uScanDensity"), look.scanDensity)
-        GLES30.glUniform1f(u("uScanPx"), frame.height)
+        // Scan lines count against the real target height (gl_FragCoord is in target pixels), so a
+        // half-size preview target and a native export draw the same number of lines.
+        GLES30.glUniform1f(u("uScanPx"), targetHeightPx.toFloat())
         GLES30.glUniform1f(u("uGlowLod"), 1.5f + 2.5f * look.glowReach)
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)

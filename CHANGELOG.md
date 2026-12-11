@@ -13,7 +13,11 @@ Mudanças técnicas registradas em ordem cronológica, separando código, CI e t
   - A letra sincronizada de outra versão do projeto com a mesma música pode ser reaproveitada (cache por música do L2.3).
 - **Render:**
   - `LyricsRenderer.drawOverlay` desenha só o texto, sem fundo, partículas ou logo.
-  - O texto vai para o mesmo alvo e viewport que a cena da Capa acabou de desenhar, antes da composição final. A tremida da câmera não mexe na letra.
+  - O texto vai para o mesmo alvo da cena, logo depois da Capa e antes das camadas do Studio e da composição final.
+  - A tremida interna da Capa (POST) não mexe na letra. Os efeitos da composição final, se ligados, pegam a letra junto, como pegam a capa: sacudida não clássica, bloom, grão e lente.
+  - Também funciona com a camada de fundo oculta.
+  - As linhas de TV (efeito "Linhas de TV") agora contam pela altura real do alvo: a prévia em meia resolução e o MP4 nativo mostram o mesmo número de linhas, o que conserta também a cena Lyrics.
+  - "Experimentar" na letra da Capa só mexe na letra: sair do editor da letra descarta o teste, e "Aplicar" nunca desfaz mudanças da capa.
   - Mesmo tempo de mídia: prévia = MP4.
 - A thumbnail (1.11.0) não leva a letra.
 - Projetos antigos não mudam: a letra começa desligada.

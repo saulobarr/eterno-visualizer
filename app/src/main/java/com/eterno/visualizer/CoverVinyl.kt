@@ -44,17 +44,21 @@ internal object CoverVinyl {
         return -SCRATCH_TURNS * k
     }
 
+    /** Seconds overload for tests and tools; the renderer passes whole microseconds. */
+    fun turns(c: CoverStageControls, mediaSec: Float, dropsUs: LongArray): Float =
+        turnsAtUs(c, (mediaSec.toDouble() * 1_000_000.0).toLong(), dropsUs)
+
     /**
-     * Record angle in turns (0..1) at [mediaSec]. [dropsUs] are the drop times of the
-     * song (empty = no scratch). Computed in double so a long song keeps its precision.
+     * Record angle in turns (0..1) at [mediaUs]. [dropsUs] are the drop times of the
+     * song (empty = no scratch). Long time in, double maths, so a long song keeps its precision.
      */
-    fun turns(c: CoverStageControls, mediaSec: Float, dropsUs: LongArray): Float {
-        var t = mediaSec.toDouble().coerceAtLeast(0.0) * rpm(c) / 60.0
+    fun turnsAtUs(c: CoverStageControls, mediaUs: Long, dropsUs: LongArray): Float {
+        val us = mediaUs.coerceAtLeast(0L)
+        var t = us / 1_000_000.0 * rpm(c) / 60.0
         if (c.vinylScratch && dropsUs.isNotEmpty()) {
-            val us = (mediaSec * 1_000_000.0).toLong()
             // Only the drops within reach can still move the record.
             for (d in dropsUs) {
-                val a = (us - d) / 1_000_000f
+                val a = ((us - d) / 1_000_000.0).toFloat()
                 if (a < -(PULL_SEC + HOLD_SEC) || a > 1.5f) continue
                 t += scratch(a)
             }

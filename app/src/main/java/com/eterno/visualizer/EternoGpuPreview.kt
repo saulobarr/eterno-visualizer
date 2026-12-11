@@ -2006,11 +2006,11 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uCoverX", CoverStageMath.coverCenterX(c, aspect))
         uniform1f(p, "uCoverRadius", c.coverRadius)
         // Vinyl record (1.25.0): angle from the media time and the analysed drops only.
-        val vinyl = c.coverShape == CoverShape.VINYL
+        val vinyl = c.coverShape == CoverShape.VINYL && !noSquare
         val drops = if (vinyl && beatOfflineReady && beatSync.hasTimeline()) beatSync.sections().dropTimesUs
             else NO_DROPS
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uVinyl"), c.coverShape.shaderValue,
-            if (vinyl) (CoverVinyl.turns(c, mediaSec, drops) * 2.0 * Math.PI).toFloat() else 0f,
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uVinyl"), if (vinyl) 1f else 0f,
+            if (vinyl) (CoverVinyl.turnsAtUs(c, mediaTimeMs * 1000L, drops) * 2.0 * Math.PI).toFloat() else 0f,
             CoverVinyl.labelRadius(c), 0f)
         uniform1f(p, "uCoverShadow", if (noSquare) 0f else c.coverShadow)
         uniform1f(p, "uCoverBorder", c.coverBorder)

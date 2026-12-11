@@ -230,9 +230,9 @@ vec3 vinylDisc(vec2 q, vec2 labUv, vec2 labDx, vec2 labDy, float fwR, vec3 tint,
     vec3 disc = vec3(0.030, 0.030, 0.036) * (0.80 + 0.40 * g);
     float band = smoothstep(lab + 0.02, lab + 0.05, r) * (1.0 - smoothstep(0.93, 0.95, r));
     disc *= mix(0.72, 1.0, band);
-    float a = atan(q.y, q.x + 1e-6);
-    // cos^18 by squaring: the power function is undefined for some inputs on Mali.
-    float gx = abs(cos(a - 0.9));
+    // |cos(angle - 0.9)| as a dot product (no atan); cos^18 by squaring, since the
+    // power function is undefined for some inputs on Mali.
+    float gx = abs(dot(q, vec2(0.62161, 0.78333))) / max(length(q), 1e-4);
     float g2 = gx * gx;
     float g4 = g2 * g2;
     float g16 = g4 * g4 * g4 * g4;
@@ -931,7 +931,17 @@ void main() {
         col *= mix(1.0, 0.80, uReflect * smoothstep(0.0, 0.05, depth));
         if (dm < 0.02) {
             float edge = clamp(0.5 - dm / fwm, 0.0, 1.0);
-            vec3 mirrored = textureLod(uCover, coverUv(clamp(lm + 0.5, 0.0, 1.0)), 1.2 + depth * 14.0).rgb;
+            vec3 mirrored;
+            if (uVinyl.x > 0.5) {
+                // Mirror the record, not the square art: dark disc with the turning label.
+                float lr = max(uVinyl.z, 0.05);
+                vec3 lab = textureLod(uCover, coverUv(clamp(rot(lm, -uVinyl.y) / lr + 0.5, 0.0, 1.0)),
+                    1.2 + depth * 14.0).rgb;
+                float rl = length(lm) * 2.0;
+                mirrored = mix(vec3(0.03, 0.03, 0.036), lab, 1.0 - smoothstep(lr - 0.02, lr + 0.02, rl));
+            } else {
+                mirrored = textureLod(uCover, coverUv(clamp(lm + 0.5, 0.0, 1.0)), 1.2 + depth * 14.0).rgb;
+            }
             float k = uReflect * 0.70 * exp(-depth * 4.5) * edge;
             col = mix(col, mirrored * 0.85, k);
         }

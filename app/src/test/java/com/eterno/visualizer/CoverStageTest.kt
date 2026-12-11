@@ -87,7 +87,7 @@ class CoverStageTest {
         val bad = CoverStageControls(coverSize = 9f, bgZoom = Float.NaN, bgBlur = -1f,
             beatAmount = 7f, coverBorderColor = "verde", fxEcho = Float.POSITIVE_INFINITY)
         val s = bad.sanitized()
-        assertEquals(1f, s.coverSize, 0f)
+        assertEquals(CoverStageControls.MAX_COVER, s.coverSize, 0f)
         assertEquals(CoverStageControls().bgZoom, s.bgZoom, 0f)
         assertEquals(0f, s.bgBlur, 0f)
         assertEquals(1.5f, s.beatAmount, 0f)

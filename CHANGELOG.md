@@ -2,6 +2,56 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.13.0-shorts-player · Shorts — 3 templates de player de música] — 2026-12-11
+
+- **Três templates novos na galeria, estudados nos 5 vídeos de referência do fundador e redesenhados no estilo do Eterno:**
+  - **Shorts · Prévia 30s:**
+    - fundo preto, capa pequena, nome e artista;
+    - anel "30" com o progresso correndo em volta, botão de parar que pulsa no kick, e uma linha com agulhas de espectro;
+    - embaixo, a forma de onda **real** da música (intensidade analisada) passa por uma janela que se enche com o progresso, com borda de tinta ondulada.
+  - **Shorts · Player de vidro:**
+    - cartão de vidro fosco sobre a capa em cinza, girando (redemoinho), com poeira;
+    - capa, nome, artista, barra de progresso, tempo decorrido e restante;
+    - a assinatura do canal entre dois osciloscópios;
+    - nos kicks, glitch com faixas deslizando e RGB separado.
+  - **Shorts · Cápsula de ondas:**
+    - pílula com contorno neon (ciano para azul, com uma luz correndo) e uma fita de 26 linhas de seda ondulando com o grave;
+    - capa redonda girando como disco;
+    - botões aleatório, voltar, pausar, avançar e repetir;
+    - abertura animada: uma bolinha cai, vira círculo e estica até virar a pílula.
+- **Controles "Player · Shorts"** na aba da Capa:
+  - estilo (ou desligado);
+  - fundo preto ou capa desfocada;
+  - botões, progresso e tempo (liga e desliga);
+  - abrir e fechar animado;
+  - tamanho, altura na tela e movimento das ondas;
+  - glitch no kick (vidro);
+  - cor de destaque.
+- **No 9:16** os players usam um arranjo compacto (Prévia 30s com capa maior).
+- **Herdado da Capa:** o player funciona com os looks prontos, que nunca removem o player, com o kit do canal, a tremida, os efeitos de tela, a letra por cima e a exportação.
+- **Render:** um passe novo (`CoverPlayerShader`) entra depois do fundo da Capa e antes do POST, por isso a câmera e os efeitos carregam o player.
+  - Com o fundo preto, o passe da Capa nem roda.
+  - Sem derivadas no shader.
+  - Os textos ficam num atlas (`CoverPlayerText`): título, artista, assinatura e os números 0–9, ":" e "-" para os relógios.
+  - Tudo vem do tempo de mídia: prévia = MP4.
+- **Depois dos revisores (nada bloqueante):**
+  - o vidro calcula o fosco uma vez por pixel, também no glitch;
+  - a fita da Cápsula gira as linhas por multiplicação e só roda o laço onde há fita;
+  - o brilho do contorno só é calculado perto dele;
+  - bordas e textos corretos no modo Econômico;
+  - o atlas de texto é liberado ao desligar o player;
+  - com o fundo preto, as partículas e o desfoque (que ficariam escondidos) não rodam.
+- **Nada de marca de terceiros:** sem logos de apps de música. O texto de marca é a assinatura do canal.
+- **Conferido no PC:** o shader foi renderizado em WebGL2 (mesmo GLSL ES 3.00) em 16:9 e 9:16, com glitch e abertura. Ainda falta o Redmi.
+- **Testes novos em `CoverPlayerTest` (9 casos):**
+  - fita (pico por janela, sem análise, função pura do tempo);
+  - encaixe em 16:9, 9:16 e 1:1;
+  - abrir e fechar;
+  - relógio e progresso;
+  - salvar e abrir; projeto antigo fica sem player;
+  - looks mantêm o player; templates;
+  - contrato shader e renderizador.
+
 ## [1.12.1-preview-clock · Prévia segue a música sem a análise PCM] — 2026-12-11
 
 - **Correção:** com o "Kick independente (PCM)" desligado, ou enquanto a música ainda é analisada, a prévia andava por um relógio próprio (soma do tempo entre quadros). Ela não seguia o player: pausar, pular ou mudar a velocidade deixava letra, transições e textos fora do tempo.

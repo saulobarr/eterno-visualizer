@@ -41,6 +41,7 @@ uniform vec3 uCoverMotion;    // x, y, rotation
 uniform vec2 uTilt;           // yaw, pitch (rad)
 uniform vec2 uStageZoom;      // extra scale of the background and the square (1 = none)
 uniform float uCoverSize;     // side, frame-height units
+uniform float uHideCover;     // 1 = the Shorts player draws the cover (1.13.0)
 uniform float uCoverY;        // centre height
 uniform float uCoverRadius;
 uniform float uCoverShadow;
@@ -536,7 +537,7 @@ void main() {
 
     // ---------- 3. the square ----------
     float fw = max(fwS, 1e-5);
-    float inside = clamp(0.5 - d / fw, 0.0, 1.0);
+    float inside = clamp(0.5 - d / fw, 0.0, 1.0) * (1.0 - uHideCover);
     if (inside > 0.0) {
         vec3 art = textureGrad(uCover, artUv, artDx, artDy).rgb;
         if (uFxLayer > 0.5 && dot(chroma, chroma) > 1e-10) {

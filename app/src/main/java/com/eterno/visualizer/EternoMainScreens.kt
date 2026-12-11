@@ -165,6 +165,7 @@ internal object MainScreensLogic {
 
     /** Templates shown first: few, visually distinct. */
     val featured = listOf(StudioPreset.COVER_SPOTLIGHT, StudioPreset.COVER_VITRINE,
+        StudioPreset.SHORT_PREVIEW, StudioPreset.SHORT_GLASS, StudioPreset.SHORT_CAPSULE,
         StudioPreset.CYBER_REACTOR, StudioPreset.FELINE_REBORN, StudioPreset.PHONK_PULSE)
     /** Name shown on a project card: Lyrics projects are not a spectrum template. */
     fun sceneLabel(scene: StudioScene): String =
@@ -183,6 +184,7 @@ internal object MainScreensLogic {
     }
 
     val gallery = listOf(StudioPreset.COVER_SPOTLIGHT, StudioPreset.COVER_VITRINE,
+        StudioPreset.SHORT_PREVIEW, StudioPreset.SHORT_GLASS, StudioPreset.SHORT_CAPSULE,
         StudioPreset.CYBER_REACTOR,
         StudioPreset.FELINE_REBORN, StudioPreset.PHONK_PULSE, StudioPreset.FELINE,
         StudioPreset.AURA, StudioPreset.AVEE_REFERENCE)

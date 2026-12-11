@@ -2,21 +2,28 @@
 
 **Atualizado:** 2026-11-19. **Fase ativa:** Fase 0 do documento-mestre v2.0 (baseline e diagnóstico), com a Fase 1 começando pelos blocos que não mudam o visual.
 
+## Shorts — 3 templates de player, 1.13.0-shorts-player (11/12)
+- [x] Estudados os 5 vídeos de referência do fundador: 3 estilos (Prévia 30s, Player de vidro, Cápsula de ondas), redesenhados no estilo do Eterno, sem marcas de terceiros.
+- [x] Player é uma camada da Capa (looks, kit, tremida, letra e exportação continuam valendo). Controles com liga e desliga para tudo.
+- [x] Renderizado no PC em WebGL2, em 16:9 e 9:16.
+- [ ] Teste no Redmi.
+- Pedido do fundador (11/12): depois disso vêm a tela final (com liga, desliga e ajustes), a linha de tradução (com liga e desliga) e a melhoria do áudio (kick separado do 808).
+
 ## Prévia segue a música sem PCM, 1.12.1-preview-clock (11/12)
 - [x] Sem o "Kick independente (PCM)" ou durante a análise, a prévia agora segue a posição do player (pausa, pulo, velocidade), não um relógio próprio. Editor sem música mantém a animação livre.
 - [x] Exportação sem PCM: o tempo dos shaders segue o quadro exportado, não a velocidade do render.
-- [ ] Teste no Redmi (junto com 1.11.0 e 1.12.0).
+- [x] Teste no Redmi: aprovado pelo fundador (junto com 1.11.0 e 1.12.0, 11/12).
 
 ## Capa · YouTube — letra em cima da capa, 1.12.0-cover-lyrics (11/12)
 - [x] Personalizar da Capa ganha "Capa e efeitos | Letra". A letra usa o próprio Lyrics Studio (texto, sincronia, linha do tempo, estilo, animação, efeitos, ritmo), sem a aba Fundo: o fundo é a capa.
 - [x] Desenhada no mesmo alvo da cena, antes da composição final: aparece na prévia e no MP4 igual. A thumbnail não leva letra (o título grande é o texto dela).
-- [ ] Teste no Redmi.
+- [x] Teste no Redmi: aprovado (11/12).
 - Decisões do fundador (11/12): capítulos automáticos ficam para depois; Shorts vai seguir um modelo que ele vai enviar; nada de looks de lyrics para phonk.
 
 ## Capa · YouTube — thumbnail automática, 1.11.0-cover-thumbnail (08/12)
 - [x] Na tela de exportação: "Thumbnail do YouTube · 1280×720". A própria cena, desenhada pelo mesmo motor do MP4, no golpe mais forte logo após o drop (ou onde o player parou), com o título grande por cima.
 - [x] Fundador aprovou no Redmi os blocos 6 e 7 ("o resto está perfeito"); o áudio ainda será refinado.
-- [ ] Teste no Redmi.
+- [x] Teste no Redmi: aprovado (11/12).
 
 ## Capa · YouTube — posição livre dos textos e do logo, 1.10.0-text-position (08/12)
 - [x] Música, assinatura e logo ganham "Posição horizontal" e "Posição vertical" (de 0% no canto até 100% no outro lado). Nunca saem da tela e guardam a borda de segurança.
@@ -28,7 +35,7 @@
 - [x] A Capa reage ao som de verdade em cada golpe, não só aos kicks detectados. Modos: som direto, kicks detectados, misto.
 - [x] Avanço de exibição na prévia (2 quadros, 8–50 ms) para o visual não chegar atrasado na tela. O MP4 não usa.
 - [x] Conferido nas 4 músicas de estudo (gráfico JVM): pulsos em golpes que o detector antigo perdia.
-- [ ] Teste no Redmi.
+- [x] Teste no Redmi: aprovado (o áudio ainda será refinado).
 
 ## Capa · YouTube — looks prontos, kit do canal e logo animado, 1.8.0-cover-logo (08/12)
 - [x] 6 looks de um toque; kit do canal aplicado a todo projeto novo da Capa; logo no canto com 6 animações.

@@ -223,6 +223,11 @@ internal class EternoGpuRenderer(
     private val coverSection = FloatArray(CoverSectionFx.SIZE)
     // Particles and ring (1.7.0).
     private var coverParticleProgram = 0
+    private var coverPlayerProgram = 0
+    private val coverPlayerText = CoverPlayerText(appContext, 6)
+    private val coverPlayerTape = FloatArray(CoverPlayerMath.TAPE_BARS)
+    private val coverPlayerAccent = FloatArray(3)
+    private var coverPlayerAccentHex = ""
     private val coverPartAge = FloatArray(SparkBursts.MAX_BURSTS)
     private val coverPartStrength = FloatArray(SparkBursts.MAX_BURSTS)
     private val coverPartSeed = FloatArray(SparkBursts.MAX_BURSTS)
@@ -380,6 +385,8 @@ internal class EternoGpuRenderer(
         coverStageProgram = 0
         coverBlurProgram = 0
         coverParticleProgram = 0
+        coverPlayerProgram = 0
+        coverPlayerText.resetContext()
         coverBlur = null
         coverVao = 0
         coverArt.resetContext()
@@ -1487,6 +1494,71 @@ internal class EternoGpuRenderer(
      * All motion and beat inputs come from media time and the analysed kick
      * ([CoverStageMath]); then the shared POST pass (PostCamera + Cinema Engine).
      */
+    /** Shorts player (1.13.0): one premultiplied pass over the stage in [compose]. */
+    private fun drawCoverPlayer(s: VisualizerSettings, c: CoverStageControls, compose: GpuTarget,
+                                aspect: Float, fullW: Int, fullH: Int, mediaSec: Float,
+                                duration: Float, show: Float, react: Float) {
+        if (coverPlayerProgram == 0) {
+            coverPlayerProgram = runCatching { link(FULLSCREEN_VS, CoverPlayerShader.FRAGMENT) }
+                .onFailure { Log.e("EternoCover", "Cover player shader unavailable", it) }
+                .getOrDefault(-1)
+        }
+        val p = coverPlayerProgram
+        if (p <= 0) return
+        coverPlayerText.ensure(s.songTitle, s.songArtist, if (c.authorEnabled) c.authorText else "")
+        if (c.playerAccentHex != coverPlayerAccentHex) {
+            coverPlayerAccentHex = c.playerAccentHex
+            val rgb = StudioHex.color(c.playerAccentHex, androidx.compose.ui.graphics.Color.White)
+            coverPlayerAccent[0] = rgb.red; coverPlayerAccent[1] = rgb.green; coverPlayerAccent[2] = rgb.blue
+        }
+        val shift = beatSync.playerTape(mediaTimeMs * 1000L, coverPlayerTape)
+        val style = c.playerStyle
+        // Glitch only on a real kick: kickEnv from the analysis, never the live FFT.
+        val kickEnv = if (beatOfflineReady && engine.kickAgeMs >= 0f)
+            CoverStageMath.kickEnvelope(engine.kickAgeMs, engine.kickConfidence) else 0f
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, compose.fbo)
+        GLES30.glViewport(0, 0, compose.w, compose.h)
+        texture(6, coverPlayerText.id)
+        GLES30.glUseProgram(p)
+        uniform1i(p, "uCover", 4)
+        uniform1i(p, "uBlur", 5)
+        uniform1i(p, "uSpec", 3)
+        uniform1i(p, "uText", 6)
+        // The pass's own target size: edges and text mips stay right in ECO (half size).
+        uniform2f(p, "uAspect", compose.w.toFloat(), compose.h.toFloat())
+        uniform2f(p, "uCoverCrop", coverCrop[0], coverCrop[1])
+        uniform1f(p, "uCoverTexels", kotlin.math.max(1, kotlin.math.min(coverArt.width, coverArt.height)).toFloat())
+        GLES30.glUniform1i(GLES30.glGetUniformLocation(p, "uStyle"), style.shaderValue)
+        uniform1f(p, "uScale", CoverPlayerMath.scale(style, aspect, c.playerSize))
+        uniform1f(p, "uOffsetY", CoverPlayerMath.offsetY(c.playerY))
+        uniform1f(p, "uCompact", if (CoverPlayerMath.compact(aspect)) 1f else 0f)
+        uniform1f(p, "uBackdrop", if (c.playerBackdrop) 1f else 0f)
+        uniform3f(p, "uAccent", coverPlayerAccent[0], coverPlayerAccent[1], coverPlayerAccent[2])
+        uniform1f(p, "uTime", mediaSec)
+        uniform1f(p, "uShow", show)
+        uniform1f(p, "uIntro", CoverPlayerMath.intro(c.playerIntro, mediaSec, duration))
+        uniform1f(p, "uKick", react.coerceIn(0f, 1.4f))
+        uniform1f(p, "uGlitch", if (style == CoverPlayerStyle.GLASS) (c.playerGlitch * kickEnv).coerceIn(0f, 1f) else 0f)
+        uniform1f(p, "uMotion", c.playerMotion)
+        uniform1f(p, "uControls", if (c.playerControls) 1f else 0f)
+        uniform1f(p, "uProgress", CoverPlayerMath.progress(mediaSec, duration))
+        uniform1f(p, "uElapsed", mediaSec.coerceAtLeast(0f))
+        uniform1f(p, "uTotal", duration.coerceAtLeast(0f))
+        GLES30.glUniform1fv(GLES30.glGetUniformLocation(p, "uTape"), coverPlayerTape.size, coverPlayerTape, 0)
+        uniform1f(p, "uTapeShift", shift)
+        val t = coverPlayerText
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRowA"), t.rowAspect[0], t.rowAspect[1], t.rowAspect[2], t.rowAspect[3])
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRowW"), t.rowWidth[0], t.rowWidth[1], t.rowWidth[2], t.rowWidth[3])
+        if (c.playerBackdrop) {
+            GLES30.glDisable(GLES30.GL_BLEND)
+        } else {
+            GLES30.glEnable(GLES30.GL_BLEND)
+            GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        }
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        GLES30.glDisable(GLES30.GL_BLEND)
+    }
+
     private fun drawCoverStage(s: VisualizerSettings) {
         if (coverStageProgram == 0) {
             coverStageProgram = runCatching { link(FULLSCREEN_VS, CoverStageShader.FRAGMENT) }
@@ -1638,7 +1710,9 @@ internal class EternoGpuRenderer(
         uniform2f(p, "uCoverCrop", coverCrop[0], coverCrop[1])
         uniform1f(p, "uCoverTexel", 1f / max(1, kotlin.math.min(coverArt.width, coverArt.height)))
         uniform1f(p, "uLod", CoverStageMath.blurLod(c, coverBeat[0], bgFx, coverArt.lods))
-        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        // Nobody reads the blur under an opaque Prévia 30s or Cápsula player.
+        if (!(c.playerOn && c.playerBackdrop && c.playerStyle != CoverPlayerStyle.GLASS))
+            GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
 
         // Pass 2: the whole stage.
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, compose.fbo)
@@ -1649,9 +1723,12 @@ internal class EternoGpuRenderer(
         // Overlay texts and the intro/outro, all from media time.
         val duration = beatSync.trackDurationSeconds()
         val show = CoverStageMath.show(c, mediaSec, duration)
-        val songOn = c.songTextEnabled &&
+        // Shorts player: the card carries the cover, the name and the signature itself.
+        val player = c.playerOn
+        if (!player) coverPlayerText.release()
+        val songOn = !player && c.songTextEnabled &&
             coverSongText.ensureSong(s.songTitle, s.songArtist, c.songCorner.left)
-        val authorOn = c.authorEnabled && coverAuthorText.ensureAuthor(c.authorText, c.authorCorner.left)
+        val authorOn = !player && c.authorEnabled && coverAuthorText.ensureAuthor(c.authorText, c.authorCorner.left)
         if (!songOn) coverSongText.release()
         if (!authorOn) coverAuthorText.release()
         CoverStageMath.textRect(c.songCorner, CoverStageMath.songHeight(c) * coverSongText.heightScale,
@@ -1707,7 +1784,8 @@ internal class EternoGpuRenderer(
             CoverStageMath.textAlpha(c.authorFx, c.authorOpacity, c, mediaSec, react, show) else 0f)
         uniform1f(p, "uSongSheen", if (c.songFx == CoverTextFx.SHEEN) 1f else 0f)
         uniform1f(p, "uAuthorSheen", if (c.authorFx == CoverTextFx.SHEEN) 1f else 0f)
-        uniform1f(p, "uProgress", if (c.progressBar && duration > 0f)
+        uniform1f(p, "uHideCover", if (player) 1f else 0f)
+        uniform1f(p, "uProgress", if (!player && c.progressBar && duration > 0f)
             (mediaSec / duration).coerceIn(0f, 1f) else -1f)
         uniform2f(p, "uAspect", fullW.toFloat(), fullH.toFloat())
         uniform2f(p, "uCoverCrop", coverCrop[0], coverCrop[1])
@@ -1732,7 +1810,7 @@ internal class EternoGpuRenderer(
             coverBeatRgb[0], coverBeatRgb[1], coverBeatRgb[2], c.beatColor * coverFxDrives[1] * level)
         uniform2f(p, "uTransition", coverSection[1], coverSection[2])
         // The ring is a visualizer: calm parts dim it, but never switch it off.
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRing"), c.ringStyle.shaderValue,
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRing"), if (player) 0f else c.ringStyle.shaderValue,
             c.ringAmount * (.4f + .6f * level), c.ringGap,
             (if (directOn) react else engine.bass).coerceIn(0f, 1f))
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRingColor"),
@@ -1741,10 +1819,10 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uCoverSize", CoverStageMath.coverSide(c, aspect))
         uniform1f(p, "uCoverY", CoverStageMath.coverCenterY(c, aspect))
         uniform1f(p, "uCoverRadius", c.coverRadius)
-        uniform1f(p, "uCoverShadow", c.coverShadow)
+        uniform1f(p, "uCoverShadow", if (player) 0f else c.coverShadow)
         uniform1f(p, "uCoverBorder", c.coverBorder)
         uniform3f(p, "uBorderColor", coverBorder.red, coverBorder.green, coverBorder.blue)
-        uniform1f(p, "uCoverGlow", c.coverGlow)
+        uniform1f(p, "uCoverGlow", if (player) 0f else c.coverGlow)
         uniform1f(p, "uCoverPulse", if (coverBeatOn) c.coverPulse else 0f)
         uniform1f(p, "uBgZoom", c.bgZoom)
         uniform1f(p, "uBgBright", c.bgBrightness)
@@ -1763,13 +1841,21 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uLeak", c.fxLightLeak)
         uniform1f(p, "uSheen", c.fxSheen)
         uniform1f(p, "uGrain", c.fxGrain)
-        uniform1f(p, "uEcho", c.fxEcho)
-        uniform1f(p, "uReflect", c.fxReflection)
-        uniform1f(p, "uSpectrum", c.fxSpectrum)
-        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        uniform1f(p, "uEcho", if (player) 0f else c.fxEcho)
+        uniform1f(p, "uReflect", if (player) 0f else c.fxReflection)
+        uniform1f(p, "uSpectrum", if (player) 0f else c.fxSpectrum)
+        if (player && c.playerBackdrop) {
+            // The player paints the whole frame black: skip the stage pass entirely.
+            GLES30.glClearColor(0f, 0f, 0f, 1f)
+            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+        } else {
+            GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        }
 
         // Pass 3: kick particles over the stage, before the POST so the camera carries them.
-        if (c.particleStyle != CoverParticleStyle.OFF && beatOfflineReady && c.particleAmount * level > .01f) {
+        // An opaque player (black backdrop) would cover the particles: skip them.
+        if (!(player && c.playerBackdrop) &&
+            c.particleStyle != CoverParticleStyle.OFF && beatOfflineReady && c.particleAmount * level > .01f) {
             if (coverParticleProgram == 0) {
                 coverParticleProgram = runCatching { link(CoverParticlesShader.VS, CoverParticlesShader.FS) }
                     .onFailure { Log.e("EternoCover", "Cover particles shader unavailable", it) }
@@ -1809,6 +1895,9 @@ internal class EternoGpuRenderer(
                 GLES30.glDisable(GLES30.GL_BLEND)
             }
         }
+
+        // Pass 4: the Shorts player card, before the POST so the camera carries it.
+        if (player) drawCoverPlayer(s, c, compose, aspect, fullW, fullH, mediaSec, duration, show, react)
 
         // Shared POST pass: the creator can still add a camera preset or Cinema Engine.
         val time = engine.time * s.sceneSpeed

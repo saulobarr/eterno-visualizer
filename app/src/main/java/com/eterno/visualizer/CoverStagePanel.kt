@@ -986,7 +986,8 @@ internal fun CoverStagePanel(
             CompactToggle("Ativar", c.openEnabled) { set(c.copy(openEnabled = it)) }
             if (c.openEnabled) {
                 Text("Aparece no começo do vídeo, parado (sem tremer), e depois abre para o palco. " +
-                    "Título e artista vazios usam os da música.", color = EternoColors.Muted, fontSize = 11.sp)
+                    "Título e artista vazios usam os da música, quando preenchidos no projeto. A entrada do palco, " +
+                    "o nome da música e o player esperam o cartão abrir; o botão Inscreva-se espera ele terminar.", color = EternoColors.Muted, fontSize = 11.sp)
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     CoverOpenStyle.values().forEach { style ->
@@ -1002,7 +1003,7 @@ internal fun CoverStagePanel(
                 }
                 OutlinedTextField(value = c.openKicker,
                     onValueChange = { onSettingsChange(settings.copy(cover = c.copy(
-                        openKicker = it.replace('\n', ' ').take(CoverOpening.MAX_TEXT)))) },
+                        openKicker = it.replace('\n', ' ').take(CoverOpening.MAX_KICKER)))) },
                     label = { Text("Chamada (em cima)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = c.openTitle,
                     onValueChange = { onSettingsChange(settings.copy(cover = c.copy(

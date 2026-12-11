@@ -18,9 +18,22 @@ internal object CoverOpening {
     const val MIN_SECONDS = 2f
     const val MAX_SECONDS = 8f
     const val MAX_TEXT = 60
+    /** The atlas keeps 40 characters of the kicker row. */
+    const val MAX_KICKER = 40
     /** Seconds the card takes to open at the end. */
     const val OUT = .8f
     const val STATE_SIZE = 6
+
+    /**
+     * Seconds the stage's intro (and what waits for it: song name, player entrance) is
+     * pushed back, so the card opens onto the stage coming in instead of a black one.
+     */
+    fun delay(c: CoverStageControls): Float =
+        if (c.openEnabled) (c.openSeconds.coerceIn(MIN_SECONDS, MAX_SECONDS) - OUT).coerceAtLeast(0f) else 0f
+
+    /** Media second the card is gone (0 when off): the subscribe button waits for it. */
+    fun end(c: CoverStageControls): Float =
+        if (c.openEnabled) c.openSeconds.coerceIn(MIN_SECONDS, MAX_SECONDS) else 0f
 
     fun title(c: CoverStageControls, songTitle: String): String =
         c.openTitle.trim().ifEmpty { songTitle.trim() }
@@ -106,16 +119,25 @@ void over(inout vec4 o, vec3 c, float a) {
 
 float hash(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
 
-// One atlas row centred at c (pixels, y down), line height h pixels, extra blur in mip levels.
+// One atlas row centred at c (pixels, y down), line height h pixels, extra blur in mip
+// levels. A blurred read reaches past the text box by the blur's own width, clamped to
+// the row so it never picks up the next atlas row.
 float textAt(int row, vec2 px, vec2 c, float h, float blur) {
     float a = uRowA[row];
     if (a <= 0.0 || h <= 0.0) return 0.0;
     h = min(h, uRes.x * 0.86 / a);
     float w = h * a;
     vec2 l = (px - (c - vec2(w, h) * 0.5)) / vec2(w, h);
-    if (l.x < 0.0 || l.y < 0.0 || l.x > 1.0 || l.y > 1.0) return 0.0;
-    vec2 uv = vec2(l.x * uRowW[row], (float(row) + l.y) * 0.25);
-    return textureLod(uText, uv, max(log2(160.0 / h), 0.0) + blur).a;
+    float lod = max(log2(160.0 / h), 0.0);
+    float m = blur > 0.0 ? exp2(lod + blur) * 0.6 / 160.0 : 0.0;
+    if (l.x < -m / a || l.y < -m || l.x > 1.0 + m / a || l.y > 1.0 + m) return 0.0;
+    float hv = 0.5 / 640.0;
+    vec2 uv = vec2(clamp(l.x * uRowW[row], 0.0, uRowW[row]),
+                   clamp((float(row) + l.y) * 0.25, float(row) * 0.25 + hv, float(row + 1) * 0.25 - hv));
+    // Outside the box the blurred read fades to nothing at the margin (no hard edge).
+    float beyond = max(max(-l.x, l.x - 1.0) * a, max(-l.y, l.y - 1.0));
+    float keep = m > 0.0 ? 1.0 - smoothstep(0.0, m, beyond) : 1.0;
+    return textureLod(uText, uv, lod + blur).a * keep;
 }
 
 void main() {

@@ -1943,7 +1943,7 @@ internal class EternoGpuRenderer(
         uniform3f(p, "uAccent", coverPlayerAccent[0], coverPlayerAccent[1], coverPlayerAccent[2])
         uniform1f(p, "uTime", mediaSec)
         uniform1f(p, "uShow", show)
-        uniform1f(p, "uIntro", CoverPlayerMath.intro(c.playerIntro, mediaSec, duration))
+        uniform1f(p, "uIntro", CoverPlayerMath.intro(c.playerIntro, mediaSec - CoverOpening.delay(c), duration - CoverOpening.delay(c)))
         uniform1f(p, "uKick", react.coerceIn(0f, 1.4f))
         uniform1f(p, "uGlitch", if (style == CoverPlayerStyle.GLASS) (c.playerGlitch * kickEnv).coerceIn(0f, 1f) else 0f)
         uniform1f(p, "uMotion", c.playerMotion)

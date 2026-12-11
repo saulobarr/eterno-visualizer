@@ -545,7 +545,7 @@ data class CoverStageControls(
         openSeconds = openSeconds.valid(CoverOpening.MIN_SECONDS, CoverOpening.MAX_SECONDS, 3.5f),
         openTitle = openTitle.replace('\n', ' ').trim().take(CoverOpening.MAX_TEXT),
         openSubtitle = openSubtitle.replace('\n', ' ').trim().take(CoverOpening.MAX_TEXT),
-        openKicker = openKicker.replace('\n', ' ').trim().take(CoverOpening.MAX_TEXT),
+        openKicker = openKicker.replace('\n', ' ').trim().take(CoverOpening.MAX_KICKER),
         openAccentHex = StudioHex.safe(openAccentHex, "#FFD166"),
         subAt = subAt.valid(0f, CoverSubscribe.MAX_AT, 8f),
         subEvery = if (subEvery.isFinite() && subEvery > 0f)
@@ -850,7 +850,8 @@ internal object CoverStageMath {
      */
     fun show(c: CoverStageControls, timeSec: Float, durationSec: Float): Float {
         if (!c.introOutro) return 1f
-        val t = timeSec.coerceAtLeast(0f)
+        // 1.30.0: with the opening card the intro starts as the card opens.
+        val t = (timeSec - CoverOpening.delay(c)).coerceAtLeast(0f)
         var v = smooth(t / c.introSeconds)
         if (durationSec > c.introSeconds + c.outroSeconds + 1f)
             v = min(v, smooth((durationSec - t) / c.outroSeconds))
@@ -865,7 +866,7 @@ internal object CoverStageMath {
      * Every appearance has a [TEXT_TRANSITION] in and out, all from media time.
      */
     fun songVisibility(c: CoverStageControls, timeSec: Float, durationSec: Float): Float {
-        val first = if (c.introOutro) c.introSeconds * .6f else .4f
+        val first = (if (c.introOutro) c.introSeconds * .6f else .4f) + CoverOpening.delay(c)
         val len = c.songShowSeconds
         // The last appearance ends a little before the outro starts.
         val lastEnd = if (durationSec > 0f)
@@ -895,7 +896,7 @@ internal object CoverStageMath {
             CoverTextFx.NONE, CoverTextFx.SHEEN, CoverTextFx.REVEAL -> 1f
             CoverTextFx.FADE_IN -> {
                 // Arrives a little after the picture, so the cover is seen first.
-                val start = if (c.introOutro) c.introSeconds * .6f else .4f
+                val start = (if (c.introOutro) c.introSeconds * .6f else .4f) + CoverOpening.delay(c)
                 smooth((timeSec - start) / 1.2f)
             }
             CoverTextFx.BREATHE -> .62f + .38f * (.5f + .5f * sin(timeSec * (2f * PI.toFloat() / 6f)))

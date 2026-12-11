@@ -25,7 +25,8 @@ internal object EternoBatchExport {
         val title = musicName.substringBeforeLast('.')
             .replace(Regex("\\s*[\\(\\[]\\d+[\\)\\]]"), "").trim().take(40)
         // The Cover Stage draws its own song name from the same fields.
-        val perTrack = base.songCardEnabled || (base.isCoverStage && base.cover.songTextEnabled)
+        val perTrack = base.songCardEnabled ||
+            (base.isCoverStage && (base.cover.songTextEnabled || base.cover.openEnabled))
         return base.copy(showTimecode = false,
             songTitle = if (perTrack) title else base.songTitle,
             songArtist = if (perTrack) "" else base.songArtist)

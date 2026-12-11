@@ -13,6 +13,12 @@ Mudanças técnicas registradas em ordem cronológica, separando código, CI e t
   - Ajustes: duração (2 a 8 s), chamada, título e linha de baixo (vazios usam o nome da música e o artista), cor de destaque.
   - Fica parado sobre o quadro final (não treme com a câmera), no mesmo caminho da prévia e do MP4.
   - Funciona no formato deitado e no vertical.
+  - Convive com o resto:
+    - a entrada do palco, o nome da música e a entrada do player dos Shorts esperam o cartão abrir;
+    - o botão Inscreva-se espera o cartão terminar;
+    - a exportação em lote usa o título de cada música;
+    - os estilos salvos não levam os textos do cartão.
+  - A chamada aceita até 40 caracteres.
 - **Tempo de mídia:** tudo vem do segundo da música; o piscar do neon também.
 - **Testes:** `CoverOpeningTest` (janela de tempo, tudo entra antes de abrir em qualquer duração, textos da música, salvar e limites, layout dentro do quadro).
 

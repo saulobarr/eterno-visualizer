@@ -54,6 +54,22 @@ class CoverOpeningTest {
     }
 
     @Test
+    fun theStageAndTheButtonWaitForTheCard() {
+        val c = on.copy(openSeconds = 4f, introOutro = true, introSeconds = 2f, subEnabled = true, subAt = 1f)
+        val d = CoverOpening.delay(c)
+        assertEquals(4f - CoverOpening.OUT, d, 1e-6f)
+        assertEquals(0f, CoverStageMath.show(c, d, 0f), 1e-6f)
+        assertTrue(CoverStageMath.show(c, d + 1f, 0f) > 0f)
+        assertEquals(1f, CoverStageMath.show(c.copy(openEnabled = false), 2f, 0f), 1e-6f)
+        assertEquals(-1f, CoverSubscribe.age(c, 3.9f), 0f)
+        assertTrue(CoverSubscribe.age(c, 4.1f) >= 0f)
+        val clipped = CoverStageControls(openKicker = "k".repeat(60)).sanitized()
+        assertEquals(CoverOpening.MAX_KICKER, clipped.openKicker.length)
+        val style = StudioStyles.capture(VisualizerSettings(cover = c.copy(openTitle = "Song X")))
+        assertEquals("", style.cover.openTitle)
+    }
+
+    @Test
     fun layoutStaysInTheFrame() {
         val l = FloatArray(8)
         for (a in floatArrayOf(9f / 16f, 1f, 16f / 9f, 21f / 9f)) {

@@ -7,8 +7,9 @@ Pedido do fundador: "O resto pode implementar". Fica fora o Shorts do drop, que 
 - [x] Bloco 24, 1.24.0-safe-zones: guia de área segura dos Shorts na Capa, com avisos, "Mover para a área segura" e "Diminuir até caber". PR #161.
 - [x] Bloco 25, 1.25.0-vinyl: capa em vinil girando, com rpm, selo e scratch no drop. Revisões de determinismo e GLES aplicadas. PR #162.
 - [x] Bloco 26, 1.26.0-subscribe: botão "Inscreva-se" animado e genérico, com seta, clique, sino e repetição.
-- [ ] Bloco 27: estilos novos de barra de progresso e etiquetas de BPM e tom.
-- [ ] Teste no Redmi do lote 24–27.
+- [x] Bloco 26: opção em inglês ("SUBSCRIBE" / "SUBSCRIBED") pedida pelo fundador; revisões de determinismo e GLES aplicadas (scissor, mip do texto, atlas mantido). PR #163.
+- [x] Bloco 27, 1.27.0-progress-tags: 5 estilos de barra de progresso (Linha, Onda, Neon, Blocos, Espectro), tempo passado/total e etiqueta de BPM e tom. O tom é detectado na análise (cache v13).
+- [x] Teste no Redmi do lote 24–27: aprovado pelo fundador (APK 1.27.0). PRs #161 a #164 mesclados na `main` com autorização ("pode mesclar").
 - [ ] Próximos lotes: fundo alternativo, keyframes na Capa, cassete/CD, cubo 3D, capa quebrando no drop, cartão de abertura, lista de faixas, karaokê nos Shorts, loop perfeito.
 
 ## Merge (11/12)

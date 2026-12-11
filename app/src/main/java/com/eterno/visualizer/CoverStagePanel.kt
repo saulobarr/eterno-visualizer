@@ -864,6 +864,53 @@ internal fun CoverStagePanel(
                 }
             }
             CompactToggle("Barra de progresso", c.progressBar) { set(c.copy(progressBar = it)) }
+            if (c.progressBar) {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CoverProgressStyle.values().forEach { st ->
+                        EternoChip(label = st.label, selected = c.progressStyle == st, onClick = {
+                            haptics.tick(); set(c.copy(progressStyle = st))
+                        })
+                    }
+                }
+                Text(c.progressStyle.subtitle, color = EternoColors.Muted, fontSize = 11.sp)
+                CompactToggle("Tempo (passado e total)", c.progressTimer) { set(c.copy(progressTimer = it)) }
+            }
+        }
+
+        PersonalizationGroup("♪", "Etiqueta de BPM e tom",
+            if (c.tagEnabled) listOfNotNull("BPM".takeIf { c.tagBpm }, "tom".takeIf { c.tagKey })
+                .joinToString(" e ").ifEmpty { "nada escolhido" } + " · " + c.tagCorner.label
+            else "Mostra o andamento e o tom da música, achados na análise", c.tagEnabled) {
+            CompactToggle("Ativar", c.tagEnabled) { set(c.copy(tagEnabled = it)) }
+            if (c.tagEnabled) {
+                Text("Os valores vêm da análise da música: aparecem quando ela termina. O tom é uma " +
+                    "estimativa; se a música não deixar claro, a etiqueta mostra só o BPM.",
+                    color = EternoColors.Muted, fontSize = 11.sp)
+                CompactToggle("BPM", c.tagBpm) { set(c.copy(tagBpm = it)) }
+                CompactToggle("Tom", c.tagKey) { set(c.copy(tagKey = it)) }
+                if (c.tagKey) {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        KeyNotation.values().forEach { k ->
+                            EternoChip(label = k.label, selected = c.tagNotation == k, onClick = {
+                                haptics.tick(); set(c.copy(tagNotation = k))
+                            })
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CoverCorner.values().forEach { k ->
+                        EternoChip(label = k.label, selected = c.tagCorner == k, onClick = {
+                            haptics.tick(); set(c.copy(tagCorner = k))
+                        })
+                    }
+                }
+                CompactLevel("Tamanho", c.tagSize, 0f..1f, default = d.tagSize) { set(c.copy(tagSize = it)) }
+                CompactLevel("Afastar da borda", c.tagOffsetY, 0f..1f, default = 0f) { set(c.copy(tagOffsetY = it)) }
+                HexSetting("Cor (#RRGGBB)", c.tagColorHex) { set(c.copy(tagColorHex = it)) }
+            }
         }
 
         PersonalizationGroup("▣", "Tela final · YouTube",

@@ -2,6 +2,30 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.27.0-progress-tags · Barra de progresso nova e etiqueta de BPM/tom] — 2026-12-11
+
+- **Barra de progresso** (aba Capa → Entrada e saída → Barra de progresso), com 5 estilos:
+  - **Linha:** a de sempre.
+  - **Onda:** a parte tocada ondula e cresce no kick.
+  - **Neon:** barra grossa com brilho que pulsa na batida.
+  - **Blocos:** 48 blocos acendem um a um, e o atual pisca no ritmo.
+  - **Espectro:** a barra é feita das barras do som.
+- **Tempo:** com a barra ligada, pode mostrar o tempo passado à esquerda e o total à direita, logo acima dela.
+- **Etiqueta de BPM e tom** (aba Capa → "Etiqueta de BPM e tom", desligada por padrão):
+  - Uma pílula de vidro escuro num canto, com um ponto que pulsa na batida, por exemplo "128 BPM · Am".
+  - Escolha BPM, tom ou os dois.
+  - O tom pode aparecer em letras (Am), em Dó Ré Mi (Lá menor) ou em Camelot (8A), o código dos DJs.
+  - Também dá para escolher o canto, o tamanho, a distância da borda e a cor.
+- **Tom da música:** detectado na análise, a partir das notas da música inteira (perfis de Krumhansl). Quando a música não deixa o tom claro, a etiqueta mostra só o BPM.
+- **Análise refeita uma vez:** o cache da análise mudou de versão (v13) para guardar o tom, então cada música é analisada de novo uma vez.
+- **Área segura dos Shorts:** a etiqueta entra nos avisos, e "Mover para a área segura" afasta ela da borda.
+- **Tempo de mídia:** tudo vem do tempo da música e da análise, então a prévia e o MP4 ficam iguais.
+- **Projetos antigos:** abrem com a linha de sempre, sem tempo e sem etiqueta.
+- **Testes:**
+  - novo `CoverTagsTest` (7 casos), incluindo uma música sintética em Lá menor detectada como Am;
+  - `BeatSyncTimelineCodecTest` agora confere o tom.
+- **Redmi:** ainda não testado no aparelho.
+
 ## [1.26.0-subscribe · Botão "Inscreva-se" animado] — 2026-12-11
 
 - **Botão Inscreva-se** (aba Capa → "Botão Inscreva-se", desligado por padrão):

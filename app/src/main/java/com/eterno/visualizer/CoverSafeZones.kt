@@ -19,7 +19,7 @@ internal object CoverSafeZones {
 
     enum class Item(val label: String) {
         COVER("Capa"), SONG("Nome da música"), AUTHOR("Assinatura"), LOGO("Logo"), WAVE("Linha de onda"),
-        SUBSCRIBE("Botão Inscreva-se")
+        SUBSCRIBE("Botão Inscreva-se"), TAG("Etiqueta BPM/tom")
     }
 
     data class Hit(val item: Item, val zones: List<SafeZones.Zone>)
@@ -66,6 +66,7 @@ internal object CoverSafeZones {
             out[Item.WAVE] = floatArrayOf(-hw, y - hh, hw, y + hh)
         }
         if (c.subEnabled) out[Item.SUBSCRIBE] = CoverSubscribe.box(c, aspect)
+        if (c.tagEnabled && (c.tagBpm || c.tagKey)) out[Item.TAG] = CoverTags.box(c, aspect)
         return out
     }
 
@@ -149,6 +150,14 @@ internal object CoverSafeZones {
             val h = r[3] - r[1]
             val y0 = clampBlock(r[1], h, span)
             if (moved(y0, r[1])) n = n.copy(subY = (.5f - (y0 + h * .5f)).coerceIn(0f, 1f))
+        }
+        boxes(n, aspect)[Item.TAG]?.let { r ->
+            val y0 = clampBlock(r[1], r[3] - r[1], span)
+            if (moved(y0, r[1])) {
+                // Distance from the tag's own (top or bottom) frame edge to its outer side.
+                val edge = if (n.tagCorner.top) .5f - (y0 + (r[3] - r[1])) else y0 + .5f
+                n = n.copy(tagOffsetY = CoverTags.pushFor(n, edge))
+            }
         }
         return n
     }

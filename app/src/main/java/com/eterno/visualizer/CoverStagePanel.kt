@@ -176,8 +176,34 @@ internal fun CoverStagePanel(
                 CompactLevel("Posição vertical", c.coverY, -1f..1f, display = CoverStageMath.offsetLabel(c.coverY),
                     default = 0f) { set(c.copy(coverY = it)) }
             }
-            CompactLevel("Cantos arredondados", c.coverRadius, 0f..1f, default = d.coverRadius) {
-                set(c.copy(coverRadius = it))
+            if (!c.playerOn) {
+                Text("Formato", color = EternoColors.Text, fontSize = 12.sp)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CoverShape.values().forEach { shape ->
+                        EternoChip(label = shape.label, selected = c.coverShape == shape, onClick = {
+                            haptics.tick(); set(c.copy(coverShape = shape))
+                        })
+                    }
+                }
+            }
+            if (c.coverShape == CoverShape.VINYL && !c.playerOn) {
+                Text("A capa vira o selo de um disco de vinil que gira com a música.", color = muted, fontSize = 11.sp)
+                CompactLevel("Velocidade do disco", c.vinylSpeed, 0f..1f,
+                    display = "${CoverVinyl.rpm(c).roundToInt()} rpm", default = d.vinylSpeed) {
+                    set(c.copy(vinylSpeed = it))
+                }
+                CompactLevel("Tamanho do selo", c.vinylLabel, 0f..1f, default = d.vinylLabel) {
+                    set(c.copy(vinylLabel = it))
+                }
+                CompactToggle("Scratch no drop", c.vinylScratch) { set(c.copy(vinylScratch = it)) }
+                Text("Antes de cada drop o disco é puxado para trás e solto na batida. Precisa da análise da música. " +
+                    "Os visualizadores em círculo (Círculo de barras, Órbita, Ondas sonoras) combinam melhor com o vinil.",
+                    color = muted, fontSize = 11.sp)
+            } else {
+                CompactLevel("Cantos arredondados", c.coverRadius, 0f..1f, default = d.coverRadius) {
+                    set(c.copy(coverRadius = it))
+                }
             }
             CompactLevel("Sombra", c.coverShadow, 0f..1f, default = d.coverShadow) { set(c.copy(coverShadow = it)) }
             CompactLevel("Halo na cor da capa", c.coverGlow, 0f..1f, default = d.coverGlow) {

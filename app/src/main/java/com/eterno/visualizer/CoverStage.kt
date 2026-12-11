@@ -102,6 +102,14 @@ data class CoverStageControls(
     // Share of the frame width the square may take (1.20.0); .80 is the old limit.
     val coverFit: Float = .80f,
     val coverRadius: Float = 0f,
+    /** 1.25.0: square artwork or a spinning vinyl record with the art as its label. */
+    val coverShape: CoverShape = CoverShape.SQUARE,
+    /** Record speed 0..1 (8 to 45 turns a minute; 0.68 is 33, an LP). */
+    val vinylSpeed: Float = .68f,
+    /** Label radius as a share of the record (0..1 maps to 30%..70%). */
+    val vinylLabel: Float = .40f,
+    /** The record is pulled back before each drop and released on it. */
+    val vinylScratch: Boolean = true,
     val coverShadow: Float = .70f,
     val coverBorder: Float = 0f,
     val coverBorderColor: String = "#FFFFFF",
@@ -362,6 +370,8 @@ data class CoverStageControls(
         coverSize = coverSize.valid(MIN_COVER, MAX_COVER, .84f),
         coverFit = coverFit.valid(MIN_FIT, 1f, .80f),
         coverRadius = coverRadius.unit(0f),
+        vinylSpeed = vinylSpeed.unit(.68f),
+        vinylLabel = vinylLabel.unit(.40f),
         coverShadow = coverShadow.unit(.70f),
         coverBorder = coverBorder.unit(0f),
         coverBorderColor = StudioHex.safe(coverBorderColor, "#FFFFFF"),
@@ -999,6 +1009,10 @@ internal object CoverStageJson {
         put("coverSize", c.coverSize.toDouble())
         put("coverFit", c.coverFit.toDouble())
         put("coverRadius", c.coverRadius.toDouble())
+        put("coverShape", c.coverShape.name)
+        put("vinylSpeed", c.vinylSpeed.toDouble())
+        put("vinylLabel", c.vinylLabel.toDouble())
+        put("vinylScratch", c.vinylScratch)
         put("coverShadow", c.coverShadow.toDouble())
         put("coverBorder", c.coverBorder.toDouble())
         put("coverBorderColor", c.coverBorderColor)
@@ -1176,6 +1190,10 @@ internal object CoverStageJson {
             coverSize = f("coverSize", d.coverSize),
             coverFit = f("coverFit", d.coverFit),
             coverRadius = f("coverRadius", d.coverRadius),
+            coverShape = CoverShape.values().firstOrNull { it.name == o.optString("coverShape") } ?: d.coverShape,
+            vinylSpeed = f("vinylSpeed", d.vinylSpeed),
+            vinylLabel = f("vinylLabel", d.vinylLabel),
+            vinylScratch = o.optBoolean("vinylScratch", d.vinylScratch),
             coverShadow = f("coverShadow", d.coverShadow),
             coverBorder = f("coverBorder", d.coverBorder),
             coverBorderColor = o.optString("coverBorderColor", d.coverBorderColor),

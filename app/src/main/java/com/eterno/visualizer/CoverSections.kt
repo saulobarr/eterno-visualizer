@@ -43,6 +43,11 @@ internal class SectionMap(val boundariesUs: LongArray, val heavy: BooleanArray) 
         for (j in boundariesUs.indices) { if (heavy[j + 1] && !heavy[j]) n++; it[j] = n }
     }
 
+    /** Times of the calm-to-heavy changes, built once (1.25.0: the vinyl scratch). */
+    val dropTimesUs: LongArray by lazy {
+        boundariesUs.filterIndexed { j, _ -> heavy[j + 1] && !heavy[j] }.toLongArray()
+    }
+
     /** Number of calm-to-heavy changes (drops). */
     val drops: Int get() = (1 until heavy.size).count { heavy[it] && !heavy[it - 1] }
 

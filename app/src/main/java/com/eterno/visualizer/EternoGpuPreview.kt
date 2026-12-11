@@ -1524,7 +1524,8 @@ internal class EternoGpuRenderer(
         uniform1i(p, "uBlur", 5)
         uniform1i(p, "uSpec", 3)
         uniform1i(p, "uText", 6)
-        uniform2f(p, "uAspect", fullW.toFloat(), fullH.toFloat())
+        // The pass's own target size: edges and text mips stay right in ECO (half size).
+        uniform2f(p, "uAspect", compose.w.toFloat(), compose.h.toFloat())
         uniform2f(p, "uCoverCrop", coverCrop[0], coverCrop[1])
         uniform1f(p, "uCoverTexels", kotlin.math.max(1, kotlin.math.min(coverArt.width, coverArt.height)).toFloat())
         GLES30.glUniform1i(GLES30.glGetUniformLocation(p, "uStyle"), style.shaderValue)
@@ -1709,7 +1710,9 @@ internal class EternoGpuRenderer(
         uniform2f(p, "uCoverCrop", coverCrop[0], coverCrop[1])
         uniform1f(p, "uCoverTexel", 1f / max(1, kotlin.math.min(coverArt.width, coverArt.height)))
         uniform1f(p, "uLod", CoverStageMath.blurLod(c, coverBeat[0], bgFx, coverArt.lods))
-        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        // Nobody reads the blur under an opaque Prévia 30s or Cápsula player.
+        if (!(c.playerOn && c.playerBackdrop && c.playerStyle != CoverPlayerStyle.GLASS))
+            GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
 
         // Pass 2: the whole stage.
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, compose.fbo)
@@ -1722,6 +1725,7 @@ internal class EternoGpuRenderer(
         val show = CoverStageMath.show(c, mediaSec, duration)
         // Shorts player: the card carries the cover, the name and the signature itself.
         val player = c.playerOn
+        if (!player) coverPlayerText.release()
         val songOn = !player && c.songTextEnabled &&
             coverSongText.ensureSong(s.songTitle, s.songArtist, c.songCorner.left)
         val authorOn = !player && c.authorEnabled && coverAuthorText.ensureAuthor(c.authorText, c.authorCorner.left)
@@ -1849,7 +1853,9 @@ internal class EternoGpuRenderer(
         }
 
         // Pass 3: kick particles over the stage, before the POST so the camera carries them.
-        if (c.particleStyle != CoverParticleStyle.OFF && beatOfflineReady && c.particleAmount * level > .01f) {
+        // An opaque player (black backdrop) would cover the particles: skip them.
+        if (!(player && c.playerBackdrop) &&
+            c.particleStyle != CoverParticleStyle.OFF && beatOfflineReady && c.particleAmount * level > .01f) {
             if (coverParticleProgram == 0) {
                 coverParticleProgram = runCatching { link(CoverParticlesShader.VS, CoverParticlesShader.FS) }
                     .onFailure { Log.e("EternoCover", "Cover particles shader unavailable", it) }

@@ -200,7 +200,7 @@ vec4 preview(vec2 q, float halfW) {
     float fx = q.x / sp + uTapeShift;
     float kk = floor(fx + 0.5);
     float idx = kk + 24.0;
-    float lvl = (idx >= 0.0 && idx < 48.0) ? uTape[int(idx)] : 0.4;
+    float lvl = (idx >= 0.0 && idx < 48.0) ? uTape[clamp(int(idx), 0, 47)] : 0.4;
     float bh = (0.020 + 0.060 * lvl * (0.55 + 0.45 * uMotion)) * (1.0 + 0.10 * k);
     float bar = fillq(sdSeg(vec2((fx - kk) * sp, q.y), vec2(0.0, ty - bh), vec2(0.0, ty + bh)) - 0.0062);
     float ww = 0.19, wh = 0.088;
@@ -223,7 +223,7 @@ vec4 preview(vec2 q, float halfW) {
 }
 
 // ---------------------------------------------------------------- Player de vidro
-vec4 glassCard(vec2 q) {
+vec4 glassCard(vec2 q, vec3 frost) {
     vec4 o = vec4(0.0);
     float k = clamp(uKick, 0.0, 1.4);
     vec2 hb = vec2(0.43, 0.40);
@@ -231,18 +231,7 @@ vec4 glassCard(vec2 q) {
     o = over(o, vec3(0.0), shadow * 0.45);
     float dc = sdBox(q, hb, 0.05);
     float a = fillq(dc);
-    if (a > 0.0) {
-        // Frosted glass: the blurred cover behind it, darkened, a light sheen at the top.
-        vec2 fuv = clamp(vec2(Pf.x * uAspect.y / uAspect.x, Pf.y) + 0.5, 0.0, 1.0);
-        vec3 acc = vec3(0.0);
-        for (int i = 0; i < 8; i++) {
-            float an = float(i) * 0.785398 + 0.39;
-            acc += textureLod(uBlur, clamp(fuv + vec2(cos(an), sin(an)) * 0.045, 0.0, 1.0), 2.5).rgb;
-        }
-        vec3 frost = acc * (0.30 / 8.0) + vec3(0.055);
-        frost += vec3(0.05) * smoothstep(0.0, 0.40, q.y);
-        o = over(o, frost, a * 0.90);
-    }
+    if (a > 0.0) o = over(o, frost + vec3(0.05) * smoothstep(0.0, 0.40, q.y), a * 0.90);
     o = over(o, vec3(1.0), strokeq(dc + 0.002, 0.003) * 0.14);
     // Cover.
     vec2 cc = vec2(0.0, 0.165);
@@ -283,6 +272,15 @@ vec4 glassCard(vec2 q) {
 
 vec4 glass(vec2 q) {
     float open = smoothstep(0.0, 1.0, uIntro);
+    // Frosted glass: the pre-blurred cover behind the card (no mips: four soft taps),
+    // darkened. Once per pixel, shared by the three glitch channels.
+    vec2 fuv = vec2(Pf.x * uAspect.y / uAspect.x, Pf.y) + 0.5;
+    vec3 acc = vec3(0.0);
+    for (int i = 0; i < 4; i++) {
+        float an = float(i) * 1.5708 + 0.39;
+        acc += textureLod(uBlur, clamp(fuv + vec2(cos(an), sin(an)) * 0.03, 0.0, 1.0), 0.0).rgb;
+    }
+    vec3 frost = acc * (0.30 / 4.0) + vec3(0.055);
     q /= mix(0.88, 1.0, open);
     vec4 o;
     float g = uGlitch;
@@ -292,13 +290,13 @@ vec4 glass(vec2 q) {
         float r = hash12(vec2(band, floor(uTime * 24.0)));
         vec2 qg = q + vec2((r - 0.5) * 0.10 * g * step(0.55, r), 0.0);
         float sh = 0.013 * g;
-        vec4 cg = glassCard(qg);
-        vec4 cr = glassCard(qg + vec2(sh, 0.0));
-        vec4 cb = glassCard(qg - vec2(sh, 0.0));
+        vec4 cg = glassCard(qg, frost);
+        vec4 cr = glassCard(qg + vec2(sh, 0.0), frost);
+        vec4 cb = glassCard(qg - vec2(sh, 0.0), frost);
         o = vec4(cr.r, cg.g, cb.b, max(cg.a, max(cr.a, cb.a)));
         o.rgb *= 1.0 + 0.25 * g * step(0.8, r);
     } else {
-        o = glassCard(q);
+        o = glassCard(q, frost);
     }
     return o * open;
 }
@@ -339,12 +337,16 @@ vec4 capsule(vec2 q) {
     float dP = sdBox(pc, vec2(HW, R), R);
     // Neon outline: cyan to blue, a light running around it.
     float dO = sdBox(pc, vec2(HW + 0.022, R + 0.022), R + 0.022);
-    float per = fract(atan(pc.y, pc.x * R / max(HW, 1e-3)) / (2.0 * PI));
-    float run = pow(0.5 + 0.5 * cos(2.0 * PI * (per - uTime * 0.12)), 6.0);
-    vec3 neon = mix(uAccent, vec3(0.20, 0.42, 1.0), smoothstep(-0.5, 0.6, pc.x / max(HW, 1e-3)));
-    float glow = exp(-max(abs(dO), 0.0) * 55.0) * (0.18 + 0.30 * k) * wide;
-    o = over(o, neon, glow);
-    o = over(o, neon * (1.0 + 0.5 * run), strokeq(dO, 0.0065) * (0.45 + 0.55 * run) * mix(0.0, 1.0, grow));
+    if (abs(dO) < 0.12) {
+        // Only the band around the outline pays for the glow and the running light.
+        float per = fract(atan(pc.y, pc.x * R / max(HW, 1e-3)) / (2.0 * PI));
+        float cr = 0.5 + 0.5 * cos(2.0 * PI * (per - uTime * 0.12));
+        float run = cr * cr * cr; run *= run;
+        vec3 neon = mix(uAccent, vec3(0.20, 0.42, 1.0), smoothstep(-0.5, 0.6, pc.x / max(HW, 1e-3)));
+        float glow = exp(-abs(dO) * 55.0) * (0.18 + 0.30 * k) * wide;
+        o = over(o, neon, glow);
+        o = over(o, neon * (1.0 + 0.5 * run), strokeq(dO, 0.0065) * (0.45 + 0.55 * run) * grow);
+    }
     // Body.
     float body = fillq(dP);
     o = over(o, vec3(0.012, 0.018, 0.026), body * 0.96);
@@ -356,11 +358,16 @@ vec4 capsule(vec2 q) {
         float w = (0.070 + 0.035 * sin(q.x * 1.7 + t * 0.5)) * (1.0 + 0.55 * k);
         float twist = 1.3 * sin(q.x * 2.2 + t * 0.6);
         float acc = 0.0;
-        for (int i = 0; i < 26; i++) {
-            float ph = float(i) / 25.0 * PI + twist;
-            float y = cy + c + w * cos(ph);
-            float d = abs(q.y - y);
-            acc += fillq(d - 0.0011) * (0.30 + 0.70 * (0.5 + 0.5 * sin(ph)));
+        // Lines only exist within the ribbon's width: skip the loop elsewhere.
+        if (abs(q.y - cy - c) < w + 3.0 * pq) {
+            // Each line is the previous one turned by PI/25: cos/sin by rotation, not per line.
+            vec2 cs = vec2(cos(twist), sin(twist));
+            const vec2 stepCs = vec2(0.99211470, 0.12533323);
+            for (int i = 0; i < 26; i++) {
+                float d = abs(q.y - (cy + c + w * cs.x));
+                acc += fillq(d - 0.0011) * (0.65 + 0.35 * cs.y);
+                cs = vec2(cs.x * stepCs.x - cs.y * stepCs.y, cs.x * stepCs.y + cs.y * stepCs.x);
+            }
         }
         vec3 silk = mix(vec3(0.62, 0.74, 0.86), vec3(1.0), 0.4 + 0.3 * k);
         // Behind the name, the progress and the buttons the ribbon steps back.

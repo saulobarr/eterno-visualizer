@@ -792,7 +792,8 @@ private fun CoverPlayerGroup(c: CoverStageControls, set: (CoverStageControls) ->
             Text("O player usa a capa, o nome da música, o artista e a assinatura do canal. " +
                 "Para Shorts, exporte em 9:16 e escolha o trecho na exportação.", color = muted, fontSize = 11.sp)
             CompactToggle("Fundo preto", c.playerBackdrop) { set(c.copy(playerBackdrop = it)) }
-            if (!c.playerBackdrop) Text("Sem o fundo preto, o fundo é a capa desfocada (ajuste no grupo Fundo).",
+            Text(if (c.playerBackdrop) "Com o fundo preto, o grupo Fundo e as partículas ficam escondidos atrás do player."
+                else "Sem o fundo preto, o fundo é a capa desfocada (ajuste no grupo Fundo).",
                 color = muted, fontSize = 11.sp)
             CompactToggle("Botões, progresso e tempo", c.playerControls) { set(c.copy(playerControls = it)) }
             CompactToggle("Abrir e fechar animado", c.playerIntro) { set(c.copy(playerIntro = it)) }

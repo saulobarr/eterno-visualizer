@@ -34,6 +34,13 @@ Mudanças técnicas registradas em ordem cronológica, separando código, CI e t
   - Sem derivadas no shader.
   - Os textos ficam num atlas (`CoverPlayerText`): título, artista, assinatura e os números 0–9, ":" e "-" para os relógios.
   - Tudo vem do tempo de mídia: prévia = MP4.
+- **Depois dos revisores (nada bloqueante):**
+  - o vidro calcula o fosco uma vez por pixel, também no glitch;
+  - a fita da Cápsula gira as linhas por multiplicação e só roda o laço onde há fita;
+  - o brilho do contorno só é calculado perto dele;
+  - bordas e textos corretos no modo Econômico;
+  - o atlas de texto é liberado ao desligar o player;
+  - com o fundo preto, as partículas e o desfoque (que ficariam escondidos) não rodam.
 - **Nada de marca de terceiros:** sem logos de apps de música. O texto de marca é a assinatura do canal.
 - **Conferido no PC:** o shader foi renderizado em WebGL2 (mesmo GLSL ES 3.00) em 16:9 e 9:16, com glitch e abertura. Ainda falta o Redmi.
 - **Testes novos em `CoverPlayerTest` (9 casos):**

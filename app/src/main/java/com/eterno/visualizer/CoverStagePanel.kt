@@ -103,7 +103,21 @@ internal fun CoverStagePanel(
                 "Sem imagem escolhida: usa a capa embutida na música (ou um cartão com o nome dela)."
                 else "A imagem escolhida vale para o quadrado e para o fundo.",
                 color = muted, fontSize = 11.sp)
+            if (c.playerOn) {
+                Text("Com o player dos Shorts ligado, a capa fica no cartão: posição e \"Mostrar a capa\" valem quando o player está desligado.",
+                    color = muted, fontSize = 11.sp)
+            } else CompactToggle("Mostrar a capa", c.coverVisible) { set(c.copy(coverVisible = it)) }
+            if (!c.coverVisible && !c.playerOn) {
+                Text("Sem o quadrado: o fundo, os efeitos e o nome ocupam a tela. A imagem ainda colore o fundo e os efeitos.",
+                    color = muted, fontSize = 11.sp)
+            }
             CompactLevel("Tamanho", c.coverSize, .35f..1f, default = d.coverSize) { set(c.copy(coverSize = it)) }
+            if (!c.playerOn) {
+                CompactLevel("Posição horizontal", c.coverX, -1f..1f, display = CoverStageMath.offsetLabel(c.coverX),
+                    default = 0f) { set(c.copy(coverX = it)) }
+                CompactLevel("Posição vertical", c.coverY, -1f..1f, display = CoverStageMath.offsetLabel(c.coverY),
+                    default = 0f) { set(c.copy(coverY = it)) }
+            }
             CompactLevel("Cantos arredondados", c.coverRadius, 0f..1f, default = d.coverRadius) {
                 set(c.copy(coverRadius = it))
             }
@@ -121,7 +135,20 @@ internal fun CoverStagePanel(
             }
         }
 
-        PersonalizationGroup("02", "Fundo desfocado", "A própria capa, ampliada atrás do quadrado", true) {
+        PersonalizationGroup("02", "Fundo", "A capa desfocada, preto ou uma cor profunda", true) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                CoverBgMode.values().forEach { mode ->
+                    EternoChip(label = mode.label, selected = c.bgMode == mode, onClick = {
+                        haptics.tick(); set(c.copy(bgMode = mode))
+                    })
+                }
+            }
+            Text(c.bgMode.subtitle, color = muted, fontSize = 11.sp)
+            if (c.bgMode == CoverBgMode.DEEP) {
+                Text("A cor vem de \"Cor, velocidade e reação\" nos Efeitos 2.0.", color = muted, fontSize = 11.sp)
+            }
+            if (c.bgMode == CoverBgMode.PHOTO) {
             CompactLevel("Desfoque", c.bgBlur, 0f..1f, default = d.bgBlur) { set(c.copy(bgBlur = it)) }
             CompactLevel("Ampliação", c.bgZoom, 1f..2.5f, display = "×" + "%.2f".format(c.bgZoom),
                 default = d.bgZoom) { set(c.copy(bgZoom = it)) }
@@ -130,6 +157,7 @@ internal fun CoverStagePanel(
             }
             CompactLevel("Saturação", c.bgSaturation, 0f..1.6f, default = d.bgSaturation) {
                 set(c.copy(bgSaturation = it))
+            }
             }
             CompactLevel("Vinheta", c.bgVignette, 0f..1f, default = d.bgVignette) { set(c.copy(bgVignette = it)) }
         }
@@ -424,7 +452,7 @@ internal fun CoverStagePanel(
         }
 
         PersonalizationGroup("✦", "Efeitos 2.0 · fundo, capa e frente",
-            "Grade neon, poeira, aurora, contorno líquido, raios e bokeh; funcionam também nos Shorts", true) {
+            "Grade neon, poeira, aurora, linha de onda, contorno líquido, raios e bokeh; também nos Shorts", true) {
             Text("Fundo", color = EternoColors.Text, fontSize = 12.sp)
             CompactLevel("Grade neon", c.fxGrid, 0f..1f, default = 0f) { set(c.copy(fxGrid = it)) }
             CompactLevel("Poeira flutuante", c.fxFloaters, 0f..1f, default = 0f) { set(c.copy(fxFloaters = it)) }
@@ -434,6 +462,19 @@ internal fun CoverStagePanel(
                 }
             }
             CompactLevel("Aurora", c.fxAurora, 0f..1f, default = 0f) { set(c.copy(fxAurora = it)) }
+            CompactLevel("Linha de onda", c.waveLine, 0f..1f, default = 0f) { set(c.copy(waveLine = it)) }
+            if (c.waveLine > 0f) {
+                CompactLevel("Altura na tela", c.waveLineY, -1f..1f, display = CoverStageMath.offsetLabel(c.waveLineY),
+                    default = 0f) { set(c.copy(waveLineY = it)) }
+                CompactLevel("Largura", c.waveLineWidth, 0f..1f, default = d.waveLineWidth) {
+                    set(c.copy(waveLineWidth = it))
+                }
+                CompactLevel("Força das ondas", c.waveLineHeight, 0f..1f, default = d.waveLineHeight) {
+                    set(c.copy(waveLineHeight = it))
+                }
+                Text("O espectro da música vira duas linhas espelhadas: graves no meio, agudos nas pontas.",
+                    color = muted, fontSize = 11.sp)
+            }
             Text("Capa", color = EternoColors.Text, fontSize = 12.sp)
             CompactLevel("Contorno líquido", c.fxOutline, 0f..1f, default = 0f) { set(c.copy(fxOutline = it)) }
             if (c.fxOutline > 0f) {
@@ -565,15 +606,43 @@ internal fun CoverStagePanel(
                         Text("Usar o nome do arquivo: $fromFile", fontSize = 12.sp)
                     }
                 }
-                CornerChips(c.songCorner) {
-                    // A new corner starts from that corner again.
-                    if (it != c.songCorner) set(c.copy(songCorner = it, songOffsetX = 0f, songOffsetY = 0f))
+                Text("Lugar", color = EternoColors.Text, fontSize = 12.sp)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CoverTextPlace.values().forEach { place ->
+                        EternoChip(label = place.label, selected = c.songPlace == place, onClick = {
+                            // A new place starts from its own default position.
+                            haptics.tick()
+                            if (place != c.songPlace) set(c.copy(songPlace = place, songOffsetX = 0f, songOffsetY = 0f))
+                        })
+                    }
+                }
+                Text(c.songPlace.subtitle, color = muted, fontSize = 11.sp)
+                if (!c.coverVisible && (c.songPlace == CoverTextPlace.BESIDE || c.songPlace == CoverTextPlace.BELOW)) {
+                    Text("Com a capa escondida, o nome fica no centro.", color = muted, fontSize = 11.sp)
+                }
+                if (c.songPlace == CoverTextPlace.CORNER) {
+                    CornerChips(c.songCorner) {
+                        // A new corner starts from that corner again.
+                        if (it != c.songCorner) set(c.copy(songCorner = it, songOffsetX = 0f, songOffsetY = 0f))
+                    }
                 }
                 CompactLevel("Tamanho", c.songSize, 0f..1f, default = d.songSize) { set(c.copy(songSize = it)) }
                 CompactLevel("Distância da borda", c.songMargin, 0f..1f, default = d.songMargin) {
                     set(c.copy(songMargin = it))
                 }
-                PositionLevels(c.songCorner, c.songOffsetX, c.songOffsetY) { x, y -> set(c.copy(songOffsetX = x, songOffsetY = y)) }
+                if (c.songPlace == CoverTextPlace.CORNER) {
+                    PositionLevels(c.songCorner, c.songOffsetX, c.songOffsetY) { x, y -> set(c.copy(songOffsetX = x, songOffsetY = y)) }
+                } else {
+                    if (c.songPlace != CoverTextPlace.BESIDE) {
+                        CompactLevel("Posição X", c.songOffsetX, -1f..1f, display = CoverStageMath.offsetLabel(c.songOffsetX),
+                            default = 0f) { set(c.copy(songOffsetX = it)) }
+                    }
+                    if (c.songPlace != CoverTextPlace.BELOW) {
+                        CompactLevel("Posição Y", c.songOffsetY, -1f..1f, display = CoverStageMath.offsetLabel(c.songOffsetY),
+                            default = 0f) { set(c.copy(songOffsetY = it)) }
+                    }
+                }
                 CompactLevel("Opacidade", c.songOpacity, 0f..1f, default = d.songOpacity) {
                     set(c.copy(songOpacity = it))
                 }

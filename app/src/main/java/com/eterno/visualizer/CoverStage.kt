@@ -19,6 +19,21 @@ enum class CoverLayout(val label: String, val subtitle: String) {
     VITRINE("Vitrine Eterna", "Capa em 3D sobre piso de vidro, reflexo, ecos no kick e espectro na cor da capa")
 }
 
+/** What fills the frame behind the cover (1.19.0). */
+enum class CoverBgMode(val label: String, val subtitle: String, val shaderValue: Float) {
+    PHOTO("Capa desfocada", "A própria capa, ampliada e desfocada atrás", 0f),
+    BLACK("Preto", "Fundo preto: só os efeitos aparecem sobre ele", 1f),
+    DEEP("Cor profunda", "Gradiente escuro na cor dos Efeitos 2.0, com um brilho embaixo", 2f)
+}
+
+/** Where the song name and artist sit (1.19.0). */
+enum class CoverTextPlace(val label: String, val subtitle: String) {
+    CORNER("No canto", "No canto escolhido, movido pela posição X/Y"),
+    CENTER("Centro", "Centralizado; a posição X/Y o leva para cima, para baixo e para os lados"),
+    BESIDE("Ao lado da capa", "Do lado livre da capa, na mesma altura dela"),
+    BELOW("Embaixo da capa", "Centralizado logo abaixo da capa")
+}
+
 /** Which part of the picture answers the kick. */
 enum class CoverBeatTarget(val label: String, val background: Boolean, val cover: Boolean) {
     BOTH("Fundo e capa", true, true),
@@ -310,7 +325,18 @@ data class CoverStageControls(
     /** Speed of the new effects. */
     val extrasSpeed: Float = .40f,
     /** How much the kick and the bass drive the new effects. */
-    val extrasReact: Float = .60f
+    val extrasReact: Float = .60f,
+    // Templates 2.0 (1.19.0): free cover position, a frame without the cover, new
+    // backgrounds, new places for the song name and the mirrored wave line.
+    val coverVisible: Boolean = true,
+    val coverX: Float = 0f,
+    val coverY: Float = 0f,
+    val bgMode: CoverBgMode = CoverBgMode.PHOTO,
+    val songPlace: CoverTextPlace = CoverTextPlace.CORNER,
+    val waveLine: Float = 0f,
+    val waveLineY: Float = 0f,
+    val waveLineWidth: Float = .70f,
+    val waveLineHeight: Float = .50f
 ) {
     fun sanitized() = copy(
         coverSize = coverSize.valid(.35f, 1f, .84f),
@@ -389,6 +415,12 @@ data class CoverStageControls(
         extrasColorHex = StudioHex.safe(extrasColorHex, "#8FB8FF"),
         extrasSpeed = extrasSpeed.unit(.40f),
         extrasReact = extrasReact.unit(.60f),
+        coverX = coverX.valid(-1f, 1f, 0f),
+        coverY = coverY.valid(-1f, 1f, 0f),
+        waveLine = waveLine.unit(0f),
+        waveLineY = waveLineY.valid(-1f, 1f, 0f),
+        waveLineWidth = waveLineWidth.unit(.70f),
+        waveLineHeight = waveLineHeight.unit(.50f),
         ringAmount = ringAmount.unit(.60f),
         ringGap = ringGap.unit(.30f),
         ringColorHex = StudioHex.safe(ringColorHex, "#7FE8FF"),
@@ -476,6 +508,90 @@ data class CoverStageControls(
             playerStyle = CoverPlayerStyle.CAPSULE, playerBackdrop = true, playerAccentHex = "#6FE3F5",
             playerMotion = .55f, beatAmount = .70f, fxGrain = 0f, introOutro = true,
             introSeconds = .8f, outroSeconds = 1.2f, songTextEnabled = false, authorEnabled = true
+        )
+
+        // ---- Templates 2.0 (1.19.0) ----
+
+        /** Long, with cover: the cover on the left, the big name beside it, neon floor. */
+        fun neonSide() = CoverStageControls(
+            coverSize = .56f, coverRadius = .12f, coverShadow = .85f, coverGlow = .50f, coverX = -.62f, coverY = .12f,
+            bgMode = CoverBgMode.DEEP, bgVignette = .45f,
+            beatTarget = CoverBeatTarget.COVER, beatAmount = .80f, coverPulse = .40f,
+            motionTarget = CoverMotionTarget.COVER, motionAmount = .18f, motionSpeed = .30f,
+            motionRotation = .10f, motionStyle = CoverMotionStyle.FLOAT,
+            distortLiquid = 0f, fxGrain = .05f,
+            ringStyle = CoverRingStyle.GLOW, ringAmount = .45f, ringGap = .25f,
+            fxGrid = .55f, fxFloaters = .40f, fxFloaterSize = .40f,
+            waveLine = .85f, waveLineY = -.90f, waveLineWidth = .92f, waveLineHeight = .40f,
+            extrasSpeed = .35f, extrasReact = .65f,
+            songPlace = CoverTextPlace.BESIDE, songSize = .80f, songFx = CoverTextFx.REVEAL,
+            songTiming = CoverTextTiming.ALWAYS, authorCorner = CoverCorner.TOP_RIGHT,
+            progressBar = false, introSeconds = 2.2f
+        )
+
+        /** Long, no cover: a big centred name over the horizon, aurora and the wave line. */
+        fun horizon() = CoverStageControls(
+            coverVisible = false, bgMode = CoverBgMode.DEEP, bgVignette = .55f,
+            beatTarget = CoverBeatTarget.NONE, motionTarget = CoverMotionTarget.OFF,
+            distortLiquid = 0f, fxGrain = .06f,
+            fxGrid = .65f, fxFloaters = .30f, fxFloaterSize = .30f, fxAurora = .80f, fxRays = .25f,
+            waveLine = 1f, waveLineY = 0f, waveLineWidth = 1f, waveLineHeight = .60f,
+            extrasSpeed = .30f, extrasReact = .70f,
+            songPlace = CoverTextPlace.CENTER, songOffsetY = .62f, songSize = 1f,
+            songFx = CoverTextFx.REVEAL, songTiming = CoverTextTiming.ALWAYS,
+            authorCorner = CoverCorner.TOP_RIGHT, progressBar = true, introSeconds = 2.5f
+        )
+
+        /** Long, with cover: the cover centred on its blurred self, a liquid outline, light. */
+        fun liquidOutline() = CoverStageControls(
+            coverSize = .58f, coverRadius = .08f, coverShadow = .75f, coverGlow = .30f,
+            bgBlur = .72f, bgZoom = 1.5f, bgBrightness = .55f, bgSaturation = 1.05f, bgVignette = .65f,
+            beatAmount = .80f, coverPulse = .35f, bgBeatZoom = .35f, bgBeatFlash = .25f,
+            motionAmount = .22f, motionSpeed = .30f, distortLiquid = .15f,
+            fxDust = .30f, fxGrain = .08f,
+            fxOutline = .90f, fxOutlineWave = .60f, fxRays = .45f, fxBokeh = .30f,
+            extrasColor = CoverFxColor.CUSTOM, extrasColorHex = "#FFFFFF",
+            extrasSpeed = .40f, extrasReact = .70f,
+            logoEnabled = true, logoCorner = CoverCorner.TOP_LEFT,
+            songCorner = CoverCorner.BOTTOM_LEFT, songFx = CoverTextFx.REVEAL
+        )
+
+        /** Shorts, with cover: a poster (cover on top, name under it), wave line, neon floor. */
+        fun shortPoster() = CoverStageControls(
+            coverSize = .80f, coverRadius = .10f, coverShadow = .85f, coverGlow = .45f, coverY = .60f,
+            bgMode = CoverBgMode.DEEP, bgVignette = .40f,
+            beatTarget = CoverBeatTarget.COVER, beatAmount = .80f, coverPulse = .40f,
+            motionTarget = CoverMotionTarget.COVER, motionAmount = .15f, motionSpeed = .30f,
+            motionRotation = .08f, motionStyle = CoverMotionStyle.FLOAT,
+            distortLiquid = 0f, fxGrain = .05f,
+            ringStyle = CoverRingStyle.GLOW, ringAmount = .40f, ringGap = .22f,
+            fxGrid = .50f, fxFloaters = .45f, fxFloaterSize = .45f, fxBokeh = .20f,
+            waveLine = .90f, waveLineY = -.86f, waveLineWidth = .95f, waveLineHeight = .45f,
+            extrasSpeed = .35f, extrasReact = .65f,
+            songPlace = CoverTextPlace.BELOW, songSize = .70f, songFx = CoverTextFx.REVEAL,
+            songTiming = CoverTextTiming.ALWAYS, authorCorner = CoverCorner.TOP_RIGHT,
+            progressBar = true, introSeconds = 1.2f, outroSeconds = 1.5f
+        )
+
+        /** Shorts, with cover: the glass player over an aurora, outline and bokeh. */
+        fun shortAurora() = shortGlass().copy(
+            bgSaturation = .70f, bgBrightness = .45f, distortSwirl = .30f,
+            fxAurora = .75f, fxOutline = .75f, fxOutlineWave = .45f, fxBokeh = .30f,
+            extrasSpeed = .35f, extrasReact = .65f
+        )
+
+        /** Shorts, no cover: the name big in the middle, the wave line under it, aurora. */
+        fun shortHorizon() = CoverStageControls(
+            coverVisible = false, bgMode = CoverBgMode.DEEP, bgVignette = .50f,
+            beatTarget = CoverBeatTarget.NONE, motionTarget = CoverMotionTarget.OFF,
+            distortLiquid = 0f, fxGrain = .06f,
+            fxGrid = .60f, fxFloaters = .40f, fxFloaterSize = .35f, fxAurora = .85f, fxRays = .30f,
+            waveLine = 1f, waveLineY = -.10f, waveLineWidth = 1f, waveLineHeight = .70f,
+            extrasSpeed = .30f, extrasReact = .70f,
+            songPlace = CoverTextPlace.CENTER, songOffsetY = .40f, songSize = 1f,
+            songFx = CoverTextFx.REVEAL, songTiming = CoverTextTiming.ALWAYS,
+            authorCorner = CoverCorner.TOP_RIGHT, progressBar = true,
+            introSeconds = 1.2f, outroSeconds = 1.5f
         )
     }
 }
@@ -729,9 +845,101 @@ internal object CoverStageMath {
         return k * k * (3f - 2f * k)
     }
 
-    /** Square centre height: the Vitrine lifts it to leave room for the floor. */
-    fun coverCenterY(c: CoverStageControls, aspect: Float): Float =
-        if (c.layout == CoverLayout.VITRINE) .07f * min(1f, coverSide(c, aspect) / .56f) else 0f
+    /**
+     * Square centre height: the Vitrine lifts it to leave room for the floor; then the
+     * "Posição vertical" slider (-1..1) moves it up to the frame edge, never past it.
+     */
+    fun coverCenterY(c: CoverStageControls, aspect: Float): Float {
+        val base = if (c.layout == CoverLayout.VITRINE) .07f * min(1f, coverSide(c, aspect) / .56f) else 0f
+        val room = max(.5f - coverSide(c, aspect) * .5f - COVER_EDGE - kotlin.math.abs(base), 0f)
+        return base + c.coverY.coerceIn(-1f, 1f) * room
+    }
+
+    /** Square centre across (1.19.0): -1 = against the left edge, 1 = against the right. */
+    fun coverCenterX(c: CoverStageControls, aspect: Float): Float {
+        val room = max(aspect * .5f - coverSide(c, aspect) * .5f - COVER_EDGE, 0f)
+        return c.coverX.coerceIn(-1f, 1f) * room
+    }
+
+    /** Gap kept between a moved square and the frame edge (motion and shake room). */
+    const val COVER_EDGE = .06f
+
+    /** Gap between the square and a song name placed beside or below it. */
+    const val TEXT_GAP = .05f
+
+    /**
+     * Song block rect for [CoverStageControls.songPlace] (frame-height units, x0 y0 x1 y1).
+     * CORNER is [textRect]; CENTER centres the block and the X/Y sliders move it (-1..1);
+     * BESIDE puts it on the wider free side of the square, at its height; BELOW centres
+     * it under the square. Without a visible square BESIDE and BELOW fall back to CENTER.
+     * The block always stays inside the frame (it shrinks instead of leaving it).
+     */
+    fun songRect(c: CoverStageControls, height: Float, texAspect: Float, aspect: Float,
+                 out: FloatArray, offset: Int = 0) {
+        val ta = texAspect.coerceAtLeast(.01f)
+        val m = .02f + .08f * c.songMargin
+        val place = if (!c.coverVisible && (c.songPlace == CoverTextPlace.BESIDE ||
+                c.songPlace == CoverTextPlace.BELOW)) CoverTextPlace.CENTER else c.songPlace
+        if (place == CoverTextPlace.CORNER) {
+            textRect(c.songCorner, height, c.songMargin, ta, aspect, out, offset, c.songOffsetX, c.songOffsetY)
+            return
+        }
+        val side = coverSide(c, aspect)
+        val cx = coverCenterX(c, aspect)
+        val cy = coverCenterY(c, aspect)
+        var w = min(height * ta, aspect - 2f * m)
+        var h = w / ta
+        val x0: Float
+        val y0: Float
+        when (place) {
+            CoverTextPlace.BESIDE -> {
+                val rightRoom = aspect * .5f - m - (cx + side * .5f + TEXT_GAP)
+                val leftRoom = (cx - side * .5f - TEXT_GAP) - (-aspect * .5f + m)
+                val right = rightRoom >= leftRoom
+                w = min(w, max(if (right) rightRoom else leftRoom, .05f)); h = w / ta
+                x0 = if (right) cx + side * .5f + TEXT_GAP else cx - side * .5f - TEXT_GAP - w
+                y0 = cy - h * .5f + c.songOffsetY.coerceIn(-1f, 1f) * side * .5f
+            }
+            CoverTextPlace.BELOW -> {
+                val top = cy - side * .5f - TEXT_GAP
+                val room = top - (-.5f + m)
+                if (h > room) { h = max(room, .03f); w = h * ta }
+                x0 = cx - w * .5f + c.songOffsetX.coerceIn(-1f, 1f) * aspect * .25f
+                y0 = top - h
+            }
+            else -> {
+                x0 = -w * .5f + c.songOffsetX.coerceIn(-1f, 1f) * (aspect * .5f - m - w * .5f).coerceAtLeast(0f)
+                y0 = -h * .5f + c.songOffsetY.coerceIn(-1f, 1f) * (.5f - m - h * .5f).coerceAtLeast(0f)
+            }
+        }
+        val cxs = x0.coerceIn(-aspect * .5f + SAFE_EDGE, max(-aspect * .5f + SAFE_EDGE, aspect * .5f - SAFE_EDGE - w))
+        val cys = y0.coerceIn(-.5f + SAFE_EDGE, max(-.5f + SAFE_EDGE, .5f - SAFE_EDGE - h))
+        out[offset] = cxs; out[offset + 1] = cys; out[offset + 2] = cxs + w; out[offset + 3] = cys + h
+    }
+
+    /**
+     * Text alignment inside the song texture: 0 left, 1 right, 2 centred. Beside the
+     * square the text hugs it (left on its right side, right on its left side).
+     */
+    fun songAlign(c: CoverStageControls, aspect: Float): Int {
+        val place = if (!c.coverVisible && (c.songPlace == CoverTextPlace.BESIDE ||
+                c.songPlace == CoverTextPlace.BELOW)) CoverTextPlace.CENTER else c.songPlace
+        return when (place) {
+            CoverTextPlace.CORNER -> if (c.songCorner.left) 0 else 1
+            CoverTextPlace.CENTER, CoverTextPlace.BELOW -> 2
+            CoverTextPlace.BESIDE -> {
+                val side = coverSide(c, aspect); val cx = coverCenterX(c, aspect)
+                val rightRoom = aspect * .5f - (cx + side * .5f)
+                val leftRoom = (cx - side * .5f) + aspect * .5f
+                if (rightRoom >= leftRoom) 0 else 1
+            }
+        }
+    }
+
+    /** Wave line centre height (frame-height units) and half width, from the sliders. */
+    fun waveLineY(c: CoverStageControls): Float = c.waveLineY.coerceIn(-1f, 1f) * .42f
+    fun waveLineHalfWidth(c: CoverStageControls, aspect: Float): Float =
+        aspect * .5f * (.25f + .73f * c.waveLineWidth.coerceIn(0f, 1f))
 }
 
 private fun Float.valid(low: Float, high: Float, fallback: Float): Float =
@@ -893,6 +1101,15 @@ internal object CoverStageJson {
         put("extrasColorHex", c.extrasColorHex)
         put("extrasSpeed", c.extrasSpeed.toDouble())
         put("extrasReact", c.extrasReact.toDouble())
+        put("coverVisible", c.coverVisible)
+        put("coverX", c.coverX.toDouble())
+        put("coverY", c.coverY.toDouble())
+        put("bgMode", c.bgMode.name)
+        put("songPlace", c.songPlace.name)
+        put("waveLine", c.waveLine.toDouble())
+        put("waveLineY", c.waveLineY.toDouble())
+        put("waveLineWidth", c.waveLineWidth.toDouble())
+        put("waveLineHeight", c.waveLineHeight.toDouble())
     }
 
     fun read(o: org.json.JSONObject?): CoverStageControls {
@@ -1072,7 +1289,18 @@ internal object CoverStageJson {
                 ?: d.extrasColor,
             extrasColorHex = o.optString("extrasColorHex", d.extrasColorHex),
             extrasSpeed = f("extrasSpeed", d.extrasSpeed),
-            extrasReact = f("extrasReact", d.extrasReact)
+            extrasReact = f("extrasReact", d.extrasReact),
+            // Projects saved before 1.19.0: centred, visible cover over the blurred photo.
+            coverVisible = o.optBoolean("coverVisible", d.coverVisible),
+            coverX = f("coverX", d.coverX),
+            coverY = f("coverY", d.coverY),
+            bgMode = CoverBgMode.values().firstOrNull { it.name == o.optString("bgMode") } ?: d.bgMode,
+            songPlace = CoverTextPlace.values().firstOrNull { it.name == o.optString("songPlace") }
+                ?: d.songPlace,
+            waveLine = f("waveLine", d.waveLine),
+            waveLineY = f("waveLineY", d.waveLineY),
+            waveLineWidth = f("waveLineWidth", d.waveLineWidth),
+            waveLineHeight = f("waveLineHeight", d.waveLineHeight)
         ).sanitized()
     }
 }

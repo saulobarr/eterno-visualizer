@@ -2,6 +2,11 @@
 
 **Atualizado:** 2026-11-19. **Fase ativa:** Fase 0 do documento-mestre v2.0 (baseline e diagnóstico), com a Fase 1 começando pelos blocos que não mudam o visual.
 
+## Templates 2.0 — 6 templates novos, 1.19.0-templates-2 (11/12)
+- [x] Longos: Neon Lateral, Horizonte (sem capa) e Contorno Líquido. Shorts: Pôster neon, Aurora de vidro e Horizonte (sem capa).
+- [x] Mecânicas novas, todas editáveis: capa visível ou não, posição X/Y da capa, fundo preto ou em cor profunda, lugar do nome e linha de onda.
+- [ ] Teste no Redmi (blocos 16–19 juntos).
+
 ## Efeitos 2.0 — fundo, capa e frente, 1.18.0-effects-2 (11/12)
 - [x] Grade neon, poeira flutuante, aurora, contorno líquido (também nos Shorts), raios de luz e bokeh. Todos ajustáveis.
 - [x] Shorts com fundo preto: os efeitos de fundo, o logo e as partículas aparecem sobre o preto.

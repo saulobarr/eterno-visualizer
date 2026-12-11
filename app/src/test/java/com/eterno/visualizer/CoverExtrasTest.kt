@@ -55,7 +55,7 @@ class CoverExtrasTest {
         assertTrue(CoverExtras.stageOnBlack(CoverStageControls.shortPreview().copy(fxDust = .5f)))
         assertTrue(CoverExtras.stageOnBlack(CoverStageControls.shortPreview().copy(logoEnabled = true)))
         val r = src("EternoGpuPreview.kt")
-        assertTrue(r.contains("if (onBlack && !CoverExtras.stageOnBlack(c))"))
+        assertTrue(r.contains("if (onBlack && c.bgMode == CoverBgMode.PHOTO && !CoverExtras.stageOnBlack(c))"))
         // Kick particles are no longer hidden behind a Shorts card.
         assertFalse(r.contains("if (!(player && c.playerBackdrop) &&"))
     }

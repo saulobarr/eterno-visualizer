@@ -137,6 +137,106 @@ internal fun StudioTemplateThumbnail(
                 drawCircle(Color.White,ph*.12f,Offset(w*.58f,tl.y+ph*.72f))
                 drawLine(Color.White.copy(alpha=.8f),Offset(w*.40f,h*.78f),Offset(w*.60f,h*.78f),1.dp.toPx())
             }
+            // Templates 2.0 (1.19.0): deep colour, neon floor, wave line, cover moved or hidden.
+            StudioPreset.COVER_NEON_SIDE, StudioPreset.COVER_HORIZON, StudioPreset.COVER_LIQUID,
+            StudioPreset.SHORT_POSTER, StudioPreset.SHORT_AURORA, StudioPreset.SHORT_HORIZON -> {
+                val neon=Color(0xFF7FA8FF); val pink=Color(0xFFFF5FA8)
+                fun sz(a: Float, b: Float)=androidx.compose.ui.geometry.Size(a,b)
+                fun cr(r: Float)=androidx.compose.ui.geometry.CornerRadius(r)
+                fun deep() {
+                    drawRect(Brush.verticalGradient(listOf(Color(0xFF05060C),Color(0xFF14204A))))
+                    drawCircle(Brush.radialGradient(listOf(neon.copy(alpha=.35f),Color.Transparent),
+                        Offset(w*.5f,h*.92f),w*.5f),w*.5f,Offset(w*.5f,h*.92f))
+                }
+                fun grid(horizon: Float) {
+                    for(i in -6..6) drawLine(neon.copy(alpha=.35f),Offset(w*.5f+i*w*.02f,horizon),
+                        Offset(w*.5f+i*w*.16f,h),.8.dp.toPx())
+                    var y=horizon; var g=h*.02f
+                    while(y<h) { drawLine(neon.copy(alpha=.30f),Offset(0f,y),Offset(w,y),.7.dp.toPx()); g*=1.45f; y+=g }
+                    drawLine(neon.copy(alpha=.8f),Offset(0f,horizon),Offset(w,horizon),1.dp.toPx())
+                }
+                fun wave(cy: Float, x0: Float, x1: Float, amp: Float) {
+                    for(sgn in listOf(1f,-1f)) {
+                        val path=Path()
+                        for(j in 0..40) {
+                            val t=j/40f; val x=x0+(x1-x0)*t
+                            val taper=sin(PI*t).toFloat()
+                            val y=cy+sgn*amp*taper*sin(t*PI*7).toFloat()
+                            if(j==0) path.moveTo(x,y) else path.lineTo(x,y)
+                        }
+                        drawPath(path,Color.White.copy(alpha=.9f),style=Stroke(1.dp.toPx()))
+                    }
+                }
+                fun cover(tl: Offset, side: Float) {
+                    drawRoundRect(neon.copy(alpha=.35f),Offset(tl.x-2.dp.toPx(),tl.y-2.dp.toPx()),
+                        sz(side+4.dp.toPx(),side+4.dp.toPx()),cr(side*.12f))
+                    drawRoundRect(Brush.linearGradient(listOf(Color(0xFF241046),pink,Color(0xFF36C8FF)),
+                        tl,Offset(tl.x+side,tl.y+side)),tl,sz(side,side),cr(side*.10f))
+                }
+                fun title(x: Float, y: Float, len: Float, center: Boolean) {
+                    val x0=if(center) x-len/2f else x
+                    drawLine(Color.White,Offset(x0,y),Offset(x0+len,y),3.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round)
+                    val l2=len*.6f; val x2=if(center) x-l2/2f else x
+                    drawLine(Color.White.copy(alpha=.6f),Offset(x2,y+h*.09f),Offset(x2+l2,y+h*.09f),1.6.dp.toPx(),
+                        cap=androidx.compose.ui.graphics.StrokeCap.Round)
+                }
+                when(preset) {
+                    StudioPreset.COVER_NEON_SIDE -> {
+                        deep(); grid(h*.56f)
+                        cover(Offset(w*.08f,h*.20f),h*.52f)
+                        title(w*.50f,h*.38f,w*.40f,false)
+                        wave(h*.86f,w*.06f,w*.94f,h*.06f)
+                    }
+                    StudioPreset.COVER_HORIZON -> {
+                        deep()
+                        drawRect(Brush.verticalGradient(listOf(Color.Transparent,Color(0x5532E0C4),Color.Transparent),
+                            h*.08f,h*.55f))
+                        grid(h*.56f); wave(h*.56f,w*.04f,w*.96f,h*.10f)
+                        title(w*.5f,h*.24f,w*.50f,true)
+                    }
+                    StudioPreset.COVER_LIQUID -> {
+                        drawRect(Brush.linearGradient(listOf(Color(0xFF2A1640),Color(0xFF6A2C5C),Color(0xFF203A6A))))
+                        val side=h*.54f; val tl=Offset(w*.5f-side/2f,h*.5f-side/2f)
+                        val path=Path()
+                        for(j in 0..64) {
+                            val a=j/64f*2*PI
+                            val r=side*.66f+side*.06f*sin(a*3+.6).toFloat()+side*.03f*sin(a*5).toFloat()
+                            val x=w*.5f+r*cos(a).toFloat(); val y=h*.5f+r*sin(a).toFloat()
+                            if(j==0) path.moveTo(x,y) else path.lineTo(x,y)
+                        }
+                        drawPath(path,Color.White.copy(alpha=.85f),style=Stroke(1.dp.toPx()))
+                        cover(tl,side)
+                        for(i in 0..3) drawLine(Color.White.copy(alpha=.10f),Offset(w*.05f,-h*.1f),
+                            Offset(w*(.35f+i*.15f),h*1.1f),w*.05f)
+                        drawRoundRect(Color.White.copy(alpha=.9f),Offset(w*.05f,h*.07f),sz(h*.14f,h*.14f),cr(h*.03f))
+                    }
+                    StudioPreset.SHORT_POSTER -> {
+                        deep(); grid(h*.70f)
+                        val side=h*.42f; cover(Offset(w*.5f-side/2f,h*.08f),side)
+                        title(w*.5f,h*.62f,w*.30f,true)
+                        wave(h*.86f,w*.20f,w*.80f,h*.05f)
+                    }
+                    StudioPreset.SHORT_AURORA -> {
+                        drawRect(Color(0xFF0D0E18))
+                        for(i in 0..2) drawRect(Brush.verticalGradient(listOf(Color.Transparent,
+                            listOf(Color(0x6632E0C4),Color(0x557F5CFF),Color(0x44FF5FA8))[i],Color.Transparent),
+                            h*(.05f+i*.12f),h*(.45f+i*.12f)))
+                        drawRoundRect(Color(0xB326262A),Offset(w*.27f,h*.10f),sz(w*.46f,h*.80f),cr(h*.08f))
+                        val side=h*.30f; cover(Offset(w*.5f-side/2f,h*.17f),side)
+                        drawRoundRect(Color.White.copy(alpha=.8f),Offset(w*.5f-side/2f-3.dp.toPx(),h*.17f-3.dp.toPx()),
+                            sz(side+6.dp.toPx(),side+6.dp.toPx()),cr(side*.14f),style=Stroke(.8.dp.toPx()))
+                        drawLine(Color.White,Offset(w*.32f,h*.60f),Offset(w*.56f,h*.60f),1.6.dp.toPx())
+                        drawLine(Color.White.copy(alpha=.4f),Offset(w*.32f,h*.74f),Offset(w*.68f,h*.74f),1.dp.toPx())
+                    }
+                    else -> {
+                        deep()
+                        drawRect(Brush.verticalGradient(listOf(Color.Transparent,Color(0x5532E0C4),Color.Transparent),
+                            h*.05f,h*.60f))
+                        grid(h*.66f); wave(h*.52f,w*.20f,w*.80f,h*.09f)
+                        title(w*.5f,h*.28f,w*.34f,true)
+                    }
+                }
+            }
             // Feline Reborn: dense mirrored spectrum, kick rays and shockwave.
             StudioPreset.FELINE_REBORN, StudioPreset.CYBER_REACTOR -> {
                 drawRect(Color(0xFF07080C))

@@ -122,7 +122,8 @@ class CoverPlayerTest {
         // The preview draws a player frame at the screen's size (no upscale of the card).
         assertTrue(r.contains("val sharpCard = coverStage && s.cover.playerOn"))
         // The square and the corner texts step aside while the player is on.
-        assertTrue(r.contains("uniform1f(p, \"uHideCover\", if (player) 1f else 0f)"))
+        assertTrue(r.contains("val noSquare = player || !c.coverVisible"))
+        assertTrue(r.contains("uniform1f(p, \"uHideCover\", if (noSquare) 1f else 0f)"))
         assertTrue(r.contains("val songOn = !player && c.songTextEnabled"))
         assertTrue(src("CoverStageShader.kt").contains("* (1.0 - uHideCover)"))
     }

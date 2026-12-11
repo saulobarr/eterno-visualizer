@@ -257,9 +257,15 @@ enum class StudioPreset(val label: String, val subtitle: String) {
     FELINE_REBORN("Feline Reborn", "Espectro radial espelhado, orelhas, raios, ondas de choque e granulado"),
     COVER_SPOTLIGHT("Capa em Destaque · YouTube", "A capa nítida no centro sobre ela mesma, ampliada e desfocada"),
     COVER_VITRINE("Vitrine Eterna · YouTube", "Capa em 3D sobre piso de vidro, reflexo, ecos no kick e espectro na cor da capa"),
+    COVER_NEON_SIDE("Neon Lateral · YouTube", "Capa à esquerda, nome grande ao lado, linha de onda e piso neon na cor da capa"),
+    COVER_HORIZON("Horizonte · YouTube", "Sem capa: nome grande sobre o horizonte, aurora, grade e a linha de onda"),
+    COVER_LIQUID("Contorno Líquido · YouTube", "Capa sobre ela mesma desfocada, contorno líquido, raios de luz e bokeh"),
     SHORT_PREVIEW("Shorts · Prévia 30s", "Fundo preto, capa pequena e a forma de onda da música correndo"),
     SHORT_GLASS("Shorts · Player de vidro", "Cartão de vidro sobre o fundo girando, glitch e RGB no golpe"),
     SHORT_CAPSULE("Shorts · Cápsula de ondas", "Pílula neon com fita de linhas ondulando e botões de player"),
+    SHORT_POSTER("Shorts · Pôster neon", "Capa no alto, nome embaixo, linha de onda e piso neon na cor da capa"),
+    SHORT_AURORA("Shorts · Aurora de vidro", "Player de vidro sobre uma aurora, contorno líquido e bokeh"),
+    SHORT_HORIZON("Shorts · Horizonte", "Sem capa: nome grande no meio, linha de onda, aurora e grade"),
     CYBER_REACTOR("Cyber Reactor", "Anel duplo em contra-rotação, núcleo 3D e raios volumétricos"),
     NIGHTDRIVE("Nightdrive", "Neon limpo e espacial"),
     IMPACT("Impact", "Graves fortes e movimento"),
@@ -280,15 +286,17 @@ enum class StudioPreset(val label: String, val subtitle: String) {
      * untouched until the user explicitly applies a template.
      */
     /** Shorts player templates (1.13.0): Cover Stage with a player card. */
-    val isShort: Boolean get() = this == SHORT_PREVIEW || this == SHORT_GLASS || this == SHORT_CAPSULE
+    val isShort: Boolean get() = this == SHORT_PREVIEW || this == SHORT_GLASS || this == SHORT_CAPSULE ||
+        this == SHORT_POSTER || this == SHORT_AURORA || this == SHORT_HORIZON
     /** Long YouTube templates built on the Cover Stage (16:9). */
-    val isCoverLong: Boolean get() = this == COVER_SPOTLIGHT || this == COVER_VITRINE
+    val isCoverLong: Boolean get() = this == COVER_SPOTLIGHT || this == COVER_VITRINE ||
+        this == COVER_NEON_SIDE || this == COVER_HORIZON || this == COVER_LIQUID
 
     fun curatedFor(current: VisualizerSettings): VisualizerSettings {
         val fresh = apply()
         val clean = CompositionProject()
         val keepsIdentity = this == FELINE || this == PHONK_PULSE || this == FELINE_REBORN ||
-            this == CYBER_REACTOR || this == COVER_SPOTLIGHT || this == COVER_VITRINE || isShort
+            this == CYBER_REACTOR || isCoverLong || isShort
         fun noTitle(project: CompositionProject) = project.withLayer(
             project.layer(LayerId.TITLE).copy(visible = false))
         fun subduedSpectrum(project: CompositionProject, opacity: Float) = project.withLayer(
@@ -296,7 +304,8 @@ enum class StudioPreset(val label: String, val subtitle: String) {
                 audioRoute = AudioRoute.KICK, reactivity = .55f))
         val composition = when (this) {
             FELINE, PHONK_PULSE, FELINE_REBORN, CYBER_REACTOR -> clean // The shaders own spectrum, rain, fog and identity.
-            COVER_SPOTLIGHT, COVER_VITRINE, SHORT_PREVIEW, SHORT_GLASS, SHORT_CAPSULE ->
+            COVER_SPOTLIGHT, COVER_VITRINE, COVER_NEON_SIDE, COVER_HORIZON, COVER_LIQUID,
+            SHORT_PREVIEW, SHORT_GLASS, SHORT_CAPSULE, SHORT_POSTER, SHORT_AURORA, SHORT_HORIZON ->
                 clean // The cover (or its player) is the whole picture; no bars, no title.
             NIGHTDRIVE, IMPACT, SILK -> clean // preserve the familiar original looks
             MINIMAL -> noTitle(clean).withLayer(clean.layer(LayerId.PARTICLES).copy(visible = false))
@@ -378,6 +387,12 @@ enum class StudioPreset(val label: String, val subtitle: String) {
         SHORT_PREVIEW -> coverStageBase(CoverStageControls.shortPreview())
         SHORT_GLASS -> coverStageBase(CoverStageControls.shortGlass())
         SHORT_CAPSULE -> coverStageBase(CoverStageControls.shortCapsule())
+        COVER_NEON_SIDE -> coverStageBase(CoverStageControls.neonSide())
+        COVER_HORIZON -> coverStageBase(CoverStageControls.horizon())
+        COVER_LIQUID -> coverStageBase(CoverStageControls.liquidOutline())
+        SHORT_POSTER -> coverStageBase(CoverStageControls.shortPoster())
+        SHORT_AURORA -> coverStageBase(CoverStageControls.shortAurora())
+        SHORT_HORIZON -> coverStageBase(CoverStageControls.shortHorizon())
         CYBER_REACTOR -> FELINE.apply().copy(
             scene = StudioScene.CYBER_REACTOR,
             colorMode = StudioColorMode.GRADIENT,

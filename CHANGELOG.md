@@ -2,6 +2,27 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.19.0-templates-2 · Templates 2.0 — 6 templates novos, longos e Shorts] — 2026-12-11
+
+- **Templates novos para vídeos longos** (aba Criar → Vídeos longos):
+  - **Neon Lateral:** capa à esquerda, nome grande ao lado, linha de onda embaixo e piso neon na cor da capa.
+  - **Horizonte:** sem capa. Nome grande sobre o horizonte, com aurora, grade, poeira e linha de onda.
+  - **Contorno Líquido:** capa sobre ela mesma desfocada, com contorno líquido, raios de luz, bokeh e logo do canal.
+- **Templates novos para Shorts** (aba Criar → Shorts):
+  - **Pôster neon:** capa no alto, nome embaixo, linha de onda e piso neon.
+  - **Aurora de vidro:** o player de vidro sobre uma aurora, com contorno líquido e bokeh.
+  - **Horizonte:** sem capa. Nome grande no meio, linha de onda, aurora e grade.
+- **Mecânicas novas.** Todas ficam editáveis em qualquer template de capa:
+  - **Capa:**
+    - "Mostrar a capa" liga e desliga a capa.
+    - "Posição horizontal" e "Posição vertical" movem a capa. Ela nunca sai da tela.
+  - **Fundo:** três tipos, que são capa desfocada, preto ou cor profunda. A cor profunda é um gradiente escuro na cor dos Efeitos 2.0.
+  - **Nome da música:** quatro lugares, que são no canto, no centro, ao lado da capa ou embaixo da capa. O texto se alinha sozinho e nunca sai da tela.
+  - **Linha de onda** (Efeitos 2.0): o espectro vira duas linhas espelhadas que se cruzam, com graves no meio. A altura, a largura e a força das ondas são ajustáveis.
+- **Projetos antigos:** abrem iguais, com a capa visível no centro, o fundo desfocado, o nome no canto e a linha de onda desligada.
+- **Testes:** novo `CoverTemplates2Test` (7 casos). Render no PC dos templates em 16:9 e 9:16, sem erros de GL.
+- **Redmi:** ainda não testado no aparelho.
+
 ## [1.18.0-effects-2 · Efeitos 2.0 — fundo, capa e frente, também nos Shorts] — 2026-12-11
 
 - Novo grupo **"✦ Efeitos 2.0 · fundo, capa e frente"** na aba Capa. Cada efeito tem um controle próprio e em 0% fica desligado.

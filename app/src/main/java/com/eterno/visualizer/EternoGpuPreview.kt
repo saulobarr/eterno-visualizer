@@ -529,7 +529,10 @@ internal class EternoGpuRenderer(
         // Both live preview and the future EGL encoder use media-time FFT and effects.
         // fixedMediaTimeUs is the hook for an offscreen host to render any frame order.
         val requestedUs = fixedMediaTimeUs
-        val offlineReady = s.beatSyncEnabled && if (requestedUs != null) {
+        // 1.16.0: the analysis drives the picture whenever it is ready, as in the MP4 (the
+        // export always rendered with it); the old "Kick independente" switch only changed
+        // the preview, so preview and MP4 reacted differently (live FFT vs PCM timeline).
+        val offlineReady = if (requestedUs != null) {
             // Export: the output-latency calibration is for the listener's headphones
             // during preview only; a rendered file must never be shifted by it (577).
             beatSync.sampleAt(requestedUs, s.beatSyncSensitivity, 0,

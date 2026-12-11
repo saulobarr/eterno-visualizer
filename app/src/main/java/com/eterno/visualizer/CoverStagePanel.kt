@@ -165,10 +165,6 @@ internal fun CoverStagePanel(
                 Text("Vale para o pulso, o fundo, a cor e o VHS no beat, os textos, o logo e o anel. A tremida " +
                     "e as partículas continuam nos kicks detectados, porque precisam de um instante exato.",
                     color = muted, fontSize = 11.sp)
-                if (!settings.beatSyncEnabled) {
-                    Text("Ligue o Beat Sync: o som direto vem da análise da música.",
-                        color = EternoColors.Warning, fontSize = 11.sp)
-                }
             }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -223,10 +219,6 @@ internal fun CoverStagePanel(
                         haptics.tick(); set(c.copy(shakeTrigger = trigger))
                     })
                 }
-            }
-            if (c.shakeTrigger != CoverShakeTrigger.OFF && !settings.beatSyncEnabled) {
-                Text("Ligue o Beat Sync: a tremida segue a análise da música e fica parada sem ela.",
-                    color = EternoColors.Warning, fontSize = 11.sp)
             }
             if (c.shakeTrigger != CoverShakeTrigger.OFF) {
                 Text("Estilo", color = EternoColors.Text, fontSize = 12.sp)
@@ -287,10 +279,6 @@ internal fun CoverStagePanel(
 
         PersonalizationGroup("05", "Vinheta e cor no beat",
             "Sobem quando a batida fica forte e somem devagar quando ela vai embora", true) {
-            if (!settings.beatSyncEnabled) {
-                Text("Ligue o Beat Sync: vinheta, cor, VHS no kick e mosaico seguem a análise da música.",
-                    color = EternoColors.Warning, fontSize = 11.sp)
-            }
             CompactLevel("Vinheta no beat (fundo)", c.beatVignette, 0f..1f, default = d.beatVignette) {
                 set(c.copy(beatVignette = it))
             }
@@ -332,10 +320,6 @@ internal fun CoverStagePanel(
             "Calmo no começo, explode no drop: o app acha os trechos sozinho", true) {
             CompactToggle("Visual muda com o trecho", c.sectionsEnabled) { set(c.copy(sectionsEnabled = it)) }
             if (c.sectionsEnabled) {
-                if (!settings.beatSyncEnabled) {
-                    Text("Ligue o Beat Sync: os trechos vêm da análise da música.",
-                        color = EternoColors.Warning, fontSize = 11.sp)
-                }
                 CompactLevel("Efeitos no trecho calmo", c.sectionCalm, 0f..1f, default = d.sectionCalm) {
                     set(c.copy(sectionCalm = it))
                 }
@@ -370,10 +354,6 @@ internal fun CoverStagePanel(
 
         PersonalizationGroup("07", "Partículas e anel",
             "Faíscas, brasas, fumaça, chuva ou raios no kick, e um visualizador em volta da capa", true) {
-            if (!settings.beatSyncEnabled) {
-                Text("As partículas saem dos kicks analisados: ligue o Beat Sync.",
-                    color = EternoColors.Warning, fontSize = 11.sp)
-            }
             Text("Partículas", color = EternoColors.Text, fontSize = 12.sp)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)) {

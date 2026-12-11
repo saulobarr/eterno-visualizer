@@ -714,11 +714,10 @@ internal fun VisualizerEditor(
                         }
                         Spacer(Modifier.height(13.dp))
                         StudioLabel("RITMO E SINCRONIZAÇÃO")
-                        StudioSwitch(
-                            "Kick independente (PCM)",
-                            "Impactos vêm dos eventos PCM; se indisponível, usa o analisador antigo.",
-                            settings.beatSyncEnabled
-                        ) { onSettingsChange(settings.copy(beatSyncEnabled = it)) }
+                        // 1.16.0: no switch: the analysis is always used when ready (prévia = MP4).
+                        Text("Os impactos vêm da análise da música, na prévia e no MP4. Enquanto ela " +
+                            "não fica pronta, a prévia usa o analisador ao vivo.",
+                            color = Secondary, fontSize = 11.sp)
                         Text(
                             when (beatSyncStatus.phase) {
                                 BeatSyncPhase.IDLE -> "BeatSync: selecione uma música"

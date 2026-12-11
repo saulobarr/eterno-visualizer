@@ -272,7 +272,19 @@ data class CoverStageControls(
     /** Buttons, the "30" ring, the progress and the clocks. */
     val playerControls: Boolean = true,
     /** The player opens at the start and closes at the end. */
-    val playerIntro: Boolean = true
+    val playerIntro: Boolean = true,
+    // YouTube end screen (1.14.0): a still card over the last seconds (off by default).
+    val endEnabled: Boolean = false,
+    /** Length of the end screen, 5..20 s (the YouTube end screen limit is 20 s). */
+    val endSeconds: Float = 12f,
+    val endLayout: CoverEndLayout = CoverEndLayout.TWO_VIDEOS,
+    val endText: String = "Obrigado por ouvir",
+    val endSubText: String = "Inscreva-se para mais",
+    /** Placeholder frames where the YouTube elements go. */
+    val endGuides: Boolean = true,
+    /** How dark the scene gets behind the end screen (0..1). */
+    val endDim: Float = .65f,
+    val endAccentHex: String = "#FFFFFF"
 ) {
     fun sanitized() = copy(
         coverSize = coverSize.valid(.35f, 1f, .84f),
@@ -369,7 +381,12 @@ data class CoverStageControls(
         playerY = playerY.valid(-1f, 1f, 0f),
         playerAccentHex = StudioHex.safe(playerAccentHex, "#FFFFFF"),
         playerGlitch = playerGlitch.unit(.55f),
-        playerMotion = playerMotion.unit(.60f)
+        playerMotion = playerMotion.unit(.60f),
+        endSeconds = endSeconds.valid(CoverEndScreen.MIN_SECONDS, CoverEndScreen.MAX_SECONDS, 12f),
+        endText = endText.replace('\n', ' ').trim().take(CoverEndScreen.MAX_TEXT),
+        endSubText = endSubText.replace('\n', ' ').trim().take(CoverEndScreen.MAX_TEXT),
+        endDim = endDim.unit(.65f),
+        endAccentHex = StudioHex.safe(endAccentHex, "#FFFFFF")
     )
 
     /** True when the player card replaces the square and the overlay texts. */
@@ -818,6 +835,14 @@ internal object CoverStageJson {
         put("playerMotion", c.playerMotion.toDouble())
         put("playerControls", c.playerControls)
         put("playerIntro", c.playerIntro)
+        put("endEnabled", c.endEnabled)
+        put("endSeconds", c.endSeconds.toDouble())
+        put("endLayout", c.endLayout.name)
+        put("endText", c.endText)
+        put("endSubText", c.endSubText)
+        put("endGuides", c.endGuides)
+        put("endDim", c.endDim.toDouble())
+        put("endAccentHex", c.endAccentHex)
     }
 
     fun read(o: org.json.JSONObject?): CoverStageControls {
@@ -972,7 +997,17 @@ internal object CoverStageJson {
             playerGlitch = f("playerGlitch", d.playerGlitch),
             playerMotion = f("playerMotion", d.playerMotion),
             playerControls = o.optBoolean("playerControls", d.playerControls),
-            playerIntro = o.optBoolean("playerIntro", d.playerIntro)
+            playerIntro = o.optBoolean("playerIntro", d.playerIntro),
+            // Projects saved before 1.14.0 have no end screen.
+            endEnabled = o.optBoolean("endEnabled", d.endEnabled),
+            endSeconds = f("endSeconds", d.endSeconds),
+            endLayout = CoverEndLayout.values().firstOrNull { it.name == o.optString("endLayout") }
+                ?: d.endLayout,
+            endText = o.optString("endText", d.endText),
+            endSubText = o.optString("endSubText", d.endSubText),
+            endGuides = o.optBoolean("endGuides", d.endGuides),
+            endDim = f("endDim", d.endDim),
+            endAccentHex = o.optString("endAccentHex", d.endAccentHex)
         ).sanitized()
     }
 }

@@ -130,11 +130,12 @@ internal class CoverPlayerText(private val context: Context?, private val unit: 
         resetContext()
     }
 
-    fun ensure(title: String, artist: String, brand: String) {
+    /** [emptyTitle] stands in for a blank title (the end screen passes "" to keep it blank). */
+    fun ensure(title: String, artist: String, brand: String, emptyTitle: String = "Sem título") {
         if (id != 0 && title == lastTitle && artist == lastArtist && brand == lastBrand) return
         val bitmap = Bitmap.createBitmap(W, ROW * 4, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        row(canvas, 0, title.trim().ifEmpty { "Sem título" }.take(80), font(R.font.montserrat_bold, Typeface.BOLD), 0f)
+        row(canvas, 0, title.trim().ifEmpty { emptyTitle }.take(80), font(R.font.montserrat_bold, Typeface.BOLD), 0f)
         row(canvas, 1, artist.trim().take(80), font(R.font.inter_medium, Typeface.NORMAL), 0f)
         row(canvas, 2, brand.trim().uppercase().take(40), font(R.font.space_grotesk_medium, Typeface.NORMAL), .45f)
         glyphs(canvas, font(R.font.inter_semibold, Typeface.BOLD))

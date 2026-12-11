@@ -228,6 +228,13 @@ internal class EternoGpuRenderer(
     private val coverPlayerTape = FloatArray(CoverPlayerMath.TAPE_BARS)
     private val coverPlayerAccent = FloatArray(3)
     private var coverPlayerAccentHex = ""
+    // YouTube end screen (1.14.0): its own text atlas on unit 7, after the stage is done.
+    private var coverEndProgram = 0
+    private val coverEndText = CoverPlayerText(appContext, 7)
+    private val coverEndFade = FloatArray(4)
+    private val coverEndLayout = FloatArray(16)
+    private val coverEndAccent = FloatArray(3)
+    private var coverEndAccentHex = ""
     private val coverPartAge = FloatArray(SparkBursts.MAX_BURSTS)
     private val coverPartStrength = FloatArray(SparkBursts.MAX_BURSTS)
     private val coverPartSeed = FloatArray(SparkBursts.MAX_BURSTS)
@@ -387,6 +394,9 @@ internal class EternoGpuRenderer(
         coverParticleProgram = 0
         coverPlayerProgram = 0
         coverPlayerText.resetContext()
+        coverEndProgram = 0
+        coverEndText.resetContext()
+        coverEndAccentHex = ""
         coverBlur = null
         coverVao = 0
         coverArt.resetContext()
@@ -761,6 +771,12 @@ internal class EternoGpuRenderer(
             uniform1f(compositeProgram, "uAspectRatio", width.toFloat() / height.coerceAtLeast(1))
             GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         }
+        // 1.14.0: the YouTube end screen last, over the final composite (its shake, lens and
+        // grain included) and every studio layer, so it stays still and lines up with the
+        // YouTube Studio elements. Same framebuffer in preview and export.
+        if (s.scene == StudioScene.COVER_STAGE && s.cover.endEnabled) {
+            drawCoverEndScreen(s.cover, 0, width, height)
+        } else coverEndText.release()
         updateStats(started, System.nanoTime(), bloomB != null)
         // Phase 3: real project thumbnails (live preview only, never the export host).
         if (thumbnailsEnabled) ProjectThumbnails.captureIfRequested(width, height)
@@ -1489,11 +1505,61 @@ internal class EternoGpuRenderer(
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
     }
 
-    /**
-     * Cover Stage (1.1.0): the cover in the centre over itself, enlarged and blurred.
-     * All motion and beat inputs come from media time and the analysed kick
-     * ([CoverStageMath]); then the shared POST pass (PostCamera + Cinema Engine).
-     */
+    /** YouTube end screen (1.14.0): one premultiplied pass into [fbo], from media time only. */
+    private fun drawCoverEndScreen(c: CoverStageControls, fbo: Int, w: Int, h: Int) {
+        val mediaSec = mediaTimeMs / 1000f
+        val duration = beatSync.trackDurationSeconds()
+        // Not on screen yet (or after a seek back): no atlas kept for the rest of the song.
+        if (CoverEndScreen.fades(c, mediaSec, duration, coverEndFade) <= 0f) { coverEndText.release(); return }
+        if (coverEndProgram == 0) {
+            coverEndProgram = runCatching { link(FULLSCREEN_VS, CoverEndScreenShader.FRAGMENT) }
+                .onFailure { Log.e("EternoCover", "End screen shader unavailable", it) }
+                .getOrDefault(-1)
+        }
+        val p = coverEndProgram
+        if (p <= 0) return
+        // Its own attribute-less draw needs a VAO even when the stage pass did not run
+        // (background layer hidden, stage shader refused).
+        if (coverVao == 0) {
+            val ids = IntArray(1)
+            GLES30.glGenVertexArrays(1, ids, 0)
+            coverVao = ids[0]
+        }
+        coverEndText.ensure(c.endText, c.endSubText, "", emptyTitle = "")
+        if (c.endAccentHex != coverEndAccentHex) {
+            coverEndAccentHex = c.endAccentHex
+            val rgb = StudioHex.color(c.endAccentHex, androidx.compose.ui.graphics.Color.White)
+            coverEndAccent[0] = rgb.red; coverEndAccent[1] = rgb.green; coverEndAccent[2] = rgb.blue
+        }
+        CoverEndScreen.layout(c.endLayout, w.toFloat() / max(1, h), coverEndLayout)
+        val l = coverEndLayout
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo)
+        GLES30.glViewport(0, 0, w, h)
+        GLES30.glBindVertexArray(coverVao)
+        texture(7, coverEndText.id)
+        GLES30.glUseProgram(p)
+        uniform1i(p, "uText", 7)
+        uniform2f(p, "uRes", w.toFloat(), h.toFloat())
+        uniform1f(p, "uDim", c.endDim)
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uFade"),
+            coverEndFade[0], coverEndFade[1], coverEndFade[2], coverEndFade[3])
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uVideoA"), l[0], l[1], l[2], l[3])
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uVideoB"), l[4], l[5], l[6], l[7])
+        uniform3f(p, "uSub", l[8], l[9], l[10])
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uTexts"), l[12], l[13], l[14], l[15])
+        uniform1f(p, "uGuides", if (c.endGuides) 1f else 0f)
+        uniform3f(p, "uAccent", coverEndAccent[0], coverEndAccent[1], coverEndAccent[2])
+        uniform1f(p, "uTime", mediaSec)
+        val t = coverEndText
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRowA"), t.rowAspect[0], t.rowAspect[1], t.rowAspect[2], t.rowAspect[3])
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRowW"), t.rowWidth[0], t.rowWidth[1], t.rowWidth[2], t.rowWidth[3])
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        GLES30.glDisable(GLES30.GL_BLEND)
+        GLES30.glBindVertexArray(0)
+    }
+
     /** Shorts player (1.13.0): one premultiplied pass over the stage in [compose]. */
     private fun drawCoverPlayer(s: VisualizerSettings, c: CoverStageControls, compose: GpuTarget,
                                 aspect: Float, fullW: Int, fullH: Int, mediaSec: Float,
@@ -1559,6 +1625,11 @@ internal class EternoGpuRenderer(
         GLES30.glDisable(GLES30.GL_BLEND)
     }
 
+    /**
+     * Cover Stage (1.1.0): the cover in the centre over itself, enlarged and blurred.
+     * All motion and beat inputs come from media time and the analysed kick
+     * ([CoverStageMath]); then the shared POST pass (PostCamera + Cinema Engine).
+     */
     private fun drawCoverStage(s: VisualizerSettings) {
         if (coverStageProgram == 0) {
             coverStageProgram = runCatching { link(FULLSCREEN_VS, CoverStageShader.FRAGMENT) }

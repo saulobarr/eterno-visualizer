@@ -270,7 +270,10 @@ vec3 deepBg(vec2 P, vec3 c) {
 
 // Mirrored wave line (1.19.0): the spectrum as two glowing strands that cross like a
 // lens, bass in the middle and highs towards the ends. Frame units, media time only.
-vec3 waveLine(vec2 P, vec3 c, float T, float kick) {
+// fwY: frame units per pixel (taken in uniform flow by the caller). The strands keep
+// their width in frame units; on a small target they only widen to one pixel, with
+// the brightness scaled down so the line looks the same in the preview and the MP4.
+vec3 waveLine(vec2 P, vec3 c, float T, float kick, float fwY) {
     float ax = abs(P.x) / max(uWave.z, 1e-3);
     if (ax >= 1.0) return vec3(0.0);
     // Far from the line (beyond the largest swing plus the glow) nothing shows: skip.
@@ -286,7 +289,9 @@ vec3 waveLine(vec2 P, vec3 c, float T, float kick) {
     float amp = (0.010 + lv * 0.15 * (0.75 + 0.35 * kick)) * (0.35 + 0.65 * uWave.w) * taper;
     float k = 22.0;
     float ph = P.x * k - T * 2.4;
-    float w = 0.0024 + 0.0016 * kick;
+    float w0 = 0.0024 + 0.0016 * kick;
+    float w = max(w0, fwY * 0.8);
+    float wk = w0 / w;
     vec3 acc = vec3(0.0);
     for (int i = 0; i < 2; i++) {
         float sgn = i == 0 ? 1.0 : -1.0;
@@ -294,16 +299,19 @@ vec3 waveLine(vec2 P, vec3 c, float T, float kick) {
         float slope = sgn * amp * k * cos(ph);
         float dn = (y - off) / sqrt(1.0 + slope * slope);
         float x = dn / w;
-        acc += c * (exp(-x * x) + exp(-abs(dn) * 55.0) * 0.30);
+        acc += c * (exp(-x * x) * wk + exp(-abs(dn) * 55.0) * 0.30);
     }
     // A thinner third strand out of phase, and a faint fill inside the lens.
     float off3 = amp * 0.55 * sin(P.x * k * 1.7 + T * 1.3);
-    float d3 = (y - off3) / 0.0016;
-    acc += c * exp(-d3 * d3) * 0.45;
-    acc += c * smoothstep(0.0015, -0.0015, abs(y) - abs(amp * sin(ph))) * 0.07;
+    float w3 = max(0.0016, fwY * 0.8);
+    float d3 = (y - off3) / w3;
+    acc += c * exp(-d3 * d3) * 0.45 * (0.0016 / w3);
+    float fe = max(0.0015, fwY);
+    acc += c * smoothstep(fe, -fe, abs(y) - abs(amp * sin(ph))) * 0.07;
     // The quiet base line keeps the shape readable in silence.
-    float xb = y / 0.0015;
-    acc += c * exp(-xb * xb) * 0.25 * (1.0 - ax);
+    float wb = max(0.0015, fwY * 0.8);
+    float xb = y / wb;
+    acc += c * exp(-xb * xb) * 0.25 * (1.0 - ax) * (0.0015 / wb);
     return acc * uWave.x * (1.0 - smoothstep(0.92, 1.0, ax));
 }
 
@@ -555,7 +563,8 @@ void main() {
         bg *= mix(1.0, vb * vb, uBeatVig);
     }
 
-    if (uWave.x > 0.001) bg += waveLine(G, xc, xT, xk);
+    float fwY = fwidth(Gs.y);
+    if (uWave.x > 0.001) bg += waveLine(G, xc, xT, xk, fwY);
 
     // ---------- 2. stage around the square ----------
     float S = uCoverSize * uStageZoom.y * (1.0 + min(uKickCover, 1.4) * uCoverPulse * 0.07) * mix(0.94, 1.0, uShow);

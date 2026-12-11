@@ -27,7 +27,7 @@ internal object CoverExtras {
      * card (which frosts the blur behind itself).
      */
     fun blurUnused(c: CoverStageControls): Boolean {
-        val glass = c.playerStyle == CoverPlayerStyle.GLASS
+        val glass = c.playerOn && c.playerStyle == CoverPlayerStyle.GLASS
         return (c.playerOn && c.playerBackdrop && !glass) || (c.bgMode != CoverBgMode.PHOTO && !glass)
     }
     fun frontOn(c: CoverStageControls) = c.fxRays > 0f || c.fxBokeh > 0f

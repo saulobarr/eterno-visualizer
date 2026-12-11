@@ -103,16 +103,21 @@ internal fun CoverStagePanel(
                 "Sem imagem escolhida: usa a capa embutida na música (ou um cartão com o nome dela)."
                 else "A imagem escolhida vale para o quadrado e para o fundo.",
                 color = muted, fontSize = 11.sp)
-            CompactToggle("Mostrar a capa", c.coverVisible) { set(c.copy(coverVisible = it)) }
-            if (!c.coverVisible) {
+            if (c.playerOn) {
+                Text("Com o player dos Shorts ligado, a capa fica no cartão: posição e \"Mostrar a capa\" valem quando o player está desligado.",
+                    color = muted, fontSize = 11.sp)
+            } else CompactToggle("Mostrar a capa", c.coverVisible) { set(c.copy(coverVisible = it)) }
+            if (!c.coverVisible && !c.playerOn) {
                 Text("Sem o quadrado: o fundo, os efeitos e o nome ocupam a tela. A imagem ainda colore o fundo e os efeitos.",
                     color = muted, fontSize = 11.sp)
             }
             CompactLevel("Tamanho", c.coverSize, .35f..1f, default = d.coverSize) { set(c.copy(coverSize = it)) }
-            CompactLevel("Posição horizontal", c.coverX, -1f..1f, display = CoverStageMath.offsetLabel(c.coverX),
-                default = 0f) { set(c.copy(coverX = it)) }
-            CompactLevel("Posição vertical", c.coverY, -1f..1f, display = CoverStageMath.offsetLabel(c.coverY),
-                default = 0f) { set(c.copy(coverY = it)) }
+            if (!c.playerOn) {
+                CompactLevel("Posição horizontal", c.coverX, -1f..1f, display = CoverStageMath.offsetLabel(c.coverX),
+                    default = 0f) { set(c.copy(coverX = it)) }
+                CompactLevel("Posição vertical", c.coverY, -1f..1f, display = CoverStageMath.offsetLabel(c.coverY),
+                    default = 0f) { set(c.copy(coverY = it)) }
+            }
             CompactLevel("Cantos arredondados", c.coverRadius, 0f..1f, default = d.coverRadius) {
                 set(c.copy(coverRadius = it))
             }

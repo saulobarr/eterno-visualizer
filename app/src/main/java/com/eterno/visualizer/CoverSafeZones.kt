@@ -18,7 +18,8 @@ internal object CoverSafeZones {
     const val PAD = .015f
 
     enum class Item(val label: String) {
-        COVER("Capa"), SONG("Nome da música"), AUTHOR("Assinatura"), LOGO("Logo"), WAVE("Linha de onda")
+        COVER("Capa"), SONG("Nome da música"), AUTHOR("Assinatura"), LOGO("Logo"), WAVE("Linha de onda"),
+        SUBSCRIBE("Botão Inscreva-se")
     }
 
     data class Hit(val item: Item, val zones: List<SafeZones.Zone>)
@@ -64,6 +65,7 @@ internal object CoverSafeZones {
             val hh = .17f * (.35f + .65f * c.waveLineHeight.coerceIn(0f, 1f)) + .01f
             out[Item.WAVE] = floatArrayOf(-hw, y - hh, hw, y + hh)
         }
+        if (c.subEnabled) out[Item.SUBSCRIBE] = CoverSubscribe.box(c, aspect)
         return out
     }
 
@@ -142,6 +144,11 @@ internal object CoverSafeZones {
             val h = r[3] - r[1]
             val y0 = clampBlock(r[1], h, span)
             if (moved(y0, r[1])) n = n.copy(waveLineY = ((y0 + h * .5f) / .42f).coerceIn(-1f, 1f))
+        }
+        boxes(n, aspect)[Item.SUBSCRIBE]?.let { r ->
+            val h = r[3] - r[1]
+            val y0 = clampBlock(r[1], h, span)
+            if (moved(y0, r[1])) n = n.copy(subY = (.5f - (y0 + h * .5f)).coerceIn(0f, 1f))
         }
         return n
     }

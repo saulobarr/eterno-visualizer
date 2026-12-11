@@ -2,6 +2,24 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.26.0-subscribe · Botão "Inscreva-se" animado] — 2026-12-11
+
+- **Botão Inscreva-se** (aba Capa → "Botão Inscreva-se", desligado por padrão):
+  - Uma pílula desenhada do zero, sem a marca de nenhuma plataforma.
+  - Ela aparece com um pulo, uma seta entra e clica, o botão vira "INSCRITO" com um visto, e o sino ao lado balança. Depois tudo sai suave. Cada aparição dura 4,6 s.
+  - **Aparece em:** o segundo da música em que surge.
+  - **Repetir:** só uma vez, ou a cada 10 a 300 s.
+  - **Tamanho**, **posição horizontal** e **posição vertical**.
+  - **Texto do botão** e **texto depois do clique**, até 24 letras cada.
+  - **Sino** e **seta clicando**, cada um com liga/desliga.
+  - **Cor do botão.**
+- **Onde aparece:** por cima de tudo e parado, sem tremer com os shakes, igual à tela final. Vale para vídeos longos e Shorts.
+- **Área segura dos Shorts:** o botão entra nos avisos, e "Mover para a área segura" também tira ele de baixo da legenda.
+- **Tempo:** tudo vem do tempo da música, então a prévia e o MP4 ficam iguais.
+- **Projetos antigos:** abrem sem o botão.
+- **Testes:** novo `CoverSubscribeTest` (9 casos).
+- **Redmi:** ainda não testado no aparelho.
+
 ## [1.25.0-vinyl · Capa em vinil girando] — 2026-12-11
 
 - **Formato da capa** (aba Capa): **Quadrado** (como antes) ou **Vinil**.

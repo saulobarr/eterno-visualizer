@@ -2,6 +2,15 @@
 
 **Atualizado:** 2026-11-19. **Fase ativa:** Fase 0 do documento-mestre v2.0 (baseline e diagnóstico), com a Fase 1 começando pelos blocos que não mudam o visual.
 
+## Lote dos blocos 24–27 (11/12)
+Pedido do fundador: "O resto pode implementar". Fica fora o Shorts do drop, que ele prefere exportar manualmente.
+- [x] Bloco 24, 1.24.0-safe-zones: guia de área segura dos Shorts na Capa, com avisos, "Mover para a área segura" e "Diminuir até caber". PR #161.
+- [x] Bloco 25, 1.25.0-vinyl: capa em vinil girando, com rpm, selo e scratch no drop. Revisões de determinismo e GLES aplicadas. PR #162.
+- [x] Bloco 26, 1.26.0-subscribe: botão "Inscreva-se" animado e genérico, com seta, clique, sino e repetição.
+- [ ] Bloco 27: estilos novos de barra de progresso e etiquetas de BPM e tom.
+- [ ] Teste no Redmi do lote 24–27.
+- [ ] Próximos lotes: fundo alternativo, keyframes na Capa, cassete/CD, cubo 3D, capa quebrando no drop, cartão de abertura, lista de faixas, karaokê nos Shorts, loop perfeito.
+
 ## Transições e efeitos de tela, 1.23.0-screen-fx (11/12)
 - [x] Transições: Chicote, Rodopio, Virada 3D, Rebobinar VHS, Choque RGB e Estrobo.
 - [x] Efeitos: Fita ondulando, Barra de interferência, Profundidade de campo, Brilho estourado, Duotone e Retícula.

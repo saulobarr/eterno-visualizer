@@ -236,6 +236,11 @@ internal class EternoGpuRenderer(
     private val coverEndLayout = FloatArray(16)
     private val coverEndAccent = FloatArray(3)
     private var coverEndAccentHex = ""
+    private var coverSubProgram = 0
+    private val coverSubText = CoverPlayerText(appContext, 7)
+    private val coverSubState = FloatArray(8)
+    private val coverSubColor = FloatArray(3)
+    private var coverSubColorHex = ""
     private val coverPartAge = FloatArray(SparkBursts.MAX_BURSTS)
     private val coverPartStrength = FloatArray(SparkBursts.MAX_BURSTS)
     private val coverPartSeed = FloatArray(SparkBursts.MAX_BURSTS)
@@ -409,6 +414,9 @@ internal class EternoGpuRenderer(
         coverEndProgram = 0
         coverEndText.resetContext()
         coverEndAccentHex = ""
+        coverSubProgram = 0
+        coverSubText.resetContext()
+        coverSubColorHex = ""
         coverBlur = null
         coverVao = 0
         coverArt.resetContext()
@@ -810,6 +818,10 @@ internal class EternoGpuRenderer(
         if (s.scene == StudioScene.COVER_STAGE && s.cover.endEnabled) {
             drawCoverEndScreen(s.cover, 0, width, height)
         } else coverEndText.release()
+        // 1.26.0: the subscribe button over everything, still, from media time only.
+        if (s.scene == StudioScene.COVER_STAGE && s.cover.subEnabled) {
+            drawCoverSubscribe(s.cover, 0, width, height)
+        } else coverSubText.release()
         updateStats(started, System.nanoTime(), bloomB != null)
         // Phase 3: real project thumbnails (live preview only, never the export host).
         if (thumbnailsEnabled) ProjectThumbnails.captureIfRequested(width, height)
@@ -1584,6 +1596,52 @@ internal class EternoGpuRenderer(
         uniform3f(p, "uAccent", coverEndAccent[0], coverEndAccent[1], coverEndAccent[2])
         uniform1f(p, "uTime", mediaSec)
         val t = coverEndText
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRowA"), t.rowAspect[0], t.rowAspect[1], t.rowAspect[2], t.rowAspect[3])
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRowW"), t.rowWidth[0], t.rowWidth[1], t.rowWidth[2], t.rowWidth[3])
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        GLES30.glDisable(GLES30.GL_BLEND)
+        GLES30.glBindVertexArray(0)
+    }
+
+    /** Animated subscribe button (1.26.0): one premultiplied pass into [fbo], from media time only. */
+    private fun drawCoverSubscribe(c: CoverStageControls, fbo: Int, w: Int, h: Int) {
+        val mediaSec = mediaTimeMs / 1000f
+        // Off screen: no atlas kept until the next appearance.
+        if (CoverSubscribe.state(c, mediaSec, coverSubState) <= 0f) { coverSubText.release(); return }
+        if (coverSubProgram == 0) {
+            coverSubProgram = runCatching { link(FULLSCREEN_VS, CoverSubscribeShader.FRAGMENT) }
+                .onFailure { Log.e("EternoCover", "Subscribe shader unavailable", it) }
+                .getOrDefault(-1)
+        }
+        val p = coverSubProgram
+        if (p <= 0) return
+        if (coverVao == 0) {
+            val ids = IntArray(1)
+            GLES30.glGenVertexArrays(1, ids, 0)
+            coverVao = ids[0]
+        }
+        coverSubText.ensure(c.subText, c.subDoneText, "", emptyTitle = "")
+        if (c.subColorHex != coverSubColorHex) {
+            coverSubColorHex = c.subColorHex
+            val rgb = StudioHex.color(c.subColorHex, androidx.compose.ui.graphics.Color.Red)
+            coverSubColor[0] = rgb.red; coverSubColor[1] = rgb.green; coverSubColor[2] = rgb.blue
+        }
+        val st = coverSubState
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo)
+        GLES30.glViewport(0, 0, w, h)
+        GLES30.glBindVertexArray(coverVao)
+        texture(7, coverSubText.id)
+        GLES30.glUseProgram(p)
+        uniform1i(p, "uText", 7)
+        uniform2f(p, "uRes", w.toFloat(), h.toFloat())
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uStateA"), st[0], st[1], st[2], st[3])
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uStateB"), st[4], st[5], st[6], st[7])
+        uniform3f(p, "uPos", c.subX, c.subY, CoverSubscribe.height(c))
+        uniform3f(p, "uColor", coverSubColor[0], coverSubColor[1], coverSubColor[2])
+        uniform2f(p, "uFlags", if (c.subBell) 1f else 0f, if (c.subCursor) 1f else 0f)
+        val t = coverSubText
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRowA"), t.rowAspect[0], t.rowAspect[1], t.rowAspect[2], t.rowAspect[3])
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRowW"), t.rowWidth[0], t.rowWidth[1], t.rowWidth[2], t.rowWidth[3])
         GLES30.glEnable(GLES30.GL_BLEND)

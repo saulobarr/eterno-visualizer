@@ -349,6 +349,15 @@ data class CoverStageControls(
     /** How dark the scene gets behind the end screen (0..1). */
     val endDim: Float = .65f,
     val endAccentHex: String = "#FFFFFF",
+    // Opening title card (1.30.0): kicker, title, line and subtitle over the first seconds.
+    val openEnabled: Boolean = false,
+    val openStyle: CoverOpenStyle = CoverOpenStyle.CINEMA,
+    val openSeconds: Float = 3.5f,
+    /** Empty = the song title / artist. */
+    val openTitle: String = "",
+    val openSubtitle: String = "",
+    val openKicker: String = "Nova música",
+    val openAccentHex: String = "#FFD166",
     // Animated subscribe button (1.26.0): a generic pill drawn from scratch, off by default.
     val subEnabled: Boolean = false,
     /** Media second of the first appearance. */
@@ -533,6 +542,11 @@ data class CoverStageControls(
         endSubText = endSubText.replace('\n', ' ').trim().take(CoverEndScreen.MAX_TEXT),
         endDim = endDim.unit(.65f),
         endAccentHex = StudioHex.safe(endAccentHex, "#FFFFFF"),
+        openSeconds = openSeconds.valid(CoverOpening.MIN_SECONDS, CoverOpening.MAX_SECONDS, 3.5f),
+        openTitle = openTitle.replace('\n', ' ').trim().take(CoverOpening.MAX_TEXT),
+        openSubtitle = openSubtitle.replace('\n', ' ').trim().take(CoverOpening.MAX_TEXT),
+        openKicker = openKicker.replace('\n', ' ').trim().take(CoverOpening.MAX_TEXT),
+        openAccentHex = StudioHex.safe(openAccentHex, "#FFD166"),
         subAt = subAt.valid(0f, CoverSubscribe.MAX_AT, 8f),
         subEvery = if (subEvery.isFinite() && subEvery > 0f)
             subEvery.coerceIn(CoverSubscribe.MIN_EVERY, CoverSubscribe.MAX_EVERY) else 0f,
@@ -1221,6 +1235,13 @@ internal object CoverStageJson {
         put("endGuides", c.endGuides)
         put("endDim", c.endDim.toDouble())
         put("endAccentHex", c.endAccentHex)
+        put("openEnabled", c.openEnabled)
+        put("openStyle", c.openStyle.name)
+        put("openSeconds", c.openSeconds.toDouble())
+        put("openTitle", c.openTitle)
+        put("openSubtitle", c.openSubtitle)
+        put("openKicker", c.openKicker)
+        put("openAccentHex", c.openAccentHex)
         put("subEnabled", c.subEnabled)
         put("subAt", c.subAt.toDouble())
         put("subEvery", c.subEvery.toDouble())
@@ -1449,6 +1470,13 @@ internal object CoverStageJson {
             endGuides = o.optBoolean("endGuides", d.endGuides),
             endDim = f("endDim", d.endDim),
             endAccentHex = o.optString("endAccentHex", d.endAccentHex),
+            openEnabled = o.optBoolean("openEnabled", d.openEnabled),
+            openStyle = CoverOpenStyle.values().firstOrNull { it.name == o.optString("openStyle") } ?: d.openStyle,
+            openSeconds = f("openSeconds", d.openSeconds),
+            openTitle = o.optString("openTitle", d.openTitle),
+            openSubtitle = o.optString("openSubtitle", d.openSubtitle),
+            openKicker = o.optString("openKicker", d.openKicker),
+            openAccentHex = o.optString("openAccentHex", d.openAccentHex),
             // Projects saved before 1.26.0 have no subscribe button.
             subEnabled = o.optBoolean("subEnabled", d.subEnabled),
             subAt = f("subAt", d.subAt),

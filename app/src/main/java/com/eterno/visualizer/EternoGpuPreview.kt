@@ -236,6 +236,13 @@ internal class EternoGpuRenderer(
     private var coverPlayerAccentHex = ""
     // YouTube end screen (1.14.0): its own text atlas on unit 7, after the stage is done.
     private var coverEndProgram = 0
+    // Opening title card (1.30.0).
+    private var coverOpenProgram = 0
+    private val coverOpenText = CoverPlayerText(appContext, 7)
+    private val coverOpenState = FloatArray(CoverOpening.STATE_SIZE)
+    private val coverOpenLayout = FloatArray(8)
+    private val coverOpenAccent = FloatArray(3)
+    private var coverOpenAccentHex = ""
     private val coverEndText = CoverPlayerText(appContext, 7)
     private val coverEndFade = FloatArray(4)
     private val coverEndLayout = FloatArray(16)
@@ -432,6 +439,9 @@ internal class EternoGpuRenderer(
         coverPlayerText.resetContext()
         coverEndProgram = 0
         coverEndText.resetContext()
+        coverOpenProgram = 0
+        coverOpenText.resetContext()
+        coverOpenAccentHex = ""
         coverEndAccentHex = ""
         coverSubProgram = 0
         coverSubText.resetContext()
@@ -841,6 +851,10 @@ internal class EternoGpuRenderer(
             (s.cover.tagEnabled || (s.cover.progressBar && s.cover.progressTimer))) {
             drawCoverTags(s.cover, 0, width, height)
         } else coverTagsText.release()
+        // 1.30.0: the opening title card, still, over the first seconds.
+        if (s.scene == StudioScene.COVER_STAGE && s.cover.openEnabled) {
+            drawCoverOpening(s.cover, s.songTitle, s.songArtist, 0, width, height)
+        } else coverOpenText.release()
         // 1.14.0: the YouTube end screen last, over the final composite (its shake, lens and
         // grain included) and every studio layer, so it stays still and lines up with the
         // YouTube Studio elements. Same framebuffer in preview and export.
@@ -1625,6 +1639,57 @@ internal class EternoGpuRenderer(
         uniform3f(p, "uAccent", coverEndAccent[0], coverEndAccent[1], coverEndAccent[2])
         uniform1f(p, "uTime", mediaSec)
         val t = coverEndText
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRowA"), t.rowAspect[0], t.rowAspect[1], t.rowAspect[2], t.rowAspect[3])
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRowW"), t.rowWidth[0], t.rowWidth[1], t.rowWidth[2], t.rowWidth[3])
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        GLES30.glDisable(GLES30.GL_BLEND)
+        GLES30.glBindVertexArray(0)
+    }
+
+    /** Opening title card (1.30.0): one premultiplied pass into [fbo], from media time only. */
+    private fun drawCoverOpening(c: CoverStageControls, songTitle: String, songArtist: String, fbo: Int, w: Int, h: Int) {
+        val mediaSec = mediaTimeMs / 1000f
+        // Past the card (or before a seek back): no atlas kept for the rest of the song.
+        if (!CoverOpening.state(c, mediaSec, coverOpenState)) { coverOpenText.release(); return }
+        if (coverOpenProgram == 0) {
+            coverOpenProgram = runCatching { link(FULLSCREEN_VS, CoverOpeningShader.FRAGMENT) }
+                .onFailure { Log.e("EternoCover", "Opening card shader unavailable", it) }
+                .getOrDefault(-1)
+        }
+        val p = coverOpenProgram
+        if (p <= 0) return
+        if (coverVao == 0) {
+            val ids = IntArray(1)
+            GLES30.glGenVertexArrays(1, ids, 0)
+            coverVao = ids[0]
+        }
+        coverOpenText.ensure(CoverOpening.title(c, songTitle), CoverOpening.subtitle(c, songArtist), c.openKicker,
+            emptyTitle = "")
+        if (c.openAccentHex != coverOpenAccentHex) {
+            coverOpenAccentHex = c.openAccentHex
+            val rgb = StudioHex.color(c.openAccentHex, androidx.compose.ui.graphics.Color.White)
+            coverOpenAccent[0] = rgb.red; coverOpenAccent[1] = rgb.green; coverOpenAccent[2] = rgb.blue
+        }
+        CoverOpening.layout(w.toFloat() / max(1, h), coverOpenLayout)
+        val l = coverOpenLayout
+        val st = coverOpenState
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo)
+        GLES30.glViewport(0, 0, w, h)
+        GLES30.glBindVertexArray(coverVao)
+        texture(7, coverOpenText.id)
+        GLES30.glUseProgram(p)
+        uniform1i(p, "uText", 7)
+        uniform2f(p, "uRes", w.toFloat(), h.toFloat())
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uIn"), st[0], st[1], st[2], st[3])
+        uniform2f(p, "uOut", st[4], st[5])
+        uniform1f(p, "uStyle", c.openStyle.shaderValue)
+        uniform3f(p, "uAccent", coverOpenAccent[0], coverOpenAccent[1], coverOpenAccent[2])
+        uniform1f(p, "uTime", mediaSec)
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uLayA"), l[0], l[1], l[2], l[3])
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uLayB"), l[4], l[5], l[6], l[7])
+        val t = coverOpenText
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRowA"), t.rowAspect[0], t.rowAspect[1], t.rowAspect[2], t.rowAspect[3])
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRowW"), t.rowWidth[0], t.rowWidth[1], t.rowWidth[2], t.rowWidth[3])
         GLES30.glEnable(GLES30.GL_BLEND)

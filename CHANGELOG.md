@@ -2,6 +2,20 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.30.0-opening-card · Cartão de abertura] — 2026-12-11
+
+- **Cartão de abertura:** novo grupo na Capa.
+  - Nos primeiros segundos mostra uma chamada pequena (ex.: "NOVA MÚSICA"), o título, uma linha de cor e o artista. Depois abre para o palco.
+  - Estilos:
+    - **Cinema:** tela preta que abre do meio para as bordas, com o título saindo do desfoque.
+    - **Vidro:** o vídeo escurecido atrás, com o título subindo.
+    - **Neon:** o título acende piscando, com brilho na cor de destaque.
+  - Ajustes: duração (2 a 8 s), chamada, título e linha de baixo (vazios usam o nome da música e o artista), cor de destaque.
+  - Fica parado sobre o quadro final (não treme com a câmera), no mesmo caminho da prévia e do MP4.
+  - Funciona no formato deitado e no vertical.
+- **Tempo de mídia:** tudo vem do segundo da música; o piscar do neon também.
+- **Testes:** `CoverOpeningTest` (janela de tempo, tudo entra antes de abrir em qualquer duração, textos da música, salvar e limites, layout dentro do quadro).
+
 ## [1.29.0-cover-shatter · Capa quebrando no drop] — 2026-12-11
 
 - **Quebrar no drop:** novo ajuste na Capa.

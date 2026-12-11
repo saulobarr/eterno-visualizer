@@ -6,7 +6,7 @@
 Pedido do fundador: "pode mesclar e continuar com o desenvolvimento".
 - [x] Bloco 28, 1.28.0-cd-cassette: capa em CD e em fita cassete, girando pelo tempo de mídia, com scratch ou rebobinar no drop.
 - [x] Bloco 29, 1.29.0-cover-shatter: a capa quebra em cacos 3D em cada drop e volta ao lugar, pelo tempo de mídia.
-- [ ] Bloco 30: cartão de abertura.
+- [x] Bloco 30, 1.30.0-opening-card: cartão de abertura com 3 estilos (Cinema, Vidro, Neon), chamada, título, linha e artista.
 - [ ] Bloco 31: lista de faixas (capítulos).
 - [ ] Teste no Redmi do lote 28–31.
 - [ ] Depois: keyframes na Capa, fundo alternativo, cubo 3D, karaokê nos Shorts, loop perfeito.

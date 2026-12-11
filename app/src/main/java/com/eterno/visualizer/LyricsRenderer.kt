@@ -90,6 +90,20 @@ internal class LyricsRenderer(private val context: Context?) {
         if (logo.enabled && logo.front) drawLogo(logo, width, height, 1f + .12f * bgEnv * bgBeat.logoPulse, timeMs)
     }
 
+    /**
+     * Block 9: only the lyrics, over a frame another scene already drew (the Cover
+     * Stage), into the framebuffer and viewport bound now: the scene's own target, so
+     * the frame's final composite (preview and export) carries the text. No background,
+     * particles or logo; the text blends premultiplied as in the Lyrics scene.
+     */
+    fun drawOverlay(track: LyricsTrack, timeMs: Long, width: Int, height: Int, clockFor: (Float) -> LyricBeatClock) {
+        if (!track.enabled || track.lines.isEmpty() || width <= 0 || height <= 0) return
+        GLES30.glDisable(GLES30.GL_BLEND)
+        if (textProgram == 0) textProgram = runCatching { link(TEXT_VS, TEXT_FS) }.onFailure { Log.e(TAG, "Texto: shader recusado", it) }.getOrDefault(-1)
+        drawLyrics(track, timeMs, width, height, clockFor(track.beat.threshold))
+        GLES30.glDisable(GLES30.GL_BLEND)
+    }
+
     private fun drawLyrics(track: LyricsTrack, timeMs: Long, width: Int, height: Int, clock: LyricBeatClock) {
         if (!track.enabled || track.lines.isEmpty() || textProgram <= 0) return
         prepareFont(track)

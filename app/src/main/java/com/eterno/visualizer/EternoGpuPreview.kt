@@ -357,6 +357,7 @@ internal class EternoGpuRenderer(
     private var lastScale = -1f
     private var lastTargetProfile = ""
     private var mediaTimeMs = 0L
+    private val coverLyricsViewport = IntArray(4)
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         GLES30.glDisable(GLES30.GL_DEPTH_TEST)
@@ -787,6 +788,14 @@ internal class EternoGpuRenderer(
         }
         if (s.scene == StudioScene.COVER_STAGE) {
             drawCoverStage(s)
+            // Block 9: the song's lyrics over the cover, from the Lyrics Studio engine, into the
+            // target the stage just drew (drawCoverStage restores its framebuffer and viewport).
+            if (CoverLyrics.visible(s)) {
+                GLES30.glGetIntegerv(GLES30.GL_VIEWPORT, coverLyricsViewport, 0)
+                lyricsRenderer.drawOverlay(s.lyrics, mediaTimeMs, coverLyricsViewport[2], coverLyricsViewport[3]) { threshold ->
+                    beatSync.lyricClock(threshold)
+                }
+            }
             return
         }
         if (s.scene == StudioScene.FELINE || s.scene == StudioScene.PHONK_PULSE ||

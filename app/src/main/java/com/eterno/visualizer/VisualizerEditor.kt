@@ -115,6 +115,7 @@ internal fun VisualizerEditor(
     }
     val editorScope = rememberCoroutineScope()
     var selectedTab by rememberSaveable { mutableIntStateOf(storedLayout?.tab ?: 0) }
+    var coverLyricsMode by rememberSaveable { mutableStateOf(false) }
     var importMessage by remember { mutableStateOf("") }
     var sceneGraph by remember { mutableStateOf<AveeCompositionGraph?>(null) }
     var sceneGraphLoading by remember { mutableStateOf(false) }
@@ -1229,7 +1230,9 @@ internal fun VisualizerEditor(
                                 onSettingsChange(styled)
                             }, onDismiss = { showStyles = false })
                         }
-                        if (settings.scene == StudioScene.LYRICS) LyricsStudioPanel(
+                        // Block 9: the Cover Stage edits its lyrics with the same Lyrics Studio panel.
+                        if (settings.isCoverStage) CoverEditorSwitch(coverLyricsMode, settings.lyrics.enabled) { coverLyricsMode = it }
+                        if (settings.scene == StudioScene.LYRICS || (settings.isCoverStage && coverLyricsMode)) LyricsStudioPanel(
                             settings = trialSettings ?: settings, timeMs = positionMs, songMs = durationMs,
                             beatGridUs = { beatSync.beatGridUs() }, onSeekTo = onSeekTo,
                             advanced = advancedMode,
@@ -1265,6 +1268,7 @@ internal fun VisualizerEditor(
                             songName = musicName,
                             safeZone = safeZone,
                             onSafeZone = { z -> safeZone = z; editorPreferences.edit().putString("safeZone", z.name).apply() },
+                            overlay = settings.isCoverStage,
                         ) else EternoPersonalizationPanel(
                             timeMs = positionMs,
                             songMs = durationMs,

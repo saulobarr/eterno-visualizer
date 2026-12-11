@@ -2,6 +2,12 @@
 
 **Atualizado:** 2026-11-19. **Fase ativa:** Fase 0 do documento-mestre v2.0 (baseline e diagnóstico), com a Fase 1 começando pelos blocos que não mudam o visual.
 
+## Capa · YouTube — letra em cima da capa, 1.12.0-cover-lyrics (11/12)
+- [x] Personalizar da Capa ganha "Capa e efeitos | Letra". A letra usa o próprio Lyrics Studio (texto, sincronia, linha do tempo, estilo, animação, efeitos, ritmo), sem a aba Fundo: o fundo é a capa.
+- [x] Desenhada no mesmo alvo da cena, antes da composição final: aparece na prévia e no MP4 igual. A thumbnail não leva letra (o título grande é o texto dela).
+- [ ] Teste no Redmi.
+- Decisões do fundador (11/12): capítulos automáticos ficam para depois; Shorts vai seguir um modelo que ele vai enviar; nada de looks de lyrics para phonk.
+
 ## Capa · YouTube — thumbnail automática, 1.11.0-cover-thumbnail (08/12)
 - [x] Na tela de exportação: "Thumbnail do YouTube · 1280×720". A própria cena, desenhada pelo mesmo motor do MP4, no golpe mais forte logo após o drop (ou onde o player parou), com o título grande por cima.
 - [x] Fundador aprovou no Redmi os blocos 6 e 7 ("o resto está perfeito"); o áudio ainda será refinado.

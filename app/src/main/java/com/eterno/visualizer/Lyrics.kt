@@ -305,3 +305,14 @@ object LyricsAnimator {
         lines.filter { it.timed && it.startMs <= timeMs }.maxByOrNull { it.startMs }
             ?.takeIf { timeMs < it.endMs }
 }
+
+/** Block 9: the song's lyrics over the Cover Stage (the Lyrics Studio engine, no background). */
+internal object CoverLyrics {
+    /** Drawn over the cover only when switched on and there is text. */
+    fun visible(s: VisualizerSettings): Boolean =
+        s.scene == StudioScene.COVER_STAGE && s.lyrics.enabled && s.lyrics.lines.isNotEmpty()
+
+    /** An edit in the cover's lyrics panel: the first lines pasted switch the lyrics on. */
+    fun onEdit(before: LyricsTrack, after: LyricsTrack): LyricsTrack =
+        if (before.lines.isEmpty() && after.lines.isNotEmpty() && !before.enabled) after.copy(enabled = true) else after
+}

@@ -2,6 +2,10 @@
 
 **Atualizado:** 2026-11-19. **Fase ativa:** Fase 0 do documento-mestre v2.0 (baseline e diagnóstico), com a Fase 1 começando pelos blocos que não mudam o visual.
 
+## Criar por categoria, 1.17.0-create-categories (11/12)
+- [x] Aba Criar com Vídeos longos, Shorts e Spectrum; nada foi removido.
+- [ ] Teste no Redmi.
+
 ## Shorts — capa e nomes nítidos na prévia, 1.16.2-sharp-shorts (11/12)
 - [x] O cartão do player é desenhado depois do passe da câmera, no tamanho da tela. Só a prévia estava desfocada; o MP4 já saía nítido.
 - [ ] Teste no Redmi.

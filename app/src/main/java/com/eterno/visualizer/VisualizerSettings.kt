@@ -281,6 +281,8 @@ enum class StudioPreset(val label: String, val subtitle: String) {
      */
     /** Shorts player templates (1.13.0): Cover Stage with a player card. */
     val isShort: Boolean get() = this == SHORT_PREVIEW || this == SHORT_GLASS || this == SHORT_CAPSULE
+    /** Long YouTube templates built on the Cover Stage (16:9). */
+    val isCoverLong: Boolean get() = this == COVER_SPOTLIGHT || this == COVER_VITRINE
 
     fun curatedFor(current: VisualizerSettings): VisualizerSettings {
         val fresh = apply()

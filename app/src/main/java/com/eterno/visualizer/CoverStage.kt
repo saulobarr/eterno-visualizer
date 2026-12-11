@@ -255,7 +255,24 @@ data class CoverStageControls(
     val introSeconds: Float = 2f,
     val outroSeconds: Float = 2.5f,
     // Thin progress line at the bottom of the frame (off by default).
-    val progressBar: Boolean = false
+    val progressBar: Boolean = false,
+    // Shorts player (1.13.0): the song as a music player card over the stage.
+    val playerStyle: CoverPlayerStyle = CoverPlayerStyle.OFF,
+    /** Card size (0..1, .5 = fits the frame). */
+    val playerSize: Float = .50f,
+    /** Card height in the frame (-1 low .. 1 high). */
+    val playerY: Float = 0f,
+    /** Solid black behind the player instead of the blurred cover. */
+    val playerBackdrop: Boolean = true,
+    val playerAccentHex: String = "#FFFFFF",
+    /** Vidro: how hard the card glitches on the kick (0 = never). */
+    val playerGlitch: Float = .55f,
+    /** How lively the tape, the needles and the ribbon are. */
+    val playerMotion: Float = .60f,
+    /** Buttons, the "30" ring, the progress and the clocks. */
+    val playerControls: Boolean = true,
+    /** The player opens at the start and closes at the end. */
+    val playerIntro: Boolean = true
 ) {
     fun sanitized() = copy(
         coverSize = coverSize.valid(.35f, 1f, .84f),
@@ -347,8 +364,16 @@ data class CoverStageControls(
         authorOffsetY = authorOffsetY.valid(-1f, 1f, 0f),
         authorOpacity = authorOpacity.unit(.60f),
         introSeconds = introSeconds.valid(.5f, 6f, 2f),
-        outroSeconds = outroSeconds.valid(.5f, 8f, 2.5f)
+        outroSeconds = outroSeconds.valid(.5f, 8f, 2.5f),
+        playerSize = playerSize.unit(.50f),
+        playerY = playerY.valid(-1f, 1f, 0f),
+        playerAccentHex = StudioHex.safe(playerAccentHex, "#FFFFFF"),
+        playerGlitch = playerGlitch.unit(.55f),
+        playerMotion = playerMotion.unit(.60f)
     )
+
+    /** True when the player card replaces the square and the overlay texts. */
+    val playerOn: Boolean get() = playerStyle != CoverPlayerStyle.OFF
 
     companion object {
         const val MAX_AUTHOR = 40
@@ -372,6 +397,31 @@ data class CoverStageControls(
             distortLiquid = .25f, distortSpeed = .30f,
             fxDust = .45f, fxLightLeak = .40f, fxSheen = .55f, fxGrain = .08f,
             fxEcho = .60f, fxReflection = .60f, fxSpectrum = .75f
+        )
+
+        /** Shorts · Prévia 30s: black, minimal, the waveform tape; a soft pulse only. */
+        fun shortPreview() = CoverStageControls(
+            playerStyle = CoverPlayerStyle.PREVIEW, playerBackdrop = true, playerAccentHex = "#FFFFFF",
+            playerMotion = .60f, beatAmount = .70f, fxGrain = 0f, introOutro = true,
+            introSeconds = 1f, outroSeconds = 1.2f, songTextEnabled = false, authorEnabled = true
+        )
+
+        /** Shorts · Player de vidro: glass card over the cover in grey, swirling, glitch on the kick. */
+        fun shortGlass() = CoverStageControls(
+            playerStyle = CoverPlayerStyle.GLASS, playerBackdrop = false, playerAccentHex = "#FFFFFF",
+            playerGlitch = .60f, bgBlur = .55f, bgZoom = 1.9f, bgBrightness = .55f, bgSaturation = .25f,
+            bgVignette = .75f, distortSwirl = .55f, distortSpeed = .30f, distortLiquid = .10f,
+            fxDust = .55f, fxGrain = .12f, bgBeatZoom = .55f, bgBeatSplit = .35f, beatAmount = .90f,
+            shakeTrigger = CoverShakeTrigger.STRONG_KICK, shakeStyle = CoverShakeStyle.PUNCH,
+            shakeStrength = .45f, introOutro = true, introSeconds = 1.2f, outroSeconds = 1.5f,
+            songTextEnabled = false, authorEnabled = true
+        )
+
+        /** Shorts · Cápsula de ondas: black, neon pill, silk ribbon, the player buttons. */
+        fun shortCapsule() = CoverStageControls(
+            playerStyle = CoverPlayerStyle.CAPSULE, playerBackdrop = true, playerAccentHex = "#6FE3F5",
+            playerMotion = .55f, beatAmount = .70f, fxGrain = 0f, introOutro = true,
+            introSeconds = .8f, outroSeconds = 1.2f, songTextEnabled = false, authorEnabled = true
         )
     }
 }
@@ -759,6 +809,15 @@ internal object CoverStageJson {
         put("introSeconds", c.introSeconds.toDouble())
         put("outroSeconds", c.outroSeconds.toDouble())
         put("progressBar", c.progressBar)
+        put("playerStyle", c.playerStyle.name)
+        put("playerSize", c.playerSize.toDouble())
+        put("playerY", c.playerY.toDouble())
+        put("playerBackdrop", c.playerBackdrop)
+        put("playerAccentHex", c.playerAccentHex)
+        put("playerGlitch", c.playerGlitch.toDouble())
+        put("playerMotion", c.playerMotion.toDouble())
+        put("playerControls", c.playerControls)
+        put("playerIntro", c.playerIntro)
     }
 
     fun read(o: org.json.JSONObject?): CoverStageControls {
@@ -902,7 +961,18 @@ internal object CoverStageJson {
             introOutro = o.optBoolean("introOutro", false),
             introSeconds = f("introSeconds", d.introSeconds),
             outroSeconds = f("outroSeconds", d.outroSeconds),
-            progressBar = o.optBoolean("progressBar", d.progressBar)
+            progressBar = o.optBoolean("progressBar", d.progressBar),
+            // Projects saved before 1.13.0 have no player.
+            playerStyle = CoverPlayerStyle.values().firstOrNull { it.name == o.optString("playerStyle") }
+                ?: d.playerStyle,
+            playerSize = f("playerSize", d.playerSize),
+            playerY = f("playerY", d.playerY),
+            playerBackdrop = o.optBoolean("playerBackdrop", d.playerBackdrop),
+            playerAccentHex = o.optString("playerAccentHex", d.playerAccentHex),
+            playerGlitch = f("playerGlitch", d.playerGlitch),
+            playerMotion = f("playerMotion", d.playerMotion),
+            playerControls = o.optBoolean("playerControls", d.playerControls),
+            playerIntro = o.optBoolean("playerIntro", d.playerIntro)
         ).sanitized()
     }
 }

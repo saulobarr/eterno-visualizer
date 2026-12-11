@@ -78,6 +78,8 @@ internal fun CoverStagePanel(
             }
         }
 
+        CoverPlayerGroup(c, ::set)
+
         PersonalizationGroup("01", "Capa", "O quadrado nítido no centro", true) {
             Text("Estilo", color = EternoColors.Text, fontSize = 12.sp)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -751,6 +753,65 @@ internal fun CoverEditorSwitch(lyrics: Boolean, lyricsOn: Boolean, onChange: (Bo
     Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(false to "Capa e efeitos", true to if (lyricsOn) "Letra · ligada" else "Letra").forEach { (mode, label) ->
             EternoChip(label = label, selected = lyrics == mode, onClick = { haptics.tick(); onChange(mode) })
+        }
+    }
+}
+
+
+/** Shorts player (1.13.0): the song as a player card over the stage. */
+@Composable
+private fun CoverPlayerGroup(c: CoverStageControls, set: (CoverStageControls) -> Unit) {
+    val haptics = com.eterno.visualizer.ui.theme.rememberEternoHaptics()
+    val muted = EternoColors.Muted
+    val d = when (c.playerStyle) {
+        CoverPlayerStyle.GLASS -> CoverStageControls.shortGlass()
+        CoverPlayerStyle.CAPSULE -> CoverStageControls.shortCapsule()
+        else -> CoverStageControls.shortPreview()
+    }
+    PersonalizationGroup("▶", "Player · Shorts",
+        if (c.playerOn) c.playerStyle.label else "Mostra a música como um player de celular", c.playerOn) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            CoverPlayerStyle.values().forEach { style ->
+                EternoChip(label = style.label, selected = c.playerStyle == style, onClick = {
+                    haptics.tick()
+                    // A new style starts with its own backdrop and accent; sizes stay.
+                    val base = when (style) {
+                        CoverPlayerStyle.GLASS -> CoverStageControls.shortGlass()
+                        CoverPlayerStyle.CAPSULE -> CoverStageControls.shortCapsule()
+                        else -> CoverStageControls.shortPreview()
+                    }
+                    set(if (style == CoverPlayerStyle.OFF) c.copy(playerStyle = style)
+                        else c.copy(playerStyle = style, playerBackdrop = base.playerBackdrop,
+                            playerAccentHex = style.defaultAccent()))
+                })
+            }
+        }
+        Text(c.playerStyle.subtitle, color = muted, fontSize = 11.sp)
+        if (c.playerOn) {
+            Text("O player usa a capa, o nome da música, o artista e a assinatura do canal. " +
+                "Para Shorts, exporte em 9:16 e escolha o trecho na exportação.", color = muted, fontSize = 11.sp)
+            CompactToggle("Fundo preto", c.playerBackdrop) { set(c.copy(playerBackdrop = it)) }
+            if (!c.playerBackdrop) Text("Sem o fundo preto, o fundo é a capa desfocada (ajuste no grupo Fundo).",
+                color = muted, fontSize = 11.sp)
+            CompactToggle("Botões, progresso e tempo", c.playerControls) { set(c.copy(playerControls = it)) }
+            CompactToggle("Abrir e fechar animado", c.playerIntro) { set(c.copy(playerIntro = it)) }
+            CompactLevel("Tamanho", c.playerSize, 0f..1f, default = d.playerSize) { set(c.copy(playerSize = it)) }
+            CompactLevel("Altura na tela", c.playerY, -1f..1f, default = d.playerY,
+                display = when {
+                    c.playerY > .02f -> "↑ ${(c.playerY * 100).toInt()}%"
+                    c.playerY < -.02f -> "↓ ${(-c.playerY * 100).toInt()}%"
+                    else -> "Centro"
+                }) { set(c.copy(playerY = it)) }
+            CompactLevel("Movimento das ondas", c.playerMotion, 0f..1f, default = d.playerMotion) {
+                set(c.copy(playerMotion = it))
+            }
+            if (c.playerStyle == CoverPlayerStyle.GLASS) {
+                CompactLevel("Glitch no kick", c.playerGlitch, 0f..1f, default = d.playerGlitch) {
+                    set(c.copy(playerGlitch = it))
+                }
+            }
+            HexSetting("Cor de destaque (#RRGGBB)", c.playerAccentHex) { set(c.copy(playerAccentHex = it)) }
         }
     }
 }

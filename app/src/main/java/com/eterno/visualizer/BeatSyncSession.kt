@@ -47,6 +47,8 @@ internal class BeatSyncBridge {
      */
     companion object {
         const val MAX_DISPLAY_LEAD_US = 50_000L
+        private val NO_TIMES = LongArray(0)
+        private val NO_VALUES = FloatArray(0)
 
         /** Two refreshes at the measured frame interval, within 8..50 ms. */
         fun displayLeadUs(frameIntervalMs: Float): Long =
@@ -128,6 +130,16 @@ internal class BeatSyncBridge {
         return MusicEventBus.from(current).also { bus.compareAndSet(null, it) }
     }
     fun hasTimeline(): Boolean = timeline.get() != null
+    /**
+     * Shorts player tape (1.13.0): the loudest musical intensity per tape bar around
+     * [mediaUs]; returns the scroll phase. Pure function of media time.
+     */
+    fun playerTape(mediaUs: Long, out: FloatArray): Float {
+        val t = timeline.get()
+        if (t == null) return CoverPlayerMath.tape(NO_TIMES, NO_VALUES, mediaUs, out)
+        val values = if (t.intensity.size == t.timesUs.size) t.intensity else t.bass
+        return CoverPlayerMath.tape(t.timesUs, values, mediaUs, out)
+    }
     /** Rodada C: one-shot fingerprint of the analyzed track, for the auto-preset. */
     fun profile(): MusicProfile? = timeline.get()?.let { MusicProfile.from(it) }
     /** Same analyzed audio duration in preview and fixed-time MP4 rendering. */

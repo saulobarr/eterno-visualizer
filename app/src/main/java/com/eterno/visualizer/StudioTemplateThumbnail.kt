@@ -71,6 +71,72 @@ internal fun StudioTemplateThumbnail(
                 drawCircle(Color.White.copy(alpha=.85f),side*.12f,Offset(cx,cy))
                 drawCircle(deep,side*.04f,Offset(cx,cy))
             }
+            // Shorts players (1.13.0): a sketch of each card.
+            StudioPreset.SHORT_PREVIEW -> {
+                drawRect(Color.Black)
+                val s=h*.18f
+                drawRoundRect(Brush.linearGradient(listOf(Color(0xFF5B5B6B),Color(0xFFD9D9E0))),
+                    Offset(w*.5f-s/2f,h*.10f),androidx.compose.ui.geometry.Size(s,s),
+                    androidx.compose.ui.geometry.CornerRadius(s*.12f))
+                drawLine(Color.White,Offset(w*.36f,h*.40f),Offset(w*.64f,h*.40f),2.dp.toPx())
+                drawLine(Color.Gray,Offset(w*.42f,h*.48f),Offset(w*.58f,h*.48f),1.4.dp.toPx())
+                drawCircle(Color.White,h*.06f,Offset(w*.14f,h*.60f),style=Stroke(1.dp.toPx()))
+                drawCircle(Color.White,h*.06f,Offset(w*.86f,h*.60f))
+                val wy=h*.80f
+                drawRoundRect(Color.White,Offset(w*.38f,wy-h*.09f),androidx.compose.ui.geometry.Size(w*.12f,h*.18f),
+                    androidx.compose.ui.geometry.CornerRadius(h*.03f))
+                var x=w*.03f; var k=0
+                while(x<w) {
+                    val bh=h*(if(k%2==0) .07f else .035f)
+                    val inside=x in w*.38f..w*.50f
+                    drawLine(if(inside) Color(0xFF202020) else Color.White,Offset(x,wy-bh),Offset(x,wy+bh),1.5.dp.toPx(),
+                        cap=androidx.compose.ui.graphics.StrokeCap.Round)
+                    x+=w*.045f; k++
+                }
+                drawRoundRect(Color.Gray,Offset(w*.38f,wy-h*.09f),androidx.compose.ui.geometry.Size(w*.24f,h*.18f),
+                    androidx.compose.ui.geometry.CornerRadius(h*.03f),style=Stroke(1.dp.toPx()))
+            }
+            StudioPreset.SHORT_GLASS -> {
+                drawRect(Color(0xFF121214))
+                for(i in 1..6) drawCircle(Color.White.copy(alpha=.10f+.04f*i),w*.09f*i,Offset(w*.62f,h*.70f),
+                    style=Stroke(1.dp.toPx()))
+                val cw=w*.50f; val ch=h*.80f
+                drawRoundRect(Color(0xCC26262A),Offset(w*.25f,h*.10f),androidx.compose.ui.geometry.Size(cw,ch),
+                    androidx.compose.ui.geometry.CornerRadius(h*.08f))
+                val s=h*.28f
+                drawRoundRect(Brush.linearGradient(listOf(Color(0xFF0E3B2C),Color(0xFF3BF5A6))),
+                    Offset(w*.5f-s/2f,h*.17f),androidx.compose.ui.geometry.Size(s,s),
+                    androidx.compose.ui.geometry.CornerRadius(s*.08f))
+                drawLine(Color.White,Offset(w*.30f,h*.56f),Offset(w*.55f,h*.56f),1.6.dp.toPx())
+                drawLine(Color.Gray,Offset(w*.30f,h*.64f),Offset(w*.45f,h*.64f),1.2.dp.toPx())
+                drawLine(Color.White.copy(alpha=.4f),Offset(w*.30f,h*.74f),Offset(w*.70f,h*.74f),1.dp.toPx())
+                drawLine(Color.White,Offset(w*.30f,h*.74f),Offset(w*.46f,h*.74f),1.dp.toPx())
+                drawLine(Color(0xFFFF3B6B).copy(alpha=.7f),Offset(w*.27f,h*.40f),Offset(w*.73f,h*.40f),1.dp.toPx())
+                drawLine(Color(0xFF3BC8FF).copy(alpha=.7f),Offset(w*.26f,h*.42f),Offset(w*.72f,h*.42f),1.dp.toPx())
+            }
+            StudioPreset.SHORT_CAPSULE -> {
+                drawRect(Color.Black)
+                val pw=w*.84f; val ph=h*.42f; val tl=Offset(w*.08f,h*.18f)
+                drawRoundRect(Brush.horizontalGradient(listOf(Color(0xFF6FE3F5),Color(0xFF3366FF))),
+                    Offset(tl.x-2.dp.toPx(),tl.y-2.dp.toPx()),
+                    androidx.compose.ui.geometry.Size(pw+4.dp.toPx(),ph+4.dp.toPx()),
+                    androidx.compose.ui.geometry.CornerRadius(ph),style=Stroke(1.4.dp.toPx()))
+                drawRoundRect(Color(0xFF05080C),tl,androidx.compose.ui.geometry.Size(pw,ph),
+                    androidx.compose.ui.geometry.CornerRadius(ph/2f))
+                for(i in 0 until 10) {
+                    val path=androidx.compose.ui.graphics.Path()
+                    for(j in 0..24) {
+                        val x=tl.x+ph*.5f+(pw-ph)*j/24f
+                        val y=tl.y+ph*.5f+ph*.25f*sin(j*.45+i*.32).toFloat()*cos(i*.3).toFloat()
+                        if(j==0) path.moveTo(x,y) else path.lineTo(x,y)
+                    }
+                    drawPath(path,Color(0xFFBFD3E6).copy(alpha=.55f),style=Stroke(.6.dp.toPx()))
+                }
+                drawCircle(Brush.linearGradient(listOf(Color(0xFF1B2A44),Color(0xFFE8A84A))),ph*.38f,
+                    Offset(tl.x+ph*.55f,tl.y+ph*.5f))
+                drawCircle(Color.White,ph*.12f,Offset(w*.58f,tl.y+ph*.72f))
+                drawLine(Color.White.copy(alpha=.8f),Offset(w*.40f,h*.78f),Offset(w*.60f,h*.78f),1.dp.toPx())
+            }
             // Feline Reborn: dense mirrored spectrum, kick rays and shockwave.
             StudioPreset.FELINE_REBORN, StudioPreset.CYBER_REACTOR -> {
                 drawRect(Color(0xFF07080C))

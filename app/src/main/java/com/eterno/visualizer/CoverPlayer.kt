@@ -1,0 +1,207 @@
+package com.eterno.visualizer
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.opengl.GLES30
+import android.opengl.GLUtils
+import kotlin.math.min
+
+/**
+ * Shorts player (1.13.0): the song shown as a music player card over the Cover Stage.
+ * Three styles studied from the founder's references, redrawn in Eterno's own way:
+ * nothing is a copy of a real app (no brand marks, the channel logo is the creator's).
+ */
+enum class CoverPlayerStyle(val label: String, val subtitle: String, val shaderValue: Int) {
+    OFF("Desligado", "Só a capa, sem player", 0),
+    PREVIEW("Prévia 30s", "Fundo preto, capa pequena e a forma de onda da música correndo", 1),
+    GLASS("Player de vidro", "Cartão de vidro sobre o fundo girando, glitch e RGB no golpe", 2),
+    CAPSULE("Cápsula de ondas", "Pílula com fita de linhas ondulando, contorno neon e botões", 3)
+}
+
+/** Pure player math, shared by the renderer and the JVM tests. */
+internal object CoverPlayerMath {
+    /** Bars in the Prévia 30s tape (the shader's uTape array). */
+    const val TAPE_BARS = 48
+    /** Media time one tape bar stands for. */
+    const val TAPE_STEP_US = 110_000L
+
+    /** Design box (width, height in frame heights) of each style; COMPACT for tall frames. */
+    private fun design(style: CoverPlayerStyle, compact: Boolean): Pair<Float, Float> = when (style) {
+        CoverPlayerStyle.PREVIEW -> if (compact) 1.00f to 1.02f else 1.62f to .74f
+        CoverPlayerStyle.GLASS -> .90f to .84f
+        CoverPlayerStyle.CAPSULE -> 1.22f to .66f
+        CoverPlayerStyle.OFF -> 1f to 1f
+    }
+
+    /** Frames narrower than this use the compact (Shorts 9:16, square) arrangement. */
+    fun compact(aspect: Float): Boolean = aspect < 1.2f
+
+    /** Size of a design unit in frame heights: the card fits the frame, then the slider. */
+    fun scale(style: CoverPlayerStyle, aspect: Float, size: Float): Float {
+        val (w, h) = design(style, compact(aspect))
+        val fit = min(aspect.coerceAtLeast(.2f) * .94f / w, .94f / h)
+        return fit * (.70f + .60f * size.coerceIn(0f, 1f))
+    }
+
+    /** Vertical position of the card centre in frame heights (slider -1..1). */
+    fun offsetY(y: Float): Float = y.coerceIn(-1f, 1f) * .25f
+
+    /** Song progress 0..1 (0 without a known duration). */
+    fun progress(mediaSec: Float, durationSec: Float): Float =
+        if (durationSec > 0f) (mediaSec / durationSec).coerceIn(0f, 1f) else 0f
+
+    /** "m:ss" as the player shows it (the shader draws the same digits). */
+    fun clock(seconds: Float): String {
+        val s = seconds.coerceAtLeast(0f).toInt()
+        return "${s / 60}:${(s % 60).toString().padStart(2, '0')}"
+    }
+
+    /**
+     * Opening/closing of the player, 0 hidden .. 1 fully open. With the intro on, the
+     * first 1.6 s open it and the last 1.2 s close it (Cápsula: dot, circle, pill).
+     */
+    fun intro(enabled: Boolean, mediaSec: Float, durationSec: Float): Float {
+        if (!enabled) return 1f
+        val open = (mediaSec / 1.6f).coerceIn(0f, 1f)
+        val close = if (durationSec > 2.5f) ((durationSec - mediaSec) / 1.2f).coerceIn(0f, 1f) else 1f
+        return min(open, close)
+    }
+
+    /**
+     * Prévia 30s tape: bar k (0 until out.size) stands for the media window starting at
+     * floor(t / step) + k - out.size / 2 steps, and is the loudest analysed value in it.
+     * Writes the scroll phase (0..1 of one bar) into the return value. Without analysis
+     * the bars are a still, even pattern (never random: preview = MP4).
+     */
+    fun tape(timesUs: LongArray, values: FloatArray, mediaUs: Long, out: FloatArray,
+             stepUs: Long = TAPE_STEP_US): Float {
+        val step = stepUs.coerceAtLeast(1L)
+        val t = mediaUs.coerceAtLeast(0L)
+        val first = t / step - out.size / 2
+        val n = min(timesUs.size, values.size)
+        for (k in out.indices) {
+            val start = (first + k) * step
+            if (n == 0 || start < 0) { out[k] = idle(first + k); continue }
+            var i = lowerBound(timesUs, n, start)
+            var peak = 0f
+            val end = start + step
+            while (i < n && timesUs[i] < end) {
+                val v = values[i]
+                if (v.isFinite() && v > peak) peak = v
+                i++
+            }
+            out[k] = peak.coerceIn(0f, 1f)
+        }
+        return (t % step).toFloat() / step
+    }
+
+    private fun idle(index: Long): Float = if (Math.floorMod(index, 2L) == 0L) .55f else .25f
+
+    private fun lowerBound(a: LongArray, n: Int, key: Long): Int {
+        var lo = 0; var hi = n
+        while (lo < hi) { val mid = (lo + hi) ushr 1; if (a[mid] < key) lo = mid + 1 else hi = mid }
+        return lo
+    }
+}
+
+/**
+ * The player's texts in one mipmapped atlas: title, artist, brand (signature) and the
+ * glyphs 0-9 : - for the clocks. Four rows of [ROW] px in a [W]-px-wide texture,
+ * rebuilt only when a string changes. GL thread only; [resetContext] after a context loss.
+ */
+internal class CoverPlayerText(private val context: Context?, private val unit: Int) {
+    var id = 0
+        private set
+    /** Width / height of each row's text (row 3: one glyph cell). */
+    val rowAspect = FloatArray(4)
+    /** Share of the texture width each row's text uses. */
+    val rowWidth = FloatArray(4)
+    private var lastTitle: String? = null
+    private var lastArtist: String? = null
+    private var lastBrand: String? = null
+
+    fun resetContext() { id = 0; lastTitle = null; lastArtist = null; lastBrand = null }
+
+    fun release() {
+        if (id != 0) GLES30.glDeleteTextures(1, intArrayOf(id), 0)
+        resetContext()
+    }
+
+    fun ensure(title: String, artist: String, brand: String) {
+        if (id != 0 && title == lastTitle && artist == lastArtist && brand == lastBrand) return
+        val bitmap = Bitmap.createBitmap(W, ROW * 4, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        row(canvas, 0, title.trim().ifEmpty { "Sem título" }.take(80), font(R.font.montserrat_bold, Typeface.BOLD), 0f)
+        row(canvas, 1, artist.trim().take(80), font(R.font.inter_medium, Typeface.NORMAL), 0f)
+        row(canvas, 2, brand.trim().uppercase().take(40), font(R.font.space_grotesk_medium, Typeface.NORMAL), .45f)
+        glyphs(canvas, font(R.font.inter_semibold, Typeface.BOLD))
+        upload(bitmap)
+        lastTitle = title; lastArtist = artist; lastBrand = brand
+    }
+
+    private fun row(canvas: Canvas, index: Int, text: String, typeface: Typeface, spacing: Float) {
+        if (text.isEmpty()) { rowWidth[index] = 0f; rowAspect[index] = 0f; return }
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.typeface = typeface; textSize = TEXT; color = 0xFFFFFFFF.toInt(); letterSpacing = spacing
+        }
+        val maxW = W - 2 * PAD
+        var w = p.measureText(text)
+        if (w > maxW) { p.textSize *= maxW / w; w = maxW }
+        val y = index * ROW + ROW * .5f - (p.descent() + p.ascent()) * .5f
+        canvas.drawText(text, PAD, y, p)
+        val used = w + 2 * PAD
+        rowWidth[index] = used / W
+        rowAspect[index] = used / ROW
+    }
+
+    private fun glyphs(canvas: Canvas, typeface: Typeface) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.typeface = typeface; textSize = TEXT; color = 0xFFFFFFFF.toInt()
+            textAlign = Paint.Align.CENTER
+            fontFeatureSettings = "tnum"
+        }
+        val y = 3 * ROW + ROW * .5f - (p.descent() + p.ascent()) * .5f
+        GLYPHS.forEachIndexed { i, ch -> canvas.drawText(ch.toString(), CELL * (i + .5f), y, p) }
+        rowWidth[3] = CELL / W
+        rowAspect[3] = CELL / ROW
+    }
+
+    private fun font(res: Int, style: Int): Typeface = context?.let {
+        runCatching { it.resources.getFont(res) }.getOrNull()
+    } ?: Typeface.create(Typeface.SANS_SERIF, style)
+
+    private fun upload(bitmap: Bitmap) {
+        if (id == 0) {
+            val ids = IntArray(1)
+            GLES30.glGenTextures(1, ids, 0)
+            id = ids[0]
+        }
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + unit)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, id)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR_MIPMAP_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+        GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, bitmap, 0)
+        GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        bitmap.recycle()
+    }
+
+    companion object {
+        const val W = 2048
+        const val ROW = 160
+        const val TEXT = 104f
+        const val PAD = 20f
+        const val CELL = 120f
+        /** Glyph order the shader indexes: digits, then ':' (10) and '-' (11). */
+        const val GLYPHS = "0123456789:-"
+    }
+}
+
+/** Accent the style starts with when the creator picks it. */
+internal fun CoverPlayerStyle.defaultAccent(): String =
+    if (this == CoverPlayerStyle.CAPSULE) "#6FE3F5" else "#FFFFFF"

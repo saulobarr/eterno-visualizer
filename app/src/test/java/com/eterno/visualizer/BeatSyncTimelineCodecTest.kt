@@ -18,7 +18,8 @@ class BeatSyncTimelineCodecTest {
             intensity=floatArrayOf(.1f,.9f,.6f),
             lowSpectrum=ByteArray(3*LOW_FRAME) { (it*5).toByte() },
             beat=floatArrayOf(.2f,1f,.4f),
-            punch=ByteArray(3*PunchTracker.BANDS) { (it*17).toByte() }
+            punch=ByteArray(3*PunchTracker.BANDS) { (it*17).toByte() },
+            key=21
         )
         val bytes=ByteArrayOutputStream()
         DataOutputStream(bytes).use { BeatSyncTimelineCodec.write(it,a) }
@@ -35,6 +36,7 @@ class BeatSyncTimelineCodecTest {
         assertArrayEquals(a.lowSpectrum,b.lowSpectrum)
         assertArrayEquals(a.beat,b.beat,0f)
         assertArrayEquals(a.punch,b.punch)
+        assertEquals(21,b.key)
     }
     @Test fun rejectUnknownCacheAndTruncatedFile() {
         try {

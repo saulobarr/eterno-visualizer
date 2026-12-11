@@ -82,6 +82,7 @@ uniform vec4 uAuthorRect;
 uniform float uAuthorAlpha;
 uniform float uAuthorSheen;
 uniform float uProgress;      // 0..1, < 0 = no progress line
+uniform float uProgressStyle; // 0 line, 1 wave, 2 neon, 3 blocks, 4 spectrum (1.27.0)
 uniform float uFxLayer;       // screen effects: 1 = background and square, 0 = background only
 uniform vec4 uVhsA;           // VHS tracking, line jitter, colour bleed, scanlines
 uniform vec4 uFxB;            // VHS snow, tape colour, lens aberration, CRT curve
@@ -1005,14 +1006,71 @@ void main() {
         float x1 = -x0;
         float ly = -0.5 + 0.03;
         float th = max(0.0018, 1.2 * px);
-        float lineMask = smoothstep(th + px, th, abs(P.y - ly)) *
-            smoothstep(x0 - px, x0, P.x) * smoothstep(x1 + px, x1, P.x);
-        float xp = mix(x0, x1, clamp(uProgress, 0.0, 1.0));
+        float prog = clamp(uProgress, 0.0, 1.0);
+        float xp = mix(x0, x1, prog);
+        float u = clamp((P.x - x0) / max(x1 - x0, 1e-4), 0.0, 1.0);
+        float inX = smoothstep(x0 - px, x0, P.x) * smoothstep(x1 + px, x1, P.x);
         float filled = smoothstep(xp + px, xp - px, P.x);
-        vec3 lc = mix(vec3(0.85), tint, 0.35 * filled);
-        col = mix(col, lc, lineMask * uShow * mix(0.22, 0.85, filled));
-        float head = smoothstep(th * 2.4 + px, th * 2.4, length(P - vec2(xp, ly)));
-        col = mix(col, vec3(1.0), head * uShow * 0.9);
+        float kick = clamp(uKickCover, 0.0, 1.4);
+        float st = uProgressStyle;
+        if (st < 0.5) {
+            // Line: thin track, the played part brighter, a dot at the head.
+            float lineMask = smoothstep(th + px, th, abs(P.y - ly)) * inX;
+            vec3 lc = mix(vec3(0.85), tint, 0.35 * filled);
+            col = mix(col, lc, lineMask * uShow * mix(0.22, 0.85, filled));
+            float head = smoothstep(th * 2.4 + px, th * 2.4, length(P - vec2(xp, ly)));
+            col = mix(col, vec3(1.0), head * uShow * 0.9);
+        } else if (st < 1.5) {
+            // Wave: the played part ripples (taller on the kick), the rest stays flat.
+            float amp = (0.004 + 0.007 * kick) * filled * smoothstep(0.0, 0.03, xp - P.x + 0.03);
+            float y = ly + amp * sin((P.x - x0) * 95.0 - uTime * 6.0);
+            float w = th * 1.3;
+            float m = smoothstep(w + px * 1.5, w, abs(P.y - y)) * inX;
+            vec3 lc = mix(vec3(0.80), mix(vec3(1.0), tint, 0.45), filled);
+            col = mix(col, lc, m * uShow * mix(0.25, 0.95, filled));
+            float head = smoothstep(th * 2.6 + px, th * 2.6, length(P - vec2(xp, ly)));
+            col = mix(col, vec3(1.0), head * uShow * 0.9);
+        } else if (st < 2.5) {
+            // Neon: a thick core with a glow that breathes with the beat.
+            float w = th * 2.2;
+            float dy = abs(P.y - ly);
+            float core = smoothstep(w + px, w, dy) * inX;
+            vec3 neon = mix(tint, vec3(1.0), 0.25);
+            col = mix(col, vec3(0.08), core * uShow * 0.55 * (1.0 - filled));
+            col = mix(col, mix(neon, vec3(1.0), 0.55), core * uShow * filled);
+            float glow = exp(-dy / (0.006 + 0.006 * kick)) * filled * inX;
+            col += neon * glow * uShow * (0.35 + 0.45 * kick);
+            float head = exp(-length(P - vec2(xp, ly)) / (0.008 + 0.006 * kick));
+            col += neon * head * uShow * 0.9;
+        } else if (st < 3.5) {
+            // Blocks: 48 cells light up one by one; the current one blinks on the beat.
+            float n = 48.0;
+            float cell = u * n;
+            float k = floor(cell);
+            float fr = cell - k;
+            float gapW = 0.18;
+            float w = th * 2.6;
+            float inCell = smoothstep(0.0, 0.06, fr - gapW * 0.5) * smoothstep(0.0, 0.06, 1.0 - gapW * 0.5 - fr);
+            float m = smoothstep(w + px, w, abs(P.y - ly)) * inX * inCell;
+            float done = step(k + 1.0, prog * n);
+            float cur = step(k, prog * n) * (1.0 - done);
+            vec3 on = mix(vec3(1.0), tint, 0.55);
+            float a = mix(0.20, 0.95, done) + cur * (0.45 + 0.5 * kick);
+            col = mix(col, mix(vec3(0.85), on, max(done, cur)), m * uShow * clamp(a, 0.0, 1.0));
+        } else {
+            // Spectrum: thin bars standing on the line, full where the song has played.
+            float nb = 96.0;
+            float bi = floor(u * nb);
+            float fr = u * nb - bi;
+            float lv = textureLod(uSpec, vec2(0.03 + (bi + 0.5) / nb * 0.62, 0.5), 0.0).r;
+            float hgt = th + (0.004 + 0.030 * lv) * mix(0.35, 1.0, filled);
+            float inBar = smoothstep(0.0, 0.1, fr - 0.15) * smoothstep(0.0, 0.1, 0.85 - fr);
+            float m = step(P.y, ly + hgt) * smoothstep(ly - th - px, ly - th, P.y) * inX * inBar;
+            vec3 lc = mix(vec3(0.75), mix(vec3(1.0), tint, 0.5), filled);
+            col = mix(col, lc, m * uShow * mix(0.25, 0.92, filled));
+            float base = smoothstep(th + px, th, abs(P.y - ly)) * inX;
+            col = mix(col, lc, base * uShow * mix(0.18, 0.7, filled));
+        }
     }
     if (uSongReveal >= 0.0) {
         // Broadcast reveal: the accent line grows first, then the text rises from

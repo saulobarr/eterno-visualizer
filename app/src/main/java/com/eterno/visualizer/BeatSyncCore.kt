@@ -46,7 +46,9 @@ internal data class BeatSyncTimeline(
     /** Continuous beat 0..1 per frame (every onset, ~123 ms release), like Avee's Beat. */
     val beat: FloatArray = FloatArray(0),
     /** Analisador 3.2 direct signal: [PunchTracker.BANDS] linear 8-bit levels per frame. */
-    val punch: ByteArray = ByteArray(0)
+    val punch: ByteArray = ByteArray(0),
+    /** 1.27.0: musical key (0..11 major, 12..23 minor from C), [MusicalKey.UNKNOWN] when unclear. */
+    val key: Int = MusicalKey.UNKNOWN
 ) {
     init {
         require(timesUs.size == bass.size)
@@ -223,6 +225,7 @@ internal class BeatSyncAnalyzer(private val sampleRate: Int, private val initial
     private val im = FloatArray(size)
     private val hann = FloatArray(size) { i -> (0.5 - 0.5 * cos(2.0 * PI * i / (size - 1))).toFloat() }
     private val fft = BeatSyncFft(size)
+    private val chroma = ChromaAccumulator(sampleRate, size)
     private var totalSamples = 0L
     private val times = ArrayList<Long>()
     private val bassDb = ArrayList<Float>()
@@ -289,6 +292,7 @@ internal class BeatSyncAnalyzer(private val sampleRate: Int, private val initial
             im[i] = 0f
         }
         fft.transform(re, im)
+        chroma.add(re, im)
         // A compact 64 x 8-bit timelined spectrogram replaces the delayed
         // android.media.audiofx.Visualizer input when offline analysis is ready.
         bandAmplitudes.add(computeBands())
@@ -478,7 +482,8 @@ internal class BeatSyncAnalyzer(private val sampleRate: Int, private val initial
             max(0L, totalSamples * 1_000_000L / sampleRate),
             spectrogram,
             rhythm,
-            intensity, lowSpectrum, beat, AudioPunchLevels.encode(punchFrames)
+            intensity, lowSpectrum, beat, AudioPunchLevels.encode(punchFrames),
+            MusicalKey.detect(chroma.chroma)
         )
     }
 }

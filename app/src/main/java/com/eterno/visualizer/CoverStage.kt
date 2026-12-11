@@ -299,6 +299,20 @@ data class CoverStageControls(
     val outroSeconds: Float = 2.5f,
     // Thin progress line at the bottom of the frame (off by default).
     val progressBar: Boolean = false,
+    /** 1.27.0: look of the progress bar. */
+    val progressStyle: CoverProgressStyle = CoverProgressStyle.LINE,
+    /** 1.27.0: elapsed and total time above the progress bar. */
+    val progressTimer: Boolean = false,
+    // BPM / key tag (1.27.0), from the song's analysis; off by default.
+    val tagEnabled: Boolean = false,
+    val tagBpm: Boolean = true,
+    val tagKey: Boolean = true,
+    val tagNotation: KeyNotation = KeyNotation.LETTERS,
+    val tagCorner: CoverCorner = CoverCorner.TOP_LEFT,
+    val tagSize: Float = .45f,
+    /** Pushes the tag away from its corner's top/bottom edge (0..1). */
+    val tagOffsetY: Float = 0f,
+    val tagColorHex: String = "#FFFFFF",
     // Shorts player (1.13.0): the song as a music player card over the stage.
     val playerStyle: CoverPlayerStyle = CoverPlayerStyle.OFF,
     /** Card size (0..1, .5 = fits the frame). */
@@ -519,7 +533,10 @@ data class CoverStageControls(
         subSize = subSize.unit(.50f),
         subText = subText.replace('\n', ' ').trim().take(CoverSubscribe.MAX_TEXT),
         subDoneText = subDoneText.replace('\n', ' ').trim().take(CoverSubscribe.MAX_TEXT),
-        subColorHex = StudioHex.safe(subColorHex, "#E5383B")
+        subColorHex = StudioHex.safe(subColorHex, "#E5383B"),
+        tagSize = tagSize.unit(.45f),
+        tagOffsetY = tagOffsetY.unit(0f),
+        tagColorHex = StudioHex.safe(tagColorHex, "#FFFFFF")
     )
 
     /** True when the player card replaces the square and the overlay texts. */
@@ -1164,6 +1181,16 @@ internal object CoverStageJson {
         put("introSeconds", c.introSeconds.toDouble())
         put("outroSeconds", c.outroSeconds.toDouble())
         put("progressBar", c.progressBar)
+        put("progressStyle", c.progressStyle.name)
+        put("progressTimer", c.progressTimer)
+        put("tagEnabled", c.tagEnabled)
+        put("tagBpm", c.tagBpm)
+        put("tagKey", c.tagKey)
+        put("tagNotation", c.tagNotation.name)
+        put("tagCorner", c.tagCorner.name)
+        put("tagSize", c.tagSize.toDouble())
+        put("tagOffsetY", c.tagOffsetY.toDouble())
+        put("tagColorHex", c.tagColorHex)
         put("playerStyle", c.playerStyle.name)
         put("playerSize", c.playerSize.toDouble())
         put("playerY", c.playerY.toDouble())
@@ -1372,6 +1399,18 @@ internal object CoverStageJson {
             introSeconds = f("introSeconds", d.introSeconds),
             outroSeconds = f("outroSeconds", d.outroSeconds),
             progressBar = o.optBoolean("progressBar", d.progressBar),
+            // Projects saved before 1.27.0: the plain line, no timer, no tag.
+            progressStyle = CoverProgressStyle.values().firstOrNull { it.name == o.optString("progressStyle") }
+                ?: d.progressStyle,
+            progressTimer = o.optBoolean("progressTimer", d.progressTimer),
+            tagEnabled = o.optBoolean("tagEnabled", d.tagEnabled),
+            tagBpm = o.optBoolean("tagBpm", d.tagBpm),
+            tagKey = o.optBoolean("tagKey", d.tagKey),
+            tagNotation = KeyNotation.values().firstOrNull { it.name == o.optString("tagNotation") } ?: d.tagNotation,
+            tagCorner = CoverCorner.values().firstOrNull { it.name == o.optString("tagCorner") } ?: d.tagCorner,
+            tagSize = f("tagSize", d.tagSize),
+            tagOffsetY = f("tagOffsetY", d.tagOffsetY),
+            tagColorHex = o.optString("tagColorHex", d.tagColorHex),
             // Projects saved before 1.13.0 have no player.
             playerStyle = CoverPlayerStyle.values().firstOrNull { it.name == o.optString("playerStyle") }
                 ?: d.playerStyle,

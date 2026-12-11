@@ -88,6 +88,7 @@ uniform vec4 uFxB;            // VHS snow, tape colour, lens aberration, CRT cur
 uniform float uMosaic;        // blocks right after a kick (0 = off)
 uniform vec4 uFxC;            // tape sway, interference bar, bloom, halftone (1.23.0)
 uniform vec4 uFxD;            // depth of field, duotone, -, - (1.23.0)
+uniform vec4 uVinyl;          // 1 = vinyl record, spin angle (rad), label radius (share of the record), - (1.25.0)
 uniform float uBeatVig;       // beat vignette, already shaped by the music (0..1)
 uniform vec4 uBeatColor;      // rgb, amount (already shaped by the kick)
 uniform float uBeatColorMode; // 0 = cover tint, 1 = rgb, 2 = saturation
@@ -212,6 +213,40 @@ vec3 drawLogo(vec3 col, vec2 P, float t) {
 float sdRoundBox(vec2 q, float r) {
     vec2 d = abs(q) - vec2(0.5 - r);
     return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r;
+}
+
+// Outline of the artwork: the rounded square, or the round record (1.25.0).
+float sdCover(vec2 q, float r) {
+    return uVinyl.x > 0.5 ? length(q) - 0.5 : sdRoundBox(q, r);
+}
+
+// Vinyl record colour at local point q (-0.5..0.5). The grooves and the glint stay put
+// while the label (the cover) turns; widths in record units with a pixel fade.
+vec3 vinylDisc(vec2 q, vec2 labUv, vec2 labDx, vec2 labDy, float fwR, vec3 tint, float kick) {
+    float r = length(q) * 2.0;
+    float lab = uVinyl.z;
+    float g = 0.5 + 0.5 * cos(r * 90.0 * 6.2831853);
+    g = mix(g, 0.5, smoothstep(0.25, 0.5, fwR * 90.0));
+    vec3 disc = vec3(0.030, 0.030, 0.036) * (0.80 + 0.40 * g);
+    float band = smoothstep(lab + 0.02, lab + 0.05, r) * (1.0 - smoothstep(0.93, 0.95, r));
+    disc *= mix(0.72, 1.0, band);
+    // |cos(angle - 0.9)| as a dot product (no atan); cos^18 by squaring, since the
+    // power function is undefined for some inputs on Mali.
+    float gx = abs(dot(q, vec2(0.62161, 0.78333))) / max(length(q), 1e-4);
+    float g2 = gx * gx;
+    float g4 = g2 * g2;
+    float g16 = g4 * g4 * g4 * g4;
+    float glint = g16 * g2 * band;
+    disc += (vec3(0.22) + tint * 0.10) * glint * (0.8 + 0.3 * kick);
+    disc += vec3(0.10) * smoothstep(0.955, 0.985, r) * (1.0 - smoothstep(0.985, 1.0, r));
+    float lw = fwR + 1e-4;
+    float inLab = 1.0 - smoothstep(lab - lw, lab + lw, r);
+    vec3 art = textureGrad(uCover, labUv, labDx, labDy).rgb;
+    vec3 c = mix(disc, art, inLab);
+    // A faint pressed ring at the label edge, then the spindle hole.
+    c *= 1.0 - 0.35 * (smoothstep(lab - 0.012 - lw, lab - 0.012, r) - smoothstep(lab - 0.006, lab - 0.006 + lw, r));
+    float hole = 1.0 - smoothstep(0.028 - lw, 0.028 + lw, r);
+    return mix(c, vec3(0.01), hole);
 }
 
 // Screen point (frame-height units, centre 0) to the square's local coords
@@ -654,7 +689,7 @@ void main() {
     float rz = uCoverMotion.z;
     float rr = uCoverRadius * 0.12;
     vec2 local = coverLocal(Pc, C, S, rz);
-    float d = sdRoundBox(local, rr);
+    float d = sdCover(local, rr);
     float dScreen = d * S;
     float floorY = C.y - 0.5 * S;
     vec3 col = bg;
@@ -664,7 +699,7 @@ void main() {
         for (int i = 0; i < 3; i++) {
             float fi = float(i);
             float grow = 1.0 + uKickAge * 0.55 + fi * 0.075;
-            float de = sdRoundBox(local / grow, rr) * S * grow;
+            float de = sdCover(local / grow, rr) * S * grow;
             float xe = de * 160.0;
             float line = exp(-xe * xe);
             col += tint * line * life * life * (1.0 - fi * 0.3) * uEcho * uEchoGate * 0.55;
@@ -672,7 +707,7 @@ void main() {
     }
     if (uCoverShadow > 0.001) {
         vec2 sl = coverLocal(Pc + vec2(0.0, 0.028), C, S, rz);
-        float sd = sdRoundBox(sl, rr) * S;
+        float sd = sdCover(sl, rr) * S;
         float shadow = 1.0 - smoothstep(-0.02, 0.085, sd);
         col *= 1.0 - shadow * uCoverShadow * 0.8;
     }
@@ -779,7 +814,9 @@ void main() {
         // The square's own frame (rotation and 3D tilt), so the circle leans with it.
         vec2 pr = coverLocal(Pc, C, S, rz) * S;
         float r = length(pr);
-        float R0 = S * (0.5 + 0.21 * (1.0 - uCoverRadius)) + 0.012 + 0.06 * uRing.z;
+        // A round record has no corners to clear: the ring hugs its edge.
+        float cornerR = uVinyl.x > 0.5 ? 1.0 : uCoverRadius;
+        float R0 = S * (0.5 + 0.21 * (1.0 - cornerR)) + 0.012 + 0.06 * uRing.z;
         float o = r - R0;
         float reach = uRing.x > 9.5 ? 0.45 * uRing.y + 0.08 : 0.22 * uRing.y + 0.05;
         if (o > -0.02 && o < reach && r > 1e-4) {
@@ -866,21 +903,45 @@ void main() {
     }
     // Derivatives are taken in uniform control flow (outside the per-pixel ifs).
     vec2 lm = coverLocal(vec2(Pc.x, 2.0 * floorY - Pc.y), C, S, rz);
-    float dm = sdRoundBox(lm, rr);
+    float dm = sdCover(lm, rr);
     vec2 lms = coverLocal(vec2(Ps.x, 2.0 * floorY - Ps.y), C, S, rz);
-    float fwm = max(fwidth(sdRoundBox(lms, rr)), 1e-5);
+    float fwm = max(fwidth(sdCover(lms, rr)), 1e-5);
     vec2 artUv = coverUv(clamp(local + 0.5, 0.0, 1.0));
     vec2 localS = coverLocal(Ps, C, S, rz);
     vec2 artUvS = coverUv(clamp(localS + 0.5, 0.0, 1.0));
     vec2 artDx = dFdx(artUvS) * mosaicPx;
     vec2 artDy = dFdy(artUvS) * mosaicPx;
-    float fwS = fwidth(sdRoundBox(localS, rr));
+    float fwS = fwidth(sdCover(localS, rr));
+    // Vinyl label (1.25.0): the cover turning with the record, gradients taken here
+    // in uniform control flow.
+    vec2 labUv = artUv;
+    vec2 labDx = artDx;
+    vec2 labDy = artDy;
+    float fwR = 0.0;
+    if (uVinyl.x > 0.5) {
+        float lr = max(uVinyl.z, 0.05);
+        labUv = coverUv(clamp(rot(local, -uVinyl.y) / lr + 0.5, 0.0, 1.0));
+        vec2 labS = coverUv(clamp(rot(localS, -uVinyl.y) / lr + 0.5, 0.0, 1.0));
+        labDx = dFdx(labS) * mosaicPx;
+        labDy = dFdy(labS) * mosaicPx;
+        fwR = fwidth(length(localS) * 2.0);
+    }
     if (uReflect > 0.001 && Pc.y < floorY) {
         float depth = floorY - Pc.y;
         col *= mix(1.0, 0.80, uReflect * smoothstep(0.0, 0.05, depth));
         if (dm < 0.02) {
             float edge = clamp(0.5 - dm / fwm, 0.0, 1.0);
-            vec3 mirrored = textureLod(uCover, coverUv(clamp(lm + 0.5, 0.0, 1.0)), 1.2 + depth * 14.0).rgb;
+            vec3 mirrored;
+            if (uVinyl.x > 0.5) {
+                // Mirror the record, not the square art: dark disc with the turning label.
+                float lr = max(uVinyl.z, 0.05);
+                vec3 lab = textureLod(uCover, coverUv(clamp(rot(lm, -uVinyl.y) / lr + 0.5, 0.0, 1.0)),
+                    1.2 + depth * 14.0).rgb;
+                float rl = length(lm) * 2.0;
+                mirrored = mix(vec3(0.03, 0.03, 0.036), lab, 1.0 - smoothstep(lr - 0.02, lr + 0.02, rl));
+            } else {
+                mirrored = textureLod(uCover, coverUv(clamp(lm + 0.5, 0.0, 1.0)), 1.2 + depth * 14.0).rgb;
+            }
             float k = uReflect * 0.70 * exp(-depth * 4.5) * edge;
             col = mix(col, mirrored * 0.85, k);
         }
@@ -891,8 +952,9 @@ void main() {
     float fw = max(fwS, 1e-5);
     float inside = clamp(0.5 - d / fw, 0.0, 1.0) * (1.0 - uHideCover);
     if (inside > 0.0) {
-        vec3 art = textureGrad(uCover, artUv, artDx, artDy).rgb;
-        if (uFxLayer > 0.5 && dot(chroma, chroma) > 1e-10) {
+        vec3 art = uVinyl.x > 0.5 ? vinylDisc(local, labUv, labDx, labDy, fwR, tint, min(uKickCover, 1.4))
+                                  : textureGrad(uCover, artUv, artDx, artDy).rgb;
+        if (uVinyl.x < 0.5 && uFxLayer > 0.5 && dot(chroma, chroma) > 1e-10) {
             vec2 oL = rot(chroma, -rz) / S;
             art.r = textureGrad(uCover, coverUv(clamp(local + 0.5 + oL, 0.0, 1.0)), artDx, artDy).r;
             art.b = textureGrad(uCover, coverUv(clamp(local + 0.5 - oL, 0.0, 1.0)), artDx, artDy).b;

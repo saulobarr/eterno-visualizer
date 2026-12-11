@@ -2,6 +2,25 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.25.0-vinyl · Capa em vinil girando] — 2026-12-11
+
+- **Formato da capa** (aba Capa): **Quadrado** (como antes) ou **Vinil**.
+- **Vinil:**
+  - A capa vira o selo de um disco que gira com a música.
+  - O disco tem sulcos, brilho fixo que não gira com o disco, borda e furo central.
+  - Sombra, halo, borda, reflexo, eco, inclinação 3D e shakes valem para o disco.
+  - **Velocidade do disco** de 8 a 45 rpm. O padrão é 33 rpm, a velocidade do LP.
+  - **Tamanho do selo** de 30% a 70% do disco.
+  - **Scratch no drop** (ligado por padrão): antes de cada drop o disco é puxado para trás e solto na batida. Precisa da análise da música.
+- **Visualizadores em círculo:** com o vinil, o anel encosta na borda do disco.
+- **Tempo:** o ângulo vem só do tempo da música e dos drops analisados, então a prévia e o MP4 ficam iguais.
+- **Limites:**
+  - Nos templates com cartão de player, o cartão continua quadrado.
+  - Os visualizadores retos (barras, onda, espinhos, LED) seguem o contorno quadrado. Com o vinil, os em círculo combinam melhor.
+- **Projetos antigos:** abrem iguais, com o formato Quadrado.
+- **Testes:** novo `CoverVinylTest` (5 casos).
+- **Redmi:** ainda não testado no aparelho.
+
 ## [1.24.0-safe-zones · Área segura dos Shorts na Capa] — 2026-12-11
 
 - **Guia de área segura** (aba Capa → "Área segura dos Shorts", só com a prévia vertical):

@@ -2,6 +2,29 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.23.0-screen-fx · Transições e efeitos de tela novos] — 2026-12-11
+
+- **Transições novas** (aba Capa → Trechos da música → Transição):
+  - **Chicote:** a câmera dá um tranco de lado com rastro de movimento e volta.
+  - **Rodopio:** a tela gira e dá zoom com borrão. O zoom é calculado para nunca mostrar a borda.
+  - **Virada 3D:** a capa vira em 3D no drop e volta devagar, alternando o lado a cada drop.
+  - **Rebobinar VHS:** a fita embola por um instante, com tracking, chuvisco, ondulação e cor vazando.
+  - **Choque RGB:** as cores se separam com um soco de zoom.
+  - **Estrobo:** quatro clarões rápidos no drop, cada um mais fraco.
+- **Efeitos de tela novos** (aba Capa → VHS e tela):
+  - VHS: **Fita ondulando** e **Barra de interferência**.
+  - Visual: **Profundidade de campo**, em que o fundo longe da capa sai de foco e escurece, e a capa salta para frente.
+  - Visual: **Brilho estourado**, **Duotone** e **Retícula** (pontos de impressão).
+  - Em 0%, cada efeito desliga.
+- **Looks novos:**
+  - **Sonho 3D:** profundidade de campo, brilho, Pancada 3D e Virada 3D.
+  - **Fita gasta:** ondulação, interferência e Rebobinar VHS.
+- **Limite de segurança:** a inclinação 3D da capa tem um teto (yaw 0,90 e pitch 0,60 rad), para a perspectiva nunca virar do avesso, mesmo com shake e virada juntos.
+- **Tempo:** tudo vem do tempo da música e dos trechos analisados. A retícula e as linhas usam células fixas do quadro, então a prévia e o MP4 ficam iguais.
+- **Projetos antigos:** abrem iguais, com os efeitos novos em 0%.
+- **Testes:** novo `CoverScreenFx2Test` (7 casos). O teste de saltos das transições não vale para o Estrobo, que é feito de pulsos secos de propósito.
+- **Redmi:** ainda não testado no aparelho.
+
 ## [1.22.0-depth-shakes · Shakes com profundidade 3D] — 2026-12-11
 
 - **Shakes novos** (aba Capa → Tremida no beat):

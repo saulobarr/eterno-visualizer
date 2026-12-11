@@ -193,6 +193,19 @@ data class CoverStageControls(
     val fxCrt: Float = 0f,
     /** The picture breaks into blocks on each kick. */
     val fxMosaic: Float = 0f,
+    // Screen effects 2 (1.23.0, 0 = off).
+    /** VHS: the whole picture sways sideways, like a stretched tape. */
+    val vhsWarp: Float = 0f,
+    /** VHS: a bright interference bar rolls up the screen, with a slow hum bar. */
+    val vhsBars: Float = 0f,
+    /** Highlights glow and bleed out. */
+    val fxBloom: Float = 0f,
+    /** Printed halftone dots. */
+    val fxHalftone: Float = 0f,
+    /** Depth of field: the background away from the cover goes out of focus and darker. */
+    val fxDof: Float = 0f,
+    /** Two-colour grade: deep shadows, highlights in the cover's colour. */
+    val fxDuotone: Float = 0f,
     // Beat effects that rise and fall with the music (0 = off).
     /** Background vignette that closes in only while the beat is strong. */
     val beatVignette: Float = 0f,
@@ -398,6 +411,12 @@ data class CoverStageControls(
         fxLens = fxLens.unit(0f),
         fxCrt = fxCrt.unit(0f),
         fxMosaic = fxMosaic.unit(0f),
+        vhsWarp = vhsWarp.unit(0f),
+        vhsBars = vhsBars.unit(0f),
+        fxBloom = fxBloom.unit(0f),
+        fxHalftone = fxHalftone.unit(0f),
+        fxDof = fxDof.unit(0f),
+        fxDuotone = fxDuotone.unit(0f),
         beatVignette = beatVignette.unit(0f),
         beatVignetteSmooth = beatVignetteSmooth.unit(.50f),
         beatColor = beatColor.unit(0f),
@@ -1037,6 +1056,12 @@ internal object CoverStageJson {
         put("fxLens", c.fxLens.toDouble())
         put("fxCrt", c.fxCrt.toDouble())
         put("fxMosaic", c.fxMosaic.toDouble())
+        put("vhsWarp", c.vhsWarp.toDouble())
+        put("vhsBars", c.vhsBars.toDouble())
+        put("fxBloom", c.fxBloom.toDouble())
+        put("fxHalftone", c.fxHalftone.toDouble())
+        put("fxDof", c.fxDof.toDouble())
+        put("fxDuotone", c.fxDuotone.toDouble())
         put("beatVignette", c.beatVignette.toDouble())
         put("beatVignetteSmooth", c.beatVignetteSmooth.toDouble())
         put("beatColor", c.beatColor.toDouble())
@@ -1214,6 +1239,12 @@ internal object CoverStageJson {
             fxLens = f("fxLens", d.fxLens),
             fxCrt = f("fxCrt", d.fxCrt),
             fxMosaic = f("fxMosaic", d.fxMosaic),
+            vhsWarp = f("vhsWarp", d.vhsWarp),
+            vhsBars = f("vhsBars", d.vhsBars),
+            fxBloom = f("fxBloom", d.fxBloom),
+            fxHalftone = f("fxHalftone", d.fxHalftone),
+            fxDof = f("fxDof", d.fxDof),
+            fxDuotone = f("fxDuotone", d.fxDuotone),
             beatVignette = f("beatVignette", d.beatVignette),
             beatVignetteSmooth = f("beatVignetteSmooth", d.beatVignetteSmooth),
             beatColor = f("beatColor", d.beatColor),

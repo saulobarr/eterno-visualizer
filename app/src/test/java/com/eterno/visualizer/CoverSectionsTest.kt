@@ -84,7 +84,8 @@ class CoverSectionsTest {
                 val v = map.transition(t, style, CoverTransitionWhen.DROPS)
                 assertTrue("$style limite", v in 0f..1f)
                 // DIP recovers fast but is still a curve, never a one-frame cut back.
-                assertTrue("$style salto em $t", abs(v - last) < .6f)
+                // The strobe (1.23.0) is made of hard pulses on purpose.
+                if (style != CoverTransitionStyle.STROBE) assertTrue("$style salto em $t", abs(v - last) < .6f)
                 last = v; t += 16_667L
             }
         }

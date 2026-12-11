@@ -86,6 +86,8 @@ uniform float uFxLayer;       // screen effects: 1 = background and square, 0 = 
 uniform vec4 uVhsA;           // VHS tracking, line jitter, colour bleed, scanlines
 uniform vec4 uFxB;            // VHS snow, tape colour, lens aberration, CRT curve
 uniform float uMosaic;        // blocks right after a kick (0 = off)
+uniform vec4 uFxC;            // tape sway, interference bar, bloom, halftone (1.23.0)
+uniform vec4 uFxD;            // depth of field, duotone, -, - (1.23.0)
 uniform float uBeatVig;       // beat vignette, already shaped by the music (0..1)
 uniform vec4 uBeatColor;      // rgb, amount (already shaped by the kick)
 uniform float uBeatColorMode; // 0 = cover tint, 1 = rgb, 2 = saturation
@@ -399,8 +401,40 @@ float dust(vec2 p, float t) {
     return acc;
 }
 
+// Interference bar phase from the 24 fps step (media time): one roll in ~2.6 s.
+float t_bars(float frameStep) {
+    return frameStep / 24.0 * 0.38;
+}
+
 // Colour-only screen effects; frame-space cells, so preview and MP4 match.
 vec3 screenColor(vec3 c, vec3 tint, vec2 uv, float aspect, float lineId, float frameStep) {
+    if (uFxD.y > 0.001) {
+        // Duotone: deep complementary shadows, highlights in the cover's colour.
+        float l = dot(c, vec3(0.299, 0.587, 0.114));
+        vec3 hi = mix(tint, vec3(1.0), 0.30);
+        vec3 lo = (vec3(1.0) - tint) * 0.07 + vec3(0.012, 0.008, 0.035);
+        c = mix(c, mix(lo, hi, smoothstep(0.02, 0.95, l)), uFxD.y);
+    }
+    if (uFxC.z > 0.001) {
+        // Bloom: highlights glow and bleed, a soft lift keeps the blacks deep.
+        float l = dot(c, vec3(0.299, 0.587, 0.114));
+        c += (c + 0.15) * smoothstep(0.45, 1.0, l) * uFxC.z * 0.60;
+        c = mix(c, 1.0 - (1.0 - c) * (1.0 - c * 0.35), uFxC.z * 0.35);
+    }
+    if (uFxC.w > 0.001) {
+        // Halftone: 90 dots per frame height (frame space, so preview and MP4 match);
+        // where a dot gets under ~5 pixels it fades to the plain colour, no moire.
+        vec2 cell = uv * vec2(aspect, 1.0) * 90.0;
+        vec2 cf = fract(cell) - 0.5;
+        float l = dot(c, vec3(0.299, 0.587, 0.114));
+        float rr = 0.68 * sqrt(clamp(l, 0.0, 1.0));
+        float aa = max(fwidth(cell.y), 1e-3);
+        float dotK = smoothstep(rr + aa, rr - aa, length(cf));
+        vec3 ink = c / max(l, 0.08) * 0.85;
+        vec3 ht = mix(vec3(0.02), min(ink, vec3(1.0)), dotK);
+        float fade = smoothstep(0.30, 0.18, aa);
+        c = mix(c, mix(c, ht, fade), uFxC.w);
+    }
     if (uVhsA.w > 0.001) {
         // 270 lines per frame height; where pixels are too few to draw them (ECO,
         // small previews) they fade to their mean instead of beating into moiré.
@@ -423,6 +457,18 @@ vec3 screenColor(vec3 c, vec3 tint, vec2 uv, float aspect, float lineId, float f
             float seg = smoothstep(0.35, 0.65, vnoise(vec2(uv.x * 18.0, lineId + frameStep)));
             c = mix(c, vec3(0.92), seg * 0.75);
         }
+    }
+    if (uFxC.y > 0.001) {
+        // Interference: a bright bar rolls up the frame with torn lines inside it,
+        // over a slow dark hum bar (mains hum on an old set).
+        float by = fract(t_bars(frameStep));
+        float dy = abs(uv.y - by);
+        dy = min(dy, 1.0 - dy);
+        float bar = smoothstep(0.075, 0.0, dy);
+        float torn = hash12(vec2(lineId * 0.73, frameStep * 1.3)) - 0.5;
+        c = c * (1.0 + 0.30 * bar * uFxC.y) + (0.05 + 0.30 * torn) * bar * uFxC.y;
+        float hum = 0.5 + 0.5 * sin((uv.y + frameStep / 24.0 * 0.21) * 6.2831853 * 1.5);
+        c *= 1.0 - 0.14 * uFxC.y * hum;
     }
     if (uBeatColor.a > 0.001) {
         float l = dot(c, vec3(0.299, 0.587, 0.114));
@@ -451,6 +497,11 @@ void main() {
     if (uFxB.w > 0.001) {
         vec2 q = P / vec2(aspect * 0.5, 0.5);
         G = P * (1.0 + uFxB.w * 0.075 * dot(q, q));
+    }
+    if (uFxC.x > 0.001) {
+        // Tape sway: two slow sideways waves down the frame (smooth, so it also
+        // bends the texture gradients and edge widths below).
+        G.x += (sin(vUv.y * 9.0 + t * 2.3) * 0.6 + sin(vUv.y * 23.0 - t * 4.1) * 0.4) * 0.007 * uFxC.x;
     }
     // Smooth point (CRT only) for texture gradients and edge widths: the line
     // jitter and the mosaic jump between pixels and would blur the cover's mips.
@@ -484,6 +535,13 @@ void main() {
     vec3 mean = textureLod(uCover, vec2(0.5), uCoverLods).rgb;
     vec3 tint = mean / max(max(mean.r, max(mean.g, mean.b)), 0.06);
     tint = mix(vec3(1.0), tint, 0.85);
+
+    // Depth of field (1.23.0): how far a point lies from the cover's focus plane.
+    float dofFar = 0.0;
+    if (uFxD.x > 0.001) {
+        vec2 Cf = vec2(uCoverX, uCoverY) + uCoverMotion.xy;
+        dofFar = smoothstep(0.10, 0.80, length((G - Cf) * vec2(0.75, 1.0))) * uFxD.x;
+    }
 
     // Colour and drive of the new effects (Efeitos 2.0).
     vec3 xc = uExtra.w > 0.5 ? tint * 1.1 : uExtra.rgb;
@@ -538,6 +596,16 @@ void main() {
         bg.r = background(buv + so).r;
         bg.b = background(buv - so).b;
     }
+    if (dofFar > 0.002) {
+        // Out of focus: an 8-tap disc over the pre-blurred photo, wider far from the cover.
+        float r = dofFar * 0.030 / (zoom * max(aspect, 1.0));
+        vec3 acc = bg;
+        for (int k = 0; k < 8; k++) {
+            float a = float(k) * 0.7853982 + 0.39;
+            acc += background(buv + vec2(cos(a), sin(a)) * r);
+        }
+        bg = acc / 9.0;
+    }
     float luma = dot(bg, vec3(0.299, 0.587, 0.114));
     bg = mix(vec3(luma), bg, uBgSat);
     bg *= uBgBright * (1.0 + uKickBg * uFxFlash * 0.55);
@@ -565,6 +633,8 @@ void main() {
             bg *= smoothstep(1.0, 0.985, e.x) * smoothstep(1.0, 0.975, e.y);
         }
     }
+    // Far from the focus plane the stage also falls into shadow: the cover comes forward.
+    bg *= 1.0 - 0.28 * dofFar;
     vec2 vq = (vUv - 0.5) * 2.0;
     float vig = smoothstep(1.55, 0.30, length(vq * vec2(1.0, 0.92)));
     bg *= mix(1.0, vig * vig, uBgVignette);

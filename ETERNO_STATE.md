@@ -2,6 +2,12 @@
 
 **Atualizado:** 2026-11-19. **Fase ativa:** Fase 0 do documento-mestre v2.0 (baseline e diagnóstico), com a Fase 1 começando pelos blocos que não mudam o visual.
 
+## Transições e efeitos de tela, 1.23.0-screen-fx (11/12)
+- [x] Transições: Chicote, Rodopio, Virada 3D, Rebobinar VHS, Choque RGB e Estrobo.
+- [x] Efeitos: Fita ondulando, Barra de interferência, Profundidade de campo, Brilho estourado, Duotone e Retícula.
+- [x] Looks: Sonho 3D e Fita gasta.
+- [ ] Teste no Redmi (lote dos blocos 20–23).
+
 ## Shakes com profundidade, 1.22.0-depth-shakes (11/12)
 - [x] Pancada 3D, Porta 3D, Paralaxe, Terremoto, Dolly zoom e Espiral, com o controle "Profundidade 3D".
 - [ ] Teste no Redmi.
@@ -22,11 +28,11 @@
 ## Efeitos 2.0 — fundo, capa e frente, 1.18.0-effects-2 (11/12)
 - [x] Grade neon, poeira flutuante, aurora, contorno líquido (também nos Shorts), raios de luz e bokeh. Todos ajustáveis.
 - [x] Shorts com fundo preto: os efeitos de fundo, o logo e as partículas aparecem sobre o preto.
-- [ ] Teste no Redmi.
+- [x] Teste no Redmi: aprovado no lote dos blocos 16–19.
 
 ## Criar por categoria, 1.17.0-create-categories (11/12)
 - [x] Aba Criar com Vídeos longos, Shorts e Spectrum; nada foi removido.
-- [ ] Teste no Redmi.
+- [x] Teste no Redmi: aprovado no lote dos blocos 16–19.
 
 ## Shorts — capa e nomes nítidos na prévia, 1.16.2-sharp-shorts (11/12)
 - [x] O cartão do player é desenhado depois do passe da câmera, no tamanho da tela. Só a prévia estava desfocada; o MP4 já saía nítido.

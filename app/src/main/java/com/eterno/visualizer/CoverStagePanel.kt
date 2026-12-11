@@ -622,6 +622,18 @@ internal fun CoverStagePanel(
             CompactLevel("Aberração de lente", c.fxLens, 0f..1f, default = d.fxLens) { set(c.copy(fxLens = it)) }
             CompactLevel("Tela de tubo (CRT)", c.fxCrt, 0f..1f, default = d.fxCrt) { set(c.copy(fxCrt = it)) }
             CompactLevel("Mosaico no kick", c.fxMosaic, 0f..1f, default = d.fxMosaic) { set(c.copy(fxMosaic = it)) }
+            Text("Mais VHS", color = EternoColors.Text, fontSize = 12.sp)
+            CompactLevel("Fita ondulando", c.vhsWarp, 0f..1f, default = d.vhsWarp) { set(c.copy(vhsWarp = it)) }
+            CompactLevel("Barra de interferência", c.vhsBars, 0f..1f, default = d.vhsBars) { set(c.copy(vhsBars = it)) }
+            Text("Visual", color = EternoColors.Text, fontSize = 12.sp)
+            CompactLevel("Profundidade de campo", c.fxDof, 0f..1f, default = d.fxDof) { set(c.copy(fxDof = it)) }
+            Text("O fundo longe da capa sai de foco e escurece: a capa salta para a frente.",
+                color = muted, fontSize = 11.sp)
+            CompactLevel("Brilho estourado", c.fxBloom, 0f..1f, default = d.fxBloom) { set(c.copy(fxBloom = it)) }
+            CompactLevel("Duotone", c.fxDuotone, 0f..1f, default = d.fxDuotone) { set(c.copy(fxDuotone = it)) }
+            CompactLevel("Retícula (pontos de impressão)", c.fxHalftone, 0f..1f, default = d.fxHalftone) {
+                set(c.copy(fxHalftone = it))
+            }
         }
 
         PersonalizationGroup("11", "Nome da música", "Música e artista num canto da tela", true) {

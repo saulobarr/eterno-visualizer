@@ -327,16 +327,25 @@ internal class LyricsRenderer(private val context: Context?) {
 
     private var atlasLines: List<LyricLine>? = null
     private var atlasStyleKey = ""
+    private var atlasTranslation = false
 
     private fun prepareAtlas(track: LyricsTrack) {
         val style = track.style
         // Cheap check first: same lines object and same style key → nothing to rebuild.
-        if (atlasTex != 0 && track.lines === atlasLines && style.atlasKey() == atlasStyleKey) return
-        atlasLines = track.lines; atlasStyleKey = style.atlasKey()
+        val trOn = track.translation.enabled
+        if (atlasTex != 0 && track.lines === atlasLines && style.atlasKey() == atlasStyleKey && trOn == atlasTranslation) return
+        atlasLines = track.lines; atlasStyleKey = style.atlasKey(); atlasTranslation = trOn
         val chars = LinkedHashSet<Char>()
         track.lines.forEach { l -> (if (style.uppercase) l.text.uppercase() else l.text).forEach { if (it != ' ' && it != '*') chars.add(it) } }
         LyricsMotion.SCRAMBLE_SET.forEach { chars.add(it) }
-        val key = style.atlasKey() + "|" + chars.joinToString("")
+        // 1.15.0: the translation's letters last and only when it is on, so a long script
+        // (e.g. Japanese) can never push the phrase's own letters out of the atlas.
+        if (trOn) track.lines.forEach { l ->
+            l.translation?.let { t -> (if (style.uppercase) t.uppercase() else t).forEach { if (it != ' ') chars.add(it) } }
+        }
+        if (chars.size > COLS * COLS - 1)
+            Log.w(TAG, "Atlas cheio: ${chars.size - (COLS * COLS - 1)} letras da tradução ficam de fora")
+        val key = style.atlasKey() + "|" + trOn + "|" + chars.joinToString("")
         if (key == atlasKey && atlasTex != 0) return
         if (atlasTex != 0) GLES30.glDeleteTextures(1, intArrayOf(atlasTex), 0)
         atlasTex = 0; cells.clear(); atlasKey = key

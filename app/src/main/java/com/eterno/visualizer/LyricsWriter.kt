@@ -40,6 +40,10 @@ object LyricsWriter {
                 append(plain(line.text))
             }
             append('\n')
+            // 1.15.0: the translation as a second line with the same time (read back by the importer).
+            line.translation?.takeIf { it.isNotBlank() }?.let {
+                append('[').append(lrcTime(line.startMs)).append(']').append(plain(it)).append('\n')
+            }
         }
     }
 
@@ -48,6 +52,8 @@ object LyricsWriter {
         timed(track).forEachIndexed { i, line ->
             append(i + 1).append('\n')
             append(srtTime(line.startMs)).append(" --> ").append(srtTime(line.endMs)).append('\n')
+            // SRT stays one language: its importer joins wrapped lines, so a second line
+            // would come back glued to the phrase. The translation travels in the LRC.
             append(plain(line.text)).append("\n\n")
         }
     }
@@ -60,8 +66,9 @@ object LyricsWriter {
 
     /** [mm:ss.cc] — minutes are not wrapped at 60, so a long mix still reads correctly. */
     private fun lrcTime(ms: Long): String {
-        val t = ms.coerceAtLeast(0L)
-        return "%02d:%02d.%02d".format(t / 60_000, (t / 1000) % 60, ((t % 1000) + 5) / 10 % 100)
+        // Round to whole hundredths first so 12.996 s becomes 00:13.00, not 00:12.00.
+        val cs = (ms.coerceAtLeast(0L) + 5) / 10
+        return "%02d:%02d.%02d".format(cs / 6000, (cs / 100) % 60, cs % 100)
     }
 
     /** HH:MM:SS,mmm — SRT wants milliseconds and a comma. */

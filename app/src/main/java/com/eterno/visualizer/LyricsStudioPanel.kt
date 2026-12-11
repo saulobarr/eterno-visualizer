@@ -308,6 +308,7 @@ private fun TextTab(track: LyricsTrack, timeMs: Long, songMs: Long, beatGridUs: 
     Group("04", "Editar frases", "Texto, entrada, saída, parte e efeito de cada linha", advanced) {
         LyricsLineEditor(track, timeMs, songMs, onSeekTo, set)
     }
+    TranslationGroup(track, set)
     if (track.timedCount > 0) {
         Group("05", "Levar a letra para fora", "${track.timedCount} linhas no tempo", advanced) {
             Text("Salva só as linhas sincronizadas. O .lrc leva também as palavras marcadas; o .srt serve de legenda; o .ass é a legenda com o estilo do texto (cor, contorno, posição e karaokê).",
@@ -836,6 +837,43 @@ private fun <T> Grid(items: List<T>, label: (T) -> String, selected: (T) -> Bool
 
 @Composable
 private fun Label(text: String) = Text(text, color = LMuted, fontSize = 11.sp)
+
+/** 1.15.0: the translation line under each phrase (on/off, look, paste all at once). */
+@Composable
+private fun TranslationGroup(track: LyricsTrack, set: (LyricsTrack) -> Unit) {
+    val tr = track.translation
+    val count = track.translatedCount
+    Group("T", "Tradução", if (tr.enabled) "Ligada · $count de ${track.lines.size} frases"
+        else "Uma segunda linha menor com a frase em outra língua", tr.enabled) {
+        Toggle("Mostrar a tradução", tr.enabled) { set(track.copy(translation = tr.copy(enabled = it))) }
+        Text("Escreva a tradução de cada frase em Editar frases, ou cole tudo aqui: uma linha por frase, na ordem. " +
+            "Um .lrc com duas linhas no mesmo tempo já entra com a tradução.", color = LMuted, fontSize = 12.sp)
+        var pasted by rememberSaveable { mutableStateOf("") }
+        OutlinedTextField(value = pasted, onValueChange = { pasted = it.take(LyricsTrack.MAX_LINES * 130) },
+            label = { Text("Colar a tradução") }, minLines = 3, maxLines = 6, modifier = Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Chip("Aplicar nas frases") {
+                if (pasted.isNotBlank()) {
+                    set(track.copy(lines = LyricTranslation.paste(track.lines, pasted),
+                        translation = tr.copy(enabled = true)))
+                    pasted = ""
+                }
+            }
+            if (count > 0) Chip("Apagar as traduções") {
+                set(track.copy(lines = track.lines.map { it.copy(translation = null) }))
+            }
+        }
+        if (tr.enabled) {
+            Toggle("Em cima da frase", tr.above) { set(track.copy(translation = tr.copy(above = it))) }
+            Level("Tamanho", tr.size, .3f..1f, default = .55f) { set(track.copy(translation = tr.copy(size = it))) }
+            Level("Distância da frase", tr.gap, 0f..1.5f, default = .30f, display = "%.2f".format(tr.gap)) {
+                set(track.copy(translation = tr.copy(gap = it)))
+            }
+            Level("Opacidade", tr.opacity, .1f..1f, default = .85f) { set(track.copy(translation = tr.copy(opacity = it))) }
+            ColorSetting("Cor da tradução", tr.color) { set(track.copy(translation = tr.copy(color = it))) }
+        }
+    }
+}
 
 @Composable
 private fun Toggle(label: String, checked: Boolean, change: (Boolean) -> Unit) {

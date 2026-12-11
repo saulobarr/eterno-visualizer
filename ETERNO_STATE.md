@@ -2,6 +2,11 @@
 
 **Atualizado:** 2026-11-19. **Fase ativa:** Fase 0 do documento-mestre v2.0 (baseline e diagnóstico), com a Fase 1 começando pelos blocos que não mudam o visual.
 
+## Letra — linha de tradução, 1.15.0-lyrics-translation (11/12)
+- [x] Liga e desliga, em cima ou embaixo, tamanho, distância, opacidade e cor. Tradução por frase, colar tudo, ou .lrc com duas linhas no mesmo tempo (ida e volta).
+- [x] Testes JVM (`LyricsTranslationTest`).
+- [ ] Teste no Redmi.
+
 ## Capa — tela final do YouTube, 1.14.0-end-screen (11/12)
 - [x] Liga e desliga, duração de 5 a 20 s, 3 arranjos, textos, molduras-guia, escurecimento e cor. Parada (depois da câmera), para encaixar no YouTube Studio.
 - [x] Testes JVM (`CoverEndScreenTest`) e render no PC em WebGL2, em 16:9 e 9:16.

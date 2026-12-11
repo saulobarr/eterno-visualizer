@@ -49,6 +49,13 @@ internal fun LyricsLineEditor(
         label = { Text("Frase ${index + 1}") },
         modifier = Modifier.fillMaxWidth()
     )
+    OutlinedTextField(
+        value = line.translation.orEmpty(),
+        onValueChange = { typed -> update(line.copy(translation = typed.replace('\n', ' ').take(LyricsTrack.MAX_CHARS).ifEmpty { null })) },
+        label = { Text(if (track.translation.enabled) "Tradução" else "Tradução (ligue em Tradução para aparecer)") },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth()
+    )
     if (line.timed) {
         Text("Entrada ${clock(line.startMs)} · Saída ${clock(line.endMs)}", color = EternoColors.Muted, fontSize = 12.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

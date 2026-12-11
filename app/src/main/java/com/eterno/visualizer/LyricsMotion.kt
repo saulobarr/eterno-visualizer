@@ -160,9 +160,11 @@ object LyricsTools {
         val n = a.split(' ').count { it.isNotEmpty() }
         val lookA = l.looks?.filterKeys { it < n }?.takeIf { it.isNotEmpty() }
         val lookB = l.looks?.filterKeys { it >= n }?.mapKeys { it.key - n }?.takeIf { it.isNotEmpty() }
-        if (!l.timed) return@flatMap listOf(l.copy(text = a, looks = lookA), l.copy(text = b, looks = lookB))
+        // The translation is of the whole phrase: it stays with the first half only.
+        if (!l.timed) return@flatMap listOf(l.copy(text = a, looks = lookA),
+            l.copy(text = b, looks = lookB, translation = null))
         val at = l.startMs + (l.endMs - l.startMs) * a.length / (a.length + b.length).coerceAtLeast(1)
-        listOf(l.copy(endMs = at, text = a, looks = lookA), l.copy(startMs = at, text = b, looks = lookB))
+        listOf(l.copy(endMs = at, text = a, looks = lookA), l.copy(startMs = at, text = b, looks = lookB, translation = null))
     }
 
     /** Shift every timed line by [deltaMs] (global sync fix). */
@@ -581,6 +583,8 @@ object LyricsMotion {
                     // L2.4: the word's own colour replaces the fill (and the song-part tint).
                     if (wordLook != null && wordLook.color != 0) (wordLook.color and 0x00FFFFFF) or (0xFF shl 24) else tint))
             }
+            translation(track, line, measure, emPx, maxEm, blockH, blockScale, blockRot, cx, cy, bdx, bdy,
+                ageMs, inMs, exitR, if (beatOn) bt.glow * env * .6f else 0f, glyphs, boxes)
             if (st.boxOpacity > .001f) {
                 val lineAlpha = minOf((ageMs / 160f).coerceIn(0f, 1f), 1 - exitR) * st.opacity
                 for ((ri, rw) in widths.withIndex()) {
@@ -597,6 +601,56 @@ object LyricsMotion {
             }
         }
         return out
+    }
+
+    /**
+     * 1.15.0: the phrase's translation, a smaller second block under (or above) it. It moves
+     * with the phrase block (scale, rotation, beat shake) and fades with the phrase's entry
+     * and exit, but has no per-letter motion: it is there to be read. Media time only.
+     */
+    private fun translation(track: LyricsTrack, line: LyricLine, measure: GlyphMeasure, emPx: Float, maxEm: Float,
+                            blockH: Float, blockScale: Float, blockRot: Float, cx: Float, cy: Float,
+                            bdx: Float, bdy: Float, ageMs: Float, inMs: Int, exitR: Float, glow: Float,
+                            glyphs: MutableList<GlyphDraw>, boxes: MutableList<BoxDraw>) {
+        val tr = track.translation
+        val text = line.translation
+        if (!tr.enabled || text.isNullOrBlank()) return
+        val st = track.style; val an = track.animation
+        val k = tr.size
+        val (pieces, widths) = layout(text, st, measure, maxEm / k, emphasisOn = false)
+        if (pieces.isEmpty()) return
+        // Same entry length as the phrase (the typewriter stretches it).
+        val fadeIn = if (inMs <= 0) 1f else (ageMs / inMs).coerceIn(0f, 1f)
+        val alpha = (minOf(fadeIn, 1f - exitR) * tr.opacity * st.opacity).coerceIn(0f, 1f)
+        if (alpha <= .002f) return
+        val rows = widths.size
+        val lh = st.lineHeight * k                       // in the phrase's em
+        val blockW = (widths.maxOrNull() ?: 1f) * k
+        val trH = rows * lh
+        val centre = (if (tr.above) -1f else 1f) * (blockH / 2f + tr.gap + trH / 2f)
+        val c = cos(blockRot); val s = sin(blockRot)
+        val tint = (tr.color and 0x00FFFFFF) or (0xFF shl 24)
+        for (p in pieces) {
+            val gx = p.x * k
+            val gy = centre + (p.line - (rows - 1) / 2f) * lh
+            val lx = gx * blockScale; val ly = gy * blockScale
+            glyphs.add(GlyphDraw(p.ch, cx + (lx * c - ly * s + bdx) * emPx, cy + (lx * s + ly * c + bdy) * emPx,
+                emPx * k, blockScale, blockScale, blockRot, alpha, 0f, 0f, 0f, glow,
+                ((gx + blockW / 2) / blockW.coerceAtLeast(.01f)).coerceIn(0f, 1f),
+                ((gy - centre + trH / 2) / trH.coerceAtLeast(.01f)).coerceIn(0f, 1f), tint))
+        }
+        if (st.boxOpacity > .001f) {
+            for ((ri, rw) in widths.withIndex()) {
+                val gy = centre + (ri - (rows - 1) / 2f) * lh
+                val w = rw * k
+                val bxc = when (st.align) {
+                    LyricAlign.LEFT -> -maxEm / 2 + w / 2; LyricAlign.CENTER -> 0f; LyricAlign.RIGHT -> maxEm / 2 - w / 2
+                }
+                boxes.add(BoxDraw(cx + (bxc * c - gy * s + bdx) * emPx * blockScale,
+                    cy + (bxc * s + gy * c + bdy) * emPx * blockScale,
+                    (w + .5f * k) * emPx * blockScale, lh * .98f * emPx * blockScale, blockRot, alpha))
+            }
+        }
     }
 
     /** Distance helper for tests and the editor (unused by the renderer). */

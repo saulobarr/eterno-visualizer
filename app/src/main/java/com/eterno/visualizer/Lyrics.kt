@@ -12,6 +12,8 @@ data class LyricLine(
     val words: List<Long>? = null,
     /** L2.4: per-word overrides by word index (colour, size); null = none. */
     val looks: Map<Int, WordLook>? = null,
+    /** 1.15.0: the line in another language, shown under it when the track's translation is on. */
+    val translation: String? = null,
 ) {
     val timed: Boolean get() = startMs >= 0 && endMs > startMs
     val wordCount: Int get() = text.split(' ').count { it.isNotEmpty() }
@@ -74,15 +76,22 @@ data class LyricsTrack(
     val adlibs: Boolean = true,
     /** Real text effects (Deep Glow, Motion Blur, Eco, RGB Split, Light Sweep, Liquid Warp). */
     val fx: List<LyricFx> = emptyList(),
+    /** 1.15.0: second line with each phrase's translation (off by default). */
+    val translation: LyricTranslation = LyricTranslation(),
 ) {
     fun sanitized(): LyricsTrack = copy(
         lines = lines.filter { it.text.isNotBlank() }.take(MAX_LINES)
-            .map { it.copy(text = it.text.trim().take(MAX_CHARS)) },
+            .map { l -> l.copy(text = l.text.trim().take(MAX_CHARS),
+                translation = l.translation?.replace('\n', ' ')?.trim()?.take(MAX_CHARS)?.ifEmpty { null }) },
+        translation = translation.sanitized(),
         size = size.coerceIn(.6f, 1.6f), style = style.sanitized(), animation = animation.sanitized(),
         beat = beat.sanitized(), background = background.sanitized(),
         fx = fx.take(LyricFx.MAX).map { it.sanitized() })
 
     val timedCount: Int get() = lines.count { it.timed }
+
+    /** How many lines carry a translation. */
+    val translatedCount: Int get() = lines.count { !it.translation.isNullOrBlank() }
 
     fun roleOf(line: LyricLine): LyricRole = line.role ?: LyricRole.VERSE
 
@@ -91,12 +100,13 @@ data class LyricsTrack(
         put("snap", snapToBeat); put("v", 2)
         put("style", style.toJson()); put("anim", animation.toJson()); put("beat", beat.toJson())
         put("bg", background.toJson()); put("emph", emphasis); put("adlib", adlibs)
+        put("tr", translation.toJson())
         put("fx", JSONArray().apply { fx.forEach { put(it.toJson()) } })
         put("roles", JSONObject().apply { roles.forEach { (r, l) -> put(r.name, l.toJson()) } })
         put("lines", JSONArray().apply { lines.forEach {
             put(JSONArray().put(it.startMs).put(it.endMs).put(it.text).put(it.role?.name ?: "").put(it.move?.name ?: "")
                 .put(JSONArray().apply { it.words?.forEach { w -> put(w) } })
-                .put(WordLook.toJson(it.looks)))
+                .put(WordLook.toJson(it.looks)).put(it.translation ?: ""))
         } })
     }
 
@@ -114,7 +124,8 @@ data class LyricsTrack(
                     enumValues<LyricRole>().firstOrNull { it.name == l.optString(3) },
                     enumValues<LyricMove>().firstOrNull { it.name == l.optString(4) },
                     if (w == null || w.length() == 0) null else (0 until w.length()).map { w.optLong(it, 0L) },
-                    WordLook.fromJson(l.optJSONObject(6)))
+                    WordLook.fromJson(l.optJSONObject(6)),
+                    l.optString(7, "").ifBlank { null })
             }
             val effect = LyricEffect.values().firstOrNull { it.name == json.optString("effect") } ?: LyricEffect.POP
             val position = LyricPosition.values().firstOrNull { it.name == json.optString("position") } ?: LyricPosition.LOW
@@ -140,7 +151,47 @@ data class LyricsTrack(
                 bg, roles,
                 json.optBoolean("emph", true), json.optBoolean("adlib", true),
                 json.optJSONArray("fx")?.let { a -> (0 until a.length()).mapNotNull { LyricFx.fromJson(a.optJSONObject(it)) } }
-                    ?: emptyList()).sanitized()
+                    ?: emptyList(),
+                LyricTranslation.fromJson(json.optJSONObject("tr"))).sanitized()
+        }
+    }
+}
+
+/** 1.15.0: how the translation line looks. Size is relative to the main text. */
+data class LyricTranslation(
+    val enabled: Boolean = false,
+    val size: Float = .55f,
+    val opacity: Float = .85f,
+    val color: Int = 0xFFE6E1F5.toInt(),
+    /** Space between the phrase and its translation, in the phrase's em. */
+    val gap: Float = .30f,
+    /** Above the phrase instead of under it. */
+    val above: Boolean = false,
+) {
+    fun sanitized() = copy(size = size.coerceIn(.3f, 1f), opacity = opacity.coerceIn(.1f, 1f),
+        gap = gap.coerceIn(0f, 1.5f), color = color or (0xFF shl 24))
+
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("on", enabled); put("size", size.toDouble()); put("op", opacity.toDouble()); put("color", color)
+        put("gap", gap.toDouble()); put("above", above)
+    }
+
+    companion object {
+        fun fromJson(j: JSONObject?): LyricTranslation {
+            val d = LyricTranslation()
+            if (j == null) return d
+            return LyricTranslation(j.optBoolean("on", d.enabled), j.optDouble("size", d.size.toDouble()).toFloat(),
+                j.optDouble("op", d.opacity.toDouble()).toFloat(), j.optInt("color", d.color),
+                j.optDouble("gap", d.gap.toDouble()).toFloat(), j.optBoolean("above", d.above)).sanitized()
+        }
+
+        /**
+         * Pasted translation, one line per phrase in order. Blank lines are skipped, so a
+         * pasted block with empty lines between stanzas still lines up; extra lines are dropped.
+         */
+        fun paste(lines: List<LyricLine>, text: String): List<LyricLine> {
+            val rows = text.replace("\r", "").lines().map { it.trim() }.filter { it.isNotEmpty() }
+            return lines.mapIndexed { i, l -> l.copy(translation = rows.getOrNull(i)?.take(LyricsTrack.MAX_CHARS) ?: l.translation) }
         }
     }
 }
@@ -173,13 +224,30 @@ object LyricsParser {
             val words = line.substring(tags.last().range.last + 1).trim()
             for (t in tags) stamped.add(ms(t.groupValues[1], t.groupValues[2], t.groupValues[3].ifEmpty { null }) to words)
         }
-        stamped.sortBy { it.first }
-        val raw = stamped.mapIndexedNotNull { i, (start, rawWords) ->
+        stamped.sortBy { it.first }   // stable: same-time lines keep the file order
+        // 1.15.0: a second line with the same time is that line's translation (LRC convention).
+        // Further same-time lines (a romanisation and then the translation, or a blank) are
+        // dropped: they would start with the phrase and squeeze it to nothing.
+        val merged = ArrayList<Triple<Long, String, String?>>()
+        for ((start, words) in stamped) {
+            val last = merged.lastOrNull()
+            if (last != null && last.first == start && last.second.isNotBlank()) {
+                if (last.third == null && words.isNotBlank())
+                    merged[merged.lastIndex] = Triple(start, last.second, enhanced(words).first.ifBlank { null })
+                continue
+            }
+            if (last != null && last.first == start && words.isNotBlank()) {
+                merged[merged.lastIndex] = Triple(start, words, null)   // a blank came first
+                continue
+            }
+            merged.add(Triple(start, words, null))
+        }
+        val raw = merged.mapIndexedNotNull { i, (start, rawWords, translation) ->
             val (words, times) = enhanced(rawWords)
             if (words.isEmpty()) return@mapIndexedNotNull null   // empty LRC line = a pause marker
-            val next = stamped.getOrNull(i + 1)?.first
+            val next = merged.getOrNull(i + 1)?.first
             val end = next ?: if (songMs > start) minOf(songMs, start + 5000) else start + 4000
-            LyricLine(start, maxOf(end, start + 300), words, words = times)
+            LyricLine(start, maxOf(end, start + 300), words, words = times, translation = translation)
         }
         return capInstrumentalHolds(raw)
     }

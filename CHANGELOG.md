@@ -2,6 +2,23 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.24.0-safe-zones · Área segura dos Shorts na Capa] — 2026-12-11
+
+- **Guia de área segura** (aba Capa → "Área segura dos Shorts", só com a prévia vertical):
+  - Escolha Shorts, Reels ou TikTok. A prévia mostra em vermelho onde ficam a interface e a legenda do app.
+  - O guia é o mesmo do Lyrics Studio, e a escolha vale para os dois.
+  - Nunca sai no vídeo.
+- **Avisos:** o painel diz o que ficou sob a faixa de cima ou de baixo, por exemplo "Capa sob Título e canal". Os itens conferidos são a capa, o nome da música, a assinatura, o logo e a linha de onda.
+- **Mover para a área segura:** um toque leva cada item para a faixa livre, mexendo o mínimo possível.
+  - O nome que fica abaixo ou ao lado da capa sobe junto com ela.
+  - Quando a capa com o nome não cabe na faixa livre (o Reels tem faixas maiores), aparece **Diminuir até caber**, que reduz a capa e o nome aos poucos.
+- **Limites:**
+  - A coluna de botões da lateral não entra no aviso: o que fica no centro passa livre por ela.
+  - A largura dos textos é estimada no painel, então vale conferir na prévia.
+  - Nos templates com cartão de player, o cartão aparece no guia, mas não entra no aviso.
+- **Testes:** novo `CoverSafeZonesTest` (6 casos). Os 6 templates de Shorts ficam livres nas 3 plataformas.
+- **Redmi:** ainda não testado no aparelho.
+
 ## [1.23.0-screen-fx · Transições e efeitos de tela novos] — 2026-12-11
 
 - **Transições novas** (aba Capa → Trechos da música → Transição):

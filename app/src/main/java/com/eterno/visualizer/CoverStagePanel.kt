@@ -34,7 +34,10 @@ internal fun CoverStagePanel(
     onSettingsChange: (VisualizerSettings) -> Unit,
     onPickImage: () -> Unit,
     musicName: String = "",
-    onPickLogo: () -> Unit = {}
+    onPickLogo: () -> Unit = {},
+    safeZone: SafeZones.Platform = SafeZones.Platform.NONE,
+    onSafeZone: (SafeZones.Platform) -> Unit = {},
+    portrait: Boolean = false
 ) {
     val context = LocalContext.current
     var hasKit by remember { mutableStateOf(CoverChannelKit.load(context) != null) }
@@ -47,6 +50,45 @@ internal fun CoverStagePanel(
     val muted = EternoColors.Muted
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (portrait) {
+            PersonalizationGroup("▣", "Área segura dos Shorts",
+                "Mostra na prévia onde ficam os botões e a legenda do app (não sai no vídeo)", true) {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SafeZones.Platform.values().forEach { pl ->
+                        EternoChip(label = pl.label, selected = safeZone == pl, onClick = {
+                            haptics.tick(); onSafeZone(pl)
+                        })
+                    }
+                }
+                if (safeZone != SafeZones.Platform.NONE) {
+                    val aspect = CoverSafeZones.aspectOf(portrait = true)
+                    val hits = CoverSafeZones.check(c, safeZone, aspect)
+                    if (hits.isEmpty()) {
+                        Text("Tudo livre: nada importante fica sob a interface do ${safeZone.label}.",
+                            color = muted, fontSize = 11.sp)
+                    } else {
+                        hits.forEach { h ->
+                            Text("⚠ " + CoverSafeZones.describe(h), color = EternoColors.Error, fontSize = 12.sp)
+                        }
+                        val moved = CoverSafeZones.fix(c, safeZone, aspect)
+                        if (CoverSafeZones.check(moved, safeZone, aspect).isEmpty()) {
+                            TextButton(onClick = { haptics.tick(); set(moved) }) {
+                                Text("Mover para a área segura", fontSize = 12.sp)
+                            }
+                        } else {
+                            Text("Só mover não basta: a capa e o nome são mais altos que a faixa livre.",
+                                color = muted, fontSize = 11.sp)
+                            TextButton(onClick = { haptics.tick(); set(CoverSafeZones.fitByShrinking(c, safeZone, aspect)) }) {
+                                Text("Diminuir até caber", fontSize = 12.sp)
+                            }
+                        }
+                        Text("Os botões da lateral não entram no aviso: o que fica no centro passa livre por eles. " +
+                            "A largura dos textos é estimada; confira na prévia.", color = muted, fontSize = 11.sp)
+                    }
+                }
+            }
+        }
         PersonalizationGroup("★", "Looks prontos e kit do canal",
             "Um toque troca todos os efeitos; a capa, o fundo, os textos e o logo ficam", true) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),

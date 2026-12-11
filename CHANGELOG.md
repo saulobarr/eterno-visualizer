@@ -15,8 +15,12 @@ Mudanças técnicas registradas em ordem cronológica, separando código, CI e t
   - tem placa de baixo e parafusos.
 - **Controles:** a velocidade e o "Scratch no drop" valem para os dois. Na fita o nome muda para "Rebobinar no drop": os carretéis voltam antes do drop e soltam na batida.
 - **Efeitos da capa:** sombra, halo, borda, reflexo, eco, inclinação 3D e shakes seguem o contorno redondo do CD e o retangular da fita.
+- **Contorno da fita:**
+  - o chão do reflexo e o espectro de chão ficam colados na base da fita;
+  - os anéis circulares seguem o retângulo dela em vez de um círculo largo;
+  - o nome "Abaixo", a guia de área segura e as partículas usam a altura real da fita.
 - **Tempo de mídia:** o giro e a fita vêm do tempo da música e dos drops analisados, então a prévia e o MP4 ficam iguais.
-- **Testes:** `CoverVinylTest` ganhou um caso para os formatos novos.
+- **Testes:** `CoverVinylTest` ganhou casos para os formatos novos e para a caixa da fita.
 - **Redmi:** ainda não testado no aparelho.
 
 ## [1.27.0-progress-tags · Barra de progresso nova e etiqueta de BPM/tom] — 2026-12-11

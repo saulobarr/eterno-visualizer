@@ -99,6 +99,7 @@ uniform vec2 uAspect;        // frame size in pixels
 uniform vec2 uCoverC;        // square centre, frame-height units (centre 0, y up)
 uniform float uCoverS;       // square side
 uniform float uCoverRot;     // square rotation (rad)
+uniform float uCoverH;       // outline height / side (cassette 0.64, else 1)
 uniform int uStyle;          // 1 sparks, 2 embers, 3 smoke, 4 rain, 5 lightning
 uniform int uBursts;
 uniform float uAge[10];
@@ -118,12 +119,13 @@ uniform vec4 uColor;         // rgb, w = 1: use the cover tint
 const int PER = 48;
 float h(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
 vec2 rot(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
-// A point on the square's border, t in 0..1 around it.
+// A point on the cover's border (a box of 1 x uCoverH), t in 0..1 around it.
 vec2 edgePoint(float t) {
     float u = fract(t) * 4.0;
     float side = floor(u);
     float f = u - side - 0.5;
     vec2 q = side < 1.0 ? vec2(f, 0.5) : side < 2.0 ? vec2(0.5, -f) : side < 3.0 ? vec2(-f, -0.5) : vec2(-0.5, f);
+    q.y *= uCoverH;
     return uCoverC + rot(q * uCoverS, uCoverRot);
 }
 void main() {

@@ -775,7 +775,8 @@ void main() {
     vec2 local = coverLocal(Pc, C, S, rz);
     float d = sdCover(local, rr);
     float dScreen = d * S;
-    float floorY = C.y - 0.5 * S;
+    // The floor sits under the artwork: a cassette ends at 0.32, not 0.5.
+    float floorY = C.y - (uVinyl.x > 2.5 ? 0.32 : 0.5) * S;
     vec3 col = bg;
 
     if (uEcho > 0.001 && uEchoGate > 0.0 && uKickAge >= 0.0 && uKickAge < 0.9) {
@@ -901,7 +902,8 @@ void main() {
         // A round record has no corners to clear: the ring hugs its edge.
         float cornerR = (uVinyl.x > 0.5 && uVinyl.x < 2.5) ? 1.0 : (uVinyl.x > 2.5 ? 0.15 : uCoverRadius);
         float R0 = S * (0.5 + 0.21 * (1.0 - cornerR)) + 0.012 + 0.06 * uRing.z;
-        float o = r - R0;
+        // A cassette is a wide box: the ring follows its outline instead of a circle.
+        float o = uVinyl.x > 2.5 ? d * S - (0.02 * S + 0.012 + 0.06 * uRing.z) : r - R0;
         float reach = uRing.x > 9.5 ? 0.45 * uRing.y + 0.08 : 0.22 * uRing.y + 0.05;
         if (o > -0.02 && o < reach && r > 1e-4) {
             float a = fract(atan(pr.y, pr.x) / 6.2831853 + 0.25);
@@ -938,7 +940,7 @@ void main() {
                     float Rd = R0 + (0.012 + fi * 0.05 + lv * 0.08 * (1.0 + kickR * 0.3)) * uRing.y;
                     float da = (fract(a2 * N) - 0.5) / N * 6.2831853 * r;
                     float sz = (0.0045 + 0.014 * lv * (0.5 + th)) * (1.0 - 0.3 * fi);
-                    float d = length(vec2(da, r - Rd));
+                    float d = length(vec2(da, o - (Rd - R0)));
                     ring += smoothstep(sz, sz * 0.35, d) + exp(-d * 90.0) * 0.25 * lv;
                 }
             } else {

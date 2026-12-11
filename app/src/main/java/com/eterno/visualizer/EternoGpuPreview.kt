@@ -2272,6 +2272,7 @@ internal class EternoGpuRenderer(
                     CoverStageMath.coverCenterY(c, aspect) + coverMotion[1])
                 uniform1f(pp, "uCoverS", side)
                 uniform1f(pp, "uCoverRot", coverMotion[2])
+                uniform1f(pp, "uCoverH", c.coverShape.heightFrac)
                 GLES30.glUniform1i(GLES30.glGetUniformLocation(pp, "uStyle"), c.particleStyle.shaderValue)
                 GLES30.glUniform1i(GLES30.glGetUniformLocation(pp, "uBursts"), bursts)
                 GLES30.glUniform1fv(GLES30.glGetUniformLocation(pp, "uAge"), bursts, coverPartAge, 0)

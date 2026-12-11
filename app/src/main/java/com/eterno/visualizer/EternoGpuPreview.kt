@@ -588,16 +588,21 @@ internal class EternoGpuRenderer(
             else PreviewLiteMode.effectiveQuality(s.quality, autoLiteLevel)
         previewTargetFps = if (s.quality == RenderQuality.HIGH) 60 else 30
         felineLite = requestedUs == null && quality == RenderQuality.ECO
-        val scale = when (quality) {
+        // 1.17.0: a Shorts player is text and a cover on a mostly plain frame: the preview
+        // draws its frame at the screen's own size (no upscale), so the card stays sharp.
+        // The heavy stage under it still follows the quality (ECO halves it in drawCoverStage).
+        val sharpCard = coverStage && s.cover.playerOn
+        val scale = if (sharpCard) 1.0f else when (quality) {
             RenderQuality.ECO -> 0.65f
             RenderQuality.BALANCED -> 0.80f
             RenderQuality.HIGH -> 1.0f
         }
         val auraTargets = s.scene == StudioScene.AURA ||
             s.scene == StudioScene.CRIMSON || s.scene == StudioScene.REFERENCE || feline
-        val targetProfile = if (auraTargets) "aura:$quality:${requestedUs != null}" else "legacy"
+        val targetProfile = if (auraTargets) "aura:$quality:${requestedUs != null}:$sharpCard" else "legacy"
         if (scale != lastScale || targetProfile != lastTargetProfile) {
-            rebuildTargets(scale, auraTargets, requestedUs != null, quality)
+            // Native size (like the export) for the Shorts player, never the 960-1600 px cap.
+            rebuildTargets(scale, auraTargets, requestedUs != null || sharpCard, quality)
             lastScale = scale
             lastTargetProfile = targetProfile
         }
@@ -1563,10 +1568,17 @@ internal class EternoGpuRenderer(
         GLES30.glBindVertexArray(0)
     }
 
-    /** Shorts player (1.13.0): one premultiplied pass over the stage in [compose]. */
-    private fun drawCoverPlayer(s: VisualizerSettings, c: CoverStageControls, compose: GpuTarget,
-                                aspect: Float, fullW: Int, fullH: Int, mediaSec: Float,
-                                duration: Float, show: Float, react: Float) {
+    /**
+     * Shorts player (1.13.0): one premultiplied pass. 1.17.0: drawn after the POST, straight
+     * into the frame's target at its full size, so the cover and the names are never
+     * resampled (ECO half size, camera overscan zoom, smear). The camera's shift, roll and
+     * zoom ([camShakeX], [camShakeY], [camRoll], [camZoom], the POST's own values) are
+     * applied in the shader, so the card still moves with the shake.
+     */
+    private fun drawCoverPlayer(s: VisualizerSettings, c: CoverStageControls, fbo: Int,
+                                vx: Int, vy: Int, vw: Int, vh: Int, aspect: Float, mediaSec: Float,
+                                duration: Float, show: Float, react: Float,
+                                camShakeX: Float, camShakeY: Float, camRoll: Float, camZoom: Float) {
         if (coverPlayerProgram == 0) {
             coverPlayerProgram = runCatching { link(FULLSCREEN_VS, CoverPlayerShader.FRAGMENT) }
                 .onFailure { Log.e("EternoCover", "Cover player shader unavailable", it) }
@@ -1585,23 +1597,26 @@ internal class EternoGpuRenderer(
         // Glitch only on a real kick: kickEnv from the analysis, never the live FFT.
         val kickEnv = if (beatOfflineReady && engine.kickAgeMs >= 0f)
             CoverStageMath.kickEnvelope(engine.kickAgeMs, engine.kickConfidence) else 0f
-        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, compose.fbo)
-        GLES30.glViewport(0, 0, compose.w, compose.h)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo)
+        GLES30.glViewport(vx, vy, vw, vh)
+        // The POST used unit 0; the stage's textures are still on 3, 4 and 5.
         texture(6, coverPlayerText.id)
         GLES30.glUseProgram(p)
         uniform1i(p, "uCover", 4)
         uniform1i(p, "uBlur", 5)
         uniform1i(p, "uSpec", 3)
         uniform1i(p, "uText", 6)
-        // The pass's own target size: edges and text mips stay right in ECO (half size).
-        uniform2f(p, "uAspect", compose.w.toFloat(), compose.h.toFloat())
+        // The pass's own target size: edges and text mips match the pixels drawn.
+        uniform2f(p, "uAspect", vw.toFloat(), vh.toFloat())
+        uniform2f(p, "uCamShake", camShakeX, camShakeY)
+        uniform1f(p, "uCamRoll", camRoll)
+        uniform1f(p, "uCamZoom", camZoom)
         uniform2f(p, "uCoverCrop", coverCrop[0], coverCrop[1])
         uniform1f(p, "uCoverTexels", kotlin.math.max(1, kotlin.math.min(coverArt.width, coverArt.height)).toFloat())
         GLES30.glUniform1i(GLES30.glGetUniformLocation(p, "uStyle"), style.shaderValue)
         uniform1f(p, "uScale", CoverPlayerMath.scale(style, aspect, c.playerSize))
         uniform1f(p, "uOffsetY", CoverPlayerMath.offsetY(c.playerY))
         uniform1f(p, "uCompact", if (CoverPlayerMath.compact(aspect)) 1f else 0f)
-        uniform1f(p, "uBackdrop", if (c.playerBackdrop) 1f else 0f)
         uniform3f(p, "uAccent", coverPlayerAccent[0], coverPlayerAccent[1], coverPlayerAccent[2])
         uniform1f(p, "uTime", mediaSec)
         uniform1f(p, "uShow", show)
@@ -1619,12 +1634,10 @@ internal class EternoGpuRenderer(
         val t = coverPlayerText
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRowA"), t.rowAspect[0], t.rowAspect[1], t.rowAspect[2], t.rowAspect[3])
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRowW"), t.rowWidth[0], t.rowWidth[1], t.rowWidth[2], t.rowWidth[3])
-        if (c.playerBackdrop) {
-            GLES30.glDisable(GLES30.GL_BLEND)
-        } else {
-            GLES30.glEnable(GLES30.GL_BLEND)
-            GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
-        }
+        // Always over: the black backdrop is already in the frame (the stage cleared it and
+        // the POST graded it), so flashes and the letterbox still reach the black around.
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         GLES30.glDisable(GLES30.GL_BLEND)
     }
@@ -1971,9 +1984,6 @@ internal class EternoGpuRenderer(
             }
         }
 
-        // Pass 4: the Shorts player card, before the POST so the camera carries it.
-        if (player) drawCoverPlayer(s, c, compose, aspect, fullW, fullH, mediaSec, duration, show, react)
-
         // Shared POST pass: the creator can still add a camera preset or Cinema Engine.
         val time = engine.time * s.sceneSpeed
         val beat = (if (beatFrame.beat > 0f) beatFrame.beat else engine.beat * .6f).coerceIn(0f, 1f)
@@ -2009,10 +2019,14 @@ internal class EternoGpuRenderer(
         // A tiny zoom hit is not worth the 10-tap radial blur path.
         val shakeAmount = if (cam && coverShake[3] * .8f >= .01f) coverShake[3] * .8f else 0f
         val split = if (cam) coverShake[6] else 0f
-        uniform2f(p, "uShake", postCamera[0] + cinemaParams[4] + camX, postCamera[1] + cinemaParams[5] + camY)
-        uniform1f(p, "uRoll", postCamera[2] + if (cam) coverShake[2] else 0f)
+        val postShakeX = postCamera[0] + cinemaParams[4] + camX
+        val postShakeY = postCamera[1] + cinemaParams[5] + camY
+        val postRoll = postCamera[2] + if (cam) coverShake[2] else 0f
         val punch = coverSection[3]
-        uniform1f(p, "uZoom", (postCamera[3] + cinemaParams[6]) * camZoom * (1f + .12f * punch))
+        val postZoom = (postCamera[3] + cinemaParams[6]) * camZoom * (1f + .12f * punch)
+        uniform2f(p, "uShake", postShakeX, postShakeY)
+        uniform1f(p, "uRoll", postRoll)
+        uniform1f(p, "uZoom", postZoom)
         // Like the shake: a fading punch below 1% is not worth the 10-tap blur.
         val punchAmount = if (.25f * punch >= .01f) .25f * punch else 0f
         uniform1f(p, "uAmount", postCamera[4] + shakeAmount + punchAmount)
@@ -2028,6 +2042,9 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uCinemaLetterbox", cinemaParams[9])
         uniform1f(p, "uCinemaDrop", dropEnv)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        // Pass 4: the Shorts player card at the frame's full size (never resampled).
+        if (player) drawCoverPlayer(s, c, previousFbo[0], viewport[0], viewport[1], viewport[2],
+            viewport[3], aspect, mediaSec, duration, show, react, postShakeX, postShakeY, postRoll, postZoom)
         GLES30.glBindVertexArray(0)
     }
 

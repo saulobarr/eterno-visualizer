@@ -110,8 +110,17 @@ class CoverPlayerTest {
         assertTrue(shader.contains("uniform float uTape[${CoverPlayerMath.TAPE_BARS}];"))
         assertTrue("no derivatives in the player", !shader.contains("fwidth(") && !shader.contains("dFdx("))
         val r = src("EternoGpuPreview.kt")
+        // 1.17.0: the card comes after the POST draw, at the frame's size (never resampled),
+        // and replays the POST camera itself (same mapping as FelineAveeShader.POST).
+        val post = r.indexOf("// Shared POST pass")
         val pass = r.indexOf("if (player) drawCoverPlayer(")
-        assertTrue(pass > 0 && pass < r.indexOf("// Shared POST pass", pass))
+        assertTrue(post > 0 && pass > r.indexOf("uniform1f(p, \"uCinemaDrop\", dropEnv)", post))
+        assertTrue(r.contains("postShakeX, postShakeY, postRoll, postZoom)"))
+        for (u in listOf("uCamShake", "uCamRoll", "uCamZoom")) assertTrue(u, shader.contains(u))
+        assertTrue(shader.contains("vec2 uv = d0 / zoom + 0.5 + uCamShake;"))
+        assertTrue(src("FelineAveeShader.kt").contains("vec2 uv = d0 / uZoom + c + uShake;"))
+        // The preview draws a player frame at the screen's size (no upscale of the card).
+        assertTrue(r.contains("val sharpCard = coverStage && s.cover.playerOn"))
         // The square and the corner texts step aside while the player is on.
         assertTrue(r.contains("uniform1f(p, \"uHideCover\", if (player) 1f else 0f)"))
         assertTrue(r.contains("val songOn = !player && c.songTextEnabled"))

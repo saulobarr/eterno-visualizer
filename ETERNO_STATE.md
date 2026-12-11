@@ -2,9 +2,13 @@
 
 **Atualizado:** 2026-11-19. **Fase ativa:** Fase 0 do documento-mestre v2.0 (baseline e diagnóstico), com a Fase 1 começando pelos blocos que não mudam o visual.
 
+## Shorts — capa e nomes nítidos na prévia, 1.16.2-sharp-shorts (11/12)
+- [x] O cartão do player é desenhado depois do passe da câmera, no tamanho da tela. Só a prévia estava desfocada; o MP4 já saía nítido.
+- [ ] Teste no Redmi.
+
 ## Shorts — Prévia 30s sem barras, 1.16.1-preview-bars (11/12)
 - [x] Botão "Barras da música" (só no Prévia 30s): desligado, fica só o quadro enchendo.
-- [ ] Teste no Redmi.
+- [x] Teste no Redmi (aprovado pelo fundador).
 
 ## Analisador 3.3 — kick separado do 808, 1.16.0-audio-808 (11/12)
 - [x] Nota de 808 sem clique reage com metade da força, só em música onde o kick clica. Medido nas 4 músicas de estudo (arquivos fora do repositório).

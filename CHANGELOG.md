@@ -2,6 +2,17 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.16.2-sharp-shorts · Shorts — capa e nomes nítidos na prévia] — 2026-12-11
+
+- **Correção:** na prévia do app, a capa e os nomes dos templates Shorts saíam desfocados. O MP4 já saía nítido, como o fundador confirmou.
+  - Antes, o cartão do player era desenhado na imagem reduzida da prévia (80% no Equilibrado, 65% e depois metade no ECO) e passava de novo pelo passe da câmera antes de ser ampliado para a tela.
+  - Agora o cartão é desenhado depois do passe da câmera, direto no quadro.
+  - Com o player ligado, a prévia desenha o quadro no tamanho da tela. O palco pesado embaixo continua seguindo a qualidade escolhida.
+  - O cartão continua acompanhando o tremor, o giro e o zoom da câmera. O shader refaz a mesma conta do passe da câmera, então nada é reamostrado.
+  - O borrão de movimento e a separação RGB da câmera não passam mais pelo cartão.
+- Teste JVM em `CoverPlayerTest` (ordem dos passes e mapeamento igual ao da câmera). Render no PC: 9:16 com e sem câmera, sem erros de GL.
+- Redmi: aprovado pelo fundador até 1.16.1. Esta correção ainda não foi testada no aparelho.
+
 ## [1.16.1-preview-bars · Shorts — Prévia 30s sem barras] — 2026-12-11
 
 - Novo botão **"Barras da música"** no grupo Player · Shorts. Aparece só no estilo Prévia 30s e vem ligado.

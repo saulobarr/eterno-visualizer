@@ -1,9 +1,10 @@
 package com.eterno.visualizer
 
 /**
- * Shorts player pass (1.13.0), drawn over the Cover Stage before the POST, so the
- * camera shake and the screen effects carry it. Output is premultiplied alpha
- * (blend ONE, ONE_MINUS_SRC_ALPHA); with uBackdrop = 1 it is opaque over black.
+ * Shorts player pass (1.13.0). 1.17.0: drawn after the POST at the frame's full size,
+ * so the cover and the names are never resampled; the POST camera (shift, roll, zoom)
+ * is applied here, so the card still moves with it. Output is premultiplied alpha
+ * (blend ONE, ONE_MINUS_SRC_ALPHA); the black backdrop is the stage's own clear.
  *
  * Design space q: frame-height units around the card centre, divided by uScale.
  * Every animated input is a uniform computed from media time on the CPU
@@ -28,7 +29,9 @@ uniform int uStyle;           // 1 Prévia 30s, 2 vidro, 3 cápsula
 uniform float uScale;         // design unit in frame heights
 uniform float uOffsetY;       // card centre height
 uniform float uCompact;       // 1 = tall frame arrangement
-uniform float uBackdrop;      // 1 = opaque black behind the player
+uniform vec2 uCamShake;       // the POST camera: shift (uv), roll, zoom
+uniform float uCamRoll;
+uniform float uCamZoom;
 uniform vec3 uAccent;
 uniform float uTime;          // media seconds
 uniform float uShow;          // stage intro/outro fade
@@ -428,16 +431,24 @@ vec4 capsule(vec2 q) {
 
 void main() {
     float aspect = uAspect.x / max(uAspect.y, 1.0);
-    Pf = (vUv - 0.5) * vec2(aspect, 1.0);
+    // The same mapping as the POST (FelineAveeShader.POST): screen uv -> stage uv.
+    float zoom = max(uCamZoom, 1e-3);
+    vec2 d0 = vUv - 0.5;
+    d0.x *= aspect;
+    float cr = cos(uCamRoll), sr = sin(uCamRoll);
+    d0 = mat2(cr, -sr, sr, cr) * d0;
+    d0.x /= aspect;
+    vec2 uv = d0 / zoom + 0.5 + uCamShake;
+    Pf = (uv - 0.5) * vec2(aspect, 1.0);
     float S = max(uScale, 1e-3);
-    pq = 1.0 / max(uAspect.y, 1.0) / S;
+    // One screen pixel covers 1/zoom of the stage.
+    pq = 1.0 / max(uAspect.y, 1.0) / S / zoom;
     vec2 q = (Pf - vec2(0.0, uOffsetY)) / S;
     vec4 o = vec4(0.0);
     if (uStyle == 1) o = preview(q, aspect * 0.5 / S);
     else if (uStyle == 2) o = glass(q);
     else if (uStyle == 3) o = capsule(q);
     o *= uShow;
-    if (uBackdrop > 0.5) o = vec4(o.rgb, 1.0);
     frag = o;
 }
 """

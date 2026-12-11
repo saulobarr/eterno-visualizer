@@ -525,8 +525,10 @@ internal class EternoGpuRenderer(
         // One media time per frame. Without analysis the preview follows the player,
         // and an export follows its requested time. Only an empty editor runs free.
         val frameUs = PlaybackClock.frameUs(
-            if (offlineReady) beatFrame.mediaTimeUs else null, requestedUs,
-            if (offlineReady || requestedUs != null) null else beatSync.playbackUs(s.beatSyncOffsetMs))
+            if (offlineReady) beatFrame.mediaTimeUs else PlaybackClock.NO_TIME,
+            requestedUs ?: PlaybackClock.NO_TIME,
+            if (offlineReady || requestedUs != null) PlaybackClock.NO_TIME
+            else beatSync.playbackUs(s.beatSyncOffsetMs))
         if (offlineReady) {
             beatSync.sampleSpectrum(beatFrame.mediaTimeUs, spectrumFrame)
             beatSync.sampleSpectrum((beatFrame.mediaTimeUs - 20_000L).coerceAtLeast(0L), spectrumHistory20)
@@ -547,7 +549,7 @@ internal class EternoGpuRenderer(
             }
             AuraFeatureSampler.sample(spectrumFrame, auraAudio)
         }
-        mediaTimeMs = frameUs?.let { it / 1000L } ?: (engine.time * 1000f).toLong()
+        mediaTimeMs = if (frameUs != PlaybackClock.NO_TIME) frameUs / 1000L else (engine.time * 1000f).toLong()
         // Etapa 1: animated parameters at this frame's media time (same in preview and export).
         s = s.atTime(mediaTimeMs)
         // Lyrics Studio projects are their own world: background + text, nothing of the spectrum.

@@ -1,7 +1,6 @@
 package com.eterno.visualizer
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -26,20 +25,21 @@ class PreviewClockTest {
     }
 
     @Test fun frameTimePrefersAnalysisThenRequestThenPlayer() {
+        val none = PlaybackClock.NO_TIME
         assertEquals(10L, PlaybackClock.frameUs(10L, 20L, 30L))
-        assertEquals(20L, PlaybackClock.frameUs(null, 20L, 30L))
-        assertEquals(30L, PlaybackClock.frameUs(null, null, 30L))
-        assertEquals(0L, PlaybackClock.frameUs(null, null, -5L))
-        assertNull(PlaybackClock.frameUs(null, null, null))
+        assertEquals(20L, PlaybackClock.frameUs(none, 20L, 30L))
+        assertEquals(30L, PlaybackClock.frameUs(none, none, 30L))
+        assertEquals(0L, PlaybackClock.frameUs(none, none, -5L))
+        assertEquals(none, PlaybackClock.frameUs(none, none, none))
     }
 
     @Test fun bridgeFollowsThePlayerWithoutAnyAnalysis() {
         val bridge = BeatSyncBridge()
-        assertNull("no song loaded yet", bridge.playbackUs(0))
+        assertEquals("no song loaded yet", PlaybackClock.NO_TIME, bridge.playbackUs(0))
         bridge.publishPlayback(12_345L, playing = false, speed = 1f, hasMedia = true)
         assertEquals(12_345_000L, bridge.playbackUs(0))
         bridge.publishPlayback(12_345L, playing = false, speed = 1f, hasMedia = false)
-        assertNull(bridge.playbackUs(0))
+        assertEquals(PlaybackClock.NO_TIME, bridge.playbackUs(0))
     }
 
     @Test fun previewNoLongerUsesTheFreeRunningClockForMediaTime() {
@@ -47,6 +47,6 @@ class PreviewClockTest {
             ?: File("src/main/java/com/eterno/visualizer/EternoGpuPreview.kt")).readText()
         assertTrue(src.contains("PlaybackClock.frameUs("))
         assertTrue(src.contains("engine.update(levelsFlow.value, s, dt, frameUs)"))
-        assertTrue(src.contains("mediaTimeMs = frameUs?.let { it / 1000L } ?: (engine.time * 1000f).toLong()"))
+        assertTrue(src.contains("mediaTimeMs = if (frameUs != PlaybackClock.NO_TIME) frameUs / 1000L"))
     }
 }

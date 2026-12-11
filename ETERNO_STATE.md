@@ -2,6 +2,12 @@
 
 **Atualizado:** 2026-11-19. **Fase ativa:** Fase 0 do documento-mestre v2.0 (baseline e diagnóstico), com a Fase 1 começando pelos blocos que não mudam o visual.
 
+## Analisador 3.3 — kick separado do 808, 1.16.0-audio-808 (11/12)
+- [x] Nota de 808 sem clique reage com metade da força, só em música onde o kick clica. Medido nas 4 músicas de estudo (arquivos fora do repositório).
+- [x] A prévia usa a análise sempre que ela está pronta, como o MP4. O botão "Kick independente" saiu do editor.
+- [x] Testes JVM (`Kick808Test`).
+- [ ] Teste no Redmi (ouvir kick e 808).
+
 ## Letra — linha de tradução, 1.15.0-lyrics-translation (11/12)
 - [x] Liga e desliga, em cima ou embaixo, tamanho, distância, opacidade e cor. Tradução por frase, colar tudo, ou .lrc com duas linhas no mesmo tempo (ida e volta).
 - [x] Testes JVM (`LyricsTranslationTest`).

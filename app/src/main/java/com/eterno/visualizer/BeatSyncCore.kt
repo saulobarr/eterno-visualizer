@@ -453,7 +453,7 @@ internal class BeatSyncAnalyzer(private val sampleRate: Int, private val initial
         // Absolute loudness of the low end (kick + bass body), 0..1 per track.
         val loudness = BeatSyncLevels.loudness(bassDb, punchDb)
         val picked = KickPicker.pick(timestamps, scores, bassDb, punchDb, midDb,
-            sampleRate.toFloat() / hop, sharpScores)
+            sampleRate.toFloat() / hop, sharpScores, clickDb)
         val rhythm = BeatSyncRhythmDetector.analyze(timestamps, snareNovelty.toArray(),
             hatNovelty.toArray(), picked.timesUs, bassLevels, scores.toFloatArray())
         val emphasized = KickPicker.emphasizeGrid(picked.timesUs, picked.strengths, rhythm.beatGridUs)
@@ -733,7 +733,12 @@ internal val LOW_CAPTURE_MS = floatArrayOf(100f, 131f, 151f, 200f)
  *  5. a snare or clap (120-300 Hz body above the sub and a noisy 600-2500 Hz burst
  *     within [SNARE_MID_DB] of the hit) is not a kick;
  *  6. strength = the hit's peak level against the track's loud kicks (90th percentile),
- *     [DB_PER_UNIT] dB per unit, so a hit ~9 dB softer reads about half as strong.
+ *     [DB_PER_UNIT] dB per unit, so a hit ~9 dB softer reads about half as strong;
+ *  7. (1.16.0) a tonal hit — the low end keeps sounding and there is no beater click
+ *     (2.5-6 kHz rise under [CLICK_RISE_DB]) — on a track whose kicks normally click
+ *     (median click rise >= [CLICK_NORM_DB]) is an 808 note: it keeps [TONAL_WEIGHT] of
+ *     its strength. Measured on four slowed phonk tracks: clicking kicks rise 8-17 dB
+ *     (median), the tonal 3-15 % of hits about 0-2 dB, mostly 0.1-0.5 s after a kick.
  */
 internal object KickPicker {
     const val ABS_FLOOR_DB = -60f
@@ -758,6 +763,9 @@ internal object KickPicker {
     /** Off-grid kicks keep this share of their strength when the beat grid is clear. */
     const val OFF_GRID_WEIGHT = .6f
     const val GRID_TOLERANCE_US = 45_000L
+    const val CLICK_RISE_DB = 3f
+    const val CLICK_NORM_DB = 6f
+    const val TONAL_WEIGHT = .5f
 
     const val LOCAL_WINDOW_US = 6_000_000L
     const val LOCAL_SPAN_DB = 9f
@@ -835,8 +843,20 @@ internal object KickPicker {
     /** The firm kicks must beat chance (a random time near a grid position) by this much. */
     const val GRID_MARGIN = .30
 
+    /** Click-band (2.5-6 kHz) rise at frame [i]: peak of i..i+2 over the mean power of i-5..i-2. */
+    private fun clickRise(clickDb: List<Float>?, i: Int, n: Int): Float {
+        if (clickDb == null || clickDb.size < n) return 99f
+        var before = 0.0
+        var count = 0
+        for (k in max(0, i - 5)..max(0, i - 2)) { before += 10.0.pow(clickDb[k] / 10.0); count++ }
+        var now = -200f
+        for (k in i..min(n - 1, i + 2)) now = max(now, clickDb[k])
+        return now - (10.0 * log10(before / max(1, count) + 1e-12)).toFloat()
+    }
+
     fun pick(times: LongArray, scores: List<Float>, lowDb: List<Float>, punchDb: List<Float>,
-             midDb: List<Float>, framesPerSecond: Float, sharp: List<Float>? = null): Result {
+             midDb: List<Float>, framesPerSecond: Float, sharp: List<Float>? = null,
+             clickDb: List<Float>? = null): Result {
         val n = times.size
         val combined = FloatArray(n) { i ->
             (10.0 * log10(10.0.pow(lowDb[i] / 10.0) + 10.0.pow(punchDb[i] / 10.0) + 1e-12)).toFloat()
@@ -850,6 +870,8 @@ internal object KickPicker {
         val f150 = max(f60 + 1, (.15f * framesPerSecond).roundToInt())
         val candTimes = ArrayList<Long>()
         val candPeaks = ArrayList<Float>()
+        val candClick = ArrayList<Float>()    // click rise in dB (rule 7)
+        val candTonal = ArrayList<Boolean>()  // low end still sounding 80-260 ms later
         val bassNotes = ArrayList<Long>()
         // Sub-bass rise against the loudest of frames i-5..i-2, the same lag as the novelty.
         val subRise = FloatArray(n) { i ->
@@ -913,6 +935,9 @@ internal object KickPicker {
                     if (peak > previous) {
                         candTimes[candTimes.lastIndex] = moment
                         candPeaks[candPeaks.lastIndex] = peak
+                        // A kick with an 808 starting on top keeps the click it had.
+                        candClick[candClick.lastIndex] = max(candClick.last(), clickRise(clickDb, i, n))
+                        candTonal[candTonal.lastIndex] = peak - after < SUSTAIN_DB
                         lastAccepted = moment
                     }
                     continue
@@ -921,8 +946,13 @@ internal object KickPicker {
             }
             candTimes.add(moment)
             candPeaks.add(peak)
+            candClick.add(clickRise(clickDb, i, n))
+            candTonal.add(peak - after < SUSTAIN_DB)
             lastAccepted = moment
         }
+        // Rule 7: only where clicking kicks are the norm, so an all-808 track is untouched.
+        val clickNorm = if (clickDb == null || candClick.isEmpty()) false
+            else candClick.sorted()[candClick.size / 2] >= CLICK_NORM_DB
         val reference = if (candPeaks.isEmpty()) 0f else
             candPeaks.sorted()[((candPeaks.size - 1) * .9f).roundToInt()]
         val keptTimes = ArrayList<Long>()
@@ -936,8 +966,11 @@ internal object KickPicker {
             val strength = (1f + (candPeaks[k] - ref) / DB_PER_UNIT).coerceAtMost(1f) *
                 (1f - .25f * ((reference - ref) / LOCAL_SPAN_DB).coerceIn(0f, 1f))
             if (strength < MIN_STRENGTH) continue
+            // Rule 7 softens, never removes: a weak tonal hit stays at the floor.
+            val tonal = clickNorm && candTonal[k] && candClick[k] < CLICK_RISE_DB
+            val weighted = if (tonal) (strength * TONAL_WEIGHT).coerceAtLeast(MIN_STRENGTH) else strength
             keptTimes.add(candTimes[k])
-            keptStrengths.add(strength)
+            keptStrengths.add(weighted)
         }
         return Result(LongArray(keptTimes.size) { keptTimes[it] },
             FloatArray(keptStrengths.size) { keptStrengths[it] },

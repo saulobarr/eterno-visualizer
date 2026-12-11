@@ -52,6 +52,10 @@ data class VisualizerSettings(
     val quality: RenderQuality = RenderQuality.BALANCED,
     val gpuPreviewEnabled: Boolean = false,
     val showPerformanceHud: Boolean = true,
+    /**
+     * Obsolete since 1.16.0: the analysis is always used when ready, in preview and MP4.
+     * Kept (always true) only so old project files still parse; nothing reads it to decide.
+     */
     val beatSyncEnabled: Boolean = true,
     val beatSyncSensitivity: Float = 1f,
     val beatSyncImpact: Float = 1f,

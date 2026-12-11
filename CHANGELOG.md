@@ -2,6 +2,25 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.16.0-audio-808 · Analisador 3.3 — kick separado do 808, prévia = MP4 na reação] — 2026-12-11
+
+- **Kick separado do 808 (Analisador 3.3):** quando o grave continua soando e não há o "clique" do batedor (2,5–6 kHz), o golpe é uma nota de 808, não um kick. Ele fica com metade da força, então a tremida, o pulso e as partículas reagem mais ao kick de verdade.
+  - Só vale em músicas em que os kicks normalmente têm clique (mediana da subida ≥ 6 dB). Numa música toda feita de 808 nada muda.
+  - Medido nas 4 músicas de estudo (phonk slowed):
+    - os kicks com clique sobem de 8 a 17 dB (mediana);
+    - os golpes tonais sobem de 0 a 2 dB, na maioria 0,1 a 0,5 s depois de um kick;
+    - a regra enfraqueceu 14 a 27% dos golpes em 3 músicas e não mexeu na quarta (hardtekk);
+    - nenhum golpe foi apagado.
+  - A regra só enfraquece: um golpe tonal fraco fica no piso da força e nunca é apagado. Um kick com um 808 começando em cima mantém o clique que tinha.
+  - A análise das músicas já analisadas é refeita (cache `beatsync-v12`). Por isso, a próxima exportação de um projeto antigo pode reagir um pouco diferente de um MP4 exportado antes.
+  - O valor antigo do botão nos projetos salvos é ignorado ao abrir.
+- **Prévia = MP4 na reação:** o MP4 sempre usou a análise da música, mas a prévia trocava para o analisador ao vivo quando o "Kick independente (PCM)" estava desligado. Com isso, a prévia reagia diferente do vídeo.
+  - Agora a prévia usa a análise sempre que ela está pronta.
+  - O botão saiu do editor, porque nunca mudou o MP4. Também saíram os 5 avisos "Ligue o Beat Sync" da aba Capa.
+  - Enquanto a análise não fica pronta, a prévia continua no analisador ao vivo.
+- Testes: `Kick808Test`, 2 casos. Usam música sintética com um chiado de fundo, como numa mixagem real, e as notas 808 passam pelas regras 1 a 5.
+- Teste no Redmi: pendente. Vale ouvir se o kick e o 808 ficaram com a reação certa.
+
 ## [1.15.0-lyrics-translation · Letra — linha de tradução] — 2026-12-11
 
 - **Tradução** como uma segunda linha menor em cada frase, desligada por padrão. Fica no grupo novo "Tradução" do Estúdio de Letra (vale também na letra em cima da Capa):

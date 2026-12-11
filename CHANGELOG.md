@@ -2,6 +2,22 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.15.0-lyrics-translation · Letra — linha de tradução] — 2026-12-11
+
+- **Tradução** como uma segunda linha menor em cada frase, desligada por padrão. Fica no grupo novo "Tradução" do Estúdio de Letra (vale também na letra em cima da Capa):
+  - liga e desliga;
+  - em cima ou embaixo da frase;
+  - tamanho, distância da frase, opacidade e cor.
+- **Três jeitos de pôr a tradução:**
+  - campo "Tradução" em cada frase, em Editar frases;
+  - colar tudo de uma vez: uma linha por frase, na ordem; as linhas vazias são puladas;
+  - importar um .lrc com duas linhas no mesmo tempo: a segunda vira a tradução da primeira, e a frase termina na próxima frase, não na tradução.
+- **Exportação:** o .lrc salvo leva a tradução do mesmo jeito, e o app lê de volta. O .srt e o .ass continuam com uma língua só: o importador de .srt junta linhas quebradas, então uma segunda linha voltaria colada na frase.
+- A tradução anda com a frase (tamanho, giro, tremida no beat) e entra e sai junto com ela. Ela não tem animação letra por letra, para dar para ler. Ganha caixa de fundo quando a frase tem caixa. Tudo sai do tempo da música, então prévia = MP4.
+- Projetos antigos abrem com a tradução desligada.
+- Código: `LyricTranslation` e `LyricLine.translation` em `Lyrics.kt` (JSON, limpeza, colar, LRC); `LyricsMotion.translation`; letras da tradução no atlas do `LyricsRenderer`; painel em `LyricsStudioPanel` e `LyricsLineEditor`. Testes: `LyricsTranslationTest`, 5 casos.
+- Teste no Redmi: pendente.
+
 ## [1.14.0-end-screen · Capa — tela final do YouTube] — 2026-12-11
 
 - **Tela final** nos últimos segundos da música, desligada por padrão. Fica no grupo novo "Tela final · YouTube" da aba Capa:

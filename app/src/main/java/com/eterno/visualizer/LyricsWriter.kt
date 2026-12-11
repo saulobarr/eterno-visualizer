@@ -40,6 +40,10 @@ object LyricsWriter {
                 append(plain(line.text))
             }
             append('\n')
+            // 1.15.0: the translation as a second line with the same time (read back by the importer).
+            line.translation?.takeIf { it.isNotBlank() }?.let {
+                append('[').append(lrcTime(line.startMs)).append(']').append(plain(it)).append('\n')
+            }
         }
     }
 
@@ -48,6 +52,8 @@ object LyricsWriter {
         timed(track).forEachIndexed { i, line ->
             append(i + 1).append('\n')
             append(srtTime(line.startMs)).append(" --> ").append(srtTime(line.endMs)).append('\n')
+            // SRT stays one language: its importer joins wrapped lines, so a second line
+            // would come back glued to the phrase. The translation travels in the LRC.
             append(plain(line.text)).append("\n\n")
         }
     }

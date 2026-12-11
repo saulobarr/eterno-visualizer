@@ -334,7 +334,11 @@ internal class LyricsRenderer(private val context: Context?) {
         if (atlasTex != 0 && track.lines === atlasLines && style.atlasKey() == atlasStyleKey) return
         atlasLines = track.lines; atlasStyleKey = style.atlasKey()
         val chars = LinkedHashSet<Char>()
-        track.lines.forEach { l -> (if (style.uppercase) l.text.uppercase() else l.text).forEach { if (it != ' ' && it != '*') chars.add(it) } }
+        // 1.15.0: the translation's letters too (always, so switching it on needs no rebuild).
+        track.lines.forEach { l ->
+            (if (style.uppercase) l.text.uppercase() else l.text).forEach { if (it != ' ' && it != '*') chars.add(it) }
+            l.translation?.let { t -> (if (style.uppercase) t.uppercase() else t).forEach { if (it != ' ') chars.add(it) } }
+        }
         LyricsMotion.SCRAMBLE_SET.forEach { chars.add(it) }
         val key = style.atlasKey() + "|" + chars.joinToString("")
         if (key == atlasKey && atlasTex != 0) return

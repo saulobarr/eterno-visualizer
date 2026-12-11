@@ -6,7 +6,12 @@ import kotlin.math.floor
 /** Shape of the artwork on the Cover Stage (1.25.0). */
 enum class CoverShape(val label: String, val shaderValue: Float) {
     SQUARE("Quadrado", 0f),
-    VINYL("Vinil", 1f)
+    VINYL("Vinil", 1f),
+    CD("CD", 2f),
+    CASSETTE("Fita cassete", 3f);
+
+    /** Shapes that turn with the media time (and scratch on the drop). */
+    val spins: Boolean get() = this != SQUARE
 }
 
 /**

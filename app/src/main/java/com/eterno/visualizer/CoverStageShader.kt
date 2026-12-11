@@ -83,6 +83,7 @@ uniform float uAuthorAlpha;
 uniform float uAuthorSheen;
 uniform float uProgress;      // 0..1, < 0 = no progress line
 uniform float uProgressStyle; // 0 line, 1 wave, 2 neon, 3 blocks, 4 spectrum (1.27.0)
+uniform float uBarKick;       // 0..1.4 kick pulse for the bar, independent of the beat target
 uniform float uFxLayer;       // screen effects: 1 = background and square, 0 = background only
 uniform vec4 uVhsA;           // VHS tracking, line jitter, colour bleed, scanlines
 uniform vec4 uFxB;            // VHS snow, tape colour, lens aberration, CRT curve
@@ -1000,7 +1001,8 @@ void main() {
 
     // ---------- 4. intro/outro, progress line and texts ----------
     col *= uShow;
-    if (uProgress >= 0.0) {
+    // Only the bottom strip can hold the bar, its glow and the spectrum bars.
+    if (uProgress >= 0.0 && P.y < -0.5 + 0.10) {
         float px = 1.0 / max(uAspect.y, 1.0);
         float x0 = -aspect * 0.5 + 0.045;
         float x1 = -x0;
@@ -1011,7 +1013,7 @@ void main() {
         float u = clamp((P.x - x0) / max(x1 - x0, 1e-4), 0.0, 1.0);
         float inX = smoothstep(x0 - px, x0, P.x) * smoothstep(x1 + px, x1, P.x);
         float filled = smoothstep(xp + px, xp - px, P.x);
-        float kick = clamp(uKickCover, 0.0, 1.4);
+        float kick = clamp(uBarKick, 0.0, 1.4);
         float st = uProgressStyle;
         if (st < 0.5) {
             // Line: thin track, the played part brighter, a dot at the head.
@@ -1023,9 +1025,12 @@ void main() {
         } else if (st < 1.5) {
             // Wave: the played part ripples (taller on the kick), the rest stays flat.
             float amp = (0.004 + 0.007 * kick) * filled * smoothstep(0.0, 0.03, xp - P.x + 0.03);
-            float y = ly + amp * sin((P.x - x0) * 95.0 - uTime * 6.0);
+            float ph = (P.x - x0) * 95.0 - uTime * 6.0;
+            float y = ly + amp * sin(ph);
+            float slope = amp * 95.0 * cos(ph);
             float w = th * 1.3;
-            float m = smoothstep(w + px * 1.5, w, abs(P.y - y)) * inX;
+            // Distance across the curve, not straight down, so the slopes keep their width.
+            float m = smoothstep(w + px * 1.5, w, abs(P.y - y) / sqrt(1.0 + slope * slope)) * inX;
             vec3 lc = mix(vec3(0.80), mix(vec3(1.0), tint, 0.45), filled);
             col = mix(col, lc, m * uShow * mix(0.25, 0.95, filled));
             float head = smoothstep(th * 2.6 + px, th * 2.6, length(P - vec2(xp, ly)));
@@ -1065,7 +1070,7 @@ void main() {
             float lv = textureLod(uSpec, vec2(0.03 + (bi + 0.5) / nb * 0.62, 0.5), 0.0).r;
             float hgt = th + (0.004 + 0.030 * lv) * mix(0.35, 1.0, filled);
             float inBar = smoothstep(0.0, 0.1, fr - 0.15) * smoothstep(0.0, 0.1, 0.85 - fr);
-            float m = step(P.y, ly + hgt) * smoothstep(ly - th - px, ly - th, P.y) * inX * inBar;
+            float m = smoothstep(ly + hgt + px, ly + hgt, P.y) * smoothstep(ly - th - px, ly - th, P.y) * inX * inBar;
             vec3 lc = mix(vec3(0.75), mix(vec3(1.0), tint, 0.5), filled);
             col = mix(col, lc, m * uShow * mix(0.25, 0.92, filled));
             float base = smoothstep(th + px, th, abs(P.y - ly)) * inX;

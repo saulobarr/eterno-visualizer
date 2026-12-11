@@ -245,6 +245,12 @@ internal class EternoGpuRenderer(
     private val coverTagColor = FloatArray(3)
     private var coverTagColorHex = ""
     private val coverTagCenter = FloatArray(2)
+    private var coverPulse = 0f
+    private val coverClockA = FloatArray(4)
+    private val coverClockB = FloatArray(4)
+    // Tag text cache: rebuilt only when what it shows changes (no per-frame strings).
+    private var coverTagLabel = ""
+    private var coverTagKeyState = Long.MIN_VALUE
     private val coverSubColor = FloatArray(3)
     private var coverSubColorHex = ""
     private val coverPartAge = FloatArray(SparkBursts.MAX_BURSTS)
@@ -425,6 +431,7 @@ internal class EternoGpuRenderer(
         coverTagsProgram = 0
         coverTagsText.resetContext()
         coverTagColorHex = ""
+        coverTagKeyState = Long.MIN_VALUE
         coverSubColorHex = ""
         coverBlur = null
         coverVao = 0
@@ -599,6 +606,7 @@ internal class EternoGpuRenderer(
             AuraFeatureSampler.sample(spectrumFrame, auraAudio)
         }
         mediaTimeMs = if (frameUs != PlaybackClock.NO_TIME) frameUs / 1000L else (engine.time * 1000f).toLong()
+        coverPulse = 0f // set again by the stage pass of this frame; never carried over
         // Etapa 1: animated parameters at this frame's media time (same in preview and export).
         s = s.atTime(mediaTimeMs)
         // Lyrics Studio projects are their own world: background + text, nothing of the spectrum.
@@ -1627,7 +1635,14 @@ internal class EternoGpuRenderer(
         // Analysis values only (the export always has them; the preview shows the tag
         // once the analysis is ready).
         val t = if (beatOfflineReady) beatSync.editedTimeline() else null
-        val label = if (c.tagEnabled && t != null) CoverTags.text(c, t.rhythm.bpm, t.key) else ""
+        val label = if (c.tagEnabled && t != null) {
+            val state = CoverTags.stateKey(c, t.rhythm.bpm, t.key)
+            if (state != coverTagKeyState) {
+                coverTagKeyState = state
+                coverTagLabel = CoverTags.text(c, t.rhythm.bpm, t.key)
+            }
+            coverTagLabel
+        } else ""
         val timerOn = c.progressBar && c.progressTimer && duration > 0f
         if (label.isEmpty() && !timerOn) { coverTagsText.release(); return }
         if (coverTagsProgram == 0) {
@@ -1663,18 +1678,45 @@ internal class EternoGpuRenderer(
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uTag"), coverTagCenter[0], coverTagCenter[1], tagH,
             if (label.isNotEmpty()) show else 0f)
         uniform3f(p, "uTagColor", coverTagColor[0], coverTagColor[1], coverTagColor[2])
-        uniform1f(p, "uBeat", coverBeat[0].coerceIn(0f, 1f))
+        uniform1f(p, "uBeat", coverPulse.coerceIn(0f, 1f))
         // Timer: just above the stage's progress line (line at .03 of the height, ends .045 in).
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uTimer"), mediaSec, duration,
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uTimer"), 0f, 0f,
             if (timerOn) show else 0f, .028f)
+        CoverTags.clockDigits(mediaSec, coverClockA)
+        CoverTags.clockDigits(duration, coverClockB)
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uClockA"), coverClockA[0], coverClockA[1], coverClockA[2], coverClockA[3])
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uClockB"), coverClockB[0], coverClockB[1], coverClockB[2], coverClockB[3])
         // The spectrum style's bars stand up to ~.034 over the line: lift the timer above them.
         val lift = if (c.progressStyle == CoverProgressStyle.SPECTRUM) .034f else 0f
-        uniform2f(p, "uTimerY", 1f - .03f - .030f - lift, .045f)
+        val timerY = 1f - .03f - .030f - lift
+        uniform2f(p, "uTimerY", timerY, .045f)
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRowA"), tx.rowAspect[0], tx.rowAspect[1], tx.rowAspect[2], tx.rowAspect[3])
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRowW"), tx.rowWidth[0], tx.rowWidth[1], tx.rowWidth[2], tx.rowWidth[3])
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
-        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        // Two small scissored draws (the tag, the timer strip) instead of the whole frame.
+        GLES30.glEnable(GLES30.GL_SCISSOR_TEST)
+        if (label.isNotEmpty()) {
+            val hw = wFrac * w * .5f + tagH * h * .35f
+            val hh = tagH * h * .85f
+            val cx = coverTagCenter[0] * w
+            val cy = coverTagCenter[1] * h
+            val x0 = (cx - hw).toInt().coerceIn(0, w); val x1 = (cx + hw).toInt().coerceIn(0, w)
+            val y0 = (cy - hh).toInt().coerceIn(0, h); val y1 = (cy + hh).toInt().coerceIn(0, h)
+            if (x1 > x0 && y1 > y0) {
+                GLES30.glScissor(x0, h - y1, x1 - x0, y1 - y0)
+                GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+            }
+        }
+        if (timerOn) {
+            val y0 = ((timerY - .02f) * h).toInt().coerceIn(0, h)
+            val y1 = ((timerY + .02f) * h).toInt().coerceIn(0, h)
+            if (y1 > y0) {
+                GLES30.glScissor(0, h - y1, w, y1 - y0)
+                GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+            }
+        }
+        GLES30.glDisable(GLES30.GL_SCISSOR_TEST)
         GLES30.glDisable(GLES30.GL_BLEND)
         GLES30.glBindVertexArray(0)
     }
@@ -1939,6 +1981,9 @@ internal class EternoGpuRenderer(
         coverExtraDrive[1] = CoverExtras.kick(c, react)
         coverExtraDrive[2] = CoverExtras.bass(c, if (directOn) react else engine.bass)
         coverBeat[0] *= level; coverBeat[1] *= level
+        // 1.27.0: the bar and the tag's dot follow the kick on their own, whatever
+        // "Pulso na batida" targets (that control is about the cover and the background).
+        coverPulse = (react * level).coerceIn(0f, 1.4f)
         CoverStageMath.backgroundMotion(c, mediaSec, coverBgMotion)
         CoverStageMath.coverMotion(c, mediaSec, coverMotion)
         // Beat shake: the hit list is rebuilt only when the analysis or the trigger changes.
@@ -2107,6 +2152,7 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uProgress", if (!player && c.progressBar && duration > 0f)
             (mediaSec / duration).coerceIn(0f, 1f) else -1f)
         uniform1f(p, "uProgressStyle", c.progressStyle.shaderValue)
+        uniform1f(p, "uBarKick", coverPulse)
         uniform2f(p, "uAspect", fullW.toFloat(), fullH.toFloat())
         uniform2f(p, "uCoverCrop", coverCrop[0], coverCrop[1])
         uniform1f(p, "uCoverLods", coverArt.lods)

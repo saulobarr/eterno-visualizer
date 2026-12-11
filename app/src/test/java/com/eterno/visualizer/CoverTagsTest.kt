@@ -104,8 +104,25 @@ class CoverTagsTest {
     fun shadersKeepTheProjectRules() {
         val tags = CoverTagsShader.FRAGMENT
         assertFalse(tags.contains("pow(") || tags.contains("gl_FragCoord"))
-        listOf("uText", "uRes", "uTag", "uTagColor", "uBeat", "uTimer", "uTimerY", "uRowA", "uRowW")
+        listOf("uText", "uRes", "uTag", "uTagColor", "uBeat", "uTimer", "uClockA", "uClockB", "uTimerY", "uRowA", "uRowW")
             .forEach { assertTrue(it, Regex("uniform \\w+ $it;").containsMatchIn(tags)) }
         assertTrue(Regex("uniform float uProgressStyle;").containsMatchIn(CoverStageShader.FRAGMENT))
+        assertTrue(Regex("uniform float uBarKick;").containsMatchIn(CoverStageShader.FRAGMENT))
+    }
+
+    @Test
+    fun clockDigitsAreExactAndTextCacheKeyTracksTheInputs() {
+        val d = FloatArray(4)
+        CoverTags.clockDigits(59.999f, d); assertTrue(d.contentEquals(floatArrayOf(-1f, 0f, 5f, 9f)))
+        CoverTags.clockDigits(60f, d); assertTrue(d.contentEquals(floatArrayOf(-1f, 1f, 0f, 0f)))
+        CoverTags.clockDigits(754f, d); assertTrue(d.contentEquals(floatArrayOf(1f, 2f, 3f, 4f)))
+        CoverTags.clockDigits(Float.NaN, d); assertTrue(d.contentEquals(floatArrayOf(-1f, 0f, 0f, 0f)))
+        val c = CoverStageControls(tagEnabled = true)
+        val k = CoverTags.stateKey(c, 128f, 21)
+        assertEquals(k, CoverTags.stateKey(c, 128.2f, 21))
+        assertTrue(k != CoverTags.stateKey(c, 129f, 21))
+        assertTrue(k != CoverTags.stateKey(c, 128f, 9))
+        assertTrue(k != CoverTags.stateKey(c.copy(tagNotation = KeyNotation.CAMELOT), 128f, 21))
+        assertTrue(k != CoverTags.stateKey(c.copy(tagKey = false), 128f, 21))
     }
 }

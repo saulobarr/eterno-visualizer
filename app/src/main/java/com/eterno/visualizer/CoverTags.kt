@@ -34,6 +34,25 @@ internal object CoverTags {
         return parts.joinToString("  ·  ")
     }
 
+    /** Everything [text] depends on, packed, so the renderer rebuilds the string only on change. */
+    fun stateKey(c: CoverStageControls, bpm: Float, key: Int): Long {
+        val b = if (bpm.isFinite()) bpm.roundToInt().coerceIn(0, 999) else 0
+        return b.toLong() or ((key + 1).toLong() shl 10) or
+            ((if (c.tagBpm) 1L else 0L) shl 16) or ((if (c.tagKey) 1L else 0L) shl 17) or
+            (c.tagNotation.ordinal.toLong() shl 18)
+    }
+
+    /** "m:ss" digits for the shader: minute tens (-1 under 10 min), minute ones, second tens and ones. */
+    fun clockDigits(seconds: Float, out: FloatArray) {
+        val t = if (seconds.isFinite()) seconds.coerceIn(0f, 5999f).toInt() else 0
+        val m = t / 60
+        val sec = t % 60
+        out[0] = if (m >= 10) (m / 10).toFloat() else -1f
+        out[1] = (m % 10).toFloat()
+        out[2] = (sec / 10).toFloat()
+        out[3] = (sec % 10).toFloat()
+    }
+
     /** Centre of the tag in frame fractions (x, y from the top) for a tag of [wFrac] width. */
     fun center(c: CoverStageControls, aspect: Float, wFrac: Float, out: FloatArray) {
         val h = height(c)
@@ -78,7 +97,9 @@ uniform vec2 uRes;         // target size in pixels
 uniform vec4 uTag;         // centre x, centre y (frame fractions, y from top), height (frame heights), alpha
 uniform vec3 uTagColor;
 uniform float uBeat;       // 0..1 beat pulse from the analysis
-uniform vec4 uTimer;       // elapsed s, total s, alpha, text height (frame heights)
+uniform vec4 uTimer;       // -, -, alpha, text height (frame heights)
+uniform vec4 uClockA;      // elapsed digits: minute tens (-1 = none), minute ones, second tens, second ones
+uniform vec4 uClockB;      // total digits, same layout
 uniform vec2 uTimerY;      // timer centre y (frame fractions from top), side margin (frame heights)
 uniform vec4 uRowA;        // text width / height per atlas row (row 3 = one glyph cell)
 uniform vec4 uRowW;        // share of the atlas width per row
@@ -113,23 +134,21 @@ float glyph(int g, vec2 l, float h) {
     return textureLod(uText, uv, textLod(h)).a;
 }
 
-// "m:ss" with its left (align 0) or right (align 1) edge at pos.
-float clockMask(vec2 p, vec2 pos, float h, float secs, float align) {
-    float s = max(floor(secs), 0.0);
-    float m = min(floor(s / 60.0), 99.0);
-    float ss = s - floor(s / 60.0) * 60.0;
-    float nm = m >= 10.0 ? 2.0 : 1.0;
+// "m:ss" with its left (align 0) or right (align 1) edge at pos. The digits come from
+// the CPU (exact integers), so no division here can round into "0:60".
+float clockMask(vec2 p, vec2 pos, float h, vec4 dg, float align) {
+    float nm = dg.x >= 0.0 ? 2.0 : 1.0;
     float n = nm + 3.0;
     float adv = h * ADV;
     float fx = (p.x - (pos.x - n * adv * align)) / adv;
     if (fx < 0.0 || fx >= n || abs(p.y - pos.y) > h * 0.5) return 0.0;
     float k = floor(fx);
-    int g;
-    if (k < nm - 0.5) g = int(nm > 1.5 ? (k < 0.5 ? floor(m / 10.0) : mod(m, 10.0)) : m);
-    else if (k < nm + 0.5) g = 10;
-    else if (k < nm + 1.5) g = int(floor(ss / 10.0));
-    else g = int(mod(ss, 10.0));
-    return glyph(g, vec2(fx - k, (p.y - pos.y) / h + 0.5), h);
+    float g;
+    if (k < nm - 0.5) g = (nm > 1.5 && k < 0.5) ? dg.x : dg.y;
+    else if (k < nm + 0.5) g = 10.0;
+    else if (k < nm + 1.5) g = dg.z;
+    else g = dg.w;
+    return glyph(int(g + 0.5), vec2(fx - k, (p.y - pos.y) / h + 0.5), h);
 }
 
 void main() {
@@ -160,11 +179,11 @@ void main() {
         float y = uTimerY.x * uRes.y;
         float m = uTimerY.y * uRes.y;
         vec2 off = vec2(0.0, h * 0.06);
-        float sh = max(clockMask(px - off, vec2(m, y), h, uTimer.x, 0.0),
-                       clockMask(px - off, vec2(uRes.x - m, y), h, uTimer.y, 1.0));
+        float sh = max(clockMask(px - off, vec2(m, y), h, uClockA, 0.0),
+                       clockMask(px - off, vec2(uRes.x - m, y), h, uClockB, 1.0));
         over(o, vec3(0.0), sh * 0.5 * uTimer.z);
-        float a = clockMask(px, vec2(m, y), h, uTimer.x, 0.0);
-        float b = clockMask(px, vec2(uRes.x - m, y), h, uTimer.y, 1.0);
+        float a = clockMask(px, vec2(m, y), h, uClockA, 0.0);
+        float b = clockMask(px, vec2(uRes.x - m, y), h, uClockB, 1.0);
         over(o, vec3(1.0), a * 0.95 * uTimer.z);
         over(o, vec3(1.0), b * 0.70 * uTimer.z);
     }

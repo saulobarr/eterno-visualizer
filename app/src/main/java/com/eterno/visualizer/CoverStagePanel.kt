@@ -215,7 +215,7 @@ internal fun CoverStagePanel(
                     set(c.copy(coverRadius = it))
                 }
             }
-            if (!c.playerOn) {
+            if (CoverShatter.applies(c)) {
                 CompactToggle("Quebrar no drop", c.shatterEnabled) { set(c.copy(shatterEnabled = it)) }
                 if (c.shatterEnabled) {
                     Text("Em cada drop a capa se quebra em cacos de vidro que voam em 3D e voltam ao lugar. " +

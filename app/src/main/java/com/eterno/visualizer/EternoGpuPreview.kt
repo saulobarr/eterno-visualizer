@@ -1728,9 +1728,8 @@ internal class EternoGpuRenderer(
         GLES30.glBindVertexArray(0)
     }
 
-    /** Animated subscribe button (1.26.0): one premultiplied pass into [fbo], from media time only. */
     /** Shards of the cover (1.29.0), drawn premultiplied over the stage in the bound framebuffer. */
-    private fun drawCoverShatter(c: CoverStageControls, aspect: Float, side: Float, shape: CoverShape) {
+    private fun drawCoverShatter(c: CoverStageControls, aspect: Float, side: Float, shape: CoverShape, show: Float) {
         if (coverShatterProgram == 0) {
             coverShatterProgram = runCatching { link(CoverShatterShader.VS, CoverShatterShader.FS) }
                 .onFailure { Log.e("EternoCover", "Cover shatter shader unavailable", it) }
@@ -1761,6 +1760,9 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uShape", shape.shaderValue)
         uniform1f(p, "uRadius", c.coverRadius * .12f)
         uniform1f(p, "uCrack", kotlin.math.exp(-coverShatterState[0] * 7f))
+        uniform1f(p, "uGain", 1f + kotlin.math.min(coverBeat[1], 1.4f) * .05f)
+        uniform2f(p, "uTransition", coverSection[1], coverSection[2])
+        uniform1f(p, "uShow", show)
         GLES30.glBindVertexArray(coverShatterVao)
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
@@ -1769,6 +1771,7 @@ internal class EternoGpuRenderer(
         GLES30.glBindVertexArray(coverVao)
     }
 
+    /** Animated subscribe button (1.26.0): one premultiplied pass into [fbo], from media time only. */
     private fun drawCoverSubscribe(c: CoverStageControls, fbo: Int, w: Int, h: Int) {
         val mediaSec = mediaTimeMs / 1000f
         // Off screen: nothing to draw. The atlas stays (released only when the button is
@@ -2199,7 +2202,8 @@ internal class EternoGpuRenderer(
         // Shatter (1.29.0): from the media time and the analysed drops only.
         coverShatterOn = !noSquare && c.shatterEnabled && beatOfflineReady && beatSync.hasTimeline() &&
             CoverShatter.state(c, mediaTimeMs * 1000L, beatSync.sections().dropTimesUs, coverShatterState)
-        uniform1f(p, "uShatter", if (coverShatterOn) 1f else 0f)
+        // During the crack the stage keeps the whole cover; it hides it once the shards part.
+        uniform1f(p, "uShatter", if (coverShatterOn && coverShatterState[1] > 0f) 1f else 0f)
         uniform1f(p, "uProgress", if (!player && c.progressBar && duration > 0f)
             (mediaSec / duration).coerceIn(0f, 1f) else -1f)
         uniform1f(p, "uProgressStyle", c.progressStyle.shaderValue)
@@ -2305,7 +2309,7 @@ internal class EternoGpuRenderer(
         if (coverShatterOn) {
             // Same cover as the stage pass: centre, side (zoom, pulse, intro) and rotation.
             val pulse = if (coverBeatOn) 1f + kotlin.math.min(coverBeat[1], 1.4f) * c.coverPulse * .07f else 1f
-            drawCoverShatter(c, aspect, CoverStageMath.coverSide(c, aspect) * coverScale * pulse * (.94f + .06f * show), shape)
+            drawCoverShatter(c, aspect, CoverStageMath.coverSide(c, aspect) * coverScale * pulse * (.94f + .06f * show), shape, show)
         }
 
         // Pass 3: kick particles over the stage, before the POST so the camera carries them.

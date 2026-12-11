@@ -9,7 +9,9 @@ import kotlin.math.roundToInt
  * back into place. Everything comes from the media time and the drop list: the shards
  * are computed in the vertex shader from their index, the drop's seed and one spread
  * value, so the preview and the MP4 draw the same frame. While the shards are out the
- * stage pass hides the cover (and its shadow, halo, border and reflection).
+ * stage pass hides the cover (and its shadow, halo, border and reflection); during the
+ * first [CRACK_SEC] the stage keeps the cover and this pass only draws the cracks.
+ * Square covers only: the record, CD and cassette are drawn by the stage itself.
  */
 internal object CoverShatter {
     const val MIN_GRID = 3
@@ -26,6 +28,10 @@ internal object CoverShatter {
 
     fun vertexCount(c: CoverStageControls): Int = grid(c) * grid(c) * 6
 
+    /** The effect applies to this cover: shown, square, outside the Shorts player. */
+    fun applies(c: CoverStageControls): Boolean =
+        c.coverVisible && !c.playerOn && c.coverShape == CoverShape.SQUARE
+
     /** How far the shards are out at progress [p] (0..1): fast burst, short hold, eased return. */
     fun spread(p: Float): Float = when {
         p <= 0f || p >= 1f -> 0f
@@ -35,19 +41,19 @@ internal object CoverShatter {
     }
 
     /**
-     * State at [mediaUs] for the newest drop still in flight: out[0] age (s), out[1]
-     * spread, out[2] seed (per drop, so every drop breaks differently). False when the
-     * cover is whole.
+     * State at [mediaUs] for the oldest drop still in flight (a drop that lands while the
+     * shards are out does not snap them back): out[0] age (s), out[1] spread, out[2] seed
+     * (per drop, so every drop breaks differently). False when the cover is whole.
      */
     fun state(c: CoverStageControls, mediaUs: Long, dropsUs: LongArray, out: FloatArray): Boolean {
-        if (!c.shatterEnabled || dropsUs.isEmpty()) return false
+        if (!c.shatterEnabled || !applies(c) || dropsUs.isEmpty()) return false
         val len = lengthSec(c).toDouble()
         var best = -1.0
         var index = -1
         for (i in dropsUs.indices) {
             val a = (mediaUs - dropsUs[i]) / 1_000_000.0
             if (a < 0.0 || a >= len) continue
-            if (best < 0.0 || a < best) { best = a; index = i }
+            if (a > best) { best = a; index = i }
         }
         if (index < 0) return false
         out[0] = best.toFloat()
@@ -83,6 +89,10 @@ vec2 gridPoint(int i, int j) {
     vec2 g = vec2(float(i), float(j)) / n;
     if (i > 0 && i < uGrid) g.x += (h(float(i * 31 + j * 7) + uSeed) - 0.5) * 0.55 / n;
     if (j > 0 && j < uGrid) g.y += (h(float(i * 13 + j * 57) + uSeed + 3.1) - 0.5) * 0.55 / n;
+    // The outer ring of points sits a hair outside, so the outline's AA ramp (masked in
+    // the FS) is not cut in half.
+    if (i == 0) g.x -= 0.004; else if (i == uGrid) g.x += 0.004;
+    if (j == 0) g.y -= 0.004; else if (j == uGrid) g.y += 0.004;
     return vec2(g.x - 0.5, (g.y - 0.5) * uCoverH);
 }
 vec3 turn(vec3 v, vec3 ax, float c, float s) { return v * c + cross(ax, v) * s + ax * dot(ax, v) * (1.0 - c); }
@@ -133,10 +143,13 @@ void main() {
     vec3 N = cross(U, V);
     vec3 W = vec3(uCoverC, 0.0) + (L.x * U + L.y * V + L.z * N) * uCoverS;
     vec2 P = W.xy * F / max(W.z + F, 0.2);
-    // Light: the face turned away is darker, a glint when a shard catches the light.
-    float facing = abs(nrm.z);
-    vShade = mix(0.55, 1.0, facing) * (nrm.z < 0.0 ? 0.65 : 1.0);
-    float lit = dot(nrm.xy, vec2(-0.6, 0.8));
+    // Light: the face turned away is darker, a glint when a shard catches the light. The
+    // normal turns with the cover (rotation and tilt), so the light stays on the screen.
+    float flip = nrm.z;
+    nrm.xy = rot(nrm.xy, uCoverRot);
+    vec3 nw = nrm.x * U + nrm.y * V + nrm.z * N;
+    vShade = mix(0.55, 1.0, abs(nw.z)) * (flip < 0.0 ? 0.65 : 1.0);
+    float lit = dot(nw.xy, vec2(-0.6, 0.8));
     vGlint = exp(-(lit - 0.55) * (lit - 0.55) * 30.0) * sp;
     gl_Position = vec4(P.x * 2.0 / uAspect, P.y * 2.0, 0.0, 1.0);
 }
@@ -154,6 +167,9 @@ uniform float uShape;        // 0 square, 1 vinyl, 2 CD, 3 cassette
 uniform float uRadius;       // square corner radius (cover units)
 uniform float uSpread;
 uniform float uCrack;        // crack flash right after the drop, 1 .. 0
+uniform float uGain;         // the stage's kick brightening of the art
+uniform vec2 uTransition;    // section transition, as the stage: white flash, black dip
+uniform float uShow;         // intro/outro, as the stage
 out vec4 frag;
 float sdRoundBox(vec2 q, float r) {
     vec2 d = abs(q) - vec2(0.5 - r);
@@ -176,9 +192,15 @@ void main() {
     float inside = clamp(0.5 - d / fw, 0.0, 1.0);
     // Shard edges: hard seams only once the pieces part, so the whole cover has no gaps.
     float edgeA = mix(1.0, clamp(e / fe, 0.0, 1.0), clamp(uSpread * 8.0, 0.0, 1.0));
-    float a = inside * edgeA;
     float rim = exp(-e / (fe * 2.5));
-    vec3 col = art * vShade + vec3(1.0) * (vGlint * 0.45 + rim * (0.25 * uSpread + 0.9 * uCrack));
+    // Before the shards part the stage still draws the whole cover: only the cracks here.
+    float whole = uSpread > 0.0 ? 1.0 : 0.0;
+    float a = inside * mix(rim * 0.9 * uCrack, edgeA, whole);
+    vec3 col = whole > 0.5 ? art * uGain * vShade + vec3(1.0) * (vGlint * 0.45 + rim * (0.25 * uSpread + 0.9 * uCrack))
+        : vec3(1.0);
+    // The stage's last steps, so a flash, a dip or the fades cover the shards too.
+    col = mix(col, vec3(1.0), clamp(uTransition.x, 0.0, 1.0) * 0.85);
+    col *= (1.0 - clamp(uTransition.y, 0.0, 1.0) * 0.92) * uShow;
     frag = vec4(col * a, a);
 }
 """

@@ -7,7 +7,10 @@ Mudanças técnicas registradas em ordem cronológica, separando código, CI e t
 - **Quebrar no drop:** novo ajuste na Capa.
   - Em cada drop analisado a capa trinca, vira cacos de vidro que voam em 3D (giram, viram e chegam perto da câmera) e voltam ao lugar.
   - Controles: quantidade de cacos (18 a 162), força da explosão e duração (0,9 a 2,5 s).
-  - Os cacos usam a mesma perspectiva da inclinação 3D da capa e seguem o contorno do formato (quadrado, vinil, CD ou fita).
+  - Os cacos usam a mesma perspectiva da inclinação 3D da capa, e a luz deles segue a inclinação.
+  - Vale só para o formato Quadrado; vinil, CD e fita mantêm o próprio desenho.
+  - No drop a capa trinca por cima da capa inteira e só depois se separa. Um drop que chega com os cacos no ar não os puxa de volta.
+  - Os cacos recebem o clarão, o mergulho no preto e as entradas/saídas. Os efeitos de tela "sobre a capa" (VHS, CRT, mosaico) não passam para os cacos enquanto eles voam.
   - Enquanto os cacos estão fora, a sombra, o halo, a borda e o reflexo da capa somem junto.
 - **Tempo de mídia:** cada caco é calculado no shader a partir do índice, da semente do drop e do tempo desde o drop. A prévia e o MP4 ficam iguais.
 - **Render:** novo passe `CoverShatterShader` (triângulos gerados por `gl_VertexID`, VAO vazio), antes das partículas e do POST.

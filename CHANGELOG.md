@@ -2,6 +2,17 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.12.1-preview-clock · Prévia segue a música sem a análise PCM] — 2026-12-11
+
+- **Correção:** com o "Kick independente (PCM)" desligado, ou enquanto a música ainda é analisada, a prévia andava por um relógio próprio (soma do tempo entre quadros). Ela não seguia o player: pausar, pular ou mudar a velocidade deixava letra, transições e textos fora do tempo.
+  - Agora a prévia usa a posição do player (mesma âncora suavizada, avanço de tela e ajuste de atraso do caminho com PCM) mesmo sem análise.
+  - O relógio solto só fica para o editor sem música, para a animação parada não congelar.
+- **Exportação sem PCM:** o tempo dos shaders (`engine.time`) também seguia o relógio solto e dependia da velocidade do render. Agora segue o tempo do quadro exportado: prévia = MP4 também sem análise.
+- `PlaybackClock` (puro) junta a conta do relógio usada pelos dois caminhos.
+  - Sem alocação por quadro (sentinela `NO_TIME` em vez de `Long?`). `hasMedia` é gravado depois da âncora, para não piscar no tempo 0 na primeira música.
+- **Mudança visível:** sem PCM, com a música pausada, a prévia agora fica parada (como já ficava com PCM), porque o MP4 naquele ponto também é um quadro parado.
+- Testes novos em `PreviewClockTest` (7 casos): pausa, avanço + lead, velocidade, limite de extrapolação, prioridade análise → pedido → player, sem música, e o renderizador sem relógio solto.
+
 ## [1.12.0-cover-lyrics · Capa · YouTube — letra em cima da capa] — 2026-12-11
 
 - **A letra da música agora pode aparecer nos vídeos da Capa · YouTube.**

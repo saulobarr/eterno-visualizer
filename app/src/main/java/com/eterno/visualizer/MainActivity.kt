@@ -517,7 +517,8 @@ internal fun EternoApp(viewModel: EternoAppViewModel) {
             beatSyncSession.bridge.publishPlayback(
                 player.currentPosition.coerceAtLeast(0L),
                 player.isPlaying,
-                player.playbackParameters.speed
+                player.playbackParameters.speed,
+                player.mediaItemCount > 0
             )
             delay(25L)
         }

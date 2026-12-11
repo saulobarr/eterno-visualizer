@@ -2,6 +2,11 @@
 
 **Atualizado:** 2026-11-19. **Fase ativa:** Fase 0 do documento-mestre v2.0 (baseline e diagnóstico), com a Fase 1 começando pelos blocos que não mudam o visual.
 
+## Efeitos 2.0 — fundo, capa e frente, 1.18.0-effects-2 (11/12)
+- [x] Grade neon, poeira flutuante, aurora, contorno líquido (também nos Shorts), raios de luz e bokeh. Todos ajustáveis.
+- [x] Shorts com fundo preto: os efeitos de fundo, o logo e as partículas aparecem sobre o preto.
+- [ ] Teste no Redmi.
+
 ## Criar por categoria, 1.17.0-create-categories (11/12)
 - [x] Aba Criar com Vídeos longos, Shorts e Spectrum; nada foi removido.
 - [ ] Teste no Redmi.

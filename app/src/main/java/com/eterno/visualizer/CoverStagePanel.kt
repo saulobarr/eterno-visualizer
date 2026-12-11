@@ -423,6 +423,54 @@ internal fun CoverStagePanel(
             }
         }
 
+        PersonalizationGroup("✦", "Efeitos 2.0 · fundo, capa e frente",
+            "Grade neon, poeira, aurora, contorno líquido, raios e bokeh; funcionam também nos Shorts", true) {
+            Text("Fundo", color = EternoColors.Text, fontSize = 12.sp)
+            CompactLevel("Grade neon", c.fxGrid, 0f..1f, default = 0f) { set(c.copy(fxGrid = it)) }
+            CompactLevel("Poeira flutuante", c.fxFloaters, 0f..1f, default = 0f) { set(c.copy(fxFloaters = it)) }
+            if (c.fxFloaters > 0f) {
+                CompactLevel("Tamanho da poeira", c.fxFloaterSize, 0f..1f, default = d.fxFloaterSize) {
+                    set(c.copy(fxFloaterSize = it))
+                }
+            }
+            CompactLevel("Aurora", c.fxAurora, 0f..1f, default = 0f) { set(c.copy(fxAurora = it)) }
+            Text("Capa", color = EternoColors.Text, fontSize = 12.sp)
+            CompactLevel("Contorno líquido", c.fxOutline, 0f..1f, default = 0f) { set(c.copy(fxOutline = it)) }
+            if (c.fxOutline > 0f) {
+                CompactLevel("Tamanho das ondas", c.fxOutlineWave, 0f..1f, default = d.fxOutlineWave) {
+                    set(c.copy(fxOutlineWave = it))
+                }
+                Text("Nos Shorts, o contorno fica em volta da capa do player.", color = muted, fontSize = 11.sp)
+            }
+            Text("Frente", color = EternoColors.Text, fontSize = 12.sp)
+            CompactLevel("Raios de luz", c.fxRays, 0f..1f, default = 0f) { set(c.copy(fxRays = it)) }
+            CompactLevel("Bokeh", c.fxBokeh, 0f..1f, default = 0f) { set(c.copy(fxBokeh = it)) }
+            if (CoverExtras.backgroundOn(c) || CoverExtras.frontOn(c) || c.fxOutline > 0f) {
+                Text("Cor, velocidade e reação", color = EternoColors.Text, fontSize = 12.sp)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CoverFxColor.values().forEach { mode ->
+                        EternoChip(label = mode.label, selected = c.extrasColor == mode, onClick = {
+                            haptics.tick(); set(c.copy(extrasColor = mode))
+                        })
+                    }
+                }
+                if (c.extrasColor == CoverFxColor.CUSTOM) {
+                    HexSetting("Cor dos efeitos (#RRGGBB)", c.extrasColorHex) {
+                        onSettingsChange(settings.copy(cover = c.copy(extrasColorHex = it)))
+                    }
+                }
+                CompactLevel("Velocidade", c.extrasSpeed, 0f..1f, default = d.extrasSpeed) {
+                    set(c.copy(extrasSpeed = it))
+                }
+                CompactLevel("Reação ao som", c.extrasReact, 0f..1f, default = d.extrasReact) {
+                    set(c.copy(extrasReact = it))
+                }
+            }
+            Text("Em 0% cada efeito fica desligado. Tudo segue o tempo da música: a prévia e o MP4 ficam iguais.",
+                color = muted, fontSize = 11.sp)
+        }
+
         PersonalizationGroup("08", "Movimento aleatório", "Movimento lento e suave, sempre igual na exportação") {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -811,7 +859,8 @@ private fun CoverPlayerGroup(c: CoverStageControls, set: (CoverStageControls) ->
             Text("O player usa a capa, o nome da música, o artista e a assinatura do canal. " +
                 "Para Shorts, exporte em 9:16 e escolha o trecho na exportação.", color = muted, fontSize = 11.sp)
             CompactToggle("Fundo preto", c.playerBackdrop) { set(c.copy(playerBackdrop = it)) }
-            Text(if (c.playerBackdrop) "Com o fundo preto, o grupo Fundo e as partículas ficam escondidos atrás do player."
+            Text(if (c.playerBackdrop) "Com o fundo preto, a capa desfocada some. Os efeitos de fundo do grupo " +
+                    "Efeitos 2.0, a poeira, a luz vazada, o grão, o logo e as partículas aparecem sobre o preto."
                 else "Sem o fundo preto, o fundo é a capa desfocada (ajuste no grupo Fundo).",
                 color = muted, fontSize = 11.sp)
             CompactToggle("Botões, progresso e tempo", c.playerControls) { set(c.copy(playerControls = it)) }

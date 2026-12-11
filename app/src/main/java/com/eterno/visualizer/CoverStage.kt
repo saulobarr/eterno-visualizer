@@ -286,7 +286,31 @@ data class CoverStageControls(
     val endGuides: Boolean = true,
     /** How dark the scene gets behind the end screen (0..1). */
     val endDim: Float = .65f,
-    val endAccentHex: String = "#FFFFFF"
+    val endAccentHex: String = "#FFFFFF",
+    // Efeitos 2.0 (1.18.0): background, cover and front layers; 0 = off. They also
+    // work on the Shorts black backdrop and around the player's cover.
+    /** Fundo: neon floor and ceiling grid in perspective, running towards the camera. */
+    val fxGrid: Float = 0f,
+    /** Fundo: glowing dust rising slowly through the frame. */
+    val fxFloaters: Float = 0f,
+    val fxFloaterSize: Float = .50f,
+    /** Fundo: soft bands of light flowing across the top. */
+    val fxAurora: Float = 0f,
+    /** Capa: a thin line around the cover that swells in smooth waves with the bass. */
+    val fxOutline: Float = 0f,
+    /** How far the outline's waves travel. */
+    val fxOutlineWave: Float = .50f,
+    /** Frente: beams of light from the top, over everything. */
+    val fxRays: Float = 0f,
+    /** Frente: large out-of-focus lights drifting in front of the camera. */
+    val fxBokeh: Float = 0f,
+    /** Colour of the new effects. */
+    val extrasColor: CoverFxColor = CoverFxColor.COVER,
+    val extrasColorHex: String = "#8FB8FF",
+    /** Speed of the new effects. */
+    val extrasSpeed: Float = .40f,
+    /** How much the kick and the bass drive the new effects. */
+    val extrasReact: Float = .60f
 ) {
     fun sanitized() = copy(
         coverSize = coverSize.valid(.35f, 1f, .84f),
@@ -354,6 +378,17 @@ data class CoverStageControls(
         particleSize = particleSize.unit(.50f),
         particleSpeed = particleSpeed.unit(.50f),
         particleColorHex = StudioHex.safe(particleColorHex, "#FFB347"),
+        fxGrid = fxGrid.unit(0f),
+        fxFloaters = fxFloaters.unit(0f),
+        fxFloaterSize = fxFloaterSize.unit(.50f),
+        fxAurora = fxAurora.unit(0f),
+        fxOutline = fxOutline.unit(0f),
+        fxOutlineWave = fxOutlineWave.unit(.50f),
+        fxRays = fxRays.unit(0f),
+        fxBokeh = fxBokeh.unit(0f),
+        extrasColorHex = StudioHex.safe(extrasColorHex, "#8FB8FF"),
+        extrasSpeed = extrasSpeed.unit(.40f),
+        extrasReact = extrasReact.unit(.60f),
         ringAmount = ringAmount.unit(.60f),
         ringGap = ringGap.unit(.30f),
         ringColorHex = StudioHex.safe(ringColorHex, "#7FE8FF"),
@@ -846,6 +881,18 @@ internal object CoverStageJson {
         put("endGuides", c.endGuides)
         put("endDim", c.endDim.toDouble())
         put("endAccentHex", c.endAccentHex)
+        put("fxGrid", c.fxGrid.toDouble())
+        put("fxFloaters", c.fxFloaters.toDouble())
+        put("fxFloaterSize", c.fxFloaterSize.toDouble())
+        put("fxAurora", c.fxAurora.toDouble())
+        put("fxOutline", c.fxOutline.toDouble())
+        put("fxOutlineWave", c.fxOutlineWave.toDouble())
+        put("fxRays", c.fxRays.toDouble())
+        put("fxBokeh", c.fxBokeh.toDouble())
+        put("extrasColor", c.extrasColor.name)
+        put("extrasColorHex", c.extrasColorHex)
+        put("extrasSpeed", c.extrasSpeed.toDouble())
+        put("extrasReact", c.extrasReact.toDouble())
     }
 
     fun read(o: org.json.JSONObject?): CoverStageControls {
@@ -1011,7 +1058,21 @@ internal object CoverStageJson {
             endSubText = o.optString("endSubText", d.endSubText),
             endGuides = o.optBoolean("endGuides", d.endGuides),
             endDim = f("endDim", d.endDim),
-            endAccentHex = o.optString("endAccentHex", d.endAccentHex)
+            endAccentHex = o.optString("endAccentHex", d.endAccentHex),
+            // Projects saved before 1.18.0 have none of the new effects.
+            fxGrid = f("fxGrid", d.fxGrid),
+            fxFloaters = f("fxFloaters", d.fxFloaters),
+            fxFloaterSize = f("fxFloaterSize", d.fxFloaterSize),
+            fxAurora = f("fxAurora", d.fxAurora),
+            fxOutline = f("fxOutline", d.fxOutline),
+            fxOutlineWave = f("fxOutlineWave", d.fxOutlineWave),
+            fxRays = f("fxRays", d.fxRays),
+            fxBokeh = f("fxBokeh", d.fxBokeh),
+            extrasColor = CoverFxColor.values().firstOrNull { it.name == o.optString("extrasColor") }
+                ?: d.extrasColor,
+            extrasColorHex = o.optString("extrasColorHex", d.extrasColorHex),
+            extrasSpeed = f("extrasSpeed", d.extrasSpeed),
+            extrasReact = f("extrasReact", d.extrasReact)
         ).sanitized()
     }
 }

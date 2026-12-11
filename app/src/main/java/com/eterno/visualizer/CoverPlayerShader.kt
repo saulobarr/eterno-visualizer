@@ -49,6 +49,9 @@ uniform float uTapeShift;     // scroll phase of one bar 0..1
 uniform float uBars;          // Prévia 30s: 1 = bars on the tape, 0 = only the window filling
 uniform vec4 uRowA;           // text width / height per atlas row (row 3 = one glyph cell)
 uniform vec4 uRowW;           // share of the atlas width per row
+uniform vec2 uOutline;        // Efeitos 2.0 liquid outline round the cover: amount, wave size
+uniform vec4 uExtra;          // its colour, w = 1: the cover tint
+uniform vec3 uExtraDrive;     // effect time (s), kick drive (0..~1.4), bass (0..1)
 
 const float PI = 3.14159265;
 float pq;                     // one pixel in design units
@@ -90,6 +93,24 @@ vec2 coverUv(vec2 uv) {
 vec3 coverArt(vec2 uv, float side) {
     float lod = max(log2(uCoverTexels * pq / max(side, 1e-4)), 0.0);
     return textureLod(uCover, coverUv(clamp(uv, 0.0, 1.0)), lod).rgb;
+}
+// Efeitos 2.0: the liquid outline round the card's cover (d = cover distance, design units).
+vec4 coverOutline(vec4 o, vec2 p, float d, float side, float alpha) {
+    if (uOutline.x <= 0.001 || alpha <= 0.0 || dot(p, p) < 1e-8) return o;
+    float ang = atan(p.y, p.x);
+    float T = uExtraDrive.x;
+    float w = 0.55 * sin(2.0 * ang + T * 0.9) + 0.30 * sin(3.0 * ang - T * 1.3 + 1.7)
+            + 0.15 * sin(5.0 * ang + T * 2.1);
+    float amp = side * (0.04 + 0.30 * uOutline.y) * (0.35 + 0.65 * uExtraDrive.z + 0.40 * min(uExtraDrive.y, 1.0));
+    float off = side * 0.06 + amp * (0.5 + 0.5 * w);
+    float lw = 0.004;             // design units: the same line in preview and MP4
+    float x = (d - off) / lw;
+    vec3 c = uExtra.rgb;
+    if (uExtra.w > 0.5) {
+        vec3 m = textureLod(uCover, vec2(0.5), log2(max(uCoverTexels, 1.0))).rgb;
+        c = mix(vec3(1.0), m / max(max(m.r, max(m.g, m.b)), 0.06), 0.85) * 1.1;
+    }
+    return over(o, min(c, vec3(1.0)), exp(-x * x) * min(uOutline.x * 1.4, 1.0) * alpha);
 }
 float textLod(float h) { return max(log2(160.0 * pq / max(h, 1e-4)), 0.0); }
 
@@ -159,6 +180,7 @@ vec4 preview(vec2 q, float halfW) {
     float aC = fillq(dC) * open;
     if (aC > 0.0) o = over(o, coverArt((q - cc) / side + 0.5, side * uScale), aC);
     o = over(o, vec3(0.86), strokeq(dC, 0.004) * 0.8 * open);
+    o = coverOutline(o, q - cc, dC, side, open);
     o = over(o, vec3(1.0), textMask(0, q, vec2(0.0, 0.128), 0.068, 0.5) * open);
     o = over(o, vec3(0.60), textMask(1, q, vec2(0.0, 0.060), 0.052, 0.5) * open);
 
@@ -245,6 +267,7 @@ vec4 glassCard(vec2 q, vec3 frost) {
     o = over(o, vec3(0.0), (1.0 - smoothstep(-0.01, 0.05, dC + 0.01)) * 0.35);
     float aC = fillq(dC);
     if (aC > 0.0) o = over(o, coverArt((q - cc) / side + 0.5, side * uScale) * (1.0 + 0.08 * k), aC);
+    o = coverOutline(o, q - cc, dC, side, 1.0);
     // Name and artist, left aligned.
     o = over(o, vec3(1.0), textMask(0, q, vec2(-0.36, -0.042), 0.048, 0.0));
     o = over(o, vec3(0.68), textMask(1, q, vec2(-0.36, -0.096), 0.034, 0.0));
@@ -390,6 +413,7 @@ vec4 capsule(vec2 q) {
         o = over(o, coverArt(rl + 0.5, 2.0 * rC * uScale), aC);
     }
     o = over(o, uAccent, strokeq(length(lc) - rC - 0.006, 0.003) * 0.5 * content);
+    o = coverOutline(o, lc, length(lc) - rC, 2.0 * rC, content);
     // Texts.
     float tx = -0.22;
     o = over(o, vec3(1.0), textMask(0, q, vec2(tx, cy + 0.105), 0.046, 0.0) * content);

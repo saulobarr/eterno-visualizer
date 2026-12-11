@@ -1,0 +1,223 @@
+package com.eterno.visualizer
+
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+
+/**
+ * Analisador 3.2 — direct signal ("som direto").
+ *
+ * The kick list answers "when"; this answers "how much, right now". Four bands are
+ * band-filtered in the time domain at the full sample rate and followed by a peak
+ * envelope (instant attack), so an attack is never smeared by an FFT window. Each
+ * analysis frame stores the loudest envelope within ±half a hop of its centre.
+ * Values are linear amplitude against the track's own loud level (like a
+ * spectrum bar), so a kick over a held 808 still stands out.
+ */
+enum class PunchBand(val label: String, val subtitle: String) {
+    KICK("Kick", "40–120 Hz: o golpe do bumbo"),
+    BASS("Grave", "30–250 Hz: kick e 808 juntos"),
+    MID("Médio", "250 Hz–2,5 kHz: caixa, vocal, synth"),
+    FULL("Tudo", "O volume da música inteira")
+}
+
+/** RBJ biquad, direct form I. One per filter stage; no allocation per sample. */
+internal class Biquad private constructor(
+    private val b0: Float, private val b1: Float, private val b2: Float,
+    private val a1: Float, private val a2: Float
+) {
+    private var x1 = 0f; private var x2 = 0f; private var y1 = 0f; private var y2 = 0f
+
+    fun step(x: Float): Float {
+        val y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
+        x2 = x1; x1 = x; y2 = y1; y1 = y
+        return y
+    }
+
+    companion object {
+        private const val Q = 0.70710677f
+
+        fun lowPass(hz: Float, rate: Int): Biquad {
+            val w = 2.0 * PI * hz / rate
+            val alpha = sin(w) / (2.0 * Q)
+            val c = cos(w)
+            val a0 = 1.0 + alpha
+            return Biquad(((1 - c) / 2 / a0).toFloat(), ((1 - c) / a0).toFloat(), ((1 - c) / 2 / a0).toFloat(),
+                (-2 * c / a0).toFloat(), ((1 - alpha) / a0).toFloat())
+        }
+
+        fun highPass(hz: Float, rate: Int): Biquad {
+            val w = 2.0 * PI * hz / rate
+            val alpha = sin(w) / (2.0 * Q)
+            val c = cos(w)
+            val a0 = 1.0 + alpha
+            return Biquad(((1 + c) / 2 / a0).toFloat(), (-(1 + c) / a0).toFloat(), ((1 + c) / 2 / a0).toFloat(),
+                (-2 * c / a0).toFloat(), ((1 - alpha) / a0).toFloat())
+        }
+    }
+}
+
+/**
+ * Per-sample band envelopes for [BeatSyncAnalyzer]. Call [accept] for every sample
+ * and [frame] when an analysis frame is centred [lagSamples] behind the newest one.
+ */
+internal class PunchTracker(private val sampleRate: Int) {
+    private val stages: Array<Array<Biquad>> = arrayOf(
+        // Kick: 4th-order low-pass at 120 Hz over a 35 Hz rumble cut.
+        arrayOf(Biquad.highPass(35f, sampleRate), Biquad.lowPass(120f, sampleRate), Biquad.lowPass(120f, sampleRate)),
+        arrayOf(Biquad.highPass(30f, sampleRate), Biquad.lowPass(250f, sampleRate), Biquad.lowPass(250f, sampleRate)),
+        arrayOf(Biquad.highPass(250f, sampleRate), Biquad.highPass(250f, sampleRate), Biquad.lowPass(2500f, sampleRate)),
+        arrayOf(Biquad.highPass(30f, sampleRate))
+    )
+    /** Envelope release per band: long enough to ride over one cycle of the band's lowest note. */
+    private val decay = floatArrayOf(.045f, .045f, .020f, .020f).map { exp(-1.0 / (it * sampleRate)).toFloat() }.toFloatArray()
+    private val env = FloatArray(BANDS)
+    private val ring = Array(BANDS) { FloatArray(RING) }
+    private var count = 0L
+
+    fun accept(sample: Float) {
+        val slot = (count % RING).toInt()
+        for (b in 0 until BANDS) {
+            var y = sample
+            for (s in stages[b]) y = s.step(y)
+            val a = abs(y)
+            env[b] = if (a > env[b]) a else env[b] * decay[b]
+            ring[b][slot] = env[b]
+        }
+        count++
+    }
+
+    /** Loudest envelope of each band within ±[halfWidth] samples of [centre] (absolute sample index). */
+    fun frame(centre: Long, halfWidth: Int, out: FloatArray) {
+        val from = max(0L, max(centre - halfWidth, count - RING))
+        val to = min(count - 1, centre + halfWidth)
+        for (b in 0 until BANDS) {
+            var m = 0f
+            var i = from
+            while (i <= to) { m = max(m, ring[b][(i % RING).toInt()]); i++ }
+            out[b] = m
+        }
+    }
+
+    companion object {
+        const val BANDS = 4
+        const val RING = 4096
+    }
+}
+
+internal object AudioPunchLevels {
+    /**
+     * 8-bit linear levels, frame-major ([frame * BANDS + band]). Each band is scaled
+     * to its own 99.5th percentile of the music (silence excluded), so a quiet master
+     * still reaches the top and one clipped peak does not flatten everything else.
+     */
+    fun encode(frames: List<FloatArray>): ByteArray {
+        val n = frames.size
+        val bands = PunchTracker.BANDS
+        val out = ByteArray(n * bands)
+        if (n == 0) return out
+        for (b in 0 until bands) {
+            val stride = max(1, n / 4000)
+            val sample = ArrayList<Float>()
+            var i = 0
+            var peak = 0f
+            while (i < n) { peak = max(peak, frames[i][b]); i += stride }
+            i = 0
+            // Ignore near-silence (intro, gaps) so it does not drag the percentile down.
+            while (i < n) { val v = frames[i][b]; if (v > peak * .01f) sample.add(v); i += stride }
+            if (sample.isEmpty()) continue
+            sample.sort()
+            val ceil = sample[((sample.size - 1) * .995f).toInt()].coerceAtLeast(1e-6f)
+            for (f in 0 until n) out[f * bands + b] = ((frames[f][b] / ceil).coerceIn(0f, 1f) * 255f + .5f).toInt().toByte()
+        }
+        return out
+    }
+}
+
+/**
+ * The direct signal at any media time, for the renderer. Pure function of the
+ * analysed timeline and the time asked: preview and MP4 read the same value.
+ *
+ * Two readings of each band are blended by [level]'s `hit` amount:
+ *  - level: the band's loudness as it is, like a spectrum bar (a held 808 stays up);
+ *  - hit: the rise over the loudest of the 2..5 frames before (~23-58 ms), so every
+ *    new attack jumps out even over a held bass note, and the 808's own ripple
+ *    (about one cycle in that span) does not.
+ * Then a peak hold with instant attack and the chosen release.
+ */
+internal class PunchSignal(private val timesUs: LongArray, punch: ByteArray) {
+    private val n = timesUs.size
+    private val values = Array(PunchTracker.BANDS) { b ->
+        FloatArray(n) { f -> (punch[f * PunchTracker.BANDS + b].toInt() and 0xff) / 255f }
+    }
+    private val hits = Array(PunchTracker.BANDS) { b -> hitCurve(values[b]) }
+
+    val available: Boolean get() = n > 1
+
+    fun level(band: PunchBand, timeUs: Long, releaseSec: Float, hit: Float): Float {
+        if (n < 2) return 0f
+        val v = values[band.ordinal]
+        val h = hits[band.ordinal]
+        val k = hit.coerceIn(0f, 1f)
+        val rel = releaseSec.coerceIn(.02f, 2f)
+        val idx = floorIndex(timeUs)
+        if (idx < 0) return 0f
+        fun shaped(i: Int) = v[i] + (h[i] - v[i]) * k
+        var out = 0f
+        // Rising edge between two frames follows the attack at once (no frame of lag).
+        if (idx + 1 < n) {
+            val a = timesUs[idx]; val b = timesUs[idx + 1]
+            val t = if (b > a) ((timeUs - a).toFloat() / (b - a)).coerceIn(0f, 1f) else 0f
+            val s0 = shaped(idx); val s1 = shaped(idx + 1)
+            if (s1 > s0) out = s0 + (s1 - s0) * t
+        }
+        val horizonUs = (rel * 5f * 1_000_000f).toLong()
+        var i = idx
+        var steps = 0
+        while (i >= 0 && steps < MAX_STEPS) {
+            val age = timeUs - timesUs[i]
+            if (age > horizonUs) break
+            val held = shaped(i) * exp(-(age / 1_000_000f) / rel)
+            if (held > out) out = held
+            i--; steps++
+        }
+        return out.coerceIn(0f, 1f)
+    }
+
+    private fun floorIndex(t: Long): Int {
+        var lo = 0; var hi = n - 1; var r = -1
+        while (lo <= hi) { val mid = (lo + hi) ushr 1; if (timesUs[mid] <= t) { r = mid; lo = mid + 1 } else hi = mid - 1 }
+        return r
+    }
+
+    companion object {
+        /** Bounds the work per call (~2.9 s of frames at the 11.6 ms hop). */
+        const val MAX_STEPS = 256
+        /** Rises below this share of a typical hit are ripple, not attacks. */
+        const val HIT_GATE = .06f
+
+        /** Rise over frames i-5..i-2, scaled to the band's 97th-percentile rise. */
+        fun hitCurve(v: FloatArray): FloatArray {
+            val rise = FloatArray(v.size)
+            for (i in v.indices) {
+                val last = if (i >= 2) i - 2 else i - 1
+                var ref = 0f
+                for (k in max(0, i - 5)..last) ref = max(ref, v[k])
+                rise[i] = (v[i] - ref).coerceAtLeast(0f)
+            }
+            // Primitive array: no boxing when this runs on the render thread at first use.
+            var count = 0
+            for (r in rise) if (r > 0f) count++
+            val positive = FloatArray(count)
+            count = 0
+            for (r in rise) if (r > 0f) positive[count++] = r
+            positive.sort()
+            val p = if (positive.isEmpty()) 1f else positive[((positive.size - 1) * .97f).toInt()].coerceAtLeast(1e-3f)
+            return FloatArray(v.size) { ((rise[it] / p - HIT_GATE) / (1f - HIT_GATE)).coerceIn(0f, 1f) }
+        }
+    }
+}

@@ -1,0 +1,54 @@
+package com.eterno.visualizer
+
+import kotlin.math.max
+import kotlin.math.pow
+
+/**
+ * What the Cover Stage's continuous reactions (pulse, beat colour, VHS hit, glow,
+ * logo, ring) follow. The shake and the particles stay on the detected kicks: they
+ * need one exact moment per hit.
+ */
+enum class CoverReactMode(val label: String, val subtitle: String) {
+    DIRECT("Som direto", "Segue o som de verdade, quadro a quadro, como o Avee: cada golpe aparece, até os fracos"),
+    EVENTS("Kicks detectados", "Só reage aos kicks que a análise encontrou (o modo de antes)"),
+    MIXED("Misto", "O mais forte dos dois: som direto mais os kicks detectados")
+}
+
+internal object CoverReact {
+    /** Release of the direct signal: 50 ms (snappy) .. 450 ms (smooth). */
+    fun releaseSec(c: CoverStageControls) = .05f + .40f * c.reactRelease
+
+    /** 0.5x .. 2x, 1x at the middle. */
+    fun gain(c: CoverStageControls) = 2f.pow((c.reactGain - .5f) * 2f)
+
+    /** The direct reading of the chosen band, with the user's hit, release and gain. */
+    fun direct(c: CoverStageControls, signal: PunchSignal, timeUs: Long, releaseSec: Float = releaseSec(c)): Float =
+        (signal.level(c.reactBand, timeUs, releaseSec, c.reactHit) * gain(c)).coerceIn(0f, 1.5f)
+
+    /**
+     * The drive for the pulse, glow, texts and logo. [kickEnv] is the detected-kick
+     * envelope; without the direct signal (an old analysis) every mode falls back to it.
+     */
+    fun drive(c: CoverStageControls, signal: PunchSignal?, timeUs: Long, kickEnv: Float): Float {
+        if (signal == null || !signal.available || c.reactMode == CoverReactMode.EVENTS) return kickEnv
+        val d = direct(c, signal, timeUs)
+        return if (c.reactMode == CoverReactMode.MIXED) max(d, kickEnv) else d
+    }
+
+    /**
+     * Beat colour [1] and screen hit [2] of [CoverFx.drives] from the direct signal:
+     * the colour keeps its own smoothing, the hit its short release and sensitivity gate.
+     */
+    fun fxDrives(c: CoverStageControls, signal: PunchSignal?, timeUs: Long, out: FloatArray) {
+        if (signal == null || !signal.available || c.reactMode == CoverReactMode.EVENTS) return
+        val colour = direct(c, signal, timeUs, max(releaseSec(c), .14f + .56f * c.beatColorSmooth)).coerceAtMost(1f)
+        val gate = .45f * (1f - c.beatSensitivity)
+        val hitRaw = direct(c, signal, timeUs, .14f).coerceAtMost(1f)
+        val hit = ((hitRaw - gate) / (1f - gate)).coerceIn(0f, 1f)
+        if (c.reactMode == CoverReactMode.MIXED) {
+            out[1] = max(out[1], colour); out[2] = max(out[2], hit)
+        } else {
+            out[1] = colour; out[2] = hit
+        }
+    }
+}

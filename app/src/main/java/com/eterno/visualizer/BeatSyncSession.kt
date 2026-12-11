@@ -45,6 +45,23 @@ internal class BeatSyncBridge {
      * timeline itself: kick edits do not rebuild it (sections come from intensity and
      * the beat grid only), and a map can never outlive the track it was built from.
      */
+    companion object {
+        const val MAX_DISPLAY_LEAD_US = 50_000L
+
+        /** Two refreshes at the measured frame interval, within 8..50 ms. */
+        fun displayLeadUs(frameIntervalMs: Float): Long =
+            (2f * frameIntervalMs).coerceIn(8f, 50f).times(1000f).toLong()
+    }
+
+    private val punch = AtomicReference<Pair<BeatSyncTimeline, PunchSignal>?>(null)
+    /** Analisador 3.2 direct signal; null for an analysis cached before it existed. */
+    fun punch(): PunchSignal? {
+        val source = rawTimeline.get() ?: return null
+        if (source.punch.isEmpty()) return null
+        punch.get()?.let { if (it.first === source) return it.second }
+        return PunchSignal(source.timesUs, source.punch).also { punch.set(source to it) }
+    }
+
     fun sections(): SectionMap {
         val source = rawTimeline.get() ?: return SectionMap.NONE
         sections.get()?.let { if (it.first === source) return it.second }
@@ -157,12 +174,24 @@ internal class BeatSyncBridge {
         return true
     }
 
+    /**
+     * Preview only: how long a frame drawn now takes to reach the screen (about two
+     * refreshes on Android). The player's position is what is heard now, so without
+     * this lead every reaction would show up that much late. The export never reads it.
+     */
+    /** Builds the direct signal on the caller's (analysis) thread, so the GL thread never does it. */
+    fun preparePunch(source: BeatSyncTimeline) {
+        if (source.punch.isNotEmpty()) punch.set(source to PunchSignal(source.timesUs, source.punch))
+    }
+    @Volatile var displayLeadUs: Long = 0L
+
     fun sample(sensitivity: Float, offsetMs: Int, out: BeatSyncFrame, strictness: Float = .70f): Boolean {
         val current = timeline.get() ?: return false
         val p = anchor.get()
         val deltaNs = if (p.playing)
             (System.nanoTime() - p.sampledAtNs).coerceIn(0L, 120_000_000L) else 0L
-        val positionUs = p.posUs + (deltaNs / 1000.0 * p.speed).toLong()
+        val lead = if (p.playing) displayLeadUs.coerceIn(0L, MAX_DISPLAY_LEAD_US) else 0L
+        val positionUs = p.posUs + (deltaNs / 1000.0 * p.speed).toLong() + (lead * p.speed).toLong()
         out.mediaTimeUs = MusicTimebase.adjustedUs(positionUs, offsetMs)
         current.sample(out.mediaTimeUs, sensitivity, out, strictness)
         if (!p.playing) {
@@ -197,7 +226,8 @@ internal class BeatSyncSession(private val context: Context) {
                 val timeline = withContext(analysisDispatcher) {
                     val key=BeatSyncCache.fingerprint(context,uri)
                     val cached=key?.let { BeatSyncCache.load(context,it) }
-                    cached ?: BeatSyncDecoder.analyze(context, uri) { value ->
+                    // Cached or fresh, the direct signal is built here on the analysis thread.
+                    (cached ?: BeatSyncDecoder.analyze(context, uri) { value ->
                         val progress = (value * 100f).toInt().coerceIn(0, 100)
                         if (progress % 5 == 0) {
                             status.value = BeatSyncStatus(BeatSyncPhase.ANALYZING, progress, 0,
@@ -205,7 +235,7 @@ internal class BeatSyncSession(private val context: Context) {
                         }
                     }.also { ready ->
                         if(key!=null)BeatSyncCache.save(context,key,ready)
-                    }
+                    }).also { bridge.preparePunch(it) }
                 }
                 bridge.replaceTimeline(timeline)
                 status.value = BeatSyncStatus(BeatSyncPhase.READY, 100, timeline.kickTimesUs.size,

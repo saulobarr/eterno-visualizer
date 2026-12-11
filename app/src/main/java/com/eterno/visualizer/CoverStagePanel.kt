@@ -132,6 +132,41 @@ internal fun CoverStagePanel(
         }
 
         PersonalizationGroup("03", "Reação ao beat", "Quem pulsa no kick: o fundo, a capa ou os dois", true) {
+            Text("O que a imagem segue", color = EternoColors.Text, fontSize = 12.sp)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                CoverReactMode.values().forEach { mode ->
+                    EternoChip(label = mode.label, selected = c.reactMode == mode, onClick = {
+                        haptics.tick(); set(c.copy(reactMode = mode))
+                    })
+                }
+            }
+            Text(c.reactMode.subtitle, color = muted, fontSize = 11.sp)
+            if (c.reactMode != CoverReactMode.EVENTS) {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    PunchBand.values().forEach { band ->
+                        EternoChip(label = band.label, selected = c.reactBand == band, onClick = {
+                            haptics.tick(); set(c.copy(reactBand = band))
+                        })
+                    }
+                }
+                Text(c.reactBand.subtitle, color = muted, fontSize = 11.sp)
+                CompactLevel("Golpe × nível", c.reactHit, 0f..1f, default = d.reactHit) { set(c.copy(reactHit = it)) }
+                Text("Alto: pulsa a cada golpe, até em cima do 808. Baixo: segue o volume da faixa, como " +
+                    "as barras do espectro.", color = muted, fontSize = 11.sp)
+                CompactLevel("Soltura", c.reactRelease, 0f..1f, default = d.reactRelease) {
+                    set(c.copy(reactRelease = it))
+                }
+                CompactLevel("Ganho", c.reactGain, 0f..1f, default = d.reactGain) { set(c.copy(reactGain = it)) }
+                Text("Vale para o pulso, o fundo, a cor e o VHS no beat, os textos, o logo e o anel. A tremida " +
+                    "e as partículas continuam nos kicks detectados, porque precisam de um instante exato.",
+                    color = muted, fontSize = 11.sp)
+                if (!settings.beatSyncEnabled) {
+                    Text("Ligue o Beat Sync: o som direto vem da análise da música.",
+                        color = EternoColors.Warning, fontSize = 11.sp)
+                }
+            }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 CoverBeatTarget.values().forEach { target ->

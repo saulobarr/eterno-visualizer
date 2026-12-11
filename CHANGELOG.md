@@ -2,6 +2,42 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.9.0-audio-direct · Analisador 3.2 — som direto, fiel ao áudio como no Avee] — 2026-12-08
+
+- **Por que o Avee parecia mais fiel:**
+  - Lá, cada efeito lê a energia da banda quadro a quadro.
+  - Aqui, os efeitos contínuos só reagiam aos kicks que passavam no limiar. Cada um tinha uma queda fixa de 170 ms, e os golpes que a análise não detectava sumiam.
+- **Sinal direto** (`AudioPunch.kt`):
+  - Quatro bandas: Kick 40–120 Hz, Grave 30–250 Hz, Médio 250 Hz–2,5 kHz e Tudo.
+  - Filtradas no tempo (biquads RBJ) à taxa da amostra, com envelope de pico de ataque instantâneo, sem a janela da FFT borrando o ataque.
+  - Cada quadro guarda o pico dentro de ±meio hop do seu centro, em 8 bits lineares, normalizado ao p99,5 da própria música.
+  - Custo: cerca de 8% da análise.
+- **Leitura** (`PunchSignal`):
+  - Mistura o nível da banda (como uma barra de espectro) com o golpe: a subida sobre os 2–5 quadros anteriores, que ignora o tremido do 808.
+  - Depois vem um pico seguro com soltura escolhida.
+  - A borda de subida é interpolada entre quadros.
+  - É função pura do tempo de mídia. Prévia = MP4.
+- **Capa:** "O que a imagem segue" no grupo 03, com três modos:
+  - **Som direto** é o padrão em projetos novos.
+  - **Kicks detectados** é o modo antigo; projetos salvos antes desta versão continuam nele.
+  - **Misto**.
+  - Ajustes: banda, golpe × nível, soltura e ganho.
+  - O sinal move pulso, cor no beat, golpe de tela, brilho, textos, logo e o anel. Tremida e partículas seguem nos kicks detectados, que dão um instante exato por golpe.
+- **Avanço de exibição** (só na prévia, tocando):
+  - 2 × o intervalo medido entre quadros, limitado a 8–50 ms.
+  - Compensa o tempo que o quadro leva até aparecer na tela. Visual atrasado incomoda mais que adiantado (ITU-R BT.1359).
+  - A exportação não usa.
+- Cache da análise: formato v5, pasta `beatsync-v11` (as músicas são reanalisadas uma vez).
+- Testes novos (`AudioPunchTest`, 12 casos):
+  - pico do kick dentro de um quadro do ataque;
+  - tom grave fora da banda média;
+  - golpe cai entre kicks sobre um 808 segurado;
+  - determinismo e soltura monotônica;
+  - fallback sem sinal;
+  - JSON antigo segue em kicks detectados;
+  - avanço limitado.
+  - O codec agora cobre o sinal direto.
+
 ## [1.8.0-cover-logo · Capa · YouTube — looks prontos, kit do canal e logo animado] — 2026-12-08
 
 - **Looks prontos** (grupo "★" no topo do painel):

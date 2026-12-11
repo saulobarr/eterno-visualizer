@@ -44,13 +44,16 @@ internal data class BeatSyncTimeline(
     /** Avee-style ears provider: 48 linear bins 52.5-500 Hz per frame (8-bit). */
     val lowSpectrum: ByteArray = ByteArray(0),
     /** Continuous beat 0..1 per frame (every onset, ~123 ms release), like Avee's Beat. */
-    val beat: FloatArray = FloatArray(0)
+    val beat: FloatArray = FloatArray(0),
+    /** Analisador 3.2 direct signal: [PunchTracker.BANDS] linear 8-bit levels per frame. */
+    val punch: ByteArray = ByteArray(0)
 ) {
     init {
         require(timesUs.size == bass.size)
         require(intensity.isEmpty() || intensity.size == timesUs.size)
         require(lowSpectrum.isEmpty() || lowSpectrum.size == timesUs.size * LOW_FRAME)
         require(beat.isEmpty() || beat.size == timesUs.size)
+        require(punch.isEmpty() || punch.size == timesUs.size * PunchTracker.BANDS)
         require(kickTimesUs.size == kickStrengths.size)
         require(spectrum.isEmpty() || spectrum.size == timesUs.size * 64)
     }
@@ -255,6 +258,9 @@ internal class BeatSyncAnalyzer(private val sampleRate: Int, private val initial
     private val punchDb = ArrayList<Float>()
     private val clickDb = ArrayList<Float>()
     private val midDb = ArrayList<Float>()
+    // Analisador 3.2: time-domain band envelopes, sampled at each frame centre.
+    private val punchTracker = PunchTracker(sampleRate)
+    private val punchFrames = ArrayList<FloatArray>()
 
     init { require(sampleRate in 8000..192000) }
 
@@ -262,6 +268,7 @@ internal class BeatSyncAnalyzer(private val sampleRate: Int, private val initial
         for (i in 0 until count) {
             val sample = samples[i].coerceIn(-1f, 1f)
             ring[(totalSamples % size).toInt()] = sample
+            punchTracker.accept(sample)
             totalSamples++
             if (totalSamples >= size && (totalSamples - size) % hop == 0L) analyzeFrame()
             lowAccum += sample
@@ -306,6 +313,7 @@ internal class BeatSyncAnalyzer(private val sampleRate: Int, private val initial
             (nPunch >= .30f || (nLow >= .42f && nClick >= .25f))) (.62f * nLow + .30f * nPunch + .08f * nClick) else 0f
         val centerSample = totalSamples - size / 2
         times.add(initialTimeUs + centerSample * 1_000_000L / sampleRate)
+        punchFrames.add(FloatArray(PunchTracker.BANDS).also { punchTracker.frame(centerSample, hop / 2, it) })
         bassDb.add(low)
         punchDb.add(punch)
         clickDb.add(click)
@@ -470,7 +478,7 @@ internal class BeatSyncAnalyzer(private val sampleRate: Int, private val initial
             max(0L, totalSamples * 1_000_000L / sampleRate),
             spectrogram,
             rhythm,
-            intensity, lowSpectrum, beat
+            intensity, lowSpectrum, beat, AudioPunchLevels.encode(punchFrames)
         )
     }
 }

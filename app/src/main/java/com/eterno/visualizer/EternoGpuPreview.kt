@@ -349,6 +349,7 @@ internal class EternoGpuRenderer(
     private var buffer: FloatBuffer = ByteBuffer.allocateDirect(100_000 * 4)
         .order(ByteOrder.nativeOrder()).asFloatBuffer()
     private var lastFrameNs = 0L
+    private var frameIntervalMs = 16.7f
     private var statsStartNs = 0L
     private var frameCounter = 0
     private val drawTimes = FloatArray(180)
@@ -501,6 +502,11 @@ internal class EternoGpuRenderer(
         val dt = if (lastFrameNs == 0L) 1f / 30f
             else ((started - lastFrameNs) / 1_000_000_000f).coerceIn(0.001f, 0.05f)
         lastFrameNs = started
+        // Preview: follow the real refresh (60/90/120 Hz, or a slow GPU) for the display lead.
+        if (fixedMediaTimeUs == null && dt in .004f..0.049f) {
+            frameIntervalMs += (dt * 1000f - frameIntervalMs) * .05f
+            beatSync.displayLeadUs = BeatSyncBridge.displayLeadUs(frameIntervalMs)
+        }
         // Both live preview and the future EGL encoder use media-time FFT and effects.
         // fixedMediaTimeUs is the hook for an offscreen host to render any frame order.
         val requestedUs = fixedMediaTimeUs
@@ -1550,7 +1556,12 @@ internal class EternoGpuRenderer(
             else SectionMap.NONE, now, coverSection)
         val level = coverSection[0]
         val glitch = coverSection[4]
-        CoverStageMath.beatResponse(c, kickEnv, engine.bass, coverBeat)
+        // Analisador 3.2: the continuous reactions follow the sound itself (or the kicks).
+        val punchSignal = if (beatOfflineReady) beatSync.punch() else null
+        val react = CoverReact.drive(c, punchSignal, now, kickEnv)
+        val directOn = punchSignal?.available == true && c.reactMode != CoverReactMode.EVENTS
+        // The direct signal already carries the bass; the old bass share stays for kicks only.
+        CoverStageMath.beatResponse(c, react, if (directOn) 0f else engine.bass, coverBeat)
         coverBeat[0] *= level; coverBeat[1] *= level
         CoverStageMath.backgroundMotion(c, mediaSec, coverBgMotion)
         CoverStageMath.coverMotion(c, mediaSec, coverMotion)
@@ -1572,6 +1583,7 @@ internal class EternoGpuRenderer(
         if (beatOfflineReady && beatSync.hasTimeline())
             CoverFx.drives(shakeBus, coverFxPlan, c, now, beatFrame.intensity, coverFxDrives)
         else coverFxDrives.fill(0f)
+        CoverReact.fxDrives(c, punchSignal, now, coverFxDrives)
         CoverFx.vhs(c, coverFxDrives[2], coverVhs)
         // The glitch transition borrows the VHS lines and colour bleed for an instant.
         coverVhs[0] *= level
@@ -1637,7 +1649,8 @@ internal class EternoGpuRenderer(
         // Also forgets a failed image, so switching the logo back on retries it.
         if (!c.logoEnabled) coverLogo.release()
         if (logoOn) {
-            CoverLogo.motion(c, mediaSec, kickEnv, coverLogoFx)
+            // Gain above 1x is for the cover pulse; the logo keeps its 0..1 look.
+            CoverLogo.motion(c, mediaSec, react.coerceAtMost(1f), coverLogoFx)
             CoverStageMath.textRect(c.logoCorner, CoverLogo.height(c), c.logoMargin, coverLogo.aspect,
                 aspect, coverLogoRect, 0)
             // Pulse grows about the centre; float moves it up and down.
@@ -1672,11 +1685,11 @@ internal class EternoGpuRenderer(
         val songVis = CoverStageMath.songVisibility(c, mediaSec, duration)
         val reveal = c.songFx == CoverTextFx.REVEAL
         uniform1f(p, "uSongAlpha", if (songOn) CoverStageMath.textAlpha(c.songFx, c.songOpacity, c,
-            mediaSec, kickEnv, show) * (if (reveal) 1f else songVis) else 0f)
+            mediaSec, react, show) * (if (reveal) 1f else songVis) else 0f)
         uniform1f(p, "uSongReveal", if (reveal) songVis else -1f)
         uniform1f(p, "uSongLeft", if (c.songCorner.left) 1f else 0f)
         uniform1f(p, "uAuthorAlpha", if (authorOn)
-            CoverStageMath.textAlpha(c.authorFx, c.authorOpacity, c, mediaSec, kickEnv, show) else 0f)
+            CoverStageMath.textAlpha(c.authorFx, c.authorOpacity, c, mediaSec, react, show) else 0f)
         uniform1f(p, "uSongSheen", if (c.songFx == CoverTextFx.SHEEN) 1f else 0f)
         uniform1f(p, "uAuthorSheen", if (c.authorFx == CoverTextFx.SHEEN) 1f else 0f)
         uniform1f(p, "uProgress", if (c.progressBar && duration > 0f)
@@ -1705,7 +1718,8 @@ internal class EternoGpuRenderer(
         uniform2f(p, "uTransition", coverSection[1], coverSection[2])
         // The ring is a visualizer: calm parts dim it, but never switch it off.
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRing"), c.ringStyle.shaderValue,
-            c.ringAmount * (.4f + .6f * level), c.ringGap, engine.bass.coerceIn(0f, 1f))
+            c.ringAmount * (.4f + .6f * level), c.ringGap,
+            (if (directOn) react else engine.bass).coerceIn(0f, 1f))
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRingColor"),
             coverRingRgb[0], coverRingRgb[1], coverRingRgb[2], coverRingRgb[3])
         uniform1f(p, "uBeatColorMode", coverBeatRgb[3])

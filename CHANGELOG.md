@@ -15,7 +15,13 @@ Mudanças técnicas registradas em ordem cronológica, separando código, CI e t
 - **Exportação:** o .lrc salvo leva a tradução do mesmo jeito, e o app lê de volta. O .srt e o .ass continuam com uma língua só: o importador de .srt junta linhas quebradas, então uma segunda linha voltaria colada na frase.
 - A tradução anda com a frase (tamanho, giro, tremida no beat) e entra e sai junto com ela. Ela não tem animação letra por letra, para dar para ler. Ganha caixa de fundo quando a frase tem caixa. Tudo sai do tempo da música, então prévia = MP4.
 - Projetos antigos abrem com a tradução desligada.
-- Código: `LyricTranslation` e `LyricLine.translation` em `Lyrics.kt` (JSON, limpeza, colar, LRC); `LyricsMotion.translation`; letras da tradução no atlas do `LyricsRenderer`; painel em `LyricsStudioPanel` e `LyricsLineEditor`. Testes: `LyricsTranslationTest`, 5 casos.
+- Revisão:
+  - as letras da tradução entram no atlas por último e só quando ela está ligada (uma tradução em japonês não tira mais letras da frase);
+  - .lrc com 3 linhas no mesmo tempo (original, romanização, tradução) ou com uma linha vazia no mesmo tempo não espreme mais a frase;
+  - o .lrc salvo arredonda o tempo sem perder um segundo (12,996 s vira 00:13.00), então duas frases não se fundem na volta;
+  - "Dividir linhas longas" deixa a tradução só na primeira metade;
+  - a tradução entra no mesmo tempo da frase, inclusive na máquina de escrever.
+- Código: `LyricTranslation` e `LyricLine.translation` em `Lyrics.kt` (JSON, limpeza, colar, LRC); `LyricsMotion.translation`; letras da tradução no atlas do `LyricsRenderer`; painel em `LyricsStudioPanel` e `LyricsLineEditor`. Testes: `LyricsTranslationTest`, 8 casos.
 - Teste no Redmi: pendente.
 
 ## [1.14.0-end-screen · Capa — tela final do YouTube] — 2026-12-11

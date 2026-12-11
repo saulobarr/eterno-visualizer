@@ -57,6 +57,33 @@ class LyricsTranslationTest {
         assertEquals(lines.map { it.text to it.translation }, back.map { it.text to it.translation })
     }
 
+    @Test fun extraOrBlankSameTimeLinesNeverSqueezeThePhrase() {
+        // Original, romanisation, translation at the same time: the third line is dropped.
+        val three = LyricsParser.parse("[00:01.00]君が好き\n[00:01.00]kimi ga suki\n[00:01.00]Gosto de você\n[00:05.00]next", 9_000L)
+        assertEquals(2, three.size)
+        assertEquals("kimi ga suki", three[0].translation)
+        assertEquals(5000L, three[0].endMs)
+        // A blank line first at that time does not eat the phrase.
+        val blank = LyricsParser.parse("[00:10.00]\n[00:10.00]Hi\n[00:10.00]Oi\n[00:14.00]Go", 20_000L)
+        assertEquals("Hi", blank[0].text)
+        assertEquals("Oi", blank[0].translation)
+        assertEquals(14_000L, blank[0].endMs)
+    }
+
+    @Test fun lrcTimesRoundWithoutLosingASecondSoPhrasesNeverMerge() {
+        val lines = listOf(LyricLine(12_996, 14_000, "one"), LyricLine(14_000, 16_000, "two"))
+        val lrc = LyricsWriter.toLrc(LyricsTrack(enabled = true, lines = lines))
+        assertTrue(lrc.contains("[00:13.00]one"))
+        assertEquals(listOf("one", "two"), LyricsParser.parse(lrc, 20_000L).map { it.text })
+    }
+
+    @Test fun splittingALongPhraseKeepsItsTranslationOnce() {
+        val l = LyricLine(0, 4000, "this phrase is clearly much longer than the limit", translation = "tradução")
+        val out = LyricsTools.splitLong(listOf(l))
+        assertEquals(2, out.size)
+        assertEquals(listOf("tradução", null), out.map { it.translation })
+    }
+
     @Test fun pastedTranslationLinesUpWithThePhrasesSkippingBlankLines() {
         val lines = listOf(LyricLine(0, 1, "a"), LyricLine(1, 2, "b"), LyricLine(2, 3, "c", translation = "keep"))
         val out = LyricTranslation.paste(lines, "um\n\n  dois  \n")

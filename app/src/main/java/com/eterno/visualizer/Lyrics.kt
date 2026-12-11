@@ -226,12 +226,21 @@ object LyricsParser {
         }
         stamped.sortBy { it.first }   // stable: same-time lines keep the file order
         // 1.15.0: a second line with the same time is that line's translation (LRC convention).
+        // Further same-time lines (a romanisation and then the translation, or a blank) are
+        // dropped: they would start with the phrase and squeeze it to nothing.
         val merged = ArrayList<Triple<Long, String, String?>>()
         for ((start, words) in stamped) {
             val last = merged.lastOrNull()
-            if (last != null && last.first == start && last.third == null && last.second.isNotBlank() && words.isNotBlank())
-                merged[merged.lastIndex] = Triple(start, last.second, enhanced(words).first.ifBlank { null })
-            else merged.add(Triple(start, words, null))
+            if (last != null && last.first == start && last.second.isNotBlank()) {
+                if (last.third == null && words.isNotBlank())
+                    merged[merged.lastIndex] = Triple(start, last.second, enhanced(words).first.ifBlank { null })
+                continue
+            }
+            if (last != null && last.first == start && words.isNotBlank()) {
+                merged[merged.lastIndex] = Triple(start, words, null)   // a blank came first
+                continue
+            }
+            merged.add(Triple(start, words, null))
         }
         val raw = merged.mapIndexedNotNull { i, (start, rawWords, translation) ->
             val (words, times) = enhanced(rawWords)

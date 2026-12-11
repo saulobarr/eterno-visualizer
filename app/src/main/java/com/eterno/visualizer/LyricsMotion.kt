@@ -160,9 +160,11 @@ object LyricsTools {
         val n = a.split(' ').count { it.isNotEmpty() }
         val lookA = l.looks?.filterKeys { it < n }?.takeIf { it.isNotEmpty() }
         val lookB = l.looks?.filterKeys { it >= n }?.mapKeys { it.key - n }?.takeIf { it.isNotEmpty() }
-        if (!l.timed) return@flatMap listOf(l.copy(text = a, looks = lookA), l.copy(text = b, looks = lookB))
+        // The translation is of the whole phrase: it stays with the first half only.
+        if (!l.timed) return@flatMap listOf(l.copy(text = a, looks = lookA),
+            l.copy(text = b, looks = lookB, translation = null))
         val at = l.startMs + (l.endMs - l.startMs) * a.length / (a.length + b.length).coerceAtLeast(1)
-        listOf(l.copy(endMs = at, text = a, looks = lookA), l.copy(startMs = at, text = b, looks = lookB))
+        listOf(l.copy(endMs = at, text = a, looks = lookA), l.copy(startMs = at, text = b, looks = lookB, translation = null))
     }
 
     /** Shift every timed line by [deltaMs] (global sync fix). */
@@ -582,7 +584,7 @@ object LyricsMotion {
                     if (wordLook != null && wordLook.color != 0) (wordLook.color and 0x00FFFFFF) or (0xFF shl 24) else tint))
             }
             translation(track, line, measure, emPx, maxEm, blockH, blockScale, blockRot, cx, cy, bdx, bdy,
-                ageMs, exitR, if (beatOn) bt.glow * env * .6f else 0f, glyphs, boxes)
+                ageMs, inMs, exitR, if (beatOn) bt.glow * env * .6f else 0f, glyphs, boxes)
             if (st.boxOpacity > .001f) {
                 val lineAlpha = minOf((ageMs / 160f).coerceIn(0f, 1f), 1 - exitR) * st.opacity
                 for ((ri, rw) in widths.withIndex()) {
@@ -608,7 +610,7 @@ object LyricsMotion {
      */
     private fun translation(track: LyricsTrack, line: LyricLine, measure: GlyphMeasure, emPx: Float, maxEm: Float,
                             blockH: Float, blockScale: Float, blockRot: Float, cx: Float, cy: Float,
-                            bdx: Float, bdy: Float, ageMs: Float, exitR: Float, glow: Float,
+                            bdx: Float, bdy: Float, ageMs: Float, inMs: Int, exitR: Float, glow: Float,
                             glyphs: MutableList<GlyphDraw>, boxes: MutableList<BoxDraw>) {
         val tr = track.translation
         val text = line.translation
@@ -617,7 +619,8 @@ object LyricsMotion {
         val k = tr.size
         val (pieces, widths) = layout(text, st, measure, maxEm / k, emphasisOn = false)
         if (pieces.isEmpty()) return
-        val fadeIn = if (an.inMs <= 0) 1f else (ageMs / an.inMs).coerceIn(0f, 1f)
+        // Same entry length as the phrase (the typewriter stretches it).
+        val fadeIn = if (inMs <= 0) 1f else (ageMs / inMs).coerceIn(0f, 1f)
         val alpha = (minOf(fadeIn, 1f - exitR) * tr.opacity * st.opacity).coerceIn(0f, 1f)
         if (alpha <= .002f) return
         val rows = widths.size

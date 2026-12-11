@@ -66,8 +66,9 @@ object LyricsWriter {
 
     /** [mm:ss.cc] — minutes are not wrapped at 60, so a long mix still reads correctly. */
     private fun lrcTime(ms: Long): String {
-        val t = ms.coerceAtLeast(0L)
-        return "%02d:%02d.%02d".format(t / 60_000, (t / 1000) % 60, ((t % 1000) + 5) / 10 % 100)
+        // Round to whole hundredths first so 12.996 s becomes 00:13.00, not 00:12.00.
+        val cs = (ms.coerceAtLeast(0L) + 5) / 10
+        return "%02d:%02d.%02d".format(cs / 6000, (cs / 100) % 60, cs % 100)
     }
 
     /** HH:MM:SS,mmm — SRT wants milliseconds and a comma. */

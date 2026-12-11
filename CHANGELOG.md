@@ -22,7 +22,14 @@ Mudanças técnicas registradas em ordem cronológica, separando código, CI e t
 - **Limite de segurança:** a inclinação 3D da capa tem um teto (yaw 0,90 e pitch 0,60 rad), para a perspectiva nunca virar do avesso, mesmo com shake e virada juntos.
 - **Tempo:** tudo vem do tempo da música e dos trechos analisados. A retícula e as linhas usam células fixas do quadro, então a prévia e o MP4 ficam iguais.
 - **Projetos antigos:** abrem iguais, com os efeitos novos em 0%.
-- **Testes:** novo `CoverScreenFx2Test` (7 casos). O teste de saltos das transições não vale para o Estrobo, que é feito de pulsos secos de propósito.
+- **Correções da revisão:**
+  - No modo "só nos drops", Chicote, Rodopio e Virada 3D agora alternam o lado de um drop para o outro.
+  - A barra de interferência não pula mais a cada 41 s.
+  - O rastro do Chicote é um borrão contínuo, sem cópias fantasmas, e tem mais margem de zoom.
+- **Limites conhecidos:**
+  - A Retícula fica mais suave numa prévia pequena (menos de ~500 px de altura) do que no MP4, para não criar moiré. É o mesmo compromisso das linhas de varredura.
+  - Com Profundidade de campo ligada, a separação de cores do fundo também fica desfocada longe da capa.
+- **Testes:** novo `CoverScreenFx2Test` (8 casos). O teste de saltos das transições não vale para o Estrobo, que é feito de pulsos secos de propósito.
 - **Redmi:** ainda não testado no aparelho.
 
 ## [1.22.0-depth-shakes · Shakes com profundidade 3D] — 2026-12-11

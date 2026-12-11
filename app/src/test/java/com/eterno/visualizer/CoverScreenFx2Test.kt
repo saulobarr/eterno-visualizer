@@ -72,6 +72,18 @@ class CoverScreenFx2Test {
         }
     }
 
+    @Test fun dropsOnlyAlsoAlternatesTheSide() {
+        val c = CoverStageControls().copy(sectionsEnabled = true, transitionStyle = CoverTransitionStyle.FLIP,
+            transitionWhen = CoverTransitionWhen.DROPS, transitionStrength = 1f)
+        val out = FloatArray(CoverSectionFx.SIZE)
+        CoverSectionFx.evaluate(c, map, 10_000_000L, out)
+        val first = out[CoverSectionFx.FLIP]
+        CoverSectionFx.evaluate(c, map, 30_000_000L, out)
+        val second = out[CoverSectionFx.FLIP]
+        assertTrue(abs(first) > .9f && abs(second) > .9f)
+        assertTrue("drops alternate", first * second < 0f)
+    }
+
     @Test fun dropsOnlySkipsTheCalmingBoundary() {
         val c = CoverStageControls().copy(sectionsEnabled = true, transitionStyle = CoverTransitionStyle.RGB,
             transitionWhen = CoverTransitionWhen.DROPS, transitionStrength = 1f)

@@ -401,9 +401,10 @@ float dust(vec2 p, float t) {
     return acc;
 }
 
-// Interference bar phase from the 24 fps step (media time): one roll in ~2.6 s.
-float t_bars(float frameStep) {
-    return frameStep / 24.0 * 0.38;
+// Interference bar phase from the 24 fps step of the media time (not the wrapped
+// frameStep, which would jump every ~41.5 s): one roll in ~2.6 s.
+float t_bars(float t) {
+    return fract(floor(t * 24.0) / 24.0 * 0.38);
 }
 
 // Colour-only screen effects; frame-space cells, so preview and MP4 match.
@@ -461,13 +462,13 @@ vec3 screenColor(vec3 c, vec3 tint, vec2 uv, float aspect, float lineId, float f
     if (uFxC.y > 0.001) {
         // Interference: a bright bar rolls up the frame with torn lines inside it,
         // over a slow dark hum bar (mains hum on an old set).
-        float by = fract(t_bars(frameStep));
+        float by = t_bars(uTime);
         float dy = abs(uv.y - by);
         dy = min(dy, 1.0 - dy);
         float bar = smoothstep(0.075, 0.0, dy);
         float torn = hash12(vec2(lineId * 0.73, frameStep * 1.3)) - 0.5;
         c = c * (1.0 + 0.30 * bar * uFxC.y) + (0.05 + 0.30 * torn) * bar * uFxC.y;
-        float hum = 0.5 + 0.5 * sin((uv.y + frameStep / 24.0 * 0.21) * 6.2831853 * 1.5);
+        float hum = 0.5 + 0.5 * sin((uv.y + fract(floor(uTime * 24.0) / 24.0 * 0.21)) * 6.2831853 * 1.5);
         c *= 1.0 - 0.14 * uFxC.y * hum;
     }
     if (uBeatColor.a > 0.001) {

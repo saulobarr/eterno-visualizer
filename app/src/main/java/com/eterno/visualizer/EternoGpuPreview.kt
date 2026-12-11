@@ -2142,14 +2142,16 @@ internal class EternoGpuRenderer(
         val postRoll = postCamera[2] + (if (cam) coverShake[2] else 0f) + CoverSectionFx.SPIN_ROLL * spin
         val punch = coverSection[3]
         val postZoom = (postCamera[3] + cinemaParams[6]) * camZoom * (1f + .12f * punch) *
-            (1f + .12f * kotlin.math.abs(whip)) * (1f + .05f * rgbShock) *
+            (1f + .15f * kotlin.math.abs(whip)) * (1f + .05f * rgbShock) *
             CoverSectionFx.rollCover(CoverSectionFx.SPIN_ROLL * spin, aspect)
         uniform2f(p, "uShake", postShakeX, postShakeY)
         uniform1f(p, "uRoll", postRoll)
         uniform1f(p, "uZoom", postZoom)
         // Like the shake: a fading punch below 1% is not worth the 10-tap blur.
         val punchSum = .25f * punch + .18f * kotlin.math.abs(spin) + .06f * rgbShock
-        val punchAmount = if (punchSum >= .01f) punchSum else 0f
+        // A strong whip smear needs the 10-tap path: the 4-tap one shows ghost copies.
+        val punchAmount = if (punchSum >= .01f) punchSum
+            else if (kotlin.math.abs(whip) > .02f) .004f else 0f
         uniform1f(p, "uAmount", postCamera[4] + shakeAmount + punchAmount)
         val glitchSplit = .010f * coverSection[4] + .022f * rgbShock
         uniform2f(p, "uSplit", postCamera[5] + split + glitchSplit, postCamera[6] - split * .4f)

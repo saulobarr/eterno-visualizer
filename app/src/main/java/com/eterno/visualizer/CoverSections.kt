@@ -37,6 +37,12 @@ enum class CoverTransitionWhen(val label: String) {
 internal class SectionMap(val boundariesUs: LongArray, val heavy: BooleanArray) {
     init { require(heavy.size == boundariesUs.size + 1) }
 
+    /** How many drops come before each boundary (counting the boundary itself). */
+    private val dropOrdinal = IntArray(boundariesUs.size).also {
+        var n = 0
+        for (j in boundariesUs.indices) { if (heavy[j + 1] && !heavy[j]) n++; it[j] = n }
+    }
+
     /** Number of calm-to-heavy changes (drops). */
     val drops: Int get() = (1 until heavy.size).count { heavy[it] && !heavy[it - 1] }
 
@@ -88,7 +94,9 @@ internal class SectionMap(val boundariesUs: LongArray, val heavy: BooleanArray) 
             val drop = heavy[j + 1] && !heavy[j]
             if (on == CoverTransitionWhen.DROPS && !drop) continue
             val v = shape(style, (timeUs - boundariesUs[j]) / 1_000_000f)
-            if (v > best) { best = v; side = if (j % 2 == 0) 1f else -1f }
+            // Count only the selected boundaries, so "drops only" alternates too.
+            val k = if (on == CoverTransitionWhen.DROPS) dropOrdinal[j] - 1 else j
+            if (v > best) { best = v; side = if (k % 2 == 0) 1f else -1f }
         }
         return side
     }

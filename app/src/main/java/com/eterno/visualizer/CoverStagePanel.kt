@@ -905,6 +905,46 @@ internal fun CoverStagePanel(
             }
         }
 
+        PersonalizationGroup("🔔", "Botão Inscreva-se",
+            if (c.subEnabled) "Aos ${formatSubTime(c.subAt)}" + (if (c.subEvery > 0f) " · a cada ${c.subEvery.toInt()} s" else "")
+            else "Um botão animado que aparece, é clicado e toca o sino", c.subEnabled) {
+            CompactToggle("Ativar", c.subEnabled) { set(c.copy(subEnabled = it)) }
+            if (c.subEnabled) {
+                Text("Desenhado do zero, sem marca de nenhuma plataforma. Uma seta entra, clica, " +
+                    "o botão vira \"inscrito\" e o sino balança.", color = EternoColors.Muted, fontSize = 11.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val current = CoverSubscribe.languageOf(c)
+                    CoverSubscribe.Language.values().forEach { lang ->
+                        EternoChip(label = lang.label, selected = current == lang, onClick = {
+                            haptics.tick(); set(c.copy(subText = lang.text, subDoneText = lang.done))
+                        })
+                    }
+                }
+                CompactLevel("Aparece em", c.subAt, 0f..300f, display = formatSubTime(c.subAt), default = d.subAt) {
+                    set(c.copy(subAt = kotlin.math.round(it)))
+                }
+                CompactLevel("Repetir", c.subEvery, 0f..CoverSubscribe.MAX_EVERY,
+                    display = if (c.subEvery <= 0f) "Só uma vez" else "a cada ${c.subEvery.toInt()} s", default = 0f) {
+                    val v = kotlin.math.round(it / 5f) * 5f
+                    set(c.copy(subEvery = if (v < CoverSubscribe.MIN_EVERY) 0f else v))
+                }
+                CompactLevel("Tamanho", c.subSize, 0f..1f, default = d.subSize) { set(c.copy(subSize = it)) }
+                CompactLevel("Posição horizontal", c.subX, 0f..1f, default = d.subX) { set(c.copy(subX = it)) }
+                CompactLevel("Posição vertical", c.subY, 0f..1f, default = d.subY) { set(c.copy(subY = it)) }
+                OutlinedTextField(value = c.subText,
+                    onValueChange = { onSettingsChange(settings.copy(cover = c.copy(
+                        subText = it.replace('\n', ' ').take(CoverSubscribe.MAX_TEXT)))) },
+                    label = { Text("Texto do botão") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = c.subDoneText,
+                    onValueChange = { onSettingsChange(settings.copy(cover = c.copy(
+                        subDoneText = it.replace('\n', ' ').take(CoverSubscribe.MAX_TEXT)))) },
+                    label = { Text("Texto depois do clique") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                CompactToggle("Sino", c.subBell) { set(c.copy(subBell = it)) }
+                CompactToggle("Seta clicando", c.subCursor) { set(c.copy(subCursor = it)) }
+                HexSetting("Cor do botão (#RRGGBB)", c.subColorHex) { set(c.copy(subColorHex = it)) }
+            }
+        }
+
         PersonalizationGroup("15", "Efeitos extras", "Adicione o que quiser; em 0% fica desligado") {
             CompactLevel("Poeira de luz", c.fxDust, 0f..1f, default = d.fxDust) { set(c.copy(fxDust = it)) }
             CompactLevel("Luz vazada", c.fxLightLeak, 0f..1f, default = d.fxLightLeak) {
@@ -1073,4 +1113,10 @@ private fun CoverPlayerGroup(c: CoverStageControls, set: (CoverStageControls) ->
             HexSetting("Cor de destaque (#RRGGBB)", c.playerAccentHex) { set(c.copy(playerAccentHex = it)) }
         }
     }
+}
+
+/** "0:08" style time for the subscribe button sliders. */
+private fun formatSubTime(sec: Float): String {
+    val t = sec.coerceAtLeast(0f).toInt()
+    return "%d:%02d".format(t / 60, t % 60)
 }

@@ -330,6 +330,21 @@ data class CoverStageControls(
     /** How dark the scene gets behind the end screen (0..1). */
     val endDim: Float = .65f,
     val endAccentHex: String = "#FFFFFF",
+    // Animated subscribe button (1.26.0): a generic pill drawn from scratch, off by default.
+    val subEnabled: Boolean = false,
+    /** Media second of the first appearance. */
+    val subAt: Float = 8f,
+    /** Comes back every N seconds; 0 = only once. */
+    val subEvery: Float = 0f,
+    /** Centre as frame fractions (y from the top). */
+    val subX: Float = .5f,
+    val subY: Float = .84f,
+    val subSize: Float = .50f,
+    val subText: String = "INSCREVA-SE",
+    val subDoneText: String = "INSCRITO",
+    val subColorHex: String = "#E5383B",
+    val subBell: Boolean = true,
+    val subCursor: Boolean = true,
     // Efeitos 2.0 (1.18.0): background, cover and front layers; 0 = off. They also
     // work on the Shorts black backdrop and around the player's cover.
     /** Fundo: neon floor and ceiling grid in perspective, running towards the camera. */
@@ -495,7 +510,16 @@ data class CoverStageControls(
         endText = endText.replace('\n', ' ').trim().take(CoverEndScreen.MAX_TEXT),
         endSubText = endSubText.replace('\n', ' ').trim().take(CoverEndScreen.MAX_TEXT),
         endDim = endDim.unit(.65f),
-        endAccentHex = StudioHex.safe(endAccentHex, "#FFFFFF")
+        endAccentHex = StudioHex.safe(endAccentHex, "#FFFFFF"),
+        subAt = subAt.valid(0f, CoverSubscribe.MAX_AT, 8f),
+        subEvery = if (subEvery.isFinite() && subEvery > 0f)
+            subEvery.coerceIn(CoverSubscribe.MIN_EVERY, CoverSubscribe.MAX_EVERY) else 0f,
+        subX = subX.unit(.5f),
+        subY = subY.unit(.84f),
+        subSize = subSize.unit(.50f),
+        subText = subText.replace('\n', ' ').trim().take(CoverSubscribe.MAX_TEXT),
+        subDoneText = subDoneText.replace('\n', ' ').trim().take(CoverSubscribe.MAX_TEXT),
+        subColorHex = StudioHex.safe(subColorHex, "#E5383B")
     )
 
     /** True when the player card replaces the square and the overlay texts. */
@@ -1158,6 +1182,17 @@ internal object CoverStageJson {
         put("endGuides", c.endGuides)
         put("endDim", c.endDim.toDouble())
         put("endAccentHex", c.endAccentHex)
+        put("subEnabled", c.subEnabled)
+        put("subAt", c.subAt.toDouble())
+        put("subEvery", c.subEvery.toDouble())
+        put("subX", c.subX.toDouble())
+        put("subY", c.subY.toDouble())
+        put("subSize", c.subSize.toDouble())
+        put("subText", c.subText)
+        put("subDoneText", c.subDoneText)
+        put("subColorHex", c.subColorHex)
+        put("subBell", c.subBell)
+        put("subCursor", c.subCursor)
         put("fxGrid", c.fxGrid.toDouble())
         put("fxFloaters", c.fxFloaters.toDouble())
         put("fxFloaterSize", c.fxFloaterSize.toDouble())
@@ -1359,6 +1394,18 @@ internal object CoverStageJson {
             endGuides = o.optBoolean("endGuides", d.endGuides),
             endDim = f("endDim", d.endDim),
             endAccentHex = o.optString("endAccentHex", d.endAccentHex),
+            // Projects saved before 1.26.0 have no subscribe button.
+            subEnabled = o.optBoolean("subEnabled", d.subEnabled),
+            subAt = f("subAt", d.subAt),
+            subEvery = f("subEvery", d.subEvery),
+            subX = f("subX", d.subX),
+            subY = f("subY", d.subY),
+            subSize = f("subSize", d.subSize),
+            subText = o.optString("subText", d.subText),
+            subDoneText = o.optString("subDoneText", d.subDoneText),
+            subColorHex = o.optString("subColorHex", d.subColorHex),
+            subBell = o.optBoolean("subBell", d.subBell),
+            subCursor = o.optBoolean("subCursor", d.subCursor),
             // Projects saved before 1.18.0 have none of the new effects.
             fxGrid = f("fxGrid", d.fxGrid),
             fxFloaters = f("fxFloaters", d.fxFloaters),

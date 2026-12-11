@@ -2,6 +2,16 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.16.1-preview-bars · Shorts — Prévia 30s sem barras] — 2026-12-11
+
+- Novo botão **"Barras da música"** no grupo Player · Shorts. Aparece só no estilo Prévia 30s e vem ligado.
+  - Desligado, as barras da forma de onda somem e fica só o quadro enchendo com o progresso.
+  - A borda ondulada do quadro continua.
+  - A linha de agulhas entre o "30" e o botão de parar continua; ela sai com "Botões, progresso e tempo".
+- O efeito só passa a valer no shader (`uBars`). Projetos antigos e os looks mantêm as barras.
+- Teste JVM em `CoverPlayerTest`. Render no PC com e sem barras, em 16:9 e 9:16.
+- Redmi: aprovado pelo fundador até 1.16.0. Este ajuste ainda não foi testado no aparelho.
+
 ## [1.16.0-audio-808 · Analisador 3.3 — kick separado do 808, prévia = MP4 na reação] — 2026-12-11
 
 - **Kick separado do 808 (Analisador 3.3):** quando o grave continua soando e não há o "clique" do batedor (2,5–6 kHz), o golpe é uma nota de 808, não um kick. Ele fica com metade da força, então a tremida, o pulso e as partículas reagem mais ao kick de verdade.

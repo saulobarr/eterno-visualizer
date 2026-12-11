@@ -2,27 +2,31 @@
 
 **Atualizado:** 2026-11-19. **Fase ativa:** Fase 0 do documento-mestre v2.0 (baseline e diagnóstico), com a Fase 1 começando pelos blocos que não mudam o visual.
 
+## Shorts — Prévia 30s sem barras, 1.16.1-preview-bars (11/12)
+- [x] Botão "Barras da música" (só no Prévia 30s): desligado, fica só o quadro enchendo.
+- [ ] Teste no Redmi.
+
 ## Analisador 3.3 — kick separado do 808, 1.16.0-audio-808 (11/12)
 - [x] Nota de 808 sem clique reage com metade da força, só em música onde o kick clica. Medido nas 4 músicas de estudo (arquivos fora do repositório).
 - [x] A prévia usa a análise sempre que ela está pronta, como o MP4. O botão "Kick independente" saiu do editor.
 - [x] Testes JVM (`Kick808Test`).
-- [ ] Teste no Redmi (ouvir kick e 808).
+- [x] Teste no Redmi: aprovado pelo fundador (11/12), junto com 1.13.0, 1.14.0 e 1.15.0.
 
 ## Letra — linha de tradução, 1.15.0-lyrics-translation (11/12)
 - [x] Liga e desliga, em cima ou embaixo, tamanho, distância, opacidade e cor. Tradução por frase, colar tudo, ou .lrc com duas linhas no mesmo tempo (ida e volta).
 - [x] Testes JVM (`LyricsTranslationTest`).
-- [ ] Teste no Redmi.
+- [x] Teste no Redmi: aprovado pelo fundador (11/12).
 
 ## Capa — tela final do YouTube, 1.14.0-end-screen (11/12)
 - [x] Liga e desliga, duração de 5 a 20 s, 3 arranjos, textos, molduras-guia, escurecimento e cor. Parada (depois da câmera), para encaixar no YouTube Studio.
 - [x] Testes JVM (`CoverEndScreenTest`) e render no PC em WebGL2, em 16:9 e 9:16.
-- [ ] Teste no Redmi.
+- [x] Teste no Redmi: aprovado pelo fundador (11/12).
 
 ## Shorts — 3 templates de player, 1.13.0-shorts-player (11/12)
 - [x] Estudados os 5 vídeos de referência do fundador: 3 estilos (Prévia 30s, Player de vidro, Cápsula de ondas), redesenhados no estilo do Eterno, sem marcas de terceiros.
 - [x] Player é uma camada da Capa (looks, kit, tremida, letra e exportação continuam valendo). Controles com liga e desliga para tudo.
 - [x] Renderizado no PC em WebGL2, em 16:9 e 9:16.
-- [ ] Teste no Redmi.
+- [x] Teste no Redmi: aprovado pelo fundador (11/12).
 - Pedido do fundador (11/12): depois disso vêm a tela final (com liga, desliga e ajustes), a linha de tradução (com liga e desliga) e a melhoria do áudio (kick separado do 808).
 
 ## Prévia segue a música sem PCM, 1.12.1-preview-clock (11/12)

@@ -816,6 +816,11 @@ private fun CoverPlayerGroup(c: CoverStageControls, set: (CoverStageControls) ->
                 color = muted, fontSize = 11.sp)
             CompactToggle("Botões, progresso e tempo", c.playerControls) { set(c.copy(playerControls = it)) }
             CompactToggle("Abrir e fechar animado", c.playerIntro) { set(c.copy(playerIntro = it)) }
+            if (c.playerStyle == CoverPlayerStyle.PREVIEW) {
+                CompactToggle("Barras da música", c.playerBars) { set(c.copy(playerBars = it)) }
+                if (!c.playerBars) Text("Sem as barras, fica só o quadro enchendo com o progresso.",
+                    color = muted, fontSize = 11.sp)
+            }
             CompactLevel("Tamanho", c.playerSize, 0f..1f, default = d.playerSize) { set(c.copy(playerSize = it)) }
             CompactLevel("Altura na tela", c.playerY, -1f..1f, default = d.playerY,
                 display = when {

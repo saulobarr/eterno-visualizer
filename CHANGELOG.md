@@ -2,6 +2,29 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.10.0-text-position · Capa · YouTube — posição livre dos textos e do logo] — 2026-12-08
+
+- Grupos "Nome da música", "12 Assinatura" e "13 Logo do canal" ganham dois controles: **Posição horizontal (← →)** e **Posição vertical (↓ ↑)**.
+  - Cada slider só anda para longe do canto escolhido: 0% é o canto, 100% é o outro lado do quadro (com o sinal da direção, ← − e → +).
+  - Trocar de canto começa de novo a partir desse canto.
+  - Tocar no valor permite digitar; o ↺ e "Voltar ao canto" restauram o canto.
+- O retângulo fica sempre inteiro dentro do quadro (`CoverStageMath.textRect` com `moveX` e `moveY`). O tamanho não muda.
+  - Guarda da borda a mesma folga do canto, até 3,5% (`SAFE_EDGE`), para o zoom da câmera e a borda CRT não cortarem letras.
+  - O logo ganha folga extra para o pulso, a flutuação e o balanço.
+- O aviso de logo sobre a assinatura agora considera a posição, não só o canto.
+- Projetos antigos ficam no canto. Os looks prontos preservam a posição (é identidade do canal), e o kit do canal salva a posição.
+- Testes novos em `CoverTextPositionTest` (10 casos):
+  - 0% igual ao de antes;
+  - deslocamento sem mudar o tamanho;
+  - borda de segurança;
+  - folga do logo;
+  - um eixo não mexe no outro;
+  - direção dos sliders;
+  - valores inválidos são corrigidos;
+  - JSON;
+  - looks;
+  - rótulos.
+
 ## [1.9.0-audio-direct · Analisador 3.2 — som direto, fiel ao áudio como no Avee] — 2026-12-08
 
 - **Por que o Avee parecia mais fiel:**

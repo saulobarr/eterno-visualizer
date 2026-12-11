@@ -218,6 +218,9 @@ data class CoverStageControls(
     val logoCorner: CoverCorner = CoverCorner.TOP_LEFT,
     val logoSize: Float = .35f,
     val logoMargin: Float = .45f,
+    /** Free position from the corner (1.10.0): -1..1 of the frame, x right, y up. */
+    val logoOffsetX: Float = 0f,
+    val logoOffsetY: Float = 0f,
     val logoOpacity: Float = .90f,
     val logoAnim: CoverLogoAnim = CoverLogoAnim.PULSE,
     val logoAnimAmount: Float = .50f,
@@ -226,6 +229,8 @@ data class CoverStageControls(
     val songCorner: CoverCorner = CoverCorner.BOTTOM_LEFT,
     val songSize: Float = .35f,
     val songMargin: Float = .45f,
+    val songOffsetX: Float = 0f,
+    val songOffsetY: Float = 0f,
     val songOpacity: Float = .92f,
     val songFx: CoverTextFx = CoverTextFx.REVEAL,
     val songTiming: CoverTextTiming = CoverTextTiming.START_END,
@@ -241,6 +246,8 @@ data class CoverStageControls(
     val authorCorner: CoverCorner = CoverCorner.TOP_RIGHT,
     val authorSize: Float = .30f,
     val authorMargin: Float = .45f,
+    val authorOffsetX: Float = 0f,
+    val authorOffsetY: Float = 0f,
     val authorOpacity: Float = .60f,
     val authorFx: CoverTextFx = CoverTextFx.BREATHE,
     // Automatic intro and outro (seconds of media time).
@@ -321,10 +328,14 @@ data class CoverStageControls(
         ringColorHex = StudioHex.safe(ringColorHex, "#7FE8FF"),
         logoSize = logoSize.unit(.35f),
         logoMargin = logoMargin.unit(.45f),
+        logoOffsetX = logoOffsetX.valid(-1f, 1f, 0f),
+        logoOffsetY = logoOffsetY.valid(-1f, 1f, 0f),
         logoOpacity = logoOpacity.unit(.90f),
         logoAnimAmount = logoAnimAmount.unit(.50f),
         songSize = songSize.unit(.35f),
         songMargin = songMargin.unit(.45f),
+        songOffsetX = songOffsetX.valid(-1f, 1f, 0f),
+        songOffsetY = songOffsetY.valid(-1f, 1f, 0f),
         songOpacity = songOpacity.unit(.92f),
         songShowSeconds = songShowSeconds.valid(2f, 30f, 8f),
         songRepeatSeconds = songRepeatSeconds.valid(20f, 600f, 90f),
@@ -332,6 +343,8 @@ data class CoverStageControls(
         authorText = authorText.replace('\n', ' ').trim().take(MAX_AUTHOR),
         authorSize = authorSize.unit(.30f),
         authorMargin = authorMargin.unit(.45f),
+        authorOffsetX = authorOffsetX.valid(-1f, 1f, 0f),
+        authorOffsetY = authorOffsetY.valid(-1f, 1f, 0f),
         authorOpacity = authorOpacity.unit(.60f),
         introSeconds = introSeconds.valid(.5f, 6f, 2f),
         outroSeconds = outroSeconds.valid(.5f, 8f, 2.5f)
@@ -566,15 +579,41 @@ internal object CoverStageMath {
     /**
      * Rectangle (x0, y0, x1, y1) of an overlay text in frame-height units, centre 0,
      * y up. [texAspect] = texture width / height; [height] = text block height.
+     * [moveX] / [moveY] (-1..1) slide it from its corner by that share of the frame
+     * width / height (x right, y up). A moved item keeps the corner's own inset from
+     * every edge, up to [SAFE_EDGE] + [motionPad] (room for the logo's pulse and
+     * swing), so the camera zoom and the CRT edge do not cut it.
      */
     fun textRect(corner: CoverCorner, height: Float, margin: Float, texAspect: Float,
-                 aspect: Float, out: FloatArray, offset: Int = 0) {
+                 aspect: Float, out: FloatArray, offset: Int = 0,
+                 moveX: Float = 0f, moveY: Float = 0f, motionPad: Float = 0f) {
         val m = .02f + .08f * margin
         val w = min(height * texAspect, aspect - 2f * m)
         val h = w / texAspect.coerceAtLeast(.01f)
-        val x0 = if (corner.left) -aspect / 2f + m else aspect / 2f - m - w
-        val y0 = if (corner.top) .5f - m - h else -.5f + m
+        var x0 = if (corner.left) -aspect / 2f + m else aspect / 2f - m - w
+        var y0 = if (corner.top) .5f - m - h else -.5f + m
+        // The same inset as the corner itself (up to the safe edge plus the motion room),
+        // so a corner item is unchanged and moving it never jumps on the other axis.
+        if (moveX != 0f || moveY != 0f) {
+            val inset = min(SAFE_EDGE + motionPad.coerceAtLeast(0f), m)
+            x0 = (x0 + moveX.coerceIn(-1f, 1f) * aspect)
+                .coerceIn(-aspect / 2f + inset, max(-aspect / 2f + inset, aspect / 2f - inset - w))
+            y0 = (y0 + moveY.coerceIn(-1f, 1f)).coerceIn(-.5f + inset, max(-.5f + inset, .5f - inset - h))
+        }
         out[offset] = x0; out[offset + 1] = y0; out[offset + 2] = x0 + w; out[offset + 3] = y0 + h
+    }
+
+    /** Inset kept from the frame edge by a moved text or logo (camera zoom + CRT edge). */
+    const val SAFE_EDGE = .035f
+
+    /** Slider range of a position offset: always away from the chosen corner. */
+    fun offsetRangeX(corner: CoverCorner) = if (corner.left) 0f..1f else -1f..0f
+    fun offsetRangeY(corner: CoverCorner) = if (corner.top) -1f..0f else 0f..1f
+
+    /** Panel label of a position offset: "+12%", "-30%" or "0%" (the corner). */
+    fun offsetLabel(v: Float): String {
+        val p = kotlin.math.round(v * 100f).toInt()
+        return if (p > 0) "+$p%" else "$p%"
     }
 
     /** Height of the song block (title + artist) and of the author line. */
@@ -690,6 +729,8 @@ internal object CoverStageJson {
         put("logoCorner", c.logoCorner.name)
         put("logoSize", c.logoSize.toDouble())
         put("logoMargin", c.logoMargin.toDouble())
+        put("logoOffsetX", c.logoOffsetX.toDouble())
+        put("logoOffsetY", c.logoOffsetY.toDouble())
         put("logoOpacity", c.logoOpacity.toDouble())
         put("logoAnim", c.logoAnim.name)
         put("logoAnimAmount", c.logoAnimAmount.toDouble())
@@ -697,6 +738,8 @@ internal object CoverStageJson {
         put("songCorner", c.songCorner.name)
         put("songSize", c.songSize.toDouble())
         put("songMargin", c.songMargin.toDouble())
+        put("songOffsetX", c.songOffsetX.toDouble())
+        put("songOffsetY", c.songOffsetY.toDouble())
         put("songOpacity", c.songOpacity.toDouble())
         put("songFx", c.songFx.name)
         put("songTiming", c.songTiming.name)
@@ -708,6 +751,8 @@ internal object CoverStageJson {
         put("authorCorner", c.authorCorner.name)
         put("authorSize", c.authorSize.toDouble())
         put("authorMargin", c.authorMargin.toDouble())
+        put("authorOffsetX", c.authorOffsetX.toDouble())
+        put("authorOffsetY", c.authorOffsetY.toDouble())
         put("authorOpacity", c.authorOpacity.toDouble())
         put("authorFx", c.authorFx.name)
         put("introOutro", c.introOutro)
@@ -825,6 +870,8 @@ internal object CoverStageJson {
             logoCorner = CoverCorner.values().firstOrNull { it.name == o.optString("logoCorner") } ?: d.logoCorner,
             logoSize = f("logoSize", d.logoSize),
             logoMargin = f("logoMargin", d.logoMargin),
+            logoOffsetX = f("logoOffsetX", d.logoOffsetX),
+            logoOffsetY = f("logoOffsetY", d.logoOffsetY),
             logoOpacity = f("logoOpacity", d.logoOpacity),
             logoAnim = CoverLogoAnim.values().firstOrNull { it.name == o.optString("logoAnim") } ?: d.logoAnim,
             logoAnimAmount = f("logoAnimAmount", d.logoAnimAmount),
@@ -832,6 +879,8 @@ internal object CoverStageJson {
             songCorner = CoverCorner.values().firstOrNull { it.name == o.optString("songCorner") } ?: d.songCorner,
             songSize = f("songSize", d.songSize),
             songMargin = f("songMargin", d.songMargin),
+            songOffsetX = f("songOffsetX", d.songOffsetX),
+            songOffsetY = f("songOffsetY", d.songOffsetY),
             songOpacity = f("songOpacity", d.songOpacity),
             songFx = CoverTextFx.values().firstOrNull { it.name == o.optString("songFx") } ?: d.songFx,
             songTiming = CoverTextTiming.values().firstOrNull { it.name == o.optString("songTiming") }
@@ -846,6 +895,8 @@ internal object CoverStageJson {
             authorCorner = CoverCorner.values().firstOrNull { it.name == o.optString("authorCorner") } ?: d.authorCorner,
             authorSize = f("authorSize", d.authorSize),
             authorMargin = f("authorMargin", d.authorMargin),
+            authorOffsetX = f("authorOffsetX", d.authorOffsetX),
+            authorOffsetY = f("authorOffsetY", d.authorOffsetY),
             authorOpacity = f("authorOpacity", d.authorOpacity),
             authorFx = CoverTextFx.values().firstOrNull { it.name == o.optString("authorFx") } ?: d.authorFx,
             introOutro = o.optBoolean("introOutro", false),

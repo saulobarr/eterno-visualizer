@@ -101,11 +101,12 @@ class CoverEndScreenTest {
         val shader = CoverEndScreenShader.FRAGMENT
         assertFalse(shader.contains("fwidth") || shader.contains("dFdx") || shader.contains("dFdy"))
         val r = src("EternoGpuPreview.kt")
-        // After the lyrics overlay (still, over everything of the stage), before the studio layers.
+        // Last: after the lyrics, the studio layers and the final composite (still on screen).
         val lyrics = r.indexOf("lyricsRenderer.drawOverlay(")
-        val end = r.indexOf("drawCoverEndScreen(s.cover")
         val layers = r.indexOf("for (key in s.composition.orderedVisualKeys())")
-        assertTrue(lyrics in 0 until end && end < layers)
+        val composite = r.indexOf("uniform1f(compositeProgram, \"uAspectRatio\"")
+        val end = r.indexOf("drawCoverEndScreen(s.cover, 0, width, height)")
+        assertTrue(lyrics in 0 until layers && layers < composite && composite < end)
         // The still picture never shows it.
         assertTrue(src("CoverThumbnail.kt").contains("endEnabled = false"))
     }

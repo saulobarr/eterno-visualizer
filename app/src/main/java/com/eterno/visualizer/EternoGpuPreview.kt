@@ -622,11 +622,6 @@ internal class EternoGpuRenderer(
             GLES30.glViewport(0, 0, target?.w ?: width, target?.h ?: height)
             lyricsRenderer.drawOverlay(s.lyrics, mediaTimeMs, target?.w ?: width, target?.h ?: height, lyricClockFor)
         }
-        // 1.14.0: the YouTube end screen over the finished stage and the lyrics, still
-        // (after the camera), so the YouTube Studio elements line up with it.
-        if (s.scene == StudioScene.COVER_STAGE && s.cover.endEnabled) {
-            drawCoverEndScreen(s.cover, target?.fbo ?: 0, target?.w ?: width, target?.h ?: height)
-        } else coverEndText.release()
         // The native VIZ pipeline already draws the imported scene in graph order.
         // Never paint the old synthetic Aura/Crimson layers on top of it.
         // On imported .viz we skip only the old synthetic background-companion
@@ -776,6 +771,12 @@ internal class EternoGpuRenderer(
             uniform1f(compositeProgram, "uAspectRatio", width.toFloat() / height.coerceAtLeast(1))
             GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         }
+        // 1.14.0: the YouTube end screen last, over the final composite (its shake, lens and
+        // grain included) and every studio layer, so it stays still and lines up with the
+        // YouTube Studio elements. Same framebuffer in preview and export.
+        if (s.scene == StudioScene.COVER_STAGE && s.cover.endEnabled) {
+            drawCoverEndScreen(s.cover, 0, width, height)
+        } else coverEndText.release()
         updateStats(started, System.nanoTime(), bloomB != null)
         // Phase 3: real project thumbnails (live preview only, never the export host).
         if (thumbnailsEnabled) ProjectThumbnails.captureIfRequested(width, height)
@@ -1504,24 +1505,27 @@ internal class EternoGpuRenderer(
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
     }
 
-    /**
-     * Cover Stage (1.1.0): the cover in the centre over itself, enlarged and blurred.
-     * All motion and beat inputs come from media time and the analysed kick
-     * ([CoverStageMath]); then the shared POST pass (PostCamera + Cinema Engine).
-     */
     /** YouTube end screen (1.14.0): one premultiplied pass into [fbo], from media time only. */
     private fun drawCoverEndScreen(c: CoverStageControls, fbo: Int, w: Int, h: Int) {
         val mediaSec = mediaTimeMs / 1000f
         val duration = beatSync.trackDurationSeconds()
-        if (CoverEndScreen.fades(c, mediaSec, duration, coverEndFade) <= 0f) return
+        // Not on screen yet (or after a seek back): no atlas kept for the rest of the song.
+        if (CoverEndScreen.fades(c, mediaSec, duration, coverEndFade) <= 0f) { coverEndText.release(); return }
         if (coverEndProgram == 0) {
             coverEndProgram = runCatching { link(FULLSCREEN_VS, CoverEndScreenShader.FRAGMENT) }
                 .onFailure { Log.e("EternoCover", "End screen shader unavailable", it) }
                 .getOrDefault(-1)
         }
         val p = coverEndProgram
-        if (p <= 0 || coverVao == 0) return
-        coverEndText.ensure(c.endText, c.endSubText, "")
+        if (p <= 0) return
+        // Its own attribute-less draw needs a VAO even when the stage pass did not run
+        // (background layer hidden, stage shader refused).
+        if (coverVao == 0) {
+            val ids = IntArray(1)
+            GLES30.glGenVertexArrays(1, ids, 0)
+            coverVao = ids[0]
+        }
+        coverEndText.ensure(c.endText, c.endSubText, "", emptyTitle = "")
         if (c.endAccentHex != coverEndAccentHex) {
             coverEndAccentHex = c.endAccentHex
             val rgb = StudioHex.color(c.endAccentHex, androidx.compose.ui.graphics.Color.White)
@@ -1621,6 +1625,11 @@ internal class EternoGpuRenderer(
         GLES30.glDisable(GLES30.GL_BLEND)
     }
 
+    /**
+     * Cover Stage (1.1.0): the cover in the centre over itself, enlarged and blurred.
+     * All motion and beat inputs come from media time and the analysed kick
+     * ([CoverStageMath]); then the shared POST pass (PostCamera + Cinema Engine).
+     */
     private fun drawCoverStage(s: VisualizerSettings) {
         if (coverStageProgram == 0) {
             coverStageProgram = runCatching { link(FULLSCREEN_VS, CoverStageShader.FRAGMENT) }

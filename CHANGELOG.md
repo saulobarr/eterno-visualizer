@@ -12,11 +12,12 @@ Mudanças técnicas registradas em ordem cronológica, separando código, CI e t
   - molduras-guia dos vídeos e do círculo de inscrição (liga e desliga);
   - escurecer o fundo (0–100%);
   - cor das molduras.
-- **Parada por cima de tudo:** é desenhada depois da câmera e da letra. Não treme com o kick, então os elementos do YouTube Studio encaixam nas molduras. As camadas do Studio continuam por cima.
+- **Parada por cima de tudo:** é a última coisa desenhada, depois da câmera, da letra, das camadas do Studio e da composição final (tremida, lente e grão). Não treme com o kick, então os elementos do YouTube Studio encaixam nas molduras.
 - **Entrada em sequência:** primeiro os textos e o escurecimento, depois cada vídeo e a inscrição. Um anel pulsa em volta da inscrição. Tudo sai do tempo da música, então prévia = MP4.
 - Em 9:16 e 1:1 os elementos ficam empilhados. O painel avisa que o YouTube só aceita tela final em vídeos normais, não em Shorts.
 - Só aparece quando a música tem pelo menos a duração escolhida + 5 s. A thumbnail automática nunca mostra a tela final. Os looks não removem a tela final.
 - Projetos antigos abrem sem tela final.
+- Revisões: o passe saiu de antes das camadas do Studio para depois da composição final; cria o próprio VAO se o palco não rodou; texto principal vazio fica vazio (não "Sem título"); o atlas de texto é solto enquanto a tela final não está na tela.
 - Código: `CoverEndScreen.kt` (matemática pura + shader), uma passagem em `EternoGpuPreview.drawCoverEndScreen`, os campos `end*` em `CoverStageControls` (com JSON). Testes: `CoverEndScreenTest`, 6 casos.
 - Teste no Redmi: pendente.
 

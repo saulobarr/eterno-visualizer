@@ -2,6 +2,39 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.6.0-cover-sections · Capa · YouTube — visual por trecho da música e transições] — 2026-12-08
+
+- **Trechos da música** (grupo novo "06"):
+  - O app acha sozinho os trechos calmos e os pesados (drops) da faixa inteira.
+  - **"Efeitos no trecho calmo":** nos trechos calmos, a tremida, a reação ao beat, a vinheta, a cor e o VHS ficam numa fração (30% por padrão).
+  - No drop, os efeitos voltam inteiros em 120 ms. Ao sair do drop, acalmam em 1,2 s.
+- **Transições:**
+  - Estilos: clarão, piscar no preto, zoom borrado e glitch. Força ajustável.
+  - Momento: só nos drops ou em toda troca de trecho.
+  - Como a análise é offline, a transição começa um pouco antes do drop e bate exatamente nele.
+  - O nome da música fica legível por cima.
+- **Como os trechos são achados** (`SectionMap.from`, uma vez por análise, cache em `BeatSyncBridge.sections()`):
+  - Média móvel de 1,5 s da intensidade.
+  - Histerese em 40%/62% da faixa da própria música (entre os percentis 10 e 90).
+  - Trechos menores que 6 s são absorvidos pelos vizinhos.
+  - Cada fronteira vai para a subida (ou queda) mais forte em ±1,5 s e depois para o tempo da grade mais próximo (até 250 ms).
+  - Música sem contraste não tem trechos.
+- **Nas 4 faixas do fundador, a detecção coincidiu com o perfil de energia:**
+  - CALABRIA: 4 drops (12, 51, 115 e 151 s).
+  - CHOD: 3 drops (32, 143 e 168 s).
+  - MONTAGEM: 3 drops (16, 90 e 115 s).
+  - ZANY: 2 drops (13 e 54 s).
+- Shader: um uniform novo, `uTransition` (clarão e escurecido). O zoom e o glitch usam o POST e os uniforms do VHS.
+- Tudo vem desligado. Templates e projetos antigos não mudam.
+- Testes novos em `CoverSectionsTest`:
+  - drops na batida, com piscadas curtas ignoradas;
+  - drop imediato e saída suave a 60 fps;
+  - música sem contraste;
+  - transições só nas fronteiras escolhidas;
+  - fração do trecho calmo;
+  - JSON.
+- **Não testado no Redmi.**
+
 ## [1.5.0-cover-fx · Capa · YouTube — VHS, efeitos de tela, vinheta e cor no beat] — 2026-12-08
 
 - Nos dois templates de capa:

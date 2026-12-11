@@ -220,6 +220,7 @@ internal class EternoGpuRenderer(
     private val coverVhs = FloatArray(3)
     private val coverBeatRgb = FloatArray(4)
     private val coverBeatCustom = FloatArray(3)
+    private val coverSection = FloatArray(CoverSectionFx.SIZE)
     private val coverSongText = CoverTextTexture(appContext, 6)
     private val coverAuthorText = CoverTextTexture(appContext, 7)
     private val coverRects = FloatArray(8)
@@ -1522,7 +1523,13 @@ internal class EternoGpuRenderer(
         val kickAge = if (kickValid) engine.kickAgeMs * .001f else -1f
         val kickEnv = if (kickValid)
             CoverStageMath.kickEnvelope(engine.kickAgeMs, engine.kickConfidence) else 0f
+        // Song sections: calm parts hold the effects back, drops get them all.
+        CoverSectionFx.evaluate(c, if (beatOfflineReady && beatSync.hasTimeline()) beatSync.sections()
+            else SectionMap.NONE, now, coverSection)
+        val level = coverSection[0]
+        val glitch = coverSection[4]
         CoverStageMath.beatResponse(c, kickEnv, engine.bass, coverBeat)
+        coverBeat[0] *= level; coverBeat[1] *= level
         CoverStageMath.backgroundMotion(c, mediaSec, coverBgMotion)
         CoverStageMath.coverMotion(c, mediaSec, coverMotion)
         // Beat shake: the hit list is rebuilt only when the analysis or the trigger changes.
@@ -1538,11 +1545,16 @@ internal class EternoGpuRenderer(
         }
         if (beatOfflineReady) CoverShake.evaluate(c, coverShakeHits, now, coverShake, coverShakeScratch)
         else coverShake.fill(0f)
+        for (i in coverShake.indices) coverShake[i] *= level
         // Screen and beat effects: envelopes of the analysed kicks at this media time.
         if (beatOfflineReady && beatSync.hasTimeline())
             CoverFx.drives(shakeBus, coverFxPlan, c, now, beatFrame.intensity, coverFxDrives)
         else coverFxDrives.fill(0f)
         CoverFx.vhs(c, coverFxDrives[2], coverVhs)
+        // The glitch transition borrows the VHS lines and colour bleed for an instant.
+        coverVhs[0] *= level
+        coverVhs[1] = coverVhs[1] * level + 1.2f * glitch
+        coverVhs[2] = coverVhs[2] * level + 1.0f * glitch
         CoverFx.beatColor(c, coverBeatCustom, mediaSec, coverBeatRgb)
         var bgScale = CoverStageMath.motionZoom(c, mediaSec, cover = false)
         var coverScale = CoverStageMath.motionZoom(c, mediaSec, cover = true)
@@ -1638,12 +1650,15 @@ internal class EternoGpuRenderer(
         uniform2f(p, "uTilt", coverMotion[3], coverMotion[4])
         uniform2f(p, "uStageZoom", bgScale, coverScale)
         uniform1f(p, "uFxLayer", c.fxLayer.shaderValue)
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uVhsA"), coverVhs[0], coverVhs[1], coverVhs[2], c.vhsScanlines)
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uFxB"), c.vhsNoise, c.vhsTape, c.fxLens, c.fxCrt)
-        uniform1f(p, "uMosaic", CoverFx.mosaic(c, coverFxDrives[2]))
-        uniform1f(p, "uBeatVig", c.beatVignette * coverFxDrives[0])
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uVhsA"),
+            coverVhs[0], coverVhs[1], coverVhs[2], c.vhsScanlines * level)
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uFxB"),
+            c.vhsNoise * level, c.vhsTape * level, c.fxLens * level, c.fxCrt)
+        uniform1f(p, "uMosaic", max(CoverFx.mosaic(c, coverFxDrives[2]) * level, if (glitch > .03f) .55f * glitch else 0f))
+        uniform1f(p, "uBeatVig", c.beatVignette * coverFxDrives[0] * level)
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uBeatColor"),
-            coverBeatRgb[0], coverBeatRgb[1], coverBeatRgb[2], c.beatColor * coverFxDrives[1])
+            coverBeatRgb[0], coverBeatRgb[1], coverBeatRgb[2], c.beatColor * coverFxDrives[1] * level)
+        uniform2f(p, "uTransition", coverSection[1], coverSection[2])
         uniform1f(p, "uBeatColorMode", coverBeatRgb[3])
         uniform1f(p, "uCoverSize", CoverStageMath.coverSide(c, aspect))
         uniform1f(p, "uCoverY", CoverStageMath.coverCenterY(c, aspect))
@@ -1712,9 +1727,13 @@ internal class EternoGpuRenderer(
         val split = if (cam) coverShake[6] else 0f
         uniform2f(p, "uShake", postCamera[0] + cinemaParams[4] + camX, postCamera[1] + cinemaParams[5] + camY)
         uniform1f(p, "uRoll", postCamera[2] + if (cam) coverShake[2] else 0f)
-        uniform1f(p, "uZoom", (postCamera[3] + cinemaParams[6]) * camZoom)
-        uniform1f(p, "uAmount", postCamera[4] + shakeAmount)
-        uniform2f(p, "uSplit", postCamera[5] + split, postCamera[6] - split * .4f)
+        val punch = coverSection[3]
+        uniform1f(p, "uZoom", (postCamera[3] + cinemaParams[6]) * camZoom * (1f + .12f * punch))
+        // Like the shake: a fading punch below 1% is not worth the 10-tap blur.
+        val punchAmount = if (.25f * punch >= .01f) .25f * punch else 0f
+        uniform1f(p, "uAmount", postCamera[4] + shakeAmount + punchAmount)
+        val glitchSplit = .010f * coverSection[4]
+        uniform2f(p, "uSplit", postCamera[5] + split + glitchSplit, postCamera[6] - split * .4f)
         uniform2f(p, "uVel", velX, velY)
         uniform1f(p, "uImpactFrame", if (s.impactFrames) beatSync.impactAt(now) *
             s.effectStack.gain(StackEffect.IMPACT).coerceIn(0f, 1f) else 0f)

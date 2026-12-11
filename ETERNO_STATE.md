@@ -2,16 +2,22 @@
 
 **Atualizado:** 2026-11-19. **Fase ativa:** Fase 0 do documento-mestre v2.0 (baseline e diagnóstico), com a Fase 1 começando pelos blocos que não mudam o visual.
 
+## Capa · YouTube — trechos da música e transições, 1.6.0-cover-sections (08/12)
+- [x] Trechos calmo/pesado detectados uma vez por análise; efeitos reduzidos no calmo e inteiros no drop; transições clarão, preto, zoom e glitch.
+- [x] Conferido nas 4 faixas do fundador contra o perfil de energia.
+- [ ] Plano aprovado ("pode implementar tudo"): bloco 4 partículas + visualizador em volta da capa; bloco 5 presets por canal + logo animado; depois do teste no Redmi: thumbnail automática, Shorts do drop, fundo alternativo, exportação profissional, keyframes, kick contra o 808.
+- [ ] Teste no Redmi.
+
 ## Capa · YouTube — VHS, tela, vinheta e cor no beat, 1.5.0-cover-fx (08/12)
 - [x] Vinheta do fundo que sobe só com batida forte e sai suave; cor no beat (capa, escolhida, arco-íris, saturar); sensibilidade.
 - [x] VHS (tracking, linhas, cor vazando, varredura, chuvisco/falhas, cor de fita, reação ao kick), aberração de lente, CRT, mosaico no kick. Camada: fundo e capa, ou só fundo.
-- [ ] Teste no Redmi (desempenho com vários efeitos juntos em 4K).
+- [x] Testado no Redmi pelo fundador (08/12): aprovado ("ficaram perfeitos"). Mesclado no PR #138.
 
 ## Capa · YouTube — tremida no beat e movimentos, 1.4.0-cover-motion (08/12)
 - [x] Tremida só nas batidas escolhidas (kick, kick forte, caixa, tempo, 1º tempo, 2 e 4; a cada 1/2/4/8), com força, frequência, duração e rotação.
 - [x] 6 estilos: Soco, Tremor, Chicote, Giro, Quique, Glitch. Alvo: câmera inteira (com overscan), só a capa ou só o fundo.
 - [x] Movimento aleatório: Deriva (igual), Flutuar, Órbita, Oito, Pêndulo, Câmera na mão, Respirar.
-- [ ] Teste no Redmi.
+- [x] Testado no Redmi pelo fundador (08/12): aprovado. Mesclado no PR #137.
 
 ## Analisador 3.1 — phonk slowed + reverb, 1.3.0-slowed-sync (07/12)
 - [x] Kicks em faixas slowed: subida contra o pico recente (ignora o tremor do 808), 808 que volta depois do silêncio conta como golpe, prioridade para a batida. Cache `beatsync-v10`.

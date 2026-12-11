@@ -613,8 +613,11 @@ void main() {
     float kickR = min(uKickCover, 1.4);
     vec3 rc = uRingColor.w > 0.5 ? tint * 1.15 : uRingColor.rgb;
     // Only the band around the square pays for the ring (the glow halo fades by ~0.15).
-    if (uRing.x > 0.5 && uRing.x < 7.5 && uRing.y > 0.001 && ringO > -0.012 &&
-        ringO < max(0.17 * uRing.y + 0.02, 0.15)) {
+    // Spikes and LED reach further on a strong kick: their band is wider.
+    float ringReach = uRing.x > 4.5 && uRing.x < 6.5 ? 0.24 * uRing.y + 0.03 : max(0.17 * uRing.y + 0.02, 0.15);
+    // Line widths in frame units, never thinner than about a pixel (preview = MP4).
+    float px1 = fwY * 0.8;
+    if (uRing.x > 0.5 && uRing.x < 7.5 && uRing.y > 0.001 && ringO > -0.012 && ringO < ringReach) {
         // Audio ring: the spectrum mirrored around the square, bass at the bottom.
         // The square's border point along the ray from its centre gives an even
         // perimeter parameter on the straight sides.
@@ -650,7 +653,8 @@ void main() {
             // Wave: the levels of neighbouring bands blended into one line.
             float lv = ringLevel(sm, nb);
             float h = (0.004 + lv * 0.085 * (1.0 + kick * 0.3)) * uRing.y;
-            float x = (o - h) / (0.0010 + 0.0024 * th);  // 0.0022 at the default, as before
+            float wl = max(0.0010 + 0.0024 * th, px1);  // 0.0022 at the default, as before
+            float x = (o - h) / wl;
             ring = exp(-x * x) + 0.18 * step(0.0, o) * step(o, h);
         } else if (uRing.x < 3.5) {
             // Glow: an outline that swells with the bass and flares on the kick.
@@ -682,31 +686,34 @@ void main() {
             float hmax = 0.15 * uRing.y;
             float h = (0.004 + lv * 0.15 * (1.0 + kick * 0.3)) * uRing.y;
             float cell = fract(o / seg);
-            float lit = step(0.0, o) * step(o, h) * smoothstep(0.0, 0.08, cell) * smoothstep(0.72, 0.62, cell);
+            float ce = max(0.08, fwY / seg);
+            float lit = step(0.0, o) * step(o, h) * smoothstep(0.0, ce, cell) * smoothstep(0.72, 0.72 - ce, cell);
             ring = bar * lit * (0.7 + 0.9 * clamp(o / max(hmax, 1e-4), 0.0, 1.0));
         } else {
             // Double wave (1.21.0): two lines in counter-phase with a soft ribbon between.
             float lv = ringLevel(sm, nb);
             float h1 = (0.006 + lv * 0.10 * (1.0 + kick * 0.3)) * uRing.y;
             float h2 = h1 * 0.55 + 0.006 * sin(per * 6.2831853 * 6.0 + uTime * 2.2) * uRing.y;
-            float w = 0.0014 + 0.0026 * th;
+            float w = max(0.0014 + 0.0026 * th, px1);
             float x1 = (o - h1) / w;
             float x2 = (o - h2) / w;
             ring = exp(-x1 * x1) + 0.75 * exp(-x2 * x2);
-            ring += 0.20 * smoothstep(min(h1, h2) - 0.001, min(h1, h2), o) * smoothstep(max(h1, h2), max(h1, h2) - 0.001, o);
+            float fe = max(0.001, fwY);
+            ring += 0.20 * smoothstep(min(h1, h2) - fe, min(h1, h2), o) * smoothstep(max(h1, h2), max(h1, h2) - fe, o);
         }
         col += rc * ring;
     }
     if (uRing.x > 7.5 && uRing.y > 0.001) {
         // Circular visualizers (1.21.0): around a circle that encloses the square.
-        vec2 pr = rot(Pc - C, -rz);
+        // The square's own frame (rotation and 3D tilt), so the circle leans with it.
+        vec2 pr = coverLocal(Pc, C, S, rz) * S;
         float r = length(pr);
         float R0 = S * (0.5 + 0.21 * (1.0 - uCoverRadius)) + 0.012 + 0.06 * uRing.z;
         float o = r - R0;
         float reach = uRing.x > 9.5 ? 0.45 * uRing.y + 0.08 : 0.22 * uRing.y + 0.05;
         if (o > -0.02 && o < reach && r > 1e-4) {
             float a = fract(atan(pr.y, pr.x) / 6.2831853 + 0.25);
-            float m = 1.0 - 2.0 * min(a, 1.0 - a);  // 0 at the bottom (bass) .. 1 at the top
+            float m = 1.0 - 2.0 * min(a, 1.0 - a);  // 1 at the bottom .. 0 at the top (bass = 1 - m low)
             float th = uRing2.x;
             float ring = 0.0;
             if (uRing.x < 8.5) {
@@ -718,11 +725,13 @@ void main() {
                 float lv = ringLevel(1.0 - mc, 36.0);
                 float bx = fract(ac * nbc);
                 float hw = 0.15 + 0.30 * (1.0 - th);
-                float bar = smoothstep(0.0, 0.06, bx - hw) * smoothstep(0.0, 0.06, 1.0 - hw - bx);
+                float be = max(0.06, fwY / (6.2831853 * r / nbc));
+                float bar = smoothstep(0.0, be, bx - hw) * smoothstep(0.0, be, 1.0 - hw - bx);
                 float h = (0.006 + lv * 0.16 * (1.0 + kickR * 0.3)) * uRing.y;
-                ring = bar * smoothstep(-0.0015, 0.0, o) * smoothstep(h, h - 0.002, o);
-                float xb = (o + 0.004) / 0.0015;
-                ring += exp(-xb * xb) * 0.45;
+                ring = bar * smoothstep(-0.0015, 0.0, o) * smoothstep(h, h - max(0.002, fwY), o);
+                float wb = max(0.0015, px1);
+                float xb = (o + 0.004) / wb;
+                ring += exp(-xb * xb) * 0.45 * (0.0015 / wb);
             } else if (uRing.x < 9.5) {
                 // Orbit: two rings of dots turning in opposite ways, sized by their band.
                 for (int i = 0; i < 2; i++) {
@@ -752,9 +761,11 @@ void main() {
                 float fade = exp(-max(o, 0.0) * 6.0 / max(uRing.y, 0.15));
                 ring = line * fade * (0.35 + 0.65 * uRing.w) * step(0.0, o);
                 if (uKickAge >= 0.0 && uKickAge < 1.0) {
-                    float xf = (o - uKickAge * 0.55) / 0.006;
+                    // The kick front runs out to the edge of the band, never past it.
+                    float xf = (o - uKickAge * (reach - 0.03)) / 0.006;
                     ring += exp(-xf * xf) * (1.0 - uKickAge) * kickR * 0.9;
                 }
+                ring *= smoothstep(reach, reach - 0.04, o);
             }
             col += rc * ring * min(uRing.y * 1.6, 1.0);
         }

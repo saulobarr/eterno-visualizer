@@ -18,7 +18,18 @@ internal object CoverExtras {
     fun bass(c: CoverStageControls, bass: Float): Float =
         (bass.coerceIn(0f, 1f) * (.4f + .6f * c.extrasReact.coerceIn(0f, 1f))).coerceIn(0f, 1f)
 
-    fun backgroundOn(c: CoverStageControls) = c.fxGrid > 0f || c.fxFloaters > 0f || c.fxAurora > 0f
+    fun backgroundOn(c: CoverStageControls) = c.fxGrid > 0f || c.fxFloaters > 0f || c.fxAurora > 0f ||
+        c.waveLine > 0f
+
+    /**
+     * True when no pass reads the blurred cover this frame: an opaque Prévia 30s or
+     * Cápsula card over black, or a black / deep-colour background without the glass
+     * card (which frosts the blur behind itself).
+     */
+    fun blurUnused(c: CoverStageControls): Boolean {
+        val glass = c.playerStyle == CoverPlayerStyle.GLASS
+        return (c.playerOn && c.playerBackdrop && !glass) || (c.bgMode != CoverBgMode.PHOTO && !glass)
+    }
     fun frontOn(c: CoverStageControls) = c.fxRays > 0f || c.fxBokeh > 0f
 
     /**

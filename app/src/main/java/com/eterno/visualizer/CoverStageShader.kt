@@ -43,6 +43,7 @@ uniform vec2 uStageZoom;      // extra scale of the background and the square (1
 uniform float uCoverSize;     // side, frame-height units
 uniform float uHideCover;     // 1 = the Shorts player draws the cover (1.13.0)
 uniform float uCoverY;        // centre height
+uniform float uCoverX;        // centre across (1.19.0), frame-height units
 uniform float uCoverRadius;
 uniform float uCoverShadow;
 uniform float uCoverBorder;
@@ -96,12 +97,13 @@ uniform vec4 uLogoRect;       // x0, y0, x1, y1 in frame-height units (scale and
 uniform vec4 uLogoFx;         // alpha, rotation (rad), glow, glitch
 uniform float uLogoHaloLod;   // mip level for the glow halo (depends on the image size)
 // Efeitos 2.0 (1.18.0). All inputs come from media time and the analysis (CPU).
-uniform float uBlackBg;       // 1 = Shorts black backdrop: no blurred cover behind
+uniform float uBlackBg;       // 0 blurred cover, 1 black (Shorts backdrop), 2 deep colour (1.19.0)
 uniform vec4 uBgFx;           // grid, floaters, aurora, floater size (0..1)
 uniform vec4 uExtra;          // colour of the new effects, w = 1: the cover tint
 uniform vec3 uExtraDrive;     // effect time (s), kick drive (0..~1.4), bass (0..1)
 uniform vec2 uOutline;        // liquid outline: amount, wave size
 uniform float uGridPx;        // stage target height / 1080: neon grid look in frame units
+uniform vec4 uWave;           // wave line: amount, centre y, half width, height (1.19.0)
 
 float hash12(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -255,6 +257,52 @@ float neonGrid(vec2 P, vec2 Ps, float T, float kick) {
     float grid = max(ln.x, ln.y) * smoothstep(0.0, 0.16, dy) * floorSide;
     float horizon = exp(-dy * dy * 700.0) * 0.55;
     return (grid * 0.65 + horizon) * (0.65 + 0.55 * kick);
+}
+
+// Deep colour background (1.19.0): near black at the top, the effect colour rising
+// from the floor, and a soft pool of light low in the frame.
+vec3 deepBg(vec2 P, vec3 c) {
+    float v = smoothstep(0.55, -0.62, P.y);
+    vec3 base = mix(vec3(0.010, 0.010, 0.018), c * 0.15 + vec3(0.010), v);
+    vec2 q = (P - vec2(0.0, -0.40)) * vec2(0.55, 1.6);
+    return base + c * exp(-dot(q, q) * 4.0) * 0.20;
+}
+
+// Mirrored wave line (1.19.0): the spectrum as two glowing strands that cross like a
+// lens, bass in the middle and highs towards the ends. Frame units, media time only.
+vec3 waveLine(vec2 P, vec3 c, float T, float kick) {
+    float ax = abs(P.x) / max(uWave.z, 1e-3);
+    if (ax >= 1.0) return vec3(0.0);
+    float nb = 48.0;
+    float fx = ax * (nb - 1.0);
+    float b0 = floor(fx);
+    float l0 = textureLod(uSpec, vec2(0.03 + (b0 + 0.5) / nb * 0.62, 0.5), 0.0).r;
+    float l1 = textureLod(uSpec, vec2(0.03 + (min(b0 + 1.0, nb - 1.0) + 0.5) / nb * 0.62, 0.5), 0.0).r;
+    float lv = mix(l0, l1, smoothstep(0.0, 1.0, fx - b0));
+    float taper = 1.0 - smoothstep(0.50, 1.0, ax);
+    float amp = (0.010 + lv * 0.15 * (0.75 + 0.35 * kick)) * (0.35 + 0.65 * uWave.w) * taper;
+    float k = 22.0;
+    float ph = P.x * k - T * 2.4;
+    float y = P.y - uWave.y;
+    float w = 0.0024 + 0.0016 * kick;
+    vec3 acc = vec3(0.0);
+    for (int i = 0; i < 2; i++) {
+        float sgn = i == 0 ? 1.0 : -1.0;
+        float off = sgn * amp * sin(ph);
+        float slope = sgn * amp * k * cos(ph);
+        float dn = (y - off) / sqrt(1.0 + slope * slope);
+        float x = dn / w;
+        acc += c * (exp(-x * x) + exp(-abs(dn) * 55.0) * 0.30);
+    }
+    // A thinner third strand out of phase, and a faint fill inside the lens.
+    float off3 = amp * 0.55 * sin(P.x * k * 1.7 + T * 1.3);
+    float d3 = (y - off3) / 0.0016;
+    acc += c * exp(-d3 * d3) * 0.45;
+    acc += c * step(abs(y), abs(amp * sin(ph))) * 0.07;
+    // The quiet base line keeps the shape readable in silence.
+    float xb = y / 0.0015;
+    acc += c * exp(-xb * xb) * 0.25 * (1.0 - ax);
+    return acc * uWave.x * (1.0 - smoothstep(0.92, 1.0, ax));
 }
 
 // Glowing dust rising through the frame; three depths, each cell owns one grain.
@@ -473,6 +521,8 @@ void main() {
     bg = mix(vec3(luma), bg, uBgSat);
     bg *= uBgBright * (1.0 + uKickBg * uFxFlash * 0.55);
     bg += tint * shock * 0.12;
+    } else if (uBlackBg > 1.5) {
+        bg = deepBg(G, xc);
     }
     if (uLeak > 0.001) {
         vec2 c1 = vec2(-aspect * 0.42 + 0.18 * sin(t * 0.13), 0.32 * cos(t * 0.11));
@@ -503,9 +553,11 @@ void main() {
         bg *= mix(1.0, vb * vb, uBeatVig);
     }
 
+    if (uWave.x > 0.001) bg += waveLine(G, xc, xT, xk);
+
     // ---------- 2. stage around the square ----------
     float S = uCoverSize * uStageZoom.y * (1.0 + min(uKickCover, 1.4) * uCoverPulse * 0.07) * mix(0.94, 1.0, uShow);
-    vec2 C = vec2(0.0, uCoverY) + uCoverMotion.xy;
+    vec2 C = vec2(uCoverX, uCoverY) + uCoverMotion.xy;
     float rz = uCoverMotion.z;
     float rr = uCoverRadius * 0.12;
     vec2 local = coverLocal(Pc, C, S, rz);

@@ -165,7 +165,8 @@ internal object MainScreensLogic {
     }
 
     /** Templates shown first: few, visually distinct. */
-    val featured = listOf(StudioPreset.COVER_SPOTLIGHT, StudioPreset.COVER_VITRINE,
+    val featured = listOf(StudioPreset.COVER_SPOTLIGHT, StudioPreset.COVER_NEON_SIDE, StudioPreset.COVER_HORIZON,
+        StudioPreset.COVER_VITRINE, StudioPreset.SHORT_POSTER, StudioPreset.SHORT_HORIZON,
         StudioPreset.SHORT_PREVIEW, StudioPreset.SHORT_GLASS, StudioPreset.SHORT_CAPSULE,
         StudioPreset.CYBER_REACTOR, StudioPreset.FELINE_REBORN, StudioPreset.PHONK_PULSE)
     /** Name shown on a project card: Lyrics projects are not a spectrum template. */
@@ -185,7 +186,9 @@ internal object MainScreensLogic {
     }
 
     val gallery = listOf(StudioPreset.COVER_SPOTLIGHT, StudioPreset.COVER_VITRINE,
+        StudioPreset.COVER_NEON_SIDE, StudioPreset.COVER_HORIZON, StudioPreset.COVER_LIQUID,
         StudioPreset.SHORT_PREVIEW, StudioPreset.SHORT_GLASS, StudioPreset.SHORT_CAPSULE,
+        StudioPreset.SHORT_POSTER, StudioPreset.SHORT_AURORA, StudioPreset.SHORT_HORIZON,
         StudioPreset.CYBER_REACTOR,
         StudioPreset.FELINE_REBORN, StudioPreset.PHONK_PULSE, StudioPreset.FELINE,
         StudioPreset.AURA, StudioPreset.AVEE_REFERENCE)

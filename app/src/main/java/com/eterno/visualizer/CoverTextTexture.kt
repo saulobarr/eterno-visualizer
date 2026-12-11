@@ -28,7 +28,7 @@ internal class CoverTextTexture(private val context: Context?, private val unit:
     private var kind = 0
     private var lastA: String? = null
     private var lastB: String? = null
-    private var lastLeft = false
+    private var lastAlign = 0
 
     fun resetContext() { id = 0; kind = 0; lastA = null; lastB = null }
 
@@ -38,17 +38,17 @@ internal class CoverTextTexture(private val context: Context?, private val unit:
         resetContext()
     }
 
-    private fun same(k: Int, a: String, b: String?, left: Boolean) =
-        id != 0 && kind == k && lastA == a && lastB == b && lastLeft == left
+    private fun same(k: Int, a: String, b: String?, align: Int) =
+        id != 0 && kind == k && lastA == a && lastB == b && lastAlign == align
 
-    private fun remember(k: Int, a: String, b: String?, left: Boolean) {
-        kind = k; lastA = a; lastB = b; lastLeft = left
+    private fun remember(k: Int, a: String, b: String?, align: Int) {
+        kind = k; lastA = a; lastB = b; lastAlign = align
     }
 
-    /** True when there is something to draw. */
-    fun ensureSong(title: String, artist: String, left: Boolean): Boolean {
+    /** True when there is something to draw. [align]: 0 left, 1 right, 2 centred. */
+    fun ensureSong(title: String, artist: String, align: Int): Boolean {
         if (title.isBlank() && artist.isBlank()) return false
-        if (same(1, title, artist, left)) return true
+        if (same(1, title, artist, align)) return true
         val t = title.trim().take(80)
         val a = artist.trim().take(80)
         val main = if (t.isNotEmpty()) t else a
@@ -56,18 +56,19 @@ internal class CoverTextTexture(private val context: Context?, private val unit:
         upload(render(listOf(
             Line(main, font(R.font.montserrat_bold, Typeface.BOLD), 96f, 0xFFFFFFFF.toInt()),
             Line(second, font(R.font.inter_medium, Typeface.NORMAL), 58f, 0xD9FFFFFF.toInt())
-        ), left, SONG_FULL_HEIGHT))
-        remember(1, title, artist, left)
+        ), align, SONG_FULL_HEIGHT))
+        remember(1, title, artist, align)
         return true
     }
 
     fun ensureAuthor(text: String, left: Boolean): Boolean {
         if (text.isBlank()) return false
-        if (same(2, text, null, left)) return true
+        val align = if (left) 0 else 1
+        if (same(2, text, null, align)) return true
         val t = text.trim()
         upload(render(listOf(Line(t, font(R.font.inter_semibold, Typeface.BOLD), 64f, 0xFFFFFFFF.toInt(),
-            spacing = .06f)), left, AUTHOR_FULL_HEIGHT))
-        remember(2, text, null, left)
+            spacing = .06f)), align, AUTHOR_FULL_HEIGHT))
+        remember(2, text, null, align)
         return true
     }
 
@@ -78,7 +79,7 @@ internal class CoverTextTexture(private val context: Context?, private val unit:
         runCatching { androidx.core.content.res.ResourcesCompat.getFont(it, res) }.getOrNull()
     } ?: Typeface.create(Typeface.SANS_SERIF, style)
 
-    private fun render(all: List<Line>, left: Boolean, fullHeight: Float): Bitmap {
+    private fun render(all: List<Line>, align: Int, fullHeight: Float): Bitmap {
         val lines = all.filter { it.text.isNotEmpty() }
         val pad = 28f
         val paints = lines.map { line ->
@@ -106,7 +107,8 @@ internal class CoverTextTexture(private val context: Context?, private val unit:
         lines.indices.forEach { i ->
             val p = paints[i]
             y += lineHeights[i]
-            val x = if (left) pad else w - pad - p.measureText(lines[i].text)
+            val tw = p.measureText(lines[i].text)
+            val x = when (align) { 0 -> pad; 2 -> (w - tw) * .5f; else -> w - pad - tw }
             canvas.drawText(lines[i].text, x, y - p.textSize * .22f, p)
         }
         heightScale = h / fullHeight

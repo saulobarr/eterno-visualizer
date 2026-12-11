@@ -15,7 +15,13 @@ enum class CoverTransitionStyle(val label: String, val subtitle: String) {
     FLASH("Clarão", "Um clarão branco que explode no drop e se apaga"),
     DIP("Piscar no preto", "A tela apaga um instante antes do drop e volta com tudo"),
     ZOOM("Zoom borrado", "Um soco de zoom com borrão radial no drop"),
-    GLITCH("Glitch", "A imagem quebra em blocos e cores por um instante")
+    GLITCH("Glitch", "A imagem quebra em blocos e cores por um instante"),
+    WHIP("Chicote", "A câmera dá um tranco de lado com rastro de movimento e volta"),
+    SPIN("Rodopio", "A tela gira e dá zoom com borrão, como um giro de câmera"),
+    FLIP("Virada 3D", "A capa vira em 3D para um lado no drop e volta devagar"),
+    VHS("Rebobinar VHS", "A fita embola: tracking, chuvisco e cor vazando por um instante"),
+    RGB("Choque RGB", "As cores se separam com um soco de zoom"),
+    STROBE("Estrobo", "Quatro clarões rápidos no drop, como luz de balada")
 }
 
 enum class CoverTransitionWhen(val label: String) {
@@ -30,6 +36,12 @@ enum class CoverTransitionWhen(val label: String) {
  */
 internal class SectionMap(val boundariesUs: LongArray, val heavy: BooleanArray) {
     init { require(heavy.size == boundariesUs.size + 1) }
+
+    /** How many drops come before each boundary (counting the boundary itself). */
+    private val dropOrdinal = IntArray(boundariesUs.size).also {
+        var n = 0
+        for (j in boundariesUs.indices) { if (heavy[j + 1] && !heavy[j]) n++; it[j] = n }
+    }
 
     /** Number of calm-to-heavy changes (drops). */
     val drops: Int get() = (1 until heavy.size).count { heavy[it] && !heavy[it - 1] }
@@ -68,11 +80,33 @@ internal class SectionMap(val boundariesUs: LongArray, val heavy: BooleanArray) 
         return best
     }
 
+    /**
+     * Side (+1 or -1) of the strongest selected boundary near [timeUs]: the
+     * one-sided transitions (whip, spin, 3D flip) alternate from drop to drop.
+     */
+    fun side(timeUs: Long, style: CoverTransitionStyle, on: CoverTransitionWhen): Float {
+        if (style == CoverTransitionStyle.OFF || boundariesUs.isEmpty()) return 1f
+        var best = -1f
+        var side = 1f
+        val i = MusicEventBus.floor(boundariesUs, timeUs + LEAD_US)
+        for (j in max(0, i - 1)..min(boundariesUs.lastIndex, i + 1)) {
+            if (j < 0) continue
+            val drop = heavy[j + 1] && !heavy[j]
+            if (on == CoverTransitionWhen.DROPS && !drop) continue
+            val v = shape(style, (timeUs - boundariesUs[j]) / 1_000_000f)
+            // Count only the selected boundaries, so "drops only" alternates too.
+            val k = if (on == CoverTransitionWhen.DROPS) dropOrdinal[j] - 1 else j
+            if (v > best) { best = v; side = if (k % 2 == 0) 1f else -1f }
+        }
+        return side
+    }
+
     companion object {
         val NONE = SectionMap(LongArray(0), booleanArrayOf(true))
         const val RISE_SEC = .12f
         const val FALL_SEC = 1.2f
-        private const val LEAD_US = 200_000L
+        private const val LEAD_US = 250_000L
+        const val STROBE_SEC = .125f
         /** Sections shorter than this are folded into their neighbours. */
         const val MIN_SECTION_US = 6_000_000L
         /** A flat track (no real calm part) has no sections. */
@@ -90,6 +124,21 @@ internal class SectionMap(val boundariesUs: LongArray, val heavy: BooleanArray) 
             CoverTransitionStyle.GLITCH ->
                 if (a < -.10f || a > .45f) 0f
                 else smooth((a + .10f) / .10f) * (1f - smooth((a - .15f) / .30f))
+            CoverTransitionStyle.WHIP ->
+                if (a < -.12f) 0f else if (a < 0f) smooth((a + .12f) / .12f) else exp(-a / .16f)
+            CoverTransitionStyle.SPIN ->
+                if (a < -.08f) 0f else if (a < 0f) smooth((a + .08f) / .08f) else exp(-a / .30f)
+            CoverTransitionStyle.FLIP ->
+                if (a < -.10f) 0f else if (a < 0f) smooth((a + .10f) / .10f) else exp(-a / .45f)
+            CoverTransitionStyle.VHS ->
+                if (a < -.25f || a > .70f) 0f
+                else smooth((a + .25f) / .25f) * (1f - smooth((a - .15f) / .55f))
+            CoverTransitionStyle.RGB ->
+                if (a < -.03f) 0f else if (a < 0f) smooth((a + .03f) / .03f) else exp(-a / .22f)
+            CoverTransitionStyle.STROBE ->
+                // Four hard pulses, one per 1/8 s, each weaker than the last.
+                if (a < 0f || a >= .50f) 0f
+                else if ((a / STROBE_SEC) - kotlin.math.floor(a / STROBE_SEC) < .40f) 1f - a / .50f * .75f else 0f
         }
 
         /**
@@ -215,8 +264,37 @@ internal class SectionMap(val boundariesUs: LongArray, val heavy: BooleanArray) 
 
 /** What the sections do to the Cover Stage at one media time. */
 internal object CoverSectionFx {
-    /** out: effect level (0..1), flash, dip, zoom punch, glitch (each 0..1). */
-    const val SIZE = 5
+    /**
+     * out: effect level (0..1), flash, dip, zoom punch, glitch (each 0..1), then
+     * (1.23.0) whip, spin and 3D flip (signed -1..1), VHS rewind and RGB shock (0..1).
+     */
+    const val SIZE = 10
+    const val WHIP = 5
+    const val SPIN = 6
+    const val VHS = 7
+    const val RGB = 8
+    const val FLIP = 9
+
+    /** Largest camera roll of the spin (rad) and lean of the 3D flip (rad). */
+    const val SPIN_ROLL = .30f
+    const val FLIP_YAW = .55f
+    /**
+     * Largest total lean of the square (rad). With the camera at F = 2.2 the frame
+     * corner rays sit ~25 degrees off axis; a lean of 0.90 yaw with 0.60 pitch keeps
+     * the plane facing every pixel (block 22 already reaches 0.88 / 0.60).
+     */
+    const val MAX_YAW = .90f
+    const val MAX_PITCH = .60f
+
+    /**
+     * Zoom that keeps a frame of [aspect] covered when it rolls by [roll] rad:
+     * the rotated frame must fit inside the scaled one on both axes.
+     */
+    fun rollCover(roll: Float, aspect: Float): Float {
+        val r = kotlin.math.abs(roll)
+        val a = max(aspect, 1f / max(aspect, 1e-3f))
+        return kotlin.math.cos(r) + a * kotlin.math.sin(r)
+    }
 
     fun evaluate(c: CoverStageControls, map: SectionMap, timeUs: Long, out: FloatArray) {
         out.fill(0f, 0, SIZE)
@@ -224,12 +302,19 @@ internal object CoverSectionFx {
         if (!c.sectionsEnabled) return
         out[0] = c.sectionCalm + (1f - c.sectionCalm) * map.heaviness(timeUs)
         val tr = map.transition(timeUs, c.transitionStyle, c.transitionWhen) * c.transitionStrength
+        val side = if (tr > 0f) map.side(timeUs, c.transitionStyle, c.transitionWhen) else 1f
         when (c.transitionStyle) {
             CoverTransitionStyle.OFF -> Unit
             CoverTransitionStyle.FLASH -> out[1] = tr
             CoverTransitionStyle.DIP -> out[2] = tr
             CoverTransitionStyle.ZOOM -> out[3] = tr
             CoverTransitionStyle.GLITCH -> out[4] = tr
+            CoverTransitionStyle.WHIP -> out[WHIP] = tr * side
+            CoverTransitionStyle.SPIN -> out[SPIN] = tr * side
+            CoverTransitionStyle.FLIP -> out[FLIP] = tr * side
+            CoverTransitionStyle.VHS -> out[VHS] = tr
+            CoverTransitionStyle.RGB -> out[RGB] = tr
+            CoverTransitionStyle.STROBE -> out[1] = tr
         }
     }
 }

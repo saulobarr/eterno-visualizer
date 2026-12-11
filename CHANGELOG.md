@@ -2,6 +2,36 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.23.0-screen-fx · Transições e efeitos de tela novos] — 2026-12-11
+
+- **Transições novas** (aba Capa → Trechos da música → Transição):
+  - **Chicote:** a câmera dá um tranco de lado com rastro de movimento e volta.
+  - **Rodopio:** a tela gira e dá zoom com borrão. O zoom é calculado para nunca mostrar a borda.
+  - **Virada 3D:** a capa vira em 3D no drop e volta devagar, alternando o lado a cada drop.
+  - **Rebobinar VHS:** a fita embola por um instante, com tracking, chuvisco, ondulação e cor vazando.
+  - **Choque RGB:** as cores se separam com um soco de zoom.
+  - **Estrobo:** quatro clarões rápidos no drop, cada um mais fraco.
+- **Efeitos de tela novos** (aba Capa → VHS e tela):
+  - VHS: **Fita ondulando** e **Barra de interferência**.
+  - Visual: **Profundidade de campo**, em que o fundo longe da capa sai de foco e escurece, e a capa salta para frente.
+  - Visual: **Brilho estourado**, **Duotone** e **Retícula** (pontos de impressão).
+  - Em 0%, cada efeito desliga.
+- **Looks novos:**
+  - **Sonho 3D:** profundidade de campo, brilho, Pancada 3D e Virada 3D.
+  - **Fita gasta:** ondulação, interferência e Rebobinar VHS.
+- **Limite de segurança:** a inclinação 3D da capa tem um teto (yaw 0,90 e pitch 0,60 rad), para a perspectiva nunca virar do avesso, mesmo com shake e virada juntos.
+- **Tempo:** tudo vem do tempo da música e dos trechos analisados. A retícula e as linhas usam células fixas do quadro, então a prévia e o MP4 ficam iguais.
+- **Projetos antigos:** abrem iguais, com os efeitos novos em 0%.
+- **Correções da revisão:**
+  - No modo "só nos drops", Chicote, Rodopio e Virada 3D agora alternam o lado de um drop para o outro.
+  - A barra de interferência não pula mais a cada 41 s.
+  - O rastro do Chicote é um borrão contínuo, sem cópias fantasmas, e tem mais margem de zoom.
+- **Limites conhecidos:**
+  - A Retícula fica mais suave numa prévia pequena (menos de ~500 px de altura) do que no MP4, para não criar moiré. É o mesmo compromisso das linhas de varredura.
+  - Com Profundidade de campo ligada, a separação de cores do fundo também fica desfocada longe da capa.
+- **Testes:** novo `CoverScreenFx2Test` (8 casos). O teste de saltos das transições não vale para o Estrobo, que é feito de pulsos secos de propósito.
+- **Redmi:** aprovado pelo fundador no APK 1.23.0 (lote dos blocos 20–23).
+
 ## [1.22.0-depth-shakes · Shakes com profundidade 3D] — 2026-12-11
 
 - **Shakes novos** (aba Capa → Tremida no beat):
@@ -24,7 +54,7 @@ Mudanças técnicas registradas em ordem cronológica, separando código, CI e t
   - Os visualizadores em círculo acompanham a inclinação 3D da capa.
 - **Projetos antigos:** abrem iguais, com a profundidade em 0%.
 - **Testes:** novo `CoverDepthShakeTest` (5 casos).
-- **Redmi:** ainda não testado no aparelho.
+- **Redmi:** aprovado pelo fundador no APK 1.23.0 (lote dos blocos 20–23).
 
 ## [1.21.0-cover-rings · 6 visualizadores novos em volta da capa] — 2026-12-11
 
@@ -42,7 +72,7 @@ Mudanças técnicas registradas em ordem cronológica, separando código, CI e t
 - **Tempo:** o giro segue só o tempo da música, então a prévia e o MP4 ficam iguais.
 - **Projetos antigos:** os estilos antigos ficam iguais, porque a espessura padrão é 50%.
 - **Testes:** novo `CoverRingsTest` (4 casos). Render no PC dos 6 estilos, sem erros de GL.
-- **Redmi:** ainda não testado no aparelho.
+- **Redmi:** aprovado pelo fundador no APK 1.23.0 (lote dos blocos 20–23).
 
 ## [1.20.0-cover-size · Mais liberdade no tamanho da capa] — 2026-12-11
 
@@ -57,7 +87,7 @@ Mudanças técnicas registradas em ordem cronológica, separando código, CI e t
 - **Looks:** aplicar um look não mexe mais no tamanho, na posição, na visibilidade da capa nem no tipo de fundo.
 - **Projetos antigos:** abrem iguais, com a largura máxima em 80%.
 - **Testes:** novo `CoverSizeTest` (5 casos).
-- **Redmi:** ainda não testado no aparelho.
+- **Redmi:** aprovado pelo fundador no APK 1.23.0 (lote dos blocos 20–23).
 
 ## [1.19.0-templates-2 · Templates 2.0 — 6 templates novos, longos e Shorts] — 2026-12-11
 

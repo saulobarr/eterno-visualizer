@@ -16,7 +16,9 @@ enum class CoverLook(val label: String, val subtitle: String) {
     NEON_CLUB("Neon Club", "Barras em volta da capa, cor arco-íris e chuva neon"),
     LOFI("Lo-fi calmo", "Flutua devagar, poeira, luz vazando e brasas"),
     BRASA("Brasa", "Brasas subindo, contorno laranja e tremor grave"),
-    STORM("Tempestade", "Raios nos kicks fortes, chicote e vinheta pesada")
+    STORM("Tempestade", "Raios nos kicks fortes, chicote e vinheta pesada"),
+    DREAM("Sonho 3D", "Fundo fora de foco, brilho, pancada 3D e virada no drop"),
+    WORN_TAPE("Fita gasta", "Fita ondulando, interferência e rebobinar no drop")
 }
 
 internal object CoverLooks {
@@ -86,6 +88,14 @@ internal object CoverLooks {
                 shakeStrength = .70f, sectionsEnabled = true, transitionStyle = CoverTransitionStyle.FLASH,
                 beatVignette = .80f, ringStyle = CoverRingStyle.WAVE, ringAmount = .60f,
                 ringColor = CoverFxColor.WHITE, fxLens = .30f)
+            CoverLook.DREAM -> b.copy(
+                fxDof = .70f, fxBloom = .40f, fxLightLeak = .25f, shakeTrigger = CoverShakeTrigger.KICK,
+                shakeStyle = CoverShakeStyle.SLAM, shakeStrength = .50f, shakeDepth = .60f,
+                sectionsEnabled = true, transitionStyle = CoverTransitionStyle.FLIP, fxGrain = .08f)
+            CoverLook.WORN_TAPE -> b.copy(
+                vhsWarp = .45f, vhsBars = .40f, vhsTape = .55f, vhsScanlines = .35f, vhsNoise = .25f,
+                vhsChroma = .40f, shakeTrigger = CoverShakeTrigger.SNARE, shakeStyle = CoverShakeStyle.GLITCH,
+                shakeStrength = .35f, sectionsEnabled = true, transitionStyle = CoverTransitionStyle.VHS)
         }
         return merge(fx, current, keepIdentity = true)
     }

@@ -1824,6 +1824,9 @@ internal class EternoGpuRenderer(
         coverVhs[0] *= level
         coverVhs[1] = coverVhs[1] * level + 1.2f * glitch
         coverVhs[2] = coverVhs[2] * level + 1.0f * glitch
+        // 1.23.0: the VHS rewind transition tangles the whole tape for an instant.
+        val rewind = coverSection[CoverSectionFx.VHS]
+        coverVhs[0] += 1.6f * rewind; coverVhs[1] += 1.4f * rewind; coverVhs[2] += 1.2f * rewind
         CoverFx.beatColor(c, coverBeatCustom, mediaSec, coverBeatRgb)
         var bgScale = CoverStageMath.motionZoom(c, mediaSec, cover = false)
         var coverScale = CoverStageMath.motionZoom(c, mediaSec, cover = true)
@@ -1855,6 +1858,11 @@ internal class EternoGpuRenderer(
             // 3D lean of the square (yaw, pitch), added to its own tilt.
             coverMotion[3] += coverShake[7]; coverMotion[4] += coverShake[8]
         }
+        // 3D flip transition (1.23.0), then the lean is held inside what the
+        // perspective of the square handles at the frame corners.
+        coverMotion[3] = (coverMotion[3] + CoverSectionFx.FLIP_YAW * coverSection[CoverSectionFx.FLIP])
+            .coerceIn(-CoverSectionFx.MAX_YAW, CoverSectionFx.MAX_YAW)
+        coverMotion[4] = coverMotion[4].coerceIn(-CoverSectionFx.MAX_PITCH, CoverSectionFx.MAX_PITCH)
         CoverArtSource.crop(coverArt.width, coverArt.height, coverCrop)
         val bgFx = c.bgBeatFx && c.beatTarget.background
         val coverBeatOn = c.beatTarget.cover && c.beatAmount > 0f
@@ -1973,7 +1981,12 @@ internal class EternoGpuRenderer(
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uVhsA"),
             coverVhs[0], coverVhs[1], coverVhs[2], c.vhsScanlines * level)
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uFxB"),
-            c.vhsNoise * level, c.vhsTape * level, c.fxLens * level, c.fxCrt)
+            c.vhsNoise * level + .8f * rewind, c.vhsTape * level, c.fxLens * level, c.fxCrt)
+        // Screen effects 2: the tape ones follow the sections like the other VHS
+        // effects; bloom, halftone, depth of field and duotone are a look and stay whole.
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uFxC"),
+            c.vhsWarp * level + 1.2f * rewind, c.vhsBars * level + .9f * rewind, c.fxBloom, c.fxHalftone)
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uFxD"), c.fxDof, c.fxDuotone, 0f, 0f)
         uniform1f(p, "uMosaic", max(CoverFx.mosaic(c, coverFxDrives[2]) * level, if (glitch > .03f) .55f * glitch else 0f))
         uniform1f(p, "uBeatVig", c.beatVignette * coverFxDrives[0] * level)
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uBeatColor"),
@@ -2113,23 +2126,34 @@ internal class EternoGpuRenderer(
         var shakeVy = if (cam) coverShake[5] * .5f else 0f
         val shakeVlen = kotlin.math.sqrt(shakeVx * shakeVx + shakeVy * shakeVy)
         if (shakeVlen > .02f) { shakeVx *= .02f / shakeVlen; shakeVy *= .02f / shakeVlen }
-        val velX = postCamera[7] + shakeVx
+        // 1.23.0 transitions on the camera: whip (sideways slide and smear, in UV so
+        // the zoom margin covers it in any aspect), spin (roll with a covering zoom)
+        // and the RGB shock (split and a small punch).
+        val whip = coverSection[CoverSectionFx.WHIP]
+        val spin = coverSection[CoverSectionFx.SPIN]
+        val rgbShock = coverSection[CoverSectionFx.RGB]
+        val velX = postCamera[7] + shakeVx + .030f * whip
         val velY = postCamera[8] + shakeVy
         // A tiny zoom hit is not worth the 10-tap radial blur path.
         val shakeAmount = if (cam && coverShake[3] * .8f >= .01f) coverShake[3] * .8f else 0f
         val split = if (cam) coverShake[6] else 0f
-        val postShakeX = postCamera[0] + cinemaParams[4] + camX
+        val postShakeX = postCamera[0] + cinemaParams[4] + camX + .035f * whip
         val postShakeY = postCamera[1] + cinemaParams[5] + camY
-        val postRoll = postCamera[2] + if (cam) coverShake[2] else 0f
+        val postRoll = postCamera[2] + (if (cam) coverShake[2] else 0f) + CoverSectionFx.SPIN_ROLL * spin
         val punch = coverSection[3]
-        val postZoom = (postCamera[3] + cinemaParams[6]) * camZoom * (1f + .12f * punch)
+        val postZoom = (postCamera[3] + cinemaParams[6]) * camZoom * (1f + .12f * punch) *
+            (1f + .15f * kotlin.math.abs(whip)) * (1f + .05f * rgbShock) *
+            CoverSectionFx.rollCover(CoverSectionFx.SPIN_ROLL * spin, aspect)
         uniform2f(p, "uShake", postShakeX, postShakeY)
         uniform1f(p, "uRoll", postRoll)
         uniform1f(p, "uZoom", postZoom)
         // Like the shake: a fading punch below 1% is not worth the 10-tap blur.
-        val punchAmount = if (.25f * punch >= .01f) .25f * punch else 0f
+        val punchSum = .25f * punch + .18f * kotlin.math.abs(spin) + .06f * rgbShock
+        // A strong whip smear needs the 10-tap path: the 4-tap one shows ghost copies.
+        val punchAmount = if (punchSum >= .01f) punchSum
+            else if (kotlin.math.abs(whip) > .02f) .004f else 0f
         uniform1f(p, "uAmount", postCamera[4] + shakeAmount + punchAmount)
-        val glitchSplit = .010f * coverSection[4]
+        val glitchSplit = .010f * coverSection[4] + .022f * rgbShock
         uniform2f(p, "uSplit", postCamera[5] + split + glitchSplit, postCamera[6] - split * .4f)
         uniform2f(p, "uVel", velX, velY)
         uniform1f(p, "uImpactFrame", if (s.impactFrames) beatSync.impactAt(now) *

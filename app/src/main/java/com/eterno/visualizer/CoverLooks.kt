@@ -29,8 +29,9 @@ internal object CoverLooks {
         // How the picture follows the audio is the creator's tuning, not part of a look.
         "react")
 
-    // The Shorts player is the frame's layout too: a look never removes or restyles it.
-    private fun isGeometry(key: String) = key in GEOMETRY || key.startsWith("player")
+    // The Shorts player and the end screen are the frame's layout too: a look never
+    // removes or restyles them.
+    private fun isGeometry(key: String) = key in GEOMETRY || key.startsWith("player") || key.startsWith("end")
     private fun isIdentity(key: String) = IDENTITY_PREFIXES.any { key.startsWith(it) }
 
     /** [effects] with the geometry (and, if asked, the identity) of [keep]. */

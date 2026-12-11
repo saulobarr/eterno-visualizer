@@ -158,12 +158,13 @@ internal object CoverThumbnail {
         }
         val title = settings.songTitle.ifBlank { fallbackTitle.substringBeforeLast('.') }.trim()
         val drawTitle = options.title && title.isNotEmpty()
-        // A still picture: no camera shake blur, no transition flash, no fade.
+        // A still picture: no camera shake blur, no transition flash, no fade, no end screen.
         // No lyrics on the still: the big title is the text of a thumbnail.
         val look = settings.copy(showTimecode = false, lyrics = settings.lyrics.copy(enabled = false), cover = c.copy(
             shakeTrigger = CoverShakeTrigger.OFF,
             transitionStyle = CoverTransitionStyle.OFF,
             introOutro = false,
+            endEnabled = false,
             songTextEnabled = c.songTextEnabled && !drawTitle))
         val frame = drawFrame(context, look, beatSync, timeUs)
         try {

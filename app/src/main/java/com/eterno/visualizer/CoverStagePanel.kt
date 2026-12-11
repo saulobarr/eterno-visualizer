@@ -656,6 +656,45 @@ internal fun CoverStagePanel(
             CompactToggle("Barra de progresso", c.progressBar) { set(c.copy(progressBar = it)) }
         }
 
+        PersonalizationGroup("▣", "Tela final · YouTube",
+            if (c.endEnabled) "${c.endLayout.label} · ${c.endSeconds.toInt()} s"
+            else "Os últimos segundos com espaço para vídeos e inscrição", c.endEnabled) {
+            CompactToggle("Ativar", c.endEnabled) { set(c.copy(endEnabled = it)) }
+            if (c.endEnabled) {
+                Text("Aparece nos últimos segundos e fica parada (sem tremer), para você encaixar " +
+                    "os elementos da tela final no YouTube Studio. No YouTube ela só funciona em vídeos " +
+                    "normais, não em Shorts.", color = EternoColors.Muted, fontSize = 11.sp)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CoverEndLayout.values().forEach { layout ->
+                        EternoChip(label = layout.label, selected = c.endLayout == layout, onClick = {
+                            haptics.tick(); set(c.copy(endLayout = layout))
+                        })
+                    }
+                }
+                Text(c.endLayout.subtitle, color = EternoColors.Muted, fontSize = 11.sp)
+                CompactLevel("Duração", c.endSeconds, CoverEndScreen.MIN_SECONDS..CoverEndScreen.MAX_SECONDS,
+                    display = "${c.endSeconds.toInt()} s", default = 12f) {
+                    set(c.copy(endSeconds = kotlin.math.round(it)))
+                }
+                OutlinedTextField(value = c.endText,
+                    onValueChange = { onSettingsChange(settings.copy(cover = c.copy(
+                        endText = it.replace('\n', ' ').take(CoverEndScreen.MAX_TEXT)))) },
+                    label = { Text("Texto principal") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = c.endSubText,
+                    onValueChange = { onSettingsChange(settings.copy(cover = c.copy(
+                        endSubText = it.replace('\n', ' ').take(CoverEndScreen.MAX_TEXT)))) },
+                    label = { Text("Texto menor") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                CompactToggle("Molduras-guia dos vídeos e da inscrição", c.endGuides) { set(c.copy(endGuides = it)) }
+                CompactLevel("Escurecer o fundo", c.endDim, 0f..1f, default = .65f) { set(c.copy(endDim = it)) }
+                HexSetting("Cor das molduras (#RRGGBB)", c.endAccentHex) { set(c.copy(endAccentHex = it)) }
+                if (c.introOutro && c.outroSeconds > 1f) {
+                    Text("A saída (grupo Entrada e saída) escurece o palco no fim; a tela final continua por cima.",
+                        color = EternoColors.Muted, fontSize = 11.sp)
+                }
+            }
+        }
+
         PersonalizationGroup("15", "Efeitos extras", "Adicione o que quiser; em 0% fica desligado") {
             CompactLevel("Poeira de luz", c.fxDust, 0f..1f, default = d.fxDust) { set(c.copy(fxDust = it)) }
             CompactLevel("Luz vazada", c.fxLightLeak, 0f..1f, default = d.fxLightLeak) {

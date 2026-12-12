@@ -7,7 +7,12 @@ Pedido do fundador: "Adicione visualizador em volta da capa para shorts tmb, alg
 - [x] Bloco 47, 1.47.0-shorts-parity: o visualizador em volta da capa roda em volta do card do player nos Shorts (os 15 estilos, abrindo junto com o card). Os efeitos VHS e de tela agora aparecem nos Shorts: sobre o fundo preto (antes só 3 dos efeitos ligavam o palco) e, com "Fundo e capa", também por cima do card, num passe próprio depois dele.
 - [x] Bloco 48, 1.48.0-travel-fx: fundos Hiperespaço, Túnel neon e Show de lasers; a viagem acelera a cada kick e salta no drop (distância integrada da lista de kicks, determinística). Looks "Salto no hiperespaço" e "Festa de lasers".
 - [x] Bloco 49, 1.49.0-shorts-stickers: "Engajamento · Shorts" — adesivo "Ative o som" no começo e balão de pergunta pedindo comentário (repete a cada N s), pulsando no kick.
-- [ ] Teste no Redmi do lote 47+.
+- [x] Lote 47–49 aprovado pelo fundador ("Pode mesclar"), PRs #185–#187 mesclados.
+
+## Lote dos blocos 50+ — correções e novidades (12/12)
+Pedido do fundador: "Pode mesclar e já começa corrigindo as limitações e implementar novas coisas".
+- [x] Bloco 50, 1.50.0-card-ring-hook: o anel em volta do card dos Shorts fica colado no card durante o zoom e o tremor do gancho.
+- [ ] Teste no Redmi do lote 50+.
 
 ## Lote dos blocos 44–46 — áudio (12/12)
 Pedido do fundador: "se der para deixar mais sincronizado e fiel, sem deixar nenhuma batida de fora nem os mais fracos seria top. Fiel eu digo o áudio todo, tem que saber analisar tudo."

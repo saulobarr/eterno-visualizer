@@ -2,6 +2,11 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.50.0-card-ring-hook · Anel colado no card durante o gancho] — 2026-12-12
+
+- **Correção:** nos Shorts com gancho ligado (Soco do escuro, Batida, Clarão), o visualizador em volta do card tremia e crescia junto com o fundo enquanto o card ficava parado. Agora o anel acompanha o card durante todo o gancho.
+- Prévia e vídeo iguais (prévia = MP4).
+
 ## [1.49.0-shorts-stickers · Engajamento nos Shorts] — 2026-12-12
 
 - **Novo grupo "Engajamento · Shorts"** com dois adesivos desenhados do zero (sem marca de plataforma), que também servem nos vídeos longos:

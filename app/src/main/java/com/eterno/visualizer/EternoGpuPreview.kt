@@ -277,6 +277,7 @@ internal class EternoGpuRenderer(
     private val coverStickerColor = FloatArray(3)
     private var coverStickerColorHex = ""
     private var coverStickerProgram = 0
+    private val coverStickerRect = IntArray(4)
     private val coverSubRect = IntArray(4)
     private var coverTagsProgram = 0
     private val coverTagsText = CoverPlayerText(appContext, 7)
@@ -2081,12 +2082,17 @@ internal class EternoGpuRenderer(
         GLES30.glBindVertexArray(coverVao)
     }
 
-    /** Animated subscribe button (1.26.0): one premultiplied pass into [fbo], from media time only. */
+    /**
+     * Engagement stickers (1.49.0): premultiplied passes into [fbo], each scissored to its
+     * sticker, from media time and the analysed kick. Timed from the video's first frame
+     * (the exported window's start; 0 in the preview), like the hook.
+     */
     private fun drawCoverStickers(c: CoverStageControls, fbo: Int, w: Int, h: Int) {
-        val fx = c.stageFx
+        val fx = c.stageFx.sanitized()
         val mediaSec = mediaTimeMs / 1000f
-        val soundAge = CoverStickers.soundAge(fx, c, mediaSec)
-        val askAge = CoverStickers.askAge(fx, c, mediaSec)
+        val startSec = (hookWindowUs?.get(0) ?: 0L) / 1_000_000f
+        val soundAge = CoverStickers.soundAge(fx, c, mediaSec, startSec)
+        val askAge = CoverStickers.askAge(fx, c, mediaSec, startSec)
         // Off screen: nothing to draw (the atlas stays until the stickers are turned off).
         if (soundAge < 0f && askAge < 0f) return
         if (coverStickerProgram == 0) {
@@ -2122,22 +2128,29 @@ internal class EternoGpuRenderer(
         GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
         // The kick from the analysis only (coverPulse), so the beat bump matches the MP4.
         val st = coverStickerState
-        if (CoverStickers.state(soundAge, CoverStickers.soundLength(fx), coverPulse, st) > 0f) {
-            GLES30.glUniform1i(GLES30.glGetUniformLocation(p, "uKind"), 0)
+        val r = coverStickerRect
+        GLES30.glEnable(GLES30.GL_SCISSOR_TEST)
+        for (kind in 0..1) {
+            val age = if (kind == 0) soundAge else askAge
+            val len = if (kind == 0) CoverStickers.soundLength(fx) else CoverStickers.ASK_LENGTH
+            if (CoverStickers.state(age, len, coverPulse, st) <= 0f) continue
+            val y = if (kind == 0) CoverStickers.SOUND_Y else fx.askY
+            val hgt = if (kind == 0) CoverStickers.SOUND_HEIGHT else CoverStickers.ASK_HEIGHT
+            CoverStickers.scissor(kind, t.rowAspect[kind], .5f, y, hgt, st[1], w, h, r)
+            if (r[2] <= r[0] || r[3] <= r[1]) continue
+            GLES30.glScissor(r[0], h - r[3], r[2] - r[0], r[3] - r[1])
+            GLES30.glUniform1i(GLES30.glGetUniformLocation(p, "uKind"), kind)
             GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uState"), st[0], st[1], st[2], st[3])
-            uniform3f(p, "uPos", .5f, CoverStickers.SOUND_Y, CoverStickers.SOUND_HEIGHT)
+            uniform3f(p, "uPos", .5f, y, hgt)
             GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         }
-        if (CoverStickers.state(askAge, CoverStickers.ASK_LENGTH, coverPulse, st) > 0f) {
-            GLES30.glUniform1i(GLES30.glGetUniformLocation(p, "uKind"), 1)
-            GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uState"), st[0], st[1], st[2], st[3])
-            uniform3f(p, "uPos", .5f, fx.askY, CoverStickers.ASK_HEIGHT)
-            GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
-        }
+        GLES30.glDisable(GLES30.GL_SCISSOR_TEST)
         GLES30.glDisable(GLES30.GL_BLEND)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindVertexArray(0)
     }
 
+    /** Animated subscribe button (1.26.0): one premultiplied pass into [fbo], from media time only. */
     private fun drawCoverSubscribe(c: CoverStageControls, fbo: Int, w: Int, h: Int) {
         val mediaSec = mediaTimeMs / 1000f
         // Off screen: nothing to draw. The atlas stays (released only when the button is

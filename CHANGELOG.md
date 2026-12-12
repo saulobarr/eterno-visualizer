@@ -8,6 +8,7 @@ Mudanças técnicas registradas em ordem cronológica, separando código, CI e t
   - **"Ative o som":** uma pílula com um alto-falante cujas ondas acendem uma a uma, no topo, nos primeiros segundos (1,5 a 8 s). Segura quem chega com o som desligado.
   - **Pergunta para comentar:** um balão de fala branco ("NOTA DE 0 A 10? COMENTA") que entra no segundo escolhido e pode voltar a cada N segundos. Comentário ajuda o vídeo a ser mostrado.
 - Os dois entram com um pulinho, pulsam no kick analisado e saem suaves. Nunca aparecem por cima do cartão de abertura.
+- Contam a partir do começo do vídeo: num Shorts cortado no meio da música (exportação em lote em volta do drop), o "Ative o som" e a pergunta aparecem no começo desse Shorts.
 - Textos prontos em português e inglês (dá para editar), altura do balão e cor de destaque ajustáveis.
 - Prévia e vídeo iguais (prévia = MP4): tudo vem do tempo da mídia e do kick da análise.
 

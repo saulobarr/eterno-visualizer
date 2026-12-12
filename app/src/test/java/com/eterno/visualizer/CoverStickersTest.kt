@@ -37,6 +37,29 @@ class CoverStickersTest {
         assertEquals(1f, CoverStickers.askAge(fx, c, 10f + 30f * 100f + 1f), 1e-2f)
     }
 
+    @Test fun stickersCountFromTheExportedWindowStart() {
+        // A Shorts cut around the drop starts at 62 s of the song: the badge and the question
+        // come in at the start of that video, not at the start of the song.
+        val c = base.copy(stageFx = CoverStageFx(soundBadge = true, soundSec = 3f, askEnabled = true, askAt = 4f))
+        val fx = c.stageFx
+        assertEquals(-1f, CoverStickers.soundAge(fx, c, 63f), 0f)
+        assertEquals(.8f, CoverStickers.soundAge(fx, c, 63f, startSec = 62f), 1e-4f)
+        assertEquals(1f, CoverStickers.askAge(fx, c, 67f, startSec = 62f), 1e-4f)
+        assertEquals(-1f, CoverStickers.askAge(fx, c, 65f, startSec = 62f), 0f)
+        val r = src("EternoGpuPreview.kt")
+        assertTrue(r.contains("val startSec = (hookWindowUs?.get(0) ?: 0L) / 1_000_000f"))
+    }
+
+    @Test fun scissorHoldsTheWholeSticker() {
+        val out = IntArray(4)
+        CoverStickers.scissor(1, 8f, .5f, .7f, CoverStickers.ASK_HEIGHT, 1.1f, 1080, 1920, out)
+        val h0 = CoverStickers.ASK_HEIGHT * 1920
+        val halfW = (8f * .6f * h0 + .95f * h0) * .5f
+        assertTrue(out[0] <= 540 - halfW && out[2] >= 540 + halfW)
+        assertTrue(out[1] <= 1344 - h0 && out[3] >= 1344 + h0)
+        assertTrue(out[0] >= 0 && out[2] <= 1080 && out[1] >= 0 && out[3] <= 1920)
+    }
+
     @Test fun animationPopsFadesAndBumpsOnTheKick() {
         val st = FloatArray(CoverStickers.STATE_SIZE)
         assertEquals(0f, CoverStickers.state(-1f, 5f, 0f, st), 0f)

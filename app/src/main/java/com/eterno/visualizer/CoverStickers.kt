@@ -37,11 +37,15 @@ internal object CoverStickers {
         EN("English", "TURN THE SOUND ON", "RATE IT 0-10 IN THE COMMENTS")
     }
 
-    /** Seconds since the sound badge came in at [timeSec], or -1 when it is not on screen. */
-    fun soundAge(fx: CoverStageFx, c: CoverStageControls, timeSec: Float): Float {
+    /**
+     * Seconds since the sound badge came in at [timeSec], or -1 when it is not on screen.
+     * [startSec] is the video's first frame on the song's clock: the exported window's
+     * start (a Shorts cut around the drop), 0 in the preview. The badge counts from it.
+     */
+    fun soundAge(fx: CoverStageFx, c: CoverStageControls, timeSec: Float, startSec: Float = 0f): Float {
         if (!fx.soundBadge) return -1f
-        // Never over the opening card.
-        val start = max(.2f, CoverOpening.end(c))
+        // Never over the opening card (which lives on the song's clock).
+        val start = max(startSec.coerceAtLeast(0f) + .2f, CoverOpening.end(c))
         val a = timeSec - start
         return if (a < 0f || a >= soundLength(fx)) -1f else a
     }
@@ -53,11 +57,14 @@ internal object CoverStickers {
     fun period(fx: CoverStageFx): Float =
         if (!(fx.askEvery > 0f)) 0f else fx.askEvery.coerceIn(MIN_EVERY, MAX_EVERY)
 
-    /** Seconds since the current question appearance started, or -1 when it is not on screen. */
-    fun askAge(fx: CoverStageFx, c: CoverStageControls, timeSec: Float): Float {
+    /**
+     * Seconds since the current question appearance started, or -1 when it is not on screen.
+     * "Aparece em" counts from [startSec], the video's first frame (see [soundAge]).
+     */
+    fun askAge(fx: CoverStageFx, c: CoverStageControls, timeSec: Float, startSec: Float = 0f): Float {
         if (!fx.askEnabled) return -1f
         val t = timeSec.toDouble()
-        val at = max(fx.askAt.coerceIn(0f, MAX_AT), CoverOpening.end(c)).toDouble()
+        val at = max(startSec.coerceAtLeast(0f) + fx.askAt.coerceIn(0f, MAX_AT), CoverOpening.end(c)).toDouble()
         if (t < at) return -1f
         val p = period(fx).toDouble()
         val a = if (p <= 0.0) t - at else (t - at) - floor((t - at) / p) * p
@@ -82,6 +89,30 @@ internal object CoverStickers {
         out[2] = -.035f + .05f * sin(age * 2f * PI.toFloat() * 1.6f) * kotlin.math.exp(-age * 3f)
         out[3] = age
         return alpha
+    }
+
+    /**
+     * Pixel rect (left, top, right, bottom; y down) around everything the shader can draw for
+     * a sticker of [kind] (0 sound, 1 question), for a scissor: the shader's layout from the
+     * real text width ([rowA] of its atlas row), turned any way, at [scale].
+     */
+    fun scissor(kind: Int, rowA: Float, cx: Float, cy: Float, height: Float, scale: Float, w: Int, h: Int, out: IntArray) {
+        val h0 = height * h
+        val th = h0 * .60f
+        val (hx, hy) = if (kind == 0) {
+            val wid = h0 * .95f + rowA * th + h0 * .70f
+            (wid * .5f + h0) to (h0 * 1.2f)
+        } else {
+            val wid = rowA * th + h0 * .95f
+            (wid * .5f + h0) to (h0 * 1.25f + h0)
+        }
+        val r = kotlin.math.hypot(hx, hy) * max(scale, 0f) + 2f
+        val px = cx * w
+        val py = cy * h
+        out[0] = (px - r).toInt().coerceIn(0, w)
+        out[1] = (py - r).toInt().coerceIn(0, h)
+        out[2] = kotlin.math.ceil(px + r).toInt().coerceIn(0, w)
+        out[3] = kotlin.math.ceil(py + r).toInt().coerceIn(0, h)
     }
 
     private fun smooth(x: Float): Float {
@@ -185,14 +216,14 @@ void main() {
         // Three waves, each lighting in turn (media time since the badge came in).
         vec2 wc = sc + vec2(1.15 * u, 0.0);
         vec2 q = p - wc;
-        float ang = abs(atan(q.y, max(q.x, 1e-4)));
+        float cosA = q.x / max(length(q), 1e-4);   // cos of the angle from the speaker's axis
         for (int i = 0; i < 3; i++) {
             float fi = float(i);
             float r = (0.75 + 0.55 * fi) * u;
             float dw = abs(length(q) - r) - 0.11 * u;
             float lit = 0.35 + 0.65 * smoothstep(0.0, 0.15, fract(uState.w * 1.4 - fi * 0.22)) *
                 (1.0 - smoothstep(0.35, 0.6, fract(uState.w * 1.4 - fi * 0.22)));
-            float wedge = step(q.x, r + 2.0) * smoothstep(0.95, 0.80, ang);
+            float wedge = step(q.x, r + 2.0) * smoothstep(0.58, 0.70, cosA);
             over(o, vec3(1.0), fill(dw / aa) * wedge * step(0.0, q.x) * lit * alpha);
         }
         float tx = x0 + iconW;

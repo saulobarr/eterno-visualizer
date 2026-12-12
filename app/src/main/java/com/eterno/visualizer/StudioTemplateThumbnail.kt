@@ -137,6 +137,68 @@ internal fun StudioTemplateThumbnail(
                 drawCircle(Color.White,ph*.12f,Offset(w*.58f,tl.y+ph*.72f))
                 drawLine(Color.White.copy(alpha=.8f),Offset(w*.40f,h*.78f),Offset(w*.60f,h*.78f),1.dp.toPx())
             }
+            // Templates 3.0 (1.53.0): lasers, hyperspace and the neon tunnel.
+            StudioPreset.COVER_MIX, StudioPreset.COVER_HYPER, StudioPreset.SHORT_LASERS, StudioPreset.SHORT_TUNNEL -> {
+                fun sz(a: Float, b: Float)=androidx.compose.ui.geometry.Size(a,b)
+                fun cr(r: Float)=androidx.compose.ui.geometry.CornerRadius(r)
+                val pink=Color(0xFFFF4FD8); val cyan=Color(0xFF36C8FF)
+                drawRect(Color(0xFF05060C))
+                val mid=Offset(w*.5f,h*.5f)
+                fun cover(c: Offset, side: Float) {
+                    drawRoundRect(Brush.linearGradient(listOf(Color(0xFF241046),pink,cyan),
+                        Offset(c.x-side/2f,c.y-side/2f),Offset(c.x+side/2f,c.y+side/2f)),
+                        Offset(c.x-side/2f,c.y-side/2f),sz(side,side),cr(side*.10f))
+                }
+                fun lasers() {
+                    for(i in 0 until 8) {
+                        val side=if(i<4) -1f else 1f; val k=i%4
+                        val a=PI/2+side*(.18+.20*k)
+                        val o=Offset(w*.5f+side*w*.30f,h)
+                        drawLine(listOf(pink,cyan,Color(0xFF7CFF6B),Color(0xFFFFD166))[k].copy(alpha=.75f),o,
+                            Offset(o.x-cos(a).toFloat()*h*1.4f,o.y-sin(a).toFloat()*h*1.4f),1.1.dp.toPx())
+                    }
+                }
+                fun stars() {
+                    for(i in 0 until 40) {
+                        val a=i*2.399; val r=(.15f+((i*37)%23)/23f*.85f)*w*.6f
+                        val d=Offset(cos(a).toFloat(),sin(a).toFloat())
+                        drawLine(Color.White.copy(alpha=.7f),Offset(mid.x+d.x*r*.7f,mid.y+d.y*r*.7f),
+                            Offset(mid.x+d.x*r,mid.y+d.y*r),.9.dp.toPx())
+                    }
+                }
+                fun tunnel() {
+                    for(i in 0 until 6) {
+                        val f=(.25f+i*.16f); val hw=w*.5f*f; val hh=h*.5f*f
+                        drawRoundRect(cyan.copy(alpha=.75f-i*.1f),Offset(mid.x-hw,mid.y-hh),sz(hw*2f,hh*2f),
+                            cr(hh*.15f),style=Stroke(1.dp.toPx()))
+                    }
+                }
+                when(preset) {
+                    StudioPreset.COVER_MIX -> {
+                        lasers(); cover(mid,h*.46f)
+                        for(i in 0 until 4) drawLine(Color.White.copy(alpha=if(i==1) .95f else .45f),
+                            Offset(w*.05f,h*(.12f+i*.07f)),Offset(w*.24f,h*(.12f+i*.07f)),1.4.dp.toPx())
+                        drawRoundRect(Color(0xE0101018),Offset(w*.05f,h*.74f),sz(w*.34f,h*.14f),cr(h*.03f))
+                        drawRoundRect(Color(0xFFFFD166),Offset(w*.065f,h*.76f),sz(h*.10f,h*.10f),cr(h*.02f))
+                        drawLine(Color.White,Offset(w*.14f,h*.81f),Offset(w*.34f,h*.81f),1.4.dp.toPx())
+                    }
+                    StudioPreset.COVER_HYPER -> { stars(); cover(mid,h*.50f) }
+                    StudioPreset.SHORT_LASERS -> {
+                        lasers()
+                        drawRoundRect(pink,Offset(w*.30f,h*.30f),sz(w*.40f,h*.40f),cr(h*.20f),style=Stroke(1.4.dp.toPx()))
+                        drawRoundRect(Color(0xFF05080C),Offset(w*.31f,h*.32f),sz(w*.38f,h*.36f),cr(h*.18f))
+                        cover(Offset(w*.40f,h*.5f),h*.24f)
+                        drawRoundRect(Color(0xE0101012),Offset(w*.36f,h*.10f),sz(w*.28f,h*.09f),cr(h*.045f))
+                    }
+                    else -> {
+                        tunnel()
+                        drawRoundRect(Color(0xB326262A),Offset(w*.30f,h*.12f),sz(w*.40f,h*.76f),cr(h*.08f))
+                        cover(Offset(w*.5f,h*.36f),h*.28f)
+                        drawRoundRect(Color.White,Offset(w*.38f,h*.66f),sz(w*.24f,h*.10f),cr(h*.03f))
+                        for(y in 0 until 12) drawLine(Color.White.copy(alpha=.06f),Offset(0f,h*y/12f),Offset(w,h*y/12f),.6.dp.toPx())
+                    }
+                }
+            }
             // Templates 2.0 (1.19.0): deep colour, neon floor, wave line, cover moved or hidden.
             StudioPreset.COVER_NEON_SIDE, StudioPreset.COVER_HORIZON, StudioPreset.COVER_LIQUID,
             StudioPreset.SHORT_POSTER, StudioPreset.SHORT_AURORA, StudioPreset.SHORT_HORIZON -> {

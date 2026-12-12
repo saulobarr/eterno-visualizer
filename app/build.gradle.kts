@@ -13,8 +13,8 @@ android {
         applicationId = "com.eterno.visualizer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 195
-        versionName = "1.52.0-youtube-text"
+        versionCode = 196
+        versionName = "1.53.0-templates-3"
     }
 
     // A stable signature must be injected by GitHub Actions Secrets.

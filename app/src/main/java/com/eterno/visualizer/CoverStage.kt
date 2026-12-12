@@ -797,6 +797,67 @@ data class CoverStageControls(
             authorCorner = CoverCorner.TOP_RIGHT, progressBar = true,
             introSeconds = 1.2f, outroSeconds = 1.5f
         )
+
+        // ---- Templates 3.0 (1.53.0): the 1.47-1.52 features put together ----
+
+        /**
+         * Long, mix: the cover in the middle under slow lasers, the track list in the corner
+         * and the "Agora tocando / A seguir" card, the subscribe button. Fill the track list.
+         */
+        fun liveMix() = CoverStageControls(
+            coverSize = .50f, coverRadius = .06f, coverShadow = .85f, coverGlow = .45f,
+            bgBlur = .80f, bgZoom = 1.4f, bgBrightness = .30f, bgSaturation = 1.10f, bgVignette = .70f,
+            beatAmount = .75f, coverPulse = .30f, bgBeatZoom = .20f, bgBeatFlash = .15f,
+            motionAmount = .15f, motionSpeed = .25f, distortLiquid = 0f, fxGrain = .06f,
+            ringStyle = CoverRingStyle.NEON_BARS, ringAmount = .55f, ringRainbow = true,
+            fxBloom = .30f,
+            stageFx = CoverStageFx(lasers = .45f, warpKick = .45f, warpSpeed = .30f, nowPlaying = true),
+            trackEnabled = true, trackCorner = CoverCorner.TOP_LEFT,
+            subEnabled = true, songCorner = CoverCorner.BOTTOM_RIGHT, songFx = CoverTextFx.REVEAL,
+            progressBar = true, introSeconds = 2f
+        )
+
+        /** Long, with cover: the cover rushing through hyperspace, a jump on every drop. */
+        fun hyperJump() = CoverStageControls(
+            coverSize = .56f, coverRadius = .10f, coverShadow = .90f, coverGlow = .60f,
+            bgMode = CoverBgMode.DEEP, bgVignette = .55f,
+            beatTarget = CoverBeatTarget.COVER, beatAmount = .85f, coverPulse = .40f,
+            motionTarget = CoverMotionTarget.COVER, motionAmount = .12f, motionSpeed = .30f,
+            distortLiquid = 0f, fxGrain = .05f,
+            stageFx = CoverStageFx(hyperspace = .90f, tunnel = .30f, warpKick = .70f, warpSpeed = .45f),
+            ringStyle = CoverRingStyle.SPARKS, ringAmount = .55f,
+            shakeTrigger = CoverShakeTrigger.STRONG_KICK, shakeStyle = CoverShakeStyle.PUNCH,
+            shakeStrength = .40f, shakeDepth = .80f,
+            cameraMove = CoverCameraMove.PUSH, cameraAmount = .35f, cameraSpeed = .30f, cameraDepth = .60f,
+            cineStreak = .35f, fxBloom = .25f, dropFx = CoverDropFx(CoverDropStyle.TRAP, .60f),
+            songCorner = CoverCorner.BOTTOM_LEFT, songFx = CoverTextFx.REVEAL, progressBar = true, introSeconds = 2f
+        )
+
+        /**
+         * Shorts: the neon capsule over a laser show, the visualizer round the card, a punch
+         * out of the black and "Ative o som" in the first seconds.
+         */
+        fun shortLasers() = shortCapsule().copy(
+            playerAccentHex = "#FF4FD8",
+            stageFx = CoverStageFx(lasers = .75f, warpKick = .55f, soundBadge = true, stickerColorHex = "#FF4FD8"),
+            ringStyle = CoverRingStyle.NEON_BARS, ringAmount = .60f, ringRainbow = true,
+            fxBloom = .35f, shakeTrigger = CoverShakeTrigger.KICK, shakeStyle = CoverShakeStyle.HEADBANG,
+            shakeStrength = .30f, shakeDepth = .60f,
+            hookFx = CoverHookFx(CoverHookStyle.PUNCH, .9f, CoverCountStyle.OFF, loop = true)
+        )
+
+        /**
+         * Shorts: the glass card flying down a neon tunnel, tape scanlines over the card, a
+         * slam to start and a question asking for a comment.
+         */
+        fun shortTunnel() = shortGlass().copy(
+            bgBrightness = .40f, bgSaturation = .60f, distortSwirl = .20f,
+            stageFx = CoverStageFx(tunnel = .80f, hyperspace = .25f, warpKick = .65f, warpSpeed = .50f,
+                askEnabled = true, askAt = 6f, stickerColorHex = "#36C8FF"),
+            ringStyle = CoverRingStyle.GLOW, ringAmount = .50f,
+            vhsScanlines = .35f, vhsChroma = .25f, fxBloom = .20f,
+            hookFx = CoverHookFx(CoverHookStyle.SLAM, .9f, CoverCountStyle.OFF, loop = true)
+        )
     }
 }
 

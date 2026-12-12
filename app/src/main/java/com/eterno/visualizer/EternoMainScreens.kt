@@ -187,8 +187,10 @@ internal object MainScreensLogic {
 
     val gallery = listOf(StudioPreset.COVER_SPOTLIGHT, StudioPreset.COVER_VITRINE,
         StudioPreset.COVER_NEON_SIDE, StudioPreset.COVER_HORIZON, StudioPreset.COVER_LIQUID,
+        StudioPreset.COVER_MIX, StudioPreset.COVER_HYPER,
         StudioPreset.SHORT_PREVIEW, StudioPreset.SHORT_GLASS, StudioPreset.SHORT_CAPSULE,
         StudioPreset.SHORT_POSTER, StudioPreset.SHORT_AURORA, StudioPreset.SHORT_HORIZON,
+        StudioPreset.SHORT_LASERS, StudioPreset.SHORT_TUNNEL,
         StudioPreset.CYBER_REACTOR,
         StudioPreset.FELINE_REBORN, StudioPreset.PHONK_PULSE, StudioPreset.FELINE,
         StudioPreset.AURA, StudioPreset.AVEE_REFERENCE)

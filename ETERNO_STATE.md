@@ -14,7 +14,8 @@ Pedido do fundador: "Pode mesclar e já começa corrigindo as limitações e imp
 - [x] Bloco 50, 1.50.0-card-ring-hook: o anel em volta do card dos Shorts fica colado no card durante o zoom e o tremor do gancho.
 - [x] Bloco 51, 1.51.0-now-playing: aviso "Agora tocando / A seguir" para mixes, feito a partir da lista de faixas.
 - [x] Bloco 52, 1.52.0-youtube-text: título, descrição com capítulos e hashtags prontos para copiar. O rodapé do canal fica salvo no aparelho.
-- [ ] Teste no Redmi do lote 50+.
+- [x] Bloco 53, 1.53.0-templates-3: templates Mix ao vivo, Hiperespaço, Shorts Festa de lasers e Shorts Túnel neon.
+- [ ] Teste no Redmi do lote 50+. Quatro blocos sem teste: parar até o fundador testar.
 
 ## Lote dos blocos 44–46 — áudio (12/12)
 Pedido do fundador: "se der para deixar mais sincronizado e fiel, sem deixar nenhuma batida de fora nem os mais fracos seria top. Fiel eu digo o áudio todo, tem que saber analisar tudo."

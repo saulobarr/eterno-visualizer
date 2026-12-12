@@ -21,6 +21,7 @@ Pedido do fundador: "Pode mesclar e já começa corrigindo as limitações e imp
 Pedido do fundador: "Então pode implementar outras coisas novas". Observação: a contagem "3, 2, 1" já existe desde a 1.43 (grupo Gancho).
 - [x] Bloco 54, 1.54.0-moments-shorts: vários Shorts de uma música, um por melhor momento.
 - [x] Bloco 55, 1.55.0-youtube-loudness: volume no padrão do YouTube (-14 LUFS, BS.1770), opcional.
+- [x] Bloco 56, 1.56.0-thumb-ab: 3 thumbnails para o teste A/B do YouTube. Obs.: a legenda .srt da letra já existia (LyricsWriter).
 - [ ] Teste no Redmi do lote 54+.
 
 ## Lote dos blocos 44–46 — áudio (12/12)

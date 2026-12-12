@@ -1184,28 +1184,62 @@ internal fun CoverStagePanel(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     CoverOpenStyle.values().forEach { style ->
                         EternoChip(label = style.label, selected = c.openStyle == style, onClick = {
-                            haptics.tick(); set(c.copy(openStyle = style))
+                            haptics.tick(); set(c.copy(openFx = c.openFx.copy(style = style)))
                         })
                     }
                 }
                 Text(c.openStyle.subtitle, color = EternoColors.Muted, fontSize = 11.sp)
                 CompactLevel("Duração", c.openSeconds, CoverOpening.MIN_SECONDS..CoverOpening.MAX_SECONDS,
                     display = "%.1f s".format(c.openSeconds), default = 3.5f) {
-                    set(c.copy(openSeconds = kotlin.math.round(it * 2f) / 2f))
+                    set(c.copy(openFx = c.openFx.copy(seconds = kotlin.math.round(it * 2f) / 2f)))
                 }
                 OutlinedTextField(value = c.openKicker,
-                    onValueChange = { onSettingsChange(settings.copy(cover = c.copy(
-                        openKicker = it.replace('\n', ' ').take(CoverOpening.MAX_KICKER)))) },
+                    onValueChange = { onSettingsChange(settings.copy(cover = c.copy(openFx = c.openFx.copy(
+                        kicker = it.replace('\n', ' ').take(CoverOpening.MAX_KICKER))))) },
                     label = { Text("Chamada (em cima)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = c.openTitle,
-                    onValueChange = { onSettingsChange(settings.copy(cover = c.copy(
-                        openTitle = it.replace('\n', ' ').take(CoverOpening.MAX_TEXT)))) },
+                    onValueChange = { onSettingsChange(settings.copy(cover = c.copy(openFx = c.openFx.copy(
+                        title = it.replace('\n', ' ').take(CoverOpening.MAX_TEXT))))) },
                     label = { Text("Título (vazio = nome da música)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = c.openSubtitle,
-                    onValueChange = { onSettingsChange(settings.copy(cover = c.copy(
-                        openSubtitle = it.replace('\n', ' ').take(CoverOpening.MAX_TEXT)))) },
+                    onValueChange = { onSettingsChange(settings.copy(cover = c.copy(openFx = c.openFx.copy(
+                        subtitle = it.replace('\n', ' ').take(CoverOpening.MAX_TEXT))))) },
                     label = { Text("Linha de baixo (vazio = artista)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                HexSetting("Cor de destaque (#RRGGBB)", c.openAccentHex) { set(c.copy(openAccentHex = it)) }
+                HexSetting("Cor de destaque (#RRGGBB)", c.openAccentHex) { set(c.copy(openFx = c.openFx.copy(accentHex = it))) }
+                Text("Fundo do cartão", color = EternoColors.Text, fontSize = 12.sp)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CoverOpenBackdrop.values().forEach { v ->
+                        EternoChip(label = v.label, selected = c.openFx.backdrop == v, onClick = {
+                            haptics.tick(); set(c.copy(openFx = c.openFx.copy(backdrop = v)))
+                        })
+                    }
+                }
+                Text("Saída", color = EternoColors.Text, fontSize = 12.sp)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CoverOpenExit.values().forEach { v ->
+                        EternoChip(label = v.label, selected = c.openFx.exit == v, onClick = {
+                            haptics.tick(); set(c.copy(openFx = c.openFx.copy(exit = v)))
+                        })
+                    }
+                }
+                Text("Posição dos textos", color = EternoColors.Text, fontSize = 12.sp)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CoverOpenPlace.values().forEach { v ->
+                        EternoChip(label = v.label, selected = c.openFx.place == v, onClick = {
+                            haptics.tick(); set(c.copy(openFx = c.openFx.copy(place = v)))
+                        })
+                    }
+                }
+                CompactLevel("Tamanho dos textos", c.openFx.size, CoverOpenFx.MIN_SIZE..CoverOpenFx.MAX_SIZE,
+                    display = "${(c.openFx.size * 100).toInt()}%", default = 1f) {
+                    set(c.copy(openFx = c.openFx.copy(size = it)))
+                }
+                CompactToggle("Linha de destaque", c.openFx.line) { set(c.copy(openFx = c.openFx.copy(line = it))) }
+                Text("\"Do estilo\" usa o fundo e a saída próprios de cada estilo. Sem fundo, o cartão fica só com os textos por cima do palco.",
+                    color = EternoColors.Muted, fontSize = 11.sp)
             }
         }
 

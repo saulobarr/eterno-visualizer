@@ -8,7 +8,7 @@ Pedido do fundador: mais partículas, mais distorções no fundo, mais estilos e
 - [x] Bloco 37, 1.37.0-particles-plus: 7 partículas novas (Confete, Bolhas, Pétalas, Estrelas, Neve, Fogos, Purpurina), também nos Shorts.
 - [x] Bloco 38, 1.38.0-bg-distort: Ondulação, Caleidoscópio, Lente, Fatias no kick, Espelho e "Reage ao kick" no fundo.
   - Lição: `CoverStageControls` chegou ao limite de 255 argumentos do construtor na JVM (`ClassFormatError: Too many arguments`). Ajustes novos da Capa entram agrupados em data classes (ex.: `distortFx: CoverDistortFx`), nunca como campos soltos.
-- [ ] Bloco 39: cartão de abertura com mais estilos e opções.
+- [x] Bloco 39, 1.39.0-opening-plus: cartão de abertura com Glitch, Máquina de escrever, Impacto, Cortina e Luxo; opções de fundo, saída, posição, tamanho e linha.
 - [ ] Teste no Redmi do lote 36–39.
 
 ## Lote dos blocos 32–35 (12/12)

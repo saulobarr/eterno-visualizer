@@ -405,13 +405,8 @@ data class CoverStageControls(
     val tintAmount: Float = .60f,
     // Opening title card (1.30.0): kicker, title, line and subtitle over the first seconds.
     val openEnabled: Boolean = false,
-    val openStyle: CoverOpenStyle = CoverOpenStyle.CINEMA,
-    val openSeconds: Float = 3.5f,
-    /** Empty = the song title / artist. */
-    val openTitle: String = "",
-    val openSubtitle: String = "",
-    val openKicker: String = "Nova música",
-    val openAccentHex: String = "#FFD166",
+    /** Look, length, texts and 1.39.0 options, grouped (the JVM caps a constructor at 255 slots). */
+    val openFx: CoverOpenFx = CoverOpenFx(),
     // Animated subscribe button (1.26.0): a generic pill drawn from scratch, off by default.
     val subEnabled: Boolean = false,
     /** Media second of the first appearance. */
@@ -463,6 +458,13 @@ data class CoverStageControls(
     val waveLineWidth: Float = .70f,
     val waveLineHeight: Float = .50f
 ) {
+    val openStyle: CoverOpenStyle get() = openFx.style
+    val openSeconds: Float get() = openFx.seconds
+    val openTitle: String get() = openFx.title
+    val openSubtitle: String get() = openFx.subtitle
+    val openKicker: String get() = openFx.kicker
+    val openAccentHex: String get() = openFx.accentHex
+
     fun sanitized() = copy(
         coverSize = coverSize.valid(MIN_COVER, MAX_COVER, .84f),
         coverFit = coverFit.valid(MIN_FIT, 1f, .80f),
@@ -598,7 +600,6 @@ data class CoverStageControls(
         endSubText = endSubText.replace('\n', ' ').trim().take(CoverEndScreen.MAX_TEXT),
         endDim = endDim.unit(.65f),
         endAccentHex = StudioHex.safe(endAccentHex, "#FFFFFF"),
-        openSeconds = openSeconds.valid(CoverOpening.MIN_SECONDS, CoverOpening.MAX_SECONDS, 3.5f),
         trackList = trackList.take(CoverTrackList.MAX_TEXT),
         trackRows = trackRows.coerceIn(CoverTrackList.MIN_ROWS, CoverTrackList.MAX_ROWS),
         trackSize = trackSize.unit(.35f),
@@ -625,10 +626,7 @@ data class CoverStageControls(
         cineRamp = cineRamp.unit(0f),
         tintHex = StudioHex.safe(tintHex, "#FF4F8B"),
         tintAmount = tintAmount.unit(.60f),
-        openTitle = openTitle.replace('\n', ' ').trim().take(CoverOpening.MAX_TEXT),
-        openSubtitle = openSubtitle.replace('\n', ' ').trim().take(CoverOpening.MAX_TEXT),
-        openKicker = openKicker.replace('\n', ' ').trim().take(CoverOpening.MAX_KICKER),
-        openAccentHex = StudioHex.safe(openAccentHex, "#FFD166"),
+        openFx = openFx.sanitized(),
         subAt = subAt.valid(0f, CoverSubscribe.MAX_AT, 8f),
         subEvery = if (subEvery.isFinite() && subEvery > 0f)
             subEvery.coerceIn(CoverSubscribe.MIN_EVERY, CoverSubscribe.MAX_EVERY) else 0f,
@@ -1371,6 +1369,11 @@ internal object CoverStageJson {
         put("openSubtitle", c.openSubtitle)
         put("openKicker", c.openKicker)
         put("openAccentHex", c.openAccentHex)
+        put("openBackdrop", c.openFx.backdrop.name)
+        put("openExit", c.openFx.exit.name)
+        put("openSize", c.openFx.size.toDouble())
+        put("openPlace", c.openFx.place.name)
+        put("openLine", c.openFx.line)
         put("subEnabled", c.subEnabled)
         put("subAt", c.subAt.toDouble())
         put("subEvery", c.subEvery.toDouble())
@@ -1652,12 +1655,20 @@ internal object CoverStageJson {
             tintHex = o.optString("tintHex", d.tintHex),
             tintAmount = f("tintAmount", d.tintAmount),
             openEnabled = o.optBoolean("openEnabled", d.openEnabled),
-            openStyle = CoverOpenStyle.values().firstOrNull { it.name == o.optString("openStyle") } ?: d.openStyle,
-            openSeconds = f("openSeconds", d.openSeconds),
-            openTitle = o.optString("openTitle", d.openTitle),
-            openSubtitle = o.optString("openSubtitle", d.openSubtitle),
-            openKicker = o.optString("openKicker", d.openKicker),
-            openAccentHex = o.optString("openAccentHex", d.openAccentHex),
+            openFx = CoverOpenFx(
+                style = CoverOpenStyle.values().firstOrNull { it.name == o.optString("openStyle") } ?: d.openStyle,
+                seconds = f("openSeconds", d.openSeconds),
+                title = o.optString("openTitle", d.openTitle),
+                subtitle = o.optString("openSubtitle", d.openSubtitle),
+                kicker = o.optString("openKicker", d.openKicker),
+                accentHex = o.optString("openAccentHex", d.openAccentHex),
+                backdrop = CoverOpenBackdrop.values().firstOrNull { it.name == o.optString("openBackdrop") }
+                    ?: d.openFx.backdrop,
+                exit = CoverOpenExit.values().firstOrNull { it.name == o.optString("openExit") } ?: d.openFx.exit,
+                size = f("openSize", d.openFx.size),
+                place = CoverOpenPlace.values().firstOrNull { it.name == o.optString("openPlace") } ?: d.openFx.place,
+                line = o.optBoolean("openLine", d.openFx.line),
+            ),
             // Projects saved before 1.26.0 have no subscribe button.
             subEnabled = o.optBoolean("subEnabled", d.subEnabled),
             subAt = f("subAt", d.subAt),

@@ -1797,6 +1797,7 @@ internal class EternoGpuRenderer(
             coverOpenAccent[0] = rgb.red; coverOpenAccent[1] = rgb.green; coverOpenAccent[2] = rgb.blue
         }
         CoverOpening.layout(w.toFloat() / max(1, h), coverOpenLayout)
+        CoverOpening.applyFx(c.openFx, coverOpenLayout)
         val l = coverOpenLayout
         val st = coverOpenState
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo)
@@ -1809,6 +1810,8 @@ internal class EternoGpuRenderer(
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uIn"), st[0], st[1], st[2], st[3])
         uniform2f(p, "uOut", st[4], st[5])
         uniform1f(p, "uStyle", c.openStyle.shaderValue)
+        uniform4f(p, "uOpt", c.openFx.backdrop.shaderValue, c.openFx.exit.shaderValue,
+            if (c.openFx.line) 1f else 0f, st[6])
         uniform3f(p, "uAccent", coverOpenAccent[0], coverOpenAccent[1], coverOpenAccent[2])
         uniform1f(p, "uTime", mediaSec)
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uLayA"), l[0], l[1], l[2], l[3])

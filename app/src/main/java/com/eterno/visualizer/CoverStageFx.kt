@@ -18,13 +18,36 @@ data class CoverStageFx(
     val warpKick: Float = .55f,
     /** Base speed of the journey (0..1). */
     val warpSpeed: Float = .40f,
+    // 1.49.0 engagement stickers (CoverStickers).
+    /** "Ative o som" badge in the first seconds. */
+    val soundBadge: Boolean = false,
+    val soundText: String = CoverStickers.Language.PT.sound,
+    /** Seconds the sound badge stays. */
+    val soundSec: Float = 3.5f,
+    /** Question bubble that asks for a comment. */
+    val askEnabled: Boolean = false,
+    val askText: String = CoverStickers.Language.PT.ask,
+    /** Media second it pops in. */
+    val askAt: Float = 4f,
+    /** Seconds between appearances, 0 = once. */
+    val askEvery: Float = 0f,
+    /** Height of the bubble (frame fraction from the top). */
+    val askY: Float = .70f,
+    val stickerColorHex: String = "#FF3D7A",
 ) {
     val on: Boolean get() = hyperspace > 0f || tunnel > 0f || lasers > 0f
+    val stickersOn: Boolean get() = soundBadge || askEnabled
 
     fun sanitized() = copy(
         hyperspace = hyperspace.unitOr(0f), tunnel = tunnel.unitOr(0f), lasers = lasers.unitOr(0f),
         warpKick = warpKick.unitOr(.55f), warpSpeed = warpSpeed.unitOr(.40f),
+        soundText = soundText.oneLine(), soundSec = CoverStickers.soundLength(this),
+        askText = askText.oneLine(), askAt = if (askAt.isFinite()) askAt.coerceIn(0f, CoverStickers.MAX_AT) else 4f,
+        stickerColorHex = StudioHex.safe(stickerColorHex, "#FF3D7A"),
+        askEvery = CoverStickers.period(this), askY = if (askY.isFinite()) askY.coerceIn(.08f, .92f) else .70f,
     )
+
+    private fun String.oneLine() = replace('\n', ' ').replace('\r', ' ').take(CoverStickers.MAX_TEXT)
 
     private fun Float.unitOr(fallback: Float) = if (isFinite()) coerceIn(0f, 1f) else fallback
 }

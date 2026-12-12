@@ -271,6 +271,13 @@ internal class EternoGpuRenderer(
     private var coverSubProgram = 0
     private val coverSubText = CoverPlayerText(appContext, 7)
     private val coverSubState = FloatArray(8)
+    /** 1.49.0 engagement stickers: atlas (row 0 sound text, row 1 question), state, colour. */
+    private val coverStickerText = CoverPlayerText(appContext, 7)
+    private val coverStickerState = FloatArray(CoverStickers.STATE_SIZE)
+    private val coverStickerColor = FloatArray(3)
+    private var coverStickerColorHex = ""
+    private var coverStickerProgram = 0
+    private val coverStickerRect = IntArray(4)
     private val coverSubRect = IntArray(4)
     private var coverTagsProgram = 0
     private val coverTagsText = CoverPlayerText(appContext, 7)
@@ -529,6 +536,8 @@ internal class EternoGpuRenderer(
         coverEndAccentHex = ""
         coverSubProgram = 0
         coverSubText.resetContext()
+        coverStickerText.resetContext()
+        coverStickerProgram = 0
         coverTagsProgram = 0
         coverTagsText.resetContext()
         coverTagColorHex = ""
@@ -956,6 +965,10 @@ internal class EternoGpuRenderer(
         if (s.scene == StudioScene.COVER_STAGE && s.cover.subEnabled) {
             drawCoverSubscribe(s.cover, 0, width, height)
         } else coverSubText.release()
+        // 1.49.0: engagement stickers (sound on, question), still, from media time and the kick.
+        if (s.scene == StudioScene.COVER_STAGE && s.cover.stageFx.stickersOn) {
+            drawCoverStickers(s.cover, 0, width, height)
+        } else coverStickerText.release()
         // 1.43.0: the hook's black, flash and countdown over the whole finished frame, so the
         // first and last frames of a loop match and nothing is drawn over the black.
         if (s.scene == StudioScene.COVER_STAGE && s.cover.hookFx.on && coverVao != 0) {
@@ -2067,6 +2080,74 @@ internal class EternoGpuRenderer(
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, CoverShatter.vertexCount(c))
         GLES30.glDisable(GLES30.GL_BLEND)
         GLES30.glBindVertexArray(coverVao)
+    }
+
+    /**
+     * Engagement stickers (1.49.0): premultiplied passes into [fbo], each scissored to its
+     * sticker, from media time and the analysed kick. Timed from the video's first frame
+     * (the exported window's start; 0 in the preview), like the hook.
+     */
+    private fun drawCoverStickers(c: CoverStageControls, fbo: Int, w: Int, h: Int) {
+        val fx = c.stageFx.sanitized()
+        val mediaSec = mediaTimeMs / 1000f
+        val startSec = (hookWindowUs?.get(0) ?: 0L) / 1_000_000f
+        val soundAge = CoverStickers.soundAge(fx, c, mediaSec, startSec)
+        val askAge = CoverStickers.askAge(fx, c, mediaSec, startSec)
+        // Off screen: nothing to draw (the atlas stays until the stickers are turned off).
+        if (soundAge < 0f && askAge < 0f) return
+        if (coverStickerProgram == 0) {
+            coverStickerProgram = runCatching { link(FULLSCREEN_VS, CoverStickerShader.FRAGMENT) }
+                .onFailure { Log.e("EternoCover", "Sticker shader unavailable", it) }
+                .getOrDefault(-1)
+        }
+        val p = coverStickerProgram
+        if (p <= 0) return
+        if (coverVao == 0) {
+            val ids = IntArray(1)
+            GLES30.glGenVertexArrays(1, ids, 0)
+            coverVao = ids[0]
+        }
+        coverStickerText.ensure(fx.soundText, fx.askText, "", emptyTitle = "")
+        if (fx.stickerColorHex != coverStickerColorHex) {
+            coverStickerColorHex = fx.stickerColorHex
+            val rgb = StudioHex.color(fx.stickerColorHex, androidx.compose.ui.graphics.Color(0xFFFF3D7A))
+            coverStickerColor[0] = rgb.red; coverStickerColor[1] = rgb.green; coverStickerColor[2] = rgb.blue
+        }
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo)
+        GLES30.glViewport(0, 0, w, h)
+        GLES30.glBindVertexArray(coverVao)
+        texture(7, coverStickerText.id)
+        GLES30.glUseProgram(p)
+        uniform1i(p, "uText", 7)
+        uniform2f(p, "uRes", w.toFloat(), h.toFloat())
+        uniform3f(p, "uColor", coverStickerColor[0], coverStickerColor[1], coverStickerColor[2])
+        val t = coverStickerText
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRowA"), t.rowAspect[0], t.rowAspect[1], t.rowAspect[2], t.rowAspect[3])
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRowW"), t.rowWidth[0], t.rowWidth[1], t.rowWidth[2], t.rowWidth[3])
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        // The kick from the analysis only (coverPulse), so the beat bump matches the MP4.
+        val st = coverStickerState
+        val r = coverStickerRect
+        GLES30.glEnable(GLES30.GL_SCISSOR_TEST)
+        for (kind in 0..1) {
+            val age = if (kind == 0) soundAge else askAge
+            val len = if (kind == 0) CoverStickers.soundLength(fx) else CoverStickers.ASK_LENGTH
+            if (CoverStickers.state(age, len, coverPulse, st) <= 0f) continue
+            val y = if (kind == 0) CoverStickers.SOUND_Y else fx.askY
+            val hgt = if (kind == 0) CoverStickers.SOUND_HEIGHT else CoverStickers.ASK_HEIGHT
+            CoverStickers.scissor(kind, t.rowAspect[kind], .5f, y, hgt, st[1], w, h, r)
+            if (r[2] <= r[0] || r[3] <= r[1]) continue
+            GLES30.glScissor(r[0], h - r[3], r[2] - r[0], r[3] - r[1])
+            GLES30.glUniform1i(GLES30.glGetUniformLocation(p, "uKind"), kind)
+            GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uState"), st[0], st[1], st[2], st[3])
+            uniform3f(p, "uPos", .5f, y, hgt)
+            GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        }
+        GLES30.glDisable(GLES30.GL_SCISSOR_TEST)
+        GLES30.glDisable(GLES30.GL_BLEND)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        GLES30.glBindVertexArray(0)
     }
 
     /** Animated subscribe button (1.26.0): one premultiplied pass into [fbo], from media time only. */

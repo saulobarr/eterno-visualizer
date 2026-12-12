@@ -586,6 +586,33 @@ internal fun CoverStagePanel(
             }
         }
 
+        PersonalizationGroup("🎨", "Cor da imagem",
+            if (c.tintTarget == CoverTintTarget.ORIGINAL) "Original, sem mudança" else c.tintTarget.label,
+            c.tintTarget != CoverTintTarget.ORIGINAL) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                CoverTintTarget.values().forEach { t ->
+                    EternoChip(label = t.label, selected = c.tintTarget == t, onClick = {
+                        haptics.tick(); set(c.copy(tintTarget = t))
+                    })
+                }
+            }
+            Text(c.tintTarget.subtitle, color = muted, fontSize = 11.sp)
+            if (c.tintTarget != CoverTintTarget.ORIGINAL) {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("Rosa" to "#FF4F8B", "Vermelho" to "#FF3B30", "Laranja" to "#FF8A2B", "Dourado" to "#FFC94A",
+                        "Verde" to "#38E08C", "Ciano" to "#38D6FF", "Azul" to "#3B6CFF", "Roxo" to "#9B5CFF").forEach { (name, hex) ->
+                        EternoChip(label = name, selected = c.tintHex.equals(hex, ignoreCase = true), onClick = {
+                            haptics.tick(); set(c.copy(tintHex = hex))
+                        })
+                    }
+                }
+                HexSetting("Cor (#RRGGBB)", c.tintHex) { onSettingsChange(settings.copy(cover = c.copy(tintHex = it))) }
+                CompactLevel("Força da cor", c.tintAmount, 0f..1f, default = d.tintAmount) { set(c.copy(tintAmount = it)) }
+            }
+        }
+
         PersonalizationGroup("✦", "Efeitos 2.0 · fundo, capa e frente",
             "Grade neon, poeira, aurora, linha de onda, contorno líquido, raios e bokeh; também nos Shorts", true) {
             Text("Fundo", color = EternoColors.Text, fontSize = 12.sp)
@@ -1201,6 +1228,19 @@ internal fun CoverStagePanel(
             }
             CompactLevel("Brilho passando na capa", c.fxSheen, 0f..1f, default = d.fxSheen) {
                 set(c.copy(fxSheen = it))
+            }
+            if (c.fxSheen > 0f) {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    EternoChip(label = "Reage ao beat", selected = c.fxSheenBeat, onClick = {
+                        haptics.tick(); set(c.copy(fxSheenBeat = true))
+                    })
+                    EternoChip(label = "Passa sem reagir", selected = !c.fxSheenBeat, onClick = {
+                        haptics.tick(); set(c.copy(fxSheenBeat = false))
+                    })
+                }
+                Text(if (c.fxSheenBeat) "No kick a luz acelera e anda mais rápido, sempre para a frente."
+                    else "A luz passa sempre na mesma velocidade.", color = muted, fontSize = 11.sp)
             }
             CompactLevel("Ecos da capa no kick", c.fxEcho, 0f..1f, default = d.fxEcho) { set(c.copy(fxEcho = it)) }
             CompactLevel("Reflexo no piso", c.fxReflection, 0f..1f, default = d.fxReflection) {

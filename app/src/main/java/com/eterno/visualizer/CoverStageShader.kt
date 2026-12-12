@@ -103,6 +103,9 @@ uniform float uBeatColorMode; // 0 = cover tint, 1 = rgb, 2 = saturation
 uniform vec2 uTransition;     // section transition: white flash, black dip (0..1)
 uniform vec4 uRing;           // ring style (0 off, 1..7 and 11..15 around the square, 8..10 circular), amount, gap, bass
 uniform vec4 uRingColor;      // rgb, w = 1: use the cover tint, w = 2: rainbow round the cover (1.34.0)
+uniform vec4 uTint;           // 1.36.0: colour change rgb, amount
+uniform vec2 uTintWhere;      // 1.36.0: background, cover (0/1)
+uniform float uSheenPos;      // 1.36.0: light pass position 0..1 (forward only, CPU)
 uniform vec2 uCine;           // 1.35.0: anamorphic streak amount, kick (0..1.2); grade and letterbox are in the POST
 uniform vec2 uRing2;          // ring thickness (0..1), spin phase in turns (media time) (1.21.0)
 uniform sampler2D uLogoTex;   // channel logo (premultiplied, row 0 = top), unit 2
@@ -400,6 +403,16 @@ vec3 ringHue(float h) {
 // Level of band [bi] out of [nb] (no blending between bands).
 float ringBand(float bi, float nb) {
     return textureLod(uSpec, vec2(0.03 + (bi + 0.5) / nb * 0.62, 0.5), 0.0).r;
+}
+
+// 1.36.0: colour change that keeps the light and shade of the picture.
+vec3 tintColor(vec3 c, vec4 tint) {
+    float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    float lt = max(dot(tint.rgb, vec3(0.2126, 0.7152, 0.0722)), 0.05);
+    vec3 colored = clamp(tint.rgb * (l / lt), 0.0, 1.0);
+    // Highlights stay bright: blend toward white above the tint's own light.
+    colored = mix(colored, vec3(1.0), smoothstep(lt, 1.0, l) * 0.6);
+    return mix(c, colored, tint.a);
 }
 
 // Spectrum level at s (0 bass .. 1 highs) over nb bands, blended between neighbours.
@@ -841,6 +854,7 @@ void main() {
     float dScreen = d * S;
     // The floor sits under the artwork: a cassette ends at 0.32, not 0.5.
     float floorY = C.y - (uVinyl.x > 2.5 ? 0.32 : 0.5) * S;
+    if (uTintWhere.x > 0.5) bg = tintColor(bg, uTint);
     vec3 col = bg;
 
     if (uEcho > 0.001 && uEchoGate > 0.0 && uKickAge >= 0.0 && uKickAge < 0.9) {
@@ -1216,15 +1230,11 @@ void main() {
         art *= 1.0 + min(uKickCover, 1.4) * 0.05;
         if (uSheen > 0.001) {
             float diag = local.x * 0.8 + local.y;
-            float pos = mix(-1.5, 1.5, fract(t / 6.5));
+            // 1.36.0: one band, always moving forward; the kick only speeds it up (CPU phase).
+            float pos = mix(-1.5, 1.5, uSheenPos);
             float xs = (diag - pos) * 6.0;
             float band = exp(-xs * xs);
-            float kickBand = 0.0;
-            if (uKickAge >= 0.0 && uKickAge < 0.6) {
-                float xk = (diag - (-1.2 + uKickAge * 4.5)) * 7.0;
-                kickBand = exp(-xk * xk) * (1.0 - uKickAge / 0.6) * min(uKickCover + 0.3, 1.0) * uEchoGate;
-            }
-            art += vec3(1.0) * (band * 0.22 + kickBand * 0.30) * uSheen;
+            art += vec3(1.0) * band * 0.30 * uSheen;
         }
         if (abs(uTilt.x) + abs(uTilt.y) > 1e-4) {
             // A soft key light across the tilted glass.
@@ -1235,6 +1245,7 @@ void main() {
             float ring = clamp(0.5 + (d + bw) / fw, 0.0, 1.0);
             art = mix(art, uBorderColor, ring);
         }
+        if (uTintWhere.y > 0.5) art = tintColor(art, uTint);
         col = mix(col, art, inside);
     }
 

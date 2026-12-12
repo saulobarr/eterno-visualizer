@@ -33,6 +33,9 @@ uniform vec2 uCamShake;       // the POST camera: shift (uv), roll, zoom
 uniform float uCamRoll;
 uniform float uCamZoom;
 uniform float uLetterbox;     // Cinema Engine bars (screen edge share), as in the POST
+uniform vec4 uTint;           // 1.36.0: colour change rgb, amount (cover art)
+uniform vec4 uFilmTint;       // 1.36.0: colour change over the whole card (rgb, amount)
+uniform vec2 uFilmGrade;      // 1.36.0: Cover Stage film grade over the card (style, amount)
 uniform vec3 uAccent;
 uniform float uTime;          // media seconds
 uniform float uShow;          // stage intro/outro fade
@@ -90,9 +93,39 @@ vec2 coverUv(vec2 uv) {
     uv = (uv - 0.5) * uCoverCrop + 0.5;
     return vec2(uv.x, 1.0 - uv.y);
 }
+// 1.36.0: same colour change as the stage pass (keeps light and shade).
+vec3 tintColor(vec3 c, vec4 tint) {
+    float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    float lt = max(dot(tint.rgb, vec3(0.2126, 0.7152, 0.0722)), 0.05);
+    vec3 colored = clamp(tint.rgb * (l / lt), 0.0, 1.0);
+    colored = mix(colored, vec3(1.0), smoothstep(lt, 1.0, l) * 0.6);
+    return mix(c, colored, tint.a);
+}
+// 1.36.0: the Cover Stage film grades (same as the POST), so the Shorts card matches the frame.
+vec3 filmGrade(vec3 c, float style) {
+    float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    if (style < 1.5) {
+        vec3 tint = mix(vec3(0.78, 1.0, 1.08), vec3(1.12, 0.97, 0.80), smoothstep(0.12, 0.78, l));
+        vec3 g = c * tint;
+        return mix(g, smoothstep(0.0, 1.0, g), 0.35);
+    } else if (style < 2.5) {
+        vec3 d = mix(c, vec3(l), 0.55);
+        vec3 ov = l < 0.5 ? 2.0 * d * l : 1.0 - 2.0 * (1.0 - d) * (1.0 - l);
+        return clamp((mix(d, ov, 0.6) - 0.5) * 1.15 + 0.53, 0.0, 1.0);
+    } else if (style < 3.5) {
+        float k = smoothstep(0.06, 0.92, l);
+        return vec3(k) * mix(vec3(0.94, 0.98, 1.06), vec3(1.0), k);
+    } else if (style < 4.5) {
+        vec3 g = c * vec3(1.10, 1.0, 0.80) + vec3(0.035, 0.018, 0.0);
+        return mix(g, smoothstep(0.0, 1.0, g), 0.2);
+    }
+    vec3 g = mix(c, vec3(l), 0.25) * vec3(0.76, 0.90, 1.16) * 0.88;
+    return g + vec3(0.0, 0.01, 0.03) * (1.0 - l);
+}
 vec3 coverArt(vec2 uv, float side) {
     float lod = max(log2(uCoverTexels * pq / max(side, 1e-4)), 0.0);
-    return textureLod(uCover, coverUv(clamp(uv, 0.0, 1.0)), lod).rgb;
+    vec3 a = textureLod(uCover, coverUv(clamp(uv, 0.0, 1.0)), lod).rgb;
+    return uTint.a > 0.001 ? tintColor(a, uTint) : a;
 }
 // Efeitos 2.0: the liquid outline round the card's cover (d = cover distance, design units).
 vec4 coverOutline(vec4 o, vec2 p, float d, float side, float alpha) {
@@ -474,6 +507,13 @@ void main() {
     else if (uStyle == 2) o = glass(q);
     else if (uStyle == 3) o = capsule(q);
     o *= uShow;
+    if ((uFilmTint.a > 0.001 || (uFilmGrade.x > 0.5 && uFilmGrade.y > 0.001)) && o.a > 0.001) {
+        // Premultiplied: grade the straight colour, then multiply back.
+        vec3 sc = clamp(o.rgb / o.a, 0.0, 1.0);
+        if (uFilmTint.a > 0.001) sc = tintColor(sc, uFilmTint);
+        if (uFilmGrade.x > 0.5 && uFilmGrade.y > 0.001) sc = mix(sc, filmGrade(sc, uFilmGrade.x), uFilmGrade.y);
+        o.rgb = sc * o.a;
+    }
     // The Cinema Engine bars still cover the card (same mask as the POST's cinemaGrade).
     if (uLetterbox > 0.001) {
         float edge = min(vUv.y, 1.0 - vUv.y);

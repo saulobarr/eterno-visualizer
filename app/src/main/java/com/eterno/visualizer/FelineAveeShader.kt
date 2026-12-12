@@ -453,6 +453,7 @@ uniform float uCinemaFilmic;
 uniform float uCinemaLetterbox;
 uniform float uCinemaDrop;
 uniform vec2 uFilmGrade;      // 1.35.0: Cover Stage film grade (style 0 off .. 5), amount
+uniform vec4 uFilmTint;       // 1.36.0: Cover Stage colour change over the whole frame (rgb, amount)
 """ + COMMON + """
 // 1.35.0: Cover Stage film grades, over every layer before the letterbox.
 vec3 filmGrade(vec3 c, float style) {
@@ -506,6 +507,14 @@ vec3 cinemaGrade(vec3 c, vec2 uv) {
     }
     if (uCinemaFilmic > 0.001) {
         col = mix(col, filmicToneMap(col * 1.12), uCinemaFilmic);
+    }
+    if (uFilmTint.a > 0.001) {
+        // Same colour change as the stage pass, over every layer.
+        float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
+        float lt = max(dot(uFilmTint.rgb, vec3(0.2126, 0.7152, 0.0722)), 0.05);
+        vec3 colored = clamp(uFilmTint.rgb * (l / lt), 0.0, 1.0);
+        colored = mix(colored, vec3(1.0), smoothstep(lt, 1.0, l) * 0.6);
+        col = mix(col, colored, uFilmTint.a);
     }
     if (uFilmGrade.x > 0.5 && uFilmGrade.y > 0.001) {
         col = mix(col, filmGrade(clamp(col, 0.0, 1.0), uFilmGrade.x), uFilmGrade.y);

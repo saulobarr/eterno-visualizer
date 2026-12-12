@@ -317,6 +317,11 @@ internal class EternoGpuRenderer(
     private var coverCameraCuts = CoverCameraCuts.EMPTY
     private var coverCameraBus: MusicEventBus? = null
     private var coverCineBar = 0f
+    // 1.36.0: colour change and the forward-only light pass.
+    private val coverTintRgb = FloatArray(3)
+    private val coverTintWhere = FloatArray(2)
+    private var coverSheenBus: MusicEventBus? = null
+    private var coverSheen = CoverSheenTrack.EMPTY
     private var coverCameraBars = -1
     private var coverShakeBus: MusicEventBus? = null
     private var coverShakeTrigger = CoverShakeTrigger.OFF
@@ -1511,6 +1516,7 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uCinemaFilmic", cinemaParams[8])
         uniform1f(p, "uCinemaLetterbox", cinemaParams[9])
         uniform2f(p, "uFilmGrade", 0f, 0f)
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uFilmTint"), 0f, 0f, 0f, 0f)
         uniform1f(p, "uCinemaDrop", dropEnv)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         EffectCostMeter.endPass(5)
@@ -1637,6 +1643,7 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uCinemaFilmic", cinemaParams[8])
         uniform1f(p, "uCinemaLetterbox", cinemaParams[9])
         uniform2f(p, "uFilmGrade", 0f, 0f)
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uFilmTint"), 0f, 0f, 0f, 0f)
         uniform1f(p, "uCinemaDrop", dropEnv)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
     }
@@ -2050,7 +2057,14 @@ internal class EternoGpuRenderer(
         uniform2f(p, "uCamShake", camShakeX, camShakeY)
         uniform1f(p, "uCamRoll", camRoll)
         uniform1f(p, "uCamZoom", camZoom)
-        uniform1f(p, "uLetterbox", cinemaParams[9])
+        // 1.36.0: the Shorts card follows the Cover Stage letterbox, grade and colour change.
+        uniform1f(p, "uLetterbox", max(cinemaParams[9], coverCineBar))
+        val cardTint = c.tintAmount > 0f && (c.tintTarget == CoverTintTarget.COVER || c.tintTarget == CoverTintTarget.BOTH)
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uTint"), coverTintRgb[0], coverTintRgb[1], coverTintRgb[2],
+            if (cardTint) c.tintAmount else 0f)
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uFilmTint"), coverTintRgb[0], coverTintRgb[1], coverTintRgb[2],
+            if (CoverTint.general(c)) c.tintAmount else 0f)
+        uniform2f(p, "uFilmGrade", c.cineGrade.shaderValue, c.cineGradeAmount)
         uniform2f(p, "uCoverCrop", coverCrop[0], coverCrop[1])
         uniform1f(p, "uCoverTexels", kotlin.math.max(1, kotlin.math.min(coverArt.width, coverArt.height)).toFloat())
         GLES30.glUniform1i(GLES30.glGetUniformLocation(p, "uStyle"), style.shaderValue)
@@ -2107,7 +2121,8 @@ internal class EternoGpuRenderer(
         uniform3f(p, "uExtraDrive", coverExtraDrive[0], coverExtraDrive[1], coverExtraDrive[2])
         uniform2f(p, "uFront", c.fxRays, c.fxBokeh)
         uniform1f(p, "uShow", show)
-        uniform1f(p, "uLetterbox", cinemaParams[9])
+        // 1.36.0: the Cover Stage letterbox covers the front layer too.
+        uniform1f(p, "uLetterbox", max(cinemaParams[9], coverCineBar))
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
@@ -2189,6 +2204,8 @@ internal class EternoGpuRenderer(
             CoverParticles.color(coverClean.particleColor, coverPartCustom, coverPartRgb)
             CoverParticles.color(coverClean.ringColor, coverRingCustom, coverRingRgb)
             CoverExtras.color(coverClean, coverExtraRgb)
+            val tintRgb = StudioHex.color(coverClean.tintHex, androidx.compose.ui.graphics.Color.Magenta)
+            coverTintRgb[0] = tintRgb.red; coverTintRgb[1] = tintRgb.green; coverTintRgb[2] = tintRgb.blue
         }
         val c = coverClean
         val now = beatFrame.mediaTimeUs
@@ -2303,6 +2320,9 @@ internal class EternoGpuRenderer(
         val ramp = CoverCinemaFx.ramp(c, cineSections, mediaTimeUs)
         if (ramp > 0f) { coverScale *= 1f + ramp; bgScale *= 1f + ramp * .6f }
         coverCineBar = CoverCinemaFx.barHeight(c, cineSections, mediaTimeUs)
+        // The light pass reacts only to analysed kicks (same in the preview and the MP4).
+        val sheenBus = if (c.fxSheen > 0f && c.fxSheenBeat && beatOfflineReady && beatSync.hasTimeline()) shakeBus else null
+        if (sheenBus !== coverSheenBus) { coverSheenBus = sheenBus; coverSheen = CoverSheenTrack.build(sheenBus) }
         // The stacked push, shake and breath stay inside the frame (side up to 1.1 of its height).
         val coverCap = max(1f, 1.1f / CoverStageMath.coverSide(c, aspect).coerceAtLeast(.05f))
         coverScale = CoverShake.softLimit(coverScale, coverCap)
@@ -2543,6 +2563,10 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uDust", c.fxDust)
         uniform1f(p, "uLeak", c.fxLightLeak)
         uniform1f(p, "uSheen", c.fxSheen)
+        uniform1f(p, "uSheenPos", coverSheen.position(mediaTimeUs, c.fxSheenBeat))
+        CoverTint.stageTargets(c, coverTintWhere)
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uTint"), coverTintRgb[0], coverTintRgb[1], coverTintRgb[2], c.tintAmount)
+        uniform2f(p, "uTintWhere", coverTintWhere[0], coverTintWhere[1])
         uniform1f(p, "uGrain", c.fxGrain)
         uniform1f(p, "uEcho", if (noSquare) 0f else c.fxEcho)
         uniform1f(p, "uReflect", if (noSquare) 0f else c.fxReflection)
@@ -2692,6 +2716,8 @@ internal class EternoGpuRenderer(
         // 1.35.0: the Cover Stage letterbox and grade live here, fixed on screen and over every layer.
         uniform1f(p, "uCinemaLetterbox", max(cinemaParams[9], coverCineBar))
         uniform2f(p, "uFilmGrade", c.cineGrade.shaderValue, c.cineGradeAmount)
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uFilmTint"), coverTintRgb[0], coverTintRgb[1], coverTintRgb[2],
+            if (CoverTint.general(c)) c.tintAmount else 0f)
         uniform1f(p, "uCinemaDrop", dropEnv)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         // Pass 4: the Shorts player card at the frame's full size (never resampled).

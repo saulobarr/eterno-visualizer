@@ -178,6 +178,8 @@ data class CoverStageControls(
     val fxDust: Float = 0f,
     val fxLightLeak: Float = 0f,
     val fxSheen: Float = 0f,
+    /** 1.36.0: the light speeds up on the kick (never backwards); off = a steady pass. */
+    val fxSheenBeat: Boolean = true,
     val fxGrain: Float = .10f,
     /** Frames that leave the square on each kick. */
     val fxEcho: Float = 0f,
@@ -395,6 +397,10 @@ data class CoverStageControls(
     val cineBarsOpen: Boolean = false,
     val cineStreak: Float = 0f,
     val cineRamp: Float = 0f,
+    // Colour change (1.36.0): background, cover, both, the whole frame, or original.
+    val tintTarget: CoverTintTarget = CoverTintTarget.ORIGINAL,
+    val tintHex: String = "#FF4F8B",
+    val tintAmount: Float = .60f,
     // Opening title card (1.30.0): kicker, title, line and subtitle over the first seconds.
     val openEnabled: Boolean = false,
     val openStyle: CoverOpenStyle = CoverOpenStyle.CINEMA,
@@ -614,6 +620,8 @@ data class CoverStageControls(
         cineBars = cineBars.unit(0f),
         cineStreak = cineStreak.unit(0f),
         cineRamp = cineRamp.unit(0f),
+        tintHex = StudioHex.safe(tintHex, "#FF4F8B"),
+        tintAmount = tintAmount.unit(.60f),
         openTitle = openTitle.replace('\n', ' ').trim().take(CoverOpening.MAX_TEXT),
         openSubtitle = openSubtitle.replace('\n', ' ').trim().take(CoverOpening.MAX_TEXT),
         openKicker = openKicker.replace('\n', ' ').trim().take(CoverOpening.MAX_KICKER),
@@ -1196,6 +1204,7 @@ internal object CoverStageJson {
         put("fxDust", c.fxDust.toDouble())
         put("fxLightLeak", c.fxLightLeak.toDouble())
         put("fxSheen", c.fxSheen.toDouble())
+        put("fxSheenBeat", c.fxSheenBeat)
         put("fxGrain", c.fxGrain.toDouble())
         put("fxEcho", c.fxEcho.toDouble())
         put("fxReflection", c.fxReflection.toDouble())
@@ -1343,6 +1352,9 @@ internal object CoverStageJson {
         put("cineBarsOpen", c.cineBarsOpen)
         put("cineStreak", c.cineStreak.toDouble())
         put("cineRamp", c.cineRamp.toDouble())
+        put("tintTarget", c.tintTarget.name)
+        put("tintHex", c.tintHex)
+        put("tintAmount", c.tintAmount.toDouble())
         put("openEnabled", c.openEnabled)
         put("openStyle", c.openStyle.name)
         put("openSeconds", c.openSeconds.toDouble())
@@ -1449,6 +1461,7 @@ internal object CoverStageJson {
             fxDust = f("fxDust", d.fxDust),
             fxLightLeak = f("fxLightLeak", d.fxLightLeak),
             fxSheen = f("fxSheen", d.fxSheen),
+            fxSheenBeat = o.optBoolean("fxSheenBeat", d.fxSheenBeat),
             fxGrain = f("fxGrain", d.fxGrain),
             fxEcho = f("fxEcho", d.fxEcho),
             fxReflection = f("fxReflection", d.fxReflection),
@@ -1616,6 +1629,10 @@ internal object CoverStageJson {
             cineBarsOpen = o.optBoolean("cineBarsOpen", d.cineBarsOpen),
             cineStreak = f("cineStreak", d.cineStreak),
             cineRamp = f("cineRamp", d.cineRamp),
+            // Projects saved before 1.36.0 keep their original colours.
+            tintTarget = CoverTintTarget.values().firstOrNull { it.name == o.optString("tintTarget") } ?: d.tintTarget,
+            tintHex = o.optString("tintHex", d.tintHex),
+            tintAmount = f("tintAmount", d.tintAmount),
             openEnabled = o.optBoolean("openEnabled", d.openEnabled),
             openStyle = CoverOpenStyle.values().firstOrNull { it.name == o.optString("openStyle") } ?: d.openStyle,
             openSeconds = f("openSeconds", d.openSeconds),

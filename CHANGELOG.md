@@ -2,6 +2,14 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.36.0-color-sheen · Cor da imagem e brilho passando] — 2026-12-12
+
+- **Novo grupo "🎨 Cor da imagem":** Original (sem mudança), Fundo, Capa, Fundo e capa, ou Geral (a imagem inteira, com efeitos e textos). Oito cores prontas, cor própria em #RRGGBB e força ajustável. A cor muda o tom e mantém a luz e a sombra da imagem.
+- **Brilho passando na capa (Efeitos extras):** nova opção "Reage ao beat" / "Passa sem reagir".
+  - Sem reagir: a luz passa sempre na mesma velocidade.
+  - Reagindo: no kick a luz acelera e anda mais rápido, sempre para a frente, sem voltar.
+- **Shorts:** o cartão do player agora segue a cor da imagem, a grade de filme e as faixas pretas; a camada da frente também fica atrás das faixas.
+
 ## [1.35.0-cinema-fx · Efeitos de cinema e looks de cinema] — 2026-12-12
 
 - **Novo grupo "🎬 Efeitos de cinema"** na Capa, logo depois da Câmera de cinema:

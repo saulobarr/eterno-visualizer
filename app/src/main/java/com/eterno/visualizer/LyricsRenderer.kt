@@ -652,8 +652,18 @@ float vnoise(vec2 p) {
 float fbm(vec2 p) {
     float a = 0.5;
     float s = 0.0;
-    for (int i = 0; i < 5; i++) { s += a * vnoise(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; }
+    // Four octaves: two of these per pixel must still hold 60 fps in the preview.
+    for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; }
     return s;
+}
+// Stars on a fixed grid in frame units (never in pixels), so preview and export match.
+float starField(vec2 uv, float aspect, float cells, float keep) {
+    vec2 g = uv * vec2(aspect, 1.0) * cells;
+    vec2 id = floor(g);
+    float h = hash(id);
+    if (h < keep) return 0.0;
+    vec2 o = (vec2(hash(id + 3.1), hash(id + 7.7)) - 0.5) * 0.6;
+    return smoothstep(0.14, 0.0, length(fract(g) - 0.5 - o)) * (0.6 + 0.4 * hash(id + 1.3));
 }
 vec3 ramp3(float t) { return t < 0.5 ? mix(uC1, uC2, t * 2.0) : mix(uC2, uC3, t * 2.0 - 1.0); }
 float sdHexBg(vec2 p, float r) {
@@ -756,11 +766,19 @@ void main() {
             acc += mix(uC2, uC3, fi * 0.5) * (core * 0.7 + below * rays * 0.45) * (1.0 - 0.22 * fi);
         }
         col = mix(uC1 * 1.4, uC1 * 0.5, uv.y) + acc;
-        col += vec3(step(0.9975, hash(floor(uv * uRes / 2.0)))) * 0.6 * uv.y;
+        col += vec3(starField(uv, aspect, 140.0, 0.97)) * 0.7 * uv.y;
         col *= 1.0 - uDim * 0.70;
     } else if (uMode == 10) {
         // Retro sun: striped sun on the horizon over a rolling neon grid.
         float hor = 0.40;
+        // Grid coordinates and their derivatives outside the branch (derivatives need
+        // uniform control flow); lines have a fixed width in grid units, fwidth only softens.
+        float gy = min(uv.y, hor - 0.001);
+        float z = 0.18 / (hor - gy + 0.001);
+        float x = (uv.x - 0.5) * aspect * z * 6.0;
+        float gz = z + uTime * 1.2;
+        float fx = fwidth(x);
+        float fz = fwidth(gz);
         if (uv.y >= hor) {
             vec3 sky = mix(uC2 * 0.8, uC1, smoothstep(hor, 1.0, uv.y));
             vec2 sp = vec2((uv.x - 0.5) * aspect, uv.y - hor - 0.15);
@@ -770,12 +788,9 @@ void main() {
             vec3 sunC = mix(uC2, uC3, smoothstep(hor, hor + 0.36, uv.y));
             col = sky + sunC * sun * stripes + uC3 * exp(-r * 4.0) * 0.3;
         } else {
-            float z = 0.18 / (hor - uv.y + 0.001);
-            float x = (uv.x - 0.5) * aspect * z;
-            float gz = z + uTime * 1.2;
             float dx = abs(fract(x + 0.5) - 0.5);
             float dz = abs(fract(gz + 0.5) - 0.5);
-            float line = max(1.0 - smoothstep(0.0, fwidth(x) * 1.5, dx), 1.0 - smoothstep(0.0, fwidth(gz) * 1.5, dz));
+            float line = max(1.0 - smoothstep(0.03, 0.03 + fx, dx), 1.0 - smoothstep(0.03, 0.03 + fz, dz));
             float near = smoothstep(0.0, 0.2, hor - uv.y);
             col = uC1 * 0.6 + uC2 * 0.25 * (1.0 - near) + mix(uC2, uC3, 0.3) * line * (0.25 + 0.75 * near);
         }
@@ -793,8 +808,8 @@ void main() {
         float n1 = fbm(p + vec2(uTime * 0.05, uTime * 0.03));
         float n2 = fbm(p * 1.7 + n1 * 1.5 - vec2(uTime * 0.04, 0.0));
         col = uC1 * 0.4 + uC2 * smoothstep(0.35, 0.85, n1) * 0.9 + uC3 * pow(smoothstep(0.4, 0.95, n2), 2.0) * 1.1;
-        float st = hash(floor(uv * uRes / 1.5));
-        col += vec3(step(0.9975, st)) * (0.55 + 0.45 * sin(uClock * 3.0 + st * 50.0));
+        float st = hash(floor(uv * vec2(aspect, 1.0) * 160.0));
+        col += vec3(starField(uv, aspect, 160.0, 0.965)) * (0.55 + 0.45 * sin(uClock * 3.0 + st * 50.0));
         col *= 1.0 - uDim * 0.70;
     } else if (uMode == 13) {
         // Ocean at sunset: sky and sun glow above, moving waves with the sun's reflection below.
@@ -833,7 +848,7 @@ void main() {
         vec2 p = (uv - 0.5) * vec2(aspect, 1.0);
         float r = length(p);
         float seg = 6.2831853 / 8.0;
-        float a = mod(atan(p.y, p.x) + uTime * 0.1, seg);
+        float a = mod(atan(p.y, p.x + 1e-6) + uTime * 0.1, seg);
         a = abs(a - seg * 0.5);
         vec2 q = vec2(cos(a), sin(a)) * r;
         float n = vnoise(q * 6.0 + vec2(uTime * 0.3, -uTime * 0.2));
@@ -857,7 +872,7 @@ void main() {
     } else if (uMode == 17) {
         // Warp: star streaks rushing out of the centre.
         vec2 p = (uv - 0.5) * vec2(aspect, 1.0);
-        float ang = atan(p.y, p.x) / 6.2831853 + 0.5;
+        float ang = atan(p.y, p.x + 1e-6) / 6.2831853 + 0.5;
         float r = length(p);
         vec3 acc = uC1 * 0.5;
         for (int i = 0; i < 3; i++) {
@@ -1117,7 +1132,7 @@ float layerValue(vec2 p, float L, float scale) {
         float glyph = step(0.5, h1(vec2(cx, cell + floor(uClock * (2.0 + 4.0 * r)))));
         float block = step(0.15, fx) * step(fx, 0.85) * step(0.1, fy) * step(fy, 0.9);
         float b = fract(y / (16.0 + 24.0 * r));
-        float tail = step(b, 0.6) * pow(1.0 - b / 0.6, 1.5);
+        float tail = step(b, 0.6) * pow(max(1.0 - b / 0.6, 0.0), 1.5);
         return block * (tail * (0.35 + 0.65 * glyph) + step(b, 0.03) * 0.9) * (0.5 + 0.5 * min(sz, 1.0));
     } else if (uType == 16) {
         // Sparkles: four-point stars that pop in and out.
@@ -1159,6 +1174,7 @@ void main() {
     float aspect = uRes.x / max(uRes.y, 1.0);
     vec2 p = vec2((vUv.x - 0.5) * aspect, vUv.y - 0.5);
     vec3 acc = vec3(0.0);
+    float sum = 0.0;
     for (int i = 0; i < 3; i++) {
         float L = float(i);
         float scale = 1.0 - uDepth * 0.3 * L;
@@ -1166,11 +1182,12 @@ void main() {
         gMix = 0.0;
         float v = layerValue(p + vec2(L * 0.37, L * 0.61), L, scale) * (1.0 - 0.25 * L);
         acc += mix(uColor, gTint, gMix) * v;
+        sum += v;
     }
-    // Same clamp as before for single-colour layers (a <= 1.5 in uColor units).
-    float m = max(max(uColor.r, uColor.g), max(uColor.b, 1e-3));
-    acc = min(acc, vec3(1.5 * m)) * uOpacity * (1.0 + 1.6 * uFlash);
-    frag = vec4(acc, 0.0);
+    // Scale the sum down to 1.5 (never per channel): single-colour layers get exactly the
+    // old uColor * clamp(sum, 0, 1.5), and the hue never shifts.
+    float k = sum > 1.5 ? 1.5 / sum : 1.0;
+    frag = vec4(max(acc, 0.0) * k * uOpacity * (1.0 + 1.6 * uFlash), 0.0);
 }
 """
         const val LOGO_VS = """#version 300 es

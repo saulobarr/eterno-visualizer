@@ -20,6 +20,7 @@ uniform vec3 uExtraDrive;     // effect time (s), kick drive (0..~1.4), bass (0.
 uniform vec2 uFront;          // light rays, bokeh (0..1)
 uniform float uShow;          // stage intro/outro fade
 uniform float uLetterbox;     // Cinema Engine bars (screen edge share): no light over them
+uniform vec4 uFilmTint;       // 1.36.0: "Geral" colour change, the light takes the colour (rgb, amount)
 
 float hash12(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -79,6 +80,12 @@ void main() {
     if (uLetterbox > 0.001) {
         float edge = min(vUv.y, 1.0 - vUv.y);
         col *= smoothstep(uLetterbox - 0.002, uLetterbox + 0.002, edge);
+    }
+    if (uFilmTint.a > 0.001) {
+        // Keep the light's strength, take the chosen colour.
+        float l = max(col.r, max(col.g, col.b));
+        vec3 tc = uFilmTint.rgb / max(max(uFilmTint.r, max(uFilmTint.g, uFilmTint.b)), 0.05);
+        col = mix(col, tc * l, uFilmTint.a);
     }
     frag = vec4(col * uShow, 0.0);
 }

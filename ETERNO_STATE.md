@@ -2,13 +2,21 @@
 
 **Atualizado:** 2026-11-19. **Fase ativa:** Fase 0 do documento-mestre v2.0 (baseline e diagnóstico), com a Fase 1 começando pelos blocos que não mudam o visual.
 
+## Lote dos blocos 36–39 (12/12)
+Pedido do fundador: mais partículas, mais distorções no fundo, mais estilos e opções no cartão de abertura, brilho passando com opção de reagir ao beat (acelera sem voltar), mudar a cor do fundo, da capa, dos dois, geral ou original. Tudo dos vídeos longos também nos Shorts.
+- [x] Bloco 36, 1.36.0-color-sheen: cor da imagem (Original, Fundo, Capa, Fundo e capa, Geral) e brilho passando que só anda para a frente (reage ao beat ou passa sem reagir). O cartão do player dos Shorts segue a cor, a grade e as faixas pretas.
+- [ ] Bloco 37: partículas novas.
+- [ ] Bloco 38: distorções novas no fundo.
+- [ ] Bloco 39: cartão de abertura com mais estilos e opções.
+- [ ] Teste no Redmi do lote 36–39.
+
 ## Lote dos blocos 32–35 (12/12)
 Pedido do fundador: efeitos estilo After Effects, vídeo em loop no fundo ajustável, mais profundidade nas tremidas, mais visualizers nas bordas do quadrado, movimentos suaves e diferentes, templates novos de Shorts e de vídeo longo, "me sentir numa edit de cinema". Ficam fora: karaokê, cubo 3D e keyframes.
 - [x] Bloco 32, 1.32.0-bg-media: vídeo ou imagem no fundo, em loop pelo tempo de mídia, com tamanho, enquadramento, desfoque, brilho, contraste, saturação, velocidade e "quando" (sempre, drops, fora dos drops).
 - [x] Bloco 33, 1.33.0-cinema-camera: câmera de cinema (Aproximação, Órbita 3D, Grua, Drone, Cortes no beat) com paralaxe; Profundidade 3D até 200% e tremidas Headbang 3D, Gelatina 3D e Impacto.
-- [x] Bloco 34: novos visualizers nas bordas do quadrado (Barras neon, Fagulhas, Fita de luz, Moldura pulsante, Osciloscópio) e cor arco-íris. Falta testar no Redmi.
-- [x] Bloco 35: efeitos de cinema (grade de filme, faixas pretas 2.39:1, risco anamórfico, rampa de velocidade) e 5 looks de cinema (Cinema épico, Trailer, Noite neon, Filme noir, Shorts de cinema). Falta testar no Redmi.
-- [ ] Teste no Redmi do lote 32–35.
+- [x] Bloco 34: novos visualizers nas bordas do quadrado (Barras neon, Fagulhas, Fita de luz, Moldura pulsante, Osciloscópio) e cor arco-íris. 
+- [x] Bloco 35: efeitos de cinema (grade de filme, faixas pretas 2.39:1, risco anamórfico, rampa de velocidade) e 5 looks de cinema (Cinema épico, Trailer, Noite neon, Filme noir, Shorts de cinema).
+- [x] Teste no Redmi do lote 32–35: aprovado pelo fundador em 12/12 ("Testando e aprovado, mescla"). PRs #169–#173 mesclados.
 
 ## Lote dos blocos 28–31 (11/12)
 Pedido do fundador: "pode mesclar e continuar com o desenvolvimento".

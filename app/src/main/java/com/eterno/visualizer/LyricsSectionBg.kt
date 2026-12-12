@@ -57,4 +57,21 @@ internal object LyricSectionMath {
         }
         return best
     }
+
+    /** Clip pre-roll before a swap: the hidden background starts decoding this early. */
+    const val WARM_MS = 700L
+
+    /**
+     * True shortly before and during a crossfade of [spans] (ramp [rampMs]), when the
+     * background about to show should already be decoding.
+     */
+    fun nearSwap(spans: LongArray, timeMs: Long, rampMs: Float): Boolean {
+        val ramp = rampMs.coerceAtLeast(1f).toLong()
+        var k = 0
+        while (k + 1 < spans.size) {
+            if (timeMs in (spans[k] - ramp - WARM_MS)..spans[k] || timeMs in (spans[k + 1] - WARM_MS)..(spans[k + 1] + ramp)) return true
+            k += 2
+        }
+        return false
+    }
 }

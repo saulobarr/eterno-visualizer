@@ -48,4 +48,14 @@ class LyricsSectionBgTest {
         assertEquals(0f, LyricSectionMath.amount(spans, 21_000L, 800f), 0f)
         assertEquals(0f, LyricSectionMath.amount(LongArray(0), 10_000L, 800f), 0f)
     }
+
+    @Test
+    fun hiddenClipWarmsUpBeforeEachSwap() {
+        val spans = longArrayOf(10_000L, 20_000L)
+        assertFalse(LyricSectionMath.nearSwap(spans, 8_000L, 800f))
+        assertTrue(LyricSectionMath.nearSwap(spans, 10_000L - 800 - LyricSectionMath.WARM_MS, 800f))
+        assertFalse(LyricSectionMath.nearSwap(spans, 15_000L, 800f)) // mid-chorus: the main clip rests
+        assertTrue(LyricSectionMath.nearSwap(spans, 20_000L - LyricSectionMath.WARM_MS, 800f))
+        assertFalse(LyricSectionMath.nearSwap(spans, 21_000L, 800f))
+    }
 }

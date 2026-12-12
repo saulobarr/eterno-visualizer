@@ -147,9 +147,13 @@ internal class LyricsRenderer(private val context: Context?) {
         val sec = track.extras.chorusBg
         if (sec.active && track.lines !== secCueLines) { secCueLines = track.lines; secSpans = LyricCinemaMath.chorusSpans(track) }
         val secAmt = if (sec.active) LyricSectionMath.amount(secSpans, timeMs, sec.fadeSec * 1000f) else 0f
+        // The hidden background's clip starts decoding a little before a swap (no black first frames).
+        val warm = sec.active && LyricSectionMath.nearSwap(secSpans, timeMs, sec.fadeSec * 1000f)
         if (secAmt < 1f) drawBackground(track.background, mainBg, timeMs, width, height, bgPulse)
+        else if (warm) warmClip(track.background, mainBg, timeMs)
         if (!sec.active) chorusSlot.release()
         if (secAmt > 0f) drawBackground(sec.background, chorusSlot, timeMs, width, height, bgPulse, alpha = secAmt)
+        else if (warm) warmClip(sec.background, chorusSlot, timeMs)
         drawParticles(track.background, timeMs, width, height, bgClock, bgEnv)
         if (track.extras.viz.active) drawViz(track.extras.viz, spectrum, width, height)
         val logo = track.background.logo
@@ -443,6 +447,12 @@ internal class LyricsRenderer(private val context: Context?) {
         media.release()
     }
 
+    /** Decodes a hidden background's clip without GPU work, so it is ready when it shows. */
+    private fun warmClip(bg: LyricBackground, slot: BgSlot, timeMs: Long) {
+        if (bg.mode != LyricBackgroundMode.VIDEO || bg.videoUri.isBlank()) return
+        slot.media.update(bg.videoUri, true, timeMs * 1000L, bg.videoSpeed, strict = false, visible = false, mips = false)
+    }
+
     /** Frees the background clips' decoders and pictures (another scene is on screen). GL thread. */
     fun releaseMedia() { mainBg.release(); chorusSlot.release() }
 
@@ -461,12 +471,15 @@ internal class LyricsRenderer(private val context: Context?) {
         var picture = if (bg.mode == LyricBackgroundMode.IMAGE) slot.imageTex else 0
         var pictureAspect = slot.imageAspect
         if (bg.mode == LyricBackgroundMode.VIDEO && bg.videoUri.isNotBlank()) {
-            // Mipmapped: the image branch blurs with textureLod.
-            if (slot.media.update(bg.videoUri, true, timeMs * 1000L, bg.videoSpeed, strictMedia, visible = true, mips = true)) {
+            // Levels only for the blur (textureLod); the texture is complete without them.
+            if (slot.media.update(bg.videoUri, true, timeMs * 1000L, bg.videoSpeed, strictMedia, visible = true, mips = bg.blur > .001f)) {
                 picture = slot.media.texture
                 pictureAspect = slot.media.width.toFloat() / slot.media.height.coerceAtLeast(1)
             }
         } else if (bg.mode != LyricBackgroundMode.VIDEO) slot.media.release()
+        if (bg.mode != LyricBackgroundMode.IMAGE && slot.imageTex != 0) {
+            GLES30.glDeleteTextures(1, intArrayOf(slot.imageTex), 0); slot.imageTex = 0; slot.imageUri = ""
+        }
         // Blend only after the clip's frame conversion above (its own pass must not blend).
         if (alpha < 1f) {
             GLES30.glEnable(GLES30.GL_BLEND)

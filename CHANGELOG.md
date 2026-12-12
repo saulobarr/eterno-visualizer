@@ -11,6 +11,7 @@ Mudanças técnicas registradas em ordem cronológica, separando código, CI e t
   - **Moldura pulsante:** contornos quadrados saindo da capa sem parar, mais fortes no grave e no kick.
   - **Osciloscópio:** uma linha fina que sobe e desce banda a banda, com um eco.
 - **Cor arco-íris:** novo chip "🌈 Arco-íris" nas cores do visualizador; a cor gira em volta do quadrado (também nos estilos circulares).
+- Correções da revisão: Fagulhas e Moldura pulsante andam em velocidade fixa (o som muda só alcance, tamanho e brilho), para não saltarem; as fagulhas somem antes do limite da faixa; o campo de cor personalizada some com o arco-íris ligado.
 - Técnico: o shader do palco passou de 64 KB e foi dividido em duas partes juntadas em tempo de execução.
 
 ## [1.33.0-cinema-camera · Câmera de cinema e tremidas mais fundas] — 2026-12-12

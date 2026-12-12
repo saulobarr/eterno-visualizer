@@ -578,7 +578,7 @@ internal fun CoverStagePanel(
                         haptics.tick(); set(c.copy(ringRainbow = !c.ringRainbow))
                     })
                 }
-                if (c.ringColor == CoverFxColor.CUSTOM) {
+                if (!c.ringRainbow && c.ringColor == CoverFxColor.CUSTOM) {
                     HexSetting("Cor do visualizador (#RRGGBB)", c.ringColorHex) {
                         onSettingsChange(settings.copy(cover = c.copy(ringColorHex = it)))
                     }

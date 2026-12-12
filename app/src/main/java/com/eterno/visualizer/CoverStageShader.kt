@@ -391,7 +391,6 @@ float neonGrid(vec2 P, vec2 Ps, float T, float kick) {
     return (grid * 0.65 + horizon) * (0.65 + 0.55 * kick);
 }
 
-// Spectrum level at s (0 bass .. 1 highs) over nb bands, blended between neighbours.
 // 1.34.0: rainbow colour for the ring (hue 0..1).
 vec3 ringHue(float h) {
     return clamp(abs(fract(h + vec3(0.0, 0.6666667, 0.3333333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
@@ -402,6 +401,7 @@ float ringBand(float bi, float nb) {
     return textureLod(uSpec, vec2(0.03 + (bi + 0.5) / nb * 0.62, 0.5), 0.0).r;
 }
 
+// Spectrum level at s (0 bass .. 1 highs) over nb bands, blended between neighbours.
 float ringLevel(float s, float nb) {
     float fx = clamp(s, 0.0, 1.0) * nb - 0.5;
     float b0 = clamp(floor(fx), 0.0, nb - 1.0);
@@ -919,13 +919,16 @@ void main() {
                     float fk = float(k);
                     float s1 = hash12(vec2(bi, fk * 7.31 + 1.7));
                     float s2 = hash12(vec2(fk * 3.17 + 2.3, bi));
-                    float p = fract(uTime * (0.30 + 0.45 * s1 + 0.50 * lv) + s2);
+                    // Fixed speed per spark: a level-driven speed would jump the phase (time x delta).
+                    float p = fract(uTime * (0.35 + 0.55 * s1) + s2);
                     float far = ((0.03 + 0.26 * lv) * (1.0 + kick * 0.25)) * uRing.y + 0.015;
                     float sz = 0.0040 + 0.0070 * lv * (0.6 + th);
                     float dd = length(vec2((bx - (s1 - 0.5) * 0.6) * cw, o - p * far));
                     ring += smoothstep(sz, sz * 0.2, dd) * (1.0 - p) * (0.6 + 1.2 * lv);
                     ring += exp(-dd * 260.0) * (1.0 - p) * 0.25;
                 }
+                // Fade before the band limit so a loud kick never clips a spark.
+                ring *= smoothstep(ringReach, ringReach - 0.05, o);
                 float xb = o / max(px1, 0.0012);
                 ring += exp(-xb * xb) * 0.18;
             } else if (uRing.x < 13.5) {
@@ -941,7 +944,8 @@ void main() {
             } else if (uRing.x < 14.5) {
                 // Pulsing frame: square outlines leaving the cover without pause.
                 float spacing = 0.035 + 0.030 * (1.0 - th);
-                float ph = fract(o / spacing - uTime * (0.30 + 0.70 * uRing.w));
+                // Fixed speed: the bass drives brightness only, never the phase.
+                float ph = fract(o / spacing - uTime * 0.55);
                 float dl = min(ph, 1.0 - ph) * spacing;
                 float line = smoothstep(max(px1, 0.0012) * 1.6, 0.0, dl);
                 float fade = exp(-max(o, 0.0) * 5.0 / max(uRing.y, 0.15));
@@ -1369,14 +1373,15 @@ void main() {
 }
 """
 
+    /** The stage pass, joined at run time from its two halves. */
+    val FRAGMENT: String = """#version 300 es
+""" + FRAGMENT_HEAD + FRAGMENT_TAIL
+
     /**
      * Pre-blur of the background: the cropped cover, blurred once per frame into a
      * small target (constant cost at any export size). The main pass reads it with
      * one tap (three during the RGB split). vUv is square space, y up.
      */
-    val FRAGMENT: String = """#version 300 es
-""" + FRAGMENT_HEAD + FRAGMENT_TAIL
-
     const val BLUR = """#version 300 es
 precision highp float;
 in vec2 vUv;

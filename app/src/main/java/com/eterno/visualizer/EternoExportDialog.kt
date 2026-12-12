@@ -1,5 +1,6 @@
 package com.eterno.visualizer
 
+import com.eterno.visualizer.ui.components.EternoChip
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 
@@ -62,6 +63,8 @@ internal fun EternoExportScreen(
     /** Last saved video, for the Share / Open buttons once the export is done. */
     exportedUri: android.net.Uri? = null,
     onBatchExport: ((List<android.net.Uri>, android.net.Uri, EternoExportOptions) -> Unit)? = null,
+    /** 1.54.0: several Shorts of this song (count, clip ms, folder, options); null hides it. */
+    onMomentsExport: ((Int, Long, android.net.Uri, EternoExportOptions) -> Unit)? = null,
     /** Drop window (ms) for a clip length; null when the analysis is not ready. */
     dropWindow: (Long) -> LongRange? = { null },
     /** E2.2: in-app 5 s preview (null hides it: no song or no analysis). */
@@ -237,6 +240,26 @@ internal fun EternoExportScreen(
                             name + tiktok.codec.extension, tiktok.codec, null, null,
                             tiktok.rateMode, tiktok.gopSeconds, tiktok.encoderName,
                             hideTimecode = true))
+                    }
+                    if (onMomentsExport != null) {
+                        var count by remember { mutableStateOf(3) }
+                        var clipSec by remember { mutableStateOf(15) }
+                        val momentsFolder = rememberLauncherForActivityResult(
+                            ActivityResultContracts.OpenDocumentTree()) { folder ->
+                            if (folder != null) {
+                                EternoExportPresets.rememberLast(context, tiktok.id)
+                                onMomentsExport(count, clipSec * 1000L, folder, EternoExportOptions(tiktok.size,
+                                    tiktok.fps, tiktok.bitrateMbps, tiktok.codec.supportsAac,
+                                    tiktok.audioKbps, 0L, clipSec * 1000L, "momentos" + tiktok.codec.extension,
+                                    tiktok.codec, null, null, tiktok.rateMode, tiktok.gopSeconds, tiktok.encoderName,
+                                    hideTimecode = true))
+                            }
+                        }
+                        MomentsExportCard(count, clipSec, onCount = { count = it }, onClip = { clipSec = it },
+                            enabled = !busy && beatSyncReady && durationMs > 0L &&
+                                (builtInFits[tiktok.id] ?: EncoderFit.NONE) != EncoderFit.NONE) {
+                            momentsFolder.launch(null)
+                        }
                     }
                     if (onBatchExport != null) {
                         var batchSongs by remember { mutableStateOf<List<android.net.Uri>>(emptyList()) }
@@ -870,6 +893,37 @@ private fun BatchExportCard(enabled: Boolean, onClick: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 46.dp),
                 border = BorderStroke(1.dp, ExportAccent)) {
                 Text("Escolher músicas", color = ExportAccent, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+/** 1.54.0: several Shorts of this song, one per best moment (drops first). */
+@Composable
+private fun MomentsExportCard(count: Int, clipSec: Int, onCount: (Int) -> Unit, onClip: (Int) -> Unit,
+                              enabled: Boolean, onClick: () -> Unit) {
+    Surface(shape = RoundedCornerShape(18.dp), color = ExportCard,
+        border = BorderStroke(1.dp, EternoColors.Divider), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Vários Shorts desta música", color = Color.White, fontSize = 16.sp,
+                fontWeight = FontWeight.Bold)
+            Text("Acha os melhores momentos (os drops primeiro, sem repetir trecho) e exporta um Short " +
+                "para cada, com este visual, o gancho e o loop. Escolha uma pasta; pode sair do app.",
+                color = ExportDim, fontSize = 12.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                (2..EternoTikTokExport.MAX_MOMENTS).forEach { n ->
+                    EternoChip(label = "$n Shorts", selected = count == n, onClick = { onCount(n) })
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(15, 30, 60).forEach { s ->
+                    EternoChip(label = "$s s", selected = clipSec == s, onClick = { onClip(s) })
+                }
+            }
+            OutlinedButton(onClick = onClick, enabled = enabled,
+                modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 46.dp),
+                border = BorderStroke(1.dp, ExportAccent)) {
+                Text("Escolher pasta e exportar", color = ExportAccent, fontWeight = FontWeight.SemiBold)
             }
         }
     }

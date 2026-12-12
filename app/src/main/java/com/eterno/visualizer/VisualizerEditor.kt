@@ -76,6 +76,7 @@ internal fun VisualizerEditor(
     onSave: () -> Boolean = { false },
     exportedUri: android.net.Uri? = null,
     onBatchExport: ((List<android.net.Uri>, android.net.Uri, EternoExportOptions) -> Unit)? = null,
+    onMomentsExport: ((Int, Long, android.net.Uri, EternoExportOptions) -> Unit)? = null,
     musicUri: android.net.Uri? = null,
     /** E2: tab, mode and panel height come back with this project (null = old path). */
     projectId: String? = null
@@ -278,6 +279,7 @@ internal fun VisualizerEditor(
             musicName=musicName,
             exportedUri=exportedUri,
             onBatchExport=onBatchExport,
+            onMomentsExport=onMomentsExport,
             dropWindow={ clip -> beatSync.dropWindowMs(durationMs, clip) },
             quickPreview=musicUri?.takeIf { beatSync.hasTimeline() }?.let { music ->
                 { opts, progress -> QuickPreview.render(context, music, settings, beatSync, opts, progress) } },

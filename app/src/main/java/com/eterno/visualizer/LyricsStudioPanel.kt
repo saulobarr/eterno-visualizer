@@ -864,6 +864,15 @@ private fun fadeSubtitle(f: LyricFade): String = if (!f.active) "Entrar e sair d
 
 @Composable
 private fun SceneTab(track: LyricsTrack, set: (LyricsTrack) -> Unit, c: CoverStageControls, setCover: (CoverStageControls) -> Unit) {
+    var lastTemplate by remember { mutableStateOf<LyricSceneTemplate?>(null) }
+    Group("00", "Modelos completos", lastTemplate?.label ?: "Um toque monta o vídeo inteiro", true) {
+        ScrollRow { LyricSceneTemplate.values().forEach { m -> Chip(m.label, lastTemplate == m) {
+            lastTemplate = m; set(m.applyTo(track)) } } }
+        Text(lastTemplate?.hint ?: "Aplica estilo do texto, animação, fundo, partículas, câmera, transições, palavra-chave, " +
+            "visualizador, cinema, luz e fade de uma vez.", color = LMuted, fontSize = 11.sp)
+        Text("A letra, os tempos, as partes, a tradução e a logo ficam como estão. Dá para desfazer no botão Desfazer " +
+            "e ajustar tudo depois nas outras abas.", color = LMuted, fontSize = 11.sp)
+    }
     val ex = track.extras
     fun x(v: LyricExtras) = set(track.copy(extras = v))
     val cam = ex.camera

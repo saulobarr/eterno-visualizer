@@ -11,7 +11,8 @@
 - [x] Bloco 65, 1.65.0-lyrics-visualizer: visualizador de áudio na cena do Lyrics (Barras, Espelhadas, Onda, Anel, Pontos) por VIZ_FS com scissor, entre partículas e logo; espectro de 64 bandas pelo tempo da mídia. LyricViz/LyricVizMath, LyricsVisualizerTest.
 - [x] Bloco 66, 1.66.0-lyrics-cinema: faixas de cinema (sempre, no refrão deslizando, pulsando no kick), raios de luz e flare de lente num passe CINEMA_FS depois da câmera. LyricCinema/LyricCinemaMath, LyricsCinemaTest.
 - [x] Bloco 67, 1.67.0-lyrics-video-bg: modo de fundo VIDEO (CoverMediaLayer por fundo, desenhado pelo ramo de imagem, strictMedia na exportação) e fundo do refrão com fusão por alpha constante (LyricSectionBg/LyricSectionMath). LyricsSectionBgTest.
-- [ ] Teste no Redmi do lote 61+ (APK parcial 1.64.0 enviado; APK final no fim do lote).
+- [x] Bloco 68, 1.68.0-lyrics-templates: 8 modelos completos do Lyrics (LyricSceneTemplate), aplicando todas as ferramentas novas sem mexer na letra, tempos, tradução, contagem e logo. LyricsTemplatesTest.
+- [ ] Teste no Redmi do lote 61–68 (APK 1.68.0 enviado). Conferir em especial: vídeo no fundo + fundo do refrão em vídeo (dois decodificadores ao mesmo tempo), exportação com câmera/transições/cinema.
 
 ## Lote dos blocos 47+ — Shorts e novidades para o YouTube (12/12)
 Pedido do fundador: "Adicione visualizador em volta da capa para shorts tmb, alguns efeitos VHS não aparecem nos shorts. Adicione mais coisas para longos e shorts."

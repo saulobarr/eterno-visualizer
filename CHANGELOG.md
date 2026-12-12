@@ -2,6 +2,20 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.68.0-lyrics-templates · Lyrics Studio: modelos completos] — 2026-12-12
+
+- **Cena → Modelos completos:** um toque monta o vídeo de letra inteiro. Cada modelo aplica juntos estilo do texto, animação, ritmo, fundo, partículas, câmera, transições, palavra-chave, visualizador, cinema/luz, fundo do refrão e fade:
+  - Cinema noturno
+  - Phonk pesado
+  - Neon cyber
+  - Pôr do sol retrô
+  - Lo-fi na chuva
+  - Aurora calma
+  - Show ao vivo
+  - Romântico
+- A letra, os tempos, as partes, a tradução, a contagem e a logo continuam como estavam. Dá para desfazer e ajustar tudo depois.
+- Fecha o lote 61–68 do Lyrics Studio.
+
 ## [1.67.0-lyrics-video-bg · Lyrics Studio: vídeo em loop no fundo e fundo do refrão] — 2026-12-12
 
 - **Fundo → Vídeo em loop:** um clipe curto repete no fundo do Lyrics, no tempo da música, com velocidade (0,25× a 2×), escurecer, desfoque e Ken Burns. Usa o mesmo leitor de vídeo do Cover Stage; a exportação espera cada quadro exato e para com aviso se o vídeo não puder ser lido.

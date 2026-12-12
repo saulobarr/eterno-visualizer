@@ -13,8 +13,8 @@ android {
         applicationId = "com.eterno.visualizer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 201
-        versionName = "1.58.0-lyrics-fade-logo"
+        versionCode = 202
+        versionName = "1.59.0-lyrics-worlds"
     }
 
     // A stable signature must be injected by GitHub Actions Secrets.

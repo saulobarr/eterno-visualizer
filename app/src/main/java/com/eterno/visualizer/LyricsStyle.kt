@@ -293,7 +293,11 @@ data class LyricBeat(
     }
 }
 
-enum class LyricBackgroundMode(val label: String) {
+/**
+ * The shader's uMode is the ordinal: new modes go at the end. [palette] (base, colour 2,
+ * glow) is applied when the user picks a 1.59.0 world, so it opens with colours that fit.
+ */
+enum class LyricBackgroundMode(val label: String, val palette: IntArray? = null) {
     SOLID("Cor"),
     GRADIENT("Degradê"),
     ANIMATED("Degradê animado"),
@@ -303,6 +307,22 @@ enum class LyricBackgroundMode(val label: String) {
     LIQUID_CHROME("Liquid Chrome"),
     CYBER_OVERDRIVE("Cyber Overdrive"),
     VHS_ANALOG_HELL("VHS Analog Hell"),
+    AURORA("Aurora boreal", intArrayOf(0xFF050B1A.toInt(), 0xFF2BFFA8.toInt(), 0xFF8A5CFF.toInt())),
+    RETRO_SUN("Pôr do sol retrô", intArrayOf(0xFF140A2E.toInt(), 0xFFFF3D7F.toInt(), 0xFFFF9A3D.toInt())),
+    PLASMA("Plasma", intArrayOf(0xFF120B2E.toInt(), 0xFFE0389E.toInt(), 0xFF22D3EE.toInt())),
+    NEBULA("Nebulosa", intArrayOf(0xFF05060F.toInt(), 0xFF6B2FBF.toInt(), 0xFFFF6B9A.toInt())),
+    OCEAN("Oceano ao pôr do sol", intArrayOf(0xFF0B2A4A.toInt(), 0xFF3A2B6B.toInt(), 0xFFFF8A4C.toInt())),
+    LAVA_LAMP("Lâmpada de lava", intArrayOf(0xFF1A0612.toInt(), 0xFFFF4D2E.toInt(), 0xFFFFC23D.toInt())),
+    KALEIDOSCOPE("Caleidoscópio", intArrayOf(0xFF0B0E1A.toInt(), 0xFF7C3AED.toInt(), 0xFFF8910E.toInt())),
+    SILK("Seda", intArrayOf(0xFF0A0A14.toInt(), 0xFFC9A7FF.toInt(), 0xFFFFD6A5.toInt())),
+    WARP("Dobra estelar", intArrayOf(0xFF02030A.toInt(), 0xFF9FD8FF.toInt(), 0xFFFFFFFF.toInt())),
+    CLOUDS("Céu com nuvens", intArrayOf(0xFF4A6FA5.toInt(), 0xFFFFB878.toInt(), 0xFFFFE2C8.toInt())),
+    ;
+
+    /** The 0.9.x generative worlds pulse with the text's beat by default; nothing else does. */
+    val legacyWorld: Boolean get() = ordinal in 5..8
+    /** Procedural worlds with base / colour 2 / glow, dim and speed controls. */
+    val world: Boolean get() = ordinal >= 5
 }
 
 /** Procedural layers drawn over the background (deterministic by media time). */
@@ -319,6 +339,15 @@ enum class BgParticleType(val label: String, val defaultColor: Int) {
     RAYS("Raios de luz", 0xFFFFE9A8.toInt()),
     FOG("Névoa", 0xFFB8C4D9.toInt()),
     LIGHTNING("Relâmpago", 0xFFCFE7FF.toInt()),
+    PETALS("Pétalas", 0xFFFFB7D5.toInt()),
+    CONFETTI("Confete", 0xFFFFFFFF.toInt()),
+    BUBBLES("Bolhas", 0xFFBFEFFF.toInt()),
+    DIGITAL_RAIN("Chuva digital", 0xFF3DFF8A.toInt()),
+    SPARKLES("Brilhos", 0xFFFFF1B8.toInt()),
+    HEARTS("Corações", 0xFFFF5C8A.toInt()),
+    ;
+    /** Layers that drift with the wind angle. */
+    val windy: Boolean get() = this == RAIN || this == SNOW || this == EMBERS || this == PETALS || this == CONFETTI
 }
 
 data class BgParticles(

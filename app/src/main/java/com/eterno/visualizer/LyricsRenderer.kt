@@ -90,7 +90,7 @@ internal class LyricsRenderer(private val context: Context?) {
         if (logoProgram == 0) logoProgram = runCatching { link(LOGO_VS, LOGO_FS) }.onFailure { Log.e(TAG, "Logo: shader recusado", it) }.getOrDefault(-1)
         // Background world: its own beat reactions (independent from the text).
         val bgEnv = if (bgBeat.enabled) bgClock.env(timeMs, 220f) else 0f
-        val isGenWorld = track.background.mode.ordinal >= 5
+        val isGenWorld = track.background.mode.legacyWorld
         val bgPulse = when {
             bgBeat.enabled -> bgEnv * (if (isGenWorld) 0.45f + 0.55f * bgBeat.pulse else bgBeat.pulse)
             isGenWorld -> clock.env(timeMs, 220f) * 0.45f
@@ -649,6 +649,23 @@ float vnoise(vec2 p) {
     return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
                mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
+float fbm(vec2 p) {
+    float a = 0.5;
+    float s = 0.0;
+    // Four octaves: two of these per pixel must still hold 60 fps in the preview.
+    for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; }
+    return s;
+}
+// Stars on a fixed grid in frame units (never in pixels), so preview and export match.
+float starField(vec2 uv, float aspect, float cells, float keep) {
+    vec2 g = uv * vec2(aspect, 1.0) * cells;
+    vec2 id = floor(g);
+    float h = hash(id);
+    if (h < keep) return 0.0;
+    vec2 o = (vec2(hash(id + 3.1), hash(id + 7.7)) - 0.5) * 0.6;
+    return smoothstep(0.14, 0.0, length(fract(g) - 0.5 - o)) * (0.6 + 0.4 * hash(id + 1.3));
+}
+vec3 ramp3(float t) { return t < 0.5 ? mix(uC1, uC2, t * 2.0) : mix(uC2, uC3, t * 2.0 - 1.0); }
 float sdHexBg(vec2 p, float r) {
     const vec3 k = vec3(-0.866025404, 0.5, 0.577350269);
     p = abs(p);
@@ -734,6 +751,153 @@ void main() {
         col = mix(uC1 * 0.2, mix(uC2, uC3, w2), 0.75) + mix(uC3, vec3(1.0), 0.4) * sig;
         col *= 0.85 + 0.15 * sin(uv.y * 460.0 + uClock * 6.0);
         col *= 1.0 - uDim * 0.70;
+    } else if (uMode == 9) {
+        // Aurora: three curtains of light over a dark sky, with faint stars.
+        float px = (uv.x - 0.5) * aspect;
+        vec3 acc = vec3(0.0);
+        for (int i = 0; i < 3; i++) {
+            float fi = float(i);
+            float x = px * (1.2 + 0.4 * fi) + uTime * (0.15 + 0.05 * fi) + fi * 1.7;
+            float curve = 0.58 + 0.11 * sin(x * 1.3) + 0.05 * sin(x * 3.1 + uTime * 0.4) + fi * 0.06;
+            float d = uv.y - curve;
+            float core = exp(-d * d * 500.0);
+            float below = step(d, 0.0) * exp(d * 5.0);
+            float rays = 0.55 + 0.45 * vnoise(vec2(px * 22.0 + fi * 5.0, uTime * 0.6));
+            acc += mix(uC2, uC3, fi * 0.5) * (core * 0.7 + below * rays * 0.45) * (1.0 - 0.22 * fi);
+        }
+        col = mix(uC1 * 1.4, uC1 * 0.5, uv.y) + acc;
+        col += vec3(starField(uv, aspect, 140.0, 0.97)) * 0.7 * uv.y;
+        col *= 1.0 - uDim * 0.70;
+    } else if (uMode == 10) {
+        // Retro sun: striped sun on the horizon over a rolling neon grid.
+        float hor = 0.40;
+        // Grid coordinates and their derivatives outside the branch (derivatives need
+        // uniform control flow); lines have a fixed width in grid units, fwidth only softens.
+        float gy = min(uv.y, hor - 0.001);
+        float z = 0.18 / (hor - gy + 0.001);
+        float x = (uv.x - 0.5) * aspect * z * 6.0;
+        float gz = z + uTime * 1.2;
+        float fx = fwidth(x);
+        float fz = fwidth(gz);
+        if (uv.y >= hor) {
+            vec3 sky = mix(uC2 * 0.8, uC1, smoothstep(hor, 1.0, uv.y));
+            vec2 sp = vec2((uv.x - 0.5) * aspect, uv.y - hor - 0.15);
+            float r = length(sp);
+            float sun = smoothstep(0.21, 0.205, r);
+            float stripes = step(0.0, sin((uv.y - hor) * 120.0 - uTime * 2.0) + (uv.y - hor) * 18.0 - 1.2);
+            vec3 sunC = mix(uC2, uC3, smoothstep(hor, hor + 0.36, uv.y));
+            col = sky + sunC * sun * stripes + uC3 * exp(-r * 4.0) * 0.3;
+        } else {
+            float dx = abs(fract(x + 0.5) - 0.5);
+            float dz = abs(fract(gz + 0.5) - 0.5);
+            float line = max(1.0 - smoothstep(0.03, 0.03 + fx, dx), 1.0 - smoothstep(0.03, 0.03 + fz, dz));
+            float near = smoothstep(0.0, 0.2, hor - uv.y);
+            col = uC1 * 0.6 + uC2 * 0.25 * (1.0 - near) + mix(uC2, uC3, 0.3) * line * (0.25 + 0.75 * near);
+        }
+        col *= 1.0 - uDim * 0.70;
+    } else if (uMode == 11) {
+        // Plasma: overlapping sine fields through the three colours.
+        vec2 p = (uv - 0.5) * vec2(aspect, 1.0) * 3.0;
+        float v = sin(p.x * 1.3 + uTime) + sin(p.y * 1.7 - uTime * 0.8) + sin((p.x + p.y) * 1.1 + uTime * 0.6)
+            + sin(length(p + vec2(sin(uTime * 0.3), cos(uTime * 0.4))) * 2.2);
+        col = ramp3(0.5 + 0.5 * sin(v * 1.2));
+        col *= 1.0 - uDim * 0.70;
+    } else if (uMode == 12) {
+        // Nebula: two layers of drifting gas and twinkling stars.
+        vec2 p = (uv - 0.5) * vec2(aspect, 1.0) * 2.5;
+        float n1 = fbm(p + vec2(uTime * 0.05, uTime * 0.03));
+        float n2 = fbm(p * 1.7 + n1 * 1.5 - vec2(uTime * 0.04, 0.0));
+        col = uC1 * 0.4 + uC2 * smoothstep(0.35, 0.85, n1) * 0.9 + uC3 * pow(smoothstep(0.4, 0.95, n2), 2.0) * 1.1;
+        float st = hash(floor(uv * vec2(aspect, 1.0) * 160.0));
+        col += vec3(starField(uv, aspect, 160.0, 0.965)) * (0.55 + 0.45 * sin(uClock * 3.0 + st * 50.0));
+        col *= 1.0 - uDim * 0.70;
+    } else if (uMode == 13) {
+        // Ocean at sunset: sky and sun glow above, moving waves with the sun's reflection below.
+        float hor = 0.46;
+        vec3 sunC = mix(uC3, vec3(1.0, 0.92, 0.75), 0.45);
+        if (uv.y >= hor) {
+            vec3 sky = mix(uC3, uC2, smoothstep(hor, 0.95, uv.y));
+            float glow = exp(-length(vec2((uv.x - 0.5) * aspect, uv.y - hor - 0.07)) * 6.0);
+            col = sky + sunC * glow * 0.9;
+        } else {
+            float depth = hor - uv.y;
+            float z = 0.12 / (depth + 0.01);
+            float px = (uv.x - 0.5) * aspect;
+            float w = sin(px * z * 3.0 + uTime * 1.5 + z * 2.0) * 0.5 + vnoise(vec2(px * z * 2.0, z * 1.5 - uTime * 0.8));
+            vec3 water = mix(uC1 * 1.3, uC1 * 0.45, smoothstep(0.0, 0.45, depth));
+            float refl = exp(-abs(px) * (5.0 + 18.0 * depth)) * smoothstep(0.55, 1.1, w);
+            col = water + sunC * refl * 0.9 + uC3 * 0.12 * w * (1.0 - depth * 2.0);
+        }
+        col *= 1.0 - uDim * 0.70;
+    } else if (uMode == 14) {
+        // Lava lamp: six slow blobs that merge and split.
+        vec2 p = (uv - 0.5) * vec2(aspect, 1.0);
+        float f = 0.0;
+        for (int i = 0; i < 6; i++) {
+            float fi = float(i);
+            vec2 c = vec2(sin(uTime * (0.21 + 0.05 * fi) + fi * 2.1) * 0.35 * aspect, sin(uTime * (0.17 + 0.04 * fi) + fi * 1.3) * 0.42);
+            float r = 0.09 + 0.03 * sin(fi * 3.7);
+            f += r * r / max(dot(p - c, p - c), 1e-4);
+        }
+        float blob = smoothstep(0.9, 1.1, f);
+        float rim = smoothstep(0.55, 1.0, f) - blob;
+        col = mix(uC1 * (0.7 + 0.6 * uv.y), mix(uC2, uC3, clamp(f * 0.2, 0.0, 1.0)), blob) + uC3 * max(rim, 0.0) * 0.35;
+        col *= 1.0 - uDim * 0.70;
+    } else if (uMode == 15) {
+        // Kaleidoscope: eight mirrored slices of flowing noise.
+        vec2 p = (uv - 0.5) * vec2(aspect, 1.0);
+        float r = length(p);
+        float seg = 6.2831853 / 8.0;
+        float a = mod(atan(p.y, p.x + 1e-6) + uTime * 0.1, seg);
+        a = abs(a - seg * 0.5);
+        vec2 q = vec2(cos(a), sin(a)) * r;
+        float n = vnoise(q * 6.0 + vec2(uTime * 0.3, -uTime * 0.2));
+        float n2 = vnoise(q * 13.0 - uTime * 0.25);
+        col = ramp3(fract(n * 1.5 + n2 * 0.5 + r * 1.2 - uTime * 0.15));
+        col *= 0.25 + 0.75 * smoothstep(1.2, 0.15, r);
+        col *= 1.0 - uDim * 0.70;
+    } else if (uMode == 16) {
+        // Silk: five glossy ribbons waving across the frame.
+        vec2 p = (uv - 0.5) * vec2(aspect, 1.0);
+        vec3 acc = uC1 * (0.9 - 0.4 * uv.y);
+        for (int i = 0; i < 5; i++) {
+            float fi = float(i);
+            float y = sin(p.x * (1.4 + 0.3 * fi) + uTime * (0.5 + 0.1 * fi) + fi) * 0.18 + (fi - 2.0) * 0.08
+                + 0.05 * sin(p.x * 4.0 - uTime + fi * 2.0);
+            float d = abs(p.y - y);
+            acc += mix(uC2, uC3, fi * 0.25) * (exp(-d * d * 900.0) * 0.9 + exp(-d * 18.0) * 0.18) * 0.6;
+        }
+        col = acc;
+        col *= 1.0 - uDim * 0.70;
+    } else if (uMode == 17) {
+        // Warp: star streaks rushing out of the centre.
+        vec2 p = (uv - 0.5) * vec2(aspect, 1.0);
+        float ang = atan(p.y, p.x + 1e-6) / 6.2831853 + 0.5;
+        float r = length(p);
+        vec3 acc = uC1 * 0.5;
+        for (int i = 0; i < 3; i++) {
+            float fi = float(i);
+            float lanes = 90.0 + 50.0 * fi;
+            float id = floor(ang * lanes);
+            float h = hash(vec2(id, fi * 7.0));
+            float z = fract(h * 13.0 + uTime * (0.25 + 0.35 * h));
+            float head = z * 1.3;
+            float len = 0.06 + 0.25 * z * z;
+            float on = smoothstep(head - len, head, r) * (1.0 - smoothstep(head, head + 0.01, r));
+            float w = abs(fract(ang * lanes) - 0.5);
+            acc += mix(uC2, uC3, h) * on * smoothstep(0.5, 0.1, w) * z * 1.4 * step(0.55, h);
+        }
+        col = acc + uC3 * exp(-r * 7.0) * 0.4;
+        col *= 1.0 - uDim * 0.70;
+    } else if (uMode == 18) {
+        // Clouds: soft clouds drifting over a golden-hour sky.
+        vec3 sky = mix(uC2, uC1, smoothstep(0.0, 1.0, uv.y));
+        vec2 p = vec2(uv.x * aspect, uv.y) * 2.0;
+        float n = fbm(p * vec2(1.0, 2.2) + vec2(uTime * 0.04, 0.0));
+        float n2 = fbm(p * vec2(1.6, 3.0) + vec2(uTime * 0.07, 3.0));
+        float cl = smoothstep(0.45, 0.75, n * 0.7 + n2 * 0.5);
+        col = mix(sky, mix(uC3, vec3(1.0), 0.3 + 0.4 * n2), cl * 0.9);
+        col *= 1.0 - uDim * 0.70;
     } else {
         col = vec3(0.0);
     }
@@ -783,6 +947,17 @@ uniform vec2 uCenter;
 float h1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 vec2 h2(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
 mat2 rot(float a) { float c = cos(a); float s = sin(a); return mat2(c, -s, s, c); }
+// Per-piece colour for multicolour layers (confetti): mixed over uColor by gMix.
+vec3 gTint = vec3(1.0);
+float gMix = 0.0;
+float heartSd(vec2 p, float s) {
+    p /= s;
+    vec2 q = vec2(abs(p.x), p.y - 0.1);
+    float lobes = length(q - vec2(0.28, 0.12)) - 0.3;
+    vec2 r = rot(0.785398) * vec2(p.x, p.y + 0.08);
+    float sq = max(abs(r.x), abs(r.y)) - 0.32;
+    return min(lobes, sq) * s;
+}
 float dots(vec2 q, float n, float layer, float radius, float keep) {
     vec2 id = floor(q * n);
     vec2 f = fract(q * n) - 0.5;
@@ -901,6 +1076,91 @@ float layerValue(vec2 p, float L, float scale) {
         float yb = jag * 0.5 + sin(p.x * 3.0 + slot) * 0.1;
         float bolt = 1.0 - smoothstep(0.0, 0.01 * sz, abs(p.y - yb));
         return bolt * burst * (1.2 + uFlash);
+    } else if (uType == 12) {
+        // Petals: soft ovals tumbling down with the wind.
+        vec2 q = rot(uAngle) * p + vec2(sin(t * 0.5 + L) * 0.05, t * 0.12);
+        float n = mix(3.0, 9.0, uDensity) / scale;
+        vec2 id = floor(q * n);
+        vec2 f = fract(q * n) - 0.5;
+        vec2 r = h2(id + L * 31.0);
+        if (h1(id + L * 8.0) > keep) return 0.0;
+        vec2 pos = (r - 0.5) * 0.5 + vec2(sin(t * 1.3 + r.x * 6.0) * 0.12, 0.0);
+        vec2 d = rot(t * (1.0 + 2.0 * r.y) + r.x * 6.28) * (f - pos);
+        float e = length(d * vec2(1.0, 2.2));
+        float rad = 0.15 * sz * (0.7 + 0.6 * r.y);
+        return smoothstep(rad, rad * 0.6, e) * 0.9;
+    } else if (uType == 13) {
+        // Confetti: little paper squares flipping as they fall, each with its own colour.
+        vec2 q = rot(uAngle) * p + vec2(sin(t * 0.7 + L) * 0.04, t * 0.2);
+        float n = mix(4.0, 12.0, uDensity) / scale;
+        vec2 id = floor(q * n);
+        vec2 f = fract(q * n) - 0.5;
+        vec2 r = h2(id + L * 41.0);
+        if (h1(id + L * 5.0) > keep) return 0.0;
+        float spin = t * (2.0 + 4.0 * r.x) + r.y * 6.28;
+        vec2 d = rot(spin) * (f - (r - 0.5) * 0.5);
+        d.x /= max(abs(cos(spin * 1.7)), 0.15);
+        float s = 0.11 * sz;
+        float rect = (1.0 - smoothstep(s * 0.85, s, abs(d.x))) * (1.0 - smoothstep(s * 0.38, s * 0.45, abs(d.y)));
+        gTint = 0.55 + 0.45 * cos(6.2831853 * (r.x + vec3(0.0, 0.33, 0.67)));
+        gMix = 0.75;
+        return rect;
+    } else if (uType == 14) {
+        // Bubbles: thin rings with a highlight, rising and wobbling.
+        vec2 q = p - vec2(sin(t * 0.6 + L * 2.0) * 0.03, t * 0.1);
+        float n = mix(2.5, 7.0, uDensity) / scale;
+        vec2 id = floor(q * n);
+        vec2 f = fract(q * n) - 0.5;
+        vec2 r = h2(id + L * 13.0);
+        if (h1(id + L * 9.0) > keep) return 0.0;
+        vec2 pos = (r - 0.5) * 0.4 + vec2(sin(t * 2.0 + r.x * 9.0) * 0.05, 0.0);
+        float d = length(f - pos);
+        float rad = (0.08 + 0.1 * r.y) * min(sz, 1.3);
+        float ring = smoothstep(rad, rad * 0.9, d) - smoothstep(rad * 0.85, rad * 0.7, d);
+        float hl = smoothstep(rad * 0.3, 0.0, length(f - pos - vec2(-0.35, 0.35) * rad));
+        return ring * 0.7 + hl * 0.8 + smoothstep(rad, 0.0, d) * 0.06;
+    } else if (uType == 15) {
+        // Digital rain: falling columns of blinking blocks with a bright head.
+        float cols = mix(30.0, 80.0, uDensity) / scale;
+        float cx = floor(p.x * cols);
+        float r = h1(vec2(cx, L * 17.0));
+        if (h1(vec2(cx, L * 29.0)) > keep * 0.6) return 0.0;
+        float y = p.y * cols * 1.6 + t * (6.0 + 8.0 * r) + r * 100.0;
+        float cell = floor(y);
+        float fx = fract(p.x * cols);
+        float fy = fract(y);
+        float glyph = step(0.5, h1(vec2(cx, cell + floor(uClock * (2.0 + 4.0 * r)))));
+        float block = step(0.15, fx) * step(fx, 0.85) * step(0.1, fy) * step(fy, 0.9);
+        float b = fract(y / (16.0 + 24.0 * r));
+        float tail = step(b, 0.6) * pow(max(1.0 - b / 0.6, 0.0), 1.5);
+        return block * (tail * (0.35 + 0.65 * glyph) + step(b, 0.03) * 0.9) * (0.5 + 0.5 * min(sz, 1.0));
+    } else if (uType == 16) {
+        // Sparkles: four-point stars that pop in and out.
+        float n = mix(5.0, 14.0, uDensity) / scale;
+        vec2 id = floor(p * n);
+        vec2 f = fract(p * n) - 0.5;
+        vec2 r = h2(id + L * 23.0);
+        if (h1(id + L * 3.3) > keep) return 0.0;
+        vec2 d = f - (r - 0.5) * 0.6;
+        float life = fract(uClock * (0.3 + 0.5 * r.x) + r.y);
+        float pop = sin(life * 3.14159);
+        pop = pop * pop * pop;
+        vec2 g = abs(rot(0.785398 * step(0.5, r.y)) * d);
+        float s = 0.32 * sz * pop + 1e-4;
+        float star = max(smoothstep(0.012, 0.0, g.x) * smoothstep(s, 0.0, g.y), smoothstep(0.012, 0.0, g.y) * smoothstep(s, 0.0, g.x));
+        return (star + smoothstep(0.08 * sz * pop + 1e-4, 0.0, length(d))) * pop;
+    } else if (uType == 17) {
+        // Hearts: rising and swaying, softly pulsing.
+        vec2 q = p - vec2(sin(t * 0.5 + L) * 0.04, t * 0.1);
+        float n = mix(2.5, 7.0, uDensity) / scale;
+        vec2 id = floor(q * n);
+        vec2 f = fract(q * n) - 0.5;
+        vec2 r = h2(id + L * 19.0);
+        if (h1(id + L * 7.7) > keep) return 0.0;
+        vec2 pos = (r - 0.5) * 0.45 + vec2(sin(t * 1.5 + r.x * 6.0) * 0.06, 0.0);
+        float s = (0.14 + 0.08 * r.y) * min(sz, 1.3);
+        float d = heartSd(rot(sin(t * 1.2 + r.x * 6.0) * 0.3) * (f - pos), s);
+        return smoothstep(0.01, -0.01, d) * (0.6 + 0.4 * sin(uClock * 2.0 + r.x * 6.0));
     } else {
         // Embers: sparks rising and flickering, fading towards the top.
         vec2 q = rot(uAngle) * p - vec2(sin(t * 0.8 + L) * 0.03, t * 0.22);
@@ -913,14 +1173,21 @@ float layerValue(vec2 p, float L, float scale) {
 void main() {
     float aspect = uRes.x / max(uRes.y, 1.0);
     vec2 p = vec2((vUv.x - 0.5) * aspect, vUv.y - 0.5);
-    float a = 0.0;
+    vec3 acc = vec3(0.0);
+    float sum = 0.0;
     for (int i = 0; i < 3; i++) {
         float L = float(i);
         float scale = 1.0 - uDepth * 0.3 * L;
-        a += layerValue(p + vec2(L * 0.37, L * 0.61), L, scale) * (1.0 - 0.25 * L);
+        gTint = vec3(1.0);
+        gMix = 0.0;
+        float v = layerValue(p + vec2(L * 0.37, L * 0.61), L, scale) * (1.0 - 0.25 * L);
+        acc += mix(uColor, gTint, gMix) * v;
+        sum += v;
     }
-    a = clamp(a, 0.0, 1.5) * uOpacity * (1.0 + 1.6 * uFlash);
-    frag = vec4(uColor * a, 0.0);
+    // Scale the sum down to 1.5 (never per channel): single-colour layers get exactly the
+    // old uColor * clamp(sum, 0, 1.5), and the hue never shifts.
+    float k = sum > 1.5 ? 1.5 / sum : 1.0;
+    frag = vec4(max(acc, 0.0) * k * uOpacity * (1.0 + 1.6 * uFlash), 0.0);
 }
 """
         const val LOGO_VS = """#version 300 es

@@ -145,6 +145,7 @@ internal object VisualizerProjectStore {
             put("effectStack", s.effectStack.toJson())
             put("automation", Automation.toJson(s.automation))
             put("kickEdits", s.kickEdits)
+            put("beatGridLock", s.beatGridLock)
             put("lyrics", s.lyrics.toJson())
             put("scene", s.scene.name)
             put("zoomStrength", s.zoomStrength.toDouble())
@@ -327,6 +328,7 @@ internal object VisualizerProjectStore {
                 effectStack = EffectStack.fromJson(json.optJSONObject("effectStack")),
                 automation = Automation.fromJson(json.optJSONObject("automation")),
                 kickEdits = KickEdits.decode(json.optString("kickEdits")).encode(),
+                beatGridLock = json.optBoolean("beatGridLock", false),
                 lyrics = LyricsTrack.fromJson(json.optJSONObject("lyrics")),
                 scene = restoredScene,
                 zoomStrength = number("zoomStrength", d.zoomStrength).coerceIn(0f, 1f),

@@ -72,8 +72,14 @@ internal data class KickEdits(
     }
 }
 
-internal fun BeatSyncTimeline.withKickEdits(edits: KickEdits): BeatSyncTimeline {
-    if (edits.isEmpty) return this
-    val (t, s) = edits.apply(kickTimesUs, kickStrengths)
+/**
+ * The kicks as they play: the 1.46.0 grid lock (when on) on the detected kicks, then the
+ * hand edits, so a kick the creator placed stays exactly where it was put.
+ */
+internal fun BeatSyncTimeline.withKickEdits(edits: KickEdits, gridLock: Boolean = false): BeatSyncTimeline {
+    if (edits.isEmpty && !gridLock) return this
+    val (lt, ls) = if (gridLock) BeatGridLock.apply(kickTimesUs, kickStrengths, rhythm.beatGridUs)
+        else kickTimesUs to kickStrengths
+    val (t, s) = edits.apply(lt, ls)
     return copy(kickTimesUs = t, kickStrengths = s)
 }

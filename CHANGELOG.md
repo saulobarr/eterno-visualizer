@@ -2,6 +2,14 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.46.0-grid-lock · Travar na grade] — 2026-12-12
+
+- **Nova chave "Travar na grade"** no ajuste de sincronia (desligada por padrão): kicks quase no tempo (até 30 ms) encaixam na grade da batida, em semicolcheias, e o vídeo pulsa como uma máquina.
+- Antes de travar, a grade é alinhada à média dos kicks firmes, então travar nunca adianta nem atrasa a imagem como um todo.
+- Viradas e golpes fora do tempo ficam onde foram tocados; dois kicks que caem no mesmo ponto viram um só (fica o mais forte).
+- Os kicks que você pôs à mão no editor de kicks não se mexem.
+- Vale igual na prévia, no vídeo exportado e na exportação de várias músicas (prévia = MP4). Salvo no projeto.
+
 ## [1.45.0-tap-calibration · Calibrar com toques] — 2026-12-12
 
 - **Novo cartão "Calibrar com toques"** no ajuste de sincronia: com a música tocando, você toca no quadrado a cada kick que ouve (18 toques) e o app mede o atraso do som na saída escolhida (alto-falante, fone com fio ou Bluetooth).

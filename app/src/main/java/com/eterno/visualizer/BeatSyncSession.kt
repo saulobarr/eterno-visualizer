@@ -108,9 +108,15 @@ internal class BeatSyncBridge {
         if (kickEdits.getAndSet(edits) == edits) return
         replaceTimeline(rawTimeline.get())
     }
+    private val gridLock = java.util.concurrent.atomic.AtomicBoolean(false)
+    /** 1.46.0 "Travar na grade"; the export applies the same through withKickEdits. */
+    fun setGridLock(on: Boolean) {
+        if (gridLock.getAndSet(on) == on) return
+        replaceTimeline(rawTimeline.get())
+    }
     fun replaceTimeline(value: BeatSyncTimeline?) {
         rawTimeline.set(value)
-        timeline.set(value?.withKickEdits(kickEdits.get()))
+        timeline.set(value?.withKickEdits(kickEdits.get(), gridLock.get()))
         lyricClock.set(null)
         bus.set(null)
         flash.set(null)

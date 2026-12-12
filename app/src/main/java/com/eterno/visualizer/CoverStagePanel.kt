@@ -746,6 +746,38 @@ internal fun CoverStagePanel(
             }
         }
 
+        PersonalizationGroup("✂️", "Edição automática",
+            if (c.editFx.on) "${c.editFx.style.label} · ${CoverEdit.every(c.editFx.density).let {
+                if (it == 1) "todo kick" else "1 corte a cada $it kicks" }}"
+            else "Cortes de editor no beat: zoom-soco, chicote, rampa, flash, espelho", c.editFx.on) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                CoverEditStyle.values().forEach { st ->
+                    EternoChip(label = st.label, selected = c.editFx.style == st, onClick = {
+                        haptics.tick(); set(c.copy(editFx = c.editFx.copy(style = st)))
+                    })
+                }
+            }
+            Text(c.editFx.style.subtitle, color = EternoColors.Muted, fontSize = 11.sp)
+            if (c.editFx.style != CoverEditStyle.OFF) {
+                CompactLevel("Força", c.editFx.amount, 0f..1f, default = .7f) {
+                    set(c.copy(editFx = c.editFx.copy(amount = it)))
+                }
+                CompactLevel("Quantidade de cortes", c.editFx.density, 0f..1f,
+                    display = CoverEdit.every(c.editFx.density).let { if (it == 1) "todo kick" else "1 a cada $it" },
+                    default = .6f) {
+                    set(c.copy(editFx = c.editFx.copy(density = it)))
+                }
+                CompactToggle("Cortar só no trecho pesado", c.editFx.onlyDrops) {
+                    set(c.copy(editFx = c.editFx.copy(onlyDrops = it)))
+                }
+                Text("Cada corte é diferente do anterior e cai num kick da análise. No trecho calmo corta " +
+                    "a metade. Com nome da música, assinatura ou logo no vídeo, o corte espelhado fica de fora." +
+                    " Vale para o vídeo longo e para os Shorts (o cartão acompanha a câmera). " +
+                    "Começa quando a análise termina.", color = EternoColors.Muted, fontSize = 11.sp)
+            }
+        }
+
         PersonalizationGroup("🎬", "Efeitos de cinema",
             "Grade de filme, faixas pretas, risco anamórfico e rampa de velocidade", CoverCinemaFx.active(c)) {
             Text("Grade de cor", color = EternoColors.Text, fontSize = 12.sp)

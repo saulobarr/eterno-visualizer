@@ -178,6 +178,8 @@ data class CoverStageControls(
     val distortFx: CoverDistortFx = CoverDistortFx(),
     // 1.40.0 drop director: build-up before each drop and the explosion on it.
     val dropFx: CoverDropFx = CoverDropFx(),
+    // 1.41.0 automatic beat edit: a different cut on the chosen kicks.
+    val editFx: CoverEditFx = CoverEditFx(),
     // Extra effects (0 = off).
     val fxDust: Float = 0f,
     val fxLightLeak: Float = 0f,
@@ -511,6 +513,7 @@ data class CoverStageControls(
         distortSpeed = distortSpeed.unit(.40f),
         distortFx = distortFx.sanitized(),
         dropFx = dropFx.sanitized(),
+        editFx = editFx.sanitized(),
         fxDust = fxDust.unit(0f),
         fxLightLeak = fxLightLeak.unit(0f),
         fxSheen = fxSheen.unit(0f),
@@ -1215,6 +1218,10 @@ internal object CoverStageJson {
         put("dropAmount", c.dropFx.amount.toDouble())
         put("dropBuild", c.dropFx.buildSec.toDouble())
         put("dropColor", c.dropFx.keepColor)
+        put("editStyle", c.editFx.style.name)
+        put("editAmount", c.editFx.amount.toDouble())
+        put("editDensity", c.editFx.density.toDouble())
+        put("editDrops", c.editFx.onlyDrops)
         put("fxDust", c.fxDust.toDouble())
         put("fxLightLeak", c.fxLightLeak.toDouble())
         put("fxSheen", c.fxSheen.toDouble())
@@ -1491,6 +1498,12 @@ internal object CoverStageJson {
                 amount = f("dropAmount", d.dropFx.amount),
                 buildSec = f("dropBuild", d.dropFx.buildSec),
                 keepColor = o.optBoolean("dropColor", d.dropFx.keepColor),
+            ),
+            editFx = CoverEditFx(
+                style = CoverEditStyle.values().firstOrNull { it.name == o.optString("editStyle") } ?: d.editFx.style,
+                amount = f("editAmount", d.editFx.amount),
+                density = f("editDensity", d.editFx.density),
+                onlyDrops = o.optBoolean("editDrops", d.editFx.onlyDrops),
             ),
             fxDust = f("fxDust", d.fxDust),
             fxLightLeak = f("fxLightLeak", d.fxLightLeak),

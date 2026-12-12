@@ -2,6 +2,18 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.41.0-beat-edit · Edição automática no beat] — 2026-12-12
+
+- **Novo grupo "✂️ Edição automática"** na Capa, para vídeo longo e Shorts: cortes de editor nos kicks da análise.
+  - **Cortes:** zoom-soco, chicote (desliza de lado com borrão), rampa de velocidade, flash invertido, corte espelhado e tranco.
+  - **Estilos:** Edit TikTok (todos), Suave (zoom e rampa), Pesado (chicote, flash, espelho, tranco), Limpo (só zoom).
+  - **Ajustes:** força, quantidade de cortes (de um por compasso até todo kick) e "cortar só no trecho pesado".
+  - Nunca repete o mesmo corte duas vezes seguidas; no trecho calmo corta a metade.
+  - O zoom sempre cobre o movimento, sem mostrar borda; o cartão dos Shorts acompanha a câmera.
+- Os looks "Phonk drift" e "Shorts de cinema" já vêm com a edição ligada.
+- Segue o tempo de mídia e a análise pronta (prévia = MP4).
+- Revisão: o corte espelhado fica de fora quando há nome da música, assinatura ou logo no vídeo (não lê ao contrário); o cartão dos Shorts segue o fundo durante o espelho; o chicote não mostra borda; um corte novo não faz o zoom voltar de repente; o flash invertido dura uns 3 quadros; o ajuste de quantidade mostra o passo real.
+
 ## [1.40.0-drop-director · Diretor do drop] — 2026-12-12
 
 - **Novo grupo "💥 Diretor do drop"** na Capa, para vídeo longo e Shorts:

@@ -456,6 +456,7 @@ uniform vec2 uFilmGrade;      // 1.35.0: Cover Stage film grade (style 0 off .. 
 uniform vec4 uFilmTint;       // 1.36.0: Cover Stage colour change over the whole frame (rgb, amount)
 uniform vec4 uDrop;           // 1.40.0 drop director: colour drain, light pulse, shockwave strength, shockwave age (s, <0 none)
 uniform vec4 uDropTint;       // 1.40.0: colour of the heavy part (rgb, amount)
+uniform float uMirror;        // 1.41.0: 1 = beat edit mirror cut (flip left-right)
 """ + COMMON + """
 // 1.35.0: Cover Stage film grades, over every layer before the letterbox.
 vec3 filmGrade(vec3 c, float style) {
@@ -546,6 +547,9 @@ void main() {
     vec2 c = vec2(0.5);
     float ar = uAspect.x / max(uAspect.y, 1.0);
     vec2 d0 = vUv - c;
+    // Beat edit mirror cut: flip before the camera, so shake and roll keep their screen
+    // direction and the Shorts card still follows the background.
+    if (uMirror > 0.5) d0.x = -d0.x;
     d0.x *= ar;
     float cr = cos(uRoll), sr = sin(uRoll);
     d0 = mat2(cr, -sr, sr, cr) * d0;

@@ -7,7 +7,7 @@ Pedido do fundador: "um upgrade nos vídeos shorts, quero algo foda" e "Pode imp
 - [x] Bloco 40, 1.40.0-drop-director: subida antes de cada drop e explosão nele (Phonk, Trap, EDM, Funk).
 - [x] Bloco 41, 1.41.0-beat-edit: edição automática no beat (zoom-soco, chicote, rampa, flash invertido, corte espelhado, tranco), estilos TikTok, Suave, Pesado e Limpo.
 - [x] Bloco 42, 1.42.0-player-3d: player 3D (inclina e respira com o beat na capa e no cartão, vidro que entorta o fundo, piso espelhado, espectro na borda do cartão, rastro de movimento).
-- [ ] Bloco 43: gancho no 1º segundo, contagem até o drop e loop perfeito.
+- [x] Bloco 43, 1.43.0-hook-loop: gancho no 1º segundo (Soco do escuro, Batida, Clarão), contagem 3, 2, 1 até o drop e loop perfeito.
 - [ ] Teste no Redmi do lote 40–43.
 
 ## Lote dos blocos 36–39 (12/12)

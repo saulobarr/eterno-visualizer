@@ -2,6 +2,16 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.43.0-hook-loop · Gancho e loop perfeito] — 2026-12-12
+
+- **Novo grupo "🪝 Gancho e loop"** na Capa, para vídeo longo e Shorts:
+  - **Gancho no 1º segundo:** Soco do escuro (sai do preto com zoom e clarão), Batida (começa perto e bate no lugar com tremida) ou Clarão (sai do branco). Duração de 0,4 a 2 s.
+  - **Contagem 3, 2, 1:** números grandes com brilho e anel nos 3 beats antes do drop (só no 1º drop ou em todos). Usa a grade de beats da análise.
+  - **Loop perfeito (Shorts):** o fim repete o gancho ao contrário, então o último quadro fica igual ao primeiro.
+- O look "Shorts de cinema" já vem com o gancho e a contagem.
+- Tudo pelo tempo de mídia (prévia = MP4).
+- Revisão: no vídeo exportado o gancho começa no 1º quadro e o loop fecha no último, mesmo num recorte (o último quadro fica igual ao primeiro); o preto e a contagem ficam por cima de tudo (letra, etiquetas, abertura, tela final, inscreva-se); o clarão do drop não fura o preto; o cartão dos Shorts não leva o zoom do gancho; a contagem não estica com falha na grade; o anel não sai pelas laterais.
+
 ## [1.42.0-player-3d · Player 3D] — 2026-12-12
 
 - **Novo grupo "🧊 Player 3D"** na Capa:

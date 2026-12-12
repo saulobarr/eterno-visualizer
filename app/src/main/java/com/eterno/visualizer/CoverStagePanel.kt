@@ -806,6 +806,46 @@ internal fun CoverStagePanel(
                 "mídia; o aceno no kick aparece depois que a análise termina. Igual na exportação.", color = EternoColors.Muted, fontSize = 11.sp)
         }
 
+        PersonalizationGroup("🪝", "Gancho e loop",
+            if (c.hookFx.on) listOfNotNull(c.hookFx.style.takeIf { it != CoverHookStyle.OFF }?.label,
+                "contagem".takeIf { c.hookFx.count != CoverCountStyle.OFF }, "loop".takeIf { c.hookFx.loop })
+                .joinToString(" · ")
+            else "Prende no 1º segundo, conta até o drop e fecha em loop", c.hookFx.on) {
+            Text("Gancho no começo", color = EternoColors.Muted, fontSize = 11.sp)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                CoverHookStyle.values().forEach { st ->
+                    EternoChip(label = st.label, selected = c.hookFx.style == st, onClick = {
+                        haptics.tick(); set(c.copy(hookFx = c.hookFx.copy(style = st)))
+                    })
+                }
+            }
+            Text(c.hookFx.style.subtitle, color = EternoColors.Muted, fontSize = 11.sp)
+            if (c.hookFx.style != CoverHookStyle.OFF || c.hookFx.loop) {
+                CompactLevel("Duração do gancho", c.hookFx.seconds, CoverHook.MIN_SEC..CoverHook.MAX_SEC,
+                    display = "%.1f s".format(c.hookFx.seconds), default = .9f) {
+                    set(c.copy(hookFx = c.hookFx.copy(seconds = kotlin.math.round(it * 10f) / 10f)))
+                }
+            }
+            Text("Contagem 3, 2, 1 até o drop", color = EternoColors.Muted, fontSize = 11.sp)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                CoverCountStyle.values().forEach { st ->
+                    EternoChip(label = st.label, selected = c.hookFx.count == st, onClick = {
+                        haptics.tick(); set(c.copy(hookFx = c.hookFx.copy(count = st)))
+                    })
+                }
+            }
+            CompactToggle("Loop perfeito (Shorts)", c.hookFx.loop) {
+                set(c.copy(hookFx = c.hookFx.copy(loop = it)))
+            }
+            Text("No vídeo exportado, o gancho começa no primeiro quadro e o loop fecha no último, mesmo " +
+                "num recorte. Na prévia eles aparecem no começo e no fim da música. A contagem cai nos 3 beats " +
+                "antes do drop: só aparece em músicas com drop e depois que a análise termina. O loop repete o " +
+                "gancho ao contrário no fim (sem gancho, usa o clarão). Para o encaixe ficar exato, deixe a " +
+                "\"Entrada e saída\" sem esmaecer.", color = EternoColors.Muted, fontSize = 11.sp)
+        }
+
         PersonalizationGroup("🎬", "Efeitos de cinema",
             "Grade de filme, faixas pretas, risco anamórfico e rampa de velocidade", CoverCinemaFx.active(c)) {
             Text("Grade de cor", color = EternoColors.Text, fontSize = 12.sp)

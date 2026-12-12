@@ -115,7 +115,9 @@ class CoverPlayerTest {
         val post = r.indexOf("// Shared POST pass")
         val pass = r.indexOf("if (player) drawCoverPlayer(")
         assertTrue(post > 0 && pass > r.indexOf("uniform1f(p, \"uCinemaDrop\", dropEnv)", post))
-        assertTrue(r.contains("postShakeX, postShakeY, postRoll, postZoom, velX, velY)"))
+        // 1.43.0: the card follows the POST camera minus the hook's own zoom and shake.
+        assertTrue(r.contains("postShakeX - coverHook[CoverHook.SHAKE_X]"))
+        assertTrue(r.contains("postRoll, postZoom / coverHook[CoverHook.ZOOM], velX, velY)"))
         for (u in listOf("uCamShake", "uCamRoll", "uCamZoom")) assertTrue(u, shader.contains(u))
         assertTrue(shader.contains("vec2 uv = d0 / zoom + 0.5 + uCamShake;"))
         assertTrue(src("FelineAveeShader.kt").contains("vec2 uv = d0 / uZoom + c + uShake;"))

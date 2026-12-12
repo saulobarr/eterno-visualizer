@@ -182,6 +182,8 @@ data class CoverStageControls(
     val editFx: CoverEditFx = CoverEditFx(),
     // 1.42.0 Player 3D: tilt, breath, glass lens, mirrored floor, edge spectrum, trail.
     val player3d: CoverPlayer3dFx = CoverPlayer3dFx(),
+    // 1.43.0 first-second hook, countdown to the drop and the Shorts loop.
+    val hookFx: CoverHookFx = CoverHookFx(),
     // Extra effects (0 = off).
     val fxDust: Float = 0f,
     val fxLightLeak: Float = 0f,
@@ -517,6 +519,7 @@ data class CoverStageControls(
         dropFx = dropFx.sanitized(),
         editFx = editFx.sanitized(),
         player3d = player3d.sanitized(),
+        hookFx = hookFx.sanitized(),
         fxDust = fxDust.unit(0f),
         fxLightLeak = fxLightLeak.unit(0f),
         fxSheen = fxSheen.unit(0f),
@@ -1231,6 +1234,10 @@ internal object CoverStageJson {
         put("p3dFloor", c.player3d.floor.toDouble())
         put("p3dEdge", c.player3d.edge.toDouble())
         put("p3dTrail", c.player3d.trail)
+        put("hookStyle", c.hookFx.style.name)
+        put("hookSec", c.hookFx.seconds.toDouble())
+        put("hookCount", c.hookFx.count.name)
+        put("hookLoop", c.hookFx.loop)
         put("fxDust", c.fxDust.toDouble())
         put("fxLightLeak", c.fxLightLeak.toDouble())
         put("fxSheen", c.fxSheen.toDouble())
@@ -1521,6 +1528,12 @@ internal object CoverStageJson {
                 floor = f("p3dFloor", d.player3d.floor),
                 edge = f("p3dEdge", d.player3d.edge),
                 trail = o.optBoolean("p3dTrail", d.player3d.trail),
+            ),
+            hookFx = CoverHookFx(
+                style = CoverHookStyle.values().firstOrNull { it.name == o.optString("hookStyle") } ?: d.hookFx.style,
+                seconds = f("hookSec", d.hookFx.seconds),
+                count = CoverCountStyle.values().firstOrNull { it.name == o.optString("hookCount") } ?: d.hookFx.count,
+                loop = o.optBoolean("hookLoop", d.hookFx.loop),
             ),
             fxDust = f("fxDust", d.fxDust),
             fxLightLeak = f("fxLightLeak", d.fxLightLeak),

@@ -402,6 +402,29 @@ private fun StyleTab(track: LyricsTrack, advanced: Boolean, set: (LyricsTrack) -
         Toggle("Ad-libs (entre parênteses) menores e suaves", track.adlibs) { set(track.copy(adlibs = it)) }
         KeyLevel(k, AnimatableParam.TEXT_OPACITY, default = 1f)
     }
+    val kw = track.extras.keyword
+    fun kk(v: LyricKeyword) = set(track.copy(extras = track.extras.copy(keyword = v)))
+    Group("03", "Palavra-chave", if (kw.enabled) "${kw.pick.label} · ${kw.fx.label}" else "Destaque a palavra mais forte de cada frase", kw.enabled) {
+        Toggle("Destacar palavras-chave", kw.enabled) { kk(kw.copy(enabled = it)) }
+        if (kw.enabled) {
+            Text("Quais palavras", color = LText, fontSize = 12.sp)
+            ScrollRow { LyricKeywordPick.values().forEach { m -> Chip(m.label, kw.pick == m) { kk(kw.copy(pick = m)) } } }
+            Text(kw.pick.hint, color = LMuted, fontSize = 11.sp)
+            if (kw.pick != LyricKeywordPick.MARKED && track.emphasis)
+                Text("As palavras marcadas com *asteriscos* continuam destacadas junto.", color = LMuted, fontSize = 11.sp)
+            if (kw.pick == LyricKeywordPick.MARKED && !track.emphasis)
+                Text("Ligue a ênfase em *palavra* (em Cor) para marcar as palavras.", color = LMuted, fontSize = 11.sp)
+            Level("Tamanho", kw.size, 1f..2f, default = 1.25f, display = "×%.2f".format(kw.size)) { kk(kw.copy(size = it)) }
+            Toggle("Cor própria (desligado = cor de destaque)", kw.color != 0) {
+                kk(kw.copy(color = if (it) 0xFFF8910E.toInt() else 0))
+            }
+            if (kw.color != 0) ColorSetting("Cor da palavra-chave", kw.color) { kk(kw.copy(color = it)) }
+            Level("Brilho", kw.glow, 0f..1.5f, default = .4f) { kk(kw.copy(glow = it)) }
+            Text("Quando é cantada", color = LText, fontSize = 12.sp)
+            ScrollRow { LyricKeywordFx.values().forEach { m -> Chip(m.label, kw.fx == m) { kk(kw.copy(fx = m)) } } }
+            if (kw.fx != LyricKeywordFx.NONE) Level("Força do efeito", kw.fxAmount, 0f..1f, default = .7f) { kk(kw.copy(fxAmount = it)) }
+        }
+    }
     Group("04", "Contorno", if (st.strokeWidth > 0f) "Ligado" else "Sem contorno", advanced) {
         Level("Espessura", st.strokeWidth, 0f..0.2f, default = 0f, display = "${(st.strokeWidth * 500).roundToInt()}") { s(st.copy(strokeWidth = it)) }
         if (st.strokeWidth > 0f) ColorSetting("Cor do contorno", st.strokeColor) { s(st.copy(strokeColor = it)) }

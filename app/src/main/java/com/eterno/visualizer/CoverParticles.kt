@@ -245,10 +245,10 @@ void main() {
             life = 1.6 + 0.6 * h(sd + 1.0);
             p0 = edgePoint(0.25 * h(sd + 2.0));
             vec2 out0 = normalize(p0 - uCoverC + vec2(1e-5));
-            v0 = (out0 * 0.20 + vec2((h(sd + 3.0) - 0.5) * 0.7, 0.35 + 0.30 * h(sd + 4.0))) * (0.55 + 0.6 * st) * sp;
-            acc = vec2(0.0, -0.45);
-            drag = 1.7;
-            w = 0.0060 * sz; len = 0.0036 * sz;
+            v0 = (out0 * 0.20 + vec2((h(sd + 3.0) - 0.5) * 0.8, 0.22 + 0.22 * h(sd + 4.0))) * (0.55 + 0.6 * st) * sp;
+            acc = vec2(0.0, -1.7);
+            drag = 1.3;
+            w = 0.0090 * sz; len = 0.0055 * sz;
             vShape = 4; vRound = 0;
             if (uColor.w > 0.5) vBase = hue(h(sd + 9.0));
         } else if (uStyle == 7) {
@@ -269,7 +269,7 @@ void main() {
             v0 = (normalize(p0 - uCoverC + vec2(1e-5)) * 0.14 + vec2(0.10, 0.06)) * sp;
             acc = vec2(0.05, -0.07);
             drag = 0.9;
-            w = 0.0095 * sz; len = 0.0052 * sz;
+            w = 0.0160 * sz; len = 0.0090 * sz;
             vRound = 0; vShape = 1;
             vBase = mix(vBase, vec3(1.0, 0.72, 0.84), 0.45);
         } else if (uStyle == 9) {
@@ -281,7 +281,7 @@ void main() {
             v0 = (out0 * (0.18 + 0.30 * st) + (vec2(h(sd + 3.0), h(sd + 4.0)) - 0.5) * 0.12) * sp;
             acc = vec2(0.0);
             drag = 3.0;
-            w = 0.011 * sz * (0.6 + 0.8 * h(sd + 5.0)); len = w;
+            w = 0.018 * sz * (0.6 + 0.8 * h(sd + 5.0)); len = w;
             vShape = 3;
         } else if (uStyle == 10) {
             // Snow: soft flakes over the whole frame.
@@ -290,18 +290,18 @@ void main() {
             v0 = vec2((h(sd + 6.0) - 0.5) * 0.06, -(0.36 + 0.22 * h(sd + 4.0))) * sp;
             acc = vec2(0.0, -0.02);
             drag = 0.0;
-            w = (0.0028 + 0.0040 * h(sd + 5.0)) * sz; len = w;
+            w = (0.0040 + 0.0050 * h(sd + 5.0)) * sz; len = w;
         } else if (uStyle == 11) {
             // Fireworks: one shell above the square bursting into a falling sphere.
             life = 1.1 + 0.5 * h(sd + 1.0);
             float bs = uSeed[b];
-            vec2 shell = uCoverC + vec2((h(bs * 1.7) - 0.5) * uCoverS * 1.4, uCoverS * 0.75 + 0.06);
+            vec2 shell = uCoverC + vec2((h(bs * 1.7) - 0.5) * uCoverS * 1.2, uCoverS * 0.55 + 0.02);
             float ang = (fk + 0.5 * h(sd + 2.0)) / float(PER) * 6.2831853;
             p0 = shell;
             v0 = vec2(cos(ang), sin(ang)) * (0.22 + 0.16 * h(sd + 3.0)) * (0.65 + 0.55 * st) * sp;
             acc = vec2(0.0, -0.32);
             drag = 1.8;
-            w = 0.0024 * sz; len = 0.004 * sz;
+            w = 0.0034 * sz; len = 0.006 * sz;
             vRound = 0;
             if (uColor.w > 0.5) vBase = hue(h(bs * 2.3));
         } else if (uStyle == 12) {
@@ -312,7 +312,7 @@ void main() {
             v0 = (out0 * (0.25 + 0.35 * h(sd + 3.0)) + (vec2(h(sd + 4.0), h(sd + 6.0)) - 0.5) * 0.25) * (0.6 + 0.6 * st) * sp;
             acc = vec2(0.0, -0.10);
             drag = 2.5;
-            w = 0.0022 * sz; len = w;
+            w = 0.0060 * sz; len = w;
         } else {
             life = 0.6 + 0.6 * h(sd + 1.0);
             p0 = vec2((h(sd + 2.0) - 0.5) * aspect * 1.05, 0.52 + 0.3 * h(sd + 3.0));
@@ -356,6 +356,9 @@ void main() {
         if (uStyle == 9 || uStyle == 12) vAlpha *= 0.55 + 0.45 * sin(t * 19.0 + sd * 5.0);
         if (uStyle == 11 && vLife > 0.55) vAlpha *= 0.5 + 0.5 * sin(t * 23.0 + sd * 3.0);
         if (uStyle == 7 || uStyle == 10) vAlpha = fadeIn * (1.0 - vLife) * (0.55 + 0.4 * st);
+        // Confetti and petals stay solid while they fall and fade only at the end.
+        if (uStyle == 6 || uStyle == 8) vAlpha = (1.0 - vLife * vLife * vLife) * (0.75 + 0.35 * st);
+        if (uStyle == 11 || uStyle == 12) vAlpha = min(vAlpha * 1.6, 1.0);
     }
     int ids[6] = int[6](0, 1, 2, 2, 1, 3);
     int id = ids[gl_VertexID];

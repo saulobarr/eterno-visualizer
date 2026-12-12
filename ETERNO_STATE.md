@@ -2,12 +2,17 @@
 
 **Atualizado:** 2026-11-19. **Fase ativa:** Fase 0 do documento-mestre v2.0 (baseline e diagnóstico), com a Fase 1 começando pelos blocos que não mudam o visual.
 
+## Lote dos blocos 47+ — Shorts e novidades para o YouTube (12/12)
+Pedido do fundador: "Adicione visualizador em volta da capa para shorts tmb, alguns efeitos VHS não aparecem nos shorts. Adicione mais coisas para longos e shorts."
+- [x] Bloco 47, 1.47.0-shorts-parity: o visualizador em volta da capa roda em volta do card do player nos Shorts (os 15 estilos, abrindo junto com o card). Os efeitos VHS e de tela agora aparecem nos Shorts: sobre o fundo preto (antes só 3 dos efeitos ligavam o palco) e, com "Fundo e capa", também por cima do card, num passe próprio depois dele.
+- [ ] Teste no Redmi do lote 47+.
+
 ## Lote dos blocos 44–46 — áudio (12/12)
 Pedido do fundador: "se der para deixar mais sincronizado e fiel, sem deixar nenhuma batida de fora nem os mais fracos seria top. Fiel eu digo o áudio todo, tem que saber analisar tudo."
 - [x] Bloco 44, 1.44.0-kick-precision: Analisador 3.4 — kick no milissegundo (envelope fino de 1 ms, ataque real) e golpes fracos até -24 dB, sob pad e em semicolcheias rápidas. Medido em material sintético: erro ±3 ms (antes ±17 ms no 808), 100% dos golpes, nenhum falso. Cache da análise v14 (as músicas são analisadas de novo).
 - [x] Bloco 45, 1.45.0-tap-calibration: "Calibrar com toques" — o usuário toca a cada kick que ouve e o app mede o atraso da saída escolhida (alto-falante, fone, Bluetooth), salvo por saída. Só a prévia; o MP4 não usa o ajuste.
 - [x] Bloco 46, 1.46.0-grid-lock: "Travar na grade" (opcional, desligado) — kicks até 30 ms fora do tempo encaixam na grade do beat (semicolcheias), com a grade alinhada aos kicks firmes de cada trecho; viradas ficam onde estão. Prévia e vídeo iguais; apagar à mão não leva vizinho; kicks à mão perto da grade encaixam junto.
-- [ ] Teste no Redmi do lote 44–46.
+- [x] Teste no Redmi do lote 44–46: aprovado pelo fundador ("Aprovado, pode mesclar"), PRs mesclados.
 
 ## Lote dos blocos 40–43 (12/12)
 Pedido do fundador: "um upgrade nos vídeos shorts, quero algo foda" e "Pode implementar nos shorts e longos também, faça tudo".

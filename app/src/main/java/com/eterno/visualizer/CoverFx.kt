@@ -110,3 +110,19 @@ internal object CoverFx {
         return k * k * (3f - 2f * k)
     }
 }
+
+/**
+ * 1.47.0: this frame's screen effects, as the stage pass and the after-card pass read
+ * them: 0..3 tracking, jitter, chroma bleed, scanlines; 4..7 noise, tape colour, lens,
+ * CRT; 8..11 tape sway, interference bar, bloom, halftone; 12 duotone; 13 mosaic;
+ * 14 beat colour amount.
+ */
+internal object CoverScreenFx {
+    const val SIZE = 15
+
+    /** Something on screen to draw (the after-card pass is skipped otherwise). */
+    fun active(fx: FloatArray): Boolean {
+        for (i in 0 until SIZE) if (fx[i] > .001f) return true
+        return false
+    }
+}

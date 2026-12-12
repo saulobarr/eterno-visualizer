@@ -551,6 +551,10 @@ internal fun CoverStagePanel(
                 }
             }
             Text(c.ringStyle.subtitle, color = muted, fontSize = 11.sp)
+            if (c.playerOn && c.ringStyle != CoverRingStyle.OFF) {
+                Text("Com o player dos Shorts ligado, o visualizador roda em volta do card.",
+                    color = muted, fontSize = 11.sp)
+            }
             if (c.ringStyle != CoverRingStyle.OFF) {
                 CompactLevel("Altura", c.ringAmount, 0f..1f, default = d.ringAmount) {
                     set(c.copy(ringAmount = it))

@@ -2,6 +2,13 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.47.0-shorts-parity · Shorts com visualizador e VHS] — 2026-12-12
+
+- **Visualizador em volta do card nos Shorts:** com o player dos Shorts ligado (Prévia 30s, Vidro ou Cápsula), o "Visualizador em volta da capa" deixa de sumir e passa a rodar em volta do card, seguindo o tamanho, a posição, o canto arredondado e a respiração 3D dele. Vale para os 15 estilos (barras, neon, faíscas, fita de luz, moldura pulsando, círculos e ondas). Abre e fecha junto com o card.
+- **VHS nos Shorts:** com o fundo preto dos Shorts, todos os efeitos de tela agora ligam o palco (rastreio, tremido, sangria de cor, ondulação, barra de interferência, lente, CRT, mosaico, meio-tom, bloom, duotone, cor e vinheta na batida). Antes só linhas, chiado e cor de fita ligavam; os outros ficavam num preto liso.
+- **VHS por cima do card:** com "Fundo e capa", os efeitos de tela agora passam também por cima do card do player, num passe depois dele com as mesmas contas do palco. O palco deixa esses efeitos de fora nessa hora, então nada é aplicado duas vezes. "Só no fundo" continua deixando o card limpo.
+- Prévia e vídeo iguais (prévia = MP4): tudo vem do tempo da mídia e da análise.
+
 ## [1.46.0-grid-lock · Travar na grade] — 2026-12-12
 
 - **Nova chave "Travar na grade"** no ajuste de sincronia (desligada por padrão): kicks quase no tempo (até 30 ms) encaixam na grade da batida, em semicolcheias, e o vídeo pulsa como uma máquina.

@@ -328,6 +328,15 @@ internal class EternoGpuRenderer(
     private var coverHookProgram = 0
     // 1.42.0 Player 3D: tilt/breath, and the frame under the card copied for the glass lens.
     private val coverP3d = FloatArray(CoverPlayer3d.STATE_SIZE)
+    private val coverRingBox = FloatArray(CoverPlayerMath.BOX_SIZE)
+    /** 1.47.0: this frame's screen effects ([CoverScreenFx] layout) and whether they run after the card. */
+    private val coverScreenFx = FloatArray(CoverScreenFx.SIZE)
+    private var coverScreenFxOver = false
+    private var coverScreenFxProgram = 0
+    private var coverScreenFxCopy = 0
+    private var coverScreenFxCopyW = 0
+    private var coverScreenFxCopyH = 0
+    private val coverInvalidate = IntArray(1)
     private var coverSceneCopy = 0
     private var coverSceneCopyW = 0
     private var coverSceneCopyH = 0
@@ -498,6 +507,8 @@ internal class EternoGpuRenderer(
         coverFlashProgram = 0
         coverHookProgram = 0
         coverSceneCopy = 0; coverSceneCopyW = 0; coverSceneCopyH = 0
+        coverScreenFxProgram = 0
+        coverScreenFxCopy = 0; coverScreenFxCopyW = 0; coverScreenFxCopyH = 0
         coverShatterProgram = 0
         coverShatterVao = 0
         coverPlayerProgram = 0
@@ -2227,6 +2238,79 @@ internal class EternoGpuRenderer(
         GLES30.glDisable(GLES30.GL_BLEND)
     }
 
+    /**
+     * 1.47.0: the screen (VHS) effects over the finished frame, Shorts card included. The
+     * frame is copied (RGB, like the glass lens) and drawn back through the effects with
+     * the values the stage pass would have used ([coverScreenFx]).
+     */
+    private fun drawCoverScreenFx(fbo: Int, viewport: IntArray, mediaSec: Float) {
+        if (coverScreenFxProgram == 0) {
+            coverScreenFxProgram = runCatching { link(FULLSCREEN_VS, CoverStageShader.SCREEN_FX) }
+                .onFailure { Log.e("EternoCover", "Cover screen effects shader unavailable", it) }
+                .getOrDefault(-1)
+        }
+        val p = coverScreenFxProgram
+        if (p <= 0) return
+        val vw = viewport[2]
+        val vh = viewport[3]
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo)
+        GLES30.glViewport(viewport[0], viewport[1], vw, vh)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE7)
+        if (coverScreenFxCopy == 0 || coverScreenFxCopyW != vw || coverScreenFxCopyH != vh) {
+            if (coverScreenFxCopy == 0) {
+                val ids = IntArray(1)
+                GLES30.glGenTextures(1, ids, 0)
+                coverScreenFxCopy = ids[0]
+            }
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, coverScreenFxCopy)
+            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGB8, vw, vh, 0,
+                GLES30.GL_RGB, GLES30.GL_UNSIGNED_BYTE, null)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+            coverScreenFxCopyW = vw; coverScreenFxCopyH = vh
+        }
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, coverScreenFxCopy)
+        GLES30.glCopyTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, viewport[0], viewport[1], vw, vh)
+        // The mosaic reads mips that average each block (same colour at any output size).
+        val mosaic = coverScreenFx[13] > .001f
+        if (mosaic) GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER,
+            if (mosaic) GLES30.GL_LINEAR_MIPMAP_LINEAR else GLES30.GL_LINEAR)
+        // Every pixel is redrawn opaque: tilers (Mali) need not reload the old colour.
+        coverInvalidate[0] = if (fbo == 0) GLES30.GL_COLOR else GLES30.GL_COLOR_ATTACHMENT0
+        GLES30.glInvalidateFramebuffer(GLES30.GL_FRAMEBUFFER, 1, coverInvalidate, 0)
+        texture(4, coverArt.id)
+        GLES30.glUseProgram(p)
+        uniform1i(p, "uScene", 7)
+        uniform1i(p, "uCover", 4)
+        uniform1f(p, "uCoverLods", coverArt.lods)
+        uniform2f(p, "uAspect", vw.toFloat(), vh.toFloat())
+        uniform1f(p, "uTime", mediaSec)
+        val sf = coverScreenFx
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uVhsA"), sf[0], sf[1], sf[2], sf[3])
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uFxB"), sf[4], sf[5], sf[6], sf[7])
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uFxC"), sf[8], sf[9], sf[10], sf[11])
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uFxD"), 0f, sf[12], 0f, 0f)
+        uniform1f(p, "uMosaic", sf[13])
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uBeatColor"),
+            coverBeatRgb[0], coverBeatRgb[1], coverBeatRgb[2], sf[14])
+        uniform1f(p, "uBeatColorMode", coverBeatRgb[3])
+        GLES30.glDisable(GLES30.GL_BLEND)
+        // Its own empty VAO (gl_VertexID quad): never a VAO left bound by another pass.
+        if (coverVao == 0) {
+            val ids = IntArray(1)
+            GLES30.glGenVertexArrays(1, ids, 0)
+            coverVao = ids[0]
+        }
+        GLES30.glBindVertexArray(coverVao)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        // Unit 7 must not keep a texture that is also the target's source next frame.
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE7)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, 0)
+    }
+
     /** Efeitos 2.0 (1.18.0): additive light (rays, bokeh) over the whole frame. */
     private fun drawCoverFront(c: CoverStageControls, fbo: Int, viewport: IntArray, show: Float) {
         if (coverFrontProgram == 0) {
@@ -2585,6 +2669,11 @@ internal class EternoGpuRenderer(
         // No square on the stage: the Shorts card draws it, or the template hides it (1.19.0).
         val noSquare = player || !c.coverVisible
         if (!player) coverPlayerText.release()
+        // The copy lives only while a screen effect is set (not toggled by the sections).
+        if ((!player || !CoverExtras.screenFxOn(c)) && coverScreenFxCopy != 0) {
+            GLES30.glDeleteTextures(1, intArrayOf(coverScreenFxCopy), 0)
+            coverScreenFxCopy = 0; coverScreenFxCopyW = 0; coverScreenFxCopyH = 0
+        }
         if ((!player || c.player3d.refract <= .001f) && coverSceneCopy != 0) {
             GLES30.glDeleteTextures(1, intArrayOf(coverSceneCopy), 0)
             coverSceneCopy = 0; coverSceneCopyW = 0; coverSceneCopyH = 0
@@ -2677,23 +2766,44 @@ internal class EternoGpuRenderer(
         uniform2f(p, "uTilt", coverMotion[3], coverMotion[4])
         uniform2f(p, "uStageZoom", bgScale, coverScale)
         uniform1f(p, "uFxLayer", c.fxLayer.shaderValue)
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uVhsA"),
-            coverVhs[0], coverVhs[1], coverVhs[2], c.vhsScanlines * level)
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uFxB"),
-            c.vhsNoise * level + .8f * rewind, c.vhsTape * level, c.fxLens * level, c.fxCrt)
+        val sf = coverScreenFx
+        sf[0] = coverVhs[0]; sf[1] = coverVhs[1]; sf[2] = coverVhs[2]; sf[3] = c.vhsScanlines * level
+        sf[4] = c.vhsNoise * level + .8f * rewind; sf[5] = c.vhsTape * level; sf[6] = c.fxLens * level; sf[7] = c.fxCrt
         // Screen effects 2: the tape ones follow the sections like the other VHS
         // effects; bloom, halftone, depth of field and duotone are a look and stay whole.
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uFxC"),
-            c.vhsWarp * level + 1.2f * rewind, c.vhsBars * level + .9f * rewind, c.fxBloom, c.fxHalftone)
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uFxD"), c.fxDof, c.fxDuotone, 0f, 0f)
-        uniform1f(p, "uMosaic", max(CoverFx.mosaic(c, coverFxDrives[2]) * level, if (glitch > .03f) .55f * glitch else 0f))
+        sf[8] = c.vhsWarp * level + 1.2f * rewind; sf[9] = c.vhsBars * level + .9f * rewind; sf[10] = c.fxBloom; sf[11] = c.fxHalftone
+        sf[12] = c.fxDuotone
+        sf[13] = max(CoverFx.mosaic(c, coverFxDrives[2]) * level, if (glitch > .03f) .55f * glitch else 0f)
+        sf[14] = c.beatColor * coverFxDrives[1] * level
+        // 1.47.0: with the Shorts card on and the effects on the whole picture, the stage
+        // leaves them out and the pass after the card runs them over stage and card.
+        coverScreenFxOver = player && c.fxLayer == CoverFxLayer.ALL && CoverScreenFx.active(sf)
+        val sk = if (coverScreenFxOver) 0f else 1f
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uVhsA"), sf[0] * sk, sf[1] * sk, sf[2] * sk, sf[3] * sk)
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uFxB"), sf[4] * sk, sf[5] * sk, sf[6] * sk, sf[7] * sk)
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uFxC"), sf[8] * sk, sf[9] * sk, sf[10] * sk, sf[11] * sk)
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uFxD"), c.fxDof, sf[12] * sk, 0f, 0f)
+        uniform1f(p, "uMosaic", sf[13] * sk)
         uniform1f(p, "uBeatVig", c.beatVignette * coverFxDrives[0] * level)
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uBeatColor"),
-            coverBeatRgb[0], coverBeatRgb[1], coverBeatRgb[2], c.beatColor * coverFxDrives[1] * level)
+            coverBeatRgb[0], coverBeatRgb[1], coverBeatRgb[2], sf[14] * sk)
         uniform2f(p, "uTransition", coverSection[1], coverSection[2])
         // The ring is a visualizer: calm parts dim it, but never switch it off.
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRing"), if (noSquare) 0f else c.ringStyle.shaderValue,
-            c.ringAmount * (.4f + .6f * level), c.ringGap,
+        // 1.47.0: with the Shorts card on, the ring runs round the card (no square, no ring
+        // only when the template hides the cover without a card).
+        val ringRound = if (player) true else c.coverVisible
+        if (player) {
+            CoverPlayerMath.ringBox(c.playerStyle, aspect, c.playerSize, c.playerY, coverP3d[CoverPlayer3d.SCALE], coverRingBox)
+        }
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRingBox"),
+            if (player) coverRingBox[CoverPlayerMath.BOX_X] else 0f, if (player) coverRingBox[CoverPlayerMath.BOX_Y] else 0f,
+            if (player) coverRingBox[CoverPlayerMath.BOX_HW] else 0f, if (player) coverRingBox[CoverPlayerMath.BOX_HH] else 0f)
+        uniform1f(p, "uRingBoxR", if (player) coverRingBox[CoverPlayerMath.BOX_R] else 0f)
+        // The ring opens and closes with the card, never before it.
+        val ringOpen = if (player) CoverPlayerMath.ringOpen(c.playerStyle, CoverPlayerMath.intro(c.playerIntro,
+            mediaSec - CoverOpening.delay(c), duration - CoverOpening.delay(c))) else 1f
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRing"), if (ringRound) c.ringStyle.shaderValue else 0f,
+            c.ringAmount * (.4f + .6f * level) * ringOpen, c.ringGap,
             (if (directOn) react else engine.bass).coerceIn(0f, 1f))
         uniform2f(p, "uRing2", c.ringThickness, CoverStageMath.ringSpinTurns(c, mediaSec))
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRingColor"),
@@ -2934,6 +3044,8 @@ internal class EternoGpuRenderer(
         if (player) drawCoverPlayer(s, c, previousFbo[0], viewport[0], viewport[1], viewport[2],
             viewport[3], aspect, mediaSec, duration, show, react, postShakeX - coverHook[CoverHook.SHAKE_X],
             postShakeY - coverHook[CoverHook.SHAKE_Y], postRoll, postZoom / coverHook[CoverHook.ZOOM], velX, velY)
+        // 1.47.0: the VHS and screen effects over the card too (the stage pass left them out).
+        if (player && coverScreenFxOver) drawCoverScreenFx(previousFbo[0], viewport, mediaSec)
         // Efeitos 2.0 front layer: light over the stage, the card and the texts.
         if (CoverExtras.frontOn(c)) drawCoverFront(c, previousFbo[0], viewport, show)
         // 1.40.0: the drop flash goes over every layer, the Shorts card included.

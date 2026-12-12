@@ -139,7 +139,8 @@ internal object CoverLooks {
                 shakeTrigger = CoverShakeTrigger.KICK, shakeStyle = CoverShakeStyle.PUNCH,
                 shakeStrength = .50f, shakeDepth = .60f, sectionsEnabled = true,
                 transitionStyle = CoverTransitionStyle.ZOOM, dropFx = CoverDropFx(CoverDropStyle.TRAP, .60f),
-                editFx = CoverEditFx(CoverEditStyle.TIKTOK, .55f, .40f))
+                editFx = CoverEditFx(CoverEditStyle.TIKTOK, .55f, .40f),
+                player3d = CoverPlayer3dFx(tilt = .55f, breathe = .5f, floor = .5f, edge = .45f, trail = true))
         }
         return merge(fx, current, keepIdentity = true)
     }

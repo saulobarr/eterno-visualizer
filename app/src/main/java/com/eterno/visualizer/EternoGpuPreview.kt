@@ -321,6 +321,11 @@ internal class EternoGpuRenderer(
     private val coverDrop = FloatArray(CoverDrop.STATE_SIZE)
     private val coverDropRgb = FloatArray(3)
     private var coverFlashProgram = 0
+    // 1.42.0 Player 3D: tilt/breath, and the frame under the card copied for the glass lens.
+    private val coverP3d = FloatArray(CoverPlayer3d.STATE_SIZE)
+    private var coverSceneCopy = 0
+    private var coverSceneCopyW = 0
+    private var coverSceneCopyH = 0
     // 1.36.0: colour change and the forward-only light pass.
     private val coverTintRgb = FloatArray(3)
     private val coverTintWhere = FloatArray(2)
@@ -484,6 +489,7 @@ internal class EternoGpuRenderer(
         coverBlurProgram = 0
         coverParticleProgram = 0
         coverFlashProgram = 0
+        coverSceneCopy = 0; coverSceneCopyW = 0; coverSceneCopyH = 0
         coverShatterProgram = 0
         coverShatterVao = 0
         coverPlayerProgram = 0
@@ -2069,7 +2075,8 @@ internal class EternoGpuRenderer(
     private fun drawCoverPlayer(s: VisualizerSettings, c: CoverStageControls, fbo: Int,
                                 vx: Int, vy: Int, vw: Int, vh: Int, aspect: Float, mediaSec: Float,
                                 duration: Float, show: Float, react: Float,
-                                camShakeX: Float, camShakeY: Float, camRoll: Float, camZoom: Float) {
+                                camShakeX: Float, camShakeY: Float, camRoll: Float, camZoom: Float,
+                                camVelX: Float, camVelY: Float) {
         if (coverPlayerProgram == 0) {
             coverPlayerProgram = runCatching { link(FULLSCREEN_VS, CoverPlayerShader.FRAGMENT) }
                 .onFailure { Log.e("EternoCover", "Cover player shader unavailable", it) }
@@ -2090,6 +2097,30 @@ internal class EternoGpuRenderer(
             CoverStageMath.kickEnvelope(engine.kickAgeMs, engine.kickConfidence) else 0f
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo)
         GLES30.glViewport(vx, vy, vw, vh)
+        val p3 = c.player3d
+        val lens = p3.refract > .001f
+        if (lens) {
+            // Glass lens: copy the finished frame under the card (RGB: the window may have no alpha).
+            if (coverSceneCopy == 0 || coverSceneCopyW != vw || coverSceneCopyH != vh) {
+                if (coverSceneCopy == 0) {
+                    val ids = IntArray(1)
+                    GLES30.glGenTextures(1, ids, 0)
+                    coverSceneCopy = ids[0]
+                }
+                GLES30.glActiveTexture(GLES30.GL_TEXTURE7)
+                GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, coverSceneCopy)
+                GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGB8, vw, vh, 0,
+                    GLES30.GL_RGB, GLES30.GL_UNSIGNED_BYTE, null)
+                GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+                GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+                GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+                GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+                coverSceneCopyW = vw; coverSceneCopyH = vh
+            }
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE7)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, coverSceneCopy)
+            GLES30.glCopyTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, vx, vy, vw, vh)
+        }
         // The POST used unit 0; the stage's textures are still on 3, 4 and 5.
         texture(6, coverPlayerText.id)
         GLES30.glUseProgram(p)
@@ -2097,6 +2128,12 @@ internal class EternoGpuRenderer(
         uniform1i(p, "uBlur", 5)
         uniform1i(p, "uSpec", 3)
         uniform1i(p, "uText", 6)
+        // Unit 7 holds the frame copy only with the lens; otherwise the cover art (never sampled).
+        if (!lens) texture(7, coverArt.id)
+        uniform1i(p, "uScene", 7)
+        uniform3f(p, "uTilt3", coverP3d[CoverPlayer3d.YAW], coverP3d[CoverPlayer3d.PITCH], coverP3d[CoverPlayer3d.SCALE])
+        uniform4f(p, "uFx3", p3.refract, p3.floor, p3.edge, if (p3.trail) 1f else 0f)
+        uniform2f(p, "uCamVel", camVelX, camVelY)
         // The pass's own target size: edges and text mips match the pixels drawn.
         uniform2f(p, "uAspect", vw.toFloat(), vh.toFloat())
         uniform2f(p, "uCamShake", camShakeX, camShakeY)
@@ -2283,6 +2320,10 @@ internal class EternoGpuRenderer(
         coverPulse = (react * level).coerceIn(0f, 1.4f)
         CoverStageMath.backgroundMotion(c, mediaSec, coverBgMotion)
         CoverStageMath.coverMotion(c, mediaSec, coverMotion)
+        // Player 3D (1.42.0): the cover sways in depth and nods/breathes on the analysed kick.
+        CoverPlayer3d.motion(c.player3d, mediaSec, kickEnv, coverP3d)
+        coverMotion[3] += coverP3d[CoverPlayer3d.YAW]
+        coverMotion[4] += coverP3d[CoverPlayer3d.PITCH]
         // Beat shake: the hit list is rebuilt only when the analysis or the trigger changes.
         // Without a timeline events() makes a new empty bus each call: keep the cache.
         val shakeBus = if (beatSync.hasTimeline()) beatSync.events() else coverShakeBus ?: beatSync.events()
@@ -2312,7 +2353,7 @@ internal class EternoGpuRenderer(
         coverVhs[0] += 1.6f * rewind; coverVhs[1] += 1.4f * rewind; coverVhs[2] += 1.2f * rewind
         CoverFx.beatColor(c, coverBeatCustom, mediaSec, coverBeatRgb)
         var bgScale = CoverStageMath.motionZoom(c, mediaSec, cover = false)
-        var coverScale = CoverStageMath.motionZoom(c, mediaSec, cover = true)
+        var coverScale = CoverStageMath.motionZoom(c, mediaSec, cover = true) * coverP3d[CoverPlayer3d.SCALE]
         when (c.shakeTarget) {
             CoverShakeTarget.CAMERA -> {
                 // Depth (1.22.0): the cover travels further than the camera and the
@@ -2486,6 +2527,10 @@ internal class EternoGpuRenderer(
         // No square on the stage: the Shorts card draws it, or the template hides it (1.19.0).
         val noSquare = player || !c.coverVisible
         if (!player) coverPlayerText.release()
+        if ((!player || c.player3d.refract <= .001f) && coverSceneCopy != 0) {
+            GLES30.glDeleteTextures(1, intArrayOf(coverSceneCopy), 0)
+            coverSceneCopy = 0; coverSceneCopyW = 0; coverSceneCopyH = 0
+        }
         val songOn = !player && c.songTextEnabled &&
             coverSongText.ensureSong(s.songTitle, s.songArtist, CoverStageMath.songAlign(c, aspect))
         val authorOn = !player && c.authorEnabled && coverAuthorText.ensureAuthor(c.authorText, c.authorCorner.left)
@@ -2654,7 +2699,7 @@ internal class EternoGpuRenderer(
         uniform2f(p, "uTintWhere", coverTintWhere[0], coverTintWhere[1])
         uniform1f(p, "uGrain", c.fxGrain)
         uniform1f(p, "uEcho", if (noSquare) 0f else c.fxEcho)
-        uniform1f(p, "uReflect", if (noSquare) 0f else c.fxReflection)
+        uniform1f(p, "uReflect", if (noSquare) 0f else max(c.fxReflection, c.player3d.floor))
         uniform1f(p, "uSpectrum", if (noSquare) 0f else c.fxSpectrum)
         val onBlack = player && c.playerBackdrop
         // The template's background (1.19.0) wins; else the Shorts black backdrop; else the photo.
@@ -2828,7 +2873,7 @@ internal class EternoGpuRenderer(
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         // Pass 4: the Shorts player card at the frame's full size (never resampled).
         if (player) drawCoverPlayer(s, c, previousFbo[0], viewport[0], viewport[1], viewport[2],
-            viewport[3], aspect, mediaSec, duration, show, react, postShakeX, postShakeY, postRoll, postZoom)
+            viewport[3], aspect, mediaSec, duration, show, react, postShakeX, postShakeY, postRoll, postZoom, velX, velY)
         // Efeitos 2.0 front layer: light over the stage, the card and the texts.
         if (CoverExtras.frontOn(c)) drawCoverFront(c, previousFbo[0], viewport, show)
         // 1.40.0: the drop flash goes over every layer, the Shorts card included.

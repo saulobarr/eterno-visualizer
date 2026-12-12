@@ -2,6 +2,18 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.42.0-player-3d · Player 3D] — 2026-12-12
+
+- **Novo grupo "🧊 Player 3D"** na Capa:
+  - **Inclinação 3D:** a capa (vídeo longo) e o cartão dos Shorts balançam em profundidade e "acenam" em cada kick.
+  - **Respira no kick:** cresce um pouco a cada kick e volta.
+  - **Piso espelhado:** o cartão se reflete num piso que some aos poucos (no vídeo longo, liga o piso de vidro da capa).
+  - **Vidro que entorta o fundo (cartão):** o fundo de verdade aparece pelo cartão, curvado na borda como uma lente, com um leve arco-íris.
+  - **Espectro na borda (cartão):** barras da música saindo da borda do cartão, espelhadas.
+  - **Rastro de movimento (cartão):** o cartão borra junto com os movimentos rápidos da câmera (chicote, tremidas).
+- O look "Shorts de cinema" já vem com o Player 3D ligado.
+- Tudo pelo tempo de mídia e pelos kicks da análise (prévia = MP4).
+
 ## [1.41.0-beat-edit · Edição automática no beat] — 2026-12-12
 
 - **Novo grupo "✂️ Edição automática"** na Capa, para vídeo longo e Shorts: cortes de editor nos kicks da análise.

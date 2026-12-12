@@ -56,9 +56,16 @@ uniform vec4 uRowW;           // share of the atlas width per row
 uniform vec2 uOutline;        // Efeitos 2.0 liquid outline round the cover: amount, wave size
 uniform vec4 uExtra;          // its colour, w = 1: the cover tint
 uniform vec3 uExtraDrive;     // effect time (s), kick drive (0..~1.4), bass (0..1)
+uniform vec3 uTilt3;          // 1.42.0 Player 3D: yaw, pitch (rad), breath scale
+uniform vec4 uFx3;            // glass lens, mirrored floor, edge spectrum, trail (0/1)
+uniform vec2 uCamVel;         // the POST camera smear (screen uv), for the trail
+uniform sampler2D uScene;     // the frame under the card (copied before this pass), lens only
 
 const float PI = 3.14159265;
-float pq;                     // one pixel in design units
+float pq;                     // one pixel in design units (on the card plane)
+float pq0;                    // one screen pixel in design units, before the 3D tilt
+float gHalfW;                 // half the frame width in design units
+float gZoomS;                 // design units -> frame heights on screen (scale x camera zoom)
 vec2 Pf;                      // frame point
 
 float hash12(vec2 p) {
@@ -299,7 +306,8 @@ vec4 glassCard(vec2 q, vec3 frost) {
     o = over(o, vec3(0.0), shadow * 0.45);
     float dc = sdBox(q, hb, 0.05);
     float a = fillq(dc);
-    if (a > 0.0) o = over(o, frost + vec3(0.05) * smoothstep(0.0, 0.40, q.y), a * 0.90);
+    // With the glass lens the frost thins out so the bent background shows through.
+    if (a > 0.0) o = over(o, frost + vec3(0.05) * smoothstep(0.0, 0.40, q.y), a * mix(0.90, 0.38, uFx3.x));
     o = over(o, vec3(1.0), strokeq(dc + 0.002, 0.003) * 0.14);
     // Cover.
     vec2 cc = vec2(0.0, 0.165);
@@ -495,6 +503,91 @@ vec4 capsule(vec2 q) {
     return o;
 }
 
+// ---------------------------------------------------------------- Player 3D (1.42.0)
+// The card's own box in design units: centre height, half width, half height, corner.
+vec4 cardBox() {
+    if (uStyle == 2) return vec4(0.0, 0.43, 0.40, 0.05);
+    if (uStyle == 3) return vec4(0.06, 0.578, 0.192, 0.192);
+    float top = mix(0.272, 0.36, uCompact) + mix(0.16, 0.34, uCompact) * 0.5 + 0.03;
+    float bottom = -0.43;
+    float hw = min((uCompact > 0.5 ? 0.40 : 0.66) + 0.12, gHalfW - 0.02);
+    return vec4((top + bottom) * 0.5, hw, (top - bottom) * 0.5, 0.06);
+}
+
+// Screen point (design units, from the pivot) -> point on the tilted card plane.
+// A pinhole camera looks at the plane turned by yaw then pitch; no tilt = identity.
+// jac: card units per screen unit (anti-aliasing width); ok = 0 behind the camera.
+vec2 tiltInv(vec2 sp, out float jac, out float ok) {
+    float cy = cos(uTilt3.x), sy = sin(uTilt3.x);
+    float cp = cos(uTilt3.y), sn = sin(uTilt3.y);
+    vec3 ex = vec3(cy, 0.0, -sy);
+    vec3 ey = vec3(sy * sn, cp, cy * sn);
+    vec3 nrm = vec3(sy * cp, -sn, cy * cp);
+    const float D = 2.4;
+    vec3 dir = vec3(sp, -D);
+    float dn = dot(dir, nrm);
+    ok = dn < -1e-3 ? 1.0 : 0.0;
+    float t = -D * nrm.z / min(dn, -1e-3);
+    vec3 P = vec3(0.0, 0.0, D) + t * dir;
+    jac = t;
+    return vec2(dot(P, ex), dot(P, ey));
+}
+
+vec4 styleAt(vec2 q) {
+    if (uStyle == 1) return preview(q, gHalfW);
+    if (uStyle == 2) return glass(q);
+    if (uStyle == 3) return capsule(q);
+    return vec4(0.0);
+}
+
+// The card at screen point q (design units): tilt, breath, edge spectrum and glass lens
+// under the style's own drawing.
+vec4 card(vec2 q) {
+    vec4 box = cardBox();
+    vec2 piv = vec2(0.0, box.x);
+    vec2 sp = q - piv;
+    float jac = 1.0, ok = 1.0;
+    if (abs(uTilt3.x) + abs(uTilt3.y) > 1e-4) sp = tiltInv(sp, jac, ok);
+    if (ok < 0.5) return vec4(0.0);
+    float sc = max(uTilt3.z, 1e-3);
+    sp /= sc;
+    pq = pq0 * jac / sc;
+    vec4 o = vec4(0.0);
+    if (uFx3.z > 0.001 || uFx3.x > 0.001) {
+        float k = clamp(uKick, 0.0, 1.4);
+        float d = sdBox(sp, box.yz, box.w);
+        if (uFx3.z > 0.001 && d > 0.0 && d < 0.16) {
+            // Spectrum bars standing out of the card edge, mirrored left-right.
+            float per = fract(atan(sp.y, sp.x * box.z / box.y) / (2.0 * PI) + 0.25);
+            float nb = 72.0;
+            float bi = floor(per * nb);
+            float lv = spec(abs((bi + 0.5) / nb * 2.0 - 1.0));
+            float len = (0.010 + 0.080 * lv) * (0.7 + 0.4 * k) * uFx3.z;
+            float cell = abs(fract(per * nb) - 0.5);
+            float bar = fillq(d - 0.010 - len) * (1.0 - fillq(d - 0.010)) * smoothstep(0.40, 0.30, cell);
+            vec3 col = mix(uAccent, vec3(1.0), 0.25 + 0.5 * lv);
+            o = over(o, col, exp(-d * 38.0) * 0.16 * uFx3.z * (0.5 + 0.5 * k));
+            o = over(o, col, bar * 0.95);
+        }
+        if (uFx3.x > 0.001 && d < pq) {
+            // Glass lens: the frame under the card bends at the rim and magnifies a little.
+            float rim = 1.0 - clamp(-d / 0.08, 0.0, 1.0);
+            vec2 nrm = sp / max(box.yz, vec2(1e-3));
+            nrm /= max(length(nrm), 1e-3);
+            vec2 offD = (-nrm * rim * rim * 0.055 - sp * 0.07) * uFx3.x;
+            vec2 off = offD * gZoomS * vec2(uAspect.y / max(uAspect.x, 1.0), 1.0);
+            vec2 ca = nrm * rim * 0.004 * uFx3.x;
+            vec3 bg = vec3(texture(uScene, clamp(vUv + off + ca, 0.0, 1.0)).r,
+                           texture(uScene, clamp(vUv + off, 0.0, 1.0)).g,
+                           texture(uScene, clamp(vUv + off - ca, 0.0, 1.0)).b);
+            bg = bg * 1.05 + vec3(0.10) * rim * rim * rim;
+            o = over(o, bg, fillq(d) * uFx3.x);
+        }
+    }
+    vec4 st = styleAt(sp + piv);
+    return st + o * (1.0 - st.a);
+}
+
 void main() {
     float aspect = uAspect.x / max(uAspect.y, 1.0);
     // The same mapping as the POST (FelineAveeShader.POST): screen uv -> stage uv.
@@ -508,12 +601,32 @@ void main() {
     Pf = (uv - 0.5) * vec2(aspect, 1.0);
     float S = max(uScale, 1e-3);
     // One screen pixel covers 1/zoom of the stage.
-    pq = 1.0 / max(uAspect.y, 1.0) / S / zoom;
+    pq0 = 1.0 / max(uAspect.y, 1.0) / S / zoom;
+    pq = pq0;
+    gHalfW = aspect * 0.5 / S;
+    gZoomS = S * zoom;
     vec2 q = (Pf - vec2(0.0, uOffsetY)) / S;
-    vec4 o = vec4(0.0);
-    if (uStyle == 1) o = preview(q, aspect * 0.5 / S);
-    else if (uStyle == 2) o = glass(q);
-    else if (uStyle == 3) o = capsule(q);
+    vec4 o;
+    // Trail: the card smears along a fast camera move, like the stage under it.
+    vec2 vd = uCamVel * vec2(aspect, 1.0) / gZoomS;
+    if (uFx3.w > 0.5 && length(vd) > 0.004) {
+        o = vec4(0.0);
+        for (int i = 0; i < 4; i++) o += card(q + vd * (float(i) * 0.25 - 0.375));
+        o *= 0.25;
+    } else {
+        o = card(q);
+    }
+    if (uFx3.y > 0.001) {
+        // Mirrored floor: the card reflected under its own bottom, fading with distance.
+        vec4 box = cardBox();
+        float fy = box.x - box.z * max(uTilt3.z, 1e-3) - 0.012;
+        float below = fy - q.y;
+        if (below > 0.0 && below < 0.42) {
+            vec4 r = card(vec2(q.x, fy + below));
+            float fade = (1.0 - smoothstep(0.0, 0.40, below)) * (1.0 - smoothstep(0.0, 0.40, below));
+            o += r * (0.34 * uFx3.y * fade) * (1.0 - o.a);
+        }
+    }
     o *= uShow;
     if ((uFilmTint.a > 0.001 || (uFilmGrade.x > 0.5 && uFilmGrade.y > 0.001)) && o.a > 0.001) {
         // Premultiplied: grade the straight colour, then multiply back.

@@ -349,6 +349,15 @@ data class CoverStageControls(
     /** How dark the scene gets behind the end screen (0..1). */
     val endDim: Float = .65f,
     val endAccentHex: String = "#FFFFFF",
+    // Track list for mixes (1.31.0): one "3:25 Title" per line, the playing one highlighted.
+    val trackEnabled: Boolean = false,
+    val trackList: String = "",
+    val trackCorner: CoverCorner = CoverCorner.TOP_LEFT,
+    val trackRows: Int = 5,
+    val trackSize: Float = .35f,
+    val trackPanel: Float = .7f,
+    val trackOffsetY: Float = 0f,
+    val trackColorHex: String = "#FFD166",
     // Opening title card (1.30.0): kicker, title, line and subtitle over the first seconds.
     val openEnabled: Boolean = false,
     val openStyle: CoverOpenStyle = CoverOpenStyle.CINEMA,
@@ -543,6 +552,12 @@ data class CoverStageControls(
         endDim = endDim.unit(.65f),
         endAccentHex = StudioHex.safe(endAccentHex, "#FFFFFF"),
         openSeconds = openSeconds.valid(CoverOpening.MIN_SECONDS, CoverOpening.MAX_SECONDS, 3.5f),
+        trackList = trackList.take(CoverTrackList.MAX_TEXT),
+        trackRows = trackRows.coerceIn(CoverTrackList.MIN_ROWS, CoverTrackList.MAX_ROWS),
+        trackSize = trackSize.unit(.35f),
+        trackPanel = trackPanel.unit(.7f),
+        trackOffsetY = trackOffsetY.unit(0f),
+        trackColorHex = StudioHex.safe(trackColorHex, "#FFD166"),
         openTitle = openTitle.replace('\n', ' ').trim().take(CoverOpening.MAX_TEXT),
         openSubtitle = openSubtitle.replace('\n', ' ').trim().take(CoverOpening.MAX_TEXT),
         openKicker = openKicker.replace('\n', ' ').trim().take(CoverOpening.MAX_KICKER),
@@ -1236,6 +1251,14 @@ internal object CoverStageJson {
         put("endGuides", c.endGuides)
         put("endDim", c.endDim.toDouble())
         put("endAccentHex", c.endAccentHex)
+        put("trackEnabled", c.trackEnabled)
+        put("trackList", c.trackList)
+        put("trackCorner", c.trackCorner.name)
+        put("trackRows", c.trackRows)
+        put("trackSize", c.trackSize.toDouble())
+        put("trackPanel", c.trackPanel.toDouble())
+        put("trackOffsetY", c.trackOffsetY.toDouble())
+        put("trackColorHex", c.trackColorHex)
         put("openEnabled", c.openEnabled)
         put("openStyle", c.openStyle.name)
         put("openSeconds", c.openSeconds.toDouble())
@@ -1471,6 +1494,14 @@ internal object CoverStageJson {
             endGuides = o.optBoolean("endGuides", d.endGuides),
             endDim = f("endDim", d.endDim),
             endAccentHex = o.optString("endAccentHex", d.endAccentHex),
+            trackEnabled = o.optBoolean("trackEnabled", d.trackEnabled),
+            trackList = o.optString("trackList", d.trackList),
+            trackCorner = CoverCorner.values().firstOrNull { it.name == o.optString("trackCorner") } ?: d.trackCorner,
+            trackRows = o.optInt("trackRows", d.trackRows),
+            trackSize = f("trackSize", d.trackSize),
+            trackPanel = f("trackPanel", d.trackPanel),
+            trackOffsetY = f("trackOffsetY", d.trackOffsetY),
+            trackColorHex = o.optString("trackColorHex", d.trackColorHex),
             openEnabled = o.optBoolean("openEnabled", d.openEnabled),
             openStyle = CoverOpenStyle.values().firstOrNull { it.name == o.optString("openStyle") } ?: d.openStyle,
             openSeconds = f("openSeconds", d.openSeconds),

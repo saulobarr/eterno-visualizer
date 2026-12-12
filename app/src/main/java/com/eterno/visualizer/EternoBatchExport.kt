@@ -27,7 +27,8 @@ internal object EternoBatchExport {
         // The Cover Stage draws its own song name from the same fields.
         val perTrack = base.songCardEnabled ||
             (base.isCoverStage && (base.cover.songTextEnabled || base.cover.openEnabled))
-        return base.copy(showTimecode = false,
+        // A mix's track list belongs to the mix, not to each single song (1.31.0).
+        return base.copy(showTimecode = false, cover = base.cover.copy(trackEnabled = false),
             songTitle = if (perTrack) title else base.songTitle,
             songArtist = if (perTrack) "" else base.songArtist)
     }

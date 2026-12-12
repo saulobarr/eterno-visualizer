@@ -236,6 +236,15 @@ internal class EternoGpuRenderer(
     private var coverPlayerAccentHex = ""
     // YouTube end screen (1.14.0): its own text atlas on unit 7, after the stage is done.
     private var coverEndProgram = 0
+    // Track list (1.31.0): parsed once per text change, atlas rebuilt once per track at most.
+    private var coverTrackProgram = 0
+    private val coverTrackText = CoverTrackText(appContext, 7)
+    private var coverTrackSrc: String? = null
+    private var coverTracks: List<CoverTrackList.Track> = emptyList()
+    private val coverTrackState = FloatArray(CoverTrackList.STATE_SIZE)
+    private val coverTrackBox = FloatArray(4)
+    private val coverTrackAccent = FloatArray(3)
+    private var coverTrackColorHex = ""
     // Opening title card (1.30.0).
     private var coverOpenProgram = 0
     private val coverOpenText = CoverPlayerText(appContext, 7)
@@ -441,6 +450,9 @@ internal class EternoGpuRenderer(
         coverEndText.resetContext()
         coverOpenProgram = 0
         coverOpenText.resetContext()
+        coverTrackProgram = 0
+        coverTrackText.resetContext()
+        coverTrackColorHex = ""
         coverOpenAccentHex = ""
         coverEndAccentHex = ""
         coverSubProgram = 0
@@ -851,6 +863,10 @@ internal class EternoGpuRenderer(
             (s.cover.tagEnabled || (s.cover.progressBar && s.cover.progressTimer))) {
             drawCoverTags(s.cover, 0, width, height)
         } else coverTagsText.release()
+        // 1.31.0: the mix's track list, still, with the playing track highlighted.
+        if (s.scene == StudioScene.COVER_STAGE && s.cover.trackEnabled) {
+            drawCoverTrackList(s.cover, 0, width, height)
+        } else coverTrackText.release()
         // 1.30.0: the opening title card, still, over the first seconds.
         if (s.scene == StudioScene.COVER_STAGE && s.cover.openEnabled) {
             drawCoverOpening(s.cover, s.songTitle, s.songArtist, 0, width, height)
@@ -1645,6 +1661,75 @@ internal class EternoGpuRenderer(
         GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         GLES30.glDisable(GLES30.GL_BLEND)
+        GLES30.glBindVertexArray(0)
+    }
+
+    /** Track list (1.31.0): one premultiplied pass into [fbo], from media time only. */
+    private fun drawCoverTrackList(c: CoverStageControls, fbo: Int, w: Int, h: Int) {
+        if (c.trackList !== coverTrackSrc) {
+            coverTrackSrc = c.trackList
+            coverTracks = CoverTrackList.parse(c.trackList)
+        }
+        val tracks = coverTracks
+        if (tracks.isEmpty()) { coverTrackText.release(); return }
+        if (coverTrackProgram == 0) {
+            coverTrackProgram = runCatching { link(FULLSCREEN_VS, CoverTrackListShader.FRAGMENT) }
+                .onFailure { Log.e("EternoCover", "Track list shader unavailable", it) }
+                .getOrDefault(-1)
+        }
+        val p = coverTrackProgram
+        if (p <= 0) return
+        if (coverVao == 0) {
+            val ids = IntArray(1)
+            GLES30.glGenVertexArrays(1, ids, 0)
+            coverVao = ids[0]
+        }
+        val mediaSec = mediaTimeMs / 1000f
+        val duration = beatSync.trackDurationSeconds()
+        // Comes in and goes out with the stage (after the opening card), like the tags.
+        val show = CoverStageMath.show(c, mediaSec, duration)
+        if (show <= 0f) return
+        val rows = CoverTrackList.rows(c)
+        val st = coverTrackState
+        CoverTrackList.state(tracks, rows, mediaSec, duration, st)
+        coverTrackText.ensure(tracks, st[5].toInt(), st[6].toInt())
+        if (c.trackColorHex != coverTrackColorHex) {
+            coverTrackColorHex = c.trackColorHex
+            val rgb = StudioHex.color(c.trackColorHex, androidx.compose.ui.graphics.Color.White)
+            coverTrackAccent[0] = rgb.red; coverTrackAccent[1] = rgb.green; coverTrackAccent[2] = rgb.blue
+        }
+        val aspect = w.toFloat() / max(1, h)
+        // The panel width uses the atlas font box: text height = .62 of a row.
+        CoverTrackList.box(c, aspect, coverTrackText.maxAspect, coverTrackBox)
+        val b = coverTrackBox
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo)
+        GLES30.glViewport(0, 0, w, h)
+        GLES30.glBindVertexArray(coverVao)
+        texture(7, coverTrackText.id)
+        GLES30.glUseProgram(p)
+        uniform1i(p, "uText", 7)
+        uniform2f(p, "uRes", w.toFloat(), h.toFloat())
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uBox"), b[0] * w, b[1] * h, b[2] * w, b[3] * h)
+        uniform1f(p, "uRowH", CoverTrackList.rowHeight(c) * h)
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uState"), st[0], st[1], st[2], st[3])
+        uniform2f(p, "uProg", st[4], st[7])
+        uniform3f(p, "uAccent", coverTrackAccent[0], coverTrackAccent[1], coverTrackAccent[2])
+        uniform1f(p, "uPanel", c.trackPanel)
+        uniform1f(p, "uShow", show)
+        uniform1f(p, "uSlots", CoverTrackList.SLOTS.toFloat())
+        GLES30.glUniform1fv(GLES30.glGetUniformLocation(p, "uRowA"), CoverTrackList.SLOTS, coverTrackText.rowAspect, 0)
+        GLES30.glUniform1fv(GLES30.glGetUniformLocation(p, "uRowW"), CoverTrackList.SLOTS, coverTrackText.rowWidth, 0)
+        // Only the panel's rectangle is touched.
+        GLES30.glEnable(GLES30.GL_SCISSOR_TEST)
+        val sx = kotlin.math.floor(b[0] * w).toInt().coerceIn(0, w)
+        val sy = kotlin.math.floor((1f - b[1] - b[3]) * h).toInt().coerceIn(0, h)
+        GLES30.glScissor(sx, sy, (kotlin.math.ceil(b[2] * w).toInt() + 2).coerceAtMost(w - sx),
+            (kotlin.math.ceil(b[3] * h).toInt() + 2).coerceAtMost(h - sy))
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        GLES30.glDisable(GLES30.GL_BLEND)
+        GLES30.glDisable(GLES30.GL_SCISSOR_TEST)
         GLES30.glBindVertexArray(0)
     }
 

@@ -980,6 +980,61 @@ internal fun CoverStagePanel(
             }
         }
 
+        PersonalizationGroup("☰", "Lista de faixas · mix",
+            if (c.trackEnabled) "${CoverTrackList.parse(c.trackList).size} faixas · ${c.trackCorner.label}"
+            else "Para mixes: a lista no canto com a faixa atual destacada", c.trackEnabled) {
+            CompactToggle("Ativar", c.trackEnabled) { set(c.copy(trackEnabled = it)) }
+            if (c.trackEnabled) {
+                val tracks = remember(c.trackList) { CoverTrackList.parse(c.trackList) }
+                Text("Uma faixa por linha, com o tempo em que ela começa no áudio: \"0:00 Abertura\", " +
+                    "\"3:25 Segunda faixa\", \"1:02:10 Final\". A lista fica parada no canto e destaca a que está tocando.",
+                    color = EternoColors.Muted, fontSize = 11.sp)
+                OutlinedTextField(value = c.trackList,
+                    onValueChange = { onSettingsChange(settings.copy(cover = c.copy(
+                        trackList = it.take(CoverTrackList.MAX_TEXT)))) },
+                    label = { Text("Faixas") }, minLines = 4, maxLines = 10, modifier = Modifier.fillMaxWidth())
+                Text(if (tracks.isEmpty()) "Nenhuma linha com tempo reconhecida ainda."
+                    else "${tracks.size} faixas reconhecidas" + (if (tracks.size == CoverTrackList.MAX_TRACKS) " (máximo)" else "") + ".",
+                    color = EternoColors.Muted, fontSize = 11.sp)
+                if (tracks.isNotEmpty()) {
+                    val issues = CoverTrackList.chapterIssues(tracks, 0f)
+                    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+                    var copied by remember(c.trackList) { mutableStateOf(false) }
+                    Text(if (issues.isEmpty()) "Pronta para virar capítulos na descrição do YouTube."
+                        else "Para virar capítulos no YouTube: " + issues.joinToString(" "),
+                        color = if (issues.isEmpty()) EternoColors.Muted else EternoColors.Text, fontSize = 11.sp)
+                    TextButton(onClick = {
+                        haptics.tick()
+                        clipboard.setText(androidx.compose.ui.text.AnnotatedString(CoverTrackList.chapters(tracks)))
+                        copied = true
+                    }) { Text(if (copied) "Capítulos copiados" else "Copiar capítulos para a descrição") }
+                }
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CoverCorner.values().forEach { k ->
+                        EternoChip(label = k.label, selected = c.trackCorner == k, onClick = {
+                            haptics.tick(); set(c.copy(trackCorner = k))
+                        })
+                    }
+                }
+                val sameCorner = listOfNotNull(
+                    "a etiqueta de BPM e tom".takeIf { c.tagEnabled && c.tagCorner == c.trackCorner },
+                    "a assinatura".takeIf { c.authorEnabled && c.authorCorner == c.trackCorner },
+                    "o logo".takeIf { c.logoEnabled && c.logoCorner == c.trackCorner })
+                if (sameCorner.isNotEmpty()) {
+                    Text("No mesmo canto: ${sameCorner.joinToString(", ")}. Escolha outro canto para a lista ou para eles.",
+                        color = EternoColors.Text, fontSize = 11.sp)
+                }
+                CompactLevel("Linhas visíveis", c.trackRows.toFloat(),
+                    CoverTrackList.MIN_ROWS.toFloat()..CoverTrackList.MAX_ROWS.toFloat(),
+                    display = "${c.trackRows}", default = 5f) { set(c.copy(trackRows = it.roundToInt())) }
+                CompactLevel("Tamanho", c.trackSize, 0f..1f, default = d.trackSize) { set(c.copy(trackSize = it)) }
+                CompactLevel("Fundo do painel", c.trackPanel, 0f..1f, default = d.trackPanel) { set(c.copy(trackPanel = it)) }
+                CompactLevel("Afastar da borda", c.trackOffsetY, 0f..1f, default = 0f) { set(c.copy(trackOffsetY = it)) }
+                HexSetting("Cor de destaque (#RRGGBB)", c.trackColorHex) { set(c.copy(trackColorHex = it)) }
+            }
+        }
+
         PersonalizationGroup("🎬", "Cartão de abertura",
             if (c.openEnabled) "${c.openStyle.label} · ${"%.1f".format(c.openSeconds)} s"
             else "Título, artista e uma chamada nos primeiros segundos", c.openEnabled) {

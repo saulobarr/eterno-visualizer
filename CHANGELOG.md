@@ -2,6 +2,28 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.31.0-track-list · Lista de faixas para mixes] — 2026-12-11
+
+- **Lista de faixas · mix:** novo grupo na Capa.
+  - Uma faixa por linha com o tempo de início ("0:00 Abertura", "3:25 Segunda", "1:02:10 Final"); aceita separadores como "-", "|" e "—".
+  - Mostra um painel parado no canto. A faixa que está tocando fica maior e branca, com uma barra de cor e o andamento dela embaixo; as já tocadas ficam mais apagadas.
+  - Quando a faixa muda, a lista rola sozinha e o destaque passa para a próxima; tudo pelo tempo da música.
+  - Ajustes: canto, linhas visíveis (3 a 8), tamanho, fundo do painel, afastar da borda e cor de destaque.
+  - No vertical o painel pode usar quase toda a largura.
+- **Capítulos do YouTube:** o botão "Copiar capítulos para a descrição" copia as linhas no formato do YouTube. O painel avisa quando falta algo:
+  - começar em 0:00;
+  - pelo menos 3 capítulos;
+  - cada um com 10 s ou mais.
+- **Convivência:**
+  - a lista entra e sai junto com o palco (depois do cartão de abertura);
+  - a guia de área segura dos Shorts conhece a lista e pode empurrá-la para fora das faixas;
+  - o painel avisa quando a assinatura, o logo ou a etiqueta estão no mesmo canto;
+  - a exportação em lote (uma música por vídeo) desliga a lista;
+  - os estilos salvos não levam a lista do mix.
+- **Desempenho:** a lista só é lida de novo quando o texto muda. O atlas de texto só é redesenhado quando a janela visível muda (no máximo uma vez por faixa), reaproveitando a mesma imagem e a mesma textura.
+- **Texto:** acentos e pernas das letras (É, Ã, Ç, g, j) aparecem inteiros; títulos longos terminam em "…".
+- **Testes:** `CoverTrackListTest` (leitura das linhas, regras de capítulos, destaque e rolagem pelo tempo de mídia, salvar e limites, painel dentro do quadro).
+
 ## [1.30.0-opening-card · Cartão de abertura] — 2026-12-11
 
 - **Cartão de abertura:** novo grupo na Capa.

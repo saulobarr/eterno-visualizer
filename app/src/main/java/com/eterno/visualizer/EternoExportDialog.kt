@@ -284,6 +284,23 @@ internal fun EternoExportScreen(
                             songsPicker.launch(arrayOf("audio/*"))
                         }
                     }
+                    var loud by remember { mutableStateOf(ExportLoudness.enabled(context)) }
+                    Surface(shape = RoundedCornerShape(18.dp), color = ExportCard,
+                        border = BorderStroke(1.dp, EternoColors.Divider), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Volume no padrão do YouTube", color = Color.White, fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                Switch(checked = loud, enabled = idle, onCheckedChange = {
+                                    loud = it; ExportLoudness.setEnabled(context, it)
+                                })
+                            }
+                            Text("Mede o áudio do trecho exportado e acerta o volume para -14 LUFS, o nível " +
+                                "em que o YouTube toca música. Música alta é abaixada; música baixa sobe até " +
+                                "onde os picos deixam (-1 dB), sem comprimir nem distorcer. Vale para todas as exportações.",
+                                color = ExportDim, fontSize = 12.sp)
+                        }
+                    }
                     SectionLabel("Recomendado para este aparelho")
                     PresetCard(recommended, builtInFits[recommended.id] ?: EncoderFit.EXACT,
                         selectedPresetId == recommended.id, recommendedBadge = true,

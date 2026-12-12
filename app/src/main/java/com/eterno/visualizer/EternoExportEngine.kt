@@ -77,9 +77,17 @@ internal object EternoExportEngine {
         require(plan.frameCount in 1..36_000) { "Intervalo de exportação inválido" }
         onProgress(1)
         val audio = if (options.exportAudio) {
+            // 1.55.0: optional YouTube loudness, one gain for the exported stretch.
+            val gain = if (ExportLoudness.enabled(context)) runCatching {
+                val (lufs, peak) = ExportLoudness.measure(context, sourceAudio,
+                    options.startMs * 1000L, options.endMs * 1000L)
+                ExportLoudness.linear(ExportLoudness.gainDb(lufs, peak))
+            }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it
+                android.util.Log.w("EternoExport", "Loudness measure failed; exporting as is", it) }
+                .getOrDefault(1f) else 1f
             ExportAudioTrackBuilder.prepare(context, sourceAudio,
                 options.startMs * 1000L, options.endMs * 1000L,
-                options.audioBitrateKbps * 1000)
+                options.audioBitrateKbps * 1000, gain)
         } else null
         try {
         currentCoroutineContext().ensureActive()

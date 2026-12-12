@@ -272,6 +272,28 @@ internal fun EternoApp(viewModel: EternoAppViewModel) {
     val batchUri by EternoExportMonitor.lastBatchUri.collectAsState()
     LaunchedEffect(batchUri) { batchUri?.let { lastExportUri = it } }
 
+    fun startBatch(items: List<BatchItem>, folder: Uri, options: EternoExportOptions, clipMs: Long, message: String) {
+        EternoExportMonitor.lastBatchUri.value = null
+        lastExportUri = null
+        exportStatus = EternoExportStatus(true, 0, message)
+        EternoExportMonitor.status.value = exportStatus
+        runCatching {
+            ContextCompat.startForegroundService(context,
+                EternoExportForegroundService.batchIntent(context.applicationContext, items,
+                    folder, settings, options, clipMs))
+            if (Build.VERSION.SDK_INT >= 33 &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED) {
+                exportNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }.onFailure { error ->
+            val failed = EternoExportStatus(message =
+                "Não foi possível iniciar a fila: " + (error.message ?: "erro"))
+            EternoExportMonitor.status.value = failed
+            exportStatus = failed
+        }
+    }
+
     /** Queue: one TikTok drop clip per song into one folder, rendered by the service. */
     fun exportBatch(songs: List<Uri>, folder: Uri, options: EternoExportOptions) {
         if (songs.isEmpty()) return
@@ -288,26 +310,23 @@ internal fun EternoApp(viewModel: EternoAppViewModel) {
             uri.toString() to name
         }
         val label = sceneLabel(settings.scene)
-        val items = EternoBatchExport.plan(label, named)
-        EternoExportMonitor.lastBatchUri.value = null
-        lastExportUri = null
-        exportStatus = EternoExportStatus(true, 0, "Preparando fila de ${items.size} músicas…")
-        EternoExportMonitor.status.value = exportStatus
-        runCatching {
-            ContextCompat.startForegroundService(context,
-                EternoExportForegroundService.batchIntent(context.applicationContext, items,
-                    folder, settings, options))
-            if (Build.VERSION.SDK_INT >= 33 &&
-                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-                PackageManager.PERMISSION_GRANTED) {
-                exportNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }.onFailure { error ->
-            val failed = EternoExportStatus(message =
-                "Não foi possível iniciar a fila: " + (error.message ?: "erro"))
-            EternoExportMonitor.status.value = failed
-            exportStatus = failed
+        startBatch(EternoBatchExport.plan(label, named), folder, options, EternoTikTokExport.DEFAULT_CLIP_MS,
+            "Preparando fila de ${named.size} músicas…")
+    }
+
+    /** 1.54.0: several Shorts of the open song, one per best moment, into one folder. */
+    fun exportMoments(count: Int, clipMs: Long, folder: Uri, options: EternoExportOptions) {
+        val source = selectedMusicUri
+        if (source == null) {
+            exportStatus = EternoExportStatus(message = "Selecione uma música antes de exportar")
+            return
         }
+        player.pause()
+        runCatching { context.contentResolver.takePersistableUriPermission(folder,
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
+        runCatching { context.contentResolver.takePersistableUriPermission(source, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        val items = EternoBatchExport.moments(sceneLabel(settings.scene), source.toString(), musicName, count)
+        startBatch(items, folder, options.copy(endMs = clipMs), clipMs, "Preparando ${items.size} Shorts…")
     }
 
     fun exportPickedFile(destination: Uri?) {
@@ -544,6 +563,7 @@ internal fun EternoApp(viewModel: EternoAppViewModel) {
                 exportStatus = exportStatus,
                 exportedUri = lastExportUri,
                 onBatchExport = { songs, folder, options -> exportBatch(songs, folder, options) },
+                onMomentsExport = { count, clipMs, folder, options -> exportMoments(count, clipMs, folder, options) },
                 musicUri = selectedMusicUri,
                 projectId = activeProjectId,
                 onExport = { options ->

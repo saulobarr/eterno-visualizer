@@ -81,6 +81,73 @@ internal object EternoTikTokExport {
         return (bestStartUs / 1000L)..(bestStartUs / 1000L + clipMs)
     }
 
+    const val MAX_MOMENTS = 5
+
+    /**
+     * 1.54.0: the [count] best moments for separate Shorts, as clips like [findDrop]'s, in
+     * time order and never overlapping: the strongest drops first (same score as
+     * [findDrop]), then the loudest windows left. Fewer when the track is too short.
+     */
+    fun findMoments(timesUs: LongArray, energy: FloatArray, durationMs: Long, count: Int,
+                    clipMs: Long = DEFAULT_CLIP_MS,
+                    kickTimesUs: LongArray = LongArray(0)): List<LongRange> {
+        val want = count.coerceIn(1, MAX_MOMENTS)
+        if (timesUs.isEmpty() || energy.size != timesUs.size || durationMs <= 0L) return emptyList()
+        if (durationMs <= clipMs) return listOf(0L..durationMs)
+        val n = timesUs.size
+        val prefix = DoubleArray(n + 1)
+        for (i in 0 until n) prefix[i + 1] = prefix[i] + energy[i].coerceIn(0f, 1f)
+        fun indexAt(us: Long): Int {
+            var lo = 0; var hi = n
+            while (lo < hi) { val mid = (lo + hi) ushr 1; if (timesUs[mid] < us) lo = mid + 1 else hi = mid }
+            return lo.coerceIn(0, n)
+        }
+        fun mean(fromUs: Long, toUs: Long): Double {
+            val a = indexAt(max(0L, fromUs)); val b = min(n, max(a + 1, indexAt(toUs)))
+            return (prefix[b] - prefix[a]) / max(1, b - a)
+        }
+        val durationUs = durationMs * 1000L
+        val clipUs = clipMs * 1000L
+        val leadUs = LEAD_IN_MS * 1000L
+        val picked = ArrayList<Long>()   // clip starts, us
+        fun free(startUs: Long) = picked.none { abs(it - startUs) < clipUs }
+        // 1) Drops, strongest first.
+        val drops = ArrayList<Pair<Double, Long>>()
+        var t = 2_000_000L
+        while (t <= durationUs - 2_000_000L) {
+            val jump = mean(t, t + 2_000_000L) - mean(t - 2_500_000L, t)
+            if (jump >= MIN_DROP_JUMP) drops += (2.0 * jump + .8 * mean(t, t + 8_000_000L)) to t
+            t += 100_000L
+        }
+        drops.sortWith(compareByDescending<Pair<Double, Long>> { it.first }.thenBy { it.second })
+        for ((_, dropAt) in drops) {
+            if (picked.size >= want) break
+            val kick = kickTimesUs.filter { abs(it - dropAt) <= 300_000L }.minByOrNull { abs(it - dropAt) }
+            val start = ((kick ?: dropAt) - leadUs).coerceIn(0L, durationUs - clipUs)
+            if (free(start)) picked += start
+        }
+        // 2) The loudest windows left.
+        if (picked.size < want) {
+            val windows = ArrayList<Pair<Double, Long>>()
+            var s0 = 0L
+            while (s0 <= durationUs - clipUs) { windows += mean(s0, s0 + clipUs) to s0; s0 += 250_000L }
+            windows.sortWith(compareByDescending<Pair<Double, Long>> { it.first }.thenBy { it.second })
+            for ((_, s) in windows) {
+                if (picked.size >= want) break
+                if (free(s)) picked += s
+            }
+        }
+        return picked.sorted().map { (it / 1000L)..(it / 1000L + clipMs) }
+    }
+
+    fun findMoments(timeline: BeatSyncTimeline?, durationMs: Long, count: Int, clipMs: Long): List<LongRange> {
+        timeline ?: return emptyList()
+        val energy = if (timeline.intensity.size == timeline.timesUs.size) timeline.intensity
+            else timeline.bass
+        return findMoments(timeline.timesUs, energy, durationMs, count, clipMs, timeline.kickTimesUs)
+            .map { alignToBar(it, timeline.rhythm.beatGridUs, durationMs, clipMs) }
+    }
+
     fun findDrop(timeline: BeatSyncTimeline?, durationMs: Long, clipMs: Long): LongRange? {
         timeline ?: return null
         val energy = if (timeline.intensity.size == timeline.timesUs.size) timeline.intensity

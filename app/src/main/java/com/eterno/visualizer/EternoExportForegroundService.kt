@@ -36,13 +36,14 @@ internal object EternoExportMonitor {
 internal object EternoBatchCodec {
     fun encodeItems(items:List<BatchItem>):String = org.json.JSONArray().apply {
         items.forEach { put(JSONObject().put("source",it.source).put("music",it.musicName)
-            .put("file",it.fileName)) }
+            .put("file",it.fileName).put("moment",it.moment)) }
     }.toString()
 
     fun decodeItems(text:String):List<BatchItem> = runCatching {
         val array=org.json.JSONArray(text)
         (0 until array.length()).map { i -> array.getJSONObject(i).let {
-            BatchItem(it.getString("source"),it.optString("music"),it.getString("file")) } }
+            BatchItem(it.getString("source"),it.optString("music"),it.getString("file"),
+                it.optInt("moment",-1)) } }
     }.getOrDefault(emptyList())
 }
 
@@ -277,8 +278,12 @@ class EternoExportForegroundService:Service() {
         val clipMs=intent.getLongExtra("clipMs",EternoTikTokExport.DEFAULT_CLIP_MS)
         var saved=0
         var lastUri:Uri?=null
+        // 1.54.0: several Shorts of one song analyse it once.
+        var cachedSource:String?=null
+        var cachedTimeline:BeatSyncTimeline?=null
+        val momentCount=items.count { it.moment>=0 }
         items.forEachIndexed { index,item ->
-            val label="Música ${index+1} de ${items.size}"
+            val label=if(item.moment>=0) "Short ${index+1} de ${items.size}" else "Música ${index+1} de ${items.size}"
             fun update(p:Int,detail:String) {
                 val overall=EternoBatchExport.overall(index,items.size,p)
                 monitor.value=EternoExportStatus(running=true,percent=overall.coerceAtMost(99),
@@ -290,15 +295,22 @@ class EternoExportForegroundService:Service() {
                 val source=Uri.parse(item.source)
                 AlbumArtStore.loadFrom(applicationContext, source)
                 update(0,"Analisando…")
-                val timeline=analyze(source) { p -> update((p*7f).toInt(),"Analisando…") }
+                val timeline=cachedTimeline.takeIf { cachedSource==item.source }
+                    ?: analyze(source) { p -> update((p*7f).toInt(),"Analisando…") }
+                cachedSource=item.source; cachedTimeline=timeline
                 val durationMs=timeline.durationUs/1000L
-                val window=EternoTikTokExport.findDrop(timeline,durationMs,clipMs)
+                val window=if(item.moment>=0) {
+                    // A track too short for this many moments: the extra Shorts are skipped.
+                    EternoTikTokExport.findMoments(timeline,durationMs,momentCount,clipMs).getOrNull(item.moment)
+                        ?: return@forEachIndexed
+                } else EternoTikTokExport.findDrop(timeline,durationMs,clipMs)
                     ?: 0L..minOf(durationMs,clipMs)
                 destination=createInFolder(folder,item.fileName+template.codec.extension,
                     "video/"+template.codec.container)
                 val options=template.copy(startMs=window.first,endMs=window.last,
                     fileName=item.fileName+template.codec.extension,hideTimecode=true)
-                render(source,destination,EternoBatchExport.settingsFor(base,item.musicName),
+                // Moments of the open song keep the project as it is (title, track list).
+                render(source,destination,if(item.moment>=0) base else EternoBatchExport.settingsFor(base,item.musicName),
                     options,timeline.withKickEdits(KickEdits.NONE,base.beatGridLock)) { p -> update(p,"Renderizando $p%") }
                 saved++
                 lastUri=destination

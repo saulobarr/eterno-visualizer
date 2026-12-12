@@ -2,6 +2,14 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.54.0-moments-shorts · Vários Shorts desta música] — 2026-12-12
+
+- **Novo:** em Exportar → Presets, o cartão "Vários Shorts desta música". Ele acha os melhores momentos da música aberta e exporta um Short para cada, numa pasta.
+  - Os drops vêm primeiro e nenhum trecho se repete.
+  - Escolha de 2 a 5 Shorts, com 15, 30 ou 60 s cada.
+- Cada Short começa um compasso antes do drop, como o corte do TikTok, e ganha o próprio gancho e loop.
+- A música é analisada uma vez só para todos os Shorts. A exportação roda em segundo plano, como a fila de várias músicas.
+
 ## [1.53.0-templates-3 · Templates 3.0] — 2026-12-12
 
 Quatro templates novos que juntam os recursos dos blocos 47 a 52:

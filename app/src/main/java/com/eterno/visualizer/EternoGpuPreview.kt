@@ -2567,12 +2567,20 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uDSwirl", c.distortSwirl)
         uniform1f(p, "uDHeat", c.distortHeat)
         uniform1f(p, "uDSpeed", c.distortSpeed)
-        // 1.38.0: slices and the kick push only follow analysed kicks (preview = MP4).
-        val distortKickValid = beatOfflineReady && beatSync.hasTimeline() && engine.kickAgeMs >= 0f
+        // 1.38.0: slices follow the newest analysed kick (its id from the kick's own media time,
+        // so it never changes inside one kick); the push follows the smooth kick envelope.
+        val distortReady = beatOfflineReady && beatSync.hasTimeline()
+        var sliceAge = -1f
+        var sliceId = 0f
+        if (distortReady && beatFrame.recentKickCount > 0 && beatFrame.recentKickAgesMs[0] < 600f) {
+            val ageUs = kotlin.math.round(beatFrame.recentKickAgesMs[0] * 1000f).toLong()
+            sliceAge = ageUs / 1_000_000f
+            sliceId = (((beatFrame.mediaTimeUs - ageUs) / 1000L) % 997L).toFloat()
+        }
         uniform4f(p, "uDist2", c.distortFx.ripple, c.distortFx.kaleido, c.distortFx.lens,
-            if (distortKickValid) c.distortFx.slices else 0f)
-        uniform2f(p, "uDist3", c.distortFx.mirror.shaderValue,
-            if (distortKickValid) c.distortFx.kick * coverBeat[0].coerceIn(0f, 1f) * 1.5f else 0f)
+            if (distortReady) c.distortFx.slices else 0f)
+        uniform4f(p, "uDist3", c.distortFx.mirror.shaderValue,
+            if (distortReady) c.distortFx.kick * kickEnv.coerceIn(0f, 1f) * 1.5f else 0f, sliceAge, sliceId)
         uniform1f(p, "uDust", c.fxDust)
         uniform1f(p, "uLeak", c.fxLightLeak)
         uniform1f(p, "uSheen", c.fxSheen)

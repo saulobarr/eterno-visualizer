@@ -12,6 +12,7 @@ Mudanças técnicas registradas em ordem cronológica, separando código, CI e t
   - **Espelho:** Lados, Cima e baixo, ou 4 cantos.
 - **Reage ao kick:** todas as distorções (as antigas também) crescem a cada kick. Desligado por padrão, então os projetos antigos não mudam.
 - Fatias e "Reage ao kick" seguem os kicks da análise (prévia = MP4) e começam quando a análise termina.
+- Correções da revisão: as fatias usam sempre o kick mais novo e não trocam de desenho no meio do kick; "Reage ao kick" segue só o kick (sem o grave) e funciona mesmo com o beat do fundo desligado; o espelho fica no centro da tela; o meio da ondulação e do caleidoscópio não tem mais pontinho.
 
 ## [1.37.0-particles-plus · Partículas novas] — 2026-12-12
 

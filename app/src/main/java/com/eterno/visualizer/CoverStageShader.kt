@@ -69,9 +69,10 @@ uniform float uDLiquid;
 uniform float uDSwirl;
 uniform float uDHeat;
 uniform float uDSpeed;
-// 1.38.0: x ripple, y kaleidoscope, z lens, w kick slices; uDist3: x mirror mode, y kick push (0..1.5).
+// 1.38.0: x ripple, y kaleidoscope, z lens, w kick slices; uDist3: x mirror mode, y kick push (0..1.5),
+// z age of the newest kick (s, <0 none), w that kick's id (0..996).
 uniform vec4 uDist2;
-uniform vec2 uDist3;
+uniform vec4 uDist3;
 uniform float uDust;
 uniform float uLeak;
 uniform float uSheen;
@@ -713,15 +714,17 @@ void main() {
     vec2 bp = vec2(0.0);
     float zoomFx = 1.0;
     if (uBlackBg < 0.5 || uMediaA.x > 0.001) {
-    bp = rot(G - uBgMotion.xy, uBgMotion.z);
+    // Mirror (1.38.0): the seam stays on the frame centre; the background drifts under it.
+    vec2 Gm = G;
+    if (uDist3.x > 0.5) {
+        // 1 sides, 2 top and bottom, 3 four corners.
+        if (uDist3.x < 1.5 || uDist3.x > 2.5) Gm.x = -abs(Gm.x);
+        if (uDist3.x > 1.5) Gm.y = abs(Gm.y);
+    }
+    bp = rot(Gm - uBgMotion.xy, uBgMotion.z);
     // Kick push (1.38.0): every distortion grows on the kick when the option is on.
     float dk = 1.0 + uDist3.y;
-    if (uDist3.x > 0.5) {
-        // Mirror: 1 sides, 2 top and bottom, 3 four corners.
-        if (uDist3.x < 1.5 || uDist3.x > 2.5) bp.x = -abs(bp.x);
-        if (uDist3.x > 1.5) bp.y = abs(bp.y);
-    }
-    if (uDist2.y > 0.001) {
+    if (uDist2.y > 0.001 && dot(bp, bp) > 1e-10) {
         // Kaleidoscope: 3 to 12 mirrored wedges, slowly turning.
         float seg = 3.0 + floor(uDist2.y * 9.0 + 0.5);
         float wedge = 6.2831853 / seg;
@@ -738,15 +741,14 @@ void main() {
     if (uDist2.x > 0.001) {
         // Ripple: water rings run out from the middle.
         float r = length(bp);
-        bp += (bp / max(r, 1e-4)) * sin(r * 30.0 - ds * 4.5) * 0.016 * uDist2.x * dk * exp(-r * 1.1);
+        bp += (bp / max(r, 1e-4)) * sin(r * 30.0 - ds * 4.5) * 0.016 * uDist2.x * dk * exp(-r * 1.1) * smoothstep(0.0, 0.06, r);
     }
-    if (uDist2.w > 0.001 && uKickAge >= 0.0 && uKickAge < 0.6) {
+    if (uDist2.w > 0.001 && uDist3.z >= 0.0 && uDist3.z < 0.6) {
         // Slices: on each kick the frame is cut into strips that jump sideways and settle.
-        float kickId = floor((t - uKickAge) * 20.0 + 0.5);
         float rowId = floor((bp.y + 2.0) * 16.0);
-        float jump = hash12(vec2(rowId, mod(kickId, 997.0))) - 0.5;
-        float on = step(0.45, hash12(vec2(rowId + 31.0, mod(kickId, 997.0))));
-        bp.x += jump * on * 0.11 * uDist2.w * exp(-uKickAge * 7.0);
+        float jump = hash12(vec2(rowId, uDist3.w)) - 0.5;
+        float on = step(0.45, hash12(vec2(rowId + 31.0, uDist3.w)));
+        bp.x += jump * on * 0.11 * uDist2.w * exp(-uDist3.z * 7.0);
     }
     if (uDSwirl > 0.001) {
         float r = length(bp);

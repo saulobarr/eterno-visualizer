@@ -13,8 +13,8 @@ android {
         applicationId = "com.eterno.visualizer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 180
-        versionName = "1.37.0-particles-plus"
+        versionCode = 181
+        versionName = "1.38.0-bg-distort"
     }
 
     // A stable signature must be injected by GitHub Actions Secrets.

@@ -2,6 +2,18 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.38.0-bg-distort · Distorções novas no fundo] — 2026-12-12
+
+- **Grupo "09 Distorção do fundo"** com 5 opções novas, para vídeo longo e Shorts (vale para a foto e para o vídeo ou imagem de fundo):
+  - **Ondulação (água):** anéis de água correm do meio para fora.
+  - **Caleidoscópio:** o fundo vira de 3 a 12 fatias espelhadas, girando devagar.
+  - **Lente (olho de peixe):** o meio do fundo incha e respira devagar.
+  - **Fatias no kick:** a cada kick a tela é cortada em tiras que pulam de lado e voltam.
+  - **Espelho:** Lados, Cima e baixo, ou 4 cantos.
+- **Reage ao kick:** todas as distorções (as antigas também) crescem a cada kick. Desligado por padrão, então os projetos antigos não mudam.
+- Fatias e "Reage ao kick" seguem os kicks da análise (prévia = MP4) e começam quando a análise termina.
+- Correções da revisão: as fatias usam sempre o kick mais novo e não trocam de desenho no meio do kick; "Reage ao kick" segue só o kick (sem o grave) e funciona mesmo com o beat do fundo desligado; o espelho fica no centro da tela; o meio da ondulação e do caleidoscópio não tem mais pontinho.
+
 ## [1.37.0-particles-plus · Partículas novas] — 2026-12-12
 
 - **7 estilos novos de partículas** na Capa (vídeo longo e Shorts), todos no ritmo do kick e pelo tempo de mídia:

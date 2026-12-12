@@ -387,6 +387,14 @@ data class CoverStageControls(
     val cameraDepth: Float = .60f,
     /** Bars per shot for [CoverCameraMove.CUTS] (1, 2, 4 or 8). */
     val cameraCutBars: Int = 2,
+    // Cinema effects (1.35.0): film grade, letterbox, anamorphic streak, speed ramp.
+    val cineGrade: CoverGrade = CoverGrade.OFF,
+    val cineGradeAmount: Float = .70f,
+    val cineBars: Float = 0f,
+    /** The bars open on the drops and close in the calm parts. */
+    val cineBarsOpen: Boolean = false,
+    val cineStreak: Float = 0f,
+    val cineRamp: Float = 0f,
     // Opening title card (1.30.0): kicker, title, line and subtitle over the first seconds.
     val openEnabled: Boolean = false,
     val openStyle: CoverOpenStyle = CoverOpenStyle.CINEMA,
@@ -602,6 +610,10 @@ data class CoverStageControls(
         cameraSpeed = cameraSpeed.unit(.35f),
         cameraDepth = cameraDepth.unit(.60f),
         cameraCutBars = CoverCameraCuts.BAR_CHOICES.minByOrNull { kotlin.math.abs(it - cameraCutBars) } ?: 2,
+        cineGradeAmount = cineGradeAmount.unit(.70f),
+        cineBars = cineBars.unit(0f),
+        cineStreak = cineStreak.unit(0f),
+        cineRamp = cineRamp.unit(0f),
         openTitle = openTitle.replace('\n', ' ').trim().take(CoverOpening.MAX_TEXT),
         openSubtitle = openSubtitle.replace('\n', ' ').trim().take(CoverOpening.MAX_TEXT),
         openKicker = openKicker.replace('\n', ' ').trim().take(CoverOpening.MAX_KICKER),
@@ -1325,6 +1337,12 @@ internal object CoverStageJson {
         put("cameraSpeed", c.cameraSpeed.toDouble())
         put("cameraDepth", c.cameraDepth.toDouble())
         put("cameraCutBars", c.cameraCutBars)
+        put("cineGrade", c.cineGrade.name)
+        put("cineGradeAmount", c.cineGradeAmount.toDouble())
+        put("cineBars", c.cineBars.toDouble())
+        put("cineBarsOpen", c.cineBarsOpen)
+        put("cineStreak", c.cineStreak.toDouble())
+        put("cineRamp", c.cineRamp.toDouble())
         put("openEnabled", c.openEnabled)
         put("openStyle", c.openStyle.name)
         put("openSeconds", c.openSeconds.toDouble())
@@ -1591,6 +1609,13 @@ internal object CoverStageJson {
             cameraSpeed = f("cameraSpeed", d.cameraSpeed),
             cameraDepth = f("cameraDepth", d.cameraDepth),
             cameraCutBars = o.optInt("cameraCutBars", d.cameraCutBars),
+            // Projects saved before 1.35.0 have no cinema effects.
+            cineGrade = CoverGrade.values().firstOrNull { it.name == o.optString("cineGrade") } ?: d.cineGrade,
+            cineGradeAmount = f("cineGradeAmount", d.cineGradeAmount),
+            cineBars = f("cineBars", d.cineBars),
+            cineBarsOpen = o.optBoolean("cineBarsOpen", d.cineBarsOpen),
+            cineStreak = f("cineStreak", d.cineStreak),
+            cineRamp = f("cineRamp", d.cineRamp),
             openEnabled = o.optBoolean("openEnabled", d.openEnabled),
             openStyle = CoverOpenStyle.values().firstOrNull { it.name == o.optString("openStyle") } ?: d.openStyle,
             openSeconds = f("openSeconds", d.openSeconds),

@@ -452,7 +452,36 @@ uniform float uCinemaCa;
 uniform float uCinemaFilmic;
 uniform float uCinemaLetterbox;
 uniform float uCinemaDrop;
+uniform vec2 uFilmGrade;      // 1.35.0: Cover Stage film grade (style 0 off .. 5), amount
 """ + COMMON + """
+// 1.35.0: Cover Stage film grades, over every layer before the letterbox.
+vec3 filmGrade(vec3 c, float style) {
+    float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    if (style < 1.5) {
+        // Teal and orange: cool shadows, warm highlights, a soft S-curve.
+        vec3 tint = mix(vec3(0.78, 1.0, 1.08), vec3(1.12, 0.97, 0.80), smoothstep(0.12, 0.78, l));
+        vec3 g = c * tint;
+        return mix(g, smoothstep(0.0, 1.0, g), 0.35);
+    } else if (style < 2.5) {
+        // Bleach bypass: half the colour, the luma laid over it with hard contrast.
+        vec3 d = mix(c, vec3(l), 0.55);
+        vec3 ov = l < 0.5 ? 2.0 * d * l : 1.0 - 2.0 * (1.0 - d) * (1.0 - l);
+        return clamp((mix(d, ov, 0.6) - 0.5) * 1.15 + 0.53, 0.0, 1.0);
+    } else if (style < 3.5) {
+        // Noir: black and white, deep blacks, a touch of cool in the shadows.
+        float k = smoothstep(0.06, 0.92, l);
+        return vec3(k) * mix(vec3(0.94, 0.98, 1.06), vec3(1.0), k);
+    } else if (style < 4.5) {
+        // Golden hour: warm light, lifted shadows.
+        vec3 g = c * vec3(1.10, 1.0, 0.80) + vec3(0.035, 0.018, 0.0);
+        return mix(g, smoothstep(0.0, 1.0, g), 0.2);
+    }
+    // Cold night: blue, darker and a little less saturated.
+    vec3 g = mix(c, vec3(l), 0.25) * vec3(0.76, 0.90, 1.16) * 0.88;
+    return g + vec3(0.0, 0.01, 0.03) * (1.0 - l);
+}
+
+
 // 528: inverted, hard-contrast frame (After Effects "impact frame").
 vec3 impactLook(vec3 c) {
     if (uImpactFrame <= 0.0) return c;
@@ -477,6 +506,9 @@ vec3 cinemaGrade(vec3 c, vec2 uv) {
     }
     if (uCinemaFilmic > 0.001) {
         col = mix(col, filmicToneMap(col * 1.12), uCinemaFilmic);
+    }
+    if (uFilmGrade.x > 0.5 && uFilmGrade.y > 0.001) {
+        col = mix(col, filmGrade(clamp(col, 0.0, 1.0), uFilmGrade.x), uFilmGrade.y);
     }
     if (uCinemaLetterbox > 0.001) {
         float edge = min(uv.y, 1.0 - uv.y);

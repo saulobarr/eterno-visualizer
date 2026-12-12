@@ -103,6 +103,7 @@ uniform float uBeatColorMode; // 0 = cover tint, 1 = rgb, 2 = saturation
 uniform vec2 uTransition;     // section transition: white flash, black dip (0..1)
 uniform vec4 uRing;           // ring style (0 off, 1..7 and 11..15 around the square, 8..10 circular), amount, gap, bass
 uniform vec4 uRingColor;      // rgb, w = 1: use the cover tint, w = 2: rainbow round the cover (1.34.0)
+uniform vec2 uCine;           // 1.35.0: anamorphic streak amount, kick (0..1.2); grade and letterbox are in the POST
 uniform vec2 uRing2;          // ring thickness (0..1), spin phase in turns (media time) (1.21.0)
 uniform sampler2D uLogoTex;   // channel logo (premultiplied, row 0 = top), unit 2
 uniform vec4 uLogoRect;       // x0, y0, x1, y1 in frame-height units (scale and float applied)
@@ -1250,6 +1251,17 @@ void main() {
     col = mix(col, vec3(1.0), clamp(uTransition.x, 0.0, 1.0) * 0.85);
     col *= 1.0 - clamp(uTransition.y, 0.0, 1.0) * 0.92;
 
+    // ---------- 3c. anamorphic streak (1.35.0), under the texts ----------
+    if (uCine.x > 0.001) {
+        // Anamorphic streak: a long horizontal line of light through the square, on the kick.
+        // Its own kick (not the cover pulse), so it reacts whatever the beat settings are.
+        float k = uCine.x * (0.08 + 0.92 * min(uCine.y, 1.2)) * uShow * (1.0 - uHideCover);
+        float dy = abs(P.y - C.y);
+        float dx = abs(P.x - C.x);
+        float along = exp(-dx * 0.8 / max(S, 0.15));
+        float core = exp(-dy * 700.0) * 1.3 + exp(-dy * 90.0) * 0.45 + exp(-dy * 22.0) * 0.12;
+        col += vec3(0.50, 0.72, 1.0) * core * along * k;
+    }
     // ---------- 4. intro/outro, progress line and texts ----------
     col *= uShow;
     // Only the bottom strip can hold the bar, its glow and the spectrum bars.

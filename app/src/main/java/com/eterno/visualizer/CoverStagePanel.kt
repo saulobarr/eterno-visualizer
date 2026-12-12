@@ -677,14 +677,50 @@ internal fun CoverStagePanel(
                                 onClick = { haptics.tick(); set(c.copy(cameraCutBars = n)) })
                         }
                     }
-                    Text("Os cortes caem no 1º tempo do compasso analisado. Sem análise, a cada 4 s.",
+                    Text("Os cortes caem no 1º tempo do compasso analisado; começam quando a análise termina.",
                         color = muted, fontSize = 11.sp)
                 }
                 if (c.cameraMove == CoverCameraMove.PUSH) {
-                    Text("Cada trecho da música vira um plano; trechos longos são divididos.", color = muted, fontSize = 11.sp)
+                    Text("Cada trecho da música vira um plano; trechos longos são divididos. Começa quando a análise termina.",
+                        color = muted, fontSize = 11.sp)
                 }
                 Text("Soma com o Movimento aleatório e com a Tremida no beat.", color = muted, fontSize = 11.sp)
             }
+        }
+
+        PersonalizationGroup("🎬", "Efeitos de cinema",
+            "Grade de filme, faixas pretas, risco anamórfico e rampa de velocidade", CoverCinemaFx.active(c)) {
+            Text("Grade de cor", color = EternoColors.Text, fontSize = 12.sp)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                CoverGrade.values().forEach { g ->
+                    EternoChip(label = g.label, selected = c.cineGrade == g, onClick = {
+                        haptics.tick(); set(c.copy(cineGrade = g))
+                    })
+                }
+            }
+            Text(c.cineGrade.subtitle, color = muted, fontSize = 11.sp)
+            if (c.cineGrade != CoverGrade.OFF) {
+                CompactLevel("Força da grade", c.cineGradeAmount, 0f..1f, default = d.cineGradeAmount) {
+                    set(c.copy(cineGradeAmount = it))
+                }
+            }
+            CompactLevel("Faixas pretas (2.39:1)", c.cineBars, 0f..1f, default = 0f) { set(c.copy(cineBars = it)) }
+            if (c.cineBars > 0f) {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    EternoChip(label = "Sempre", selected = !c.cineBarsOpen, onClick = {
+                        haptics.tick(); set(c.copy(cineBarsOpen = false))
+                    })
+                    EternoChip(label = "Abrem no drop", selected = c.cineBarsOpen, onClick = {
+                        haptics.tick(); set(c.copy(cineBarsOpen = true))
+                    })
+                }
+            }
+            CompactLevel("Risco anamórfico no kick", c.cineStreak, 0f..1f, default = 0f) { set(c.copy(cineStreak = it)) }
+            CompactLevel("Rampa de velocidade", c.cineRamp, 0f..1f, default = 0f) { set(c.copy(cineRamp = it)) }
+            Text("A rampa avança rápido no começo de cada trecho e assenta devagar. Faixas e rampa seguem a análise da música.",
+                color = muted, fontSize = 11.sp)
         }
 
         PersonalizationGroup("08", "Movimento aleatório", "Movimento lento e suave, sempre igual na exportação") {

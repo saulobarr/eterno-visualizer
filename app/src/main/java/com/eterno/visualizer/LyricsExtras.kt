@@ -43,8 +43,8 @@ data class LyricExtras(
 
 /** Where the Lyrics countdown lands: the start of the singing, in microseconds of media time. */
 internal object LyricCountdownCues {
-    /** The countdown needs three beats before the line; a line closer to 0 than this gets none. */
-    const val MIN_LEAD_MS = 1_200L
+    /** Three beats before the line must fit after 0 (three beats at 80 BPM ≈ 2.25 s); an earlier line gets none. */
+    const val MIN_LEAD_MS = 2_300L
 
     /**
      * Sorted cue times (µs): the first timed line and, with [LyricCountdown.GAPS], every

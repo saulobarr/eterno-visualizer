@@ -792,7 +792,7 @@ private fun SceneTab(track: LyricsTrack, set: (LyricsTrack) -> Unit, c: CoverSta
         if (ex.countdown != LyricCountdown.OFF) {
             ColorSetting("Cor da contagem", ex.countColor) { x(ex.copy(countColor = it)) }
             Text("Os números caem nas batidas da música: aparecem quando a análise do ritmo termina. " +
-                "Uma frase que começa logo no primeiro segundo fica sem contagem.", color = LMuted, fontSize = 11.sp)
+                "Uma frase que começa antes de uns 2 segundos fica sem contagem.", color = LMuted, fontSize = 11.sp)
         }
     }
     Group("03", "Botão Inscreva-se", if (c.subEnabled) CoverSubscribe.summary(c) else "Um botão animado que aparece, é clicado e toca o sino",

@@ -278,6 +278,20 @@ internal class EternoGpuRenderer(
     private var coverStickerColorHex = ""
     private var coverStickerProgram = 0
     private val coverStickerRect = IntArray(4)
+    // 1.51.0 "Agora tocando / A seguir" toast.
+    private val coverNowText = CoverPlayerText(appContext, 7)
+    private val coverNowState = FloatArray(CoverNowPlaying.STATE_SIZE)
+    private val coverNowBox = FloatArray(5)
+    private val coverNowRowA = FloatArray(3)
+    private val coverNowRect = IntArray(4)
+    private val coverNowColor = FloatArray(3)
+    private var coverNowColorHex = ""
+    private var coverNowProgram = 0
+    private var coverNowSrc: String? = null
+    private var coverNowTracks: List<CoverTrackList.Track> = emptyList()
+    private var coverNowSplitTrack = -1
+    private var coverNowTitle = ""
+    private var coverNowArtist = ""
     private val coverSubRect = IntArray(4)
     private var coverTagsProgram = 0
     private val coverTagsText = CoverPlayerText(appContext, 7)
@@ -538,6 +552,8 @@ internal class EternoGpuRenderer(
         coverSubText.resetContext()
         coverStickerText.resetContext()
         coverStickerProgram = 0
+        coverNowText.resetContext()
+        coverNowProgram = 0
         coverTagsProgram = 0
         coverTagsText.resetContext()
         coverTagColorHex = ""
@@ -965,6 +981,10 @@ internal class EternoGpuRenderer(
         if (s.scene == StudioScene.COVER_STAGE && s.cover.subEnabled) {
             drawCoverSubscribe(s.cover, 0, width, height)
         } else coverSubText.release()
+        // 1.51.0: "Agora tocando / A seguir" for mixes, from the track list and media time.
+        if (s.scene == StudioScene.COVER_STAGE && s.cover.stageFx.nowPlaying && s.cover.trackList.isNotBlank()) {
+            drawCoverNowPlaying(s.cover, 0, width, height)
+        } else coverNowText.release()
         // 1.49.0: engagement stickers (sound on, question), still, from media time and the kick.
         if (s.scene == StudioScene.COVER_STAGE && s.cover.stageFx.stickersOn) {
             drawCoverStickers(s.cover, 0, width, height)
@@ -2144,6 +2164,81 @@ internal class EternoGpuRenderer(
             uniform3f(p, "uPos", .5f, y, hgt)
             GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         }
+        GLES30.glDisable(GLES30.GL_SCISSOR_TEST)
+        GLES30.glDisable(GLES30.GL_BLEND)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        GLES30.glBindVertexArray(0)
+    }
+
+    /**
+     * "Agora tocando / A seguir" toast (1.51.0): one premultiplied pass into [fbo], scissored
+     * to the card, from media time (the song's clock, like the track list) and the kick.
+     */
+    private fun drawCoverNowPlaying(c: CoverStageControls, fbo: Int, w: Int, h: Int) {
+        val fx = c.stageFx.sanitized()
+        if (c.trackList !== coverNowSrc) {
+            coverNowSrc = c.trackList
+            coverNowTracks = CoverTrackList.parse(c.trackList)
+            coverNowSplitTrack = -1
+        }
+        val tracks = coverNowTracks
+        val mediaSec = mediaTimeMs / 1000f
+        val startSec = (hookWindowUs?.get(0) ?: 0L) / 1_000_000f
+        val endSec = hookWindowUs?.get(1)?.let { it / 1_000_000f } ?: Float.POSITIVE_INFINITY
+        val show = CoverNowPlaying.show(tracks, fx, mediaSec, startSec, CoverOpening.end(c), endSec) ?: return
+        val st = coverNowState
+        if (CoverNowPlaying.state(show.age, show.length, st) <= 0f) return
+        if (coverNowProgram == 0) {
+            coverNowProgram = runCatching { link(FULLSCREEN_VS, CoverNowPlayingShader.FRAGMENT) }
+                .onFailure { Log.e("EternoCover", "Now playing shader unavailable", it) }
+                .getOrDefault(-1)
+        }
+        val p = coverNowProgram
+        if (p <= 0) return
+        if (coverVao == 0) {
+            val ids = IntArray(1)
+            GLES30.glGenVertexArrays(1, ids, 0)
+            coverVao = ids[0]
+        }
+        if (show.track != coverNowSplitTrack) {
+            coverNowSplitTrack = show.track
+            val (title, artist) = CoverNowPlaying.split(tracks[show.track].title)
+            coverNowTitle = title; coverNowArtist = artist
+        }
+        val label = if (show.kind == CoverNowPlaying.Kind.NOW) fx.nowLabel else fx.nextLabel
+        coverNowText.ensure(coverNowTitle, coverNowArtist, label, emptyTitle = "")
+        if (c.trackColorHex != coverNowColorHex) {
+            coverNowColorHex = c.trackColorHex
+            val rgb = StudioHex.color(c.trackColorHex, androidx.compose.ui.graphics.Color(0xFFFFD166))
+            coverNowColor[0] = rgb.red; coverNowColor[1] = rgb.green; coverNowColor[2] = rgb.blue
+        }
+        val t = coverNowText
+        coverNowRowA[0] = t.rowAspect[0]; coverNowRowA[1] = t.rowAspect[1]; coverNowRowA[2] = t.rowAspect[2]
+        val b = coverNowBox
+        CoverNowPlaying.layout(coverNowRowA, fx.nowY, w, h, b)
+        val r = coverNowRect
+        CoverNowPlaying.scissor(b, w, h, r)
+        if (r[2] <= r[0] || r[3] <= r[1]) return
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo)
+        GLES30.glViewport(0, 0, w, h)
+        GLES30.glBindVertexArray(coverVao)
+        texture(7, t.id)
+        GLES30.glUseProgram(p)
+        uniform1i(p, "uText", 7)
+        uniform2f(p, "uRes", w.toFloat(), h.toFloat())
+        uniform3f(p, "uColor", coverNowColor[0], coverNowColor[1], coverNowColor[2])
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRowA"), t.rowAspect[0], t.rowAspect[1], t.rowAspect[2], t.rowAspect[3])
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRowW"), t.rowWidth[0], t.rowWidth[1], t.rowWidth[2], t.rowWidth[3])
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uState"), st[0], st[1], st[2], st[3])
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uBox"), b[0], b[1], b[2], b[3])
+        uniform1f(p, "uTextK", b[4])
+        // The kick from the analysis only (coverPulse), so the bars match the MP4.
+        uniform1f(p, "uKick", coverPulse)
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        GLES30.glEnable(GLES30.GL_SCISSOR_TEST)
+        GLES30.glScissor(r[0], h - r[3], r[2] - r[0], r[3] - r[1])
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         GLES30.glDisable(GLES30.GL_SCISSOR_TEST)
         GLES30.glDisable(GLES30.GL_BLEND)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)

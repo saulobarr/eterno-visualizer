@@ -12,6 +12,7 @@ Pedido do fundador: "Adicione visualizador em volta da capa para shorts tmb, alg
 ## Lote dos blocos 50+ — correções e novidades (12/12)
 Pedido do fundador: "Pode mesclar e já começa corrigindo as limitações e implementar novas coisas".
 - [x] Bloco 50, 1.50.0-card-ring-hook: o anel em volta do card dos Shorts fica colado no card durante o zoom e o tremor do gancho.
+- [x] Bloco 51, 1.51.0-now-playing: aviso "Agora tocando / A seguir" para mixes, feito a partir da lista de faixas.
 - [ ] Teste no Redmi do lote 50+.
 
 ## Lote dos blocos 44–46 — áudio (12/12)

@@ -2,6 +2,14 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.51.0-now-playing · Aviso "Agora tocando / A seguir" para mixes] — 2026-12-12
+
+- **Novo:** em Lista de faixas · mix, o aviso "Agora tocando". Um cartão entra pela esquerda quando cada faixa começa, com barrinhas de equalizador que pulam no kick e uma linha que mostra o tempo restante. Alguns segundos antes da próxima faixa, ele avisa "A seguir".
+- Funciona mesmo com a lista do canto desligada. Uma linha escrita "Artista - Música" mostra o artista embaixo do título.
+- Textos em português ou inglês, com duração e altura ajustáveis. Usa a cor de destaque da lista.
+- Nos Shorts cortados no meio do mix, a faixa que já está tocando é anunciada no começo do corte.
+- Prévia e vídeo iguais (prévia = MP4). Num corte de Shorts, o anúncio do começo do corte só aparece no vídeo exportado (a prévia não conhece o corte), como os adesivos.
+
 ## [1.50.0-card-ring-hook · Anel colado no card durante o gancho] — 2026-12-12
 
 - **Correção:** nos Shorts com gancho ligado (Soco do escuro, Batida, Clarão), o visualizador em volta do card tremia e crescia junto com o fundo enquanto o card ficava parado. Agora o anel acompanha o card durante todo o gancho.

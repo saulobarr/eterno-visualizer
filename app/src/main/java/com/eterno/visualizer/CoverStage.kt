@@ -1255,6 +1255,12 @@ internal object CoverStageJson {
         put("stkAskEvery", c.stageFx.askEvery.toDouble())
         put("stkAskY", c.stageFx.askY.toDouble())
         put("stkColor", c.stageFx.stickerColorHex)
+        put("npOn", c.stageFx.nowPlaying)
+        put("npNext", c.stageFx.nowNext)
+        put("npSec", c.stageFx.nowSec.toDouble())
+        put("npY", c.stageFx.nowY.toDouble())
+        put("npLabel", c.stageFx.nowLabel)
+        put("npNextLabel", c.stageFx.nextLabel)
         put("fxDust", c.fxDust.toDouble())
         put("fxLightLeak", c.fxLightLeak.toDouble())
         put("fxSheen", c.fxSheen.toDouble())
@@ -1567,6 +1573,12 @@ internal object CoverStageJson {
                 askEvery = f("stkAskEvery", d.stageFx.askEvery),
                 askY = f("stkAskY", d.stageFx.askY),
                 stickerColorHex = o.optString("stkColor", d.stageFx.stickerColorHex),
+                nowPlaying = o.optBoolean("npOn", d.stageFx.nowPlaying),
+                nowNext = o.optBoolean("npNext", d.stageFx.nowNext),
+                nowSec = f("npSec", d.stageFx.nowSec),
+                nowY = f("npY", d.stageFx.nowY),
+                nowLabel = o.optString("npLabel", d.stageFx.nowLabel),
+                nextLabel = o.optString("npNextLabel", d.stageFx.nextLabel),
             ),
             fxDust = f("fxDust", d.fxDust),
             fxLightLeak = f("fxLightLeak", d.fxLightLeak),

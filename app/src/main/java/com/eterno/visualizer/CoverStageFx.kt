@@ -34,6 +34,16 @@ data class CoverStageFx(
     /** Height of the bubble (frame fraction from the top). */
     val askY: Float = .70f,
     val stickerColorHex: String = "#FF3D7A",
+    // 1.51.0 "Agora tocando / A seguir" toast (CoverNowPlaying), from the track list.
+    val nowPlaying: Boolean = false,
+    /** Also announce the next track a few seconds before it starts. */
+    val nowNext: Boolean = true,
+    /** Seconds each card stays. */
+    val nowSec: Float = 5f,
+    /** Card centre (frame fraction from the top). */
+    val nowY: Float = .80f,
+    val nowLabel: String = "AGORA TOCANDO",
+    val nextLabel: String = "A SEGUIR",
 ) {
     val on: Boolean get() = hyperspace > 0f || tunnel > 0f || lasers > 0f
     val stickersOn: Boolean get() = soundBadge || askEnabled
@@ -45,7 +55,11 @@ data class CoverStageFx(
         askText = askText.oneLine(), askAt = if (askAt.isFinite()) askAt.coerceIn(0f, CoverStickers.MAX_AT) else 4f,
         stickerColorHex = StudioHex.safe(stickerColorHex, "#FF3D7A"),
         askEvery = CoverStickers.period(this), askY = if (askY.isFinite()) askY.coerceIn(.08f, .92f) else .70f,
+        nowSec = CoverNowPlaying.length(this), nowY = if (nowY.isFinite()) nowY.coerceIn(.10f, .92f) else .80f,
+        nowLabel = nowLabel.label(), nextLabel = nextLabel.label(),
     )
+
+    private fun String.label() = replace('\n', ' ').replace('\r', ' ').take(CoverNowPlaying.MAX_LABEL)
 
     private fun String.oneLine() = replace('\n', ' ').replace('\r', ' ').take(CoverStickers.MAX_TEXT)
 

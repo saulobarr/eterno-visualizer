@@ -11,6 +11,10 @@ Mudanças técnicas registradas em ordem cronológica, separando código, CI e t
   - **Rampa de velocidade:** a imagem avança rápido no começo de cada trecho e assenta devagar, como numa edição.
 - **5 looks novos de cinema** em "Looks prontos": Cinema épico e Trailer (vídeo longo), Noite neon, Filme noir e Shorts de cinema. Usam a câmera, as bordas novas e os efeitos de cinema.
 - **Correção:** aplicar um look não desliga mais o vídeo ou a imagem de fundo.
+- Correções da revisão:
+  - A grade de cor e as faixas pretas foram para o passe final: ficam fixas na tela (não tremem com a câmera) e cobrem cacos e partículas.
+  - O risco anamórfico tem kick próprio (reage mesmo com o pulso da capa desligado), passa por baixo dos textos e some quando a capa está escondida.
+  - A rampa não dá pulo quando dois trechos estão muito próximos.
 - Os textos da Câmera de cinema agora dizem que Aproximação e Cortes começam quando a análise termina.
 
 ## [1.34.0-edge-viz · Novos visualizers nas bordas do quadrado] — 2026-12-12

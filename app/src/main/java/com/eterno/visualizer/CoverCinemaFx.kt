@@ -45,11 +45,17 @@ internal object CoverCinemaFx {
         if (amount <= 0f || sections.boundariesUs.isEmpty()) return 0f
         val i = MusicEventBus.floor(sections.boundariesUs, timeUs)
         if (i < 0) return 0f
-        val age = (timeUs - sections.boundariesUs[i]) / 1_000_000f
-        if (age < 0f || age > 6f * RAMP_FALL_SEC) return 0f
-        val shape = (1f - exp(-age / RAMP_RISE_SEC)) * exp(-age / RAMP_FALL_SEC)
+        // Two close sections: the previous push keeps settling under the new one (no jump).
+        var shape = shapeAt(timeUs - sections.boundariesUs[i])
+        if (i > 0) shape = maxOf(shape, shapeAt(timeUs - sections.boundariesUs[i - 1]))
         // The product peaks below 1; scale so the peak reaches RAMP_PEAK.
         return RAMP_PEAK * amount * shape / RAMP_SHAPE_PEAK
+    }
+
+    private fun shapeAt(ageUs: Long): Float {
+        val age = ageUs / 1_000_000f
+        if (age < 0f) return 0f
+        return (1f - exp(-age / RAMP_RISE_SEC)) * exp(-age / RAMP_FALL_SEC)
     }
 
     private val RAMP_SHAPE_PEAK: Float by lazy {

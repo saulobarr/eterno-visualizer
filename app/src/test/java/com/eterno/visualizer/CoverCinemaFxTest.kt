@@ -13,6 +13,9 @@ class CoverCinemaFxTest {
         val peak = (0..1000).maxOf { CoverCinemaFx.ramp(c, map, 10_000_000L + it * 1000L) }
         assertEquals(CoverCinemaFx.RAMP_PEAK, peak, .002f)
         assertTrue(CoverCinemaFx.ramp(c, map, 14_000_000L) < .005f)
+        // A second section 2 s later never drops the zoom at its boundary.
+        val close = SectionMap(longArrayOf(10_000_000L, 12_000_000L), booleanArrayOf(false, true, false))
+        assertTrue(CoverCinemaFx.ramp(c, close, 12_000_000L) >= CoverCinemaFx.ramp(c, close, 11_990_000L) - 1e-3f)
         // Before the first boundary and with no analysis, nothing moves.
         assertEquals(0f, CoverCinemaFx.ramp(c, map, 5_000_000L), 0f)
         assertEquals(0f, CoverCinemaFx.ramp(c, SectionMap.NONE, 5_000_000L), 0f)
@@ -48,8 +51,12 @@ class CoverCinemaFxTest {
         val shader = java.io.File("src/main/java/com/eterno/visualizer/CoverStageShader.kt").takeIf { it.exists() }
             ?: java.io.File("app/src/main/java/com/eterno/visualizer/CoverStageShader.kt")
         val s = shader.readText()
-        assertTrue(s.contains("uniform vec2 uGrade;") && s.contains("uniform vec2 uCine;"))
-        assertTrue(s.contains("vec3 filmGrade(vec3 c, float style)"))
+        assertTrue(s.contains("uniform vec2 uCine;") && !s.contains("uGrade"))
+        // Grade and letterbox sit in the POST: fixed on screen, over shards, particles and texts.
+        val post = shader.resolveSibling("FelineAveeShader.kt").readText()
+        assertTrue(post.contains("uniform vec2 uFilmGrade;") && post.contains("vec3 filmGrade(vec3 c, float style)"))
+        val gpu = shader.resolveSibling("EternoGpuPreview.kt").readText()
+        assertTrue(gpu.contains("uniform1f(p, \"uCinemaLetterbox\", max(cinemaParams[9], coverCineBar))"))
         assertEquals(listOf(0f, 1f, 2f, 3f, 4f, 5f), CoverGrade.values().map { it.shaderValue })
     }
 }

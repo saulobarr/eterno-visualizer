@@ -103,8 +103,7 @@ uniform float uBeatColorMode; // 0 = cover tint, 1 = rgb, 2 = saturation
 uniform vec2 uTransition;     // section transition: white flash, black dip (0..1)
 uniform vec4 uRing;           // ring style (0 off, 1..7 and 11..15 around the square, 8..10 circular), amount, gap, bass
 uniform vec4 uRingColor;      // rgb, w = 1: use the cover tint, w = 2: rainbow round the cover (1.34.0)
-uniform vec2 uGrade;          // 1.35.0: film grade (style 0 off .. 5), amount
-uniform vec2 uCine;           // 1.35.0: letterbox bar height (frame units), anamorphic streak amount
+uniform vec2 uCine;           // 1.35.0: anamorphic streak amount, kick (0..1.2); grade and letterbox are in the POST
 uniform vec2 uRing2;          // ring thickness (0..1), spin phase in turns (media time) (1.21.0)
 uniform sampler2D uLogoTex;   // channel logo (premultiplied, row 0 = top), unit 2
 uniform vec4 uLogoRect;       // x0, y0, x1, y1 in frame-height units (scale and float applied)
@@ -401,33 +400,6 @@ vec3 ringHue(float h) {
 // Level of band [bi] out of [nb] (no blending between bands).
 float ringBand(float bi, float nb) {
     return textureLod(uSpec, vec2(0.03 + (bi + 0.5) / nb * 0.62, 0.5), 0.0).r;
-}
-
-// 1.35.0: film grades, applied to the finished frame.
-vec3 filmGrade(vec3 c, float style) {
-    float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-    if (style < 1.5) {
-        // Teal and orange: cool shadows, warm highlights, a soft S-curve.
-        vec3 tint = mix(vec3(0.78, 1.0, 1.08), vec3(1.12, 0.97, 0.80), smoothstep(0.12, 0.78, l));
-        vec3 g = c * tint;
-        return mix(g, smoothstep(0.0, 1.0, g), 0.35);
-    } else if (style < 2.5) {
-        // Bleach bypass: half the colour, the luma laid over it with hard contrast.
-        vec3 d = mix(c, vec3(l), 0.55);
-        vec3 ov = l < 0.5 ? 2.0 * d * l : 1.0 - 2.0 * (1.0 - d) * (1.0 - l);
-        return clamp((mix(d, ov, 0.6) - 0.5) * 1.15 + 0.53, 0.0, 1.0);
-    } else if (style < 3.5) {
-        // Noir: black and white, deep blacks, a touch of cool in the shadows.
-        float k = smoothstep(0.06, 0.92, l);
-        return vec3(k) * mix(vec3(0.94, 0.98, 1.06), vec3(1.0), k);
-    } else if (style < 4.5) {
-        // Golden hour: warm light, lifted shadows.
-        vec3 g = c * vec3(1.10, 1.0, 0.80) + vec3(0.035, 0.018, 0.0);
-        return mix(g, smoothstep(0.0, 1.0, g), 0.2);
-    }
-    // Cold night: blue, darker and a little less saturated.
-    vec3 g = mix(c, vec3(l), 0.25) * vec3(0.76, 0.90, 1.16) * 0.88;
-    return g + vec3(0.0, 0.01, 0.03) * (1.0 - l);
 }
 
 // Spectrum level at s (0 bass .. 1 highs) over nb bands, blended between neighbours.
@@ -1279,6 +1251,17 @@ void main() {
     col = mix(col, vec3(1.0), clamp(uTransition.x, 0.0, 1.0) * 0.85);
     col *= 1.0 - clamp(uTransition.y, 0.0, 1.0) * 0.92;
 
+    // ---------- 3c. anamorphic streak (1.35.0), under the texts ----------
+    if (uCine.x > 0.001) {
+        // Anamorphic streak: a long horizontal line of light through the square, on the kick.
+        // Its own kick (not the cover pulse), so it reacts whatever the beat settings are.
+        float k = uCine.x * (0.08 + 0.92 * min(uCine.y, 1.2)) * uShow * (1.0 - uHideCover);
+        float dy = abs(P.y - C.y);
+        float dx = abs(P.x - C.x);
+        float along = exp(-dx * 0.8 / max(S, 0.15));
+        float core = exp(-dy * 700.0) * 1.3 + exp(-dy * 90.0) * 0.45 + exp(-dy * 22.0) * 0.12;
+        col += vec3(0.50, 0.72, 1.0) * core * along * k;
+    }
     // ---------- 4. intro/outro, progress line and texts ----------
     col *= uShow;
     // Only the bottom strip can hold the bar, its glow and the spectrum bars.
@@ -1391,30 +1374,12 @@ void main() {
     col = drawText(col, uAuthorTex, uAuthorRect, uAuthorAlpha, uAuthorSheen, P, t);
     col = drawLogo(col, P, t);
 
-    // ---------- 4b. cinema (1.35.0) ----------
-    if (uCine.y > 0.001) {
-        // Anamorphic streak: a long horizontal line of light through the square, on the kick.
-        float k = uCine.y * (0.30 + 0.70 * min(uKickCover, 1.2)) * uShow;
-        float dy = abs(P.y - C.y);
-        float dx = abs(P.x - C.x);
-        float along = exp(-dx * 0.8 / max(S, 0.15));
-        float core = exp(-dy * 700.0) * 1.3 + exp(-dy * 90.0) * 0.45 + exp(-dy * 22.0) * 0.12;
-        col += vec3(0.50, 0.72, 1.0) * core * along * k;
-    }
-    if (uGrade.x > 0.5 && uGrade.y > 0.001) col = mix(col, filmGrade(clamp(col, 0.0, 1.0), uGrade.x), uGrade.y);
-
     // ---------- 5. grain ----------
     if (uGrain > 0.001) {
         // Cells in frame space (540 per height): same grain in the preview and the MP4.
         float seed = mod(floor(t * 24.0), 997.0);
         float n = hash12(floor(vUv * vec2(aspect, 1.0) * 540.0) + seed * vec2(91.7, 37.3)) - 0.5;
         col += n * uGrain * 0.10 * uShow;
-    }
-    if (uCine.x > 0.0005) {
-        // Letterbox: soft by one pixel (P.y spans 1 per frame height) so a moving edge stays smooth.
-        float fe = 1.0 / max(uAspect.y, 1.0);
-        float bar = smoothstep(0.5 - uCine.x - fe, 0.5 - uCine.x + fe, abs(P.y));
-        col *= 1.0 - bar;
     }
     frag = vec4(clamp(col, 0.0, 1.0), 1.0);
 }

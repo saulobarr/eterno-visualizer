@@ -612,7 +612,11 @@ private fun BackgroundTab(track: LyricsTrack, advanced: Boolean, set: (LyricsTra
         if (uri != null) { persist(uri); s(bg.copy(logo = bg.logo.copy(uri = uri.toString()))) }
     }
     Group("01", "Fundo", bg.mode.label, true) {
-        ScrollRow { LyricBackgroundMode.values().forEach { m -> Chip(m.label, bg.mode == m) { s(bg.copy(mode = m)) } } }
+        ScrollRow { LyricBackgroundMode.values().forEach { m -> Chip(m.label, bg.mode == m) {
+            // 1.59.0 worlds open with colours that fit them (the user can change them after).
+            val pal = m.palette
+            s(if (pal != null && bg.mode != m) bg.copy(mode = m, color1 = pal[0], color2 = pal[1], color3 = pal[2]) else bg.copy(mode = m))
+        } } }
         when (bg.mode) {
             LyricBackgroundMode.SOLID -> ColorSetting("Cor", bg.color1) { s(bg.copy(color1 = it)) }
             LyricBackgroundMode.GRADIENT -> {
@@ -637,7 +641,10 @@ private fun BackgroundTab(track: LyricsTrack, advanced: Boolean, set: (LyricsTra
             LyricBackgroundMode.VOID_SINGULARITY,
             LyricBackgroundMode.LIQUID_CHROME,
             LyricBackgroundMode.CYBER_OVERDRIVE,
-            LyricBackgroundMode.VHS_ANALOG_HELL -> {
+            LyricBackgroundMode.VHS_ANALOG_HELL,
+            LyricBackgroundMode.AURORA, LyricBackgroundMode.RETRO_SUN, LyricBackgroundMode.PLASMA, LyricBackgroundMode.NEBULA,
+            LyricBackgroundMode.OCEAN, LyricBackgroundMode.LAVA_LAMP, LyricBackgroundMode.KALEIDOSCOPE, LyricBackgroundMode.SILK,
+            LyricBackgroundMode.WARP, LyricBackgroundMode.CLOUDS -> {
                 ColorSetting("Base", bg.color1) { s(bg.copy(color1 = it)) }
                 ColorSetting("Cor 2", bg.color2) { s(bg.copy(color2 = it)) }
                 ColorSetting("Brilho", bg.color3) { s(bg.copy(color3 = it)) }
@@ -664,7 +671,7 @@ private fun BackgroundTab(track: LyricsTrack, advanced: Boolean, set: (LyricsTra
                 if (layer.type != BgParticleType.STARS) Level("Velocidade", layer.speed, 0f..1f, default = .5f) { upd(layer.copy(speed = it)) }
                 Level("Tamanho", layer.size, 0f..1f, default = .5f) { upd(layer.copy(size = it)) }
                 Level("Opacidade", layer.opacity, 0f..1f, default = .8f) { upd(layer.copy(opacity = it)) }
-                if (layer.type in setOf(BgParticleType.RAIN, BgParticleType.SNOW, BgParticleType.EMBERS))
+                if (layer.type.windy)
                     Level("Ângulo (vento)", layer.angle, -60f..60f, default = 0f, display = "${layer.angle.roundToInt()}°") { upd(layer.copy(angle = it)) }
                 if (advanced) Level("Profundidade", layer.depth, 0f..1f, default = .6f) { upd(layer.copy(depth = it)) }
                 if (layer.type == BgParticleType.RAYS) {

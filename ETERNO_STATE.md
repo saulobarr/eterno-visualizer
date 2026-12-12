@@ -24,6 +24,7 @@ Pedido do fundador: "Então pode implementar outras coisas novas". Observação:
 - [x] Bloco 56, 1.56.0-thumb-ab: 3 thumbnails para o teste A/B do YouTube. Obs.: a legenda .srt da letra já existia (LyricsWriter).
 - [x] Bloco 57, 1.57.0-maintenance: manutenção pedida pelo fundador ("faça uma manutenção e veja se não tem nenhum erro"). 848 testes passando. Lint: 6 erros reais corrigidos (tema API 27, BOM no Lyrics.kt, OptIn do Media3), 5 alarmes falsos de indentação conferidos. Otimização: cache das posições de uniform (GlUniformCache) no motor de vídeo e no Lyrics, cerca de 500 buscas por quadro a menos.
 - [x] Bloco 58, 1.58.0-lyrics-fade-logo: pedido "foco total no Lyrics Studio". Fade in/out do vídeo (cor, atalhos) e do áudio exportado na mesma curva (LyricFadeMath). Logo: 8 animações novas, entrada/saída (8 tipos), atraso, brilho neon, sombra, reflexo (LyricLogoMotion + LOGO_FS novo). LyricsFadeLogoTest (7).
+- [x] Bloco 59, 1.59.0-lyrics-worlds: 10 fundos procedurais novos (Aurora, Pôr do sol retrô, Plasma, Nebulosa, Oceano, Lava, Caleidoscópio, Seda, Dobra estelar, Nuvens) com paleta própria; 6 camadas novas (Pétalas, Confete multicor, Bolhas, Chuva digital, Brilhos, Corações). Conferido renderizando os shaders em WebGL2 (Chromium/SwiftShader). LyricsWorldsTest (5).
 - [ ] Teste no Redmi do lote 54+.
 
 ## Lote dos blocos 44–46 — áudio (12/12)

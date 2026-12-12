@@ -2,6 +2,17 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.59.0-lyrics-worlds · Lyrics Studio: 10 fundos e 6 efeitos de fundo novos] — 2026-12-12
+
+- **10 fundos novos (Fundo → Fundo):** Aurora boreal, Pôr do sol retrô, Plasma, Nebulosa, Oceano ao pôr do sol, Lâmpada de lava, Caleidoscópio, Seda, Dobra estelar e Céu com nuvens.
+  - Cada um abre com uma paleta que combina com ele. Depois dá para trocar a base, a cor 2 e o brilho, o escurecer (com keyframe) e a velocidade.
+  - São artificiais por padrão. Para pulsar no beat, use Ritmo → Fundo. Os 4 mundos antigos continuam pulsando como antes.
+- **6 efeitos de fundo novos (Fundo → Efeitos de fundo):**
+  - Pétalas e Confete, que acompanham o vento.
+  - Bolhas e Chuva digital.
+  - Brilhos (estrelas de quatro pontas) e Corações.
+- Todos são desenhados pelo tempo da mídia (prévia = MP4) e conferidos renderizados em WebGL2 (GLSL ES 3.00).
+
 ## [1.58.0-lyrics-fade-logo · Lyrics Studio: fade in/out e efeitos de logo] — 2026-12-12
 
 - **Novo, Fundo → "Fade in e fade out":** o vídeo do Lyrics entra e sai de preto, branco ou uma cor à escolha.

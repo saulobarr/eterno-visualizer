@@ -2,6 +2,16 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.57.0-maintenance · Manutenção e otimização] — 2026-12-12
+
+- **Otimização:** o motor de vídeo (prévia e exportação) e o motor do Lyrics guardam as posições das variáveis dos shaders. Antes, cada quadro pedia cerca de 500 buscas por nome ao driver de vídeo; agora cada nome é buscado uma vez por sessão de GL (`GlUniformCache`). O visual não muda, só sobra CPU no quadro.
+- **Correções do lint:**
+  - `android:windowLightNavigationBar` só existe a partir do Android 8.1. Saiu do tema base e foi para `values-v27`.
+  - Havia um BOM invisível no meio de `Lyrics.kt` (limpeza do texto colado). Virou o escape `\uFEFF`, com o mesmo comportamento.
+  - `@OptIn` do Media3 em `EternoApp` trocado pela anotação do AndroidX, que o lint reconhece.
+- Os 5 avisos de "indentação suspeita" em `EternoGpuPreview.kt` foram conferidos um a um. São falsos: o código está aninhado do jeito certo.
+- Bateria completa antes da mudança: 848 testes, nenhuma falha.
+
 ## [1.56.0-thumb-ab · 3 thumbnails para o teste A/B] — 2026-12-12
 
 - **Novo:** em Exportar → Thumbnail do YouTube, o botão "3 versões para o teste A/B". Ele gera três thumbnails para o "Testar e comparar" do YouTube:

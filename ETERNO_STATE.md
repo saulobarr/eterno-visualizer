@@ -22,6 +22,7 @@ Pedido do fundador: "Então pode implementar outras coisas novas". Observação:
 - [x] Bloco 54, 1.54.0-moments-shorts: vários Shorts de uma música, um por melhor momento.
 - [x] Bloco 55, 1.55.0-youtube-loudness: volume no padrão do YouTube (-14 LUFS, BS.1770), opcional.
 - [x] Bloco 56, 1.56.0-thumb-ab: 3 thumbnails para o teste A/B do YouTube. Obs.: a legenda .srt da letra já existia (LyricsWriter).
+- [x] Bloco 57, 1.57.0-maintenance: manutenção pedida pelo fundador ("faça uma manutenção e veja se não tem nenhum erro"). 848 testes passando. Lint: 6 erros reais corrigidos (tema API 27, BOM no Lyrics.kt, OptIn do Media3), 5 alarmes falsos de indentação conferidos. Otimização: cache das posições de uniform (GlUniformCache) no motor de vídeo e no Lyrics, cerca de 500 buscas por quadro a menos.
 - [ ] Teste no Redmi do lote 54+.
 
 ## Lote dos blocos 44–46 — áudio (12/12)

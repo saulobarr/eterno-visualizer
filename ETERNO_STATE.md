@@ -7,7 +7,7 @@ Pedido do fundador: efeitos estilo After Effects, vídeo em loop no fundo ajust�
 - [x] Bloco 32, 1.32.0-bg-media: vídeo ou imagem no fundo, em loop pelo tempo de mídia, com tamanho, enquadramento, desfoque, brilho, contraste, saturação, velocidade e "quando" (sempre, drops, fora dos drops).
 - [x] Bloco 33, 1.33.0-cinema-camera: câmera de cinema (Aproximação, Órbita 3D, Grua, Drone, Cortes no beat) com paralaxe; Profundidade 3D até 200% e tremidas Headbang 3D, Gelatina 3D e Impacto.
 - [x] Bloco 34: novos visualizers nas bordas do quadrado (Barras neon, Fagulhas, Fita de luz, Moldura pulsante, Osciloscópio) e cor arco-íris. Falta testar no Redmi.
-- [ ] Bloco 35: efeitos estilo After Effects e templates de cinema (longo e Shorts).
+- [x] Bloco 35: efeitos de cinema (grade de filme, faixas pretas 2.39:1, risco anamórfico, rampa de velocidade) e 5 looks de cinema (Cinema épico, Trailer, Noite neon, Filme noir, Shorts de cinema). Falta testar no Redmi.
 - [ ] Teste no Redmi do lote 32–35.
 
 ## Lote dos blocos 28–31 (11/12)

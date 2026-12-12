@@ -2,6 +2,17 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.35.0-cinema-fx · Efeitos de cinema e looks de cinema] — 2026-12-12
+
+- **Novo grupo "🎬 Efeitos de cinema"** na Capa, logo depois da Câmera de cinema:
+  - **Grade de cor de filme:** Azul e laranja, Bleach bypass, Noir, Hora dourada e Noite fria, com força ajustável.
+  - **Faixas pretas 2.39:1:** de leve até o cinema inteiro; opção "Abrem no drop" (fecham nos trechos calmos e abrem no drop).
+  - **Risco anamórfico no kick:** uma linha longa de luz azulada atravessa a capa a cada batida.
+  - **Rampa de velocidade:** a imagem avança rápido no começo de cada trecho e assenta devagar, como numa edição.
+- **5 looks novos de cinema** em "Looks prontos": Cinema épico e Trailer (vídeo longo), Noite neon, Filme noir e Shorts de cinema. Usam a câmera, as bordas novas e os efeitos de cinema.
+- **Correção:** aplicar um look não desliga mais o vídeo ou a imagem de fundo.
+- Os textos da Câmera de cinema agora dizem que Aproximação e Cortes começam quando a análise termina.
+
 ## [1.34.0-edge-viz · Novos visualizers nas bordas do quadrado] — 2026-12-12
 
 - **Cinco estilos novos** no "Visualizador em volta da capa" (aparecem junto com os antigos):

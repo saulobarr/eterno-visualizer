@@ -18,7 +18,13 @@ enum class CoverLook(val label: String, val subtitle: String) {
     BRASA("Brasa", "Brasas subindo, contorno laranja e tremor grave"),
     STORM("Tempestade", "Raios nos kicks fortes, chicote e vinheta pesada"),
     DREAM("Sonho 3D", "Fundo fora de foco, brilho, pancada 3D e virada no drop"),
-    WORN_TAPE("Fita gasta", "Fita ondulando, interferência e rebobinar no drop")
+    WORN_TAPE("Fita gasta", "Fita ondulando, interferência e rebobinar no drop"),
+    // 1.35.0: cinema looks for long videos and Shorts.
+    EPIC("Cinema épico", "Vídeo longo: aproximação lenta, azul e laranja, faixas pretas e fita de luz"),
+    TRAILER("Trailer", "Cortes no compasso, bleach bypass, impacto e risco anamórfico"),
+    NEON_NIGHT("Noite neon", "Drone, noite fria, barras neon arco-íris e fagulhas"),
+    NOIR_FILM("Filme noir", "Órbita lenta, preto e branco e moldura pulsante"),
+    SHORTS_CUT("Shorts de cinema", "Shorts: cortes a cada compasso, hora dourada, rampa e osciloscópio")
 }
 
 internal object CoverLooks {
@@ -34,7 +40,9 @@ internal object CoverLooks {
 
     // The Shorts player and the end screen are the frame's layout too: a look never
     // removes or restyles them.
-    private fun isGeometry(key: String) = key in GEOMETRY || key.startsWith("player") || key.startsWith("end")
+    private fun isGeometry(key: String) = key in GEOMETRY || key.startsWith("player") || key.startsWith("end") ||
+        // 1.35.0: the background video or image is the creator's background too.
+        key.startsWith("bgMedia")
     private fun isIdentity(key: String) = IDENTITY_PREFIXES.any { key.startsWith(it) }
 
     /** [effects] with the geometry (and, if asked, the identity) of [keep]. */
@@ -96,6 +104,40 @@ internal object CoverLooks {
                 vhsWarp = .45f, vhsBars = .40f, vhsTape = .55f, vhsScanlines = .35f, vhsNoise = .25f,
                 vhsChroma = .40f, shakeTrigger = CoverShakeTrigger.SNARE, shakeStyle = CoverShakeStyle.GLITCH,
                 shakeStrength = .35f, sectionsEnabled = true, transitionStyle = CoverTransitionStyle.VHS)
+            CoverLook.EPIC -> b.copy(
+                cameraMove = CoverCameraMove.PUSH, cameraAmount = .60f, cameraSpeed = .30f, cameraDepth = .70f,
+                cineGrade = CoverGrade.TEAL_ORANGE, cineGradeAmount = .75f, cineBars = 1f, cineBarsOpen = true,
+                cineStreak = .35f, cineRamp = .45f, ringStyle = CoverRingStyle.RIBBON, ringAmount = .55f,
+                shakeTrigger = CoverShakeTrigger.STRONG_KICK, shakeStyle = CoverShakeStyle.SLAM,
+                shakeStrength = .45f, shakeDepth = .80f, sectionsEnabled = true,
+                transitionStyle = CoverTransitionStyle.FLASH, fxBloom = .25f, fxGrain = .10f)
+            CoverLook.TRAILER -> b.copy(
+                cameraMove = CoverCameraMove.CUTS, cameraAmount = .70f, cameraDepth = .70f, cameraCutBars = 2,
+                cineGrade = CoverGrade.BLEACH, cineGradeAmount = .70f, cineBars = .80f, cineStreak = .60f,
+                cineRamp = .60f, ringStyle = CoverRingStyle.SCOPE, ringAmount = .55f, ringColor = CoverFxColor.WHITE,
+                shakeTrigger = CoverShakeTrigger.STRONG_KICK, shakeStyle = CoverShakeStyle.IMPACT,
+                shakeStrength = .60f, shakeDepth = 1.2f, beatVignette = .60f, sectionsEnabled = true,
+                transitionStyle = CoverTransitionStyle.FLASH, fxGrain = .14f)
+            CoverLook.NEON_NIGHT -> b.copy(
+                cameraMove = CoverCameraMove.DRONE, cameraAmount = .55f, cameraSpeed = .30f, cameraDepth = .65f,
+                cineGrade = CoverGrade.NIGHT, cineGradeAmount = .65f, cineStreak = .45f,
+                ringStyle = CoverRingStyle.NEON_BARS, ringAmount = .65f, ringRainbow = true,
+                particleStyle = CoverParticleStyle.SPARKS, particleAmount = .45f,
+                shakeTrigger = CoverShakeTrigger.KICK, shakeStyle = CoverShakeStyle.HEADBANG,
+                shakeStrength = .45f, shakeDepth = .90f, fxBloom = .30f)
+            CoverLook.NOIR_FILM -> b.copy(
+                cameraMove = CoverCameraMove.ORBIT, cameraAmount = .50f, cameraSpeed = .20f, cameraDepth = .60f,
+                cineGrade = CoverGrade.NOIR, cineGradeAmount = 1f, cineBars = .70f,
+                ringStyle = CoverRingStyle.FRAME_PULSE, ringAmount = .50f, ringColor = CoverFxColor.WHITE,
+                shakeTrigger = CoverShakeTrigger.KICK, shakeStyle = CoverShakeStyle.JELLY,
+                shakeStrength = .40f, shakeDepth = .70f, fxGrain = .22f, fxDust = .30f)
+            CoverLook.SHORTS_CUT -> b.copy(
+                cameraMove = CoverCameraMove.CUTS, cameraAmount = .60f, cameraDepth = .60f, cameraCutBars = 1,
+                cineGrade = CoverGrade.GOLDEN, cineGradeAmount = .60f, cineRamp = .55f, cineStreak = .30f,
+                ringStyle = CoverRingStyle.SCOPE, ringAmount = .60f, ringRainbow = true,
+                shakeTrigger = CoverShakeTrigger.KICK, shakeStyle = CoverShakeStyle.PUNCH,
+                shakeStrength = .50f, shakeDepth = .60f, sectionsEnabled = true,
+                transitionStyle = CoverTransitionStyle.ZOOM)
         }
         return merge(fx, current, keepIdentity = true)
     }

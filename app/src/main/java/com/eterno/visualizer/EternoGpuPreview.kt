@@ -316,6 +316,7 @@ internal class EternoGpuRenderer(
     private val coverCameraScratch = FloatArray(1)
     private var coverCameraCuts = CoverCameraCuts.EMPTY
     private var coverCameraBus: MusicEventBus? = null
+    private var coverCineBar = 0f
     private var coverCameraBars = -1
     private var coverShakeBus: MusicEventBus? = null
     private var coverShakeTrigger = CoverShakeTrigger.OFF
@@ -2295,6 +2296,11 @@ internal class EternoGpuRenderer(
             coverBgMotion[0] += coverCamera[6]; coverBgMotion[1] += coverCamera[7]; coverBgMotion[2] += coverCamera[8]
             bgScale *= 1f + coverCamera[9]
         }
+        // Speed ramp (1.35.0): a quick push-in at each new section, settling slowly.
+        val cineSections = if (beatOfflineReady && beatSync.hasTimeline()) beatSync.sections() else SectionMap.NONE
+        val ramp = CoverCinemaFx.ramp(c, cineSections, mediaTimeUs)
+        if (ramp > 0f) { coverScale *= 1f + ramp; bgScale *= 1f + ramp * .6f }
+        coverCineBar = CoverCinemaFx.barHeight(c, cineSections, mediaTimeUs)
         // The stacked push, shake and breath stay inside the frame (side up to 1.1 of its height).
         val coverCap = max(1f, 1.1f / CoverStageMath.coverSide(c, aspect).coerceAtLeast(.05f))
         coverScale = CoverShake.softLimit(coverScale, coverCap)
@@ -2497,6 +2503,8 @@ internal class EternoGpuRenderer(
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRingColor"),
             coverRingRgb[0], coverRingRgb[1], coverRingRgb[2], if (c.ringRainbow) 2f else coverRingRgb[3])
         uniform1f(p, "uBeatColorMode", coverBeatRgb[3])
+        uniform2f(p, "uGrade", c.cineGrade.shaderValue, c.cineGradeAmount)
+        uniform2f(p, "uCine", coverCineBar, c.cineStreak)
         uniform1f(p, "uCoverSize", CoverStageMath.coverSide(c, aspect))
         uniform1f(p, "uCoverY", CoverStageMath.coverCenterY(c, aspect))
         uniform1f(p, "uCoverX", CoverStageMath.coverCenterX(c, aspect))

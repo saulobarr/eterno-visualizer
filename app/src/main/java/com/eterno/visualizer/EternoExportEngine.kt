@@ -160,6 +160,7 @@ internal object EternoExportEngine {
             runCatching { encoder.release() }
             throw error
         }
+        var exportRenderer: EternoGpuRenderer? = null
         try {
             egl = EternoEncoderEgl(requireNotNull(surface))
             egl.makeCurrent()
@@ -176,6 +177,7 @@ internal object EternoExportEngine {
             var framesEmitted = 0L
             val emptyFlow = MutableStateFlow(List(64) { 0f })
             val renderer = EternoGpuRenderer(emptyFlow, beatSync, context.applicationContext)
+            exportRenderer = renderer
             renderer.albumArtPin = AlbumArtStore.current
             renderer.settings = settings.copy(
                 gpuPreviewEnabled = true, beatSyncEnabled = true,
@@ -269,6 +271,8 @@ internal object EternoExportEngine {
             startedMuxer = false
             success = true
         } finally {
+            // 1.32.0: the background video holds a hardware decoder; give it back first.
+            runCatching { exportRenderer?.releaseMedia() }
             runCatching { egl?.release() }
             runCatching { surface?.release() }
             if (codecStarted) runCatching { encoder.stop() }

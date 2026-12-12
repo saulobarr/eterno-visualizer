@@ -30,6 +30,8 @@ internal object CoverExtras {
         val glass = c.playerOn && c.playerStyle == CoverPlayerStyle.GLASS
         return (c.playerOn && c.playerBackdrop && !glass) || (c.bgMode != CoverBgMode.PHOTO && !glass)
     }
+    /** 1.32.0: the creator's image or video is set for the background. */
+    fun mediaOn(c: CoverStageControls) = c.bgMediaEnabled && c.bgMediaUri.isNotBlank()
     fun frontOn(c: CoverStageControls) = c.fxRays > 0f || c.fxBokeh > 0f
 
     /**
@@ -37,7 +39,7 @@ internal object CoverExtras {
      * can be seen (the new background effects, dust, light leaks, grain, the logo, the
      * VHS look). Otherwise a plain clear, as before 1.18.0.
      */
-    fun stageOnBlack(c: CoverStageControls): Boolean = backgroundOn(c) ||
+    fun stageOnBlack(c: CoverStageControls): Boolean = backgroundOn(c) || mediaOn(c) ||
         c.fxDust > 0f || c.fxLightLeak > 0f || c.fxGrain > 0f || c.logoEnabled ||
         c.vhsScanlines > 0f || c.vhsNoise > 0f || c.vhsTape > 0f
 

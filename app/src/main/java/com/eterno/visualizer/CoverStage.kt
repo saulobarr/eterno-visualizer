@@ -358,6 +358,25 @@ data class CoverStageControls(
     val trackPanel: Float = .7f,
     val trackOffsetY: Float = 0f,
     val trackColorHex: String = "#FFD166",
+    // Background media (1.32.0): the creator's image or looping video behind the stage.
+    val bgMediaEnabled: Boolean = false,
+    val bgMediaUri: String = "",
+    val bgMediaVideo: Boolean = false,
+    val bgMediaWhen: CoverMediaWhen = CoverMediaWhen.ALWAYS,
+    /** How much the media covers the normal background (0..1). */
+    val bgMediaOpacity: Float = 1f,
+    /** Enlargement over "fill the frame" (1..3). */
+    val bgMediaZoom: Float = 1f,
+    /** Framing inside the enlarged media (-1..1 each). */
+    val bgMediaX: Float = 0f,
+    val bgMediaY: Float = 0f,
+    val bgMediaBlur: Float = 0f,
+    val bgMediaBright: Float = .85f,
+    val bgMediaContrast: Float = 1f,
+    val bgMediaSat: Float = 1f,
+    /** Loop speed (.25..2). */
+    val bgMediaSpeed: Float = 1f,
+    val bgMediaMirror: Boolean = false,
     // Opening title card (1.30.0): kicker, title, line and subtitle over the first seconds.
     val openEnabled: Boolean = false,
     val openStyle: CoverOpenStyle = CoverOpenStyle.CINEMA,
@@ -558,6 +577,16 @@ data class CoverStageControls(
         trackPanel = trackPanel.unit(.7f),
         trackOffsetY = trackOffsetY.unit(0f),
         trackColorHex = StudioHex.safe(trackColorHex, "#FFD166"),
+        bgMediaUri = bgMediaUri.trim().take(2048),
+        bgMediaOpacity = bgMediaOpacity.unit(1f),
+        bgMediaZoom = bgMediaZoom.valid(CoverBgMedia.MIN_ZOOM, CoverBgMedia.MAX_ZOOM, 1f),
+        bgMediaX = bgMediaX.valid(-1f, 1f, 0f),
+        bgMediaY = bgMediaY.valid(-1f, 1f, 0f),
+        bgMediaBlur = bgMediaBlur.unit(0f),
+        bgMediaBright = bgMediaBright.valid(0f, 1.5f, .85f),
+        bgMediaContrast = bgMediaContrast.valid(0f, 2f, 1f),
+        bgMediaSat = bgMediaSat.valid(0f, 2f, 1f),
+        bgMediaSpeed = bgMediaSpeed.valid(CoverBgMedia.MIN_SPEED, CoverBgMedia.MAX_SPEED, 1f),
         openTitle = openTitle.replace('\n', ' ').trim().take(CoverOpening.MAX_TEXT),
         openSubtitle = openSubtitle.replace('\n', ' ').trim().take(CoverOpening.MAX_TEXT),
         openKicker = openKicker.replace('\n', ' ').trim().take(CoverOpening.MAX_KICKER),
@@ -1259,6 +1288,20 @@ internal object CoverStageJson {
         put("trackPanel", c.trackPanel.toDouble())
         put("trackOffsetY", c.trackOffsetY.toDouble())
         put("trackColorHex", c.trackColorHex)
+        put("bgMediaEnabled", c.bgMediaEnabled)
+        put("bgMediaUri", c.bgMediaUri)
+        put("bgMediaVideo", c.bgMediaVideo)
+        put("bgMediaWhen", c.bgMediaWhen.name)
+        put("bgMediaOpacity", c.bgMediaOpacity.toDouble())
+        put("bgMediaZoom", c.bgMediaZoom.toDouble())
+        put("bgMediaX", c.bgMediaX.toDouble())
+        put("bgMediaY", c.bgMediaY.toDouble())
+        put("bgMediaBlur", c.bgMediaBlur.toDouble())
+        put("bgMediaBright", c.bgMediaBright.toDouble())
+        put("bgMediaContrast", c.bgMediaContrast.toDouble())
+        put("bgMediaSat", c.bgMediaSat.toDouble())
+        put("bgMediaSpeed", c.bgMediaSpeed.toDouble())
+        put("bgMediaMirror", c.bgMediaMirror)
         put("openEnabled", c.openEnabled)
         put("openStyle", c.openStyle.name)
         put("openSeconds", c.openSeconds.toDouble())
@@ -1502,6 +1545,22 @@ internal object CoverStageJson {
             trackPanel = f("trackPanel", d.trackPanel),
             trackOffsetY = f("trackOffsetY", d.trackOffsetY),
             trackColorHex = o.optString("trackColorHex", d.trackColorHex),
+            // Projects saved before 1.32.0 have no background media.
+            bgMediaEnabled = o.optBoolean("bgMediaEnabled", d.bgMediaEnabled),
+            bgMediaUri = o.optString("bgMediaUri", d.bgMediaUri),
+            bgMediaVideo = o.optBoolean("bgMediaVideo", d.bgMediaVideo),
+            bgMediaWhen = CoverMediaWhen.values().firstOrNull { it.name == o.optString("bgMediaWhen") }
+                ?: d.bgMediaWhen,
+            bgMediaOpacity = f("bgMediaOpacity", d.bgMediaOpacity),
+            bgMediaZoom = f("bgMediaZoom", d.bgMediaZoom),
+            bgMediaX = f("bgMediaX", d.bgMediaX),
+            bgMediaY = f("bgMediaY", d.bgMediaY),
+            bgMediaBlur = f("bgMediaBlur", d.bgMediaBlur),
+            bgMediaBright = f("bgMediaBright", d.bgMediaBright),
+            bgMediaContrast = f("bgMediaContrast", d.bgMediaContrast),
+            bgMediaSat = f("bgMediaSat", d.bgMediaSat),
+            bgMediaSpeed = f("bgMediaSpeed", d.bgMediaSpeed),
+            bgMediaMirror = o.optBoolean("bgMediaMirror", d.bgMediaMirror),
             openEnabled = o.optBoolean("openEnabled", d.openEnabled),
             openStyle = CoverOpenStyle.values().firstOrNull { it.name == o.optString("openStyle") } ?: d.openStyle,
             openSeconds = f("openSeconds", d.openSeconds),

@@ -264,6 +264,8 @@ internal class BeatSyncAnalyzer(private val sampleRate: Int, private val initial
     // Analisador 3.2: time-domain band envelopes, sampled at each frame centre.
     private val punchTracker = PunchTracker(sampleRate)
     private val punchFrames = ArrayList<FloatArray>()
+    // Analisador 3.4: fine kick-band envelope, moves each kick to its attack.
+    private val onset = KickOnsetEnvelope(sampleRate, initialTimeUs)
 
     init { require(sampleRate in 8000..192000) }
 
@@ -272,6 +274,7 @@ internal class BeatSyncAnalyzer(private val sampleRate: Int, private val initial
             val sample = samples[i].coerceIn(-1f, 1f)
             ring[(totalSamples % size).toInt()] = sample
             punchTracker.accept(sample)
+            onset.accept(sample)
             totalSamples++
             if (totalSamples >= size && (totalSamples - size) % hop == 0L) analyzeFrame()
             lowAccum += sample
@@ -456,8 +459,9 @@ internal class BeatSyncAnalyzer(private val sampleRate: Int, private val initial
         }
         // Absolute loudness of the low end (kick + bass body), 0..1 per track.
         val loudness = BeatSyncLevels.loudness(bassDb, punchDb)
-        val picked = KickPicker.pick(timestamps, scores, bassDb, punchDb, midDb,
-            sampleRate.toFloat() / hop, sharpScores, clickDb)
+        val framed = KickPicker.pick(timestamps, scores, bassDb, punchDb, midDb,
+            sampleRate.toFloat() / hop, sharpScores, clickDb, onset::attackDb)
+        val picked = KickPicker.Result(onset.refine(framed.timesUs), framed.strengths, framed.bassNotesUs)
         val rhythm = BeatSyncRhythmDetector.analyze(timestamps, snareNovelty.toArray(),
             hatNovelty.toArray(), picked.timesUs, bassLevels, scores.toFloatArray())
         val emphasized = KickPicker.emphasizeGrid(picked.timesUs, picked.strengths, rhythm.beatGridUs)
@@ -752,6 +756,20 @@ internal object KickPicker {
     const val SUSTAIN_DB = 4f
     const val NO_PUNCH_DB = -12f
     const val NO_PUNCH_MIN_SCORE = .45f
+    /**
+     * (1.44.0) A hit whose 120-300 Hz band jumps this much is a kick even when a held pad
+     * or bass keeps the sub far louder: a bass note does not start with a punch that
+     * clear. Before, a soft kick under a pad read as punchless and was dropped.
+     */
+    const val PUNCH_ATTACK_DB = 12f
+    /**
+     * ...and the punch must still be audible next to the sub, within this many dB. Measured
+     * on synthetic material: soft kicks under a 55 Hz pad sit at -12..-18 dB, a 55 Hz bass
+     * note's window leakage and hats over a held sub at -24..-28 dB.
+     */
+    const val PUNCH_ATTACK_LEVEL_DB = -21f
+    /** Fine-envelope jump that proves a new hit inside a louder kick's tail (1.44.0). */
+    const val FRESH_ATTACK_DB = 9f
     const val SNARE_PUNCH_DB = 3f
     const val SNARE_MID_DB = -32f
     const val DB_PER_UNIT = 18f
@@ -771,6 +789,23 @@ internal object KickPicker {
     const val CLICK_RISE_DB = 3f
     const val CLICK_NORM_DB = 6f
     const val TONAL_WEIGHT = .5f
+
+    /** Below this many dB under the loud kicks the strength falls more slowly (1.44.0). */
+    const val SOFT_KNEE_DB = -12f
+    /** ...and reaches [MIN_STRENGTH] here: a ghost kick 24 dB down still moves the picture. */
+    const val SOFT_FLOOR_DB = -30f
+
+    /**
+     * Strength of a hit [db] dB from the loud kicks: [DB_PER_UNIT] dB per unit down to the
+     * knee, then a gentler line to [MIN_STRENGTH] at [SOFT_FLOOR_DB]. Before 1.44.0 a hit
+     * 17 dB down already fell under the floor, so ghost kicks and soft fills were lost.
+     */
+    fun strengthOf(db: Float): Float {
+        if (db >= SOFT_KNEE_DB) return (1f + db / DB_PER_UNIT).coerceAtMost(1f)
+        val knee = 1f + SOFT_KNEE_DB / DB_PER_UNIT
+        val t = (db - SOFT_KNEE_DB) / (SOFT_FLOOR_DB - SOFT_KNEE_DB)
+        return knee + (MIN_STRENGTH - knee) * t
+    }
 
     const val LOCAL_WINDOW_US = 6_000_000L
     const val LOCAL_SPAN_DB = 9f
@@ -861,7 +896,7 @@ internal object KickPicker {
 
     fun pick(times: LongArray, scores: List<Float>, lowDb: List<Float>, punchDb: List<Float>,
              midDb: List<Float>, framesPerSecond: Float, sharp: List<Float>? = null,
-             clickDb: List<Float>? = null): Result {
+             clickDb: List<Float>? = null, attackDb: ((Long) -> Float)? = null): Result {
         val n = times.size
         val combined = FloatArray(n) { i ->
             (10.0 * log10(10.0.pow(lowDb[i] / 10.0) + 10.0.pow(punchDb[i] / 10.0) + 1e-12)).toFloat()
@@ -928,7 +963,9 @@ internal object KickPicker {
             // Attack sharpness for a punchless onset: the per-hop sub rise when known.
             var attack = score
             if (sharp != null) { attack = 0f; for (k in max(0, i - 1)..min(n - 1, i + 1)) attack = max(attack, sharp[k]) }
-            if (punchPeak - lowPeak < NO_PUNCH_DB && (peak - after < SUSTAIN_DB || attack < NO_PUNCH_MIN_SCORE) &&
+            val punchAttack = punchRise >= PUNCH_ATTACK_DB && punchPeak - lowPeak >= PUNCH_ATTACK_LEVEL_DB
+            if (punchPeak - lowPeak < NO_PUNCH_DB && !punchAttack &&
+                (peak - after < SUSTAIN_DB || attack < NO_PUNCH_MIN_SCORE) &&
                 !returnsAfterGap(i, lowPeak, lowDb, subRise, f60, f150)) {
                 bassNotes.add(moment)
                 continue
@@ -947,7 +984,9 @@ internal object KickPicker {
                     }
                     continue
                 }
-                if (peak < previous - 6f) continue
+                // ...unless the fine envelope shows a fresh attack there (1.44.0): a soft
+                // 16th right after an accent is a hit, a decay ripple has no attack.
+                if (peak < previous - 6f && (attackDb == null || attackDb(moment) < FRESH_ATTACK_DB)) continue
             }
             candTimes.add(moment)
             candPeaks.add(peak)
@@ -968,7 +1007,7 @@ internal object KickPicker {
             // kicks. A calm verse still pulses; it just pulses a bit less than the drop.
             val local = localReference(candTimes, candPeaks, k)
             val ref = max(local, reference - LOCAL_SPAN_DB)
-            val strength = (1f + (candPeaks[k] - ref) / DB_PER_UNIT).coerceAtMost(1f) *
+            val strength = strengthOf(candPeaks[k] - ref) *
                 (1f - .25f * ((reference - ref) / LOCAL_SPAN_DB).coerceIn(0f, 1f))
             if (strength < MIN_STRENGTH) continue
             // Rule 7 softens, never removes: a weak tonal hit stays at the floor.

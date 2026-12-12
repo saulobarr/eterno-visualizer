@@ -66,6 +66,10 @@ internal class LyricsRenderer(private val context: Context?) {
     private var camCueLines: List<LyricLine>? = null
     private var camCues = LongArray(0)
     private val transState = FloatArray(LyricTransitionMath.SIZE)
+    // 1.65.0 visualizer.
+    private var vizProgram = 0
+    private val vizSpec = FloatArray(64)
+    private val vizBox = IntArray(4)
     private var trCueLines: List<LyricLine>? = null
     private var trCueKey: LyricTransition? = null
     private var trCues = LongArray(0)
@@ -85,7 +89,7 @@ internal class LyricsRenderer(private val context: Context?) {
         imageTex = 0; imageUri = ""; vao = 0; vbo = 0; bgVao = 0
         partProgram = 0; logoProgram = 0; logoTex = 0; logoUri = ""; fadeProgram = 0
         // The context is gone: its framebuffer and texture went with it.
-        postFbo = 0; postTex = 0; postW = 0; postH = 0; postProgram = 0; postFailW = 0; postFailH = 0
+        postFbo = 0; postTex = 0; postW = 0; postH = 0; postProgram = 0; postFailW = 0; postFailH = 0; vizProgram = 0
         uniforms.clear()
     }
 
@@ -95,7 +99,7 @@ internal class LyricsRenderer(private val context: Context?) {
      * which turns off the fade out and the logo's exit.
      */
     fun draw(track: LyricsTrack, timeMs: Long, width: Int, height: Int, startMs: Long = 0L, endMs: Long = 0L,
-             withFade: Boolean = true, clockFor: (Float) -> LyricBeatClock) {
+             withFade: Boolean = true, spectrum: FloatArray? = null, clockFor: (Float) -> LyricBeatClock) {
         val clock = clockFor(track.beat.threshold)
         val bgBeat = track.background.beat
         val bgClock = if (bgBeat.enabled) clockFor(bgBeat.threshold) else LyricBeatClock.NONE
@@ -122,6 +126,7 @@ internal class LyricsRenderer(private val context: Context?) {
         }
         drawBackground(track.background, timeMs, width, height, bgPulse)
         drawParticles(track.background, timeMs, width, height, bgClock, bgEnv)
+        if (track.extras.viz.active) drawViz(track.extras.viz, spectrum, width, height)
         val logo = track.background.logo
         if (logo.enabled) {
             val kick = if (LyricLogoMotion.needsKick(logo)) clockFor(bgBeat.threshold).env(timeMs, 200f) else 0f
@@ -133,6 +138,43 @@ internal class LyricsRenderer(private val context: Context?) {
         if (logo.enabled && logo.front) drawLogo(logo, width, height, logoPulse, timeMs)
         if (post) drawCamera(track, cam, tr, timeMs, width, height, clockFor)
         if (withFade) drawFade(track.background.fade, timeMs, startMs, endMs)
+    }
+
+    /* ----------------------------------------------------------- visualizer */
+
+    /** 1.65.0: spectrum shapes behind the text, premultiplied, shaded only inside their box. */
+    private fun drawViz(v: LyricViz, spectrum: FloatArray?, width: Int, height: Int) {
+        LyricVizMath.scissor(v, width, height, vizBox)
+        if (vizBox[2] <= 0 || vizBox[3] <= 0) return
+        if (vizProgram == 0) vizProgram = runCatching { link(BG_VS, VIZ_FS) }.onFailure { Log.e(TAG, "Visualizador: shader recusado", it) }.getOrDefault(-1)
+        val p = vizProgram
+        if (p <= 0) return
+        LyricVizMath.pack(spectrum, vizSpec)
+        val aspect = width.toFloat() / height.coerceAtLeast(1)
+        GLES30.glUseProgram(p)
+        GLES30.glUniform4fv(uniforms.loc(p, "uSpec"), 16, vizSpec, 0)
+        GLES30.glUniform1i(uniforms.loc(p, "uStyle"), v.style.shader)
+        GLES30.glUniform1f(uniforms.loc(p, "uAspect"), aspect)
+        GLES30.glUniform2f(uniforms.loc(p, "uPos"), v.x, v.y)
+        GLES30.glUniform2f(uniforms.loc(p, "uSize"), v.width, v.height)
+        GLES30.glUniform1f(uniforms.loc(p, "uBars"), v.bars.toFloat())
+        GLES30.glUniform1f(uniforms.loc(p, "uMirror"), if (v.mirror) 1f else 0f)
+        GLES30.glUniform1f(uniforms.loc(p, "uOpacity"), v.opacity)
+        GLES30.glUniform1f(uniforms.loc(p, "uGlow"), v.glow)
+        GLES30.glUniform1f(uniforms.loc(p, "uPx"), 1f / height.coerceAtLeast(1))
+        GLES30.glUniform1f(uniforms.loc(p, "uRing"), LyricVizMath.ringRadius(v, aspect))
+        GLES30.glUniform3f(uniforms.loc(p, "uC1"), ((v.color1 shr 16) and 255) / 255f, ((v.color1 shr 8) and 255) / 255f, (v.color1 and 255) / 255f)
+        GLES30.glUniform3f(uniforms.loc(p, "uC2"), ((v.color2 shr 16) and 255) / 255f, ((v.color2 shr 8) and 255) / 255f, (v.color2 and 255) / 255f)
+        GLES30.glEnable(GLES30.GL_SCISSOR_TEST)
+        GLES30.glScissor(vizBox[0], vizBox[1], vizBox[2], vizBox[3])
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        if (bgVao == 0) { val ids = IntArray(1); GLES30.glGenVertexArrays(1, ids, 0); bgVao = ids[0] }
+        GLES30.glBindVertexArray(bgVao)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        GLES30.glBindVertexArray(0)
+        GLES30.glDisable(GLES30.GL_BLEND)
+        GLES30.glDisable(GLES30.GL_SCISSOR_TEST)
     }
 
     /* --------------------------------------------------------------- camera */
@@ -1483,6 +1525,87 @@ void main() {
     }
     if (st == 6) col *= 1.0 - a;
     frag = vec4(clamp(col, 0.0, 1.0), 1.0);
+}
+"""
+        /** 1.65.0: audio visualizer (bars, mirrored bars, wave, ring, dots), premultiplied. */
+        const val VIZ_FS = """#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 frag;
+uniform vec4 uSpec[16]; // 64 bins, lows first
+uniform int uStyle;
+uniform float uAspect;
+uniform vec2 uPos;      // x, y (0..1, y down)
+uniform vec2 uSize;     // width (of the frame width), height (of the frame height)
+uniform float uBars;
+uniform float uMirror;
+uniform float uOpacity;
+uniform float uGlow;
+uniform float uPx;      // one pixel, frame-height units
+uniform float uRing;    // ring radius, frame-height units
+uniform vec3 uC1;
+uniform vec3 uC2;
+float bin(int i) {
+    // Component picked by comparison, not a dynamic vector index (shaky on some drivers).
+    vec4 v = uSpec[i / 4];
+    int k = i - (i / 4) * 4;
+    return k == 0 ? v.x : (k == 1 ? v.y : (k == 2 ? v.z : v.w));
+}
+float specRaw(float x) {
+    float f = clamp(x, 0.0, 1.0) * 63.0;
+    int i = int(floor(f));
+    return mix(bin(i), bin(min(i + 1, 63)), f - float(i));
+}
+float spec(float x) { return specRaw(uMirror > 0.5 ? abs(x * 2.0 - 1.0) : clamp(x, 0.0, 1.0)); }
+void main() {
+    // Frame-height units, y down (as the panel's position).
+    vec2 q = vec2(vUv.x * uAspect, 1.0 - vUv.y) - vec2(uPos.x * uAspect, uPos.y);
+    float W = uSize.x * uAspect;
+    float H = uSize.y;
+    float n = max(uBars, 1.0);
+    float up = -q.y;
+    float d = 1e3;
+    float t = 0.0;
+    if (uStyle == 1 || uStyle == 2 || uStyle == 5) {
+        float x01 = q.x / W + 0.5;
+        float colW = W / n;
+        float idx = floor(x01 * n);
+        float cx = (fract(x01 * n) - 0.5) * colW;
+        float hgt = max(spec((idx + 0.5) / n) * H, uPx * 2.0);
+        float dx = abs(cx) - colW * 0.34;
+        if (uStyle == 5) {
+            // Dots: the column is a stack of round dots up to the level.
+            float u = max(up, 0.0) / colW;
+            float cy = (fract(u) - 0.5) * colW;
+            float lit = step(floor(u) * colW, hgt - colW * 0.5) * step(0.0, up);
+            d = lit > 0.5 ? length(vec2(cx, cy)) - colW * 0.34 : 1e3;
+        } else {
+            float dy = uStyle == 2 ? abs(up) - hgt * 0.5 : max(-up, up - hgt);
+            d = max(dx, dy);
+        }
+        if (x01 < 0.0 || x01 > 1.0) d = 1e3;
+        t = clamp(abs(up) / max(H, 1e-4), 0.0, 1.0);
+    } else if (uStyle == 3) {
+        float x01 = q.x / W + 0.5;
+        float yv = spec(x01) * H * 0.5;
+        d = min(abs(up - yv), abs(up + yv)) - (uPx * 1.5 + H * 0.01);
+        if (x01 < 0.0 || x01 > 1.0) d = 1e3;
+        t = x01;
+    } else if (uStyle == 4) {
+        float rr = length(q);
+        float a01 = atan(q.x, -q.y + 1e-6) / 6.2831853 + 0.5;
+        float idx = floor(a01 * n);
+        float v = specRaw(abs((idx + 0.5) / n * 2.0 - 1.0));
+        float arcW = 6.2831853 * max(rr, 1e-4) / n;
+        float dx = abs(fract(a01 * n) - 0.5) * arcW - arcW * 0.34;
+        float dy = max(uRing - rr, rr - (uRing + max(v * H, uPx * 2.0)));
+        d = max(dx, dy);
+        t = clamp((rr - uRing) / max(H, 1e-4), 0.0, 1.0);
+    }
+    float core = 1.0 - smoothstep(-uPx, uPx, d);
+    float glow = uGlow * exp(-max(d, 0.0) / (0.006 + 0.016 * uGlow)) * 0.55;
+    float a = clamp(core + glow * (1.0 - core), 0.0, 1.0) * uOpacity;
+    frag = vec4(mix(uC1, uC2, t) * a, a);
 }
 """
         /** Whole-frame fade colour (premultiplied). */

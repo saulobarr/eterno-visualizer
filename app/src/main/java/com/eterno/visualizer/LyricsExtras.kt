@@ -25,14 +25,16 @@ data class LyricExtras(
     val transition: LyricTransition = LyricTransition(),
     /** 1.64.0: key words of each line. */
     val keyword: LyricKeyword = LyricKeyword(),
+    /** 1.65.0: audio visualizer behind the text. */
+    val viz: LyricViz = LyricViz(),
 ) {
     fun sanitized() = copy(countColor = countColor or (0xFF shl 24),
         countGapSec = if (countGapSec.isFinite()) countGapSec.coerceIn(MIN_GAP, MAX_GAP) else 8f,
-        camera = camera.sanitized(), transition = transition.sanitized(), keyword = keyword.sanitized())
+        camera = camera.sanitized(), transition = transition.sanitized(), keyword = keyword.sanitized(), viz = viz.sanitized())
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("count", countdown.name); put("countC", countColor); put("countGap", countGapSec.toDouble())
-        put("cam", camera.toJson()); put("tr", transition.toJson()); put("kw", keyword.toJson())
+        put("cam", camera.toJson()); put("tr", transition.toJson()); put("kw", keyword.toJson()); put("viz", viz.toJson())
     }
 
     companion object {
@@ -46,7 +48,7 @@ data class LyricExtras(
                 LyricCountdown.values().firstOrNull { it.name == j.optString("count") } ?: d.countdown,
                 j.optInt("countC", d.countColor), j.optDouble("countGap", d.countGapSec.toDouble()).toFloat(),
                 LyricCamera.fromJson(j.optJSONObject("cam")), LyricTransition.fromJson(j.optJSONObject("tr")),
-                LyricKeyword.fromJson(j.optJSONObject("kw"))).sanitized()
+                LyricKeyword.fromJson(j.optJSONObject("kw")), LyricViz.fromJson(j.optJSONObject("viz"))).sanitized()
         }
     }
 }

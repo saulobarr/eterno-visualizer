@@ -716,6 +716,32 @@ private fun BackgroundTab(track: LyricsTrack, advanced: Boolean, set: (LyricsTra
         Text("O movimento é artificial. Para as partículas seguirem o beat (sem mexer na letra), use a aba Ritmo → Fundo.",
             color = LMuted, fontSize = 11.sp)
     }
+    val vz = track.extras.viz
+    fun vv(v: LyricViz) = set(track.copy(extras = track.extras.copy(viz = v)))
+    Group("02", "Visualizador de áudio", if (vz.active) vz.style.label else "Barras, onda ou anel que dançam com a música", vz.active) {
+        ScrollRow { LyricVizStyle.values().forEach { m -> Chip(m.label, vz.style == m) { vv(vz.copy(style = m)) } } }
+        if (vz.style != LyricVizStyle.NONE) {
+            ScrollRow {
+                Chip("Embaixo", vz.y == .86f && vz.x == .5f) { vv(vz.copy(x = .5f, y = .86f)) }
+                Chip("No meio", vz.y == .5f && vz.x == .5f) { vv(vz.copy(x = .5f, y = .5f)) }
+                Chip("Em cima", vz.y == .2f && vz.x == .5f) { vv(vz.copy(x = .5f, y = .2f)) }
+            }
+            Level("Posição horizontal", vz.x, 0f..1f, default = .5f) { vv(vz.copy(x = it)) }
+            Level("Posição vertical", vz.y, 0f..1f, default = .86f) { vv(vz.copy(y = it)) }
+            Level(if (vz.style == LyricVizStyle.RING) "Tamanho do anel" else "Largura", vz.width, .1f..1f, default = .8f) { vv(vz.copy(width = it)) }
+            Level("Altura das barras", vz.height, .02f..0.4f, default = .12f) { vv(vz.copy(height = it)) }
+            if (vz.style != LyricVizStyle.WAVE)
+                Level("Quantidade de barras", vz.bars.toFloat(), LyricViz.MIN_BARS.toFloat()..LyricViz.MAX_BARS.toFloat(), default = 48f,
+                    display = "${vz.bars}") { vv(vz.copy(bars = it.roundToInt())) }
+            if (vz.style != LyricVizStyle.RING) Toggle("Graves no meio (espelhado)", vz.mirror) { vv(vz.copy(mirror = it)) }
+            ColorSetting("Cor 1", vz.color1) { vv(vz.copy(color1 = it)) }
+            ColorSetting("Cor 2", vz.color2) { vv(vz.copy(color2 = it)) }
+            Level("Opacidade", vz.opacity, 0f..1f, default = .85f) { vv(vz.copy(opacity = it)) }
+            Level("Brilho", vz.glow, 0f..1f, default = .5f) { vv(vz.copy(glow = it)) }
+            Text("Fica atrás da letra e segue o áudio analisado (prévia = MP4). Aparece parado até a análise da música terminar. " +
+                "Com o Anel, a capa ou o logo no centro ficam bonitos por dentro.", color = LMuted, fontSize = 11.sp)
+        }
+    }
     Group("03", "Logo", if (bg.logo.enabled) "Ligado" else "Sua marca no vídeo", true) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { logoPicker.launch(arrayOf("image/*")) }, border = BorderStroke(1.dp, LEdge)) {

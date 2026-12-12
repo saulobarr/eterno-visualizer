@@ -2,6 +2,14 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.65.0-lyrics-visualizer · Lyrics Studio: visualizador de áudio] — 2026-12-12
+
+- **Fundo → Visualizador de áudio:** o espectro da música desenhado na cena do Lyrics: Barras, Barras espelhadas, Onda, Anel e Pontos.
+  - Posição (Embaixo, No meio, Em cima ou livre), largura, altura, número de barras (12 a 96), graves no meio (espelhado), duas cores em degradê, opacidade e brilho.
+  - Fica entre as partículas e a logo, então a câmera e as transições movem o visualizador junto com a cena.
+- Usa o espectro da análise da música pelo tempo da mídia (prévia = MP4); sem análise pronta, fica em silêncio.
+- O passe só pinta a área do visualizador (scissor). Conferido renderizado em WebGL2.
+
 ## [1.64.0-lyrics-keywords · Lyrics Studio: palavra-chave destacada] — 2026-12-12
 
 - **Estilo → Palavra-chave:** a palavra mais forte de cada frase ganha visual próprio.

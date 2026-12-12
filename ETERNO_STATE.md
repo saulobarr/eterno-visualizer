@@ -8,7 +8,8 @@
 - [x] Bloco 62, 1.62.0-lyrics-camera: câmera da cena do Lyrics (zoom no kick, tremida nos kicks fortes, giro na troca de parte, flutuar), desenhando o quadro num FBO e passando por CAMERA_FS; zoom de guarda constante para nunca mostrar a borda. LyricCamera/LyricCameraMath, LyricsCameraTest.
 - [x] Bloco 63, 1.63.0-lyrics-transitions: 6 transições de tela inteira (+ Variado) no CAMERA_FS, na troca de parte, depois de pausas ou em toda frase. LyricTransition/LyricTransitionMath, LyricsTransitionsTest.
 - [x] Bloco 64, 1.64.0-lyrics-keywords: palavra-chave (marcadas, a maior da frase ou as 3 mais repetidas sem palavras comuns), com tamanho que entra no layout, cor, brilho e efeito ao ser cantada. LyricKeyword/LyricKeywords, LyricsKeywordsTest.
-- [ ] Teste no Redmi do lote 61+ (61–64: quatro blocos; APK de teste no fim do lote).
+- [x] Bloco 65, 1.65.0-lyrics-visualizer: visualizador de áudio na cena do Lyrics (Barras, Espelhadas, Onda, Anel, Pontos) por VIZ_FS com scissor, entre partículas e logo; espectro de 64 bandas pelo tempo da mídia. LyricViz/LyricVizMath, LyricsVisualizerTest.
+- [ ] Teste no Redmi do lote 61+ (APK parcial 1.64.0 enviado; APK final no fim do lote).
 
 ## Lote dos blocos 47+ — Shorts e novidades para o YouTube (12/12)
 Pedido do fundador: "Adicione visualizador em volta da capa para shorts tmb, alguns efeitos VHS não aparecem nos shorts. Adicione mais coisas para longos e shorts."

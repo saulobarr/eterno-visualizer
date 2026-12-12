@@ -753,7 +753,9 @@ internal class EternoGpuRenderer(
             val window = hookWindowUs
             val lyricStartMs = (window?.get(0) ?: 0L) / 1000L
             val lyricEndMs = window?.get(1)?.div(1000L) ?: (beatSync.trackDurationSeconds() * 1000f).toLong()
-            lyricsRenderer.draw(s.lyrics, mediaTimeMs, width, height, lyricStartMs, lyricEndMs, withFade = false) { threshold -> beatSync.lyricClock(threshold) }
+            // 1.65.0: the analysed spectrum (media time) for the visualizer; silence until the analysis is ready.
+            lyricsRenderer.draw(s.lyrics, mediaTimeMs, width, height, lyricStartMs, lyricEndMs, withFade = false,
+                spectrum = if (beatOfflineReady) spectrumFrame else null) { threshold -> beatSync.lyricClock(threshold) }
             // 1.61.0: opening card, subscribe button and countdown, then the fade over all of it.
             drawLyricsExtras(s, width, height)
             lyricsRenderer.drawFadeOver(s.lyrics, mediaTimeMs, width, height, lyricStartMs, lyricEndMs)

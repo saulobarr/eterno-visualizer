@@ -6,7 +6,8 @@
 Pedido do fundador: mais partículas, mais distorções no fundo, mais estilos e opções no cartão de abertura, brilho passando com opção de reagir ao beat (acelera sem voltar), mudar a cor do fundo, da capa, dos dois, geral ou original. Tudo dos vídeos longos também nos Shorts.
 - [x] Bloco 36, 1.36.0-color-sheen: cor da imagem (Original, Fundo, Capa, Fundo e capa, Geral) e brilho passando que só anda para a frente (reage ao beat ou passa sem reagir). O cartão do player dos Shorts segue a cor, a grade e as faixas pretas.
 - [x] Bloco 37, 1.37.0-particles-plus: 7 partículas novas (Confete, Bolhas, Pétalas, Estrelas, Neve, Fogos, Purpurina), também nos Shorts.
-- [ ] Bloco 38: distorções novas no fundo.
+- [x] Bloco 38, 1.38.0-bg-distort: Ondulação, Caleidoscópio, Lente, Fatias no kick, Espelho e "Reage ao kick" no fundo.
+  - Lição: `CoverStageControls` chegou ao limite de 255 argumentos do construtor na JVM (`ClassFormatError: Too many arguments`). Ajustes novos da Capa entram agrupados em data classes (ex.: `distortFx: CoverDistortFx`), nunca como campos soltos.
 - [ ] Bloco 39: cartão de abertura com mais estilos e opções.
 - [ ] Teste no Redmi do lote 36–39.
 

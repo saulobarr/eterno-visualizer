@@ -2567,6 +2567,12 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uDSwirl", c.distortSwirl)
         uniform1f(p, "uDHeat", c.distortHeat)
         uniform1f(p, "uDSpeed", c.distortSpeed)
+        // 1.38.0: slices and the kick push only follow analysed kicks (preview = MP4).
+        val distortKickValid = beatOfflineReady && beatSync.hasTimeline() && engine.kickAgeMs >= 0f
+        uniform4f(p, "uDist2", c.distortFx.ripple, c.distortFx.kaleido, c.distortFx.lens,
+            if (distortKickValid) c.distortFx.slices else 0f)
+        uniform2f(p, "uDist3", c.distortFx.mirror.shaderValue,
+            if (distortKickValid) c.distortFx.kick * coverBeat[0].coerceIn(0f, 1f) * 1.5f else 0f)
         uniform1f(p, "uDust", c.fxDust)
         uniform1f(p, "uLeak", c.fxLightLeak)
         uniform1f(p, "uSheen", c.fxSheen)
@@ -3909,6 +3915,8 @@ internal class EternoGpuRenderer(
         GLES30.glUniform2f(GLES30.glGetUniformLocation(p, name), x, y)
     private fun uniform3f(p: Int, name: String, x: Float, y: Float, z: Float) =
         GLES30.glUniform3f(GLES30.glGetUniformLocation(p, name), x, y, z)
+    private fun uniform4f(p: Int, name: String, x: Float, y: Float, z: Float, w: Float) =
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, name), x, y, z, w)
 
     private fun link(vs: String, fs: String): Int {
         fun compile(type: Int, src: String): Int {

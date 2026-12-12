@@ -174,6 +174,8 @@ data class CoverStageControls(
     val distortSwirl: Float = 0f,
     val distortHeat: Float = 0f,
     val distortSpeed: Float = .40f,
+    // 1.38.0: more background distortions, grouped (the JVM caps a constructor at 255 slots).
+    val distortFx: CoverDistortFx = CoverDistortFx(),
     // Extra effects (0 = off).
     val fxDust: Float = 0f,
     val fxLightLeak: Float = 0f,
@@ -503,6 +505,7 @@ data class CoverStageControls(
         distortSwirl = distortSwirl.unit(0f),
         distortHeat = distortHeat.unit(0f),
         distortSpeed = distortSpeed.unit(.40f),
+        distortFx = distortFx.sanitized(),
         fxDust = fxDust.unit(0f),
         fxLightLeak = fxLightLeak.unit(0f),
         fxSheen = fxSheen.unit(0f),
@@ -1201,6 +1204,12 @@ internal object CoverStageJson {
         put("distortSwirl", c.distortSwirl.toDouble())
         put("distortHeat", c.distortHeat.toDouble())
         put("distortSpeed", c.distortSpeed.toDouble())
+        put("distortRipple", c.distortFx.ripple.toDouble())
+        put("distortKaleido", c.distortFx.kaleido.toDouble())
+        put("distortLens", c.distortFx.lens.toDouble())
+        put("distortSlices", c.distortFx.slices.toDouble())
+        put("distortMirror", c.distortFx.mirror.name)
+        put("distortKick", c.distortFx.kick.toDouble())
         put("fxDust", c.fxDust.toDouble())
         put("fxLightLeak", c.fxLightLeak.toDouble())
         put("fxSheen", c.fxSheen.toDouble())
@@ -1458,6 +1467,15 @@ internal object CoverStageJson {
             distortSwirl = f("distortSwirl", d.distortSwirl),
             distortHeat = f("distortHeat", d.distortHeat),
             distortSpeed = f("distortSpeed", d.distortSpeed),
+            distortFx = CoverDistortFx(
+                ripple = f("distortRipple", d.distortFx.ripple),
+                kaleido = f("distortKaleido", d.distortFx.kaleido),
+                lens = f("distortLens", d.distortFx.lens),
+                slices = f("distortSlices", d.distortFx.slices),
+                mirror = CoverMirror.values().firstOrNull { it.name == o.optString("distortMirror") }
+                    ?: d.distortFx.mirror,
+                kick = f("distortKick", d.distortFx.kick),
+            ),
             fxDust = f("fxDust", d.fxDust),
             fxLightLeak = f("fxLightLeak", d.fxLightLeak),
             fxSheen = f("fxSheen", d.fxSheen),

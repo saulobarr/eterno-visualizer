@@ -504,7 +504,7 @@ internal fun CoverStagePanel(
         }
 
         PersonalizationGroup("07", "Partículas e anel",
-            "Faíscas, brasas, fumaça, chuva ou raios no kick, e um visualizador em volta da capa", true) {
+            "Faíscas, confete, estrelas, fogos, neve e mais no kick, e um visualizador em volta da capa", true) {
             Text("Partículas", color = EternoColors.Text, fontSize = 12.sp)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -782,7 +782,7 @@ internal fun CoverStagePanel(
             }
         }
 
-        PersonalizationGroup("09", "Distorção do fundo", "Leves; em 0% cada uma desliga") {
+        PersonalizationGroup("09", "Distorção do fundo", "Onda, líquido, água, caleidoscópio, lente, fatias e espelho; em 0% cada uma desliga") {
             CompactLevel("Onda", c.distortWave, 0f..1f, default = d.distortWave) { set(c.copy(distortWave = it)) }
             CompactLevel("Líquido", c.distortLiquid, 0f..1f, default = d.distortLiquid) {
                 set(c.copy(distortLiquid = it))
@@ -793,6 +793,34 @@ internal fun CoverStagePanel(
             CompactLevel("Calor (miragem)", c.distortHeat, 0f..1f, default = d.distortHeat) {
                 set(c.copy(distortHeat = it))
             }
+            CompactLevel("Ondulação (água)", c.distortFx.ripple, 0f..1f, default = d.distortFx.ripple) {
+                set(c.copy(distortFx = c.distortFx.copy(ripple = it)))
+            }
+            CompactLevel("Caleidoscópio", c.distortFx.kaleido, 0f..1f, default = d.distortFx.kaleido) {
+                set(c.copy(distortFx = c.distortFx.copy(kaleido = it)))
+            }
+            Text("Mais força = mais fatias no caleidoscópio (3 a 12).", color = muted, fontSize = 11.sp)
+            CompactLevel("Lente (olho de peixe)", c.distortFx.lens, 0f..1f, default = d.distortFx.lens) {
+                set(c.copy(distortFx = c.distortFx.copy(lens = it)))
+            }
+            CompactLevel("Fatias no kick", c.distortFx.slices, 0f..1f, default = d.distortFx.slices) {
+                set(c.copy(distortFx = c.distortFx.copy(slices = it)))
+            }
+            Text("Espelho", color = EternoColors.Text, fontSize = 12.sp)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                CoverMirror.values().forEach { m ->
+                    EternoChip(label = m.label, selected = c.distortFx.mirror == m, onClick = {
+                        haptics.tick(); set(c.copy(distortFx = c.distortFx.copy(mirror = m)))
+                    })
+                }
+            }
+            Text(c.distortFx.mirror.subtitle, color = muted, fontSize = 11.sp)
+            CompactLevel("Reage ao kick", c.distortFx.kick, 0f..1f, default = d.distortFx.kick) {
+                set(c.copy(distortFx = c.distortFx.copy(kick = it)))
+            }
+            Text("As distorções crescem a cada kick. Fatias e kick começam quando a análise termina.",
+                color = muted, fontSize = 11.sp)
             CompactLevel("Velocidade", c.distortSpeed, 0f..1f, default = d.distortSpeed) {
                 set(c.copy(distortSpeed = it))
             }

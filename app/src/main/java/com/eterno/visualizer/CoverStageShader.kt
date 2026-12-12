@@ -69,6 +69,9 @@ uniform float uDLiquid;
 uniform float uDSwirl;
 uniform float uDHeat;
 uniform float uDSpeed;
+// 1.38.0: x ripple, y kaleidoscope, z lens, w kick slices; uDist3: x mirror mode, y kick push (0..1.5).
+uniform vec4 uDist2;
+uniform vec2 uDist3;
 uniform float uDust;
 uniform float uLeak;
 uniform float uSheen;
@@ -711,23 +714,57 @@ void main() {
     float zoomFx = 1.0;
     if (uBlackBg < 0.5 || uMediaA.x > 0.001) {
     bp = rot(G - uBgMotion.xy, uBgMotion.z);
+    // Kick push (1.38.0): every distortion grows on the kick when the option is on.
+    float dk = 1.0 + uDist3.y;
+    if (uDist3.x > 0.5) {
+        // Mirror: 1 sides, 2 top and bottom, 3 four corners.
+        if (uDist3.x < 1.5 || uDist3.x > 2.5) bp.x = -abs(bp.x);
+        if (uDist3.x > 1.5) bp.y = abs(bp.y);
+    }
+    if (uDist2.y > 0.001) {
+        // Kaleidoscope: 3 to 12 mirrored wedges, slowly turning.
+        float seg = 3.0 + floor(uDist2.y * 9.0 + 0.5);
+        float wedge = 6.2831853 / seg;
+        float a = atan(bp.y, bp.x) + ds * 0.12;
+        a = mod(a, wedge);
+        a = min(a, wedge - a);
+        bp = vec2(cos(a), sin(a)) * length(bp);
+    }
+    if (uDist2.z > 0.001) {
+        // Lens: the middle swells like a fisheye, breathing slowly.
+        float breath = 0.85 + 0.15 * sin(ds * 0.9);
+        bp *= 1.0 - min(uDist2.z * 0.42 * breath * dk, 0.8) * exp(-dot(bp, bp) * 3.2);
+    }
+    if (uDist2.x > 0.001) {
+        // Ripple: water rings run out from the middle.
+        float r = length(bp);
+        bp += (bp / max(r, 1e-4)) * sin(r * 30.0 - ds * 4.5) * 0.016 * uDist2.x * dk * exp(-r * 1.1);
+    }
+    if (uDist2.w > 0.001 && uKickAge >= 0.0 && uKickAge < 0.6) {
+        // Slices: on each kick the frame is cut into strips that jump sideways and settle.
+        float kickId = floor((t - uKickAge) * 20.0 + 0.5);
+        float rowId = floor((bp.y + 2.0) * 16.0);
+        float jump = hash12(vec2(rowId, mod(kickId, 997.0))) - 0.5;
+        float on = step(0.45, hash12(vec2(rowId + 31.0, mod(kickId, 997.0))));
+        bp.x += jump * on * 0.11 * uDist2.w * exp(-uKickAge * 7.0);
+    }
     if (uDSwirl > 0.001) {
         float r = length(bp);
-        bp = rot(bp, uDSwirl * 1.1 * exp(-r * 1.8) * sin(ds * 0.7));
+        bp = rot(bp, uDSwirl * dk * 1.1 * exp(-r * 1.8) * sin(ds * 0.7));
     }
     if (uDWave > 0.001) {
-        bp += uDWave * 0.032 * vec2(sin(bp.y * 7.0 + ds * 1.7), sin(bp.x * 5.0 - ds * 1.3));
+        bp += uDWave * dk * 0.032 * vec2(sin(bp.y * 7.0 + ds * 1.7), sin(bp.x * 5.0 - ds * 1.3));
     }
     if (uDLiquid > 0.001) {
         vec2 q = bp * 2.2;
         vec2 w = vec2(vnoise(q + vec2(ds * 0.21, 0.0)), vnoise(q + vec2(5.2, ds * 0.17))) - 0.5;
         vec2 w2 = vec2(vnoise(q * 2.1 + w * 1.7 + ds * 0.1), vnoise(q * 2.1 - w * 1.7 + 3.1)) - 0.5;
-        bp += (w + 0.5 * w2) * 0.11 * uDLiquid;
+        bp += (w + 0.5 * w2) * 0.11 * uDLiquid * dk;
     }
     if (uDHeat > 0.001) {
         float n1 = vnoise(vec2(bp.y * 38.0, ds * 4.0)) - 0.5;
         float n2 = vnoise(vec2(bp.y * 13.0 + 5.0, ds * 2.3)) - 0.5;
-        bp.x += (n1 * 0.7 + n2 * 0.3) * 0.022 * uDHeat;
+        bp.x += (n1 * 0.7 + n2 * 0.3) * 0.022 * uDHeat * dk;
     }
     if (uFxShock > 0.001 && uKickAge >= 0.0 && uKickAge < 1.2) {
         float R = uKickAge * 1.25;

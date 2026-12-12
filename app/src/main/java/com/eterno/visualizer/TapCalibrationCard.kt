@@ -32,6 +32,8 @@ internal fun TapCalibrationCard(
     isPlaying: Boolean,
     route: BeatSyncOutputRoute,
     routeLabel: String,
+    /** The song: taps from another song never meet this one's kicks. */
+    trackKey: Any?,
     currentMs: Int,
     onPlay: () -> Unit,
     onApply: (Int) -> Unit,
@@ -40,8 +42,9 @@ internal fun TapCalibrationCard(
     val taps = remember { mutableStateListOf<Long>() }
     var result by remember { mutableStateOf<TapCalibration.Result?>(null) }
     var pulse by remember { mutableStateOf(0) }
+    var notOneX by remember { mutableStateOf(false) }
     // A new route or song invalidates taps in progress.
-    LaunchedEffect(route, ready) { taps.clear(); result = null }
+    LaunchedEffect(route, ready, trackKey) { taps.clear(); result = null }
 
     fun finish() {
         val timeline = bridge.editedTimeline()
@@ -74,6 +77,8 @@ internal fun TapCalibrationCard(
                     Text("Toque no quadrado a cada kick que você OUVIR (não olhe a tela). " +
                         "${TapCalibration.TARGET_TAPS + TapCalibration.WARMUP_TAPS} toques.",
                         color = EternoColors.Muted, fontSize = 12.sp)
+                    if (notOneX && taps.isEmpty()) Text("Os toques só contam com a música na velocidade 1x.",
+                        color = EternoColors.Caution, fontSize = 12.sp)
                     val done = taps.size >= TapCalibration.TARGET_TAPS + TapCalibration.WARMUP_TAPS
                     Box(Modifier.fillMaxWidth().padding(vertical = 10.dp).height(120.dp)
                         .clip(RoundedCornerShape(16.dp))
@@ -85,6 +90,7 @@ internal fun TapCalibrationCard(
                                 // The touch's own time, moved onto the nanoTime base the player clock uses.
                                 val lagNs = (SystemClock.uptimeMillis() - down.uptimeMillis).coerceAtLeast(0L) * 1_000_000L
                                 val heard = bridge.heardUsAt(System.nanoTime() - lagNs)
+                                if (heard == PlaybackClock.NO_TIME) notOneX = true
                                 if (heard != PlaybackClock.NO_TIME &&
                                     taps.size < TapCalibration.TARGET_TAPS + TapCalibration.WARMUP_TAPS) {
                                     taps.add(heard)
@@ -110,15 +116,21 @@ internal fun TapCalibrationCard(
                         TextButton(onClick = { taps.clear(); result = null }) { Text("Refazer", color = EternoColors.AccentSoft) }
                     }
                 }
-                is TapCalibration.Result.Unsteady, is TapCalibration.Result.NeedMore -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Os toques não seguiram o kick com firmeza. Tente de novo numa parte com kick constante.",
-                        color = EternoColors.Caution, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { taps.clear(); result = null }) { Text("Refazer", color = EternoColors.AccentSoft) }
-                }
-                TapCalibration.Result.NoBeats -> Text("Esta música não tem kicks firmes para calibrar. Use o ajuste manual.",
-                    color = EternoColors.Caution, fontSize = 12.sp)
+                is TapCalibration.Result.Unsteady -> Retry("Os toques não seguiram o kick com firmeza. Tente de novo numa parte com kick constante.") { taps.clear(); result = null }
+                is TapCalibration.Result.NeedMore -> Retry("Faltaram toques. Toque em todos os kicks até o fim.") { taps.clear(); result = null }
+                is TapCalibration.Result.Ambiguous -> Retry("Os kicks aqui são certinhos demais: ${r.firstMs} ms e ${r.secondMs} ms servem igual. Tente numa parte com kicks variados.") { taps.clear(); result = null }
+                is TapCalibration.Result.OutOfRange -> Retry("Atraso medido: ${if (r.ms > 0) "+" else ""}${r.ms} ms, fora do ajuste (−250 a +350 ms). Confira a saída escolhida.") { taps.clear(); result = null }
+                TapCalibration.Result.NoBeats -> Retry("Esta música não tem kicks firmes para calibrar. Use o ajuste manual.") { taps.clear(); result = null }
                 null -> {}
             }
         }
+    }
+}
+
+@Composable
+private fun Retry(message: String, onRetry: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(message, color = EternoColors.Caution, fontSize = 12.sp, modifier = Modifier.weight(1f))
+        TextButton(onClick = onRetry) { Text("Refazer", color = EternoColors.AccentSoft) }
     }
 }

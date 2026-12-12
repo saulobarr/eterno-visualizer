@@ -765,7 +765,7 @@ internal fun VisualizerEditor(
                         TapCalibrationCard(bridge = beatSync,
                             ready = beatSyncStatus.phase == BeatSyncPhase.READY,
                             isPlaying = isPlaying, route = selectedBeatRoute,
-                            routeLabel = stringResource(selectedBeatRoute.labelRes),
+                            routeLabel = stringResource(selectedBeatRoute.labelRes), trackKey = musicUri,
                             currentMs = settings.beatSyncOffsetMs, onPlay = onPlayPause) { measured ->
                             val adjusted = BeatSyncCalibrationStore.normalized(measured)
                             BeatSyncCalibrationStore.save(context, selectedBeatRoute, adjusted)

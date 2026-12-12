@@ -8,6 +8,7 @@ Mudanças técnicas registradas em ordem cronológica, separando código, CI e t
 - Mostra o atraso medido e a variação; "Usar" salva para aquela saída, igual ao ajuste manual.
 - Aguenta alguns toques errados ou duplos, ignora os 2 primeiros (aquecimento) e pede para refazer quando os toques não seguem o kick.
 - Funciona mesmo quando o atraso do Bluetooth é maior que meia batida.
+- Quando os kicks são certinhos demais e dois atrasos servem igual, avisa em vez de chutar; se o atraso passa do ajuste (−250 a +350 ms), mostra o valor em vez de cortar. Só conta toques com a música em 1x.
 - Usa a hora exata do toque na tela, sem o atraso da interface.
 - Só a prévia: o vídeo exportado não usa o ajuste (o MP4 já sai sincronizado).
 

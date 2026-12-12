@@ -2,6 +2,17 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.44.0-kick-precision · Analisador 3.4: kick no milissegundo] — 2026-12-12
+
+- **Kick no tempo exato:** a análise guarda um envelope fino (blocos de 1 ms) dos graves (30–250 Hz) e do soco (110–500 Hz) e leva cada kick ao ataque real. Antes o kick caía na janela de 11,6 ms da análise e um 808 sem soco podia variar ±17 ms; agora fica a ±3 ms.
+- **Nenhuma batida de fora:**
+  - golpes fracos até 24 dB abaixo dos kicks fortes agora contam (antes sumiam a partir de ~17 dB), reagindo menos que os fortes;
+  - um kick fraco debaixo de um pad ou baixo longo não é mais confundido com nota de baixo, quando o soco dele aparece;
+  - uma semicolcheia fraca logo depois de um acento conta quando o envelope fino mostra um ataque novo.
+- Continua recusando nota de baixo, chimbal sobre sub e caixa (testes antigos passam).
+- Cache da análise v14: as músicas são analisadas de novo na primeira vez.
+- Tudo offline e determinístico (prévia = MP4).
+
 ## [1.43.0-hook-loop · Gancho e loop perfeito] — 2026-12-12
 
 - **Novo grupo "🪝 Gancho e loop"** na Capa, para vídeo longo e Shorts:

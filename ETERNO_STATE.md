@@ -2,13 +2,20 @@
 
 **Atualizado:** 2026-11-19. **Fase ativa:** Fase 0 do documento-mestre v2.0 (baseline e diagnóstico), com a Fase 1 começando pelos blocos que não mudam o visual.
 
+## Lote dos blocos 44–46 — áudio (12/12)
+Pedido do fundador: "se der para deixar mais sincronizado e fiel, sem deixar nenhuma batida de fora nem os mais fracos seria top. Fiel eu digo o áudio todo, tem que saber analisar tudo."
+- [x] Bloco 44, 1.44.0-kick-precision: Analisador 3.4 — kick no milissegundo (envelope fino de 1 ms, ataque real) e golpes fracos até -24 dB, sob pad e em semicolcheias rápidas. Medido em material sintético: erro ±3 ms (antes ±17 ms no 808), 100% dos golpes, nenhum falso. Cache da análise v14 (as músicas são analisadas de novo).
+- [ ] Bloco 45: calibrar o atraso de cada saída de som com toques no ritmo (só a prévia; o MP4 não usa o ajuste).
+- [ ] Bloco 46: travar os kicks na grade do beat (opcional, desligado).
+- [ ] Teste no Redmi do lote 44–46.
+
 ## Lote dos blocos 40–43 (12/12)
 Pedido do fundador: "um upgrade nos vídeos shorts, quero algo foda" e "Pode implementar nos shorts e longos também, faça tudo".
 - [x] Bloco 40, 1.40.0-drop-director: subida antes de cada drop e explosão nele (Phonk, Trap, EDM, Funk).
 - [x] Bloco 41, 1.41.0-beat-edit: edição automática no beat (zoom-soco, chicote, rampa, flash invertido, corte espelhado, tranco), estilos TikTok, Suave, Pesado e Limpo.
 - [x] Bloco 42, 1.42.0-player-3d: player 3D (inclina e respira com o beat na capa e no cartão, vidro que entorta o fundo, piso espelhado, espectro na borda do cartão, rastro de movimento).
 - [x] Bloco 43, 1.43.0-hook-loop: gancho no 1º segundo (Soco do escuro, Batida, Clarão), contagem 3, 2, 1 até o drop e loop perfeito.
-- [ ] Teste no Redmi do lote 40–43.
+- [x] Teste no Redmi do lote 40–43: aprovado pelo fundador em 12/12 ("Pode mesclar"). PRs #178–#181 mesclados.
 
 ## Lote dos blocos 36–39 (12/12)
 Pedido do fundador: mais partículas, mais distorções no fundo, mais estilos e opções no cartão de abertura, brilho passando com opção de reagir ao beat (acelera sem voltar), mudar a cor do fundo, da capa, dos dois, geral ou original. Tudo dos vídeos longos também nos Shorts.

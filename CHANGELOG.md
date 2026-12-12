@@ -2,6 +2,16 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.66.0-lyrics-cinema · Lyrics Studio: faixas de cinema, raios de luz e flare] — 2026-12-12
+
+- **Cena → Cinema e luz:**
+  - **Faixas de cinema** (letterbox): Sempre, No refrão (entram deslizando quando o refrão começa e saem quando termina) ou Pulsam no kick. Altura, cor e tempo de entrada ajustáveis.
+  - **Raios de luz** saindo de um ponto (Em cima, Canto esquerdo, Canto direito, Atrás da letra ou livre), girando devagar.
+  - **Flare de lente:** risco horizontal (anamórfico), núcleo brilhante e reflexos coloridos na linha do centro.
+  - A luz brilha mais em cada kick (ajustável) e tem cor própria.
+- Desenhado depois da câmera e das transições: faixas e luz ficam paradas enquanto a cena se move. Cartão, contagem e botão Inscreva-se ficam por cima.
+- Tudo pelo tempo da mídia (prévia = MP4); conferido renderizado em WebGL2.
+
 ## [1.65.0-lyrics-visualizer · Lyrics Studio: visualizador de áudio] — 2026-12-12
 
 - **Fundo → Visualizador de áudio:** o espectro da música desenhado na cena do Lyrics: Barras, Barras espelhadas, Onda, Anel e Pontos.

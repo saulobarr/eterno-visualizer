@@ -858,6 +858,39 @@ private fun SceneTab(track: LyricsTrack, set: (LyricsTrack) -> Unit, c: CoverSta
                 "(verso, refrão…). O cartão, a contagem, o botão e o fade ficam por cima, sem a transição.", color = LMuted, fontSize = 11.sp)
         }
     }
+    val cn = ex.cinema
+    fun cc(v: LyricCinema) = x(ex.copy(cinema = v))
+    Group("00", "Cinema e luz", when {
+        cn.hasBars && cn.hasLight -> "Faixas ${cn.bars.label.lowercase()} · raios e flare"
+        cn.hasBars -> "Faixas ${cn.bars.label.lowercase()}"
+        cn.hasLight -> "Raios de luz e flare"
+        else -> "Faixas de cinema, raios de luz e flare"
+    }, cn.active) {
+        Text("Faixas de cinema", color = LText, fontSize = 12.sp)
+        ScrollRow { LyricCinemaBars.values().forEach { m -> Chip(m.label, cn.bars == m) { cc(cn.copy(bars = m)) } } }
+        Text(cn.bars.hint, color = LMuted, fontSize = 11.sp)
+        if (cn.bars != LyricCinemaBars.OFF) {
+            Level("Altura das faixas", cn.barSize, LyricCinema.MIN_BAR..LyricCinema.MAX_BAR, default = .12f,
+                display = "${(cn.barSize * 100).roundToInt()}%") { cc(cn.copy(barSize = it)) }
+            if (cn.bars == LyricCinemaBars.CHORUS)
+                Level("Tempo para entrar e sair", cn.slideSec, .1f..2f, default = .6f, display = "%.1f s".format(cn.slideSec)) {
+                    cc(cn.copy(slideSec = kotlin.math.round(it * 10f) / 10f)) }
+            ColorSetting("Cor das faixas", cn.barColor) { cc(cn.copy(barColor = it)) }
+        }
+        Text("Luz", color = LText, fontSize = 12.sp)
+        Level("Raios de luz", cn.rays, 0f..1f, default = 0f) { cc(cn.copy(rays = it)) }
+        Level("Flare de lente", cn.flare, 0f..1f, default = 0f) { cc(cn.copy(flare = it)) }
+        if (cn.hasLight) {
+            ScrollRow { LyricCinema.LightSpot.values().forEach { m ->
+                Chip(m.label, cn.lightX == m.x && cn.lightY == m.y) { cc(cn.copy(lightX = m.x, lightY = m.y)) } } }
+            Level("Luz na horizontal", cn.lightX, -.2f..1.2f, default = .5f) { cc(cn.copy(lightX = it)) }
+            Level("Luz na vertical", cn.lightY, -.2f..1.2f, default = .05f) { cc(cn.copy(lightY = it)) }
+            Level("Brilha no kick", cn.beat, 0f..1f, default = .5f) { cc(cn.copy(beat = it)) }
+            ColorSetting("Cor da luz", cn.lightColor) { cc(cn.copy(lightColor = it)) }
+        }
+        Text("As faixas e a luz ficam paradas por cima da cena, mesmo com a câmera se mexendo. \"No refrão\" usa as partes " +
+            "marcadas na aba Letra. O cartão, a contagem e o botão Inscreva-se ficam por cima das faixas.", color = LMuted, fontSize = 11.sp)
+    }
     Group("01", "Cartão de título", if (c.openEnabled) "${c.openStyle.label} · ${"%.1f".format(c.openSeconds)} s"
         else "Nome da música e do artista no começo", c.openEnabled) {
         Toggle("Mostrar o cartão de título", c.openEnabled) { setCover(c.copy(openEnabled = it)) }

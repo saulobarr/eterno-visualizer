@@ -70,6 +70,11 @@ internal class LyricsRenderer(private val context: Context?) {
     private var vizProgram = 0
     private val vizSpec = FloatArray(64)
     private val vizBox = IntArray(4)
+    // 1.66.0 cinema bars + light.
+    private var cineProgram = 0
+    private var cineCueLines: List<LyricLine>? = null
+    private var cineSpans = LongArray(0)
+    private val cinePhase = FloatArray(3)
     private var trCueLines: List<LyricLine>? = null
     private var trCueKey: LyricTransition? = null
     private var trCues = LongArray(0)
@@ -89,7 +94,7 @@ internal class LyricsRenderer(private val context: Context?) {
         imageTex = 0; imageUri = ""; vao = 0; vbo = 0; bgVao = 0
         partProgram = 0; logoProgram = 0; logoTex = 0; logoUri = ""; fadeProgram = 0
         // The context is gone: its framebuffer and texture went with it.
-        postFbo = 0; postTex = 0; postW = 0; postH = 0; postProgram = 0; postFailW = 0; postFailH = 0; vizProgram = 0
+        postFbo = 0; postTex = 0; postW = 0; postH = 0; postProgram = 0; postFailW = 0; postFailH = 0; vizProgram = 0; cineProgram = 0
         uniforms.clear()
     }
 
@@ -137,6 +142,8 @@ internal class LyricsRenderer(private val context: Context?) {
         drawLyrics(track, timeMs, width, height, clock)
         if (logo.enabled && logo.front) drawLogo(logo, width, height, logoPulse, timeMs)
         if (post) drawCamera(track, cam, tr, timeMs, width, height, clockFor)
+        // After the camera: the bars and the lens stay still while the scene moves.
+        if (track.extras.cinema.active) drawCinema(track, timeMs, width, height, clockFor)
         if (withFade) drawFade(track.background.fade, timeMs, startMs, endMs)
     }
 
@@ -175,6 +182,40 @@ internal class LyricsRenderer(private val context: Context?) {
         GLES30.glBindVertexArray(0)
         GLES30.glDisable(GLES30.GL_BLEND)
         GLES30.glDisable(GLES30.GL_SCISSOR_TEST)
+    }
+
+    /* --------------------------------------------------------------- cinema */
+
+    /** 1.66.0: cinema bars, light rays and lens flare over the finished frame, premultiplied. */
+    private fun drawCinema(track: LyricsTrack, timeMs: Long, width: Int, height: Int, clockFor: (Float) -> LyricBeatClock) {
+        val c = track.extras.cinema
+        if (track.lines !== cineCueLines) { cineCueLines = track.lines; cineSpans = LyricCinemaMath.chorusSpans(track) }
+        val needKick = c.hasLight && c.beat > 0f || c.bars == LyricCinemaBars.KICK
+        val kick = if (needKick) clockFor(LyricCinemaMath.KICK_THRESHOLD).env(timeMs, 220f) else 0f
+        val bar = LyricCinemaMath.barHeight(c, timeMs, cineSpans, kick)
+        if (bar <= 0f && !c.hasLight) return
+        if (cineProgram == 0) cineProgram = runCatching { link(BG_VS, CINEMA_FS) }.onFailure { Log.e(TAG, "Cinema: shader recusado", it) }.getOrDefault(-1)
+        val p = cineProgram
+        if (p <= 0) return
+        LyricCinemaMath.phases(timeMs, cinePhase)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        GLES30.glViewport(0, 0, width, height)
+        GLES30.glUseProgram(p)
+        GLES30.glUniform1f(uniforms.loc(p, "uAspect"), width.toFloat() / height.coerceAtLeast(1))
+        GLES30.glUniform1f(uniforms.loc(p, "uPx"), 1f / height.coerceAtLeast(1))
+        GLES30.glUniform2f(uniforms.loc(p, "uSrc"), c.lightX, c.lightY)
+        GLES30.glUniform3f(uniforms.loc(p, "uLight"), c.rays, c.flare, kick * c.beat)
+        GLES30.glUniform3f(uniforms.loc(p, "uPhase"), cinePhase[0], cinePhase[1], cinePhase[2])
+        GLES30.glUniform3f(uniforms.loc(p, "uLightC"), ((c.lightColor shr 16) and 255) / 255f, ((c.lightColor shr 8) and 255) / 255f, (c.lightColor and 255) / 255f)
+        GLES30.glUniform1f(uniforms.loc(p, "uBar"), bar)
+        GLES30.glUniform3f(uniforms.loc(p, "uBarC"), ((c.barColor shr 16) and 255) / 255f, ((c.barColor shr 8) and 255) / 255f, (c.barColor and 255) / 255f)
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        if (bgVao == 0) { val ids = IntArray(1); GLES30.glGenVertexArrays(1, ids, 0); bgVao = ids[0] }
+        GLES30.glBindVertexArray(bgVao)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        GLES30.glBindVertexArray(0)
+        GLES30.glDisable(GLES30.GL_BLEND)
     }
 
     /* --------------------------------------------------------------- camera */
@@ -1615,6 +1656,61 @@ void main() {
     float glow = uGlow * exp(-max(d, 0.0) / (0.006 + 0.016 * uGlow)) * 0.55;
     float a = clamp(core + glow * (1.0 - core), 0.0, 1.0) * uOpacity;
     frag = vec4(mix(uC1, uC2, t) * a, a);
+}
+"""
+        /**
+         * 1.66.0: cinema bars + light rays + lens flare, premultiplied (light adds, bars cover).
+         * Rays and flare are drawn from the light source alone (no scene sampling), so the pass
+         * works with or without the camera's frame target.
+         */
+        const val CINEMA_FS = """#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 frag;
+uniform float uAspect;
+uniform float uPx;      // one pixel, frame-height units
+uniform vec2 uSrc;      // light source, 0..1 (y down)
+uniform vec3 uLight;    // rays, flare, kick (already scaled by the beat amount)
+uniform vec3 uPhase;    // slow ray phases, radians (wrapped on the CPU)
+uniform vec3 uLightC;
+uniform float uBar;     // bar height on each side, frame-height units
+uniform vec3 uBarC;
+void main() {
+    vec2 p = vec2(vUv.x * uAspect, 1.0 - vUv.y);
+    vec2 s = vec2(uSrc.x * uAspect, uSrc.y);
+    vec2 d = p - s;
+    float r = length(d);
+    float k = uLight.z;
+    vec3 light = vec3(0.0);
+    if (uLight.x > 0.0) {
+        // Beams: products of slow angular sines, sharpened; fade with distance.
+        float a = atan(d.y, d.x + 1e-6);
+        float b1 = 0.5 + 0.5 * sin(a * 7.0 + uPhase.x);
+        float b2 = 0.5 + 0.5 * sin(a * 13.0 - uPhase.y + 1.3);
+        float b3 = 0.5 + 0.5 * sin(a * 23.0 + uPhase.z + 2.1);
+        float beams = b1 * b1 * b1 * (0.45 + 0.55 * b2) + 0.35 * b3 * b3 * b3 * b3;
+        float fall = exp(-r * 1.6) * smoothstep(0.0, 0.05, r);
+        light += uLightC * (beams * fall * 0.55 + exp(-r * 7.0) * 0.35) * uLight.x * (0.7 + 0.6 * k);
+    }
+    if (uLight.y > 0.0) {
+        float f = uLight.y * (0.75 + 0.5 * k);
+        // Anamorphic streak (a thin horizontal line through the source) and a hot core.
+        float streak = exp(-abs(d.y) * 120.0) * exp(-abs(d.x) * 1.4);
+        light += mix(uLightC, vec3(0.45, 0.65, 1.0), 0.45) * streak * f * 0.9;
+        light += uLightC * (exp(-r * 30.0) * 0.9 + exp(-r * 8.0) * 0.25) * f;
+        // Ghosts on the line through the frame centre, each a soft tinted disc.
+        vec2 c = vec2(0.5 * uAspect, 0.5);
+        vec2 g0 = c + (c - s) * 0.35;
+        vec2 g1 = c + (c - s) * 0.8;
+        vec2 g2 = c - (c - s) * 0.45;
+        light += vec3(0.35, 0.6, 1.0) * smoothstep(0.045, 0.02, length(p - g0)) * 0.22 * f;
+        light += vec3(1.0, 0.55, 0.3) * smoothstep(0.09, 0.05, length(p - g1)) * 0.15 * f;
+        light += vec3(0.6, 1.0, 0.6) * smoothstep(0.03, 0.012, length(p - g2)) * 0.25 * f;
+    }
+    float bar = uBar > 0.0 ? max(1.0 - smoothstep(uBar - uPx, uBar + uPx, p.y),
+        smoothstep(1.0 - uBar - uPx, 1.0 - uBar + uPx, p.y)) : 0.0;
+    light = min(light, vec3(1.0)) * (1.0 - bar);
+    frag = vec4(light + uBarC * bar, bar);
 }
 """
         /** Whole-frame fade colour (premultiplied). */

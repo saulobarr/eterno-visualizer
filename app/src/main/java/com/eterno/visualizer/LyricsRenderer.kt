@@ -77,7 +77,7 @@ internal class LyricsRenderer(private val context: Context?) {
      * which turns off the fade out and the logo's exit.
      */
     fun draw(track: LyricsTrack, timeMs: Long, width: Int, height: Int, startMs: Long = 0L, endMs: Long = 0L,
-             clockFor: (Float) -> LyricBeatClock) {
+             withFade: Boolean = true, clockFor: (Float) -> LyricBeatClock) {
         val clock = clockFor(track.beat.threshold)
         val bgBeat = track.background.beat
         val bgClock = if (bgBeat.enabled) clockFor(bgBeat.threshold) else LyricBeatClock.NONE
@@ -107,6 +107,16 @@ internal class LyricsRenderer(private val context: Context?) {
         if (logo.enabled && !logo.front) drawLogo(logo, width, height, logoPulse, timeMs)
         drawLyrics(track, timeMs, width, height, clock)
         if (logo.enabled && logo.front) drawLogo(logo, width, height, logoPulse, timeMs)
+        if (withFade) drawFade(track.background.fade, timeMs, startMs, endMs)
+    }
+
+    /**
+     * 1.61.0: the fade alone, over whatever the scene drew after [draw] with `withFade = false`
+     * (opening card, subscribe button, countdown), so it fades out with the rest of the frame.
+     */
+    fun drawFadeOver(track: LyricsTrack, timeMs: Long, width: Int, height: Int, startMs: Long, endMs: Long) {
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        GLES30.glViewport(0, 0, width, height)
         drawFade(track.background.fade, timeMs, startMs, endMs)
     }
 

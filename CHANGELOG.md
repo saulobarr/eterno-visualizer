@@ -2,6 +2,15 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.61.0-lyrics-scene-extras · Lyrics Studio: aba Cena com cartão de título, contagem e Inscreva-se] — 2026-12-12
+
+- **Aba nova "Cena" no Lyrics Studio** (não aparece na letra por cima da capa, que já tem tudo isso no Cover Stage):
+  - **Cartão de título:** o mesmo cartão de abertura do Cover Stage (estilos, fundo, saída, posição, cor), com o nome da música e do artista.
+  - **Contagem 3, 2, 1:** nas batidas antes da primeira frase, ou também antes de cada frase que volta depois de uma pausa longa (4 a 30 s). Cor ajustável. Usa a grade de batidas da análise, como a contagem do drop.
+  - **Botão Inscreva-se:** o mesmo botão animado do Cover Stage (texto, idioma, tempo, repetição, tamanho, posição, sino, seta, cor).
+- O fade in/out agora cobre também o cartão, a contagem e o botão.
+- Os controles do cartão e do botão viraram componentes compartilhados entre o Cover Stage e o Lyrics Studio (sem mudança para quem usa o Cover Stage).
+
 ## [1.60.0-lyrics-text-fx · Lyrics Studio: 7 efeitos de texto novos] — 2026-12-12
 
 - **Novos em Efeitos → Adicionar efeito:**

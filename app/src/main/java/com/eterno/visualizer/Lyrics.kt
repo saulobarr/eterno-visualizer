@@ -78,6 +78,8 @@ data class LyricsTrack(
     val fx: List<LyricFx> = emptyList(),
     /** 1.15.0: second line with each phrase's translation (off by default). */
     val translation: LyricTranslation = LyricTranslation(),
+    /** 1.61.0: countdown and other scene-wide extras. */
+    val extras: LyricExtras = LyricExtras(),
 ) {
     fun sanitized(): LyricsTrack = copy(
         lines = lines.filter { it.text.isNotBlank() }.take(MAX_LINES)
@@ -86,7 +88,7 @@ data class LyricsTrack(
         translation = translation.sanitized(),
         size = size.coerceIn(.6f, 1.6f), style = style.sanitized(), animation = animation.sanitized(),
         beat = beat.sanitized(), background = background.sanitized(),
-        fx = fx.take(LyricFx.MAX).map { it.sanitized() })
+        fx = fx.take(LyricFx.MAX).map { it.sanitized() }, extras = extras.sanitized())
 
     val timedCount: Int get() = lines.count { it.timed }
 
@@ -100,7 +102,7 @@ data class LyricsTrack(
         put("snap", snapToBeat); put("v", 2)
         put("style", style.toJson()); put("anim", animation.toJson()); put("beat", beat.toJson())
         put("bg", background.toJson()); put("emph", emphasis); put("adlib", adlibs)
-        put("tr", translation.toJson())
+        put("tr", translation.toJson()); put("x", extras.toJson())
         put("fx", JSONArray().apply { fx.forEach { put(it.toJson()) } })
         put("roles", JSONObject().apply { roles.forEach { (r, l) -> put(r.name, l.toJson()) } })
         put("lines", JSONArray().apply { lines.forEach {
@@ -152,7 +154,7 @@ data class LyricsTrack(
                 json.optBoolean("emph", true), json.optBoolean("adlib", true),
                 json.optJSONArray("fx")?.let { a -> (0 until a.length()).mapNotNull { LyricFx.fromJson(a.optJSONObject(it)) } }
                     ?: emptyList(),
-                LyricTranslation.fromJson(json.optJSONObject("tr"))).sanitized()
+                LyricTranslation.fromJson(json.optJSONObject("tr")), LyricExtras.fromJson(json.optJSONObject("x"))).sanitized()
         }
     }
 }

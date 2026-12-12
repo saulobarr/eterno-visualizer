@@ -2,6 +2,11 @@
 
 **Atualizado:** 2026-11-19. **Fase ativa:** Fase 0 do documento-mestre v2.0 (baseline e diagnóstico), com a Fase 1 começando pelos blocos que não mudam o visual.
 
+## Lote dos blocos 61+ — Lyrics Studio: cena, câmera, transições e templates (12/12)
+
+- [x] Bloco 61, 1.61.0-lyrics-scene-extras: aba Cena no Lyrics Studio com o cartão de título e o botão Inscreva-se do Cover Stage (mesmas configurações e passes) e a contagem 3, 2, 1 antes da primeira frase ou depois das pausas (LyricExtras, LyricCountdownCues, CoverHook). O fade cobre tudo. LyricsExtrasTest.
+- [ ] Teste no Redmi do lote 61+.
+
 ## Lote dos blocos 47+ — Shorts e novidades para o YouTube (12/12)
 Pedido do fundador: "Adicione visualizador em volta da capa para shorts tmb, alguns efeitos VHS não aparecem nos shorts. Adicione mais coisas para longos e shorts."
 - [x] Bloco 47, 1.47.0-shorts-parity: o visualizador em volta da capa roda em volta do card do player nos Shorts (os 15 estilos, abrindo junto com o card). Os efeitos VHS e de tela agora aparecem nos Shorts: sobre o fundo preto (antes só 3 dos efeitos ligavam o palco) e, com "Fundo e capa", também por cima do card, num passe próprio depois dele.
@@ -26,7 +31,7 @@ Pedido do fundador: "Então pode implementar outras coisas novas". Observação:
 - [x] Bloco 58, 1.58.0-lyrics-fade-logo: pedido "foco total no Lyrics Studio". Fade in/out do vídeo (cor, atalhos) e do áudio exportado na mesma curva (LyricFadeMath). Logo: 8 animações novas, entrada/saída (8 tipos), atraso, brilho neon, sombra, reflexo (LyricLogoMotion + LOGO_FS novo). LyricsFadeLogoTest (7).
 - [x] Bloco 59, 1.59.0-lyrics-worlds: 10 fundos procedurais novos (Aurora, Pôr do sol retrô, Plasma, Nebulosa, Oceano, Lava, Caleidoscópio, Seda, Dobra estelar, Nuvens) com paleta própria; 6 camadas novas (Pétalas, Confete multicor, Bolhas, Chuva digital, Brilhos, Corações). Conferido renderizando os shaders em WebGL2 (Chromium/SwiftShader). LyricsWorldsTest (5).
 - [x] Bloco 60, 1.60.0-lyrics-text-fx: 7 efeitos de texto novos (Holograma, Neon falhando, Degradê em movimento/arco-íris, Cromado, Pixelado, Fogo, Glitch em blocos) no TEXT_FS, todos com intensidade e reação ao beat. Conferidos renderizando o TEXT_FS com um atlas gerado no navegador (WebGL2). LyricsTextFxTest (4).
-- [ ] Teste no Redmi do lote 54+ (agora 54–60: sete blocos sem teste, acima do limite de 3–4; o fundador pediu o lote de manutenção + Lyrics em 12/12).
+- [x] Teste no Redmi do lote 54–60: aprovado pelo fundador ("Ficou excelente") em 12/12; PRs #192–#198 mesclados na main.
 
 ## Lote dos blocos 44–46 — áudio (12/12)
 Pedido do fundador: "se der para deixar mais sincronizado e fiel, sem deixar nenhuma batida de fora nem os mais fracos seria top. Fiel eu digo o áudio todo, tem que saber analisar tudo."

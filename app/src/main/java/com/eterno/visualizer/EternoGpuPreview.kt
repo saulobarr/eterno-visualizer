@@ -345,6 +345,10 @@ internal class EternoGpuRenderer(
     // 1.43.0 hook, countdown and loop: camera values and the overlay pass.
     private val coverHook = FloatArray(CoverHook.STATE_SIZE)
     private var coverHookAccent = 0xFF3D7A
+    // 1.61.0: Lyrics countdown cues, rebuilt only when the lines or the settings change.
+    private var lyricCueLines: List<LyricLine>? = null
+    private var lyricCueExtras: LyricExtras? = null
+    private var lyricCues: LongArray = CoverHook.NO_TIMES
     private val coverHookViewport = IntArray(4)
     private var coverHookProgram = 0
     // 1.42.0 Player 3D: tilt/breath, and the frame under the card copied for the glass lens.
@@ -749,7 +753,10 @@ internal class EternoGpuRenderer(
             val window = hookWindowUs
             val lyricStartMs = (window?.get(0) ?: 0L) / 1000L
             val lyricEndMs = window?.get(1)?.div(1000L) ?: (beatSync.trackDurationSeconds() * 1000f).toLong()
-            lyricsRenderer.draw(s.lyrics, mediaTimeMs, width, height, lyricStartMs, lyricEndMs) { threshold -> beatSync.lyricClock(threshold) }
+            lyricsRenderer.draw(s.lyrics, mediaTimeMs, width, height, lyricStartMs, lyricEndMs, withFade = false) { threshold -> beatSync.lyricClock(threshold) }
+            // 1.61.0: opening card, subscribe button and countdown, then the fade over all of it.
+            drawLyricsExtras(s, width, height)
+            lyricsRenderer.drawFadeOver(s.lyrics, mediaTimeMs, width, height, lyricStartMs, lyricEndMs)
             updateStats(started, System.nanoTime(), false)
             // Never capture a thumbnail of a style that is only being tried (L2.2).
             if (thumbnailsEnabled && requestedUs == null) ProjectThumbnails.captureIfRequested(width, height)
@@ -1863,6 +1870,36 @@ internal class EternoGpuRenderer(
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         GLES30.glDisable(GLES30.GL_BLEND)
         GLES30.glDisable(GLES30.GL_SCISSOR_TEST)
+        GLES30.glBindVertexArray(0)
+    }
+
+    /**
+     * 1.61.0: the Cover Stage's opening card and subscribe button (same settings, same
+     * passes) and a "3, 2, 1" before the singing, over a Lyrics frame. Media time only;
+     * the countdown waits for the finished analysis, like the Cover Stage's.
+     */
+    private fun drawLyricsExtras(s: VisualizerSettings, w: Int, h: Int) {
+        val c = s.cover
+        if (c.openEnabled) drawCoverOpening(c, s.songTitle, s.songArtist, 0, w, h) else coverOpenText.release()
+        if (c.subEnabled) drawCoverSubscribe(c, 0, w, h) else coverSubText.release()
+        val ex = s.lyrics.extras
+        if (ex.countdown == LyricCountdown.OFF || !s.lyrics.enabled) return
+        if (s.lyrics.lines !== lyricCueLines || ex != lyricCueExtras) {
+            lyricCueLines = s.lyrics.lines; lyricCueExtras = ex
+            lyricCues = LyricCountdownCues.cues(s.lyrics.lines, ex)
+        }
+        if (lyricCues.isEmpty() || !(beatOfflineReady && beatSync.hasTimeline())) return
+        CoverHook.evaluate(LyricCountdownCues.FX, mediaTimeUs, 0L, 0L, lyricCues, beatSync.beatGridUs(),
+            beatSync.editedTimeline()?.rhythm?.bpm ?: 0f, coverHook)
+        if (coverHook[CoverHook.DIGIT] < .5f) return
+        if (coverVao == 0) {
+            val ids = IntArray(1)
+            GLES30.glGenVertexArrays(1, ids, 0)
+            coverVao = ids[0]
+        }
+        coverHookViewport[0] = 0; coverHookViewport[1] = 0
+        coverHookViewport[2] = w; coverHookViewport[3] = h
+        drawHookOverlay(ex.countColor and 0xFFFFFF, 0, coverHookViewport)
         GLES30.glBindVertexArray(0)
     }
 

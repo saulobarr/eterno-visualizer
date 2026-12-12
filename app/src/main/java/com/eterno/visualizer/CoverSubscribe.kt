@@ -16,6 +16,9 @@ import kotlin.math.sin
  * media time, so the preview and the MP4 match frame for frame.
  */
 internal object CoverSubscribe {
+    /** Panel subtitle while the button is on: when it shows and how often it comes back. */
+    fun summary(c: CoverStageControls): String =
+        "Aos ${formatSubTime(c.subAt)}" + (if (c.subEvery > 0f) " · a cada ${c.subEvery.toInt()} s" else "")
     /** Seconds one appearance lasts, from pop-in to gone. */
     const val LENGTH = 4.6f
     const val MIN_EVERY = 10f

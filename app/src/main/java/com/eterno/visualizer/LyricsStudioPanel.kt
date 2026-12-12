@@ -47,6 +47,8 @@ internal enum class LyricsTab(val label: String, val icon: ImageVector) {
     FX("Efeitos", EternoIcons.Effects),
     BEAT("Ritmo", EternoIcons.Rhythm),
     BACKGROUND("Fundo", EternoIcons.Image),
+    /** 1.61.0: what is not text or background (title card, countdown, subscribe…). */
+    SCENE("Cena", EternoIcons.Visual),
 }
 
 /**
@@ -79,7 +81,8 @@ internal fun LyricsStudioPanel(
     overlay: Boolean = false,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    val tabs = LyricsTab.values().filter { !overlay || it != LyricsTab.BACKGROUND }
+    // Over the cover, the Cover Stage already has its own background, card and subscribe button.
+    val tabs = LyricsTab.values().filter { !overlay || (it != LyricsTab.BACKGROUND && it != LyricsTab.SCENE) }
     if (tab !in tabs.indices) tab = 0
     val track = settings.lyrics
     val haptics = com.eterno.visualizer.ui.theme.rememberEternoHaptics()
@@ -144,6 +147,7 @@ internal fun LyricsStudioPanel(
             LyricsTab.FX -> FxTab(track, ::set)
             LyricsTab.BEAT -> BeatTab(track, ::set, overlay)
             LyricsTab.BACKGROUND -> BackgroundTab(track, advanced, ::set, KeyCtx(settings, timeMs, onSettingsChange))
+            LyricsTab.SCENE -> SceneTab(track, ::set, settings.cover) { onSettingsChange(settings.copy(cover = it)) }
         }
         Spacer(Modifier.height(12.dp))
     }
@@ -767,6 +771,36 @@ private fun BackgroundTab(track: LyricsTrack, advanced: Boolean, set: (LyricsTra
 
 private fun fadeSubtitle(f: LyricFade): String = if (!f.active) "Entrar e sair do preto, do branco ou de uma cor"
     else "Entrada ${"%.1f".format(f.inSec)} s · saída ${"%.1f".format(f.outSec)} s" + if (f.audio) " · com áudio" else ""
+
+/* ===================================================================== CENA */
+
+@Composable
+private fun SceneTab(track: LyricsTrack, set: (LyricsTrack) -> Unit, c: CoverStageControls, setCover: (CoverStageControls) -> Unit) {
+    val ex = track.extras
+    fun x(v: LyricExtras) = set(track.copy(extras = v))
+    Group("01", "Cartão de título", if (c.openEnabled) "${c.openStyle.label} · ${"%.1f".format(c.openSeconds)} s"
+        else "Nome da música e do artista no começo", c.openEnabled) {
+        Toggle("Mostrar o cartão de título", c.openEnabled) { setCover(c.copy(openEnabled = it)) }
+        if (c.openEnabled) CoverOpeningControls(c, setCover, CoverOpening.LYRICS_NOTE)
+    }
+    Group("02", "Contagem 3, 2, 1", ex.countdown.label, ex.countdown != LyricCountdown.OFF) {
+        ScrollRow { LyricCountdown.values().forEach { m -> Chip(m.label, ex.countdown == m) { x(ex.copy(countdown = m)) } } }
+        Text(ex.countdown.hint, color = LMuted, fontSize = 11.sp)
+        if (ex.countdown == LyricCountdown.GAPS)
+            Level("Pausa que traz a contagem", ex.countGapSec, LyricExtras.MIN_GAP..LyricExtras.MAX_GAP, default = 8f,
+                display = "%.0f s".format(ex.countGapSec)) { x(ex.copy(countGapSec = kotlin.math.round(it))) }
+        if (ex.countdown != LyricCountdown.OFF) {
+            ColorSetting("Cor da contagem", ex.countColor) { x(ex.copy(countColor = it)) }
+            Text("Os números caem nas batidas da música: aparecem quando a análise do ritmo termina. " +
+                "Uma frase que começa antes de uns 2 segundos fica sem contagem.", color = LMuted, fontSize = 11.sp)
+        }
+    }
+    Group("03", "Botão Inscreva-se", if (c.subEnabled) CoverSubscribe.summary(c) else "Um botão animado que aparece, é clicado e toca o sino",
+        c.subEnabled) {
+        Toggle("Mostrar o botão", c.subEnabled) { setCover(c.copy(subEnabled = it)) }
+        if (c.subEnabled) CoverSubscribeControls(c, setCover, CoverStageControls.spotlight())
+    }
+}
 
 /* ================================================================ keyframes */
 

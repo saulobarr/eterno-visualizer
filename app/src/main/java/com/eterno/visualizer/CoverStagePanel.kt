@@ -1402,111 +1402,13 @@ internal fun CoverStagePanel(
             if (c.openEnabled) "${c.openStyle.label} · ${"%.1f".format(c.openSeconds)} s"
             else "Título, artista e uma chamada nos primeiros segundos", c.openEnabled) {
             CompactToggle("Ativar", c.openEnabled) { set(c.copy(openEnabled = it)) }
-            if (c.openEnabled) {
-                Text("Aparece no começo do vídeo, parado (sem tremer), e depois abre para o palco. " +
-                    "Título e artista vazios usam os da música, quando preenchidos no projeto. A entrada do palco, " +
-                    "o nome da música e o player esperam o cartão abrir; o botão Inscreva-se espera ele terminar.", color = EternoColors.Muted, fontSize = 11.sp)
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    CoverOpenStyle.values().forEach { style ->
-                        EternoChip(label = style.label, selected = c.openStyle == style, onClick = {
-                            haptics.tick(); set(c.copy(openFx = c.openFx.copy(style = style)))
-                        })
-                    }
-                }
-                Text(c.openStyle.subtitle, color = EternoColors.Muted, fontSize = 11.sp)
-                CompactLevel("Duração", c.openSeconds, CoverOpening.MIN_SECONDS..CoverOpening.MAX_SECONDS,
-                    display = "%.1f s".format(c.openSeconds), default = 3.5f) {
-                    set(c.copy(openFx = c.openFx.copy(seconds = kotlin.math.round(it * 2f) / 2f)))
-                }
-                OutlinedTextField(value = c.openKicker,
-                    onValueChange = { onSettingsChange(settings.copy(cover = c.copy(openFx = c.openFx.copy(
-                        kicker = it.replace('\n', ' ').take(CoverOpening.MAX_KICKER))))) },
-                    label = { Text("Chamada (em cima)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = c.openTitle,
-                    onValueChange = { onSettingsChange(settings.copy(cover = c.copy(openFx = c.openFx.copy(
-                        title = it.replace('\n', ' ').take(CoverOpening.MAX_TEXT))))) },
-                    label = { Text("Título (vazio = nome da música)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = c.openSubtitle,
-                    onValueChange = { onSettingsChange(settings.copy(cover = c.copy(openFx = c.openFx.copy(
-                        subtitle = it.replace('\n', ' ').take(CoverOpening.MAX_TEXT))))) },
-                    label = { Text("Linha de baixo (vazio = artista)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                HexSetting("Cor de destaque (#RRGGBB)", c.openAccentHex) { set(c.copy(openFx = c.openFx.copy(accentHex = it))) }
-                Text("Fundo do cartão", color = EternoColors.Text, fontSize = 12.sp)
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    CoverOpenBackdrop.values().forEach { v ->
-                        EternoChip(label = v.label, selected = c.openFx.backdrop == v, onClick = {
-                            haptics.tick(); set(c.copy(openFx = c.openFx.copy(backdrop = v)))
-                        })
-                    }
-                }
-                Text("Saída", color = EternoColors.Text, fontSize = 12.sp)
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    CoverOpenExit.values().forEach { v ->
-                        EternoChip(label = v.label, selected = c.openFx.exit == v, onClick = {
-                            haptics.tick(); set(c.copy(openFx = c.openFx.copy(exit = v)))
-                        })
-                    }
-                }
-                Text("Posição dos textos", color = EternoColors.Text, fontSize = 12.sp)
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    CoverOpenPlace.values().forEach { v ->
-                        EternoChip(label = v.label, selected = c.openFx.place == v, onClick = {
-                            haptics.tick(); set(c.copy(openFx = c.openFx.copy(place = v)))
-                        })
-                    }
-                }
-                CompactLevel("Tamanho dos textos", c.openFx.size, CoverOpenFx.MIN_SIZE..CoverOpenFx.MAX_SIZE,
-                    display = "${(c.openFx.size * 100).toInt()}%", default = 1f) {
-                    set(c.copy(openFx = c.openFx.copy(size = it)))
-                }
-                CompactToggle("Linha de destaque", c.openFx.line) { set(c.copy(openFx = c.openFx.copy(line = it))) }
-                Text("\"Do estilo\" usa o fundo e a saída próprios de cada estilo. Sem fundo, o cartão fica só com os textos por cima do palco.",
-                    color = EternoColors.Muted, fontSize = 11.sp)
-            }
+            if (c.openEnabled) CoverOpeningControls(c, ::set, CoverOpening.STAGE_NOTE)
         }
 
         PersonalizationGroup("🔔", "Botão Inscreva-se",
-            if (c.subEnabled) "Aos ${formatSubTime(c.subAt)}" + (if (c.subEvery > 0f) " · a cada ${c.subEvery.toInt()} s" else "")
-            else "Um botão animado que aparece, é clicado e toca o sino", c.subEnabled) {
+            if (c.subEnabled) CoverSubscribe.summary(c) else "Um botão animado que aparece, é clicado e toca o sino", c.subEnabled) {
             CompactToggle("Ativar", c.subEnabled) { set(c.copy(subEnabled = it)) }
-            if (c.subEnabled) {
-                Text("Desenhado do zero, sem marca de nenhuma plataforma. Uma seta entra, clica, " +
-                    "o botão vira \"inscrito\" e o sino balança.", color = EternoColors.Muted, fontSize = 11.sp)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    val current = CoverSubscribe.languageOf(c)
-                    CoverSubscribe.Language.values().forEach { lang ->
-                        EternoChip(label = lang.label, selected = current == lang, onClick = {
-                            haptics.tick(); set(c.copy(subText = lang.text, subDoneText = lang.done))
-                        })
-                    }
-                }
-                CompactLevel("Aparece em", c.subAt, 0f..300f, display = formatSubTime(c.subAt), default = d.subAt) {
-                    set(c.copy(subAt = kotlin.math.round(it)))
-                }
-                CompactLevel("Repetir", c.subEvery, 0f..CoverSubscribe.MAX_EVERY,
-                    display = if (c.subEvery <= 0f) "Só uma vez" else "a cada ${c.subEvery.toInt()} s", default = 0f) {
-                    val v = kotlin.math.round(it / 5f) * 5f
-                    set(c.copy(subEvery = if (v < CoverSubscribe.MIN_EVERY) 0f else v))
-                }
-                CompactLevel("Tamanho", c.subSize, 0f..1f, default = d.subSize) { set(c.copy(subSize = it)) }
-                CompactLevel("Posição horizontal", c.subX, 0f..1f, default = d.subX) { set(c.copy(subX = it)) }
-                CompactLevel("Posição vertical", c.subY, 0f..1f, default = d.subY) { set(c.copy(subY = it)) }
-                OutlinedTextField(value = c.subText,
-                    onValueChange = { onSettingsChange(settings.copy(cover = c.copy(
-                        subText = it.replace('\n', ' ').take(CoverSubscribe.MAX_TEXT)))) },
-                    label = { Text("Texto do botão") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = c.subDoneText,
-                    onValueChange = { onSettingsChange(settings.copy(cover = c.copy(
-                        subDoneText = it.replace('\n', ' ').take(CoverSubscribe.MAX_TEXT)))) },
-                    label = { Text("Texto depois do clique") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                CompactToggle("Sino", c.subBell) { set(c.copy(subBell = it)) }
-                CompactToggle("Seta clicando", c.subCursor) { set(c.copy(subCursor = it)) }
-                HexSetting("Cor do botão (#RRGGBB)", c.subColorHex) { set(c.copy(subColorHex = it)) }
-            }
+            if (c.subEnabled) CoverSubscribeControls(c, ::set, d)
         }
 
         val stk = c.stageFx
@@ -1811,7 +1713,115 @@ private fun CoverPlayerGroup(c: CoverStageControls, set: (CoverStageControls) ->
 }
 
 /** "0:08" style time for the subscribe button sliders. */
-private fun formatSubTime(sec: Float): String {
+internal fun formatSubTime(sec: Float): String {
     val t = sec.coerceAtLeast(0f).toInt()
     return "%d:%02d".format(t / 60, t % 60)
+}
+
+/**
+ * Opening title card settings (1.30.0), shared by the Cover Stage and, since 1.61.0, the
+ * Lyrics Studio: both write the same [CoverStageControls.openFx] and draw the same card.
+ */
+@Composable
+internal fun CoverOpeningControls(c: CoverStageControls, set: (CoverStageControls) -> Unit, note: String) {
+    val haptics = com.eterno.visualizer.ui.theme.rememberEternoHaptics()
+    Text(note, color = EternoColors.Muted, fontSize = 11.sp)
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        CoverOpenStyle.values().forEach { style ->
+            EternoChip(label = style.label, selected = c.openStyle == style, onClick = {
+                haptics.tick(); set(c.copy(openFx = c.openFx.copy(style = style)))
+            })
+        }
+    }
+    Text(c.openStyle.subtitle, color = EternoColors.Muted, fontSize = 11.sp)
+    CompactLevel("Duração", c.openSeconds, CoverOpening.MIN_SECONDS..CoverOpening.MAX_SECONDS,
+        display = "%.1f s".format(c.openSeconds), default = 3.5f) {
+        set(c.copy(openFx = c.openFx.copy(seconds = kotlin.math.round(it * 2f) / 2f)))
+    }
+    OutlinedTextField(value = c.openKicker,
+        onValueChange = { set(c.copy(openFx = c.openFx.copy(
+            kicker = it.replace('\n', ' ').take(CoverOpening.MAX_KICKER)))) },
+        label = { Text("Chamada (em cima)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+    OutlinedTextField(value = c.openTitle,
+        onValueChange = { set(c.copy(openFx = c.openFx.copy(
+            title = it.replace('\n', ' ').take(CoverOpening.MAX_TEXT)))) },
+        label = { Text("Título (vazio = nome da música)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+    OutlinedTextField(value = c.openSubtitle,
+        onValueChange = { set(c.copy(openFx = c.openFx.copy(
+            subtitle = it.replace('\n', ' ').take(CoverOpening.MAX_TEXT)))) },
+        label = { Text("Linha de baixo (vazio = artista)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+    HexSetting("Cor de destaque (#RRGGBB)", c.openAccentHex) { set(c.copy(openFx = c.openFx.copy(accentHex = it))) }
+    Text("Fundo do cartão", color = EternoColors.Text, fontSize = 12.sp)
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        CoverOpenBackdrop.values().forEach { v ->
+            EternoChip(label = v.label, selected = c.openFx.backdrop == v, onClick = {
+                haptics.tick(); set(c.copy(openFx = c.openFx.copy(backdrop = v)))
+            })
+        }
+    }
+    Text("Saída", color = EternoColors.Text, fontSize = 12.sp)
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        CoverOpenExit.values().forEach { v ->
+            EternoChip(label = v.label, selected = c.openFx.exit == v, onClick = {
+                haptics.tick(); set(c.copy(openFx = c.openFx.copy(exit = v)))
+            })
+        }
+    }
+    Text("Posição dos textos", color = EternoColors.Text, fontSize = 12.sp)
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        CoverOpenPlace.values().forEach { v ->
+            EternoChip(label = v.label, selected = c.openFx.place == v, onClick = {
+                haptics.tick(); set(c.copy(openFx = c.openFx.copy(place = v)))
+            })
+        }
+    }
+    CompactLevel("Tamanho dos textos", c.openFx.size, CoverOpenFx.MIN_SIZE..CoverOpenFx.MAX_SIZE,
+        display = "${(c.openFx.size * 100).toInt()}%", default = 1f) {
+        set(c.copy(openFx = c.openFx.copy(size = it)))
+    }
+    CompactToggle("Linha de destaque", c.openFx.line) { set(c.copy(openFx = c.openFx.copy(line = it))) }
+    Text("\"Do estilo\" usa o fundo e a saída próprios de cada estilo. Sem fundo, o cartão fica só com os textos por cima do palco.",
+        color = EternoColors.Muted, fontSize = 11.sp)
+}
+
+/** Subscribe button settings (1.26.0), shared by the Cover Stage and the Lyrics Studio (1.61.0). */
+@Composable
+internal fun CoverSubscribeControls(c: CoverStageControls, set: (CoverStageControls) -> Unit, d: CoverStageControls) {
+    val haptics = com.eterno.visualizer.ui.theme.rememberEternoHaptics()
+    Text("Desenhado do zero, sem marca de nenhuma plataforma. Uma seta entra, clica, " +
+        "o botão vira \"inscrito\" e o sino balança.", color = EternoColors.Muted, fontSize = 11.sp)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        val current = CoverSubscribe.languageOf(c)
+        CoverSubscribe.Language.values().forEach { lang ->
+            EternoChip(label = lang.label, selected = current == lang, onClick = {
+                haptics.tick(); set(c.copy(subText = lang.text, subDoneText = lang.done))
+            })
+        }
+    }
+    CompactLevel("Aparece em", c.subAt, 0f..300f, display = formatSubTime(c.subAt), default = d.subAt) {
+        set(c.copy(subAt = kotlin.math.round(it)))
+    }
+    CompactLevel("Repetir", c.subEvery, 0f..CoverSubscribe.MAX_EVERY,
+        display = if (c.subEvery <= 0f) "Só uma vez" else "a cada ${c.subEvery.toInt()} s", default = 0f) {
+        val v = kotlin.math.round(it / 5f) * 5f
+        set(c.copy(subEvery = if (v < CoverSubscribe.MIN_EVERY) 0f else v))
+    }
+    CompactLevel("Tamanho", c.subSize, 0f..1f, default = d.subSize) { set(c.copy(subSize = it)) }
+    CompactLevel("Posição horizontal", c.subX, 0f..1f, default = d.subX) { set(c.copy(subX = it)) }
+    CompactLevel("Posição vertical", c.subY, 0f..1f, default = d.subY) { set(c.copy(subY = it)) }
+    OutlinedTextField(value = c.subText,
+        onValueChange = { set(c.copy(
+            subText = it.replace('\n', ' ').take(CoverSubscribe.MAX_TEXT))) },
+        label = { Text("Texto do botão") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+    OutlinedTextField(value = c.subDoneText,
+        onValueChange = { set(c.copy(
+            subDoneText = it.replace('\n', ' ').take(CoverSubscribe.MAX_TEXT))) },
+        label = { Text("Texto depois do clique") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+    CompactToggle("Sino", c.subBell) { set(c.copy(subBell = it)) }
+    CompactToggle("Seta clicando", c.subCursor) { set(c.copy(subCursor = it)) }
+    HexSetting("Cor do botão (#RRGGBB)", c.subColorHex) { set(c.copy(subColorHex = it)) }
 }

@@ -140,14 +140,17 @@ internal object CoverOpening {
     fun applyFx(fx: CoverOpenFx, out: FloatArray) {
         val k = fx.size.coerceIn(CoverOpenFx.MIN_SIZE, CoverOpenFx.MAX_SIZE)
         val ty = out[2]
-        for (i in intArrayOf(0, 4, 6)) out[i] = ty + (out[i] - ty) * k
-        for (i in intArrayOf(1, 3, 7)) out[i] *= k
+        // Indices written out: this runs every frame and must not allocate.
+        out[0] = ty + (out[0] - ty) * k
+        out[4] = ty + (out[4] - ty) * k
+        out[6] = ty + (out[6] - ty) * k
+        out[1] *= k; out[3] *= k; out[7] *= k
         out[5] *= k
         // Keep the whole block inside the frame after the move.
         val top = out[0] - out[1]
         val bottom = out[6] + out[7]
         val shift = fx.place.offset.coerceIn(minOf(.06f - top, 0f), maxOf(.94f - bottom, 0f))
-        for (i in intArrayOf(0, 2, 4, 6)) out[i] += shift
+        out[0] += shift; out[2] += shift; out[4] += shift; out[6] += shift
     }
 
     private fun smooth(x: Float): Float {
@@ -249,7 +252,8 @@ void main() {
         px += (vec2(hashf(f + 1.0), hashf(f + 7.0)) - 0.5) * uLayA.w * uRes.y * 0.10 * exp(-landed * 9.0);
     }
     vec4 o = vec4(0.0);
-    vec2 cv = vUv - 0.5;
+    // The slide exit carries the vignette and halo up with the card.
+    vec2 cv = ex > 2.5 && ex < 3.5 ? vec2(px.x / uRes.x, 1.0 - px.y / uRes.y) - 0.5 : vUv - 0.5;
     float bd = uOpt.x;
     float own = ex < 0.5 ? 1.0 : closed;     // the look's own backdrop while it is still closed
     float barOp = ex < 0.5 ? op : 0.0;
@@ -272,7 +276,7 @@ void main() {
         over(o, uAccent, edge * 0.8 * step(0.001, barOp) * own);
     } else if (look == 3) {
         // Glitch: black with TV lines.
-        float line = step(0.5, fract(px.y / 3.0));
+        float line = smoothstep(0.35, 0.5, abs(fract(vUv.y * 240.0) - 0.5));
         over(o, vec3(0.0), 0.90 * closed);
         over(o, uAccent, 0.05 * line * closed);
     } else if (look == 5 || look == 4) {
@@ -342,13 +346,15 @@ void main() {
             float w = rowWidth(0, th);
             float left = c.x - 0.5 * w;
             float steps = max(floor(uRowA[0] / 0.55 + 0.5), 1.0);
-            float rev = floor(uIn.y * steps + 0.001) / steps;
+            // Even pace: undo the entrance's smoothstep to type at a steady rate.
+            float lin = clamp(0.5 - sin(asin(clamp(1.0 - 2.0 * uIn.y, -1.0, 1.0)) / 3.0), 0.0, 1.0);
+            float rev = floor(lin * steps + 0.001) / steps;
             float edgeX = left + rev * w;
-            alpha = step(px.x, edgeX) * fade;
+            alpha = clamp(edgeX - px.x + 0.5, 0.0, 1.0) * fade;
             float blink = landed < 0.0 ? 1.0 : step(0.5, fract(landed * 1.6));
             float bar = clamp(hh * 0.035 - abs(px.x - edgeX - hh * 0.06), 0.0, 1.0)
                 * clamp(hh * 0.42 - abs(px.y - c.y), 0.0, 1.0);
-            over(o, uAccent, bar * blink * fade);
+            over(o, uAccent, bar * blink * fade * step(1e-3, uRowA[0]));
         } else if (look == 5) {
             // Impact: the title falls in big and lands.
             float sc = 1.0 + 1.6 * (1.0 - uIn.y) * (1.0 - uIn.y);
@@ -390,7 +396,7 @@ void main() {
     // Impact flash on landing.
     if (look == 5 && landed >= 0.0 && landed < 0.6) over(o, vec3(1.0), 0.38 * exp(-landed * 9.0) * fade);
     // Slide: the card leaves through the top edge. Wipe: a lit edge sweeps it away to the right.
-    if (ex > 2.5 && ex < 3.5) o *= step(px.y, uRes.y);
+    if (ex > 2.5 && ex < 3.5) o *= clamp(uRes.y - px.y + 0.5, 0.0, 1.0);
     if (ex > 3.5) {
         float edgeX = op * uRes.x * 1.15 - 0.08 * uRes.x;
         o *= clamp((px0.x - edgeX) / max(0.04 * uRes.x, 1.0), 0.0, 1.0);

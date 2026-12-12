@@ -707,8 +707,43 @@ private fun BackgroundTab(track: LyricsTrack, advanced: Boolean, set: (LyricsTra
             Level("Opacidade", lg.opacity, 0f..1f, default = 1f) { l(lg.copy(opacity = it)) }
             if (advanced) Level("Rotação", lg.rotation, -180f..180f, default = 0f, display = "${lg.rotation.roundToInt()}°") { l(lg.copy(rotation = it)) }
             Toggle("Na frente da letra", lg.front) { l(lg.copy(front = it)) }
+            Label("Animação")
             ScrollRow { LogoAnim.values().forEach { m -> Chip(m.label, lg.anim == m) { l(lg.copy(anim = m)) } } }
+            if (lg.anim != LogoAnim.NONE) Level("Força da animação", lg.animAmount, 0f..2f, default = 1f) { l(lg.copy(animAmount = it)) }
+            if (lg.anim.kick) Text("Reage aos kicks analisados da música (prévia = MP4).", color = LMuted, fontSize = 11.sp)
+            Label("Entrada")
+            ScrollRow { LogoIntro.values().forEach { m -> Chip(m.label, lg.intro == m) { l(lg.copy(intro = m)) } } }
+            Label("Saída no fim do vídeo")
+            ScrollRow { LogoIntro.values().forEach { m -> Chip(m.label, lg.outro == m) { l(lg.copy(outro = m)) } } }
+            if (lg.intro != LogoIntro.NONE || lg.outro != LogoIntro.NONE)
+                Level("Duração da entrada e da saída", lg.introSec, .2f..3f, default = .8f, display = "%.1f s".format(lg.introSec)) { l(lg.copy(introSec = it)) }
+            Level("Aparecer depois de", lg.delaySec, 0f..30f, default = 0f, display = "%.1f s".format(lg.delaySec)) { l(lg.copy(delaySec = it)) }
+            Label("Acabamento do logo")
+            Level("Brilho neon", lg.glow, 0f..1f, default = 0f) { l(lg.copy(glow = it)) }
+            if (lg.glow > 0f) ColorSetting("Cor do brilho", lg.glowColor) { l(lg.copy(glowColor = it)) }
+            Level("Sombra", lg.shadow, 0f..1f, default = 0f) { l(lg.copy(shadow = it)) }
+            Level("Reflexo de luz", lg.shine, 0f..1f, default = 0f) { l(lg.copy(shine = it)) }
         }
+    }
+    Group("04", "Fade in e fade out", fadeSubtitle(bg.fade), bg.fade.active) {
+        val fd = bg.fade
+        fun f(v: LyricFade) = s(bg.copy(fade = v))
+        ScrollRow {
+            Chip("Sem fade", !fd.active) { f(fd.copy(inSec = 0f, outSec = 0f)) }
+            Chip("Suave", fd.inSec == 1.5f && fd.outSec == 3f) { f(fd.copy(inSec = 1.5f, outSec = 3f)) }
+            Chip("Cinema", fd.inSec == 3f && fd.outSec == 5f) { f(fd.copy(inSec = 3f, outSec = 5f)) }
+            Chip("Rápido", fd.inSec == .5f && fd.outSec == 1f) { f(fd.copy(inSec = .5f, outSec = 1f)) }
+        }
+        Level("Fade in (começo)", fd.inSec, 0f..8f, default = 0f, display = "%.1f s".format(fd.inSec)) { f(fd.copy(inSec = it)) }
+        Level("Fade out (final)", fd.outSec, 0f..12f, default = 0f, display = "%.1f s".format(fd.outSec)) { f(fd.copy(outSec = it)) }
+        ScrollRow {
+            Chip("Preto", fd.color == 0xFF000000.toInt()) { f(fd.copy(color = 0xFF000000.toInt())) }
+            Chip("Branco", fd.color == 0xFFFFFFFF.toInt()) { f(fd.copy(color = 0xFFFFFFFF.toInt())) }
+        }
+        ColorSetting("Cor do fade", fd.color) { f(fd.copy(color = it)) }
+        Toggle("O áudio também faz fade", fd.audio) { f(fd.copy(audio = it)) }
+        Text("O fade acontece no começo e no fim do vídeo exportado. Num corte (Shorts, gancho), vale para as bordas do corte; na prévia, para o começo e o fim da música.",
+            color = LMuted, fontSize = 11.sp)
     }
     Group("04", "Cor e luz", "Saturação, tom e luz vazada", advanced) {
         Level("Saturação", bg.saturation, 0f..2f, default = 1f) { s(bg.copy(saturation = it)) }
@@ -721,6 +756,9 @@ private fun BackgroundTab(track: LyricsTrack, advanced: Boolean, set: (LyricsTra
         Level("Granulado", bg.grain, 0f..0.3f, default = .05f) { s(bg.copy(grain = it)) }
     }
 }
+
+private fun fadeSubtitle(f: LyricFade): String = if (!f.active) "Entrar e sair do preto, do branco ou de uma cor"
+    else "Entrada ${"%.1f".format(f.inSec)} s · saída ${"%.1f".format(f.outSec)} s" + if (f.audio) " · com áudio" else ""
 
 /* ================================================================ keyframes */
 

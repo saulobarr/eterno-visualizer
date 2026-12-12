@@ -2,6 +2,20 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.58.0-lyrics-fade-logo · Lyrics Studio: fade in/out e efeitos de logo] — 2026-12-12
+
+- **Novo, Fundo → "Fade in e fade out":** o vídeo do Lyrics entra e sai de preto, branco ou uma cor à escolha.
+  - Atalhos: Sem fade, Suave (1,5 s / 3 s), Cinema (3 s / 5 s) e Rápido (0,5 s / 1 s). Os tempos também se ajustam à mão: até 8 s de entrada e 12 s de saída.
+  - "O áudio também faz fade" (ligado de fábrica): a exportação abaixa e sobe o som na mesma curva da imagem.
+  - O fade acompanha o vídeo exportado. Num corte (Shorts, gancho, vários Shorts), ele fica nas bordas do corte; na prévia, no começo e no fim da música.
+- **Novo, efeitos do logo (Fundo → Logo):**
+  - 8 animações novas: Pulsar no kick, Respirar, Girar, Balançar, Tremer no kick, Batimento, RGB no kick e Neon falhando. Todas têm controle de força.
+  - Entrada e saída: Aparecer, Pop, Descer, Subir, Zoom de longe, Girar, Desfoque e Glitch, com duração ajustável. A saída acontece no fim do vídeo.
+  - "Aparecer depois de" de 0 a 30 s.
+  - Acabamento: brilho neon com cor, sombra e reflexo de luz que atravessa o logo.
+- Tudo é calculado pelo tempo da mídia, então prévia e MP4 ficam iguais. As animações "no kick" usam os kicks analisados.
+- Projetos antigos abrem iguais: sem fade, e Flutuar e Glitch com o mesmo movimento de antes.
+
 ## [1.57.0-maintenance · Manutenção e otimização] — 2026-12-12
 
 - **Otimização:** o motor de vídeo (prévia e exportação) e o motor do Lyrics guardam as posições das variáveis dos shaders. Antes, cada quadro pedia cerca de 500 buscas por nome ao driver de vídeo; agora cada nome é buscado uma vez por sessão de GL (`GlUniformCache`). O visual não muda, só sobra CPU no quadro.

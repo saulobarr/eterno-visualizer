@@ -49,6 +49,8 @@ internal class LyricsRenderer(private val context: Context?) {
     private var logoUri = ""
     private var logoAspect = 1f
     private var instances: FloatBuffer = alloc(64)
+    private var fadeProgram = 0
+    private val logoMotion = FloatArray(LyricLogoMotion.SIZE)
     /** Uniform locations of the programs above (never deleted; cleared with the context). */
     private val uniforms = GlUniformCache()
 
@@ -62,11 +64,17 @@ internal class LyricsRenderer(private val context: Context?) {
     fun reset() {
         bgProgram = 0; textProgram = 0; atlasTex = 0; atlasKey = ""; cells.clear(); atlasLines = null
         imageTex = 0; imageUri = ""; vao = 0; vbo = 0; bgVao = 0
-        partProgram = 0; logoProgram = 0; logoTex = 0; logoUri = ""
+        partProgram = 0; logoProgram = 0; logoTex = 0; logoUri = ""; fadeProgram = 0
         uniforms.clear()
     }
 
-    fun draw(track: LyricsTrack, timeMs: Long, width: Int, height: Int, clockFor: (Float) -> LyricBeatClock) {
+    /**
+     * [startMs] / [endMs]: media times of the first and last frame of the exported window
+     * (the whole song in the preview); [endMs] <= [startMs] when the length is unknown,
+     * which turns off the fade out and the logo's exit.
+     */
+    fun draw(track: LyricsTrack, timeMs: Long, width: Int, height: Int, startMs: Long = 0L, endMs: Long = 0L,
+             clockFor: (Float) -> LyricBeatClock) {
         val clock = clockFor(track.beat.threshold)
         val bgBeat = track.background.beat
         val bgClock = if (bgBeat.enabled) clockFor(bgBeat.threshold) else LyricBeatClock.NONE
@@ -88,9 +96,35 @@ internal class LyricsRenderer(private val context: Context?) {
         drawBackground(track.background, timeMs, width, height, bgPulse)
         drawParticles(track.background, timeMs, width, height, bgClock, bgEnv)
         val logo = track.background.logo
-        if (logo.enabled && !logo.front) drawLogo(logo, width, height, 1f + .12f * bgEnv * bgBeat.logoPulse, timeMs)
+        if (logo.enabled) {
+            val kick = if (LyricLogoMotion.needsKick(logo)) clockFor(bgBeat.threshold).env(timeMs, 200f) else 0f
+            LyricLogoMotion.compute(logo, timeMs, startMs, endMs, kick, logoMotion)
+        }
+        val logoPulse = 1f + .12f * bgEnv * bgBeat.logoPulse
+        if (logo.enabled && !logo.front) drawLogo(logo, width, height, logoPulse, timeMs)
         drawLyrics(track, timeMs, width, height, clock)
-        if (logo.enabled && logo.front) drawLogo(logo, width, height, 1f + .12f * bgEnv * bgBeat.logoPulse, timeMs)
+        if (logo.enabled && logo.front) drawLogo(logo, width, height, logoPulse, timeMs)
+        drawFade(track.background.fade, timeMs, startMs, endMs)
+    }
+
+    /* ----------------------------------------------------------------- fade */
+
+    private fun drawFade(fade: LyricFade, timeMs: Long, startMs: Long, endMs: Long) {
+        val cover = LyricFadeMath.cover(fade, timeMs, startMs, endMs)
+        if (cover <= .001f) return
+        if (fadeProgram == 0) fadeProgram = runCatching { link(BG_VS, FADE_FS) }.onFailure { Log.e(TAG, "Fade: shader recusado", it) }.getOrDefault(-1)
+        if (fadeProgram <= 0) return
+        val p = fadeProgram
+        GLES30.glUseProgram(p)
+        GLES30.glUniform4f(uniforms.loc(p, "uColor"), ((fade.color shr 16) and 255) / 255f * cover,
+            ((fade.color shr 8) and 255) / 255f * cover, (fade.color and 255) / 255f * cover, cover)
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        if (bgVao == 0) { val ids = IntArray(1); GLES30.glGenVertexArrays(1, ids, 0); bgVao = ids[0] }
+        GLES30.glBindVertexArray(bgVao)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        GLES30.glBindVertexArray(0)
+        GLES30.glDisable(GLES30.GL_BLEND)
     }
 
     /**
@@ -228,13 +262,6 @@ internal class LyricsRenderer(private val context: Context?) {
 
     /* ----------------------------------------------------------------- logo */
 
-    private fun logoHash(n: Int): Float {
-        var h = n * 374761393 + 668265263
-        h = (h xor (h ushr 13)) * 1274126177
-        h = h xor (h ushr 16)
-        return (h and 0xFFFF) / 65535f
-    }
-
     private fun drawLogo(logo: LyricLogo, width: Int, height: Int, pulse: Float, timeMs: Long) {
         if (logoProgram <= 0) return
         if (logo.uri != logoUri) {
@@ -243,28 +270,31 @@ internal class LyricsRenderer(private val context: Context?) {
             logoTex = loaded.first; logoAspect = loaded.second; logoUri = logo.uri
         }
         if (logoTex == 0) return
+        val m = logoMotion
+        val opacity = logo.opacity * m[LyricLogoMotion.ALPHA]
+        if (opacity <= .001f || m[LyricLogoMotion.SCALE] <= .001f) return
         val p = logoProgram
         GLES30.glUseProgram(p)
         fun u(n: String) = uniforms.loc(p, n)
-        val w = logo.size * width * pulse
+        val pad = LyricLogoMotion.pad(logo)
+        val w = logo.size * width * pulse * m[LyricLogoMotion.SCALE]
         val h = w / logoAspect.coerceAtLeast(.05f)
-        val tSec = timeMs / 1000f
-        var cx = logo.x * width
-        var cy = logo.y * height
-        var opacity = logo.opacity
-        when (logo.anim) {
-            LogoAnim.NONE -> {}
-            LogoAnim.FLOAT -> cy += kotlin.math.sin(tSec * 1.6f) * height * .012f
-            LogoAnim.GLITCH -> {
-                val step = kotlin.math.floor(tSec * 12f).toInt()
-                if (logoHash(step) < .3f) { cx += (logoHash(step + 7) - .5f) * width * .06f; opacity *= .6f }
-            }
-        }
-        GLES30.glUniform2f(u("uCenter"), cx, cy)
-        GLES30.glUniform2f(u("uHalf"), w / 2f, h / 2f)
-        GLES30.glUniform1f(u("uRot"), Math.toRadians(logo.rotation.toDouble()).toFloat())
+        GLES30.glUniform2f(u("uCenter"), (logo.x + m[LyricLogoMotion.DX]) * width, (logo.y + m[LyricLogoMotion.DY]) * height)
+        GLES30.glUniform2f(u("uHalf"), w / 2f * (1f + 2f * pad), h / 2f * (1f + 2f * pad))
+        GLES30.glUniform1f(u("uRot"), Math.toRadians(logo.rotation.toDouble()).toFloat() + m[LyricLogoMotion.ROT])
         GLES30.glUniform2f(u("uFrame"), width.toFloat(), height.toFloat())
         GLES30.glUniform1f(u("uOpacity"), opacity)
+        GLES30.glUniform1f(u("uPad"), pad)
+        // Halo and shadow softness from the mip chain: ~4% of the logo, the same at any image size.
+        val lod = (kotlin.math.ln(max(1f, max(w, h) * .04f)) / kotlin.math.ln(2f)).coerceIn(0f, 7f)
+        GLES30.glUniform1f(u("uSoftLod"), lod)
+        GLES30.glUniform1f(u("uGlow"), logo.glow)
+        color3(u("uGlowColor"), logo.glowColor)
+        GLES30.glUniform1f(u("uShadow"), logo.shadow)
+        GLES30.glUniform1f(u("uShine"), if (m[LyricLogoMotion.SHINE] >= -.5f) logo.shine else 0f)
+        GLES30.glUniform1f(u("uShinePos"), m[LyricLogoMotion.SHINE])
+        GLES30.glUniform1f(u("uSplit"), m[LyricLogoMotion.SPLIT])
+        GLES30.glUniform1f(u("uBlurLod"), m[LyricLogoMotion.BLUR])
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, logoTex)
         GLES30.glUniform1i(u("uTex"), 0)
@@ -902,14 +932,69 @@ void main() {
     vUv = c * 0.5 + 0.5;
 }
 """
+        /**
+         * Logo (premultiplied texture) with optional neon halo, drop shadow, light sweep,
+         * RGB split and soft focus. The quad is grown by [uPad] so halo and shadow fit;
+         * samples outside the logo read as transparent (the texture clamps to its edge).
+         */
         const val LOGO_FS = """#version 300 es
 precision highp float;
 in vec2 vUv;
 out vec4 frag;
 uniform sampler2D uTex;
 uniform float uOpacity;
+uniform float uPad;
+uniform float uSoftLod;
+uniform float uGlow;
+uniform vec3 uGlowColor;
+uniform float uShadow;
+uniform float uShine;
+uniform float uShinePos;
+uniform float uSplit;
+uniform float uBlurLod;
+vec4 tap(vec2 uv, float lod) {
+    if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return vec4(0.0);
+    return textureLod(uTex, uv, lod);
+}
 void main() {
-    frag = texture(uTex, vUv) * uOpacity;
+    vec2 uv = (vUv - 0.5) * (1.0 + 2.0 * uPad) + 0.5;
+    vec4 c = tap(uv, uBlurLod);
+    if (uSplit > 0.001) {
+        float o = 0.035 * uSplit;
+        vec4 r = tap(uv + vec2(o, 0.0), uBlurLod);
+        vec4 b = tap(uv - vec2(o, 0.0), uBlurLod);
+        c = vec4(r.r, c.g, b.b, max(c.a, max(r.a, b.a)));
+    }
+    if (uShine > 0.001) {
+        float d = (uv.x + (1.0 - uv.y) * 0.45) / 1.45 - uShinePos;
+        c.rgb += vec3(c.a) * exp(-d * d / 0.0035) * uShine * 0.9;
+    }
+    vec4 under = vec4(0.0);
+    if (uShadow > 0.001) {
+        float s = tap(uv - vec2(0.035, 0.06), uSoftLod + 0.5).a * uShadow * 0.75;
+        under = vec4(0.0, 0.0, 0.0, s);
+    }
+    if (uGlow > 0.001) {
+        float g = tap(uv, uSoftLod).a * 0.6;
+        for (int i = 0; i < 8; i++) {
+            float a = float(i) * 0.785398;
+            vec2 d = vec2(cos(a), sin(a)) * uPad;
+            g += tap(uv + d * 0.35, uSoftLod).a * 0.25 + tap(uv + d * 0.7, uSoftLod + 1.0).a * 0.15;
+        }
+        float ga = clamp(g * uGlow, 0.0, 1.0);
+        under = vec4(uGlowColor * ga, ga * 0.85) + under * (1.0 - ga * 0.85);
+    }
+    vec4 o = c + under * (1.0 - c.a);
+    frag = vec4(min(o.rgb, vec3(1.0)), clamp(o.a, 0.0, 1.0)) * uOpacity;
+}
+"""
+        /** Whole-frame fade colour (premultiplied). */
+        const val FADE_FS = """#version 300 es
+precision mediump float;
+out vec4 frag;
+uniform vec4 uColor;
+void main() {
+    frag = uColor;
 }
 """
         const val TEXT_VS = """#version 300 es

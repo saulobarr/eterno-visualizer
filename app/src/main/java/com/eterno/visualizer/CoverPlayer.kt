@@ -105,6 +105,22 @@ internal object CoverPlayerMath {
     }
 
     /**
+     * 1.50.0: the card leaves the hook's zoom and shake out (it draws with the POST's camera
+     * minus the hook) while the stage takes them, so the ring round the card would drift
+     * during the hook. Maps [box] (from [ringBox]) to where the card shows on the stage:
+     * stage point = card point / zoom + shake (uv shake, x scaled by [aspect]). The rest of
+     * the camera is shared and scales the offset by (1 - 1/zoom): a few thousandths, left out.
+     */
+    fun hookAlign(box: FloatArray, zoom: Float, shakeX: Float, shakeY: Float, aspect: Float) {
+        val z = if (zoom.isFinite() && zoom > 1e-3f) zoom else 1f
+        box[BOX_X] = box[BOX_X] / z + shakeX * aspect
+        box[BOX_Y] = box[BOX_Y] / z + shakeY
+        box[BOX_HW] /= z
+        box[BOX_HH] /= z
+        box[BOX_R] /= z
+    }
+
+    /**
      * 1.47.0: how far the ring round the card is open for the card's [intro] (0..1): the
      * card's own lens/edge curve, so the capsule's ring waits until the dot has become the pill.
      */

@@ -2879,6 +2879,9 @@ internal class EternoGpuRenderer(
         val ringRound = if (player) true else c.coverVisible
         if (player) {
             CoverPlayerMath.ringBox(c.playerStyle, aspect, c.playerSize, c.playerY, coverP3d[CoverPlayer3d.SCALE], coverRingBox)
+            // 1.50.0: the ring stays on the card through the hook's zoom and shake.
+            CoverPlayerMath.hookAlign(coverRingBox, coverHook[CoverHook.ZOOM], coverHook[CoverHook.SHAKE_X],
+                coverHook[CoverHook.SHAKE_Y], aspect)
         }
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRingBox"),
             if (player) coverRingBox[CoverPlayerMath.BOX_X] else 0f, if (player) coverRingBox[CoverPlayerMath.BOX_Y] else 0f,

@@ -56,6 +56,31 @@ class ShortsParityTest {
         assertTrue(a.contentEquals(b))
     }
 
+    @Test fun ringFollowsTheCardThroughTheHook() {
+        val aspect = 9f / 16f
+        val b = box(CoverPlayerStyle.GLASS, aspect)
+        val same = b.copyOf()
+        CoverPlayerMath.hookAlign(same, 1f, 0f, 0f, aspect)
+        assertTrue(same.contentEquals(b))
+        // Where the stage shows the card: a card point X sits at stage point X / zoom + shake.
+        val z = 1.25f; val sx = .02f; val sy = -.01f
+        val a = b.copyOf()
+        CoverPlayerMath.hookAlign(a, z, sx, sy, aspect)
+        assertEquals(b[CoverPlayerMath.BOX_X] / z + sx * aspect, a[CoverPlayerMath.BOX_X], 1e-6f)
+        assertEquals(b[CoverPlayerMath.BOX_Y] / z + sy, a[CoverPlayerMath.BOX_Y], 1e-6f)
+        assertEquals(b[CoverPlayerMath.BOX_HW] / z, a[CoverPlayerMath.BOX_HW], 1e-6f)
+        assertEquals(b[CoverPlayerMath.BOX_R] / z, a[CoverPlayerMath.BOX_R], 1e-6f)
+        // Round trip through the two cameras: screen d -> card point d/zc + sc, stage point d/zp + sp.
+        val sp = .03f; val sc = sp - sx; val zc = 1.1f; val zp = zc * z
+        val d = .2f
+        val cardPt = (d / zc + sc) * aspect   // frame x of a card point under screen d
+        val stagePt = (d / zp + sp) * aspect
+        val mapped = cardPt / z + sx * aspect
+        // Equal up to the card camera's own (1 - 1/zoom) * shake term.
+        assertEquals(stagePt, mapped, kotlin.math.abs(sc * (1f - 1f / z) * aspect) + 1e-5f)
+        assertTrue(src("EternoGpuPreview.kt").contains("CoverPlayerMath.hookAlign(coverRingBox, coverHook[CoverHook.ZOOM]"))
+    }
+
     @Test fun ringOpensWithTheCardsOwnCurve() {
         assertEquals(0f, CoverPlayerMath.ringOpen(CoverPlayerStyle.GLASS, 0f), 0f)
         assertEquals(1f, CoverPlayerMath.ringOpen(CoverPlayerStyle.GLASS, 1f), 0f)

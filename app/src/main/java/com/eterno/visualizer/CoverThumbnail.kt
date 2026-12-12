@@ -23,7 +23,9 @@ import kotlin.math.min
 /** Where the frame of the thumbnail comes from. */
 enum class ThumbMoment(val label: String, val subtitle: String) {
     DROP("No drop", "O golpe mais forte logo depois do drop, achado pela análise"),
-    PLAYHEAD("Onde parei", "O ponto da música em que o player está agora")
+    PLAYHEAD("Onde parei", "O ponto da música em que o player está agora"),
+    /** 1.56.0: the strongest hit of another good stretch (for A/B variants). */
+    SECOND("Outro momento", "O golpe mais forte de outro bom trecho da música, longe do drop")
 }
 
 enum class ThumbTitlePlace(val label: String) { LEFT("Esquerda"), BOTTOM("Embaixo"), CENTER("Centro") }
@@ -44,6 +46,26 @@ data class ThumbOptions(
 
 /** Pure parts of the thumbnail, testable on the JVM. */
 internal object CoverThumbnailMath {
+    /**
+     * 1.56.0: three clearly different thumbnails for YouTube's "Test & compare" (up to 3):
+     * file suffix and options. Different frame, title place and font in each.
+     */
+    val AB_VARIANTS: List<Pair<String, ThumbOptions>> = listOf(
+        "A" to ThumbOptions(ThumbMoment.DROP, true, ThumbTitlePlace.LEFT, ThumbFont.ANTON),
+        "B" to ThumbOptions(ThumbMoment.SECOND, true, ThumbTitlePlace.CENTER, ThumbFont.BEBAS),
+        "C" to ThumbOptions(ThumbMoment.DROP, true, ThumbTitlePlace.BOTTOM, ThumbFont.MONTSERRAT),
+    )
+
+    /** "Song_thumb.jpg" → "Song_thumb_B.jpg". */
+    fun variantName(name: String, suffix: String): String {
+        val dot = name.lastIndexOf('.')
+        return if (dot > 0) name.substring(0, dot) + "_" + suffix + name.substring(dot) else "${name}_$suffix.jpg"
+    }
+
+    /** The other stretch for [ThumbMoment.SECOND]: the first moment that is not the drop's clip. */
+    fun otherMoment(moments: List<LongRange>, dropStartMs: Long?): Long? =
+        moments.firstOrNull { dropStartMs == null || kotlin.math.abs(it.first - dropStartMs) >= EternoTikTokExport.DEFAULT_CLIP_MS }?.first
+
     const val WIDTH = 1280
     const val HEIGHT = 720
     /** YouTube's limit for a custom thumbnail. */
@@ -148,11 +170,14 @@ internal object CoverThumbnail {
         val c = settings.cover
         val timeUs = when (options.moment) {
             ThumbMoment.PLAYHEAD -> (playheadMs * 1000L).coerceIn(0L, max(0L, durationUs - 1L))
-            ThumbMoment.DROP -> {
+            ThumbMoment.DROP, ThumbMoment.SECOND -> {
                 val energy = if (timeline.intensity.size == timeline.timesUs.size) timeline.intensity else timeline.bass
                 val drop = beatSync.dropWindowMs(durationUs / 1000L, EternoTikTokExport.DEFAULT_CLIP_MS)
+                val start = if (options.moment == ThumbMoment.SECOND) CoverThumbnailMath.otherMoment(
+                    EternoTikTokExport.findMoments(timeline, durationUs / 1000L, 3, EternoTikTokExport.DEFAULT_CLIP_MS),
+                    drop?.first) ?: drop?.first else drop?.first
                 CoverThumbnailMath.momentUs(timeline.timesUs, energy, timeline.kickTimesUs, timeline.kickStrengths,
-                    durationUs, drop?.first, if (c.introOutro) c.introSeconds else 0f,
+                    durationUs, start, if (c.introOutro) c.introSeconds else 0f,
                     if (c.introOutro) c.outroSeconds else 0f)
             }
         }

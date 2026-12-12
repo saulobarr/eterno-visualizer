@@ -2,6 +2,15 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.56.0-thumb-ab · 3 thumbnails para o teste A/B] — 2026-12-12
+
+- **Novo:** em Exportar → Thumbnail do YouTube, o botão "3 versões para o teste A/B". Ele gera três thumbnails para o "Testar e comparar" do YouTube:
+  - A: drop, título à esquerda, fonte Anton.
+  - B: outro momento forte da música, título no centro, fonte Bebas.
+  - C: drop, título embaixo, fonte Montserrat.
+- As três ficam na pasta que você escolher, com os nomes _A, _B e _C.
+- Novo momento "Outro momento" também na thumbnail única: o golpe mais forte de outro bom trecho, longe do drop.
+
 ## [1.55.0-youtube-loudness · Volume no padrão do YouTube] — 2026-12-12
 
 - **Novo (opcional, desligado de fábrica):** em Exportar → Presets, o botão "Volume no padrão do YouTube".

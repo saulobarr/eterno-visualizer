@@ -13,8 +13,8 @@ android {
         applicationId = "com.eterno.visualizer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 193
-        versionName = "1.50.0-card-ring-hook"
+        versionCode = 194
+        versionName = "1.51.0-now-playing"
     }
 
     // A stable signature must be injected by GitHub Actions Secrets.

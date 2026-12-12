@@ -1272,10 +1272,35 @@ internal fun CoverStagePanel(
         }
 
         PersonalizationGroup("☰", "Lista de faixas · mix",
-            if (c.trackEnabled) "${CoverTrackList.parse(c.trackList).size} faixas · ${c.trackCorner.label}"
-            else "Para mixes: a lista no canto com a faixa atual destacada", c.trackEnabled) {
-            CompactToggle("Ativar", c.trackEnabled) { set(c.copy(trackEnabled = it)) }
-            if (c.trackEnabled) {
+            if (c.trackEnabled || c.stageFx.nowPlaying) "${CoverTrackList.parse(c.trackList).size} faixas · " +
+                listOfNotNull(c.trackCorner.label.takeIf { c.trackEnabled }, "agora tocando".takeIf { c.stageFx.nowPlaying }).joinToString(" · ")
+            else "Para mixes: a lista no canto e o aviso \"Agora tocando\"", c.trackEnabled || c.stageFx.nowPlaying) {
+            val np = c.stageFx
+            CompactToggle("Lista no canto", c.trackEnabled) { set(c.copy(trackEnabled = it)) }
+            CompactToggle("Aviso \"Agora tocando / A seguir\"", np.nowPlaying) { set(c.copy(stageFx = np.copy(nowPlaying = it))) }
+            if (np.nowPlaying) {
+                Text("Um cartão entra pela esquerda quando cada faixa começa e, se quiser, avisa a próxima " +
+                    "uns segundos antes. Escreva \"Artista - Música\" na linha para mostrar o artista embaixo. " +
+                    "Usa a cor de destaque da lista.", color = EternoColors.Muted, fontSize = 11.sp)
+                CompactToggle("Avisar a próxima (A seguir)", np.nowNext) { set(c.copy(stageFx = np.copy(nowNext = it))) }
+                CompactLevel("Fica na tela", np.nowSec, CoverNowPlaying.MIN_SEC..CoverNowPlaying.MAX_SEC,
+                    display = "%.1f s".format(np.nowSec), default = 5f) {
+                    set(c.copy(stageFx = np.copy(nowSec = kotlin.math.round(it * 2f) / 2f)))
+                }
+                CompactLevel("Posição vertical", np.nowY, .10f..0.92f, default = .80f) { set(c.copy(stageFx = np.copy(nowY = it))) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("Português" to ("AGORA TOCANDO" to "A SEGUIR"), "English" to ("NOW PLAYING" to "UP NEXT")).forEach { (name, l) ->
+                        EternoChip(label = name, selected = np.nowLabel == l.first && np.nextLabel == l.second, onClick = {
+                            haptics.tick(); set(c.copy(stageFx = np.copy(nowLabel = l.first, nextLabel = l.second)))
+                        })
+                    }
+                }
+                if (c.trackEnabled && !c.trackCorner.top && c.trackCorner.left && np.nowY > .6f) {
+                    Text("A lista também está embaixo à esquerda: suba o aviso ou mude o canto da lista.",
+                        color = EternoColors.Text, fontSize = 11.sp)
+                }
+            }
+            if (c.trackEnabled || np.nowPlaying) {
                 val tracks = remember(c.trackList) { CoverTrackList.parse(c.trackList) }
                 Text("Uma faixa por linha, com o tempo em que ela começa no áudio: \"0:00 Abertura\", " +
                     "\"3:25 Segunda faixa\", \"1:02:10 Final\". A lista fica parada no canto e destaca a que está tocando.",
@@ -1300,28 +1325,30 @@ internal fun CoverStagePanel(
                         copied = true
                     }) { Text(if (copied) "Capítulos copiados" else "Copiar capítulos para a descrição") }
                 }
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    CoverCorner.values().forEach { k ->
-                        EternoChip(label = k.label, selected = c.trackCorner == k, onClick = {
-                            haptics.tick(); set(c.copy(trackCorner = k))
-                        })
+                if (c.trackEnabled) {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        CoverCorner.values().forEach { k ->
+                            EternoChip(label = k.label, selected = c.trackCorner == k, onClick = {
+                                haptics.tick(); set(c.copy(trackCorner = k))
+                            })
+                        }
                     }
+                    val sameCorner = listOfNotNull(
+                        "a etiqueta de BPM e tom".takeIf { c.tagEnabled && c.tagCorner == c.trackCorner },
+                        "a assinatura".takeIf { c.authorEnabled && c.authorCorner == c.trackCorner },
+                        "o logo".takeIf { c.logoEnabled && c.logoCorner == c.trackCorner })
+                    if (sameCorner.isNotEmpty()) {
+                        Text("No mesmo canto: ${sameCorner.joinToString(", ")}. Escolha outro canto para a lista ou para eles.",
+                            color = EternoColors.Text, fontSize = 11.sp)
+                    }
+                    CompactLevel("Linhas visíveis", c.trackRows.toFloat(),
+                        CoverTrackList.MIN_ROWS.toFloat()..CoverTrackList.MAX_ROWS.toFloat(),
+                        display = "${c.trackRows}", default = 5f) { set(c.copy(trackRows = it.roundToInt())) }
+                    CompactLevel("Tamanho", c.trackSize, 0f..1f, default = d.trackSize) { set(c.copy(trackSize = it)) }
+                    CompactLevel("Fundo do painel", c.trackPanel, 0f..1f, default = d.trackPanel) { set(c.copy(trackPanel = it)) }
+                    CompactLevel("Afastar da borda", c.trackOffsetY, 0f..1f, default = 0f) { set(c.copy(trackOffsetY = it)) }
                 }
-                val sameCorner = listOfNotNull(
-                    "a etiqueta de BPM e tom".takeIf { c.tagEnabled && c.tagCorner == c.trackCorner },
-                    "a assinatura".takeIf { c.authorEnabled && c.authorCorner == c.trackCorner },
-                    "o logo".takeIf { c.logoEnabled && c.logoCorner == c.trackCorner })
-                if (sameCorner.isNotEmpty()) {
-                    Text("No mesmo canto: ${sameCorner.joinToString(", ")}. Escolha outro canto para a lista ou para eles.",
-                        color = EternoColors.Text, fontSize = 11.sp)
-                }
-                CompactLevel("Linhas visíveis", c.trackRows.toFloat(),
-                    CoverTrackList.MIN_ROWS.toFloat()..CoverTrackList.MAX_ROWS.toFloat(),
-                    display = "${c.trackRows}", default = 5f) { set(c.copy(trackRows = it.roundToInt())) }
-                CompactLevel("Tamanho", c.trackSize, 0f..1f, default = d.trackSize) { set(c.copy(trackSize = it)) }
-                CompactLevel("Fundo do painel", c.trackPanel, 0f..1f, default = d.trackPanel) { set(c.copy(trackPanel = it)) }
-                CompactLevel("Afastar da borda", c.trackOffsetY, 0f..1f, default = 0f) { set(c.copy(trackOffsetY = it)) }
                 HexSetting("Cor de destaque (#RRGGBB)", c.trackColorHex) { set(c.copy(trackColorHex = it)) }
             }
         }

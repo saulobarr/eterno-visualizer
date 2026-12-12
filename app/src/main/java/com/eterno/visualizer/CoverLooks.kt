@@ -67,7 +67,8 @@ internal object CoverLooks {
                 shakeStrength = .60f, beatVignette = .70f, beatColor = .40f,
                 beatColorMode = CoverBeatColorMode.SATURATE, sectionsEnabled = true,
                 transitionStyle = CoverTransitionStyle.FLASH, particleStyle = CoverParticleStyle.SPARKS,
-                particleAmount = .60f, fxGrain = .14f, dropFx = CoverDropFx(CoverDropStyle.PHONK, .70f))
+                particleAmount = .60f, fxGrain = .14f, dropFx = CoverDropFx(CoverDropStyle.PHONK, .70f),
+                editFx = CoverEditFx(CoverEditStyle.HARD, .60f, .45f, onlyDrops = true))
             CoverLook.VHS_90 -> b.copy(
                 vhsTracking = .40f, vhsJitter = .35f, vhsChroma = .50f, vhsScanlines = .50f, vhsNoise = .30f,
                 vhsTape = .60f, fxCrt = .50f, shakeTrigger = CoverShakeTrigger.SNARE,
@@ -137,7 +138,8 @@ internal object CoverLooks {
                 ringStyle = CoverRingStyle.SCOPE, ringAmount = .60f, ringRainbow = true,
                 shakeTrigger = CoverShakeTrigger.KICK, shakeStyle = CoverShakeStyle.PUNCH,
                 shakeStrength = .50f, shakeDepth = .60f, sectionsEnabled = true,
-                transitionStyle = CoverTransitionStyle.ZOOM, dropFx = CoverDropFx(CoverDropStyle.TRAP, .60f))
+                transitionStyle = CoverTransitionStyle.ZOOM, dropFx = CoverDropFx(CoverDropStyle.TRAP, .60f),
+                editFx = CoverEditFx(CoverEditStyle.TIKTOK, .55f, .40f))
         }
         return merge(fx, current, keepIdentity = true)
     }

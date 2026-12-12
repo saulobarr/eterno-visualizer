@@ -746,6 +746,34 @@ internal fun CoverStagePanel(
             }
         }
 
+        PersonalizationGroup("✂️", "Edição automática",
+            if (c.editFx.on) "${c.editFx.style.label} · ${(c.editFx.density * 100).toInt()}% dos kicks"
+            else "Cortes de editor no beat: zoom-soco, chicote, rampa, flash, espelho", c.editFx.on) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                CoverEditStyle.values().forEach { st ->
+                    EternoChip(label = st.label, selected = c.editFx.style == st, onClick = {
+                        haptics.tick(); set(c.copy(editFx = c.editFx.copy(style = st)))
+                    })
+                }
+            }
+            Text(c.editFx.style.subtitle, color = EternoColors.Muted, fontSize = 11.sp)
+            if (c.editFx.style != CoverEditStyle.OFF) {
+                CompactLevel("Força", c.editFx.amount, 0f..1f, default = .7f) {
+                    set(c.copy(editFx = c.editFx.copy(amount = it)))
+                }
+                CompactLevel("Quantidade de cortes", c.editFx.density, 0f..1f, default = .6f) {
+                    set(c.copy(editFx = c.editFx.copy(density = it)))
+                }
+                CompactToggle("Cortar só no trecho pesado", c.editFx.onlyDrops) {
+                    set(c.copy(editFx = c.editFx.copy(onlyDrops = it)))
+                }
+                Text("Cada corte é diferente do anterior e cai num kick da análise. No trecho calmo corta " +
+                    "a metade. Vale para o vídeo longo e para os Shorts (o cartão acompanha a câmera). " +
+                    "Começa quando a análise termina.", color = EternoColors.Muted, fontSize = 11.sp)
+            }
+        }
+
         PersonalizationGroup("🎬", "Efeitos de cinema",
             "Grade de filme, faixas pretas, risco anamórfico e rampa de velocidade", CoverCinemaFx.active(c)) {
             Text("Grade de cor", color = EternoColors.Text, fontSize = 12.sp)

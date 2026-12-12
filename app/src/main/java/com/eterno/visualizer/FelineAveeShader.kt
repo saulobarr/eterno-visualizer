@@ -456,6 +456,7 @@ uniform vec2 uFilmGrade;      // 1.35.0: Cover Stage film grade (style 0 off .. 
 uniform vec4 uFilmTint;       // 1.36.0: Cover Stage colour change over the whole frame (rgb, amount)
 uniform vec4 uDrop;           // 1.40.0 drop director: colour drain, light pulse, shockwave strength, shockwave age (s, <0 none)
 uniform vec4 uDropTint;       // 1.40.0: colour of the heavy part (rgb, amount)
+uniform float uMirror;        // 1.41.0: 1 = beat edit mirror cut (flip left-right)
 """ + COMMON + """
 // 1.35.0: Cover Stage film grades, over every layer before the letterbox.
 vec3 filmGrade(vec3 c, float style) {
@@ -559,6 +560,8 @@ void main() {
         float band = exp(-x * x) * (1.0 - smoothstep(0.5, 1.3, uDrop.w));
         uv -= (dq / max(r, 1e-4)) / vec2(ar, 1.0) * band * 0.045 * uDrop.z;
     }
+    // Beat edit mirror cut: the whole frame flips left-right around its middle.
+    if (uMirror > 0.5) uv.x = 1.0 - uv.x;
     vec2 split = uSplit + (vUv - c) * (uCinemaCa * 0.018);
     float vlen = length(uVel);
     // Still camera: one sample instead of ten.

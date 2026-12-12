@@ -328,6 +328,12 @@ internal class EternoGpuRenderer(
     private var coverSheen = CoverSheenTrack.EMPTY
     private var coverCameraBars = -1
     private var coverShakeBus: MusicEventBus? = null
+    // 1.41.0 beat edit: the cut plan is rebuilt only when the analysis or the setting changes.
+    private var coverEditBus: MusicEventBus? = null
+    private var coverEditSections: SectionMap? = null
+    private var coverEditFxKey: CoverEditFx? = null
+    private var coverEditPlan = CoverEditPlan.EMPTY
+    private val coverEdit = FloatArray(CoverEdit.STATE_SIZE)
     private var coverShakeTrigger = CoverShakeTrigger.OFF
     private var coverShakeThreshold = -1f
     private var coverShakeEvery = 0
@@ -1524,6 +1530,7 @@ internal class EternoGpuRenderer(
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uFilmTint"), 0f, 0f, 0f, 0f)
         uniform4f(p, "uDrop", 0f, 0f, 0f, -1f)
         uniform4f(p, "uDropTint", 0f, 0f, 0f, 0f)
+        uniform1f(p, "uMirror", 0f)
         uniform1f(p, "uCinemaDrop", dropEnv)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         EffectCostMeter.endPass(5)
@@ -1653,6 +1660,7 @@ internal class EternoGpuRenderer(
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uFilmTint"), 0f, 0f, 0f, 0f)
         uniform4f(p, "uDrop", 0f, 0f, 0f, -1f)
         uniform4f(p, "uDropTint", 0f, 0f, 0f, 0f)
+        uniform1f(p, "uMirror", 0f)
         uniform1f(p, "uCinemaDrop", dropEnv)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
     }
@@ -2364,6 +2372,17 @@ internal class EternoGpuRenderer(
         CoverDrop.evaluate(c.dropFx, cineSections.dropTimesUs, cineSections.heaviness(mediaTimeUs), mediaTimeUs, coverDrop)
         val dropStyle = c.dropFx.style
         val dropBuild = coverDrop[CoverDrop.BUILD]
+        // Beat edit (1.41.0): one cut per chosen kick, only from the finished analysis.
+        if (c.editFx.on && beatOfflineReady && beatSync.hasTimeline()) {
+            val bus = beatSync.events()
+            if (bus !== coverEditBus || cineSections !== coverEditSections || c.editFx != coverEditFxKey) {
+                coverEditBus = bus; coverEditSections = cineSections; coverEditFxKey = c.editFx
+                coverEditPlan = CoverEdit.plan(c.editFx, bus, cineSections)
+            }
+            CoverEdit.evaluate(c.editFx, coverEditPlan, mediaTimeUs, coverEdit)
+        } else {
+            coverEdit.fill(0f); coverEdit[CoverEdit.ZOOM] = 1f
+        }
         val dropHit = coverDrop[CoverDrop.HIT]
         if (dropBuild > 0f || dropHit > 0f) {
             coverScale *= (1f - .14f * dropStyle.shrink * dropBuild) * (1f + .16f * dropStyle.punch * dropHit)
@@ -2759,33 +2778,38 @@ internal class EternoGpuRenderer(
         val whip = coverSection[CoverSectionFx.WHIP]
         val spin = coverSection[CoverSectionFx.SPIN]
         val rgbShock = coverSection[CoverSectionFx.RGB]
-        val velX = postCamera[7] + shakeVx + .030f * whip
+        val velX = postCamera[7] + shakeVx + .030f * whip + coverEdit[CoverEdit.VEL_X]
         val velY = postCamera[8] + shakeVy
         // A tiny zoom hit is not worth the 10-tap radial blur path.
         val shakeAmount = if (cam && coverShake[3] * .8f >= .01f) coverShake[3] * .8f else 0f
         val split = if (cam) coverShake[6] else 0f
-        val postShakeX = postCamera[0] + cinemaParams[4] + camX + .035f * whip + coverDrop[CoverDrop.RUMBLE_X] / aspect
-        val postShakeY = postCamera[1] + cinemaParams[5] + camY + coverDrop[CoverDrop.RUMBLE_Y]
-        val postRoll = postCamera[2] + (if (cam) coverShake[2] else 0f) + CoverSectionFx.SPIN_ROLL * spin
+        val postShakeX = postCamera[0] + cinemaParams[4] + camX + .035f * whip + coverDrop[CoverDrop.RUMBLE_X] / aspect +
+            coverEdit[CoverEdit.SHAKE_X]
+        val postShakeY = postCamera[1] + cinemaParams[5] + camY + coverDrop[CoverDrop.RUMBLE_Y] + coverEdit[CoverEdit.SHAKE_Y]
+        val editRoll = coverEdit[CoverEdit.ROLL]
+        val postRoll = postCamera[2] + (if (cam) coverShake[2] else 0f) + CoverSectionFx.SPIN_ROLL * spin + editRoll
         val punch = coverSection[3]
         val postZoom = (postCamera[3] + cinemaParams[6]) * camZoom * (1f + .12f * punch) *
             (1f + .15f * kotlin.math.abs(whip)) * (1f + .05f * rgbShock) *
             CoverSectionFx.rollCover(CoverSectionFx.SPIN_ROLL * spin, aspect) *
-            (1f + .10f * dropStyle.punch * dropHit) * (1f + 2.3f * .010f * dropStyle.rumble * dropBuild * max(1f, 1f / aspect))
+            (1f + .10f * dropStyle.punch * dropHit) * (1f + 2.3f * .010f * dropStyle.rumble * dropBuild * max(1f, 1f / aspect)) *
+            coverEdit[CoverEdit.ZOOM] * CoverSectionFx.rollCover(editRoll, aspect)
         uniform2f(p, "uShake", postShakeX, postShakeY)
         uniform1f(p, "uRoll", postRoll)
         uniform1f(p, "uZoom", postZoom)
         // Like the shake: a fading punch below 1% is not worth the 10-tap blur.
-        val punchSum = .25f * punch + .18f * kotlin.math.abs(spin) + .06f * rgbShock + .22f * dropStyle.punch * dropHit
+        val punchSum = .25f * punch + .18f * kotlin.math.abs(spin) + .06f * rgbShock + .22f * dropStyle.punch * dropHit +
+            coverEdit[CoverEdit.PUNCH]
         // A strong whip smear needs the 10-tap path: the 4-tap one shows ghost copies.
         val punchAmount = if (punchSum >= .01f) punchSum
-            else if (kotlin.math.abs(whip) > .02f) .004f else 0f
+            else if (kotlin.math.abs(whip) > .02f || kotlin.math.abs(coverEdit[CoverEdit.VEL_X]) > .02f) .004f else 0f
         uniform1f(p, "uAmount", postCamera[4] + shakeAmount + punchAmount)
         val glitchSplit = .010f * coverSection[4] + .022f * rgbShock + .028f * dropStyle.split * dropHit
         uniform2f(p, "uSplit", postCamera[5] + split + glitchSplit, postCamera[6] - split * .4f)
         uniform2f(p, "uVel", velX, velY)
-        uniform1f(p, "uImpactFrame", if (s.impactFrames) beatSync.impactAt(now) *
-            s.effectStack.gain(StackEffect.IMPACT).coerceIn(0f, 1f) else 0f)
+        uniform1f(p, "uImpactFrame", max(if (s.impactFrames) beatSync.impactAt(now) *
+            s.effectStack.gain(StackEffect.IMPACT).coerceIn(0f, 1f) else 0f, coverEdit[CoverEdit.INVERT]))
+        uniform1f(p, "uMirror", coverEdit[CoverEdit.MIRROR])
         uniform1f(p, "uCinemaFlare", cinemaParams[0])
         uniform3f(p, "uCinemaFlareColor", cinemaParams[1], cinemaParams[2], cinemaParams[3])
         uniform1f(p, "uCinemaCa", cinemaParams[7])

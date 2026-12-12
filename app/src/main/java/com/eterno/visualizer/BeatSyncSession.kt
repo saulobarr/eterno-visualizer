@@ -208,6 +208,17 @@ internal class BeatSyncBridge {
      * follows the song even before (or without) the PCM timeline. NO_TIME with no song
      * loaded, so an empty editor keeps its idle animation.
      */
+    /**
+     * 1.45.0 tap calibration: the player position at [eventNs] (System.nanoTime base),
+     * with no display lead and no offset, i.e. what the player reports as heard then.
+     * NO_TIME while paused or with no song.
+     */
+    fun heardUsAt(eventNs: Long): Long {
+        val p = anchor.get()
+        if (!hasMedia || !p.playing) return PlaybackClock.NO_TIME
+        return PlaybackClock.positionUs(p.posUs, p.sampledAtNs, eventNs, p.speed, true, 0L)
+    }
+
     fun playbackUs(offsetMs: Int): Long {
         if (!hasMedia) return PlaybackClock.NO_TIME
         val p = anchor.get()

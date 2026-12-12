@@ -33,6 +33,9 @@ class CoverDropTest {
         assertEquals(0f, hit[CoverDrop.AGE], 1e-6f)
         assertEquals(0f, hit[CoverDrop.INDEX], 0f)
         assertEquals(0f, at(on, 12_000_000L)[CoverDrop.HIT], 0f)
+        // The burst outlives the flash: still in the air at 1.8 s, gone after the longest life.
+        assertEquals(1.8f, at(on, 11_800_000L)[CoverDrop.BURST_AGE], 1e-4f)
+        assertEquals(-1f, at(on, 12_400_000L)[CoverDrop.BURST_AGE], 0f)
     }
 
     @Test fun closeDropsBuildOnlyAfterTheExplosion() {

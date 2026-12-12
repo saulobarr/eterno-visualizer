@@ -477,6 +477,7 @@ internal class EternoGpuRenderer(
         coverStageProgram = 0
         coverBlurProgram = 0
         coverParticleProgram = 0
+        coverFlashProgram = 0
         coverShatterProgram = 0
         coverShatterVao = 0
         coverPlayerProgram = 0
@@ -2420,7 +2421,7 @@ internal class EternoGpuRenderer(
         uniform2f(p, "uCoverCrop", coverCrop[0], coverCrop[1])
         uniform1f(p, "uCoverTexel", 1f / max(1, kotlin.math.min(coverArt.width, coverArt.height)))
         uniform1f(p, "uLod", (CoverStageMath.blurLod(c, coverBeat[0], bgFx, coverArt.lods) +
-            2.5f * dropStyle.blur * dropBuild).coerceAtMost(coverArt.lods.toFloat()))
+            2.5f * dropStyle.blur * dropBuild).coerceAtMost(coverArt.lods - 1.5f))
         uniform2f(p, "uDiscScale", 1f, 1f)
         // Nobody reads the blur under an opaque Prévia 30s or Cápsula player, nor over a
         // black or deep-colour background (the glass card still frosts it).
@@ -2670,8 +2671,9 @@ internal class EternoGpuRenderer(
         // 1.18.0: also behind a Shorts card (the card is drawn after the POST, over them).
         // 1.40.0: the drop fires a big burst; with the particles off it uses the drop style's own.
         val dropAge = coverDrop[CoverDrop.AGE]
+        val burstAge = coverDrop[CoverDrop.BURST_AGE]
         val burstOnly = c.particleStyle == CoverParticleStyle.OFF && dropStyle.burst != CoverParticleStyle.OFF &&
-            dropAge >= 0f && dropAge <= CoverParticles.lifeSec(dropStyle.burst)
+            burstAge >= 0f && burstAge <= CoverParticles.lifeSec(dropStyle.burst)
         val partStyle = if (burstOnly) dropStyle.burst else c.particleStyle
         val partDensity = if (burstOnly) .85f * c.dropFx.amount else c.particleAmount * level
         if (partStyle != CoverParticleStyle.OFF && beatOfflineReady && partDensity > .01f) {
@@ -2769,7 +2771,7 @@ internal class EternoGpuRenderer(
         val postZoom = (postCamera[3] + cinemaParams[6]) * camZoom * (1f + .12f * punch) *
             (1f + .15f * kotlin.math.abs(whip)) * (1f + .05f * rgbShock) *
             CoverSectionFx.rollCover(CoverSectionFx.SPIN_ROLL * spin, aspect) *
-            (1f + .10f * dropStyle.punch * dropHit) * (1f + .02f * dropStyle.rumble * dropBuild)
+            (1f + .10f * dropStyle.punch * dropHit) * (1f + 2.3f * .010f * dropStyle.rumble * dropBuild * max(1f, 1f / aspect))
         uniform2f(p, "uShake", postShakeX, postShakeY)
         uniform1f(p, "uRoll", postRoll)
         uniform1f(p, "uZoom", postZoom)

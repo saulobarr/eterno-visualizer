@@ -56,7 +56,7 @@ internal object CoverDrop {
     const val MAX_BUILD = 8f
     /** Seconds the explosion lasts. */
     const val HIT_SEC = 1.4f
-    const val STATE_SIZE = 8
+    const val STATE_SIZE = 9
     const val BUILD = 0
     const val PULSE = 1
     const val HIT = 2
@@ -66,6 +66,8 @@ internal object CoverDrop {
     const val RUMBLE_Y = 6
     /** Index of the drop that is exploding (for the particle seed), -1 none. */
     const val INDEX = 7
+    /** Seconds since the drop while its particle burst can still be in the air (-1 none). */
+    const val BURST_AGE = 8
 
     /**
      * At media time [timeUs]: out[BUILD] 0..1 (accelerating), [PULSE] 0..1 light pulse that
@@ -77,6 +79,7 @@ internal object CoverDrop {
         out.fill(0f)
         out[AGE] = -1f
         out[INDEX] = -1f
+        out[BURST_AGE] = -1f
         if (!fx.on || dropsUs.isEmpty()) return
         val s = fx.style
         val amt = fx.amount
@@ -113,6 +116,10 @@ internal object CoverDrop {
             if (age < HIT_SEC) {
                 out[HIT] = exp(-age * 4.5f) * (1f - age / HIT_SEC) * amt
                 out[AGE] = age
+            }
+            // The burst keeps flying after the flash is over, up to the longest particle life.
+            if (age <= SparkBursts.MAX_LIFE_S) {
+                out[BURST_AGE] = age
                 out[INDEX] = i.toFloat()
             }
         }
@@ -131,13 +138,14 @@ internal object CoverDrop {
      * fire a big burst on the drop. Returns the new burst count.
      */
     fun injectBurst(state: FloatArray, found: Int, age: FloatArray, strength: FloatArray, seed: FloatArray): Int {
-        val a = state[AGE]
+        val a = state[BURST_AGE]
         if (a < 0f || a > SparkBursts.MAX_LIFE_S) return found
         val n = minOf(found, age.size - 1)
         for (k in n downTo 1) { age[k] = age[k - 1]; strength[k] = strength[k - 1]; seed[k] = seed[k - 1] }
         age[0] = a
         strength[0] = 1f
-        seed[0] = (500f + state[INDEX]) % 997f
+        // Half-integer seeds: kicks use whole numbers, so the drop never repeats a kick's pattern.
+        seed[0] = (state[INDEX] * 37f) % 997f + .5f
         return n + 1
     }
 

@@ -11,6 +11,7 @@ Mudanças técnicas registradas em ordem cronológica, separando código, CI e t
   - **Ajustes:** força, duração da subida (1,5 a 8 s) e "cor do estilo no trecho pesado".
 - Os looks "Phonk drift" e "Shorts de cinema" já vêm com o diretor ligado.
 - Segue os drops da análise e o tempo de mídia (prévia = MP4).
+- Revisão: a rajada de partículas voa até o fim (não some em 1,4 s), a tremida não mostra borda no vertical, o desfoque não apaga a capa, o clarão volta certo depois de sair e voltar ao app, e a rajada não repete o desenho dos kicks.
 
 ## [1.39.0-opening-plus · Cartão de abertura com mais estilos e opções] — 2026-12-12
 

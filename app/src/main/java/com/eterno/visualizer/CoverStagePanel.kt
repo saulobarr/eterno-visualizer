@@ -738,10 +738,11 @@ internal fun CoverStagePanel(
                 CompactToggle("Cor do estilo no trecho pesado", c.dropFx.keepColor) {
                     set(c.copy(dropFx = c.dropFx.copy(keepColor = it)))
                 }
-                Text("Na subida a imagem desfoca, perde cor, treme e a luz pulsa cada vez mais rápido. " +
+                Text("Na subida o fundo desfoca, a imagem perde cor, treme e a luz pulsa cada vez mais rápido. " +
                     "No drop: clarão, onda de choque, cores separadas, soco de câmera e uma rajada de partículas " +
                     "(se as partículas estiverem desligadas, usa as do estilo). Segue os drops da análise: " +
-                    "começa quando a análise termina.", color = EternoColors.Muted, fontSize = 11.sp)
+                    "começa quando a análise termina e só aparece em músicas com drop (um trecho calmo seguido " +
+                    "de um pesado).", color = EternoColors.Muted, fontSize = 11.sp)
             }
         }
 

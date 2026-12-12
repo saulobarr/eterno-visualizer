@@ -2,6 +2,16 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.48.0-travel-fx · Hiperespaço, túnel e lasers] — 2026-12-12
+
+- **Três fundos novos** em "Efeitos 2.0 · Fundo", para vídeos longos e Shorts:
+  - **Hiperespaço:** estrelas saem da capa (ou do card nos Shorts) como num salto para a velocidade da luz; os riscos esticam no kick e no drop.
+  - **Túnel neon:** molduras arredondadas voam para fora da capa, cada uma de uma cor, acendendo no kick.
+  - **Show de lasers:** 8 feixes saem de baixo e varrem a tela devagar, piscam no kick e engrossam no drop.
+- **A viagem acelera com a música:** a distância percorrida cresce com o tempo e dá uma arrancada suave a cada kick analisado (os fortes empurram mais) e um salto em cada drop. Nunca volta para trás nem dá tranco. Ajustes: "Velocidade da viagem" e "Arrancada no kick".
+- **Dois looks novos:** "Salto no hiperespaço" e "Festa de lasers".
+- Funcionam sobre o fundo preto dos Shorts. Prévia e vídeo iguais (prévia = MP4): a viagem vem do tempo da mídia e da lista de kicks, nunca dos quadros anteriores.
+
 ## [1.47.0-shorts-parity · Shorts com visualizador e VHS] — 2026-12-12
 
 - **Visualizador em volta do card nos Shorts:** com o player dos Shorts ligado (Prévia 30s, Vidro ou Cápsula), o "Visualizador em volta da capa" deixa de sumir e passa a rodar em volta do card, seguindo o tamanho, a posição, o canto arredondado e a respiração 3D dele. Vale para os 15 estilos (barras, neon, faíscas, fita de luz, moldura pulsando, círculos e ondas). Abre e fecha junto com o card.

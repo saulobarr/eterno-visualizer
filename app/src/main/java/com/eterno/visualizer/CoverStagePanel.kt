@@ -618,7 +618,7 @@ internal fun CoverStagePanel(
         }
 
         PersonalizationGroup("✦", "Efeitos 2.0 · fundo, capa e frente",
-            "Grade neon, poeira, aurora, linha de onda, contorno líquido, raios e bokeh; também nos Shorts", true) {
+            "Grade neon, poeira, aurora, hiperespaço, túnel, lasers, linha de onda, contorno líquido, raios e bokeh; também nos Shorts", true) {
             Text("Fundo", color = EternoColors.Text, fontSize = 12.sp)
             CompactLevel("Grade neon", c.fxGrid, 0f..1f, default = 0f) { set(c.copy(fxGrid = it)) }
             CompactLevel("Poeira flutuante", c.fxFloaters, 0f..1f, default = 0f) { set(c.copy(fxFloaters = it)) }
@@ -628,6 +628,25 @@ internal fun CoverStagePanel(
                 }
             }
             CompactLevel("Aurora", c.fxAurora, 0f..1f, default = 0f) { set(c.copy(fxAurora = it)) }
+            // 1.48.0 travel backgrounds.
+            val sfx = c.stageFx
+            CompactLevel("Hiperespaço", sfx.hyperspace, 0f..1f, default = 0f) {
+                set(c.copy(stageFx = sfx.copy(hyperspace = it)))
+            }
+            CompactLevel("Túnel neon", sfx.tunnel, 0f..1f, default = 0f) { set(c.copy(stageFx = sfx.copy(tunnel = it))) }
+            CompactLevel("Show de lasers", sfx.lasers, 0f..1f, default = 0f) { set(c.copy(stageFx = sfx.copy(lasers = it))) }
+            if (sfx.hyperspace > 0f || sfx.tunnel > 0f) {
+                CompactLevel("Velocidade da viagem", sfx.warpSpeed, 0f..1f, default = CoverStageFx().warpSpeed) {
+                    set(c.copy(stageFx = sfx.copy(warpSpeed = it)))
+                }
+                CompactLevel("Arrancada no kick", sfx.warpKick, 0f..1f, default = CoverStageFx().warpKick) {
+                    set(c.copy(stageFx = sfx.copy(warpKick = it)))
+                }
+            }
+            if (sfx.on) {
+                Text("A viagem acelera a cada kick e dá um salto no drop. Sai da capa (ou do card nos Shorts).",
+                    color = muted, fontSize = 11.sp)
+            }
             CompactLevel("Linha de onda", c.waveLine, 0f..1f, default = 0f) { set(c.copy(waveLine = it)) }
             if (c.waveLine > 0f) {
                 CompactLevel("Altura na tela", c.waveLineY, -1f..1f, display = CoverStageMath.offsetLabel(c.waveLineY),

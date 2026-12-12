@@ -19,7 +19,7 @@ internal object CoverExtras {
         (bass.coerceIn(0f, 1f) * (.4f + .6f * c.extrasReact.coerceIn(0f, 1f))).coerceIn(0f, 1f)
 
     fun backgroundOn(c: CoverStageControls) = c.fxGrid > 0f || c.fxFloaters > 0f || c.fxAurora > 0f ||
-        c.waveLine > 0f
+        c.waveLine > 0f || c.stageFx.on
 
     /**
      * True when no pass reads the blurred cover this frame: an opaque Prévia 30s or

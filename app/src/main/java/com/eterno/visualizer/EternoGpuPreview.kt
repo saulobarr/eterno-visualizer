@@ -337,6 +337,10 @@ internal class EternoGpuRenderer(
     private var coverScreenFxCopyW = 0
     private var coverScreenFxCopyH = 0
     private val coverInvalidate = IntArray(1)
+    /** 1.48.0: the travel backgrounds' journey, rebuilt when the analysis changes. */
+    private var coverWarp = CoverWarp.EMPTY
+    private var coverWarpBus: MusicEventBus? = null
+    private val coverLaserBeams = FloatArray(CoverLasers.BEAMS * 4)
     private var coverSceneCopy = 0
     private var coverSceneCopyW = 0
     private var coverSceneCopyH = 0
@@ -2884,6 +2888,28 @@ internal class EternoGpuRenderer(
             coverExtraRgb[0], coverExtraRgb[1], coverExtraRgb[2], coverExtraRgb[3])
         uniform3f(p, "uExtraDrive", coverExtraDrive[0], coverExtraDrive[1], coverExtraDrive[2])
         uniform2f(p, "uOutline", c.fxOutline, c.fxOutlineWave)
+        // 1.48.0 travel backgrounds: the journey distance from media time and the analysed
+        // kicks and drops (rebuilt only when the analysis changes), the drop from the bus.
+        val sfx = c.stageFx
+        if (sfx.on) {
+            val warpBus = if (beatOfflineReady && beatSync.hasTimeline()) beatSync.events() else null
+            if (warpBus !== coverWarpBus) {
+                coverWarpBus = warpBus
+                coverWarp = if (warpBus != null) CoverWarp.from(warpBus) else CoverWarp.EMPTY
+            }
+            val warpDrop = if (warpBus != null) warpBus.envelope(MusicEventKind.DROP, now,
+                FelineRebornShader.DROP_RESPONSE).coerceIn(0f, 1f) else 0f
+            uniform4f(p, "uWarp", sfx.hyperspace, sfx.tunnel, sfx.lasers,
+                coverWarp.distance(mediaTimeUs, CoverWarp.speed(sfx), CoverWarp.push(sfx)))
+            uniform2f(p, "uWarp2", coverExtraDrive[1].coerceIn(0f, 1.4f), warpDrop * level)
+            if (sfx.lasers > 0f) {
+                CoverLasers.beams(aspect, mediaSec, coverLaserBeams)
+                GLES30.glUniform4fv(GLES30.glGetUniformLocation(p, "uLaser"), CoverLasers.BEAMS, coverLaserBeams, 0)
+            }
+        } else {
+            uniform4f(p, "uWarp", 0f, 0f, 0f, 0f)
+            uniform2f(p, "uWarp2", 0f, 0f)
+        }
         if (onBlack && c.bgMode == CoverBgMode.PHOTO && !CoverExtras.stageOnBlack(c)) {
             // Black backdrop with nothing to show on it: a plain clear (as before 1.18.0).
             GLES30.glClearColor(0f, 0f, 0f, 1f)

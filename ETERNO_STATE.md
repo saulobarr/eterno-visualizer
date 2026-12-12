@@ -5,6 +5,7 @@
 ## Lote dos blocos 47+ — Shorts e novidades para o YouTube (12/12)
 Pedido do fundador: "Adicione visualizador em volta da capa para shorts tmb, alguns efeitos VHS não aparecem nos shorts. Adicione mais coisas para longos e shorts."
 - [x] Bloco 47, 1.47.0-shorts-parity: o visualizador em volta da capa roda em volta do card do player nos Shorts (os 15 estilos, abrindo junto com o card). Os efeitos VHS e de tela agora aparecem nos Shorts: sobre o fundo preto (antes só 3 dos efeitos ligavam o palco) e, com "Fundo e capa", também por cima do card, num passe próprio depois dele.
+- [x] Bloco 48, 1.48.0-travel-fx: fundos Hiperespaço, Túnel neon e Show de lasers; a viagem acelera a cada kick e salta no drop (distância integrada da lista de kicks, determinística). Looks "Salto no hiperespaço" e "Festa de lasers".
 - [ ] Teste no Redmi do lote 47+.
 
 ## Lote dos blocos 44–46 — áudio (12/12)

@@ -24,7 +24,10 @@ enum class CoverLook(val label: String, val subtitle: String) {
     TRAILER("Trailer", "Cortes no compasso, bleach bypass, impacto e risco anamórfico"),
     NEON_NIGHT("Noite neon", "Drone, noite fria, barras neon arco-íris e fagulhas"),
     NOIR_FILM("Filme noir", "Órbita lenta, preto e branco e moldura pulsante"),
-    SHORTS_CUT("Shorts de cinema", "Shorts: cortes a cada compasso, hora dourada, rampa e osciloscópio")
+    SHORTS_CUT("Shorts de cinema", "Shorts: cortes a cada compasso, hora dourada, rampa e osciloscópio"),
+    // 1.48.0: travel backgrounds.
+    HYPERSPACE("Salto no hiperespaço", "Estrelas passando que aceleram no kick, túnel e salto no drop"),
+    LASER_PARTY("Festa de lasers", "Lasers varrendo, bloom, barras neon e explosão no drop")
 }
 
 internal object CoverLooks {
@@ -142,6 +145,18 @@ internal object CoverLooks {
                 editFx = CoverEditFx(CoverEditStyle.TIKTOK, .55f, .40f),
                 player3d = CoverPlayer3dFx(tilt = .55f, breathe = .5f, floor = .5f, edge = .45f, trail = true),
                 hookFx = CoverHookFx(CoverHookStyle.PUNCH, .9f, CoverCountStyle.FIRST))
+            CoverLook.HYPERSPACE -> b.copy(
+                stageFx = CoverStageFx(hyperspace = .85f, tunnel = .35f, warpKick = .65f, warpSpeed = .45f),
+                ringStyle = CoverRingStyle.SPARKS, ringAmount = .55f, ringRainbow = false,
+                shakeTrigger = CoverShakeTrigger.STRONG_KICK, shakeStyle = CoverShakeStyle.PUNCH,
+                shakeStrength = .40f, shakeDepth = .80f, fxBloom = .25f, cineStreak = .35f,
+                dropFx = CoverDropFx(CoverDropStyle.TRAP, .55f))
+            CoverLook.LASER_PARTY -> b.copy(
+                stageFx = CoverStageFx(lasers = .80f, tunnel = .20f, warpKick = .55f),
+                ringStyle = CoverRingStyle.NEON_BARS, ringAmount = .60f, ringRainbow = true,
+                shakeTrigger = CoverShakeTrigger.KICK, shakeStyle = CoverShakeStyle.HEADBANG,
+                shakeStrength = .35f, shakeDepth = .60f, fxBloom = .40f, beatColor = .25f,
+                dropFx = CoverDropFx(CoverDropStyle.TRAP, .60f))
         }
         return merge(fx, current, keepIdentity = true)
     }

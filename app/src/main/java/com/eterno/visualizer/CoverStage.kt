@@ -184,6 +184,8 @@ data class CoverStageControls(
     val player3d: CoverPlayer3dFx = CoverPlayer3dFx(),
     // 1.43.0 first-second hook, countdown to the drop and the Shorts loop.
     val hookFx: CoverHookFx = CoverHookFx(),
+    // 1.48.0 travel backgrounds (hyperspace, neon tunnel, lasers); later stage effects join it.
+    val stageFx: CoverStageFx = CoverStageFx(),
     // Extra effects (0 = off).
     val fxDust: Float = 0f,
     val fxLightLeak: Float = 0f,
@@ -520,6 +522,7 @@ data class CoverStageControls(
         editFx = editFx.sanitized(),
         player3d = player3d.sanitized(),
         hookFx = hookFx.sanitized(),
+        stageFx = stageFx.sanitized(),
         fxDust = fxDust.unit(0f),
         fxLightLeak = fxLightLeak.unit(0f),
         fxSheen = fxSheen.unit(0f),
@@ -1238,6 +1241,11 @@ internal object CoverStageJson {
         put("hookSec", c.hookFx.seconds.toDouble())
         put("hookCount", c.hookFx.count.name)
         put("hookLoop", c.hookFx.loop)
+        put("sfxHyper", c.stageFx.hyperspace.toDouble())
+        put("sfxTunnel", c.stageFx.tunnel.toDouble())
+        put("sfxLasers", c.stageFx.lasers.toDouble())
+        put("sfxWarpKick", c.stageFx.warpKick.toDouble())
+        put("sfxWarpSpeed", c.stageFx.warpSpeed.toDouble())
         put("fxDust", c.fxDust.toDouble())
         put("fxLightLeak", c.fxLightLeak.toDouble())
         put("fxSheen", c.fxSheen.toDouble())
@@ -1534,6 +1542,13 @@ internal object CoverStageJson {
                 seconds = f("hookSec", d.hookFx.seconds),
                 count = CoverCountStyle.values().firstOrNull { it.name == o.optString("hookCount") } ?: d.hookFx.count,
                 loop = o.optBoolean("hookLoop", d.hookFx.loop),
+            ),
+            stageFx = CoverStageFx(
+                hyperspace = f("sfxHyper", d.stageFx.hyperspace),
+                tunnel = f("sfxTunnel", d.stageFx.tunnel),
+                lasers = f("sfxLasers", d.stageFx.lasers),
+                warpKick = f("sfxWarpKick", d.stageFx.warpKick),
+                warpSpeed = f("sfxWarpSpeed", d.stageFx.warpSpeed),
             ),
             fxDust = f("fxDust", d.fxDust),
             fxLightLeak = f("fxLightLeak", d.fxLightLeak),

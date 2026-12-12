@@ -180,15 +180,46 @@ internal class LyricsRenderer(private val context: Context?) {
             shadowAmt = amt(fx(LyricFxType.LONG_SHADOW)),
             shadowLen = fx(LyricFxType.LONG_SHADOW)?.let { 1f + it.p1 * 9f } ?: 1f,
             scanAmt = amt(fx(LyricFxType.SCAN_LINES)),
-            scanDensity = fx(LyricFxType.SCAN_LINES)?.let { .4f + it.p1 * 1.2f } ?: .7f)
+            scanDensity = fx(LyricFxType.SCAN_LINES)?.let { .4f + it.p1 * 1.2f } ?: .7f,
+            // 1.60.0 effects: all from media time (and the kick envelope through amt()).
+            holo = amt(fx(LyricFxType.HOLOGRAM)).coerceAtMost(1f),
+            holoDensity = fx(LyricFxType.HOLOGRAM)?.let { .5f + it.p1 * 1.5f } ?: 1f,
+            holoPhase = fx(LyricFxType.HOLOGRAM)?.let { timeMs / 1000f * (.3f + it.p2 * 2f) } ?: 0f,
+            flicker = fx(LyricFxType.NEON_FLICKER)?.let { f -> neonFlicker(amt(f), f.p1, timeMs) } ?: 1f,
+            flow = amt(fx(LyricFxType.GRADIENT_FLOW)).coerceAtMost(1f),
+            flowPhase = fx(LyricFxType.GRADIENT_FLOW)?.let { (timeMs / 1000f * (.05f + it.p1 * .6f)) % 1f } ?: 0f,
+            flowRainbow = (fx(LyricFxType.GRADIENT_FLOW)?.p2 ?: 0f) >= .5f,
+            chrome = amt(fx(LyricFxType.CHROME)).coerceAtMost(1f),
+            chromeShine = fx(LyricFxType.CHROME)?.p1 ?: .5f,
+            pixel = fx(LyricFxType.PIXELATE)?.let { if (it.amount <= 0f) 0f else (.15f + .85f * it.p1) * amt(it).coerceAtMost(1f) } ?: 0f,
+            fire = amt(fx(LyricFxType.FIRE)).coerceAtMost(1f),
+            firePhase = fx(LyricFxType.FIRE)?.let { (timeMs / 1000f * (.5f + it.p1 * 2.5f)) % 1000f } ?: 0f,
+            blocks = amt(fx(LyricFxType.GLITCH_BLOCKS)).coerceAtMost(1.5f),
+            blockSeed = fx(LyricFxType.GLITCH_BLOCKS)?.let { kotlin.math.floor(timeMs / 1000f * (4f + it.p1 * 16f)) % 997f } ?: 0f)
         drawText(track.style, frame, trails, look, height)
     }
 
     private fun f2(x: Float) = x * x
 
+    /** Neon flicker: per time step, sometimes dim, sometimes almost off (media time only). */
+    private fun neonFlicker(amount: Float, freq: Float, timeMs: Long): Float {
+        val step = kotlin.math.floor(timeMs / 1000f * (8f + freq * 20f)).toInt()
+        val r = LyricLogoMotion.hash(step * 7 + 3)
+        val a = amount.coerceAtMost(1.5f)
+        return when {
+            r < .12f * a -> .1f + .4f * LyricLogoMotion.hash(step + 19)
+            r < .25f * a -> .7f
+            else -> 1f
+        }
+    }
+
     private class FxLook(val split: Float, val glow: Float, val glowReach: Float, val sweep: Float,
                          val sweepPos: Float, val sweepWidth: Float, val warp: Float, val warpFreq: Float, val warpPhase: Float,
-                         val shadowAmt: Float = 0f, val shadowLen: Float = 1f, val scanAmt: Float = 0f, val scanDensity: Float = .7f)
+                         val shadowAmt: Float = 0f, val shadowLen: Float = 1f, val scanAmt: Float = 0f, val scanDensity: Float = .7f,
+                         val holo: Float = 0f, val holoDensity: Float = 1f, val holoPhase: Float = 0f, val flicker: Float = 1f,
+                         val flow: Float = 0f, val flowPhase: Float = 0f, val flowRainbow: Boolean = false,
+                         val chrome: Float = 0f, val chromeShine: Float = .5f, val pixel: Float = 0f,
+                         val fire: Float = 0f, val firePhase: Float = 0f, val blocks: Float = 0f, val blockSeed: Float = 0f)
 
     /* ------------------------------------------------------------ background */
 
@@ -480,6 +511,20 @@ internal class LyricsRenderer(private val context: Context?) {
         // half-size preview target and a native export draw the same number of lines.
         GLES30.glUniform1f(u("uScanPx"), targetHeightPx.toFloat())
         GLES30.glUniform1f(u("uGlowLod"), 1.5f + 2.5f * look.glowReach)
+        GLES30.glUniform1f(u("uHolo"), look.holo)
+        GLES30.glUniform1f(u("uHoloDensity"), look.holoDensity)
+        GLES30.glUniform1f(u("uHoloPhase"), look.holoPhase)
+        GLES30.glUniform1f(u("uFlicker"), look.flicker)
+        GLES30.glUniform1f(u("uFlow"), look.flow)
+        GLES30.glUniform1f(u("uFlowPhase"), look.flowPhase)
+        GLES30.glUniform1f(u("uFlowRainbow"), if (look.flowRainbow) 1f else 0f)
+        GLES30.glUniform1f(u("uChrome"), look.chrome)
+        GLES30.glUniform1f(u("uChromeShine"), look.chromeShine)
+        GLES30.glUniform1f(u("uPixel"), look.pixel)
+        GLES30.glUniform1f(u("uFire"), look.fire)
+        GLES30.glUniform1f(u("uFirePhase"), look.firePhase)
+        GLES30.glUniform1f(u("uBlocks"), look.blocks)
+        GLES30.glUniform1f(u("uBlockSeed"), look.blockSeed)
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
         val boxCell = (COLS * COLS - 1).toFloat()
@@ -1337,13 +1382,43 @@ uniform float uGlowLod;
 uniform float uScanAmt;
 uniform float uScanDensity;
 uniform float uScanPx;
+uniform float uHolo;
+uniform float uHoloDensity;
+uniform float uHoloPhase;
+uniform float uFlicker;
+uniform float uFlow;
+uniform float uFlowPhase;
+uniform float uFlowRainbow;
+uniform float uChrome;
+uniform float uChromeShine;
+uniform float uPixel;
+uniform float uFire;
+uniform float uFirePhase;
+uniform float uBlocks;
+uniform float uBlockSeed;
 void main() {
-    float alpha = vMotion.y * uAlphaMul;
+    float alpha = vMotion.y * uAlphaMul * uFlicker;
     float blur = vMotion.z;
     vec2 uv = vUv;
     if (uWarpAmt > 0.001) {
         vec2 l = vLocal;
         uv += vec2(sin(l.y * uWarpFreq + uWarpPhase), cos(l.x * uWarpFreq * 0.8 + uWarpPhase * 1.3)) * (uWarpAmt * 0.035 / uCols);
+    }
+    if (uBlocks > 0.001 || uPixel > 0.001) {
+        // Work in the glyph's own cell (0..1), clamped so nothing reads the neighbour cell.
+        vec2 origin = vUv * uCols - vLocal;
+        vec2 l = vLocal;
+        if (uBlocks > 0.001) {
+            float band = floor(l.y * 6.0);
+            float h = fract(sin(dot(vec2(band, uBlockSeed), vec2(12.9898, 78.233))) * 43758.5453);
+            float on = step(h, 0.3 * min(uBlocks, 1.0));
+            l.x = clamp(l.x + on * (fract(h * 17.0) - 0.5) * 0.3 * uBlocks, 0.0, 1.0);
+        }
+        if (uPixel > 0.001) {
+            float n = mix(26.0, 5.0, uPixel);
+            l = (floor(l * n) + 0.5) / n;
+        }
+        uv = (origin + l) / uCols;
     }
     if (uPass == 3) {
         float ga = textureLod(uAtlas, uv, uGlowLod).b * uGlowAmt * 0.8 * uGlowColor.a * alpha;
@@ -1373,6 +1448,27 @@ void main() {
     }
     float g = uGradient == 1 ? vLook.w : uGradient == 2 ? vLook.z : uGradient == 3 ? (vLook.z + vLook.w) * 0.5 : 0.0;
     vec4 fill = uGradient == 0 ? uFill : mix(uFill, uFill2, g);
+    if (uFlow > 0.001) {
+        float ph = fract(vLook.z * 0.8 + vLook.w * 0.2 - uFlowPhase);
+        vec3 fc = uFlowRainbow > 0.5 ? 0.5 + 0.5 * cos(6.2831853 * (ph + vec3(0.0, 0.33, 0.67)))
+            : mix(uFill.rgb, uFill2.rgb, 0.5 + 0.5 * sin(ph * 6.2831853));
+        fill.rgb = mix(fill.rgb, fc, uFlow);
+    }
+    if (uChrome > 0.001) {
+        // Sky above the horizon, dark ground just below it, bright reflection at the bottom.
+        float y = vLocal.y;
+        vec3 metal = y < 0.5 ? mix(vec3(1.0), vec3(0.55, 0.6, 0.68), y * 2.0)
+            : mix(vec3(0.12, 0.13, 0.16), vec3(0.85, 0.88, 0.92), (y - 0.5) * 2.0);
+        metal += vec3(1.0) * exp(-pow((y - 0.5) * 30.0, 2.0)) * uChromeShine;
+        fill.rgb = mix(fill.rgb, min(metal, vec3(1.0)), uChrome);
+    }
+    if (uFire > 0.001) {
+        float n = sin(vLocal.x * 13.0 + uFirePhase * 3.0) * 0.5 + sin(vLocal.x * 29.0 - uFirePhase * 5.0 + vLook.z * 7.0) * 0.25;
+        float h = clamp(vLocal.y + n * 0.15, 0.0, 1.0);
+        vec3 fc = mix(vec3(0.85, 0.08, 0.02), vec3(1.0, 0.82, 0.2), smoothstep(0.25, 0.95, h));
+        fc *= 0.85 + 0.15 * sin(uFirePhase * 20.0 + vLook.z * 30.0);
+        fill.rgb = mix(fill.rgb, fc, uFire);
+    }
     fill.rgb = mix(fill.rgb, vTint.rgb, vTint.a);
     fill.rgb = mix(fill.rgb, uHighlight.rgb, vLook.x);
     // Premultiplied "over": glow, then outline, then fill.
@@ -1392,6 +1488,15 @@ void main() {
     if (uScanAmt > 0.001) {
         float band = 0.5 + 0.5 * sin(gl_FragCoord.y / max(uScanPx, 1.0) * 360.0 * uScanDensity);
         c *= 1.0 - uScanAmt * 0.6 * (1.0 - band);
+    }
+    if (uHolo > 0.001) {
+        // Cyan, see-through, with lines rolling up; in target-height units like the scan lines.
+        float lines = 0.55 + 0.45 * sin(gl_FragCoord.y / max(uScanPx, 1.0) * 700.0 * uHoloDensity - uHoloPhase * 9.0);
+        vec3 hc = vec3(0.35, 0.95, 1.0) * (dot(c, vec3(0.333)) * 0.6 + 0.55 * a);
+        c = mix(c, hc, uHolo) * mix(1.0, lines, uHolo);
+        float see = 1.0 - 0.3 * uHolo;
+        c *= see;
+        a *= see;
     }
     frag = vec4(min(c, vec3(1.0)), clamp(a, 0.0, 1.0)) * alpha;
 }

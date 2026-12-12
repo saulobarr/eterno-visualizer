@@ -616,6 +616,13 @@ enum class LyricFxType(val label: String, val hint: String, val p1Label: String?
     LIQUID_WARP("Liquid Warp", "Ondula as letras como líquido", "Frequência", "Velocidade"),
     LONG_SHADOW("Sombra longa", "Sombra arrastada na diagonal, com profundidade de cena", "Comprimento", null),
     SCAN_LINES("Linhas de TV", "Faixas escuras que passam pelo texto, estilo tubo", "Densidade", null),
+    HOLOGRAM("Holograma", "Texto ciano translúcido com linhas que sobem", "Densidade", "Velocidade"),
+    NEON_FLICKER("Neon falhando", "A letra apaga e volta como letreiro com defeito", "Frequência", null),
+    GRADIENT_FLOW("Degradê em movimento", "As cores correm pelas letras (cor 1 ↔ cor 2 ou arco-íris)", "Velocidade", "Arco-íris"),
+    CHROME("Cromado", "Metal espelhado com horizonte brilhante", "Brilho", null),
+    PIXELATE("Pixelado", "Letras em pixels grandes, estilo videogame", "Tamanho do pixel", null),
+    FIRE("Fogo", "Letras em chamas: amarelo embaixo, vermelho em cima, tremulando", "Velocidade", null),
+    GLITCH_BLOCKS("Glitch em blocos", "Faixas da letra deslizam de lado por instantes", "Frequência", null),
 }
 
 data class LyricFx(

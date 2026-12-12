@@ -2,6 +2,29 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.33.0-cinema-camera · Câmera de cinema e tremidas mais fundas] — 2026-12-12
+
+- **Correções da revisão:**
+  - O fundo ganha uma margem fixa quando a câmera ou a profundidade da tremida estão ligadas, para a borda espelhada do vídeo de fundo não aparecer.
+  - A inclinação 3D chega ao limite de forma suave, sem "grudar" no pico da batida.
+  - Aproximação e cortes esperam a análise da música (como a tremida), então a prévia corta nos mesmos pontos do MP4.
+  - As partículas saem das bordas da capa inclinada, com a mesma perspectiva.
+  - A capa empilhada (aproximação + tremida + respiração) fica dentro do quadro.
+
+- **Câmera de cinema:** novo grupo na Capa, antes do "Movimento aleatório". A câmera mantém a capa como assunto e o fundo, mais longe, anda mais (paralaxe).
+  - Aproximação: avança devagar em cada trecho da música e corta de volta na mudança, como numa edição; trechos longos viram mais de um plano, e o lado troca a cada corte.
+  - Órbita 3D: gira devagar em volta da capa, com o fundo correndo para o outro lado.
+  - Grua: sobe e desce devagar, inclinando para continuar olhando a capa.
+  - Drone: voo lento para frente, com curvas e a câmera inclinando na curva.
+  - Cortes no beat: um enquadramento novo (mais perto, com ângulo) a cada 1, 2, 4 ou 8 compassos, no 1º tempo analisado; sem análise, a cada 4 s.
+  - Ajustes: intensidade, velocidade e profundidade. Soma com o Movimento aleatório e com a Tremida no beat.
+- **Tremida no beat:** "Profundidade 3D" vai até 200%. Três estilos novos em 3D:
+  - Headbang 3D: a capa acena para frente na batida;
+  - Gelatina 3D: balança mole para os lados e para frente até parar;
+  - Impacto: pancada que vem com tudo para a câmera e volta, separando fundo e capa.
+- Tudo pelo tempo de mídia, pelos trechos e pelos compassos analisados: a prévia e o MP4 fazem o mesmo movimento.
+- **Testes:** `CoverCameraTest` (desligada, aproximação com corte na mudança de trecho, cortes que seguram o plano, limites e repetição, salvar). `CoverDepthShakeTest` cobre os estilos novos e o limite de 200%.
+
 ## [1.32.0-bg-media · Vídeo ou imagem no fundo] — 2026-12-12
 
 - **Vídeo ou imagem no fundo:** novo grupo na Capa, logo depois de "Fundo".

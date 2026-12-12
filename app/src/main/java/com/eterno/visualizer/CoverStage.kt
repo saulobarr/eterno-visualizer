@@ -377,6 +377,14 @@ data class CoverStageControls(
     /** Loop speed (.25..2). */
     val bgMediaSpeed: Float = 1f,
     val bgMediaMirror: Boolean = false,
+    // Cinema camera (1.33.0): a slow 3D move with parallax between the cover and the background.
+    val cameraMove: CoverCameraMove = CoverCameraMove.OFF,
+    val cameraAmount: Float = .50f,
+    val cameraSpeed: Float = .35f,
+    /** How much further the background travels than the cover (0..1). */
+    val cameraDepth: Float = .60f,
+    /** Bars per shot for [CoverCameraMove.CUTS] (1, 2, 4 or 8). */
+    val cameraCutBars: Int = 2,
     // Opening title card (1.30.0): kicker, title, line and subtitle over the first seconds.
     val openEnabled: Boolean = false,
     val openStyle: CoverOpenStyle = CoverOpenStyle.CINEMA,
@@ -470,7 +478,8 @@ data class CoverStageControls(
         shakeFrequency = shakeFrequency.unit(.45f),
         shakeDecay = shakeDecay.unit(.35f),
         shakeRotation = shakeRotation.unit(.40f),
-        shakeDepth = shakeDepth.unit(0f),
+        // 1.33.0: up to 200% for a deeper 3D shake.
+        shakeDepth = shakeDepth.valid(0f, MAX_SHAKE_DEPTH, 0f),
         shakeEvery = if (shakeEvery in SHAKE_EVERY) shakeEvery else 1,
         shakeThreshold = shakeThreshold.unit(.50f),
         distortWave = distortWave.unit(0f),
@@ -587,6 +596,10 @@ data class CoverStageControls(
         bgMediaContrast = bgMediaContrast.valid(0f, 2f, 1f),
         bgMediaSat = bgMediaSat.valid(0f, 2f, 1f),
         bgMediaSpeed = bgMediaSpeed.valid(CoverBgMedia.MIN_SPEED, CoverBgMedia.MAX_SPEED, 1f),
+        cameraAmount = cameraAmount.unit(.50f),
+        cameraSpeed = cameraSpeed.unit(.35f),
+        cameraDepth = cameraDepth.unit(.60f),
+        cameraCutBars = CoverCameraCuts.BAR_CHOICES.minByOrNull { kotlin.math.abs(it - cameraCutBars) } ?: 2,
         openTitle = openTitle.replace('\n', ' ').trim().take(CoverOpening.MAX_TEXT),
         openSubtitle = openSubtitle.replace('\n', ' ').trim().take(CoverOpening.MAX_TEXT),
         openKicker = openKicker.replace('\n', ' ').trim().take(CoverOpening.MAX_KICKER),
@@ -614,6 +627,8 @@ data class CoverStageControls(
         const val MIN_COVER = .12f
         const val MAX_COVER = 1.25f
         const val MIN_FIT = .40f
+        /** "Profundidade 3D" of the beat shake goes up to 200% (1.33.0). */
+        const val MAX_SHAKE_DEPTH = 2f
         val SHAKE_EVERY = listOf(1, 2, 4, 8)
 
         /** The founder's template: the reference look, lively but clean. */
@@ -1302,6 +1317,11 @@ internal object CoverStageJson {
         put("bgMediaSat", c.bgMediaSat.toDouble())
         put("bgMediaSpeed", c.bgMediaSpeed.toDouble())
         put("bgMediaMirror", c.bgMediaMirror)
+        put("cameraMove", c.cameraMove.name)
+        put("cameraAmount", c.cameraAmount.toDouble())
+        put("cameraSpeed", c.cameraSpeed.toDouble())
+        put("cameraDepth", c.cameraDepth.toDouble())
+        put("cameraCutBars", c.cameraCutBars)
         put("openEnabled", c.openEnabled)
         put("openStyle", c.openStyle.name)
         put("openSeconds", c.openSeconds.toDouble())
@@ -1561,6 +1581,12 @@ internal object CoverStageJson {
             bgMediaSat = f("bgMediaSat", d.bgMediaSat),
             bgMediaSpeed = f("bgMediaSpeed", d.bgMediaSpeed),
             bgMediaMirror = o.optBoolean("bgMediaMirror", d.bgMediaMirror),
+            // Projects saved before 1.33.0 have no cinema camera.
+            cameraMove = CoverCameraMove.values().firstOrNull { it.name == o.optString("cameraMove") } ?: d.cameraMove,
+            cameraAmount = f("cameraAmount", d.cameraAmount),
+            cameraSpeed = f("cameraSpeed", d.cameraSpeed),
+            cameraDepth = f("cameraDepth", d.cameraDepth),
+            cameraCutBars = o.optInt("cameraCutBars", d.cameraCutBars),
             openEnabled = o.optBoolean("openEnabled", d.openEnabled),
             openStyle = CoverOpenStyle.values().firstOrNull { it.name == o.optString("openStyle") } ?: d.openStyle,
             openSeconds = f("openSeconds", d.openSeconds),

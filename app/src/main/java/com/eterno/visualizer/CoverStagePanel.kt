@@ -414,10 +414,11 @@ internal fun CoverStagePanel(
                 CompactLevel("Rotação", c.shakeRotation, 0f..1f, default = d.shakeRotation) {
                     set(c.copy(shakeRotation = it))
                 }
-                CompactLevel("Profundidade 3D", c.shakeDepth, 0f..1f, default = d.shakeDepth) {
+                CompactLevel("Profundidade 3D", c.shakeDepth, 0f..CoverStageControls.MAX_SHAKE_DEPTH, default = d.shakeDepth) {
                     set(c.copy(shakeDepth = it))
                 }
-                Text("Inclina a capa em 3D e separa fundo e capa em camadas. Em 0% o tremor fica plano, como antes.",
+                Text("Inclina a capa em 3D e separa fundo e capa em camadas. Em 0% o tremor fica plano, como antes; " +
+                    "acima de 100% a profundidade fica exagerada, de cinema.",
                     color = muted, fontSize = 11.sp)
                 Text(if (c.shakeTrigger == CoverShakeTrigger.KICK || c.shakeTrigger == CoverShakeTrigger.STRONG_KICK ||
                         c.shakeTrigger == CoverShakeTrigger.SNARE)
@@ -641,6 +642,46 @@ internal fun CoverStagePanel(
             }
             Text("Em 0% cada efeito fica desligado. Tudo segue o tempo da música: a prévia e o MP4 ficam iguais.",
                 color = muted, fontSize = 11.sp)
+        }
+
+        PersonalizationGroup("🎥", "Câmera de cinema",
+            if (c.cameraMove == CoverCameraMove.OFF) "Movimentos lentos em 3D, com o fundo mais longe que a capa"
+            else c.cameraMove.label, c.cameraMove != CoverCameraMove.OFF) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                CoverCameraMove.values().forEach { m ->
+                    EternoChip(label = m.label, selected = c.cameraMove == m, onClick = {
+                        haptics.tick(); set(c.copy(cameraMove = m))
+                    })
+                }
+            }
+            Text(c.cameraMove.subtitle, color = muted, fontSize = 11.sp)
+            if (c.cameraMove != CoverCameraMove.OFF) {
+                CompactLevel("Intensidade", c.cameraAmount, 0f..1f, default = d.cameraAmount) { set(c.copy(cameraAmount = it)) }
+                if (c.cameraMove != CoverCameraMove.CUTS) {
+                    CompactLevel("Velocidade", c.cameraSpeed, 0f..1f,
+                        display = if (c.cameraMove == CoverCameraMove.PUSH)
+                            "até %.0f s por plano".format(CoverCamera.MAX_PUSH_SEC - 8f * c.cameraSpeed)
+                            else "%.0f s por volta".format(CoverCamera.cycleSec(c.cameraSpeed)),
+                        default = d.cameraSpeed) { set(c.copy(cameraSpeed = it)) }
+                }
+                CompactLevel("Profundidade", c.cameraDepth, 0f..1f, default = d.cameraDepth) { set(c.copy(cameraDepth = it)) }
+                if (c.cameraMove == CoverCameraMove.CUTS) {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        CoverCameraCuts.BAR_CHOICES.forEach { n ->
+                            EternoChip(label = if (n == 1) "Todo compasso" else "A cada $n", selected = c.cameraCutBars == n,
+                                onClick = { haptics.tick(); set(c.copy(cameraCutBars = n)) })
+                        }
+                    }
+                    Text("Os cortes caem no 1º tempo do compasso analisado. Sem análise, a cada 4 s.",
+                        color = muted, fontSize = 11.sp)
+                }
+                if (c.cameraMove == CoverCameraMove.PUSH) {
+                    Text("Cada trecho da música vira um plano; trechos longos são divididos.", color = muted, fontSize = 11.sp)
+                }
+                Text("Soma com o Movimento aleatório e com a Tremida no beat.", color = muted, fontSize = 11.sp)
+            }
         }
 
         PersonalizationGroup("08", "Movimento aleatório", "Movimento lento e suave, sempre igual na exportação") {

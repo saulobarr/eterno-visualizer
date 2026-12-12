@@ -2,6 +2,24 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.39.0-opening-plus · Cartão de abertura com mais estilos e opções] — 2026-12-12
+
+- **5 estilos novos** no Cartão de abertura (vídeo longo e Shorts):
+  - **Glitch:** o título entra quebrado em fatias, com as cores separadas e linhas de TV, e dá uns soluços depois.
+  - **Máquina de escrever:** o título é digitado letra por letra, com um cursor piscando.
+  - **Impacto:** o título cai grande na tela e assenta com um clarão e um tranco.
+  - **Cortina:** duas portas na cor de destaque se abrem para cima e para baixo.
+  - **Luxo:** título dourado com uma luz passando pelas letras e uma moldura fina.
+- **Opções novas:**
+  - Fundo do cartão: do estilo, preto, vídeo escurecido, cor de destaque ou sem fundo.
+  - Saída: do estilo, some, zoom, sobe ou cortina lateral.
+  - Posição dos textos: centro, em cima ou embaixo.
+  - Tamanho dos textos: de 70% a 140%.
+  - Linha de destaque: liga ou desliga.
+- Tudo segue o tempo de mídia (prévia = MP4). Projetos antigos abrem com o mesmo cartão de antes.
+- Correções da revisão: a saída "Some" agora some mais cedo e rápido, sem mexer nada; as piscadas do Glitch ficam regulares no MP4 a 30 quadros por segundo; a máquina de escrever digita num ritmo constante e não mostra cursor sem título; as linhas de TV do Glitch ficam iguais na prévia e no MP4; a saída "Sobe" leva o fundo junto, com borda suave.
+- Interno: os ajustes do cartão foram agrupados em `CoverOpenFx`, porque os ajustes da Capa chegaram ao limite da JVM.
+
 ## [1.38.0-bg-distort · Distorções novas no fundo] — 2026-12-12
 
 - **Grupo "09 Distorção do fundo"** com 5 opções novas, para vídeo longo e Shorts (vale para a foto e para o vídeo ou imagem de fundo):

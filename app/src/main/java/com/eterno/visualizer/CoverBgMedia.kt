@@ -69,12 +69,14 @@ internal object CoverBgMedia {
      * Size of the pre-blurred media target: sharp media keeps its own pixels,
      * blurred media needs few (the blur hides them).
      */
-    fun blurTargetSize(width: Int, height: Int, blur: Float, out: IntArray) {
+    fun blurTargetSize(width: Int, height: Int, blur: Float, out: IntArray, frameLong: Int = Int.MAX_VALUE) {
         val long = maxOf(1, width, height)
+        // Never more pixels than the frame itself shows.
+        val sharp = minOf(long, maxOf(16, frameLong))
         val cap = when {
-            blur < .05f -> long
-            blur < .2f -> minOf(long, 1024)
-            else -> minOf(long, 512)
+            blur < .05f -> sharp
+            blur < .2f -> minOf(sharp, 1024)
+            else -> minOf(sharp, 512)
         }
         out[0] = maxOf(2, (width.toLong() * cap / long).toInt())
         out[1] = maxOf(2, (height.toLong() * cap / long).toInt())

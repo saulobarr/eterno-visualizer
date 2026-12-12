@@ -210,6 +210,7 @@ internal object CoverThumbnail {
             renderer.onSurfaceCreated(null, null)
             renderer.onSurfaceChanged(null, w, h)
             renderer.fixedMediaTimeUs = timeUs
+            renderer.strictMedia = true
             // The first frame creates the passes; the second is the picture (same time, same result).
             try {
                 renderer.onDrawFrame(null)

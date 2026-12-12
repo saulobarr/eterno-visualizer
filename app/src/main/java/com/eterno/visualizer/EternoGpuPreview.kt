@@ -340,6 +340,7 @@ internal class EternoGpuRenderer(
     /** 1.48.0: the travel backgrounds' journey, rebuilt when the analysis changes. */
     private var coverWarp = CoverWarp.EMPTY
     private var coverWarpBus: MusicEventBus? = null
+    private val coverLaserBeams = FloatArray(CoverLasers.BEAMS * 4)
     private var coverSceneCopy = 0
     private var coverSceneCopyW = 0
     private var coverSceneCopyH = 0
@@ -2898,11 +2899,15 @@ internal class EternoGpuRenderer(
             }
             val warpDrop = if (warpBus != null) warpBus.envelope(MusicEventKind.DROP, now,
                 FelineRebornShader.DROP_RESPONSE).coerceIn(0f, 1f) else 0f
-            GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uWarp"), sfx.hyperspace, sfx.tunnel, sfx.lasers,
-                coverWarp.distance(now, CoverWarp.speed(sfx), CoverWarp.push(sfx)))
+            uniform4f(p, "uWarp", sfx.hyperspace, sfx.tunnel, sfx.lasers,
+                coverWarp.distance(mediaTimeUs, CoverWarp.speed(sfx), CoverWarp.push(sfx)))
             uniform2f(p, "uWarp2", coverExtraDrive[1].coerceIn(0f, 1.4f), warpDrop * level)
+            if (sfx.lasers > 0f) {
+                CoverLasers.beams(aspect, mediaSec, coverLaserBeams)
+                GLES30.glUniform4fv(GLES30.glGetUniformLocation(p, "uLaser"), CoverLasers.BEAMS, coverLaserBeams, 0)
+            }
         } else {
-            GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uWarp"), 0f, 0f, 0f, 0f)
+            uniform4f(p, "uWarp", 0f, 0f, 0f, 0f)
             uniform2f(p, "uWarp2", 0f, 0f)
         }
         if (onBlack && c.bgMode == CoverBgMode.PHOTO && !CoverExtras.stageOnBlack(c)) {

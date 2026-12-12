@@ -230,6 +230,7 @@ uniform float uGridPx;        // stage target height / 1080: neon grid look in f
 uniform vec4 uWave;           // wave line: amount, centre y, half width, height (1.19.0)
 uniform vec4 uWarp;           // 1.48.0: hyperspace, tunnel, lasers (0..1), journey distance (0..16)
 uniform vec2 uWarp2;          // kick drive (0..1.4), drop envelope (0..1)
+uniform vec4 uLaser[8];       // per beam: direction xy, origin x, hue (CPU, media time: CoverLasers)
 
 """
 
@@ -637,11 +638,12 @@ float liquidOutline(vec2 local, float dScreen, float S) {
 // whole number of cycles per unit, so its wrap at 16 is invisible.
 
 // Hyperspace: star streaks rushing out of O, longer on the kick and the drop.
-vec3 hyperspace(vec2 P, vec2 O, float D, float kick, float drop, vec3 c1) {
+// Ps: the smooth point (no VHS line jitter) for the pixel widths.
+vec3 hyperspace(vec2 P, vec2 Ps, vec2 O, float D, float kick, float drop, vec3 c1) {
     vec2 d = P - O;
     float r = length(d);
     float a = atan(d.y, d.x) / 6.2831853 + 0.5;
-    float px = max(fwidth(r), 1e-4);
+    float px = max(fwidth(length(Ps - O)), 1e-4);
     vec3 acc = vec3(0.0);
     for (int L = 0; L < 3; L++) {
         float fl = float(L);
@@ -658,7 +660,8 @@ vec3 hyperspace(vec2 P, vec2 O, float D, float kick, float drop, vec3 c1) {
         float w = 0.0010 + 0.0030 * z;
         float along = smoothstep(head - len - px, head - len + px, r) * smoothstep(head + px, head - px, r);
         float across = smoothstep(w + px, max(w - px, 0.0), abs(ca));
-        float bright = smoothstep(0.0, 0.30, z) * step(0.35, h1) * (0.55 + 0.45 * h2);
+        // Fades in far away and out as it passes the camera (no pop when z wraps).
+        float bright = smoothstep(0.0, 0.30, z) * smoothstep(1.0, 0.88, z) * step(0.35, h1) * (0.55 + 0.45 * h2);
         acc += mix(c1, vec3(1.0), 0.35 + 0.4 * z) * along * across * bright;
     }
     // A soft glow at the vanishing point.
@@ -667,43 +670,41 @@ vec3 hyperspace(vec2 P, vec2 O, float D, float kick, float drop, vec3 c1) {
 }
 
 // Neon tunnel: rounded frames flying out of O, one per journey step, tinted along the way.
-vec3 tunnel(vec2 P, vec2 O, float D, float kick, vec3 c1) {
+vec3 tunnel(vec2 P, vec2 Ps, vec2 O, float D, float kick, vec3 c1) {
     vec2 d = P - O;
     float q = mix(length(d), max(abs(d.x), abs(d.y)), 0.65);
     float z = 0.10 / max(q, 1e-3);
     float zz = z - D * 2.0;
     float ph = fract(zz);
-    float fz = max(fwidth(zz), 1e-4);
+    vec2 ds = Ps - O;
+    float fz = max(fwidth(0.10 / max(mix(length(ds), max(abs(ds.x), abs(ds.y)), 0.65), 1e-3)), 1e-4);
     float wid = 0.06 + 0.05 * kick;
     float band = smoothstep(wid + fz, max(wid - fz, 0.0), abs(ph - 0.5));
     // Too many frames per pixel near the centre: fade to their mean (no moire).
     band = mix(band, wid * 2.0, smoothstep(0.25, 0.6, fz));
     float idx = floor(zz);
-    vec3 hue = mix(c1, ringHue(fract(idx * 0.137)), 0.45);
+    // idx steps 32 per wrap of D (2 per unit): its colour repeats every 32 frames.
+    vec3 hue = mix(c1, ringHue(fract(mod(idx, 32.0) * 0.137)), 0.45);
     float fade = smoothstep(0.015, 0.10, q) * exp(-q * 1.1);
     return hue * band * fade * (0.45 + 0.75 * kick);
 }
 
 // Laser show: beams from two points under the frame, sweeping slowly (media time),
 // flashing on the kick and doubling on the drop.
-vec3 lasers(vec2 P, float aspect, float t, float kick, float drop, vec3 c1) {
+// The beams' angles and colours are the same over the frame: computed once on the CPU.
+vec3 lasers(vec2 P, float px, float kick, float drop, vec3 c1) {
     vec3 acc = vec3(0.0);
-    float px = max(fwidth(P.y), 1e-4);
     for (int i = 0; i < 8; i++) {
-        float fi = float(i);
-        float side = i < 4 ? -1.0 : 1.0;
-        float k = mod(fi, 4.0);
-        vec2 o = vec2(side * aspect * 0.40, -0.56);
-        float ang = 1.5708 - side * (0.18 + 0.20 * k) + 0.30 * sin(t * (0.45 + 0.07 * k) + fi * 1.9);
-        vec2 dir = vec2(cos(ang), sin(ang));
-        vec2 v = P - o;
+        vec4 L = uLaser[i];
+        vec2 dir = L.xy;
+        vec2 v = P - vec2(L.z, -0.56);
         float along = dot(v, dir);
         float dd = abs(v.x * dir.y - v.y * dir.x);
         float w = 0.0012 + 0.0016 * drop;
         float core = smoothstep(w + px, max(w - px, 0.0), dd);
         float glow = exp(-dd * (55.0 - 25.0 * drop));
         float on = step(0.0, along) * exp(-along * 0.55);
-        vec3 col = mix(c1, ringHue(fract(fi * 0.21 + t * 0.03)), 0.5);
+        vec3 col = mix(c1, ringHue(L.w), 0.5);
         acc += col * (core * 1.1 + glow * 0.35) * on;
     }
     return acc * (0.25 + 0.75 * min(kick, 1.2) + 0.8 * drop);
@@ -955,9 +956,9 @@ float dust(vec2 p, float t) {
     if (uWarp.x + uWarp.y + uWarp.z > 0.001) {
         // From the cover's centre, or the Shorts card's.
         vec2 wo = uRingBox.z > 0.0 ? uRingBox.xy : vec2(uCoverX, uCoverY) + uCoverMotion.xy;
-        if (uWarp.y > 0.001) bg += tunnel(G, wo, uWarp.w, uWarp2.x, xc) * uWarp.y;
-        if (uWarp.x > 0.001) bg += hyperspace(G, wo, uWarp.w, uWarp2.x, uWarp2.y, xc) * uWarp.x;
-        if (uWarp.z > 0.001) bg += lasers(G, aspect, t, uWarp2.x, uWarp2.y, xc) * uWarp.z;
+        if (uWarp.y > 0.001) bg += tunnel(G, Gs, wo, uWarp.w, uWarp2.x, xc) * uWarp.y;
+        if (uWarp.x > 0.001) bg += hyperspace(G, Gs, wo, uWarp.w, uWarp2.x, uWarp2.y, xc) * uWarp.x;
+        if (uWarp.z > 0.001) bg += lasers(G, 1.0 / max(uAspect.y, 1.0), uWarp2.x, uWarp2.y, xc) * uWarp.z;
     }
     if (uFxLayer < 0.5) {
         bg = screenColor(bg, tint, vUv, aspect, lineId, frameStep);

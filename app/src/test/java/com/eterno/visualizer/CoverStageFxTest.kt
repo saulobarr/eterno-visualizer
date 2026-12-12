@@ -74,6 +74,37 @@ class CoverStageFxTest {
         assertTrue(CoverExtras.stageOnBlack(CoverStageControls.shortPreview().copy(stageFx = CoverStageFx(lasers = .5f))))
     }
 
+    @Test fun oldProjectsReadWithoutTravelBackgrounds() {
+        val c = CoverStageControls.spotlight()
+        val json = CoverStageJson.write(c)
+        listOf("sfxHyper", "sfxTunnel", "sfxLasers", "sfxWarpKick", "sfxWarpSpeed").forEach { json.remove(it) }
+        assertEquals(CoverStageFx(), CoverStageJson.read(json).stageFx)
+    }
+
+    @Test fun laserBeamsComeFromMediaTimeAndCrossTowardsTheMiddle() {
+        val a = FloatArray(CoverLasers.BEAMS * 4)
+        val b = FloatArray(CoverLasers.BEAMS * 4)
+        CoverLasers.beams(16f / 9f, 12.5f, a)
+        CoverLasers.beams(16f / 9f, 12.5f, b)
+        assertTrue(a.contentEquals(b))
+        for (i in 0 until CoverLasers.BEAMS) {
+            val dx = a[i * 4]; val dy = a[i * 4 + 1]; val ox = a[i * 4 + 2]
+            assertEquals(1f, dx * dx + dy * dy, 1e-4f)
+            assertTrue("beam $i goes up", dy > 0f)
+            assertTrue("hue in 0..1", a[i * 4 + 3] in 0f..1f)
+            // Left fan origin on the left, right fan on the right.
+            assertTrue(if (i < 4) ox < 0f else ox > 0f)
+        }
+        // Shorts: every beam reaches the frame's middle height still inside the frame.
+        val aspect = 9f / 16f
+        CoverLasers.beams(aspect, 3f, a)
+        for (i in 0 until CoverLasers.BEAMS) {
+            val tt = (0f - (-.56f)) / a[i * 4 + 1]
+            val x = a[i * 4 + 2] + a[i * 4] * tt
+            assertTrue("beam $i at x=$x", kotlin.math.abs(x) <= aspect * .5f)
+        }
+    }
+
     @Test fun looksUseTheTravelBackgrounds() {
         val base = CoverStageControls.spotlight()
         assertTrue(CoverLooks.apply(CoverLook.HYPERSPACE, base).stageFx.hyperspace > 0f)
@@ -85,9 +116,11 @@ class CoverStageFxTest {
         assertTrue(stage.contains("uniform vec4 uWarp;"))
         assertTrue(stage.contains("uniform vec2 uWarp2;"))
         listOf("vec3 hyperspace(", "vec3 tunnel(", "vec3 lasers(").forEach { assertTrue(it, stage.contains(it)) }
+        // The tunnel's colour index wraps with the journey (32 frames per wrap of 16).
+        assertTrue(stage.contains("ringHue(fract(mod(idx, 32.0) * 0.137))"))
         val r = src("EternoGpuPreview.kt")
         assertTrue(r.contains("\"uWarp\""))
         assertTrue(r.contains("uniform2f(p, \"uWarp2\""))
-        assertTrue(r.contains("coverWarp.distance(now, CoverWarp.speed(sfx), CoverWarp.push(sfx))"))
+        assertTrue(r.contains("coverWarp.distance(mediaTimeUs, CoverWarp.speed(sfx), CoverWarp.push(sfx))"))
     }
 }

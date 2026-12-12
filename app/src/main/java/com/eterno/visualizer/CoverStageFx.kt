@@ -30,6 +30,31 @@ data class CoverStageFx(
 }
 
 /**
+ * The laser show's beams at a media time (1.48.0): two fans of four from under the frame,
+ * crossing towards the middle and sweeping slowly. Same for every pixel, so the CPU works
+ * them out once per frame for the shader's uLaser[8]: direction x, y, origin x, hue.
+ */
+internal object CoverLasers {
+    const val BEAMS = 8
+
+    fun beams(aspect: Float, timeSec: Float, out: FloatArray) {
+        val t = timeSec.toDouble()
+        for (i in 0 until BEAMS) {
+            val side = if (i < 4) -1.0 else 1.0
+            val k = (i % 4).toDouble()
+            // Narrow frames (Shorts) open less, so every beam stays on screen.
+            val spread = if (aspect < 1f) .55 else 1.0
+            val ang = Math.PI / 2 + side * (.18 + .20 * k) * spread + .30 * spread * kotlin.math.sin(t * (.45 + .07 * k) + i * 1.9)
+            out[i * 4] = kotlin.math.cos(ang).toFloat()
+            out[i * 4 + 1] = kotlin.math.sin(ang).toFloat()
+            out[i * 4 + 2] = (side * aspect * .40).toFloat()
+            val h = i * .21 + t * .03
+            out[i * 4 + 3] = (h - kotlin.math.floor(h)).toFloat()
+        }
+    }
+}
+
+/**
  * The journey of the travel backgrounds: a distance that grows with media time and surges
  * on every analysed kick and drop, never going back. Built once per analysis (the kick list),
  * then read at any media time: the preview and the MP4 reach the same distance at the same

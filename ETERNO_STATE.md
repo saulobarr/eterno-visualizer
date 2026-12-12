@@ -5,7 +5,7 @@
 ## Lote dos blocos 28–31 (11/12)
 Pedido do fundador: "pode mesclar e continuar com o desenvolvimento".
 - [x] Bloco 28, 1.28.0-cd-cassette: capa em CD e em fita cassete, girando pelo tempo de mídia, com scratch ou rebobinar no drop.
-- [ ] Bloco 29: capa quebrando no drop.
+- [x] Bloco 29, 1.29.0-cover-shatter: a capa quebra em cacos 3D em cada drop e volta ao lugar, pelo tempo de mídia.
 - [ ] Bloco 30: cartão de abertura.
 - [ ] Bloco 31: lista de faixas (capítulos).
 - [ ] Teste no Redmi do lote 28–31.

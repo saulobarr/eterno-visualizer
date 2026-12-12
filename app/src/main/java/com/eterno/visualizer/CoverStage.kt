@@ -110,6 +110,11 @@ data class CoverStageControls(
     val vinylLabel: Float = .40f,
     /** The record is pulled back before each drop and released on it. */
     val vinylScratch: Boolean = true,
+    /** 1.29.0: the cover breaks into shards on each analysed drop and comes back together. */
+    val shatterEnabled: Boolean = false,
+    val shatterPieces: Float = .5f,
+    val shatterForce: Float = .5f,
+    val shatterTime: Float = .4f,
     val coverShadow: Float = .70f,
     val coverBorder: Float = 0f,
     val coverBorderColor: String = "#FFFFFF",
@@ -401,6 +406,9 @@ data class CoverStageControls(
         coverRadius = coverRadius.unit(0f),
         vinylSpeed = vinylSpeed.unit(.68f),
         vinylLabel = vinylLabel.unit(.40f),
+        shatterPieces = shatterPieces.unit(.5f),
+        shatterForce = shatterForce.unit(.5f),
+        shatterTime = shatterTime.unit(.4f),
         coverShadow = coverShadow.unit(.70f),
         coverBorder = coverBorder.unit(0f),
         coverBorderColor = StudioHex.safe(coverBorderColor, "#FFFFFF"),
@@ -1054,6 +1062,10 @@ internal object CoverStageJson {
         put("vinylSpeed", c.vinylSpeed.toDouble())
         put("vinylLabel", c.vinylLabel.toDouble())
         put("vinylScratch", c.vinylScratch)
+        put("shatterEnabled", c.shatterEnabled)
+        put("shatterPieces", c.shatterPieces.toDouble())
+        put("shatterForce", c.shatterForce.toDouble())
+        put("shatterTime", c.shatterTime.toDouble())
         put("coverShadow", c.coverShadow.toDouble())
         put("coverBorder", c.coverBorder.toDouble())
         put("coverBorderColor", c.coverBorderColor)
@@ -1256,6 +1268,10 @@ internal object CoverStageJson {
             vinylSpeed = f("vinylSpeed", d.vinylSpeed),
             vinylLabel = f("vinylLabel", d.vinylLabel),
             vinylScratch = o.optBoolean("vinylScratch", d.vinylScratch),
+            shatterEnabled = o.optBoolean("shatterEnabled", d.shatterEnabled),
+            shatterPieces = f("shatterPieces", d.shatterPieces),
+            shatterForce = f("shatterForce", d.shatterForce),
+            shatterTime = f("shatterTime", d.shatterTime),
             coverShadow = f("coverShadow", d.coverShadow),
             coverBorder = f("coverBorder", d.coverBorder),
             coverBorderColor = o.optString("coverBorderColor", d.coverBorderColor),

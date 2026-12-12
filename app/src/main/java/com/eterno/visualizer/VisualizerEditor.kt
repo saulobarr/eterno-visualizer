@@ -459,7 +459,7 @@ internal fun VisualizerEditor(
                 }
             }
 
-            val overview = remember(beatSyncStatus.phase, beatSyncStatus.detail, settings.kickEdits) { beatSync.overview() }
+            val overview = remember(beatSyncStatus.phase, beatSyncStatus.detail, settings.kickEdits, beatSync.timelineVersion) { beatSync.overview() }
             StudioTransportDock(
                 musicName = musicName, positionMs = positionMs, durationMs = durationMs,
                 isPlaying = isPlaying, onPickAudio = onPickAudio,

@@ -47,7 +47,7 @@ internal fun TapCalibrationCard(
     LaunchedEffect(route, ready, trackKey) { taps.clear(); result = null }
 
     fun finish() {
-        val timeline = bridge.editedTimeline()
+        val timeline = bridge.heardTimeline()
         val refs = if (timeline == null) LongArray(0) else TapCalibration.references(
             timeline.kickTimesUs, timeline.kickStrengths, timeline.rhythm.beatGridUs)
         result = TapCalibration.estimate(taps.toLongArray(), refs, TapCalibration.priorMs(route))

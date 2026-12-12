@@ -66,7 +66,8 @@ internal fun KickEditorCard(
 ) {
     val edits = remember(editsRaw) { KickEdits.decode(editsRaw) }
     val detected = remember(ready) { bridge.detectedTimeline() }
-    val played = remember(ready, editsRaw) { bridge.editedTimeline() }
+    // Keyed on the bridge's version too: the grid lock rebuilds the kicks without an edit.
+    val played = remember(ready, editsRaw, bridge.timelineVersion) { bridge.editedTimeline() }
     var spanIndex by remember { mutableStateOf(1) }
     var snap by remember { mutableStateOf(true) }
     var selected by remember { mutableStateOf<Long?>(null) }

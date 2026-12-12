@@ -73,13 +73,16 @@ internal data class KickEdits(
 }
 
 /**
- * The kicks as they play: the 1.46.0 grid lock (when on) on the detected kicks, then the
- * hand edits, so a kick the creator placed stays exactly where it was put.
+ * The kicks as they play. Without the 1.46.0 grid lock: the hand edits. With it: the
+ * removals first (on the detected kicks, so a kick the creator deleted never takes a
+ * neighbour with it after a snap), then the lock over the kept and added kicks (a placed
+ * kick near the grid lands on the same point as a locked one, never 8 ms beside it; one
+ * placed off the grid stays).
  */
 internal fun BeatSyncTimeline.withKickEdits(edits: KickEdits, gridLock: Boolean = false): BeatSyncTimeline {
     if (edits.isEmpty && !gridLock) return this
-    val (lt, ls) = if (gridLock) BeatGridLock.apply(kickTimesUs, kickStrengths, rhythm.beatGridUs)
-        else kickTimesUs to kickStrengths
-    val (t, s) = edits.apply(lt, ls)
+    // KickEdits.apply removes from the detected kicks before it adds the placed ones.
+    val (et, es) = edits.apply(kickTimesUs, kickStrengths)
+    val (t, s) = if (gridLock) BeatGridLock.apply(et, es, rhythm.beatGridUs, durationUs) else et to es
     return copy(kickTimesUs = t, kickStrengths = s)
 }

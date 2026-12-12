@@ -317,6 +317,10 @@ internal class EternoGpuRenderer(
     private var coverCameraCuts = CoverCameraCuts.EMPTY
     private var coverCameraBus: MusicEventBus? = null
     private var coverCineBar = 0f
+    // 1.40.0 drop director: state at this media time, the style's colour and the flash pass.
+    private val coverDrop = FloatArray(CoverDrop.STATE_SIZE)
+    private val coverDropRgb = FloatArray(3)
+    private var coverFlashProgram = 0
     // 1.36.0: colour change and the forward-only light pass.
     private val coverTintRgb = FloatArray(3)
     private val coverTintWhere = FloatArray(2)
@@ -1517,6 +1521,8 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uCinemaLetterbox", cinemaParams[9])
         uniform2f(p, "uFilmGrade", 0f, 0f)
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uFilmTint"), 0f, 0f, 0f, 0f)
+        uniform4f(p, "uDrop", 0f, 0f, 0f, -1f)
+        uniform4f(p, "uDropTint", 0f, 0f, 0f, 0f)
         uniform1f(p, "uCinemaDrop", dropEnv)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         EffectCostMeter.endPass(5)
@@ -1644,6 +1650,8 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uCinemaLetterbox", cinemaParams[9])
         uniform2f(p, "uFilmGrade", 0f, 0f)
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uFilmTint"), 0f, 0f, 0f, 0f)
+        uniform4f(p, "uDrop", 0f, 0f, 0f, -1f)
+        uniform4f(p, "uDropTint", 0f, 0f, 0f, 0f)
         uniform1f(p, "uCinemaDrop", dropEnv)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
     }
@@ -1824,6 +1832,27 @@ internal class EternoGpuRenderer(
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         GLES30.glDisable(GLES30.GL_BLEND)
         GLES30.glBindVertexArray(0)
+    }
+
+    /** 1.40.0 drop flash: one premultiplied full-frame quad, slightly warm white. */
+    private fun drawDropFlash(amount: Float, fbo: Int, viewport: IntArray) {
+        if (amount < .004f) return
+        if (coverFlashProgram == 0) {
+            coverFlashProgram = runCatching { link(FULLSCREEN_VS, CoverDrop.FLASH_FS) }
+                .onFailure { Log.e("EternoCover", "Drop flash shader unavailable", it) }
+                .getOrDefault(-1)
+        }
+        val p = coverFlashProgram
+        if (p <= 0) return
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo)
+        GLES30.glViewport(viewport[0], viewport[1], viewport[2], viewport[3])
+        GLES30.glBindVertexArray(coverVao)
+        GLES30.glUseProgram(p)
+        uniform4f(p, "uFlash", 1f, .97f, .92f, amount.coerceIn(0f, .9f))
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        GLES30.glDisable(GLES30.GL_BLEND)
     }
 
     /** BPM / key tag and progress timer (1.27.0): one premultiplied pass, from media time and the analysis. */
@@ -2330,6 +2359,17 @@ internal class EternoGpuRenderer(
         val ramp = CoverCinemaFx.ramp(c, cineSections, mediaTimeUs)
         if (ramp > 0f) { coverScale *= 1f + ramp; bgScale *= 1f + ramp * .6f }
         coverCineBar = CoverCinemaFx.barHeight(c, cineSections, mediaTimeUs)
+        // Drop director (1.40.0): build-up before each analysed drop, explosion on it.
+        CoverDrop.evaluate(c.dropFx, cineSections.dropTimesUs, cineSections.heaviness(mediaTimeUs), mediaTimeUs, coverDrop)
+        val dropStyle = c.dropFx.style
+        val dropBuild = coverDrop[CoverDrop.BUILD]
+        val dropHit = coverDrop[CoverDrop.HIT]
+        if (dropBuild > 0f || dropHit > 0f) {
+            coverScale *= (1f - .14f * dropStyle.shrink * dropBuild) * (1f + .16f * dropStyle.punch * dropHit)
+            bgScale *= 1f + .08f * dropStyle.punch * dropHit
+            coverCineBar = max(coverCineBar, .12f * dropStyle.bars * dropBuild)
+        }
+        CoverDrop.tint(dropStyle, coverDropRgb)
         // The light pass reacts only to analysed kicks (same in the preview and the MP4).
         val sheenBus = if (c.fxSheen > 0f && c.fxSheenBeat && beatOfflineReady && beatSync.hasTimeline()) shakeBus else null
         if (sheenBus !== coverSheenBus) { coverSheenBus = sheenBus; coverSheen = CoverSheenTrack.build(sheenBus) }
@@ -2379,7 +2419,8 @@ internal class EternoGpuRenderer(
         uniform1i(p, "uCover", 4)
         uniform2f(p, "uCoverCrop", coverCrop[0], coverCrop[1])
         uniform1f(p, "uCoverTexel", 1f / max(1, kotlin.math.min(coverArt.width, coverArt.height)))
-        uniform1f(p, "uLod", CoverStageMath.blurLod(c, coverBeat[0], bgFx, coverArt.lods))
+        uniform1f(p, "uLod", (CoverStageMath.blurLod(c, coverBeat[0], bgFx, coverArt.lods) +
+            2.5f * dropStyle.blur * dropBuild).coerceAtMost(coverArt.lods.toFloat()))
         uniform2f(p, "uDiscScale", 1f, 1f)
         // Nobody reads the blur under an opaque Prévia 30s or Cápsula player, nor over a
         // black or deep-colour background (the glass card still frosts it).
@@ -2627,15 +2668,23 @@ internal class EternoGpuRenderer(
 
         // Pass 3: kick particles over the stage, before the POST so the camera carries them.
         // 1.18.0: also behind a Shorts card (the card is drawn after the POST, over them).
-        if (c.particleStyle != CoverParticleStyle.OFF && beatOfflineReady && c.particleAmount * level > .01f) {
+        // 1.40.0: the drop fires a big burst; with the particles off it uses the drop style's own.
+        val dropAge = coverDrop[CoverDrop.AGE]
+        val burstOnly = c.particleStyle == CoverParticleStyle.OFF && dropStyle.burst != CoverParticleStyle.OFF &&
+            dropAge >= 0f && dropAge <= CoverParticles.lifeSec(dropStyle.burst)
+        val partStyle = if (burstOnly) dropStyle.burst else c.particleStyle
+        val partDensity = if (burstOnly) .85f * c.dropFx.amount else c.particleAmount * level
+        if (partStyle != CoverParticleStyle.OFF && beatOfflineReady && partDensity > .01f) {
             if (coverParticleProgram == 0) {
                 coverParticleProgram = runCatching { link(CoverParticlesShader.VS, CoverParticlesShader.FS) }
                     .onFailure { Log.e("EternoCover", "Cover particles shader unavailable", it) }
                     .getOrDefault(-1)
             }
-            val found = if (coverParticleProgram > 0)
+            var found = if (coverParticleProgram > 0 && !burstOnly)
                 beatSync.sparkBursts(now, coverPartAge, coverPartStrength, coverPartSeed) else 0
-            val bursts = CoverParticles.filter(c.particleStyle, found, coverPartAge, coverPartStrength, coverPartSeed)
+            if (coverParticleProgram > 0 && c.dropFx.on)
+                found = CoverDrop.injectBurst(coverDrop, found, coverPartAge, coverPartStrength, coverPartSeed)
+            val bursts = CoverParticles.filter(partStyle, found, coverPartAge, coverPartStrength, coverPartSeed)
             if (bursts > 0) {
                 val pp = coverParticleProgram
                 GLES30.glUseProgram(pp)
@@ -2649,12 +2698,12 @@ internal class EternoGpuRenderer(
                 uniform1f(pp, "uCoverRot", coverMotion[2])
                 uniform2f(pp, "uTilt", coverMotion[3], coverMotion[4])
                 uniform1f(pp, "uCoverH", c.coverShape.heightFrac)
-                GLES30.glUniform1i(GLES30.glGetUniformLocation(pp, "uStyle"), c.particleStyle.shaderValue)
+                GLES30.glUniform1i(GLES30.glGetUniformLocation(pp, "uStyle"), partStyle.shaderValue)
                 GLES30.glUniform1i(GLES30.glGetUniformLocation(pp, "uBursts"), bursts)
                 GLES30.glUniform1fv(GLES30.glGetUniformLocation(pp, "uAge"), bursts, coverPartAge, 0)
                 GLES30.glUniform1fv(GLES30.glGetUniformLocation(pp, "uStrength"), bursts, coverPartStrength, 0)
                 GLES30.glUniform1fv(GLES30.glGetUniformLocation(pp, "uSeed"), bursts, coverPartSeed, 0)
-                uniform1f(pp, "uDensity", c.particleAmount * level * show)
+                uniform1f(pp, "uDensity", partDensity * show)
                 uniform1f(pp, "uSize", c.particleSize)
                 uniform1f(pp, "uSpeed", c.particleSpeed)
                 uniform1i(pp, "uCover", 4)
@@ -2663,8 +2712,8 @@ internal class EternoGpuRenderer(
                     coverPartRgb[0], coverPartRgb[1], coverPartRgb[2], coverPartRgb[3])
                 GLES30.glEnable(GLES30.GL_BLEND)
                 // Smoke, confetti and petals are solid (premultiplied over); light adds.
-                if (c.particleStyle == CoverParticleStyle.SMOKE || c.particleStyle == CoverParticleStyle.CONFETTI ||
-                    c.particleStyle == CoverParticleStyle.PETALS)
+                if (partStyle == CoverParticleStyle.SMOKE || partStyle == CoverParticleStyle.CONFETTI ||
+                    partStyle == CoverParticleStyle.PETALS)
                     GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
                 else GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE)
                 GLES30.glDrawArraysInstanced(GLES30.GL_TRIANGLES, 0, 6, bursts * CoverParticles.PER_BURST)
@@ -2713,23 +2762,24 @@ internal class EternoGpuRenderer(
         // A tiny zoom hit is not worth the 10-tap radial blur path.
         val shakeAmount = if (cam && coverShake[3] * .8f >= .01f) coverShake[3] * .8f else 0f
         val split = if (cam) coverShake[6] else 0f
-        val postShakeX = postCamera[0] + cinemaParams[4] + camX + .035f * whip
-        val postShakeY = postCamera[1] + cinemaParams[5] + camY
+        val postShakeX = postCamera[0] + cinemaParams[4] + camX + .035f * whip + coverDrop[CoverDrop.RUMBLE_X] / aspect
+        val postShakeY = postCamera[1] + cinemaParams[5] + camY + coverDrop[CoverDrop.RUMBLE_Y]
         val postRoll = postCamera[2] + (if (cam) coverShake[2] else 0f) + CoverSectionFx.SPIN_ROLL * spin
         val punch = coverSection[3]
         val postZoom = (postCamera[3] + cinemaParams[6]) * camZoom * (1f + .12f * punch) *
             (1f + .15f * kotlin.math.abs(whip)) * (1f + .05f * rgbShock) *
-            CoverSectionFx.rollCover(CoverSectionFx.SPIN_ROLL * spin, aspect)
+            CoverSectionFx.rollCover(CoverSectionFx.SPIN_ROLL * spin, aspect) *
+            (1f + .10f * dropStyle.punch * dropHit) * (1f + .02f * dropStyle.rumble * dropBuild)
         uniform2f(p, "uShake", postShakeX, postShakeY)
         uniform1f(p, "uRoll", postRoll)
         uniform1f(p, "uZoom", postZoom)
         // Like the shake: a fading punch below 1% is not worth the 10-tap blur.
-        val punchSum = .25f * punch + .18f * kotlin.math.abs(spin) + .06f * rgbShock
+        val punchSum = .25f * punch + .18f * kotlin.math.abs(spin) + .06f * rgbShock + .22f * dropStyle.punch * dropHit
         // A strong whip smear needs the 10-tap path: the 4-tap one shows ghost copies.
         val punchAmount = if (punchSum >= .01f) punchSum
             else if (kotlin.math.abs(whip) > .02f) .004f else 0f
         uniform1f(p, "uAmount", postCamera[4] + shakeAmount + punchAmount)
-        val glitchSplit = .010f * coverSection[4] + .022f * rgbShock
+        val glitchSplit = .010f * coverSection[4] + .022f * rgbShock + .028f * dropStyle.split * dropHit
         uniform2f(p, "uSplit", postCamera[5] + split + glitchSplit, postCamera[6] - split * .4f)
         uniform2f(p, "uVel", velX, velY)
         uniform1f(p, "uImpactFrame", if (s.impactFrames) beatSync.impactAt(now) *
@@ -2743,6 +2793,9 @@ internal class EternoGpuRenderer(
         uniform2f(p, "uFilmGrade", c.cineGrade.shaderValue, c.cineGradeAmount)
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uFilmTint"), coverTintRgb[0], coverTintRgb[1], coverTintRgb[2],
             if (CoverTint.general(c)) c.tintAmount else 0f)
+        uniform4f(p, "uDrop", dropStyle.drain * dropBuild, .8f * coverDrop[CoverDrop.PULSE] * c.dropFx.amount,
+            if (dropAge >= 0f) dropStyle.shock * c.dropFx.amount else 0f, dropAge)
+        uniform4f(p, "uDropTint", coverDropRgb[0], coverDropRgb[1], coverDropRgb[2], .30f * coverDrop[CoverDrop.COLOR])
         uniform1f(p, "uCinemaDrop", dropEnv)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         // Pass 4: the Shorts player card at the frame's full size (never resampled).
@@ -2750,6 +2803,9 @@ internal class EternoGpuRenderer(
             viewport[3], aspect, mediaSec, duration, show, react, postShakeX, postShakeY, postRoll, postZoom)
         // Efeitos 2.0 front layer: light over the stage, the card and the texts.
         if (CoverExtras.frontOn(c)) drawCoverFront(c, previousFbo[0], viewport, show)
+        // 1.40.0: the drop flash goes over every layer, the Shorts card included.
+        if (dropAge >= 0f && dropStyle.flash > 0f) drawDropFlash(dropStyle.flash * c.dropFx.amount *
+            kotlin.math.exp(-dropAge * 9f), previousFbo[0], viewport)
         GLES30.glBindVertexArray(0)
     }
 

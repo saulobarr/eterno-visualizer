@@ -715,6 +715,36 @@ internal fun CoverStagePanel(
             }
         }
 
+        PersonalizationGroup("💥", "Diretor do drop",
+            if (c.dropFx.on) "${c.dropFx.style.label} · subida de ${"%.1f".format(c.dropFx.buildSec)} s"
+            else "Tensão antes de cada drop e uma explosão quando ele cai", c.dropFx.on) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                CoverDropStyle.values().forEach { st ->
+                    EternoChip(label = st.label, selected = c.dropFx.style == st, onClick = {
+                        haptics.tick(); set(c.copy(dropFx = c.dropFx.copy(style = st)))
+                    })
+                }
+            }
+            Text(c.dropFx.style.subtitle, color = EternoColors.Muted, fontSize = 11.sp)
+            if (c.dropFx.style != CoverDropStyle.OFF) {
+                CompactLevel("Força", c.dropFx.amount, 0f..1f, default = .75f) {
+                    set(c.copy(dropFx = c.dropFx.copy(amount = it)))
+                }
+                CompactLevel("Subida antes do drop", c.dropFx.buildSec, CoverDrop.MIN_BUILD..CoverDrop.MAX_BUILD,
+                    display = "%.1f s".format(c.dropFx.buildSec), default = 4f) {
+                    set(c.copy(dropFx = c.dropFx.copy(buildSec = kotlin.math.round(it * 2f) / 2f)))
+                }
+                CompactToggle("Cor do estilo no trecho pesado", c.dropFx.keepColor) {
+                    set(c.copy(dropFx = c.dropFx.copy(keepColor = it)))
+                }
+                Text("Na subida a imagem desfoca, perde cor, treme e a luz pulsa cada vez mais rápido. " +
+                    "No drop: clarão, onda de choque, cores separadas, soco de câmera e uma rajada de partículas " +
+                    "(se as partículas estiverem desligadas, usa as do estilo). Segue os drops da análise: " +
+                    "começa quando a análise termina.", color = EternoColors.Muted, fontSize = 11.sp)
+            }
+        }
+
         PersonalizationGroup("🎬", "Efeitos de cinema",
             "Grade de filme, faixas pretas, risco anamórfico e rampa de velocidade", CoverCinemaFx.active(c)) {
             Text("Grade de cor", color = EternoColors.Text, fontSize = 12.sp)

@@ -454,6 +454,8 @@ uniform float uCinemaLetterbox;
 uniform float uCinemaDrop;
 uniform vec2 uFilmGrade;      // 1.35.0: Cover Stage film grade (style 0 off .. 5), amount
 uniform vec4 uFilmTint;       // 1.36.0: Cover Stage colour change over the whole frame (rgb, amount)
+uniform vec4 uDrop;           // 1.40.0 drop director: colour drain, light pulse, shockwave strength, shockwave age (s, <0 none)
+uniform vec4 uDropTint;       // 1.40.0: colour of the heavy part (rgb, amount)
 """ + COMMON + """
 // 1.35.0: Cover Stage film grades, over every layer before the letterbox.
 vec3 filmGrade(vec3 c, float style) {
@@ -508,6 +510,20 @@ vec3 cinemaGrade(vec3 c, vec2 uv) {
     if (uCinemaFilmic > 0.001) {
         col = mix(col, filmicToneMap(col * 1.12), uCinemaFilmic);
     }
+    if (uDrop.x > 0.001 || uDrop.y > 0.001) {
+        // Build-up: the colour drains and darkens while the light pulses faster.
+        float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
+        col = mix(col, vec3(l), uDrop.x) * (1.0 - 0.30 * uDrop.x);
+        col *= 1.0 + 0.32 * uDrop.y;
+    }
+    if (uDropTint.a > 0.001) {
+        // The heavy part takes the drop style's colour, keeping light and shadow.
+        float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
+        float lt = max(dot(uDropTint.rgb, vec3(0.2126, 0.7152, 0.0722)), 0.05);
+        vec3 colored = clamp(uDropTint.rgb * (l / lt), 0.0, 1.0);
+        colored = mix(colored, vec3(1.0), smoothstep(lt, 1.0, l) * 0.5);
+        col = mix(col, colored, uDropTint.a);
+    }
     if (uFilmTint.a > 0.001) {
         // Same colour change as the stage pass, over every layer.
         float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
@@ -535,6 +551,14 @@ void main() {
     d0 = mat2(cr, -sr, sr, cr) * d0;
     d0.x /= ar;
     vec2 uv = d0 / uZoom + c + uShake;
+    if (uDrop.z > 0.001 && uDrop.w >= 0.0) {
+        // Drop shockwave: a ring runs out from the middle and pushes the picture.
+        vec2 dq = (vUv - c) * vec2(ar, 1.0);
+        float r = length(dq);
+        float x = (r - uDrop.w * 1.35) * 10.0;
+        float band = exp(-x * x) * (1.0 - smoothstep(0.5, 1.3, uDrop.w));
+        uv -= (dq / max(r, 1e-4)) / vec2(ar, 1.0) * band * 0.045 * uDrop.z;
+    }
     vec2 split = uSplit + (vUv - c) * (uCinemaCa * 0.018);
     float vlen = length(uVel);
     // Still camera: one sample instead of ten.

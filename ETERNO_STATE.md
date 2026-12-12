@@ -15,7 +15,12 @@ Pedido do fundador: "Pode mesclar e já começa corrigindo as limitações e imp
 - [x] Bloco 51, 1.51.0-now-playing: aviso "Agora tocando / A seguir" para mixes, feito a partir da lista de faixas.
 - [x] Bloco 52, 1.52.0-youtube-text: título, descrição com capítulos e hashtags prontos para copiar. O rodapé do canal fica salvo no aparelho.
 - [x] Bloco 53, 1.53.0-templates-3: templates Mix ao vivo, Hiperespaço, Shorts Festa de lasers e Shorts Túnel neon.
-- [ ] Teste no Redmi do lote 50+. Quatro blocos sem teste: parar até o fundador testar.
+- [x] Lote 50–53 aprovado pelo fundador ("Aprovado" / "Pode"), PRs #188–#191 mesclados.
+
+## Lote dos blocos 54+ (12/12)
+Pedido do fundador: "Então pode implementar outras coisas novas". Observação: a contagem "3, 2, 1" já existe desde a 1.43 (grupo Gancho).
+- [x] Bloco 54, 1.54.0-moments-shorts: vários Shorts de uma música, um por melhor momento.
+- [ ] Teste no Redmi do lote 54+.
 
 ## Lote dos blocos 44–46 — áudio (12/12)
 Pedido do fundador: "se der para deixar mais sincronizado e fiel, sem deixar nenhuma batida de fora nem os mais fracos seria top. Fiel eu digo o áudio todo, tem que saber analisar tudo."

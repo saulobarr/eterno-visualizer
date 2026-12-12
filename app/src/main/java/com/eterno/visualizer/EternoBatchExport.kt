@@ -3,7 +3,9 @@ package com.eterno.visualizer
 import java.util.Date
 
 /** One song in the TikTok export queue. */
-internal data class BatchItem(val source: String, val musicName: String, val fileName: String)
+internal data class BatchItem(val source: String, val musicName: String, val fileName: String,
+    /** 1.54.0: index into the song's best moments (several Shorts of one song), -1 = its drop. */
+    val moment: Int = -1)
 
 /** Pure planning for "Exportar várias músicas": names, per-song settings, progress. */
 internal object EternoBatchExport {
@@ -17,6 +19,14 @@ internal object EternoBatchExport {
             val n = (used[base] ?: 0) + 1
             used[base] = n
             BatchItem(source, music, if (n == 1) base else "${base}_$n")
+        }
+    }
+
+    /** 1.54.0: [count] Shorts of one song, one per best moment, named _Short1, _Short2… */
+    fun moments(templateLabel: String, source: String, musicName: String, count: Int, now: Date = Date()): List<BatchItem> {
+        val base = EternoTikTokExport.autoFileName(templateLabel, musicName, now)
+        return (0 until count.coerceIn(1, EternoTikTokExport.MAX_MOMENTS)).map {
+            BatchItem(source, musicName, "${base}_Short${it + 1}", moment = it)
         }
     }
 

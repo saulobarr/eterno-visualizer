@@ -2,6 +2,14 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.63.0-lyrics-transitions · Lyrics Studio: transições entre estrofes] — 2026-12-12
+
+- **Cena → Transições entre estrofes:** Clarão, Faixa de luz, Zoom borrado, Glitch, Chicote (borrão de lado) e Piscar no preto, mais "Variado", que alterna entre elas.
+- **Quando:** na troca de parte (verso → refrão…), depois de pausas (pausa mínima ajustável) ou em toda frase.
+- Duração (0,2 a 1,5 s) e intensidade ajustáveis. A transição fica centrada no começo da frase nova.
+- Usa a mesma etapa da câmera (o quadro inteiro passa por ela); o cartão, a contagem, o botão e o fade ficam por cima.
+- Tempo da mídia apenas (prévia = MP4); conferidas renderizadas em WebGL2.
+
 ## [1.62.0-lyrics-camera · Lyrics Studio: câmera no beat] — 2026-12-12
 
 - **Cena → Câmera:** a cena inteira (fundo, partículas, logo e letra) se move junto, como num clipe.

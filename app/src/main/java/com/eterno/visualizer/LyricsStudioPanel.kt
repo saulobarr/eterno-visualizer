@@ -791,6 +791,24 @@ private fun SceneTab(track: LyricsTrack, set: (LyricsTrack) -> Unit, c: CoverSta
             "(verso → refrão…), marcada na aba Letra. O zoom e a tremida seguem os kicks da análise. Para não aparecer a borda, " +
             "a imagem fica um pouco mais perto quanto mais forte for o giro e a tremida.", color = LMuted, fontSize = 11.sp)
     }
+    val tr = ex.transition
+    fun tt(v: LyricTransition) = x(ex.copy(transition = v))
+    Group("00", "Transições entre estrofes", if (tr.active) "${tr.style.label} · ${tr.cue.label}" else "Clarão, faixa de luz, zoom, glitch…", tr.active) {
+        ScrollRow { LyricTransitionStyle.values().forEach { m -> Chip(m.label, tr.style == m) { tt(tr.copy(style = m)) } } }
+        Text(tr.style.hint, color = LMuted, fontSize = 11.sp)
+        if (tr.style != LyricTransitionStyle.NONE) {
+            Text("Quando", color = LText, fontSize = 12.sp)
+            ScrollRow { LyricTransitionCue.values().forEach { m -> Chip(m.label, tr.cue == m) { tt(tr.copy(cue = m)) } } }
+            if (tr.cue == LyricTransitionCue.PAUSES)
+                Level("Pausa mínima", tr.gapSec, .5f..10f, default = 1.5f, display = "%.1f s".format(tr.gapSec)) {
+                    tt(tr.copy(gapSec = kotlin.math.round(it * 2f) / 2f)) }
+            Level("Duração", tr.seconds, LyricTransition.MIN_SEC..LyricTransition.MAX_SEC, default = .6f,
+                display = "%.1f s".format(tr.seconds)) { tt(tr.copy(seconds = kotlin.math.round(it * 10f) / 10f)) }
+            Level("Intensidade", tr.amount, 0f..1f, default = 1f) { tt(tr.copy(amount = it)) }
+            Text("A transição acontece em volta do começo da frase nova. \"Troca de parte\" usa as partes marcadas na aba Letra " +
+                "(verso, refrão…). O cartão, a contagem, o botão e o fade ficam por cima, sem a transição.", color = LMuted, fontSize = 11.sp)
+        }
+    }
     Group("01", "Cartão de título", if (c.openEnabled) "${c.openStyle.label} · ${"%.1f".format(c.openSeconds)} s"
         else "Nome da música e do artista no começo", c.openEnabled) {
         Toggle("Mostrar o cartão de título", c.openEnabled) { setCover(c.copy(openEnabled = it)) }

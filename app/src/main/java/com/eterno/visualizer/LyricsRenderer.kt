@@ -65,6 +65,10 @@ internal class LyricsRenderer(private val context: Context?) {
     private val camState = FloatArray(LyricCameraMath.SIZE)
     private var camCueLines: List<LyricLine>? = null
     private var camCues = LongArray(0)
+    private val transState = FloatArray(LyricTransitionMath.SIZE)
+    private var trCueLines: List<LyricLine>? = null
+    private var trCueKey: LyricTransition? = null
+    private var trCues = LongArray(0)
     private val logoMotion = FloatArray(LyricLogoMotion.SIZE)
     /** Uniform locations of the programs above (never deleted; cleared with the context). */
     private val uniforms = GlUniformCache()
@@ -96,8 +100,11 @@ internal class LyricsRenderer(private val context: Context?) {
         val bgBeat = track.background.beat
         val bgClock = if (bgBeat.enabled) clockFor(bgBeat.threshold) else LyricBeatClock.NONE
         val cam = track.extras.camera
-        val post = cam.active && ensurePost(width, height)
-        if (!cam.active) releasePost()
+        val tr = track.extras.transition
+        // 1.62.0 camera / 1.63.0 transitions: both work on the finished frame.
+        val wantPost = cam.active || tr.active
+        val post = wantPost && ensurePost(width, height)
+        if (!wantPost) releasePost()
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, if (post) postFbo else 0)
         GLES30.glViewport(0, 0, width, height)
         GLES30.glDisable(GLES30.GL_BLEND)
@@ -124,7 +131,7 @@ internal class LyricsRenderer(private val context: Context?) {
         if (logo.enabled && !logo.front) drawLogo(logo, width, height, logoPulse, timeMs)
         drawLyrics(track, timeMs, width, height, clock)
         if (logo.enabled && logo.front) drawLogo(logo, width, height, logoPulse, timeMs)
-        if (post) drawCamera(track, cam, timeMs, width, height, clockFor)
+        if (post) drawCamera(track, cam, tr, timeMs, width, height, clockFor)
         if (withFade) drawFade(track.background.fade, timeMs, startMs, endMs)
     }
 
@@ -163,9 +170,13 @@ internal class LyricsRenderer(private val context: Context?) {
     }
 
     /** Moves the finished frame (in [postTex]) onto the screen through the camera. */
-    private fun drawCamera(track: LyricsTrack, cam: LyricCamera, timeMs: Long, width: Int, height: Int,
+    private fun drawCamera(track: LyricsTrack, cam: LyricCamera, tr: LyricTransition, timeMs: Long, width: Int, height: Int,
                            clockFor: (Float) -> LyricBeatClock) {
         if (track.lines !== camCueLines) { camCueLines = track.lines; camCues = LyricCameraMath.partCues(track) }
+        if (track.lines !== trCueLines || tr != trCueKey) {
+            trCueLines = track.lines; trCueKey = tr; trCues = LyricTransitionMath.cues(track, tr)
+        }
+        LyricTransitionMath.evaluate(tr, trCues, timeMs, transState)
         val kick = if (cam.punch > 0f) clockFor(cam.threshold).env(timeMs, 170f) else 0f
         val strong = if (cam.shake > 0f) clockFor(maxOf(cam.threshold, LyricCameraMath.STRONG)).env(timeMs, 240f) else 0f
         LyricCameraMath.compute(cam, timeMs, kick, strong, camCues, width.toFloat() / height.coerceAtLeast(1), camState)
@@ -188,6 +199,8 @@ internal class LyricsRenderer(private val context: Context?) {
         GLES30.glUniform1f(uniforms.loc(p, "uAspect"), width.toFloat() / height.coerceAtLeast(1))
         GLES30.glUniform4f(uniforms.loc(p, "uCam"), camState[LyricCameraMath.ZOOM], camState[LyricCameraMath.ROT],
             camState[LyricCameraMath.X], camState[LyricCameraMath.Y])
+        GLES30.glUniform4f(uniforms.loc(p, "uTrans"), transState[LyricTransitionMath.STYLE], transState[LyricTransitionMath.AMOUNT],
+            transState[LyricTransitionMath.PHASE], transState[LyricTransitionMath.SEED])
         if (bgVao == 0) { val ids = IntArray(1); GLES30.glGenVertexArrays(1, ids, 0); bgVao = ids[0] }
         GLES30.glBindVertexArray(bgVao)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
@@ -1409,12 +1422,55 @@ in vec2 vUv;
 out vec4 frag;
 uniform sampler2D uScene;
 uniform float uAspect;
-uniform vec4 uCam; // zoom, roll (rad), shift x, shift y (frame-height units)
-void main() {
-    vec2 p = (vUv - 0.5) * vec2(uAspect, 1.0) - uCam.zw;
+uniform vec4 uCam;   // zoom, roll (rad), shift x, shift y (frame-height units)
+uniform vec4 uTrans; // 1.63.0: style, amount (0..1), phase (-1..1), seed
+vec3 scene(vec2 uv) {
+    vec2 p = (uv - 0.5) * vec2(uAspect, 1.0) - uCam.zw;
     float c = cos(uCam.y), s = sin(uCam.y);
     p = mat2(c, s, -s, c) * p / max(uCam.x, 1.0);
-    frag = vec4(texture(uScene, p / vec2(uAspect, 1.0) + 0.5).rgb, 1.0);
+    return texture(uScene, p / vec2(uAspect, 1.0) + 0.5).rgb;
+}
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void main() {
+    int st = int(uTrans.x + 0.5);
+    float a = clamp(uTrans.y, 0.0, 1.0);
+    float ph = clamp(uTrans.z, -1.0, 1.0);
+    vec2 uv = vUv;
+    vec3 col;
+    if (st == 3 && a > 0.001) {
+        // Zoom blur: taps from the pixel towards the centre.
+        vec2 d = uv - 0.5;
+        col = vec3(0.0);
+        for (int i = 0; i < 12; i++) col += scene(0.5 + d * (1.0 - a * 0.22 * float(i) / 11.0));
+        col /= 12.0;
+    } else if (st == 5 && a > 0.001) {
+        // Whip: sideways motion blur, its direction flips at the line.
+        col = vec3(0.0);
+        float dir = ph < 0.0 ? 1.0 : -1.0;
+        for (int i = 0; i < 12; i++) col += scene(uv + vec2(dir * (float(i) / 11.0 - 0.5) * a * 0.16, 0.0));
+        col /= 12.0;
+    } else if (st == 4 && a > 0.001) {
+        // Glitch: some horizontal slices slide, colours split; the pattern jumps 8 times per window.
+        float band = floor(uv.y * 18.0);
+        float step8 = floor((ph * 0.5 + 0.5) * 8.0);
+        float h = hash(vec2(band, uTrans.w * 13.0 + step8));
+        float on = step(0.55, hash(vec2(band + 7.0, step8 - uTrans.w)));
+        vec2 g = uv + vec2((h - 0.5) * 0.14 * a * on, 0.0);
+        float sp = 0.012 * a;
+        col = vec3(scene(g + vec2(sp, 0.0)).r, scene(g).g, scene(g - vec2(sp, 0.0)).b);
+    } else {
+        col = scene(uv);
+    }
+    if (st == 1) col = mix(col, vec3(1.0, 0.98, 0.94), a * 0.85);
+    if (st == 2) {
+        // A diagonal band of light crosses the frame during the window.
+        float x = (uv.x * uAspect + uv.y) / (uAspect + 1.0);
+        float d = x - (ph * 0.6 + 0.5);
+        col += vec3(1.0, 0.95, 0.86) * exp(-d * d / 0.006) * a * 1.3;
+        col = mix(col, col * 1.12 + 0.04, a * 0.35);
+    }
+    if (st == 6) col *= 1.0 - a;
+    frag = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
 """
         /** Whole-frame fade colour (premultiplied). */

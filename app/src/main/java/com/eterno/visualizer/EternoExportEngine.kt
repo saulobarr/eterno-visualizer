@@ -237,6 +237,8 @@ internal object EternoExportEngine {
             }
 
             // Render/drain interleave: the output queue is drained before and after swap.
+            // 1.43.0: the hook and the loop follow the exported window, not the whole track.
+            if (plan.frameCount > 0L) renderer.hookWindowUs = longArrayOf(plan.timeUs(0L), plan.timeUs(plan.frameCount - 1L))
             for (frame in 0L until plan.frameCount) {
                 currentCoroutineContext().ensureActive()
                 drainVideo(0L)

@@ -54,19 +54,21 @@ internal object CoverHook {
 
     /**
      * Hook at the start (and mirrored at the end with the loop) and the countdown, all from
-     * media time. [gridUs] is the analysed beat grid, [bpm] its tempo (0 = unknown).
+     * media time. [startUs]/[endUs] are the first and last frame of the video: the exported
+     * window in an export (so a clip gets its own hook and loop), the whole track in the
+     * preview. [gridUs] is the analysed beat grid, [bpm] its tempo (0 = unknown).
      */
-    fun evaluate(fx: CoverHookFx, timeUs: Long, durationUs: Long, dropsUs: LongArray, gridUs: LongArray,
+    fun evaluate(fx: CoverHookFx, timeUs: Long, startUs: Long, endUs: Long, dropsUs: LongArray, gridUs: LongArray,
                  bpm: Float, out: FloatArray) {
         out.fill(0f)
         out[ZOOM] = 1f
         if (!fx.on) return
         val style = fx.hookStyle
         if (style != CoverHookStyle.OFF) {
-            val len = fx.sanitized().seconds
-            val t = timeUs / 1_000_000f
-            var u = t / len
-            if (fx.loop && durationUs > 0L) u = minOf(u, (durationUs - timeUs) / 1_000_000f / len)
+            val len = fx.seconds.coerceIn(MIN_SEC, MAX_SEC)
+            var u = (timeUs - startUs) / 1_000_000f / len
+            // With the loop the last frame plays the first frame's state: the seam disappears.
+            if (fx.loop && endUs > startUs) u = minOf(u, (endUs - timeUs) / 1_000_000f / len)
             if (u < 1f) hook(style, u.coerceAtLeast(0f), out)
         }
         if (fx.count != CoverCountStyle.OFF) countdown(fx.count, timeUs, dropsUs, gridUs, bpm, out)
@@ -90,7 +92,7 @@ internal object CoverHook {
             CoverHookStyle.SLAM -> {
                 out[BLACK] = 1f - smooth(0f, .15f, u)
                 val e = 1f - u
-                // The zoom covers the shake: 2 x shake < zoom margin at every u.
+                // The zoom covers the shake: the margin per side, (1 - 1/zoom) / 2, stays above it.
                 val shake = .02f * e * e
                 out[SHAKE_X] = shake * sin(u * 61f)
                 out[SHAKE_Y] = shake * sin(u * 47f + 1f)
@@ -117,16 +119,15 @@ internal object CoverHook {
         // The three beats before the drop: from the grid when it has them, else the tempo.
         var b1 = drop - beatUs; var b2 = drop - 2 * beatUs; var b3 = drop - 3 * beatUs
         val j = MusicEventBus.floor(gridUs, drop - beatUs / 4)
-        if (j >= 2) { b1 = gridUs[j]; b2 = gridUs[j - 1]; b3 = gridUs[j - 2] }
+        // A grid with a hole before the drop would stretch the "1": then the tempo wins.
+        if (j >= 2 && drop - gridUs[j] <= 2 * beatUs) { b1 = gridUs[j]; b2 = gridUs[j - 1]; b3 = gridUs[j - 2] }
         // The previous drop's explosion keeps the screen; never count over it.
         if (next > 0 && b3 < dropsUs[next - 1] + 1_500_000L) return
         if (b3 < 0L || timeUs < b3 || timeUs >= drop) return
-        val (digit, start, end) = when {
-            timeUs < b2 -> Triple(3f, b3, b2)
-            timeUs < b1 -> Triple(2f, b2, b1)
-            else -> Triple(1f, b1, drop)
-        }
-        out[DIGIT] = digit
+        // No Triple: this runs every frame of the countdown.
+        val start = if (timeUs < b2) b3 else if (timeUs < b1) b2 else b1
+        val end = if (timeUs < b2) b2 else if (timeUs < b1) b1 else drop
+        out[DIGIT] = if (timeUs < b2) 3f else if (timeUs < b1) 2f else 1f
         out[DIGIT_AGE] = (timeUs - start) / 1_000_000f
         out[BEAT_SEC] = ((end - start) / 1_000_000f).coerceAtLeast(.05f)
     }
@@ -187,7 +188,9 @@ void main() {
         float d = digitDist(p, uDigit.x) - 0.075;
         float core = clamp(0.5 - d / px, 0.0, 1.0);
         float glow = exp(-max(d, 0.0) * 9.0) * 0.55;
-        float ring = clamp(0.5 - abs(length(p) - 0.78 * (0.9 + 0.25 * age / beat)) / px / 6.0, 0.0, 1.0) * 0.6;
+        // The ring never runs past the frame sides (9:16 is narrow).
+        float ringR = min(0.78 * (0.9 + 0.25 * age / beat), 0.46 * ar / size);
+        float ring = clamp(0.5 - abs(length(p) - ringR) / px / 6.0, 0.0, 1.0) * 0.6;
         vec3 col = mix(uAccent, vec3(1.0), core);
         float a = clamp(max(core, max(glow, ring)), 0.0, 1.0) * fade;
         o = vec4(mix(o.rgb, col, a), a + o.a * (1.0 - a));

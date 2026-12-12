@@ -323,6 +323,8 @@ internal class EternoGpuRenderer(
     private var coverFlashProgram = 0
     // 1.43.0 hook, countdown and loop: camera values and the overlay pass.
     private val coverHook = FloatArray(CoverHook.STATE_SIZE)
+    private var coverHookAccent = 0xFF3D7A
+    private val coverHookViewport = IntArray(4)
     private var coverHookProgram = 0
     // 1.42.0 Player 3D: tilt/breath, and the frame under the card copied for the glass lens.
     private val coverP3d = FloatArray(CoverPlayer3d.STATE_SIZE)
@@ -392,6 +394,8 @@ internal class EternoGpuRenderer(
     @Volatile var settings: VisualizerSettings = VisualizerSettings()
     /** EGL/export host may request an exact media timestamp; null resumes live preview. */
     @Volatile var fixedMediaTimeUs: Long? = null
+    /** 1.43.0: first and last frame time of the exported window (hook and loop); null = whole track. */
+    @Volatile var hookWindowUs: LongArray? = null
     /**
      * 1.32.0: an export or a thumbnail waits for each exact background-video frame.
      * The live preview (also when it pins the time for the lyrics trial) never does.
@@ -937,6 +941,14 @@ internal class EternoGpuRenderer(
         if (s.scene == StudioScene.COVER_STAGE && s.cover.subEnabled) {
             drawCoverSubscribe(s.cover, 0, width, height)
         } else coverSubText.release()
+        // 1.43.0: the hook's black, flash and countdown over the whole finished frame, so the
+        // first and last frames of a loop match and nothing is drawn over the black.
+        if (s.scene == StudioScene.COVER_STAGE && s.cover.hookFx.on && coverVao != 0) {
+            coverHookViewport[0] = 0; coverHookViewport[1] = 0
+            coverHookViewport[2] = width; coverHookViewport[3] = height
+            drawHookOverlay(coverHookAccent, 0, coverHookViewport)
+            GLES30.glBindVertexArray(0)
+        }
         updateStats(started, System.nanoTime(), bloomB != null)
         // Phase 3: real project thumbnails (live preview only, never the export host).
         if (thumbnailsEnabled) ProjectThumbnails.captureIfRequested(width, height)
@@ -2462,7 +2474,9 @@ internal class EternoGpuRenderer(
         if (c.hookFx.on) {
             val analysed = beatOfflineReady && beatSync.hasTimeline()
             val tl = if (analysed) beatSync.editedTimeline() else null
-            CoverHook.evaluate(c.hookFx, mediaTimeUs, (beatSync.trackDurationSeconds() * 1_000_000f).toLong(),
+            val window = hookWindowUs
+            CoverHook.evaluate(c.hookFx, mediaTimeUs, window?.get(0) ?: 0L,
+                window?.get(1) ?: (beatSync.trackDurationSeconds() * 1_000_000f).toLong(),
                 if (analysed) cineSections.dropTimesUs else CoverHook.NO_TIMES,
                 if (analysed) beatSync.beatGridUs() else CoverHook.NO_TIMES, tl?.rhythm?.bpm ?: 0f, coverHook)
         } else {
@@ -2918,14 +2932,16 @@ internal class EternoGpuRenderer(
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         // Pass 4: the Shorts player card at the frame's full size (never resampled).
         if (player) drawCoverPlayer(s, c, previousFbo[0], viewport[0], viewport[1], viewport[2],
-            viewport[3], aspect, mediaSec, duration, show, react, postShakeX, postShakeY, postRoll, postZoom, velX, velY)
+            viewport[3], aspect, mediaSec, duration, show, react, postShakeX - coverHook[CoverHook.SHAKE_X],
+            postShakeY - coverHook[CoverHook.SHAKE_Y], postRoll, postZoom / coverHook[CoverHook.ZOOM], velX, velY)
         // Efeitos 2.0 front layer: light over the stage, the card and the texts.
         if (CoverExtras.frontOn(c)) drawCoverFront(c, previousFbo[0], viewport, show)
-        // 1.43.0 hook and countdown: over every layer, the Shorts card included.
-        drawHookOverlay(if (c.dropFx.on) dropStyle.tint else 0xFF3D7A, previousFbo[0], viewport)
         // 1.40.0: the drop flash goes over every layer, the Shorts card included.
         if (dropAge >= 0f && dropStyle.flash > 0f) drawDropFlash(dropStyle.flash * c.dropFx.amount *
             kotlin.math.exp(-dropAge * 9f), previousFbo[0], viewport)
+        // The hook overlay is drawn at the very end of the frame (after the lyrics, tags,
+        // opening card, end screen and subscribe button): see onDrawFrame.
+        coverHookAccent = if (c.dropFx.on) dropStyle.tint else 0xFF3D7A
         GLES30.glBindVertexArray(0)
     }
 

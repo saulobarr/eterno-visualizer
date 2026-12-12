@@ -10,6 +10,7 @@ Mudanças técnicas registradas em ordem cronológica, separando código, CI e t
   - **Loop perfeito (Shorts):** o fim repete o gancho ao contrário, então o último quadro fica igual ao primeiro.
 - O look "Shorts de cinema" já vem com o gancho e a contagem.
 - Tudo pelo tempo de mídia (prévia = MP4).
+- Revisão: no vídeo exportado o gancho começa no 1º quadro e o loop fecha no último, mesmo num recorte (o último quadro fica igual ao primeiro); o preto e a contagem ficam por cima de tudo (letra, etiquetas, abertura, tela final, inscreva-se); o clarão do drop não fura o preto; o cartão dos Shorts não leva o zoom do gancho; a contagem não estica com falha na grade; o anel não sai pelas laterais.
 
 ## [1.42.0-player-3d · Player 3D] — 2026-12-12
 

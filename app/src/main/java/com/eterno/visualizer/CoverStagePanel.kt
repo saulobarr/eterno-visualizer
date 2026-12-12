@@ -839,10 +839,11 @@ internal fun CoverStagePanel(
             CompactToggle("Loop perfeito (Shorts)", c.hookFx.loop) {
                 set(c.copy(hookFx = c.hookFx.copy(loop = it)))
             }
-            Text("A contagem cai nos 3 beats antes do drop e só aparece depois que a análise termina. " +
-                "O loop repete o gancho ao contrário no fim: o último quadro fica igual ao primeiro " +
-                "(sem gancho, usa o clarão). Para o encaixe ficar exato, deixe a \"Entrada e saída\" sem " +
-                "esmaecer.", color = EternoColors.Muted, fontSize = 11.sp)
+            Text("No vídeo exportado, o gancho começa no primeiro quadro e o loop fecha no último, mesmo " +
+                "num recorte. Na prévia eles aparecem no começo e no fim da música. A contagem cai nos 3 beats " +
+                "antes do drop: só aparece em músicas com drop e depois que a análise termina. O loop repete o " +
+                "gancho ao contrário no fim (sem gancho, usa o clarão). Para o encaixe ficar exato, deixe a " +
+                "\"Entrada e saída\" sem esmaecer.", color = EternoColors.Muted, fontSize = 11.sp)
         }
 
         PersonalizationGroup("🎬", "Efeitos de cinema",

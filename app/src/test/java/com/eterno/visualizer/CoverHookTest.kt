@@ -10,7 +10,7 @@ class CoverHookTest {
 
     private fun at(fx: CoverHookFx, tUs: Long, durUs: Long = 30_000_000L, drops: LongArray = none,
                    grid: LongArray = none, bpm: Float = 0f): FloatArray {
-        CoverHook.evaluate(fx, tUs, durUs, drops, grid, bpm, out)
+        CoverHook.evaluate(fx, tUs, 0L, durUs, drops, grid, bpm, out)
         return out.copyOf()
     }
 
@@ -40,12 +40,20 @@ class CoverHookTest {
         }
     }
 
-    @Test fun loopMakesTheLastFrameMatchTheFirst() {
+    @Test fun loopMakesTheLastExportedFrameMatchTheFirst() {
+        // A clip from 42 s, 20.4 s long at 30 fps: the frames the export really renders.
+        val plan = ExportPlan(fps = 30, durationUs = 20_400_000L, startUs = 42_000_000L)
+        val first = plan.timeUs(0L); val last = plan.timeUs(plan.frameCount - 1L)
         for (style in CoverHookStyle.values()) {
             val fx = CoverHookFx(style = style, loop = true)
-            val dur = 20_000_000L
-            assertEquals(style.name, at(fx, 0L, dur).toList(), at(fx, dur, dur).toList())
+            CoverHook.evaluate(fx, first, first, last, none, none, 0f, out)
+            val a = out.copyOf()
+            CoverHook.evaluate(fx, last, first, last, none, none, 0f, out)
+            assertEquals(style.name, a.toList(), out.toList())
         }
+        // The hook starts at the clip's first frame, not at the song's second 0.
+        CoverHook.evaluate(CoverHookFx(style = CoverHookStyle.PUNCH), first, first, last, none, none, 0f, out)
+        assertEquals(1f, out[CoverHook.BLACK], 1e-4f)
         // Loop alone still hides the seam (the flash).
         assertEquals(1f, at(CoverHookFx(loop = true), 0L)[CoverHook.WHITE], 1e-4f)
     }
@@ -65,6 +73,10 @@ class CoverHookTest {
         // Only the first drop, unless every drop is asked.
         assertEquals(0f, at(fx, 19_700_000L, drops = drops, grid = grid)[CoverHook.DIGIT], 0f)
         assertEquals(1f, at(fx.copy(count = CoverCountStyle.EVERY), 19_700_000L, drops = drops, grid = grid)[CoverHook.DIGIT], 0f)
+        // A grid with a hole before the drop falls back to the tempo (no 3-second "1").
+        val holed = LongArray(10) { it * 500_000L }
+        assertEquals(1f, at(fx, 9_600_000L, drops = drops, grid = holed, bpm = 120f)[CoverHook.DIGIT], 0f)
+        assertEquals(0f, at(fx, 7_000_000L, drops = drops, grid = holed, bpm = 120f)[CoverHook.DIGIT], 0f)
         // No grid: the tempo spaces the beats (120 BPM = 0.5 s).
         assertEquals(3f, at(fx, 8_600_000L, drops = drops, bpm = 120f)[CoverHook.DIGIT], 0f)
     }

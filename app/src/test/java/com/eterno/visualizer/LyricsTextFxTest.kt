@@ -41,4 +41,20 @@ class LyricsTextFxTest {
         val section = renderer.substringAfter("// 1.60.0 effects").substringBefore("drawText(")
         assertTrue(!section.contains("System.") && !section.contains("Random"))
     }
+
+    @Test
+    fun shaderAvoidsUndefinedAndMipLeaks() {
+        val fs = LyricsRenderer.TEXT_FS
+        // pow() with a negative base is undefined on Adreno/Mali (NaN).
+        assertTrue(!fs.contains("pow("))
+        // Cell rewrite breaks uv continuity: atlas reads must use the unbroken derivatives.
+        assertTrue(!fs.contains("texture(uAtlas"))
+        assertTrue(fs.contains("dFdx(vUv)"))
+    }
+
+    @Test
+    fun firePhaseWrapsOnWholeTurns() {
+        val turns = LyricsRenderer.FIRE_WRAP / (2.0 * Math.PI)
+        assertEquals(64.0, turns, 1e-4)
+    }
 }

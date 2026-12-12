@@ -193,7 +193,7 @@ internal class LyricsRenderer(private val context: Context?) {
             chromeShine = fx(LyricFxType.CHROME)?.p1 ?: .5f,
             pixel = fx(LyricFxType.PIXELATE)?.let { if (it.amount <= 0f) 0f else (.15f + .85f * it.p1) * amt(it).coerceAtMost(1f) } ?: 0f,
             fire = amt(fx(LyricFxType.FIRE)).coerceAtMost(1f),
-            firePhase = fx(LyricFxType.FIRE)?.let { (timeMs / 1000f * (.5f + it.p1 * 2.5f)) % 1000f } ?: 0f,
+            firePhase = fx(LyricFxType.FIRE)?.let { (timeMs / 1000f * (.5f + it.p1 * 2.5f)) % FIRE_WRAP } ?: 0f,
             blocks = amt(fx(LyricFxType.GLITCH_BLOCKS)).coerceAtMost(1.5f),
             blockSeed = fx(LyricFxType.GLITCH_BLOCKS)?.let { kotlin.math.floor(timeMs / 1000f * (4f + it.p1 * 16f)) % 997f } ?: 0f)
         drawText(track.style, frame, trails, look, height)
@@ -646,6 +646,8 @@ internal class LyricsRenderer(private val context: Context?) {
     }
 
     companion object {
+        /** Fire phase wraps at a whole number of 2π turns, so sin(phase·3/5/20) never jumps. */
+        const val FIRE_WRAP = 402.12386f // 64 · 2π
         private const val TAG = "EternoLyrics"
         const val COLS = 14
         const val CELL_PX = 144
@@ -1399,33 +1401,39 @@ uniform float uBlockSeed;
 void main() {
     float alpha = vMotion.y * uAlphaMul * uFlicker;
     float blur = vMotion.z;
-    vec2 uv = vUv;
+    // Derivatives of the unbroken UV, taken in uniform control flow: the cell rewrite below makes uv
+    // jump between steps, and plain texture() would pick a huge mip there and read neighbour glyphs.
+    vec2 gx = dFdx(vUv);
+    vec2 gy = dFdy(vUv);
+    vec2 warp = vec2(0.0);
     if (uWarpAmt > 0.001) {
         vec2 l = vLocal;
-        uv += vec2(sin(l.y * uWarpFreq + uWarpPhase), cos(l.x * uWarpFreq * 0.8 + uWarpPhase * 1.3)) * (uWarpAmt * 0.035 / uCols);
+        warp = vec2(sin(l.y * uWarpFreq + uWarpPhase), cos(l.x * uWarpFreq * 0.8 + uWarpPhase * 1.3)) * (uWarpAmt * 0.035 / uCols);
     }
-    if (uBlocks > 0.001 || uPixel > 0.001) {
-        // Work in the glyph's own cell (0..1), clamped so nothing reads the neighbour cell.
+    vec2 uv = vUv + warp;
+    if ((uBlocks > 0.001 || uPixel > 0.001) && uPass != 2) {
+        // Work in the glyph's own cell (0..1), kept off its edges so nothing reads the neighbour cell.
+        // The line box (pass 2) keeps its clean shape.
         vec2 origin = vUv * uCols - vLocal;
-        vec2 l = vLocal;
+        vec2 l = vLocal + warp * uCols;
         if (uBlocks > 0.001) {
             float band = floor(l.y * 6.0);
             float h = fract(sin(dot(vec2(band, uBlockSeed), vec2(12.9898, 78.233))) * 43758.5453);
             float on = step(h, 0.3 * min(uBlocks, 1.0));
-            l.x = clamp(l.x + on * (fract(h * 17.0) - 0.5) * 0.3 * uBlocks, 0.0, 1.0);
+            l.x = l.x + on * (fract(h * 17.0) - 0.5) * 0.3 * uBlocks;
         }
         if (uPixel > 0.001) {
             float n = mix(26.0, 5.0, uPixel);
             l = (floor(l * n) + 0.5) / n;
         }
-        uv = (origin + l) / uCols;
+        uv = (origin + clamp(l, 0.01, 0.99)) / uCols;
     }
     if (uPass == 3) {
         float ga = textureLod(uAtlas, uv, uGlowLod).b * uGlowAmt * 0.8 * uGlowColor.a * alpha;
         frag = vec4(uGlowColor.rgb * ga, ga * 0.7);
         return;
     }
-    vec4 t = texture(uAtlas, uv);
+    vec4 t = textureGrad(uAtlas, uv, gx, gy);
     if (uPass == 2) {
         float a = t.r * uBoxOpacity * uBox.a * alpha;
         frag = vec4(uBox.rgb * a, a);
@@ -1441,8 +1449,8 @@ void main() {
     vec3 fringe = vec3(0.0);
     if (glitch > 0.001) {
         float off = 0.06 * glitch / uCols;
-        float rr = texture(uAtlas, uv + vec2(off, 0.0)).r;
-        float bb = texture(uAtlas, uv - vec2(off, 0.0)).r;
+        float rr = textureGrad(uAtlas, uv + vec2(off, 0.0), gx, gy).r;
+        float bb = textureGrad(uAtlas, uv - vec2(off, 0.0), gx, gy).r;
         fringe = vec3(rr, 0.0, bb) * glitch;
         fillCov = max(fillCov, max(rr, bb) * glitch * 0.6);
     }
@@ -1459,7 +1467,8 @@ void main() {
         float y = vLocal.y;
         vec3 metal = y < 0.5 ? mix(vec3(1.0), vec3(0.55, 0.6, 0.68), y * 2.0)
             : mix(vec3(0.12, 0.13, 0.16), vec3(0.85, 0.88, 0.92), (y - 0.5) * 2.0);
-        metal += vec3(1.0) * exp(-pow((y - 0.5) * 30.0, 2.0)) * uChromeShine;
+        float dy = (y - 0.5) * 30.0;
+        metal += vec3(exp(-dy * dy)) * uChromeShine;
         fill.rgb = mix(fill.rgb, min(metal, vec3(1.0)), uChrome);
     }
     if (uFire > 0.001) {
@@ -1491,8 +1500,8 @@ void main() {
     }
     if (uHolo > 0.001) {
         // Cyan, see-through, with lines rolling up; in target-height units like the scan lines.
-        float lines = 0.55 + 0.45 * sin(gl_FragCoord.y / max(uScanPx, 1.0) * 700.0 * uHoloDensity - uHoloPhase * 9.0);
-        vec3 hc = vec3(0.35, 0.95, 1.0) * (dot(c, vec3(0.333)) * 0.6 + 0.55 * a);
+        float lines = 0.55 + 0.45 * sin(gl_FragCoord.y / max(uScanPx, 1.0) * 320.0 * uHoloDensity - uHoloPhase * 9.0);
+        vec3 hc = min(vec3(0.35, 0.95, 1.0) * (dot(c, vec3(0.333)) * 0.6 + 0.55 * a), vec3(a));
         c = mix(c, hc, uHolo) * mix(1.0, lines, uHolo);
         float see = 1.0 - 0.3 * uHolo;
         c *= see;

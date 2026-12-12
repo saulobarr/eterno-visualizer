@@ -231,7 +231,11 @@ void main() {
     vec2 px = px0;
     float fade = 1.0 - op;
     float closed = uOut.x;
-    if (ex > 1.5 && ex < 2.5) {
+    if (ex > 0.5 && ex < 1.5) {
+        // Fade: everything dissolves early and fast, without any move.
+        fade = (1.0 - op) * (1.0 - op);
+        closed = uOut.x * uOut.x;
+    } else if (ex > 1.5 && ex < 2.5) {
         px = ctr + (px0 - ctr) / (1.0 + 1.6 * op * op);
     } else if (ex > 2.5) {
         if (ex < 3.5) px.y = px0.y + op * op * 1.02 * uRes.y;
@@ -322,12 +326,12 @@ void main() {
             shadow = false;
         } else if (look == 3) {
             // Glitch: strips jump sideways and the colours split; it settles, then hiccups now and then.
-            float tick = floor(uTime * 24.0);
-            float g = (1.0 - uIn.y) + 0.7 * step(0.86, hashf(floor(uTime * 7.0) + 3.0)) * step(0.999, uIn.y);
+            float tick = floor(uTime * 24.0 + 0.37);
+            float g = (1.0 - uIn.y) + 0.7 * step(0.86, hashf(floor(uTime * 7.0 + 0.37) + 3.0)) * step(0.999, uIn.y);
             float rowId = floor(px.y / max(th * 0.14, 1.0));
             float on = step(0.55, hashf(rowId * 2.3 + tick));
             tp.x -= (hashf(rowId * 1.7 + tick * 3.1) - 0.5) * on * th * 0.5 * g;
-            alpha = (uIn.y < 0.999 ? mix(step(0.3, hashf(floor(uTime * 30.0))), 1.0, uIn.y) : 1.0) * fade;
+            alpha = (uIn.y < 0.999 ? mix(step(0.3, hashf(floor(uTime * 30.0 + 0.37))), 1.0, uIn.y) : 1.0) * fade;
             float dx = th * (0.025 + 0.10 * g);
             over(o, vec3(1.0, 0.12, 0.25), textAt(0, tp + vec2(dx, 0.0), c, th, 0.0) * 0.75 * alpha);
             over(o, vec3(0.10, 0.90, 1.0), textAt(0, tp - vec2(dx, 0.0), c, th, 0.0) * 0.75 * alpha);

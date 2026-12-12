@@ -17,6 +17,7 @@ Mudanças técnicas registradas em ordem cronológica, separando código, CI e t
   - Tamanho dos textos: de 70% a 140%.
   - Linha de destaque: liga ou desliga.
 - Tudo segue o tempo de mídia (prévia = MP4). Projetos antigos abrem com o mesmo cartão de antes.
+- Correções da revisão: a saída "Some" agora some mais cedo e rápido, sem mexer nada; as piscadas do Glitch ficam regulares no MP4 a 30 quadros por segundo.
 - Interno: os ajustes do cartão foram agrupados em `CoverOpenFx`, porque os ajustes da Capa chegaram ao limite da JVM.
 
 ## [1.38.0-bg-distort · Distorções novas no fundo] — 2026-12-12

@@ -80,7 +80,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@OptIn(UnstableApi::class)
+@androidx.annotation.OptIn(markerClass = [UnstableApi::class])
 @Composable
 internal fun EternoApp(viewModel: EternoAppViewModel) {
     val context = LocalContext.current

@@ -49,6 +49,8 @@ internal class LyricsRenderer(private val context: Context?) {
     private var logoUri = ""
     private var logoAspect = 1f
     private var instances: FloatBuffer = alloc(64)
+    /** Uniform locations of the programs above (never deleted; cleared with the context). */
+    private val uniforms = GlUniformCache()
 
     val measure = GlyphMeasure { c ->
         advances.getOrPut(c) {
@@ -61,6 +63,7 @@ internal class LyricsRenderer(private val context: Context?) {
         bgProgram = 0; textProgram = 0; atlasTex = 0; atlasKey = ""; cells.clear(); atlasLines = null
         imageTex = 0; imageUri = ""; vao = 0; vbo = 0; bgVao = 0
         partProgram = 0; logoProgram = 0; logoTex = 0; logoUri = ""
+        uniforms.clear()
     }
 
     fun draw(track: LyricsTrack, timeMs: Long, width: Int, height: Int, clockFor: (Float) -> LyricBeatClock) {
@@ -160,7 +163,7 @@ internal class LyricsRenderer(private val context: Context?) {
         }
         val p = bgProgram
         GLES30.glUseProgram(p)
-        fun u(n: String) = GLES30.glGetUniformLocation(p, n)
+        fun u(n: String) = uniforms.loc(p, n)
         GLES30.glUniform1i(u("uMode"), bg.mode.ordinal)
         color3(u("uC1"), bg.color1); color3(u("uC2"), bg.color2); color3(u("uC3"), bg.color3)
         GLES30.glUniform1f(u("uAngle"), Math.toRadians(bg.angle.toDouble()).toFloat())
@@ -195,7 +198,7 @@ internal class LyricsRenderer(private val context: Context?) {
         if (layers.isEmpty() || partProgram <= 0) return
         val p = partProgram
         GLES30.glUseProgram(p)
-        fun u(n: String) = GLES30.glGetUniformLocation(p, n)
+        fun u(n: String) = uniforms.loc(p, n)
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE)
         if (bgVao == 0) { val ids = IntArray(1); GLES30.glGenVertexArrays(1, ids, 0); bgVao = ids[0] }
@@ -242,7 +245,7 @@ internal class LyricsRenderer(private val context: Context?) {
         if (logoTex == 0) return
         val p = logoProgram
         GLES30.glUseProgram(p)
-        fun u(n: String) = GLES30.glGetUniformLocation(p, n)
+        fun u(n: String) = uniforms.loc(p, n)
         val w = logo.size * width * pulse
         val h = w / logoAspect.coerceAtLeast(.05f)
         val tSec = timeMs / 1000f
@@ -409,7 +412,7 @@ internal class LyricsRenderer(private val context: Context?) {
         }
         val p = textProgram
         GLES30.glUseProgram(p)
-        fun u(n: String) = GLES30.glGetUniformLocation(p, n)
+        fun u(n: String) = uniforms.loc(p, n)
         GLES30.glUniform2f(u("uFrame"), frame.width, frame.height)
         GLES30.glUniform1f(u("uCols"), COLS.toFloat())
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
@@ -520,7 +523,7 @@ internal class LyricsRenderer(private val context: Context?) {
     private fun flush(p: Int, pass: Int) {
         if (count == 0) return
         instances.flip()
-        GLES30.glUniform1i(GLES30.glGetUniformLocation(p, "uPass"), pass)
+        GLES30.glUniform1i(uniforms.loc(p, "uPass"), pass)
         GLES30.glBindVertexArray(vao)
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vbo)
         GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, count * STRIDE * 4, instances, GLES30.GL_STREAM_DRAW)

@@ -202,7 +202,7 @@ object LyricsParser {
 
     /** Detects LRC, SRT or plain text (plain lines come untimed, ready for Tap-to-Sync). */
     fun parse(raw: String, songMs: Long = 0L): List<LyricLine> {
-        val text = raw.replace("\r", "").removePrefix("﻿")
+        val text = raw.replace("\r", "").removePrefix("\uFEFF")
         return when {
             srtTime.containsMatchIn(text) -> parseSrt(text)
             lrcTag.containsMatchIn(text) -> parseLrc(text, songMs)

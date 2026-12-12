@@ -8,6 +8,5 @@
         <item name="android:statusBarColor">@color/eterno_window_background</item>
         <item name="android:navigationBarColor">@color/eterno_window_background</item>
         <item name="android:windowActionModeOverlay">true</item>
-        <item name="android:windowLightNavigationBar">false</item>
     </style>
 </resources>

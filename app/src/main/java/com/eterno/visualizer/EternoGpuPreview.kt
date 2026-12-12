@@ -469,6 +469,8 @@ internal class EternoGpuRenderer(
     private val studioTextTextures = mutableMapOf<String, Int>()
     private val studioImageLayer = StudioImageLayer(appContext)
     private val lyricsRenderer = LyricsRenderer(appContext)
+    /** Uniform locations of this renderer's own programs (it never deletes one; cleared with the context). */
+    private val uniforms = GlUniformCache()
     private val identityTransition = StudioIdentityTransition()
     private val identityFrame = StudioTransitionClock.Frame()
     private val studioTint = FloatArray(3)
@@ -633,6 +635,7 @@ internal class EternoGpuRenderer(
         lastFrameNs = 0L
         ProjectThumbnails.resetContext()
         lyricsRenderer.reset()
+        uniforms.clear()
     }
 
     override fun onSurfaceChanged(gl: GL10?, w: Int, h: Int) {
@@ -1528,12 +1531,12 @@ internal class EternoGpuRenderer(
                 uniform2f(sp, "uAspect", fullW.toFloat(), fullH.toFloat())
                 uniform2f(sp, "uCenter", spectrum.x * aspect, spectrum.y)
                 uniform1f(sp, "uR", .25f * scale)
-                GLES30.glUniform1i(GLES30.glGetUniformLocation(sp, "uEmitter"),
+                GLES30.glUniform1i(uniforms.loc(sp, "uEmitter"),
                     if (s.sparkEmitter == SparkEmitter.DISC) 1 else 2)
-                GLES30.glUniform1i(GLES30.glGetUniformLocation(sp, "uBursts"), bursts)
-                GLES30.glUniform1fv(GLES30.glGetUniformLocation(sp, "uAge"), bursts, sparkAge, 0)
-                GLES30.glUniform1fv(GLES30.glGetUniformLocation(sp, "uStrength"), bursts, sparkStrength, 0)
-                GLES30.glUniform1fv(GLES30.glGetUniformLocation(sp, "uSeed"), bursts, sparkSeed, 0)
+                GLES30.glUniform1i(uniforms.loc(sp, "uBursts"), bursts)
+                GLES30.glUniform1fv(uniforms.loc(sp, "uAge"), bursts, sparkAge, 0)
+                GLES30.glUniform1fv(uniforms.loc(sp, "uStrength"), bursts, sparkStrength, 0)
+                GLES30.glUniform1fv(uniforms.loc(sp, "uSeed"), bursts, sparkSeed, 0)
                 uniform1f(sp, "uDensity", s.sparkDensity * sparkGain * impact.coerceIn(0f, 1.5f))
                 uniform3f(sp, "uColorHot", 1f, .94f, .86f)
                 uniform3f(sp, "uColorMid", palette.top.red, palette.top.green, palette.top.blue)
@@ -1597,7 +1600,7 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uCinemaFilmic", cinemaParams[8])
         uniform1f(p, "uCinemaLetterbox", cinemaParams[9])
         uniform2f(p, "uFilmGrade", 0f, 0f)
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uFilmTint"), 0f, 0f, 0f, 0f)
+        GLES30.glUniform4f(uniforms.loc(p, "uFilmTint"), 0f, 0f, 0f, 0f)
         uniform4f(p, "uDrop", 0f, 0f, 0f, -1f)
         uniform4f(p, "uDropTint", 0f, 0f, 0f, 0f)
         uniform1f(p, "uMirror", 0f)
@@ -1674,7 +1677,7 @@ internal class EternoGpuRenderer(
         uniform2f(p, "uAspect", fullW.toFloat(), fullH.toFloat())
         uniform1f(p, "uMediaSec", mediaSec)
         GLES30.glUniform4f(
-            GLES30.glGetUniformLocation(p, "uAudio4"),
+            uniforms.loc(p, "uAudio4"),
             audioBands4[0], audioBands4[1], audioBands4[2], audioBands4[3]
         )
         uniform1f(p, "uKickAge", kickAge)
@@ -1727,7 +1730,7 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uCinemaFilmic", cinemaParams[8])
         uniform1f(p, "uCinemaLetterbox", cinemaParams[9])
         uniform2f(p, "uFilmGrade", 0f, 0f)
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uFilmTint"), 0f, 0f, 0f, 0f)
+        GLES30.glUniform4f(uniforms.loc(p, "uFilmTint"), 0f, 0f, 0f, 0f)
         uniform4f(p, "uDrop", 0f, 0f, 0f, -1f)
         uniform4f(p, "uDropTint", 0f, 0f, 0f, 0f)
         uniform1f(p, "uMirror", 0f)
@@ -1771,18 +1774,18 @@ internal class EternoGpuRenderer(
         uniform1i(p, "uText", 7)
         uniform2f(p, "uRes", w.toFloat(), h.toFloat())
         uniform1f(p, "uDim", c.endDim)
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uFade"),
+        GLES30.glUniform4f(uniforms.loc(p, "uFade"),
             coverEndFade[0], coverEndFade[1], coverEndFade[2], coverEndFade[3])
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uVideoA"), l[0], l[1], l[2], l[3])
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uVideoB"), l[4], l[5], l[6], l[7])
+        GLES30.glUniform4f(uniforms.loc(p, "uVideoA"), l[0], l[1], l[2], l[3])
+        GLES30.glUniform4f(uniforms.loc(p, "uVideoB"), l[4], l[5], l[6], l[7])
         uniform3f(p, "uSub", l[8], l[9], l[10])
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uTexts"), l[12], l[13], l[14], l[15])
+        GLES30.glUniform4f(uniforms.loc(p, "uTexts"), l[12], l[13], l[14], l[15])
         uniform1f(p, "uGuides", if (c.endGuides) 1f else 0f)
         uniform3f(p, "uAccent", coverEndAccent[0], coverEndAccent[1], coverEndAccent[2])
         uniform1f(p, "uTime", mediaSec)
         val t = coverEndText
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRowA"), t.rowAspect[0], t.rowAspect[1], t.rowAspect[2], t.rowAspect[3])
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRowW"), t.rowWidth[0], t.rowWidth[1], t.rowWidth[2], t.rowWidth[3])
+        GLES30.glUniform4f(uniforms.loc(p, "uRowA"), t.rowAspect[0], t.rowAspect[1], t.rowAspect[2], t.rowAspect[3])
+        GLES30.glUniform4f(uniforms.loc(p, "uRowW"), t.rowWidth[0], t.rowWidth[1], t.rowWidth[2], t.rowWidth[3])
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
@@ -1835,16 +1838,16 @@ internal class EternoGpuRenderer(
         GLES30.glUseProgram(p)
         uniform1i(p, "uText", 7)
         uniform2f(p, "uRes", w.toFloat(), h.toFloat())
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uBox"), b[0] * w, b[1] * h, b[2] * w, b[3] * h)
+        GLES30.glUniform4f(uniforms.loc(p, "uBox"), b[0] * w, b[1] * h, b[2] * w, b[3] * h)
         uniform1f(p, "uRowH", CoverTrackList.rowHeight(c) * h)
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uState"), st[0], st[1], st[2], st[3])
+        GLES30.glUniform4f(uniforms.loc(p, "uState"), st[0], st[1], st[2], st[3])
         uniform2f(p, "uProg", st[4], st[7])
         uniform3f(p, "uAccent", coverTrackAccent[0], coverTrackAccent[1], coverTrackAccent[2])
         uniform1f(p, "uPanel", c.trackPanel)
         uniform1f(p, "uShow", show)
         uniform1f(p, "uSlots", CoverTrackList.SLOTS.toFloat())
-        GLES30.glUniform1fv(GLES30.glGetUniformLocation(p, "uRowA"), CoverTrackList.SLOTS, coverTrackText.rowAspect, 0)
-        GLES30.glUniform1fv(GLES30.glGetUniformLocation(p, "uRowW"), CoverTrackList.SLOTS, coverTrackText.rowWidth, 0)
+        GLES30.glUniform1fv(uniforms.loc(p, "uRowA"), CoverTrackList.SLOTS, coverTrackText.rowAspect, 0)
+        GLES30.glUniform1fv(uniforms.loc(p, "uRowW"), CoverTrackList.SLOTS, coverTrackText.rowWidth, 0)
         // Only the panel's rectangle is touched.
         GLES30.glEnable(GLES30.GL_SCISSOR_TEST)
         val sx = kotlin.math.floor(b[0] * w).toInt().coerceIn(0, w)
@@ -1894,18 +1897,18 @@ internal class EternoGpuRenderer(
         GLES30.glUseProgram(p)
         uniform1i(p, "uText", 7)
         uniform2f(p, "uRes", w.toFloat(), h.toFloat())
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uIn"), st[0], st[1], st[2], st[3])
+        GLES30.glUniform4f(uniforms.loc(p, "uIn"), st[0], st[1], st[2], st[3])
         uniform2f(p, "uOut", st[4], st[5])
         uniform1f(p, "uStyle", c.openStyle.shaderValue)
         uniform4f(p, "uOpt", c.openFx.backdrop.shaderValue, c.openFx.exit.shaderValue,
             if (c.openFx.line) 1f else 0f, st[6])
         uniform3f(p, "uAccent", coverOpenAccent[0], coverOpenAccent[1], coverOpenAccent[2])
         uniform1f(p, "uTime", mediaSec)
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uLayA"), l[0], l[1], l[2], l[3])
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uLayB"), l[4], l[5], l[6], l[7])
+        GLES30.glUniform4f(uniforms.loc(p, "uLayA"), l[0], l[1], l[2], l[3])
+        GLES30.glUniform4f(uniforms.loc(p, "uLayB"), l[4], l[5], l[6], l[7])
         val t = coverOpenText
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRowA"), t.rowAspect[0], t.rowAspect[1], t.rowAspect[2], t.rowAspect[3])
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRowW"), t.rowWidth[0], t.rowWidth[1], t.rowWidth[2], t.rowWidth[3])
+        GLES30.glUniform4f(uniforms.loc(p, "uRowA"), t.rowAspect[0], t.rowAspect[1], t.rowAspect[2], t.rowAspect[3])
+        GLES30.glUniform4f(uniforms.loc(p, "uRowW"), t.rowWidth[0], t.rowWidth[1], t.rowWidth[2], t.rowWidth[3])
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
@@ -2009,23 +2012,23 @@ internal class EternoGpuRenderer(
         GLES30.glUseProgram(p)
         uniform1i(p, "uText", 7)
         uniform2f(p, "uRes", w.toFloat(), h.toFloat())
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uTag"), coverTagCenter[0], coverTagCenter[1], tagH,
+        GLES30.glUniform4f(uniforms.loc(p, "uTag"), coverTagCenter[0], coverTagCenter[1], tagH,
             if (label.isNotEmpty()) show else 0f)
         uniform3f(p, "uTagColor", coverTagColor[0], coverTagColor[1], coverTagColor[2])
         uniform1f(p, "uBeat", coverPulse.coerceIn(0f, 1f))
         // Timer: just above the stage's progress line (line at .03 of the height, ends .045 in).
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uTimer"), 0f, 0f,
+        GLES30.glUniform4f(uniforms.loc(p, "uTimer"), 0f, 0f,
             if (timerOn) show else 0f, .028f)
         CoverTags.clockDigits(mediaSec, coverClockA)
         CoverTags.clockDigits(duration, coverClockB)
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uClockA"), coverClockA[0], coverClockA[1], coverClockA[2], coverClockA[3])
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uClockB"), coverClockB[0], coverClockB[1], coverClockB[2], coverClockB[3])
+        GLES30.glUniform4f(uniforms.loc(p, "uClockA"), coverClockA[0], coverClockA[1], coverClockA[2], coverClockA[3])
+        GLES30.glUniform4f(uniforms.loc(p, "uClockB"), coverClockB[0], coverClockB[1], coverClockB[2], coverClockB[3])
         // The spectrum style's bars stand up to ~.034 over the line: lift the timer above them.
         val lift = if (c.progressStyle == CoverProgressStyle.SPECTRUM) .034f else 0f
         val timerY = 1f - .03f - .030f - lift
         uniform2f(p, "uTimerY", timerY, .045f)
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRowA"), tx.rowAspect[0], tx.rowAspect[1], tx.rowAspect[2], tx.rowAspect[3])
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRowW"), tx.rowWidth[0], tx.rowWidth[1], tx.rowWidth[2], tx.rowWidth[3])
+        GLES30.glUniform4f(uniforms.loc(p, "uRowA"), tx.rowAspect[0], tx.rowAspect[1], tx.rowAspect[2], tx.rowAspect[3])
+        GLES30.glUniform4f(uniforms.loc(p, "uRowW"), tx.rowWidth[0], tx.rowWidth[1], tx.rowWidth[2], tx.rowWidth[3])
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
         // Two small scissored draws (the tag, the timer strip) instead of the whole frame.
@@ -2090,7 +2093,7 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uGain", 1f + kotlin.math.min(coverBeat[1], 1.4f) * .05f)
         // 1.36.0: the shards keep the cover's colour change.
         CoverTint.stageTargets(c, coverTintWhere)
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uTint"), coverTintRgb[0], coverTintRgb[1], coverTintRgb[2],
+        GLES30.glUniform4f(uniforms.loc(p, "uTint"), coverTintRgb[0], coverTintRgb[1], coverTintRgb[2],
             if (coverTintWhere[1] > .5f) c.tintAmount else 0f)
         uniform2f(p, "uTransition", coverSection[1], coverSection[2])
         uniform1f(p, "uShow", show)
@@ -2142,8 +2145,8 @@ internal class EternoGpuRenderer(
         uniform2f(p, "uRes", w.toFloat(), h.toFloat())
         uniform3f(p, "uColor", coverStickerColor[0], coverStickerColor[1], coverStickerColor[2])
         val t = coverStickerText
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRowA"), t.rowAspect[0], t.rowAspect[1], t.rowAspect[2], t.rowAspect[3])
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRowW"), t.rowWidth[0], t.rowWidth[1], t.rowWidth[2], t.rowWidth[3])
+        GLES30.glUniform4f(uniforms.loc(p, "uRowA"), t.rowAspect[0], t.rowAspect[1], t.rowAspect[2], t.rowAspect[3])
+        GLES30.glUniform4f(uniforms.loc(p, "uRowW"), t.rowWidth[0], t.rowWidth[1], t.rowWidth[2], t.rowWidth[3])
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
         // The kick from the analysis only (coverPulse), so the beat bump matches the MP4.
@@ -2159,8 +2162,8 @@ internal class EternoGpuRenderer(
             CoverStickers.scissor(kind, t.rowAspect[kind], .5f, y, hgt, st[1], w, h, r)
             if (r[2] <= r[0] || r[3] <= r[1]) continue
             GLES30.glScissor(r[0], h - r[3], r[2] - r[0], r[3] - r[1])
-            GLES30.glUniform1i(GLES30.glGetUniformLocation(p, "uKind"), kind)
-            GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uState"), st[0], st[1], st[2], st[3])
+            GLES30.glUniform1i(uniforms.loc(p, "uKind"), kind)
+            GLES30.glUniform4f(uniforms.loc(p, "uState"), st[0], st[1], st[2], st[3])
             uniform3f(p, "uPos", .5f, y, hgt)
             GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         }
@@ -2227,10 +2230,10 @@ internal class EternoGpuRenderer(
         uniform1i(p, "uText", 7)
         uniform2f(p, "uRes", w.toFloat(), h.toFloat())
         uniform3f(p, "uColor", coverNowColor[0], coverNowColor[1], coverNowColor[2])
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRowA"), t.rowAspect[0], t.rowAspect[1], t.rowAspect[2], t.rowAspect[3])
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRowW"), t.rowWidth[0], t.rowWidth[1], t.rowWidth[2], t.rowWidth[3])
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uState"), st[0], st[1], st[2], st[3])
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uBox"), b[0], b[1], b[2], b[3])
+        GLES30.glUniform4f(uniforms.loc(p, "uRowA"), t.rowAspect[0], t.rowAspect[1], t.rowAspect[2], t.rowAspect[3])
+        GLES30.glUniform4f(uniforms.loc(p, "uRowW"), t.rowWidth[0], t.rowWidth[1], t.rowWidth[2], t.rowWidth[3])
+        GLES30.glUniform4f(uniforms.loc(p, "uState"), st[0], st[1], st[2], st[3])
+        GLES30.glUniform4f(uniforms.loc(p, "uBox"), b[0], b[1], b[2], b[3])
         uniform1f(p, "uTextK", b[4])
         // The kick from the analysis only (coverPulse), so the bars match the MP4.
         uniform1f(p, "uKick", coverPulse)
@@ -2277,14 +2280,14 @@ internal class EternoGpuRenderer(
         GLES30.glUseProgram(p)
         uniform1i(p, "uText", 7)
         uniform2f(p, "uRes", w.toFloat(), h.toFloat())
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uStateA"), st[0], st[1], st[2], st[3])
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uStateB"), st[4], st[5], st[6], st[7])
+        GLES30.glUniform4f(uniforms.loc(p, "uStateA"), st[0], st[1], st[2], st[3])
+        GLES30.glUniform4f(uniforms.loc(p, "uStateB"), st[4], st[5], st[6], st[7])
         uniform3f(p, "uPos", c.subX, c.subY, CoverSubscribe.height(c))
         uniform3f(p, "uColor", coverSubColor[0], coverSubColor[1], coverSubColor[2])
         uniform2f(p, "uFlags", if (c.subBell) 1f else 0f, if (c.subCursor) 1f else 0f)
         val t = coverSubText
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRowA"), t.rowAspect[0], t.rowAspect[1], t.rowAspect[2], t.rowAspect[3])
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRowW"), t.rowWidth[0], t.rowWidth[1], t.rowWidth[2], t.rowWidth[3])
+        GLES30.glUniform4f(uniforms.loc(p, "uRowA"), t.rowAspect[0], t.rowAspect[1], t.rowAspect[2], t.rowAspect[3])
+        GLES30.glUniform4f(uniforms.loc(p, "uRowW"), t.rowWidth[0], t.rowWidth[1], t.rowWidth[2], t.rowWidth[3])
         // Only the button's rect is shaded, not the whole frame.
         val r = coverSubRect
         CoverSubscribe.scissor(c, w, h, t.rowAspect[0], t.rowAspect[1], r)
@@ -2377,15 +2380,15 @@ internal class EternoGpuRenderer(
         // 1.36.0: the Shorts card follows the Cover Stage letterbox, grade and colour change.
         uniform1f(p, "uLetterbox", max(cinemaParams[9], coverCineBar))
         val cardTint = c.tintAmount > 0f && (c.tintTarget == CoverTintTarget.COVER || c.tintTarget == CoverTintTarget.BOTH)
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uTint"), coverTintRgb[0], coverTintRgb[1], coverTintRgb[2],
+        GLES30.glUniform4f(uniforms.loc(p, "uTint"), coverTintRgb[0], coverTintRgb[1], coverTintRgb[2],
             if (cardTint) c.tintAmount else 0f)
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uFilmTint"), coverTintRgb[0], coverTintRgb[1], coverTintRgb[2],
+        GLES30.glUniform4f(uniforms.loc(p, "uFilmTint"), coverTintRgb[0], coverTintRgb[1], coverTintRgb[2],
             if (CoverTint.general(c)) c.tintAmount else 0f)
         uniform2f(p, "uFilmGrade", c.cineGrade.shaderValue, c.cineGradeAmount)
         uniform2f(p, "uSheen", c.fxSheen, coverSheen.position(mediaTimeUs, c.fxSheenBeat))
         uniform2f(p, "uCoverCrop", coverCrop[0], coverCrop[1])
         uniform1f(p, "uCoverTexels", kotlin.math.max(1, kotlin.math.min(coverArt.width, coverArt.height)).toFloat())
-        GLES30.glUniform1i(GLES30.glGetUniformLocation(p, "uStyle"), style.shaderValue)
+        GLES30.glUniform1i(uniforms.loc(p, "uStyle"), style.shaderValue)
         uniform1f(p, "uScale", CoverPlayerMath.scale(style, aspect, c.playerSize))
         uniform1f(p, "uOffsetY", CoverPlayerMath.offsetY(c.playerY))
         uniform1f(p, "uCompact", if (CoverPlayerMath.compact(aspect)) 1f else 0f)
@@ -2400,16 +2403,16 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uProgress", CoverPlayerMath.progress(mediaSec, duration))
         uniform1f(p, "uElapsed", mediaSec.coerceAtLeast(0f))
         uniform1f(p, "uTotal", duration.coerceAtLeast(0f))
-        GLES30.glUniform1fv(GLES30.glGetUniformLocation(p, "uTape"), coverPlayerTape.size, coverPlayerTape, 0)
+        GLES30.glUniform1fv(uniforms.loc(p, "uTape"), coverPlayerTape.size, coverPlayerTape, 0)
         uniform1f(p, "uTapeShift", shift)
         uniform1f(p, "uBars", if (c.playerBars) 1f else 0f)
         uniform2f(p, "uOutline", c.fxOutline, c.fxOutlineWave)
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uExtra"),
+        GLES30.glUniform4f(uniforms.loc(p, "uExtra"),
             coverExtraRgb[0], coverExtraRgb[1], coverExtraRgb[2], coverExtraRgb[3])
         uniform3f(p, "uExtraDrive", coverExtraDrive[0], coverExtraDrive[1], coverExtraDrive[2])
         val t = coverPlayerText
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRowA"), t.rowAspect[0], t.rowAspect[1], t.rowAspect[2], t.rowAspect[3])
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRowW"), t.rowWidth[0], t.rowWidth[1], t.rowWidth[2], t.rowWidth[3])
+        GLES30.glUniform4f(uniforms.loc(p, "uRowA"), t.rowAspect[0], t.rowAspect[1], t.rowAspect[2], t.rowAspect[3])
+        GLES30.glUniform4f(uniforms.loc(p, "uRowW"), t.rowWidth[0], t.rowWidth[1], t.rowWidth[2], t.rowWidth[3])
         // Always over: the black backdrop is already in the frame (the stage cleared it and
         // the POST graded it), so flashes and the letterbox still reach the black around.
         GLES30.glEnable(GLES30.GL_BLEND)
@@ -2469,12 +2472,12 @@ internal class EternoGpuRenderer(
         uniform2f(p, "uAspect", vw.toFloat(), vh.toFloat())
         uniform1f(p, "uTime", mediaSec)
         val sf = coverScreenFx
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uVhsA"), sf[0], sf[1], sf[2], sf[3])
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uFxB"), sf[4], sf[5], sf[6], sf[7])
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uFxC"), sf[8], sf[9], sf[10], sf[11])
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uFxD"), 0f, sf[12], 0f, 0f)
+        GLES30.glUniform4f(uniforms.loc(p, "uVhsA"), sf[0], sf[1], sf[2], sf[3])
+        GLES30.glUniform4f(uniforms.loc(p, "uFxB"), sf[4], sf[5], sf[6], sf[7])
+        GLES30.glUniform4f(uniforms.loc(p, "uFxC"), sf[8], sf[9], sf[10], sf[11])
+        GLES30.glUniform4f(uniforms.loc(p, "uFxD"), 0f, sf[12], 0f, 0f)
         uniform1f(p, "uMosaic", sf[13])
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uBeatColor"),
+        GLES30.glUniform4f(uniforms.loc(p, "uBeatColor"),
             coverBeatRgb[0], coverBeatRgb[1], coverBeatRgb[2], sf[14])
         uniform1f(p, "uBeatColorMode", coverBeatRgb[3])
         GLES30.glDisable(GLES30.GL_BLEND)
@@ -2507,14 +2510,14 @@ internal class EternoGpuRenderer(
         uniform1i(p, "uCover", 4)
         uniform1f(p, "uCoverLods", coverArt.lods)
         uniform2f(p, "uAspect", viewport[2].toFloat(), viewport[3].toFloat())
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uExtra"),
+        GLES30.glUniform4f(uniforms.loc(p, "uExtra"),
             coverExtraRgb[0], coverExtraRgb[1], coverExtraRgb[2], coverExtraRgb[3])
         uniform3f(p, "uExtraDrive", coverExtraDrive[0], coverExtraDrive[1], coverExtraDrive[2])
         uniform2f(p, "uFront", c.fxRays, c.fxBokeh)
         uniform1f(p, "uShow", show)
         // 1.36.0: the Cover Stage letterbox covers the front layer too, and "Geral" colours its light.
         uniform1f(p, "uLetterbox", max(cinemaParams[9], coverCineBar))
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uFilmTint"), coverTintRgb[0], coverTintRgb[1], coverTintRgb[2],
+        GLES30.glUniform4f(uniforms.loc(p, "uFilmTint"), coverTintRgb[0], coverTintRgb[1], coverTintRgb[2],
             if (CoverTint.general(c)) c.tintAmount else 0f)
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE)
@@ -2894,24 +2897,24 @@ internal class EternoGpuRenderer(
         uniform1i(p, "uSpec", 3)
         uniform1i(p, "uBlur", 5)
         uniform1i(p, "uMedia", 1)
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uMediaA"),
+        GLES30.glUniform4f(uniforms.loc(p, "uMediaA"),
             if (mediaBlur != null) mediaAlpha else 0f,
             coverMedia.width.toFloat() / max(1, coverMedia.height), c.bgMediaZoom, if (c.bgMediaMirror) 1f else 0f)
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uMediaB"),
+        GLES30.glUniform4f(uniforms.loc(p, "uMediaB"),
             c.bgMediaX, c.bgMediaY, c.bgMediaContrast, c.bgMediaSat)
         uniform1f(p, "uMediaBright", c.bgMediaBright)
         uniform1i(p, "uSongTex", 6)
         uniform1i(p, "uAuthorTex", 7)
         uniform1i(p, "uLogoTex", 2)
         uniform1f(p, "uLogoHaloLod", coverLogo.haloLod)
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uLogoRect"),
+        GLES30.glUniform4f(uniforms.loc(p, "uLogoRect"),
             coverLogoRect[0], coverLogoRect[1], coverLogoRect[2], coverLogoRect[3])
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uLogoFx"),
+        GLES30.glUniform4f(uniforms.loc(p, "uLogoFx"),
             if (logoOn) c.logoOpacity * show else 0f, coverLogoFx[1], coverLogoFx[3], coverLogoFx[4])
         uniform1f(p, "uShow", show)
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uSongRect"),
+        GLES30.glUniform4f(uniforms.loc(p, "uSongRect"),
             coverRects[0], coverRects[1], coverRects[2], coverRects[3])
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uAuthorRect"),
+        GLES30.glUniform4f(uniforms.loc(p, "uAuthorRect"),
             coverRects[4], coverRects[5], coverRects[6], coverRects[7])
         val songVis = CoverStageMath.songVisibility(c, mediaSec, duration)
         val reveal = c.songFx == CoverTextFx.REVEAL
@@ -2959,13 +2962,13 @@ internal class EternoGpuRenderer(
         // leaves them out and the pass after the card runs them over stage and card.
         coverScreenFxOver = player && c.fxLayer == CoverFxLayer.ALL && CoverScreenFx.active(sf)
         val sk = if (coverScreenFxOver) 0f else 1f
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uVhsA"), sf[0] * sk, sf[1] * sk, sf[2] * sk, sf[3] * sk)
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uFxB"), sf[4] * sk, sf[5] * sk, sf[6] * sk, sf[7] * sk)
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uFxC"), sf[8] * sk, sf[9] * sk, sf[10] * sk, sf[11] * sk)
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uFxD"), c.fxDof, sf[12] * sk, 0f, 0f)
+        GLES30.glUniform4f(uniforms.loc(p, "uVhsA"), sf[0] * sk, sf[1] * sk, sf[2] * sk, sf[3] * sk)
+        GLES30.glUniform4f(uniforms.loc(p, "uFxB"), sf[4] * sk, sf[5] * sk, sf[6] * sk, sf[7] * sk)
+        GLES30.glUniform4f(uniforms.loc(p, "uFxC"), sf[8] * sk, sf[9] * sk, sf[10] * sk, sf[11] * sk)
+        GLES30.glUniform4f(uniforms.loc(p, "uFxD"), c.fxDof, sf[12] * sk, 0f, 0f)
         uniform1f(p, "uMosaic", sf[13] * sk)
         uniform1f(p, "uBeatVig", c.beatVignette * coverFxDrives[0] * level)
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uBeatColor"),
+        GLES30.glUniform4f(uniforms.loc(p, "uBeatColor"),
             coverBeatRgb[0], coverBeatRgb[1], coverBeatRgb[2], sf[14] * sk)
         uniform2f(p, "uTransition", coverSection[1], coverSection[2])
         // The ring is a visualizer: calm parts dim it, but never switch it off.
@@ -2978,18 +2981,18 @@ internal class EternoGpuRenderer(
             CoverPlayerMath.hookAlign(coverRingBox, coverHook[CoverHook.ZOOM], coverHook[CoverHook.SHAKE_X],
                 coverHook[CoverHook.SHAKE_Y], aspect)
         }
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRingBox"),
+        GLES30.glUniform4f(uniforms.loc(p, "uRingBox"),
             if (player) coverRingBox[CoverPlayerMath.BOX_X] else 0f, if (player) coverRingBox[CoverPlayerMath.BOX_Y] else 0f,
             if (player) coverRingBox[CoverPlayerMath.BOX_HW] else 0f, if (player) coverRingBox[CoverPlayerMath.BOX_HH] else 0f)
         uniform1f(p, "uRingBoxR", if (player) coverRingBox[CoverPlayerMath.BOX_R] else 0f)
         // The ring opens and closes with the card, never before it.
         val ringOpen = if (player) CoverPlayerMath.ringOpen(c.playerStyle, CoverPlayerMath.intro(c.playerIntro,
             mediaSec - CoverOpening.delay(c), duration - CoverOpening.delay(c))) else 1f
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRing"), if (ringRound) c.ringStyle.shaderValue else 0f,
+        GLES30.glUniform4f(uniforms.loc(p, "uRing"), if (ringRound) c.ringStyle.shaderValue else 0f,
             c.ringAmount * (.4f + .6f * level) * ringOpen, c.ringGap,
             (if (directOn) react else engine.bass).coerceIn(0f, 1f))
         uniform2f(p, "uRing2", c.ringThickness, CoverStageMath.ringSpinTurns(c, mediaSec))
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRingColor"),
+        GLES30.glUniform4f(uniforms.loc(p, "uRingColor"),
             coverRingRgb[0], coverRingRgb[1], coverRingRgb[2], if (c.ringRainbow) 2f else coverRingRgb[3])
         uniform1f(p, "uBeatColorMode", coverBeatRgb[3])
         // The streak follows the square: none when the square is hidden or under the Shorts player.
@@ -3005,7 +3008,7 @@ internal class EternoGpuRenderer(
         val spins = shape.spins
         val drops = if (spins && beatOfflineReady && beatSync.hasTimeline()) beatSync.sections().dropTimesUs
             else NO_DROPS
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uVinyl"), shape.shaderValue,
+        GLES30.glUniform4f(uniforms.loc(p, "uVinyl"), shape.shaderValue,
             if (spins) (CoverVinyl.turnsAtUs(c, mediaTimeMs * 1000L, drops) * 2.0 * Math.PI).toFloat() else 0f,
             if (shape == CoverShape.CD) 1f else CoverVinyl.labelRadius(c),
             if (shape == CoverShape.CASSETTE && duration > 0f) (mediaSec / duration).coerceIn(0f, 1f) else 0f)
@@ -3046,7 +3049,7 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uSheen", c.fxSheen)
         uniform1f(p, "uSheenPos", coverSheen.position(mediaTimeUs, c.fxSheenBeat))
         CoverTint.stageTargets(c, coverTintWhere)
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uTint"), coverTintRgb[0], coverTintRgb[1], coverTintRgb[2], c.tintAmount)
+        GLES30.glUniform4f(uniforms.loc(p, "uTint"), coverTintRgb[0], coverTintRgb[1], coverTintRgb[2], c.tintAmount)
         uniform2f(p, "uTintWhere", coverTintWhere[0], coverTintWhere[1])
         uniform1f(p, "uGrain", c.fxGrain)
         uniform1f(p, "uEcho", if (noSquare) 0f else c.fxEcho)
@@ -3059,11 +3062,11 @@ internal class EternoGpuRenderer(
             onBlack -> 1f
             else -> 0f
         })
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uWave"), c.waveLine,
+        GLES30.glUniform4f(uniforms.loc(p, "uWave"), c.waveLine,
             CoverStageMath.waveLineY(c), CoverStageMath.waveLineHalfWidth(c, aspect), c.waveLineHeight)
         uniform1f(p, "uGridPx", coverStageGridPx)
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uBgFx"), c.fxGrid, c.fxFloaters, c.fxAurora, c.fxFloaterSize)
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uExtra"),
+        GLES30.glUniform4f(uniforms.loc(p, "uBgFx"), c.fxGrid, c.fxFloaters, c.fxAurora, c.fxFloaterSize)
+        GLES30.glUniform4f(uniforms.loc(p, "uExtra"),
             coverExtraRgb[0], coverExtraRgb[1], coverExtraRgb[2], coverExtraRgb[3])
         uniform3f(p, "uExtraDrive", coverExtraDrive[0], coverExtraDrive[1], coverExtraDrive[2])
         uniform2f(p, "uOutline", c.fxOutline, c.fxOutlineWave)
@@ -3083,7 +3086,7 @@ internal class EternoGpuRenderer(
             uniform2f(p, "uWarp2", coverExtraDrive[1].coerceIn(0f, 1.4f), warpDrop * level)
             if (sfx.lasers > 0f) {
                 CoverLasers.beams(aspect, mediaSec, coverLaserBeams)
-                GLES30.glUniform4fv(GLES30.glGetUniformLocation(p, "uLaser"), CoverLasers.BEAMS, coverLaserBeams, 0)
+                GLES30.glUniform4fv(uniforms.loc(p, "uLaser"), CoverLasers.BEAMS, coverLaserBeams, 0)
             }
         } else {
             uniform4f(p, "uWarp", 0f, 0f, 0f, 0f)
@@ -3137,17 +3140,17 @@ internal class EternoGpuRenderer(
                 uniform1f(pp, "uCoverRot", coverMotion[2])
                 uniform2f(pp, "uTilt", coverMotion[3], coverMotion[4])
                 uniform1f(pp, "uCoverH", c.coverShape.heightFrac)
-                GLES30.glUniform1i(GLES30.glGetUniformLocation(pp, "uStyle"), partStyle.shaderValue)
-                GLES30.glUniform1i(GLES30.glGetUniformLocation(pp, "uBursts"), bursts)
-                GLES30.glUniform1fv(GLES30.glGetUniformLocation(pp, "uAge"), bursts, coverPartAge, 0)
-                GLES30.glUniform1fv(GLES30.glGetUniformLocation(pp, "uStrength"), bursts, coverPartStrength, 0)
-                GLES30.glUniform1fv(GLES30.glGetUniformLocation(pp, "uSeed"), bursts, coverPartSeed, 0)
+                GLES30.glUniform1i(uniforms.loc(pp, "uStyle"), partStyle.shaderValue)
+                GLES30.glUniform1i(uniforms.loc(pp, "uBursts"), bursts)
+                GLES30.glUniform1fv(uniforms.loc(pp, "uAge"), bursts, coverPartAge, 0)
+                GLES30.glUniform1fv(uniforms.loc(pp, "uStrength"), bursts, coverPartStrength, 0)
+                GLES30.glUniform1fv(uniforms.loc(pp, "uSeed"), bursts, coverPartSeed, 0)
                 uniform1f(pp, "uDensity", partDensity * show)
                 uniform1f(pp, "uSize", c.particleSize)
                 uniform1f(pp, "uSpeed", c.particleSpeed)
                 uniform1i(pp, "uCover", 4)
                 uniform1f(pp, "uCoverLods", coverArt.lods)
-                GLES30.glUniform4f(GLES30.glGetUniformLocation(pp, "uColor"),
+                GLES30.glUniform4f(uniforms.loc(pp, "uColor"),
                     coverPartRgb[0], coverPartRgb[1], coverPartRgb[2], coverPartRgb[3])
                 GLES30.glEnable(GLES30.GL_BLEND)
                 // Smoke, confetti and petals are solid (premultiplied over); light adds.
@@ -3238,7 +3241,7 @@ internal class EternoGpuRenderer(
         // 1.35.0: the Cover Stage letterbox and grade live here, fixed on screen and over every layer.
         uniform1f(p, "uCinemaLetterbox", max(cinemaParams[9], coverCineBar))
         uniform2f(p, "uFilmGrade", c.cineGrade.shaderValue, c.cineGradeAmount)
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uFilmTint"), coverTintRgb[0], coverTintRgb[1], coverTintRgb[2],
+        GLES30.glUniform4f(uniforms.loc(p, "uFilmTint"), coverTintRgb[0], coverTintRgb[1], coverTintRgb[2],
             if (CoverTint.general(c)) c.tintAmount else 0f)
         uniform4f(p, "uDrop", dropStyle.drain * dropBuild, .8f * coverDrop[CoverDrop.PULSE] * c.dropFx.amount,
             if (dropAge >= 0f) dropStyle.shock * c.dropFx.amount else 0f, dropAge)
@@ -4423,20 +4426,20 @@ internal class EternoGpuRenderer(
             earB[layer * 2] = organicEars[o + OrganicEars.LEAN]
             earB[layer * 2 + 1] = organicEars[o + OrganicEars.SHARP]
         }
-        GLES30.glUniform4fv(GLES30.glGetUniformLocation(p, "uEarA"), OrganicEars.LAYERS, earA, 0)
-        GLES30.glUniform2fv(GLES30.glGetUniformLocation(p, "uEarB"), OrganicEars.LAYERS, earB, 0)
+        GLES30.glUniform4fv(uniforms.loc(p, "uEarA"), OrganicEars.LAYERS, earA, 0)
+        GLES30.glUniform2fv(uniforms.loc(p, "uEarB"), OrganicEars.LAYERS, earB, 0)
     }
 
     private fun uniform1f(p: Int, name: String, value: Float) =
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(p, name), value)
+        GLES30.glUniform1f(uniforms.loc(p, name), value)
     private fun uniform1i(p: Int, name: String, value: Int) =
-        GLES30.glUniform1i(GLES30.glGetUniformLocation(p, name), value)
+        GLES30.glUniform1i(uniforms.loc(p, name), value)
     private fun uniform2f(p: Int, name: String, x: Float, y: Float) =
-        GLES30.glUniform2f(GLES30.glGetUniformLocation(p, name), x, y)
+        GLES30.glUniform2f(uniforms.loc(p, name), x, y)
     private fun uniform3f(p: Int, name: String, x: Float, y: Float, z: Float) =
-        GLES30.glUniform3f(GLES30.glGetUniformLocation(p, name), x, y, z)
+        GLES30.glUniform3f(uniforms.loc(p, name), x, y, z)
     private fun uniform4f(p: Int, name: String, x: Float, y: Float, z: Float, w: Float) =
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, name), x, y, z, w)
+        GLES30.glUniform4f(uniforms.loc(p, name), x, y, z, w)
 
     private fun link(vs: String, fs: String): Int {
         fun compile(type: Int, src: String): Int {

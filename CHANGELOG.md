@@ -2,6 +2,18 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.62.0-lyrics-camera · Lyrics Studio: câmera no beat] — 2026-12-12
+
+- **Cena → Câmera:** a cena inteira (fundo, partículas, logo e letra) se move junto, como num clipe.
+  - **Zoom no kick:** a câmera dá um soco para a frente em cada kick (com força mínima ajustável).
+  - **Tremida nos kicks fortes.**
+  - **Giro na troca de parte:** quando a música muda de parte (verso → refrão…), a câmera inclina e volta balançando, alternando os lados.
+  - **Flutuar:** movimento lento de câmera na mão.
+  - Prontos: Parada, Suave, Clipe, Pesada e Flutuando.
+- A imagem fica um pouco mais perto quanto mais forte o giro e a tremida, para a borda nunca aparecer (zoom constante, não "respira").
+- O cartão de título, a contagem, o botão Inscreva-se e o fade ficam parados por cima da câmera.
+- Tudo vem do tempo da mídia e dos kicks da análise (prévia = MP4). Sem câmera, nada muda no desenho (nenhuma etapa extra).
+
 ## [1.61.0-lyrics-scene-extras · Lyrics Studio: aba Cena com cartão de título, contagem e Inscreva-se] — 2026-12-12
 
 - **Aba nova "Cena" no Lyrics Studio** (não aparece na letra por cima da capa, que já tem tudo isso no Cover Stage):

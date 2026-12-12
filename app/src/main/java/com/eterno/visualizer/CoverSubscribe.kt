@@ -60,7 +60,8 @@ internal object CoverSubscribe {
     fun age(c: CoverStageControls, timeSec: Float): Float {
         if (!c.subEnabled) return -1f
         val t = timeSec.toDouble()
-        val at = c.subAt.coerceIn(0f, MAX_AT).toDouble()
+        // 1.30.0: never over the opening card.
+        val at = max(c.subAt.coerceIn(0f, MAX_AT), CoverOpening.end(c)).toDouble()
         if (t < at) return -1f
         val p = period(c).toDouble()
         val a = if (p <= 0.0) t - at else (t - at) - floor((t - at) / p) * p

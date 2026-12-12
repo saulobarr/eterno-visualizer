@@ -349,6 +349,15 @@ data class CoverStageControls(
     /** How dark the scene gets behind the end screen (0..1). */
     val endDim: Float = .65f,
     val endAccentHex: String = "#FFFFFF",
+    // Opening title card (1.30.0): kicker, title, line and subtitle over the first seconds.
+    val openEnabled: Boolean = false,
+    val openStyle: CoverOpenStyle = CoverOpenStyle.CINEMA,
+    val openSeconds: Float = 3.5f,
+    /** Empty = the song title / artist. */
+    val openTitle: String = "",
+    val openSubtitle: String = "",
+    val openKicker: String = "Nova música",
+    val openAccentHex: String = "#FFD166",
     // Animated subscribe button (1.26.0): a generic pill drawn from scratch, off by default.
     val subEnabled: Boolean = false,
     /** Media second of the first appearance. */
@@ -533,6 +542,11 @@ data class CoverStageControls(
         endSubText = endSubText.replace('\n', ' ').trim().take(CoverEndScreen.MAX_TEXT),
         endDim = endDim.unit(.65f),
         endAccentHex = StudioHex.safe(endAccentHex, "#FFFFFF"),
+        openSeconds = openSeconds.valid(CoverOpening.MIN_SECONDS, CoverOpening.MAX_SECONDS, 3.5f),
+        openTitle = openTitle.replace('\n', ' ').trim().take(CoverOpening.MAX_TEXT),
+        openSubtitle = openSubtitle.replace('\n', ' ').trim().take(CoverOpening.MAX_TEXT),
+        openKicker = openKicker.replace('\n', ' ').trim().take(CoverOpening.MAX_KICKER),
+        openAccentHex = StudioHex.safe(openAccentHex, "#FFD166"),
         subAt = subAt.valid(0f, CoverSubscribe.MAX_AT, 8f),
         subEvery = if (subEvery.isFinite() && subEvery > 0f)
             subEvery.coerceIn(CoverSubscribe.MIN_EVERY, CoverSubscribe.MAX_EVERY) else 0f,
@@ -836,7 +850,8 @@ internal object CoverStageMath {
      */
     fun show(c: CoverStageControls, timeSec: Float, durationSec: Float): Float {
         if (!c.introOutro) return 1f
-        val t = timeSec.coerceAtLeast(0f)
+        // 1.30.0: with the opening card the intro starts as the card opens.
+        val t = (timeSec - CoverOpening.delay(c)).coerceAtLeast(0f)
         var v = smooth(t / c.introSeconds)
         if (durationSec > c.introSeconds + c.outroSeconds + 1f)
             v = min(v, smooth((durationSec - t) / c.outroSeconds))
@@ -851,7 +866,7 @@ internal object CoverStageMath {
      * Every appearance has a [TEXT_TRANSITION] in and out, all from media time.
      */
     fun songVisibility(c: CoverStageControls, timeSec: Float, durationSec: Float): Float {
-        val first = if (c.introOutro) c.introSeconds * .6f else .4f
+        val first = (if (c.introOutro) c.introSeconds * .6f else .4f) + CoverOpening.delay(c)
         val len = c.songShowSeconds
         // The last appearance ends a little before the outro starts.
         val lastEnd = if (durationSec > 0f)
@@ -881,7 +896,7 @@ internal object CoverStageMath {
             CoverTextFx.NONE, CoverTextFx.SHEEN, CoverTextFx.REVEAL -> 1f
             CoverTextFx.FADE_IN -> {
                 // Arrives a little after the picture, so the cover is seen first.
-                val start = if (c.introOutro) c.introSeconds * .6f else .4f
+                val start = (if (c.introOutro) c.introSeconds * .6f else .4f) + CoverOpening.delay(c)
                 smooth((timeSec - start) / 1.2f)
             }
             CoverTextFx.BREATHE -> .62f + .38f * (.5f + .5f * sin(timeSec * (2f * PI.toFloat() / 6f)))
@@ -1221,6 +1236,13 @@ internal object CoverStageJson {
         put("endGuides", c.endGuides)
         put("endDim", c.endDim.toDouble())
         put("endAccentHex", c.endAccentHex)
+        put("openEnabled", c.openEnabled)
+        put("openStyle", c.openStyle.name)
+        put("openSeconds", c.openSeconds.toDouble())
+        put("openTitle", c.openTitle)
+        put("openSubtitle", c.openSubtitle)
+        put("openKicker", c.openKicker)
+        put("openAccentHex", c.openAccentHex)
         put("subEnabled", c.subEnabled)
         put("subAt", c.subAt.toDouble())
         put("subEvery", c.subEvery.toDouble())
@@ -1449,6 +1471,13 @@ internal object CoverStageJson {
             endGuides = o.optBoolean("endGuides", d.endGuides),
             endDim = f("endDim", d.endDim),
             endAccentHex = o.optString("endAccentHex", d.endAccentHex),
+            openEnabled = o.optBoolean("openEnabled", d.openEnabled),
+            openStyle = CoverOpenStyle.values().firstOrNull { it.name == o.optString("openStyle") } ?: d.openStyle,
+            openSeconds = f("openSeconds", d.openSeconds),
+            openTitle = o.optString("openTitle", d.openTitle),
+            openSubtitle = o.optString("openSubtitle", d.openSubtitle),
+            openKicker = o.optString("openKicker", d.openKicker),
+            openAccentHex = o.optString("openAccentHex", d.openAccentHex),
             // Projects saved before 1.26.0 have no subscribe button.
             subEnabled = o.optBoolean("subEnabled", d.subEnabled),
             subAt = f("subAt", d.subAt),

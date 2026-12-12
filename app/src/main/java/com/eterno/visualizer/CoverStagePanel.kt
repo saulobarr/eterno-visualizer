@@ -980,6 +980,43 @@ internal fun CoverStagePanel(
             }
         }
 
+        PersonalizationGroup("🎬", "Cartão de abertura",
+            if (c.openEnabled) "${c.openStyle.label} · ${"%.1f".format(c.openSeconds)} s"
+            else "Título, artista e uma chamada nos primeiros segundos", c.openEnabled) {
+            CompactToggle("Ativar", c.openEnabled) { set(c.copy(openEnabled = it)) }
+            if (c.openEnabled) {
+                Text("Aparece no começo do vídeo, parado (sem tremer), e depois abre para o palco. " +
+                    "Título e artista vazios usam os da música, quando preenchidos no projeto. A entrada do palco, " +
+                    "o nome da música e o player esperam o cartão abrir; o botão Inscreva-se espera ele terminar.", color = EternoColors.Muted, fontSize = 11.sp)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CoverOpenStyle.values().forEach { style ->
+                        EternoChip(label = style.label, selected = c.openStyle == style, onClick = {
+                            haptics.tick(); set(c.copy(openStyle = style))
+                        })
+                    }
+                }
+                Text(c.openStyle.subtitle, color = EternoColors.Muted, fontSize = 11.sp)
+                CompactLevel("Duração", c.openSeconds, CoverOpening.MIN_SECONDS..CoverOpening.MAX_SECONDS,
+                    display = "%.1f s".format(c.openSeconds), default = 3.5f) {
+                    set(c.copy(openSeconds = kotlin.math.round(it * 2f) / 2f))
+                }
+                OutlinedTextField(value = c.openKicker,
+                    onValueChange = { onSettingsChange(settings.copy(cover = c.copy(
+                        openKicker = it.replace('\n', ' ').take(CoverOpening.MAX_KICKER)))) },
+                    label = { Text("Chamada (em cima)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = c.openTitle,
+                    onValueChange = { onSettingsChange(settings.copy(cover = c.copy(
+                        openTitle = it.replace('\n', ' ').take(CoverOpening.MAX_TEXT)))) },
+                    label = { Text("Título (vazio = nome da música)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = c.openSubtitle,
+                    onValueChange = { onSettingsChange(settings.copy(cover = c.copy(
+                        openSubtitle = it.replace('\n', ' ').take(CoverOpening.MAX_TEXT)))) },
+                    label = { Text("Linha de baixo (vazio = artista)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                HexSetting("Cor de destaque (#RRGGBB)", c.openAccentHex) { set(c.copy(openAccentHex = it)) }
+            }
+        }
+
         PersonalizationGroup("🔔", "Botão Inscreva-se",
             if (c.subEnabled) "Aos ${formatSubTime(c.subAt)}" + (if (c.subEvery > 0f) " · a cada ${c.subEvery.toInt()} s" else "")
             else "Um botão animado que aparece, é clicado e toca o sino", c.subEnabled) {

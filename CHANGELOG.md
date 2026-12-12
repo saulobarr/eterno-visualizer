@@ -2,6 +2,20 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.37.0-particles-plus · Partículas novas] — 2026-12-12
+
+- **7 estilos novos de partículas** na Capa (vídeo longo e Shorts), todos no ritmo do kick e pelo tempo de mídia:
+  - **Confete:** papéis coloridos voam do alto da capa, giram e caem passando pela capa.
+  - **Bolhas:** bolhas de sabão com brilho sobem devagar, balançando.
+  - **Pétalas:** pétalas leves saem da capa e flutuam com o vento.
+  - **Estrelas:** estrelas de quatro pontas estouram da capa e piscam.
+  - **Neve:** flocos caem devagar pela tela inteira.
+  - **Fogos:** um fogo de artifício estoura acima da capa e cai em chuva cintilante.
+  - **Purpurina:** pó fino de brilho explode das bordas e cintila.
+- Com "Cor da capa", confete, estrelas e fogos usam várias cores; com cor própria, usam a cor escolhida.
+- Fumaça, confete e pétalas agora são pintados por cima (sem somar luz), então ficam com a cor certa em fundo claro.
+- Correções da revisão: o fogo de artifício estoura sempre em círculo inteiro, mesmo com pouca quantidade; as pontas das estrelas não são mais cortadas; o brilho que pisca é igual em qualquer celular.
+
 ## [1.36.0-color-sheen · Cor da imagem e brilho passando] — 2026-12-12
 
 - **Novo grupo "🎨 Cor da imagem":** Original (sem mudança), Fundo, Capa, Fundo e capa, ou Geral (a imagem inteira, com efeitos e textos). Oito cores prontas, cor própria em #RRGGBB e força ajustável. A cor muda o tom e mantém a luz e a sombra da imagem.

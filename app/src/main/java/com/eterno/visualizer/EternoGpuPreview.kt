@@ -2645,8 +2645,9 @@ internal class EternoGpuRenderer(
                 GLES30.glUniform4f(GLES30.glGetUniformLocation(pp, "uColor"),
                     coverPartRgb[0], coverPartRgb[1], coverPartRgb[2], coverPartRgb[3])
                 GLES30.glEnable(GLES30.GL_BLEND)
-                // Smoke darkens a little (premultiplied over); light adds.
-                if (c.particleStyle == CoverParticleStyle.SMOKE)
+                // Smoke, confetti and petals are solid (premultiplied over); light adds.
+                if (c.particleStyle == CoverParticleStyle.SMOKE || c.particleStyle == CoverParticleStyle.CONFETTI ||
+                    c.particleStyle == CoverParticleStyle.PETALS)
                     GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
                 else GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE)
                 GLES30.glDrawArraysInstanced(GLES30.GL_TRIANGLES, 0, 6, bursts * CoverParticles.PER_BURST)

@@ -65,4 +65,17 @@ class CoverParticlesTest {
         assertEquals(1f, bad.ringGap, 0f)
         assertEquals("#FFB347", bad.particleColorHex)
     }
+
+    @Test fun newStylesKeepTheirIdsAndLiveInsideTheBurstWindow() {
+        val ids = listOf(CoverParticleStyle.CONFETTI to 6, CoverParticleStyle.BUBBLES to 7,
+            CoverParticleStyle.PETALS to 8, CoverParticleStyle.STARS to 9, CoverParticleStyle.SNOW to 10,
+            CoverParticleStyle.FIREWORKS to 11, CoverParticleStyle.GLITTER to 12)
+        ids.forEach { (style, id) -> assertEquals(id, style.shaderValue) }
+        CoverParticleStyle.values().filter { it != CoverParticleStyle.OFF }.forEach {
+            val life = CoverParticles.lifeSec(it)
+            assert(life > 0f && life <= SparkBursts.MAX_LIFE_S) { "${it.name} life $life" }
+        }
+        val c = CoverStageJson.read(CoverStageJson.write(CoverStageControls(particleStyle = CoverParticleStyle.FIREWORKS)))
+        assertEquals(CoverParticleStyle.FIREWORKS, c.particleStyle)
+    }
 }

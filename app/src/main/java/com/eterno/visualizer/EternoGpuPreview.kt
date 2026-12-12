@@ -311,6 +311,12 @@ internal class EternoGpuRenderer(
     private val coverShake = FloatArray(CoverShake.SIZE)
     private val coverShakeScratch = FloatArray(CoverShake.SCRATCH)
     private var coverShakeHits = CoverShakeHits.EMPTY
+    /** 1.33.0: cinema camera output and its cut list (rebuilt when the analysis or bars change). */
+    private val coverCamera = FloatArray(CoverCamera.SIZE)
+    private val coverCameraScratch = FloatArray(1)
+    private var coverCameraCuts = CoverCameraCuts.EMPTY
+    private var coverCameraBus: MusicEventBus? = null
+    private var coverCameraBars = -1
     private var coverShakeBus: MusicEventBus? = null
     private var coverShakeTrigger = CoverShakeTrigger.OFF
     private var coverShakeThreshold = -1f
@@ -2266,6 +2272,25 @@ internal class EternoGpuRenderer(
         if (c.shakeTarget != CoverShakeTarget.BACKGROUND) {
             // 3D lean of the square (yaw, pitch), added to its own tilt.
             coverMotion[3] += coverShake[7]; coverMotion[4] += coverShake[8]
+        }
+        // Cinema camera (1.33.0): the cover stays the subject, the background travels further.
+        if (c.cameraMove != CoverCameraMove.OFF) {
+            if (c.cameraMove == CoverCameraMove.CUTS) {
+                val bus = if (beatOfflineReady && beatSync.hasTimeline()) shakeBus else null
+                if (bus !== coverCameraBus || c.cameraCutBars != coverCameraBars) {
+                    coverCameraBus = bus
+                    coverCameraBars = c.cameraCutBars
+                    coverCameraCuts = CoverCameraCuts.build(bus, c.cameraCutBars)
+                }
+            }
+            CoverCamera.evaluate(c, mediaTimeUs,
+                if (beatOfflineReady && beatSync.hasTimeline()) beatSync.sections() else SectionMap.NONE,
+                coverCameraCuts, coverCamera, coverCameraScratch)
+            coverMotion[0] += coverCamera[0]; coverMotion[1] += coverCamera[1]; coverMotion[2] += coverCamera[2]
+            coverScale *= 1f + coverCamera[3]
+            coverMotion[3] += coverCamera[4]; coverMotion[4] += coverCamera[5]
+            coverBgMotion[0] += coverCamera[6]; coverBgMotion[1] += coverCamera[7]; coverBgMotion[2] += coverCamera[8]
+            bgScale *= 1f + coverCamera[9]
         }
         // 3D flip transition (1.23.0), then the lean is held inside what the
         // perspective of the square handles at the frame corners.

@@ -69,9 +69,9 @@ internal object CoverCamera {
             CoverCameraMove.PUSH -> {
                 val seg = pushSegment(c, timeUs, sections, scratch)
                 val p = scratch[0]
+                // Every stretch pushes in from the wide shot; the side flips at each cut.
                 val side = if (seg % 2 == 0) 1f else -1f
-                // Even stretches push in, odd ones pull out: each cut is a new shot.
-                val k = if (seg % 2 == 0) p else 1f - p
+                val k = p
                 val z = .18f * a * k
                 out[3] = z * (1f + .6f * depth)
                 out[9] = z * (1f - .45f * depth)

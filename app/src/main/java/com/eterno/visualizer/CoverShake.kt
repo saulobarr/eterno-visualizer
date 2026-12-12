@@ -129,7 +129,7 @@ internal object CoverShake {
     fun tailSec(c: CoverStageControls) = decaySec(c) * when (c.shakeStyle) {
         CoverShakeStyle.RUMBLE -> 7.5f
         CoverShakeStyle.QUAKE -> 8f
-        CoverShakeStyle.JELLY -> 9f
+        CoverShakeStyle.JELLY -> 7f
         else -> 6f
     }
 
@@ -320,6 +320,8 @@ internal object CoverShake {
                 out[5] = -.6f * a * cos(turn)
                 out[6] = .9f * a
             }
+            // 1.33.0: written just below.
+            CoverShakeStyle.HEADBANG, CoverShakeStyle.JELLY, CoverShakeStyle.IMPACT -> Unit
         }
         when (c.shakeStyle) {
             CoverShakeStyle.HEADBANG -> {
@@ -332,7 +334,7 @@ internal object CoverShake {
                 out[6] = .8f * abs(nod)
             }
             CoverShakeStyle.JELLY -> {
-                val aj = (1f - exp(-age / .01f)) * exp(-age / (d * 1.5f))
+                val aj = (1f - exp(-age / .01f)) * exp(-age / (d * 1.15f))
                 out[4] = side * aj * sin(tau * .65f * f * age + .4f)
                 out[5] = aj * .75f * sin(tau * .85f * f * age + 1.2f)
                 out[2] = side * .20f * aj * sin(tau * .65f * f * age)

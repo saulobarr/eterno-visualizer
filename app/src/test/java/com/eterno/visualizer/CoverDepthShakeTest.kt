@@ -15,7 +15,9 @@ class CoverDepthShakeTest {
     private val hits = CoverShakeHits(longArrayOf(1_000_000, 3_000_000), floatArrayOf(1f, .8f))
     private val on = CoverStageControls(shakeTrigger = CoverShakeTrigger.KICK, shakeStrength = 1f)
     private val newStyles = listOf(CoverShakeStyle.SLAM, CoverShakeStyle.SWING, CoverShakeStyle.PARALLAX,
-        CoverShakeStyle.QUAKE, CoverShakeStyle.DOLLY, CoverShakeStyle.SPIRAL)
+        CoverShakeStyle.QUAKE, CoverShakeStyle.DOLLY, CoverShakeStyle.SPIRAL,
+        // 1.33.0
+        CoverShakeStyle.HEADBANG, CoverShakeStyle.JELLY, CoverShakeStyle.IMPACT)
 
     private fun eval(c: CoverStageControls, t: Long) = FloatArray(CoverShake.SIZE).also { CoverShake.evaluate(c, hits, t, it) }
 
@@ -60,8 +62,9 @@ class CoverDepthShakeTest {
     }
 
     @Test fun depthReachesTheRendererAndThePanel() {
+        // 1.33.0: up to 200%.
         val bad = on.copy(shakeDepth = 9f).sanitized()
-        assertEquals(1f, bad.shakeDepth)
+        assertEquals(CoverStageControls.MAX_SHAKE_DEPTH, bad.shakeDepth)
         assertEquals(on.copy(shakeDepth = .4f).sanitized(),
             CoverStageJson.read(CoverStageJson.write(on.copy(shakeDepth = .4f))))
         val gpu = src("EternoGpuPreview.kt")

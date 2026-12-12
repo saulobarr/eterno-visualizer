@@ -37,9 +37,15 @@ internal class ExportAudioTrack(
  * Media timestamps are shifted to the beginning of the requested export selection.
  */
 internal object ExportAudioTrackBuilder {
-    /** [gain] (linear, 1.55.0 loudness) forces the transcode path when it is not 1. */
+    /**
+     * [gain] (linear, 1.55.0 loudness) and [fadeInUs] / [fadeOutUs] (1.58.0 Lyrics fade,
+     * same curve as the picture: [LyricFadeMath.level]) force the transcode path.
+     * [fadeLengthUs] is the picture's own window (first to last video frame), so the
+     * sound reaches silence on the same frame the picture is fully covered.
+     */
     suspend fun prepare(context: Context, uri: Uri, startUs: Long, endUs: Long,
-                        bitrate: Int, gain: Float = 1f): ExportAudioTrack {
+                        bitrate: Int, gain: Float = 1f, fadeInUs: Long = 0L, fadeOutUs: Long = 0L,
+                        fadeLengthUs: Long = 0L): ExportAudioTrack {
         val extractor = MediaExtractor()
         val spool=ExportAudioSpool(
             File.createTempFile("eterno-aac-",".spool",context.cacheDir))
@@ -51,10 +57,12 @@ internal object ExportAudioTrackBuilder {
             val format = extractor.getTrackFormat(trackIndex)
             val mime = format.getString(MediaFormat.KEY_MIME) ?: error("Formato de áudio desconhecido")
             extractor.selectTrack(trackIndex)
-            if (mime == MediaFormat.MIMETYPE_AUDIO_AAC && startUs == 0L && gain == 1f) {
+            if (mime == MediaFormat.MIMETYPE_AUDIO_AAC && startUs == 0L && gain == 1f && fadeInUs <= 0L && fadeOutUs <= 0L) {
                 return copyAac(extractor, format, endUs,spool)
             }
-            return transcodeToAac(extractor, format, mime, startUs, endUs, bitrate,spool, gain)
+            // No container duration here: it is an estimate (VBR MP3) and could end the fade early.
+            return transcodeToAac(extractor, format, mime, startUs, endUs, bitrate,spool, gain,
+                fadeInUs.coerceAtLeast(0L), if (fadeLengthUs > 0L) fadeOutUs.coerceAtLeast(0L) else 0L, fadeLengthUs)
         } catch(error:Throwable) {
             spool.discard()
             throw error
@@ -102,7 +110,10 @@ internal object ExportAudioTrackBuilder {
 
     private suspend fun transcodeToAac(extractor: MediaExtractor, inputFormat: MediaFormat,
                                        mime: String, startUs: Long, endUs: Long,
-                                       bitrate: Int,spool:ExportAudioSpool, gain: Float = 1f): ExportAudioTrack {
+                                       bitrate: Int,spool:ExportAudioSpool, gain: Float = 1f,
+                                       fadeInUs: Long = 0L, fadeOutUs: Long = 0L, lengthUs: Long = 0L): ExportAudioTrack {
+        val shaped = gain != 1f || fadeInUs > 0L || fadeOutUs > 0L
+        val fading = fadeInUs > 0L || fadeOutUs > 0L
         val decoder = MediaCodec.createDecoderByType(mime)
         var encoder: MediaCodec? = null
         var encoderFormat: MediaFormat? = null
@@ -245,11 +256,15 @@ internal object ExportAudioTrackBuilder {
                                 dst.clear()
                                 val take = min(left, dst.remaining() / (channels * 2))
                                 require(take > 0) { "Buffer AAC insuficiente" }
-                                if (encoding == AudioFormat.ENCODING_PCM_16BIT && gain != 1f) {
+                                if (encoding == AudioFormat.ENCODING_PCM_16BIT && shaped) {
                                     dst.order(ByteOrder.LITTLE_ENDIAN)
-                                    repeat(take * channels) {
-                                        val value = (src.short * gain).coerceIn(-32768f, 32767f)
-                                        dst.putShort(value.toInt().toShort())
+                                    for (f in 0 until take) {
+                                        val g = if (!fading) gain else gain * LyricFadeMath.level(
+                                            (lastSampleFrame + f) * 1_000_000L / rate, lengthUs, fadeInUs, fadeOutUs)
+                                        repeat(channels) {
+                                            val value = (src.short * g).coerceIn(-32768f, 32767f)
+                                            dst.putShort(value.toInt().toShort())
+                                        }
                                     }
                                 } else if (encoding == AudioFormat.ENCODING_PCM_16BIT) {
                                     val byteCount = take * channels * 2
@@ -258,9 +273,13 @@ internal object ExportAudioTrackBuilder {
                                     src.position(src.position() + byteCount)
                                 } else {
                                     dst.order(ByteOrder.LITTLE_ENDIAN)
-                                    repeat(take * channels) {
-                                        val value = (src.float * gain).coerceIn(-1f, 1f)
-                                        dst.putShort((value * 32767f).toInt().toShort())
+                                    for (f in 0 until take) {
+                                        val g = if (!fading) gain else gain * LyricFadeMath.level(
+                                            (lastSampleFrame + f) * 1_000_000L / rate, lengthUs, fadeInUs, fadeOutUs)
+                                        repeat(channels) {
+                                            val value = (src.float * g).coerceIn(-1f, 1f)
+                                            dst.putShort((value * 32767f).toInt().toShort())
+                                        }
                                     }
                                 }
                                 val pts = lastSampleFrame * 1_000_000L / rate

@@ -358,8 +358,18 @@ data class BgParticles(
     }
 }
 
-/** A logo / watermark image over the video. */
-enum class LogoAnim(val label: String) { NONE("Parada"), FLOAT("Flutuar"), GLITCH("Glitch") }
+/** A logo / watermark image over the video. New entries go at the end (stored by name). */
+enum class LogoAnim(val label: String, val kick: Boolean = false) {
+    NONE("Parada"), FLOAT("Flutuar"), GLITCH("Glitch"),
+    PULSE("Pulsar no kick", true), BREATHE("Respirar"), SPIN("Girar"), SWING("Balançar"),
+    SHAKE("Tremer no kick", true), HEARTBEAT("Batimento"), RGB_KICK("RGB no kick", true), NEON_FLICKER("Neon falhando"),
+}
+
+/** How the logo enters (and, reversed, leaves) the video. */
+enum class LogoIntro(val label: String) {
+    NONE("Nenhuma"), FADE("Aparecer"), POP("Pop"), SLIDE_DOWN("Descer"), SLIDE_UP("Subir"),
+    ZOOM_OUT("Zoom de longe"), SPIN_IN("Girar"), BLUR_IN("Desfoque"), GLITCH_IN("Glitch"),
+}
 
 data class LyricLogo(
     val uri: String = "",
@@ -372,14 +382,34 @@ data class LyricLogo(
     /** Drawn over the lyrics (otherwise behind them). */
     val front: Boolean = false,
     val anim: LogoAnim = LogoAnim.NONE,
+    /** 1.58.0: strength of [anim] (1 = the 0.9.8 look of Flutuar and Glitch). */
+    val animAmount: Float = 1f,
+    /** Neon halo around the logo's shape. */
+    val glow: Float = 0f,
+    val glowColor: Int = 0xFFF8910E.toInt(),
+    /** Soft drop shadow under the logo. */
+    val shadow: Float = 0f,
+    /** A band of light crossing the logo every few seconds. */
+    val shine: Float = 0f,
+    val intro: LogoIntro = LogoIntro.NONE,
+    val outro: LogoIntro = LogoIntro.NONE,
+    /** Length of the entrance and of the exit, seconds. */
+    val introSec: Float = .8f,
+    /** The logo shows up this many seconds after the start. */
+    val delaySec: Float = 0f,
 ) {
     val enabled: Boolean get() = uri.isNotBlank()
     fun sanitized() = copy(x = x.coerceIn(0f, 1f), y = y.coerceIn(0f, 1f), size = size.coerceIn(.04f, 1f),
-        opacity = opacity.coerceIn(0f, 1f), rotation = rotation.coerceIn(-180f, 180f))
+        opacity = opacity.coerceIn(0f, 1f), rotation = rotation.coerceIn(-180f, 180f), animAmount = animAmount.coerceIn(0f, 2f),
+        glow = glow.coerceIn(0f, 1f), shadow = shadow.coerceIn(0f, 1f), shine = shine.coerceIn(0f, 1f),
+        introSec = introSec.coerceIn(.2f, 3f), delaySec = delaySec.coerceIn(0f, 30f))
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("uri", uri); put("x", x.toDouble()); put("y", y.toDouble()); put("size", size.toDouble())
         put("op", opacity.toDouble()); put("rot", rotation.toDouble()); put("front", front); put("anim", anim.name)
+        put("amt", animAmount.toDouble()); put("glow", glow.toDouble()); put("glowC", glowColor)
+        put("shadow", shadow.toDouble()); put("shine", shine.toDouble()); put("intro", intro.name); put("outro", outro.name)
+        put("inSec", introSec.toDouble()); put("delay", delaySec.toDouble())
     }
 
     companion object {
@@ -388,7 +418,38 @@ data class LyricLogo(
             fun f(k: String, v: Double) = j.optDouble(k, v).toFloat()
             return LyricLogo(j.optString("uri", ""), f("x", .5), f("y", .1), f("size", .22), f("op", 1.0), f("rot", 0.0),
                 j.optBoolean("front", false),
-                LogoAnim.values().firstOrNull { it.name == j.optString("anim") } ?: LogoAnim.NONE).sanitized()
+                LogoAnim.values().firstOrNull { it.name == j.optString("anim") } ?: LogoAnim.NONE,
+                f("amt", 1.0), f("glow", 0.0), j.optInt("glowC", 0xFFF8910E.toInt()), f("shadow", 0.0), f("shine", 0.0),
+                LogoIntro.values().firstOrNull { it.name == j.optString("intro") } ?: LogoIntro.NONE,
+                LogoIntro.values().firstOrNull { it.name == j.optString("outro") } ?: LogoIntro.NONE,
+                f("inSec", .8), f("delay", 0.0)).sanitized()
+        }
+    }
+}
+
+/**
+ * 1.58.0: fade of the whole Lyrics video from / to a colour at the start and end of
+ * the exported window (the whole song in the preview), and the same fade on the audio.
+ */
+data class LyricFade(
+    val inSec: Float = 0f,
+    val outSec: Float = 0f,
+    val color: Int = 0xFF000000.toInt(),
+    /** The exported audio fades with the picture. */
+    val audio: Boolean = true,
+) {
+    val active: Boolean get() = inSec > 0f || outSec > 0f
+    fun sanitized() = copy(inSec = inSec.coerceIn(0f, 8f), outSec = outSec.coerceIn(0f, 12f))
+
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("in", inSec.toDouble()); put("out", outSec.toDouble()); put("color", color); put("audio", audio)
+    }
+
+    companion object {
+        fun fromJson(j: JSONObject?): LyricFade {
+            if (j == null) return LyricFade()
+            return LyricFade(j.optDouble("in", 0.0).toFloat(), j.optDouble("out", 0.0).toFloat(),
+                j.optInt("color", 0xFF000000.toInt()), j.optBoolean("audio", true)).sanitized()
         }
     }
 }
@@ -447,12 +508,14 @@ data class LyricBackground(
     val particles: List<BgParticles> = emptyList(),
     val logo: LyricLogo = LyricLogo(),
     val beat: BgBeat = BgBeat(),
+    val fade: LyricFade = LyricFade(),
 ) {
     fun sanitized() = copy(angle = ((angle % 360f) + 360f) % 360f, speed = speed.coerceIn(0f, 2f),
         dim = dim.coerceIn(0f, .95f), blur = blur.coerceIn(0f, 1f), vignette = vignette.coerceIn(0f, 1f),
         grain = grain.coerceIn(0f, .3f), kenBurns = kenBurns.coerceIn(0f, 1f), saturation = saturation.coerceIn(0f, 2f),
         tintAmount = tintAmount.coerceIn(0f, 1f), lightLeak = lightLeak.coerceIn(0f, 1f),
-        particles = particles.take(BgParticles.MAX).map { it.sanitized() }, logo = logo.sanitized(), beat = beat.sanitized())
+        particles = particles.take(BgParticles.MAX).map { it.sanitized() }, logo = logo.sanitized(), beat = beat.sanitized(),
+        fade = fade.sanitized())
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("mode", mode.name); put("c1", color1); put("c2", color2); put("c3", color3)
@@ -461,7 +524,7 @@ data class LyricBackground(
         put("grain", grain.toDouble()); put("ken", kenBurns.toDouble()); put("sat", saturation.toDouble())
         put("tint", tint); put("tintA", tintAmount.toDouble()); put("leak", lightLeak.toDouble())
         put("parts", org.json.JSONArray().apply { particles.forEach { put(it.toJson()) } })
-        put("logo", logo.toJson()); put("beat", beat.toJson())
+        put("logo", logo.toJson()); put("beat", beat.toJson()); put("fade", fade.toJson())
     }
 
     companion object {
@@ -478,7 +541,8 @@ data class LyricBackground(
                 j.optString("img", ""), f("dim", d.dim), f("blur", d.blur), f("vig", d.vignette),
                 f("grain", d.grain), f("ken", 0f), f("sat", 1f), j.optInt("tint", d.tint), f("tintA", 0f), f("leak", 0f),
                 if (parts == null) emptyList() else (0 until parts.length()).mapNotNull { BgParticles.fromJson(parts.optJSONObject(it)) },
-                LyricLogo.fromJson(j.optJSONObject("logo")), BgBeat.fromJson(j.optJSONObject("beat"))).sanitized()
+                LyricLogo.fromJson(j.optJSONObject("logo")), BgBeat.fromJson(j.optJSONObject("beat")),
+                LyricFade.fromJson(j.optJSONObject("fade"))).sanitized()
         }
     }
 }

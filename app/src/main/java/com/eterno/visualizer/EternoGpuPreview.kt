@@ -745,7 +745,11 @@ internal class EternoGpuRenderer(
         if (s.scene == StudioScene.LYRICS) {
             // Text motion needs 60 fps to look smooth; the lyrics scene is light enough.
             previewTargetFps = 60
-            lyricsRenderer.draw(s.lyrics, mediaTimeMs, width, height) { threshold -> beatSync.lyricClock(threshold) }
+            // 1.58.0: fade and logo exit use the exported window (the whole song in the preview).
+            val window = hookWindowUs
+            val lyricStartMs = (window?.get(0) ?: 0L) / 1000L
+            val lyricEndMs = window?.get(1)?.div(1000L) ?: (beatSync.trackDurationSeconds() * 1000f).toLong()
+            lyricsRenderer.draw(s.lyrics, mediaTimeMs, width, height, lyricStartMs, lyricEndMs) { threshold -> beatSync.lyricClock(threshold) }
             updateStats(started, System.nanoTime(), false)
             // Never capture a thumbnail of a style that is only being tried (L2.2).
             if (thumbnailsEnabled && requestedUs == null) ProjectThumbnails.captureIfRequested(width, height)

@@ -69,7 +69,7 @@ class ExportLoudnessTest {
     @Test fun wiredIntoTheExportAndOffByDefault() {
         val engine = src("EternoExportEngine.kt")
         assertTrue(engine.contains("ExportLoudness.enabled(context)"))
-        assertTrue(engine.contains("options.audioBitrateKbps * 1000, gain)"))
+        assertTrue(engine.contains("options.audioBitrateKbps * 1000, gain,"))
         assertTrue(src("ExportLoudness.kt").contains("getBoolean(KEY, false)"))
         // A gain forces the transcode (the AAC copy cannot change the volume).
         assertTrue(src("ExportAudioTrack.kt").contains("startUs == 0L && gain == 1f"))

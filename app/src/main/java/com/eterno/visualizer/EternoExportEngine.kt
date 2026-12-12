@@ -85,9 +85,16 @@ internal object EternoExportEngine {
             }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it
                 android.util.Log.w("EternoExport", "Loudness measure failed; exporting as is", it) }
                 .getOrDefault(1f) else 1f
+            // 1.58.0: a Lyrics video's fade in / out also fades the sound, on the same curve.
+            val fade = settings.lyrics.background.fade
+            val fadeAudio = settings.scene == StudioScene.LYRICS && fade.active && fade.audio
             ExportAudioTrackBuilder.prepare(context, sourceAudio,
                 options.startMs * 1000L, options.endMs * 1000L,
-                options.audioBitrateKbps * 1000, gain)
+                options.audioBitrateKbps * 1000, gain,
+                if (fadeAudio) (fade.inSec * 1e6f).toLong() else 0L,
+                if (fadeAudio) (fade.outSec * 1e6f).toLong() else 0L,
+                // The picture fades over first → last frame (hookWindowUs): the same length here.
+                plan.timeUs(plan.frameCount - 1L) - plan.timeUs(0L))
         } else null
         try {
         currentCoroutineContext().ensureActive()

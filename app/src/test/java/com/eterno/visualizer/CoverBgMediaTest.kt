@@ -54,6 +54,10 @@ class CoverBgMediaTest {
         assertArrayEquals(intArrayOf(1024, 576), out)
         CoverBgMedia.blurTargetSize(1080, 1920, .6f, out)
         assertArrayEquals(intArrayOf(288, 512), out)
+        CoverBgMedia.blurTargetSize(3840, 2160, 0f, out, frameLong = 1280)
+        assertArrayEquals(intArrayOf(1280, 720), out)
+        CoverBgMedia.blurTargetSize(1080, 1920, .6f, out)
+        assertArrayEquals(intArrayOf(288, 512), out)
     }
 
     @Test

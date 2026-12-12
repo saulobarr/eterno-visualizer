@@ -38,6 +38,11 @@ internal class VideoLoopDecoder private constructor(
     val y: ByteBuffer get() = yBuf
     val u: ByteBuffer get() = uBuf
     val v: ByteBuffer get() = vBuf
+    /**
+     * True when [u] holds the chroma as interleaved U,V pairs (NV12, the usual
+     * hardware output): uploaded as one two-channel plane, no byte-by-byte copy.
+     */
+    var interleaved = false; private set
 
     private var yBuf: ByteBuffer = ByteBuffer.allocateDirect(1)
     private var uBuf: ByteBuffer = ByteBuffer.allocateDirect(1)
@@ -53,6 +58,8 @@ internal class VideoLoopDecoder private constructor(
     /** Time of the frame now in the planes; NONE right after open or a seek. */
     private var shownPts = NONE
     private var broken = false
+    /** True until the first request: the extractor still sits at the start of the clip. */
+    private var fresh = true
 
     /**
      * Brings the planes to the frame for [targetUs] (inside 0..durationUs).
@@ -68,21 +75,27 @@ internal class VideoLoopDecoder private constructor(
     val failed: Boolean get() = broken
 
     private fun step(target: Long, strict: Boolean): Boolean {
-        // Backwards (the loop wrapped, or the user scrubbed) or a long jump ahead.
-        if (shownPts != NONE && (target < shownPts || target - shownPts > JUMP_US)) seek(target)
+        // Backwards (the loop wrapped, or the user scrubbed) or a long jump ahead; the
+        // first request also seeks (a thumbnail or a preview opened mid-song).
+        if (fresh) { fresh = false; if (target > 0L) seek(target) }
+        else if (shownPts != NONE && (target < shownPts || target - shownPts > JUMP_US)) seek(target)
         var candidate = -1
         var candidatePts = 0L
         if (aheadIndex >= 0) {
             if (aheadPts <= target) { candidate = aheadIndex; candidatePts = aheadPts; aheadIndex = -1 }
             else if (shownPts != NONE) return false
         }
-        val start = SystemClock.elapsedRealtime()
+        val begin = SystemClock.elapsedRealtime()
+        // Strict (export): the clock restarts at every frame out of the codec, so only a
+        // codec that stops producing frames ends the wait.
+        var progress = begin
         val budget = if (strict) STRICT_BUDGET_MS else PREVIEW_BUDGET_MS
         while (aheadIndex < 0 && !outputDone) {
             feed()
-            val out = codec.dequeueOutputBuffer(info, if (strict) 10_000L else 1_000L)
+            val out = codec.dequeueOutputBuffer(info, if (strict) 10_000L else 500L)
             when {
                 out >= 0 -> {
+                    progress = SystemClock.elapsedRealtime()
                     val eos = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
                     if (eos) outputDone = true
                     if (info.size <= 0 && eos) { codec.releaseOutputBuffer(out, false); break }
@@ -96,12 +109,12 @@ internal class VideoLoopDecoder private constructor(
                     }
                 }
                 out == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> readColor(codec.outputFormat)
-                else -> if (SystemClock.elapsedRealtime() - start > budget) {
-                    if (strict) Log.w(TAG, "Video frame at $target us took too long")
-                    break
+                else -> if (strict && SystemClock.elapsedRealtime() - progress > budget) {
+                    // An export never writes a wrong frame in silence.
+                    error("Video frame at $target us did not arrive")
                 }
             }
-            if (!strict && SystemClock.elapsedRealtime() - start > budget) break
+            if (!strict && SystemClock.elapsedRealtime() - begin > budget) break
         }
         // A clip whose first frame starts a little after zero: show that frame.
         if (candidate < 0 && shownPts == NONE && aheadIndex >= 0) {
@@ -160,13 +173,54 @@ internal class VideoLoopDecoder private constructor(
         if (w != width || h != height) {
             width = w; height = h
             yBuf = ByteBuffer.allocateDirect(w * h).order(ByteOrder.nativeOrder())
-            uBuf = ByteBuffer.allocateDirect(w / 2 * h / 2).order(ByteOrder.nativeOrder())
+            uBuf = ByteBuffer.allocateDirect(1)
             vBuf = ByteBuffer.allocateDirect(w / 2 * h / 2).order(ByteOrder.nativeOrder())
         }
         plane(planes[0], crop.left, crop.top, w, h, yBuf)
-        plane(planes[1], crop.left / 2, crop.top / 2, w / 2, h / 2, uBuf)
-        plane(planes[2], crop.left / 2, crop.top / 2, w / 2, h / 2, vBuf)
+        interleaved = nv12(planes[1], planes[2])
+        if (interleaved) {
+            if (uBuf.capacity() < w * (h / 2)) uBuf = ByteBuffer.allocateDirect(w * (h / 2)).order(ByteOrder.nativeOrder())
+            pairs(planes[1], planes[2], crop.left / 2, crop.top / 2, w / 2, h / 2, uBuf)
+        } else {
+            if (uBuf.capacity() < w / 2 * h / 2) uBuf = ByteBuffer.allocateDirect(w / 2 * h / 2).order(ByteOrder.nativeOrder())
+            plane(planes[1], crop.left / 2, crop.top / 2, w / 2, h / 2, uBuf)
+            plane(planes[2], crop.left / 2, crop.top / 2, w / 2, h / 2, vBuf)
+        }
         return true
+    }
+
+    /** U and V share one buffer as U,V,U,V... (V starts one byte after U). */
+    private fun nv12(u: Image.Plane, v: Image.Plane): Boolean {
+        if (u.pixelStride != 2 || v.pixelStride != 2 || u.rowStride != v.rowStride) return false
+        val ub = u.buffer; val vb = v.buffer
+        val n = minOf(ub.limit() - 1, vb.limit())
+        if (n < 16) return false
+        for (k in 0 until 16) {
+            val i = (k.toLong() * (n - 1) / 15).toInt() and 1.inv()
+            if (i + 1 >= ub.limit() || i >= vb.limit()) return false
+            if (vb.get(i) != ub.get(i + 1)) return false
+        }
+        return true
+    }
+
+    /** Rows of U,V pairs, tight; a short last row borrows its final V from the V plane. */
+    private fun pairs(u: Image.Plane, v: Image.Plane, x0: Int, y0: Int, w: Int, h: Int, dst: ByteBuffer) {
+        val src = u.buffer
+        val rs = u.rowStride
+        val bytes = w * 2
+        if (row.size < bytes) row = ByteArray(bytes)
+        dst.clear()
+        for (r in 0 until h) {
+            val at = (y0 + r) * rs + x0 * 2
+            val n = minOf(bytes, src.limit() - at)
+            if (n <= 0) break
+            src.position(at)
+            src.get(row, 0, n)
+            if (n < bytes) row[bytes - 1] = v.buffer.get((at + bytes - 2).coerceAtMost(v.buffer.limit() - 1))
+            dst.put(row, 0, bytes)
+        }
+        dst.position(0)
+        dst.limit(bytes * h)
     }
 
     private fun plane(p: Image.Plane, x0: Int, y0: Int, w: Int, h: Int, dst: ByteBuffer) {
@@ -207,7 +261,7 @@ internal class VideoLoopDecoder private constructor(
         private const val NONE = Long.MIN_VALUE
         /** A jump forward longer than this seeks instead of decoding through. */
         private const val JUMP_US = 2_000_000L
-        private const val PREVIEW_BUDGET_MS = 14L
+        private const val PREVIEW_BUDGET_MS = 4L
         private const val STRICT_BUDGET_MS = 3_000L
 
         fun open(context: Context, uriString: String): VideoLoopDecoder? {

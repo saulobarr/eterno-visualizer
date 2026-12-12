@@ -2,6 +2,15 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.64.0-lyrics-keywords · Lyrics Studio: palavra-chave destacada] — 2026-12-12
+
+- **Estilo → Palavra-chave:** a palavra mais forte de cada frase ganha visual próprio.
+  - **Quais palavras:** só as marcadas (*asteriscos* e CAIXA ALTA), a maior de cada frase, ou as 3 que mais se repetem na letra (o gancho; palavras comuns como "você" e "para" ficam de fora).
+  - **Visual:** tamanho (até 2×, e a frase abre espaço para ela), cor própria ou a cor de destaque, e brilho.
+  - **Quando é cantada:** Pulo, Tremida, Quicar, Onda ou Brilho pulsando, com força ajustável.
+- Sem a palavra-chave ligada, a ênfase em *palavra* continua exatamente como antes.
+- Tudo pelo tempo da mídia e pelo tempo de cada palavra (prévia = MP4).
+
 ## [1.63.0-lyrics-transitions · Lyrics Studio: transições entre estrofes] — 2026-12-12
 
 - **Cena → Transições entre estrofes:** Clarão, Faixa de luz, Zoom borrado, Glitch, Chicote (borrão de lado) e Piscar no preto, mais "Variado", que alterna entre elas.

@@ -400,10 +400,13 @@ object LyricsMotion {
     /** Wraps [text] into lines no wider than [maxEm]; returns glyph pieces (x = glyph centre, em). */
     private fun layout(text: String, style: LyricTextStyle, measure: GlyphMeasure, maxEm: Float,
                        emphasisOn: Boolean, adlibsOn: Boolean = false,
-                       looks: Map<Int, WordLook>? = null): Pair<List<Piece>, List<Float>> {
+                       looks: Map<Int, WordLook>? = null,
+                       keys: Set<Int> = emptySet(), keyScale: Float = 1f): Pair<List<Piece>, List<Float>> {
         val raw = LyricsTools.words(text)
         val adlib = if (adlibsOn) adlibFlags(raw) else BooleanArray(raw.size)
         val hasLower = text.any { it.isLowerCase() }
+        // 1.64.0: marked words and the picked key words; with a key-word size they take that room.
+        val emphW = BooleanArray(raw.size) { (emphasisOn && LyricsTools.isEmphasis(raw[it], hasLower)) || it in keys }
         val space = measure.advance(' ') + style.letterSpacing
         fun wordWidth(w: String, k: Float = 1f) = w.sumOf { (measure.advance(it) + style.letterSpacing).toDouble() }.toFloat() * k
         val rows = ArrayList<MutableList<Int>>()
@@ -414,7 +417,7 @@ object LyricsMotion {
             if (style.uppercase) c.uppercase() else c
         }
         // L2.4: a word with its own size takes that room in the line (wrapping included).
-        val scaleOf = { i: Int -> (if (adlib[i]) ADLIB_SCALE else 1f) * (looks?.get(i)?.size ?: 1f) }
+        val scaleOf = { i: Int -> (if (adlib[i]) ADLIB_SCALE else 1f) * (looks?.get(i)?.size ?: 1f) * (if (emphW[i]) keyScale else 1f) }
         shown.forEachIndexed { wi, w ->
             val ww = wordWidth(w, scaleOf(wi))
             if (cur.isNotEmpty() && curW + space + ww > maxEm) { rows.add(cur); cur = ArrayList(); curW = 0f }
@@ -431,7 +434,7 @@ object LyricsMotion {
             }
             row.forEachIndexed { k, wi ->
                 if (k > 0) pen += space
-                val emph = emphasisOn && LyricsTools.isEmphasis(raw[wi], hasLower)
+                val emph = emphW[wi]
                 val k = scaleOf(wi)
                 for (c in shown[wi]) {
                     val adv = (measure.advance(c) + style.letterSpacing) * k
@@ -468,6 +471,11 @@ object LyricsMotion {
         val boost = if (beatOn) bt.speedUp else 0f
         val nowPhase = clock.phase(timeMs, boost)
         val o = T()
+        // 1.64.0: key words (picked per line) and their look.
+        val kw = track.extras.keyword
+        val hook = if (kw.enabled && kw.pick == LyricKeywordPick.REPEATED) LyricKeywords.hookWords(track.lines) else emptySet()
+        val keyFx = FloatArray(4)
+        val keyTint = if (kw.enabled && kw.color != 0) (kw.color and 0x00FFFFFF) or (0xFF shl 24) else 0
         for ((li, line) in timed.withIndex()) {
             if (timeMs < line.startMs) break
             val next = timed.getOrNull(li + 1)
@@ -482,7 +490,8 @@ object LyricsMotion {
             val typewriter = move == LyricMove.TYPEWRITER
             val emPx = BASE_EM_PX * st.size * (look?.sizeMul ?: 1f) * (w / 1080f)
             val maxEm = st.maxWidth * w / emPx
-            val (pieces, widths) = layout(line.text, st, measure, maxEm, track.emphasis, track.adlibs, line.looks)
+            val (pieces, widths) = layout(line.text, st, measure, maxEm, track.emphasis, track.adlibs, line.looks,
+                LyricKeywords.pick(line.text, kw, hook), if (kw.enabled) kw.size else 1f)
             if (pieces.isEmpty()) continue
             val rows = widths.size
             val blockW = widths.maxOrNull() ?: 1f
@@ -557,7 +566,13 @@ object LyricsMotion {
                 val glyphSung = wStart + (wEnd - wStart) * idxInWord / inWord.coerceAtLeast(1)
                 val sungHl = ((timeMs - glyphSung) / 90f).coerceIn(0f, 1f)
                 loop(an.loop, tau, lineS, an.loopAmount, (gx + blockW / 2) / blockW.coerceAtLeast(.01f), gi, o, sungHl)
-                if (p.emph) { o.sx *= 1.12f; o.sy *= 1.12f; o.highlight = maxOf(o.highlight, .9f) }
+                if (p.emph && kw.enabled) {
+                    LyricKeywords.motion(kw, (timeMs - wStart).toFloat(), timeMs / 1000f, gi, keyFx)
+                    val ks = kw.size * keyFx[0]
+                    o.sx *= ks; o.sy *= ks; o.dx += keyFx[1]; o.dy += keyFx[2]
+                    o.glow += kw.glow + keyFx[3]
+                    if (kw.color == 0) o.highlight = 1f
+                } else if (p.emph) { o.sx *= 1.12f; o.sy *= 1.12f; o.highlight = maxOf(o.highlight, .9f) }
                 if (p.adlib) { o.sx *= ADLIB_SCALE; o.sy *= ADLIB_SCALE; o.alpha *= ADLIB_ALPHA }
                 val wordLook = line.looks?.get(p.word)
                 if (wordLook != null) { o.sx *= wordLook.size; o.sy *= wordLook.size }
@@ -581,7 +596,8 @@ object LyricsMotion {
                     ((gx + blockW / 2) / blockW.coerceAtLeast(.01f)).coerceIn(0f, 1f),
                     ((gy + blockH / 2) / blockH.coerceAtLeast(.01f)).coerceIn(0f, 1f),
                     // L2.4: the word's own colour replaces the fill (and the song-part tint).
-                    if (wordLook != null && wordLook.color != 0) (wordLook.color and 0x00FFFFFF) or (0xFF shl 24) else tint))
+                    if (wordLook != null && wordLook.color != 0) (wordLook.color and 0x00FFFFFF) or (0xFF shl 24)
+                    else if (p.emph && keyTint != 0) keyTint else tint))
             }
             translation(track, line, measure, emPx, maxEm, blockH, blockScale, blockRot, cx, cy, bdx, bdy,
                 ageMs, inMs, exitR, if (beatOn) bt.glow * env * .6f else 0f, glyphs, boxes)

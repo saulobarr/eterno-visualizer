@@ -191,7 +191,7 @@ internal class LyricsRenderer(private val context: Context?) {
         val c = track.extras.cinema
         if (track.lines !== cineCueLines) { cineCueLines = track.lines; cineSpans = LyricCinemaMath.chorusSpans(track) }
         val needKick = c.hasLight && c.beat > 0f || c.bars == LyricCinemaBars.KICK
-        val kick = if (needKick) clockFor(LyricCinemaMath.KICK_THRESHOLD).env(timeMs, 220f) else 0f
+        val kick = if (needKick) clockFor(track.background.beat.threshold).env(timeMs, 220f) else 0f
         val bar = LyricCinemaMath.barHeight(c, timeMs, cineSpans, kick)
         if (bar <= 0f && !c.hasLight) return
         if (cineProgram == 0) cineProgram = runCatching { link(BG_VS, CINEMA_FS) }.onFailure { Log.e(TAG, "Cinema: shader recusado", it) }.getOrDefault(-1)
@@ -1709,6 +1709,10 @@ void main() {
     }
     float bar = uBar > 0.0 ? max(1.0 - smoothstep(uBar - uPx, uBar + uPx, p.y),
         smoothstep(1.0 - uBar - uPx, 1.0 - uBar + uPx, p.y)) : 0.0;
+    // Fixed (not time-based) dither of half a step where there is light: no banding in the long glows.
+    vec2 fc = floor(gl_FragCoord.xy);
+    float dz = fract(sin(dot(fc, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+    light = max(light + dz / 255.0 * step(1e-4, dot(light, vec3(1.0))), 0.0);
     light = min(light, vec3(1.0)) * (1.0 - bar);
     frag = vec4(light + uBarC * bar, bar);
 }

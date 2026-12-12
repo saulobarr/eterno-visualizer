@@ -72,8 +72,7 @@ data class LyricCinema(
 
 /** Pure maths of the cinema pass: same inputs in the preview and the export. */
 internal object LyricCinemaMath {
-    /** Kick strength the light and the pulsing bars react to. */
-    const val KICK_THRESHOLD = .55f
+    // The light and the pulsing bars use the background's kick threshold (no extra beat clock).
     /** Pulsing bars rest at this share of [LyricCinema.barSize] and close to full on a kick. */
     const val KICK_REST = .55f
 

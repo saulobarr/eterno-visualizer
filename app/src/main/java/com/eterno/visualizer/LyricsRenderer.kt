@@ -59,6 +59,9 @@ internal class LyricsRenderer(private val context: Context?) {
     private var postW = 0
     private var postH = 0
     private var postProgram = 0
+    // A size the driver refused: not retried every frame until the size changes or the context resets.
+    private var postFailW = 0
+    private var postFailH = 0
     private val camState = FloatArray(LyricCameraMath.SIZE)
     private var camCueLines: List<LyricLine>? = null
     private var camCues = LongArray(0)
@@ -78,7 +81,7 @@ internal class LyricsRenderer(private val context: Context?) {
         imageTex = 0; imageUri = ""; vao = 0; vbo = 0; bgVao = 0
         partProgram = 0; logoProgram = 0; logoTex = 0; logoUri = ""; fadeProgram = 0
         // The context is gone: its framebuffer and texture went with it.
-        postFbo = 0; postTex = 0; postW = 0; postH = 0; postProgram = 0
+        postFbo = 0; postTex = 0; postW = 0; postH = 0; postProgram = 0; postFailW = 0; postFailH = 0
         uniforms.clear()
     }
 
@@ -130,6 +133,7 @@ internal class LyricsRenderer(private val context: Context?) {
     private fun ensurePost(w: Int, h: Int): Boolean {
         if (w <= 0 || h <= 0) return false
         if (postFbo != 0 && postW == w && postH == h) return true
+        if (w == postFailW && h == postFailH) return false
         releasePost()
         val ids = IntArray(1)
         GLES30.glGenTextures(1, ids, 0); postTex = ids[0]
@@ -144,10 +148,13 @@ internal class LyricsRenderer(private val context: Context?) {
         GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, postTex, 0)
         val ok = GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER) == GLES30.GL_FRAMEBUFFER_COMPLETE
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
-        if (!ok) { Log.e(TAG, "Câmera: framebuffer incompleto (${w}x$h)"); releasePost(); return false }
+        if (!ok) { Log.e(TAG, "Câmera: framebuffer incompleto (${w}x$h)"); releasePost(); postFailW = w; postFailH = h; return false }
         postW = w; postH = h
         return true
     }
+
+    /** Frees the camera's full-frame target (another scene is on screen). Cheap when there is none. */
+    fun releaseCamera() = releasePost()
 
     private fun releasePost() {
         if (postFbo != 0) GLES30.glDeleteFramebuffers(1, intArrayOf(postFbo), 0)
@@ -1395,7 +1402,6 @@ void main() {
     frag = vec4(min(o.rgb, vec3(1.0)), clamp(o.a, 0.0, 1.0)) * uOpacity;
 }
 """
-        /** Whole-frame fade colour (premultiplied). */
         /** 1.62.0: the finished frame through the camera (zoom, roll and shift about the centre). */
         const val CAMERA_FS = """#version 300 es
 precision highp float;
@@ -1411,6 +1417,7 @@ void main() {
     frag = vec4(texture(uScene, p / vec2(uAspect, 1.0) + 0.5).rgb, 1.0);
 }
 """
+        /** Whole-frame fade colour (premultiplied). */
         const val FADE_FS = """#version 300 es
 precision mediump float;
 out vec4 frag;

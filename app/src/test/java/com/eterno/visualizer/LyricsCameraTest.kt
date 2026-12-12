@@ -82,4 +82,14 @@ class LyricsCameraTest {
         assertEquals(LyricCamera(), LyricExtras.fromJson(JSONObject("{\"count\":\"OFF\"}")).camera)
         assertEquals(1f, LyricCamera(punch = 9f).sanitized().punch)
     }
+
+    /** Every shake/drift sine stays under 12 Hz (rad/s < 75.4), so 30 fps does not alias it. */
+    @Test
+    fun shakeStaysUnderTwelveHertz() {
+        val src = (java.io.File("src/main/java/com/eterno/visualizer/LyricsCamera.kt").takeIf { it.exists() }
+            ?: java.io.File("app/src/main/java/com/eterno/visualizer/LyricsCamera.kt")).readText()
+        val rates = Regex("""sin\(t \* ([0-9.]+)""").findAll(src).map { it.groupValues[1].toDouble() }.toList()
+        assertTrue(rates.isNotEmpty())
+        rates.forEach { assertTrue("$it rad/s", it < 2 * Math.PI * 12) }
+    }
 }

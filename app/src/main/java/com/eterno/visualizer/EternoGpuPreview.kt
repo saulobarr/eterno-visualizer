@@ -762,6 +762,8 @@ internal class EternoGpuRenderer(
             if (thumbnailsEnabled && requestedUs == null) ProjectThumbnails.captureIfRequested(width, height)
             return
         }
+        // 1.62.0: the Lyrics camera's full-frame target is not needed in other scenes.
+        lyricsRenderer.releaseCamera()
         val liteKey = "${s.scene}:${s.quality}"
         if (liteKey != autoLiteKey) { autoLiteKey = liteKey; autoLiteLevel = 0; lowFpsSeconds = 0 }
         val quality = if (requestedUs != null) s.quality

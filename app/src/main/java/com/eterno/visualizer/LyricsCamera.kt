@@ -88,10 +88,11 @@ internal object LyricCameraMath {
         if (!cam.active) return
         val t = timeMs / 1000.0
         var zoom = 1f + MAX_PUNCH * cam.punch * kick.coerceIn(0f, 1f)
-        // Shake: two incommensurate sines per axis, bounded by the amplitude.
+        // Shake: two incommensurate sines per axis, bounded by the amplitude; all under 12 Hz,
+        // so a 30 fps MP4 shows the same tremor as the 60 fps preview (no slow aliasing).
         val amp = MAX_SHAKE * cam.shake * strong.coerceIn(0f, 1f)
-        var x = amp * ((sin(t * 61.0) + .6 * sin(t * 97.0 + 1.3)) / 1.6).toFloat()
-        var y = amp * ((sin(t * 53.0 + 2.1) + .6 * sin(t * 89.0 + .4)) / 1.6).toFloat()
+        var x = amp * ((sin(t * 61.0) + .6 * sin(t * 75.0 + 1.3)) / 1.6).toFloat()
+        var y = amp * ((sin(t * 53.0 + 2.1) + .6 * sin(t * 69.0 + .4)) / 1.6).toFloat()
         var rot = 0f
         // Part change: snap to a tilt, then settle with a damped swing; alternates sides.
         if (cam.tilt > 0f && cues.isNotEmpty()) {

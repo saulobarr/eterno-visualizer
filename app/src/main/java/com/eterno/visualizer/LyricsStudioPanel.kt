@@ -778,6 +778,19 @@ private fun fadeSubtitle(f: LyricFade): String = if (!f.active) "Entrar e sair d
 private fun SceneTab(track: LyricsTrack, set: (LyricsTrack) -> Unit, c: CoverStageControls, setCover: (CoverStageControls) -> Unit) {
     val ex = track.extras
     fun x(v: LyricExtras) = set(track.copy(extras = v))
+    val cam = ex.camera
+    fun cm(v: LyricCamera) = x(ex.copy(camera = v))
+    Group("00", "Câmera", LyricCamera.Preset.values().firstOrNull { it.camera == cam }?.label ?: "Personalizada", cam.active) {
+        ScrollRow { LyricCamera.Preset.values().forEach { pr -> Chip(pr.label, cam == pr.camera) { cm(pr.camera) } } }
+        Level("Zoom no kick", cam.punch, 0f..1f, default = 0f) { cm(cam.copy(punch = it)) }
+        Level("Tremida nos kicks fortes", cam.shake, 0f..1f, default = 0f) { cm(cam.copy(shake = it)) }
+        Level("Giro na troca de parte", cam.tilt, 0f..1f, default = 0f) { cm(cam.copy(tilt = it)) }
+        Level("Flutuar (câmera na mão)", cam.drift, 0f..1f, default = 0f) { cm(cam.copy(drift = it)) }
+        if (cam.punch > 0f) Level("Força mínima do kick", cam.threshold, 0f..0.95f, default = .55f) { cm(cam.copy(threshold = it)) }
+        Text("A cena inteira se move junto: fundo, partículas, logo e letra. O giro acontece quando a música muda de parte " +
+            "(verso → refrão…), marcada na aba Letra. O zoom e a tremida seguem os kicks da análise. Para não aparecer a borda, " +
+            "a imagem fica um pouco mais perto quanto mais forte for o giro e a tremida.", color = LMuted, fontSize = 11.sp)
+    }
     Group("01", "Cartão de título", if (c.openEnabled) "${c.openStyle.label} · ${"%.1f".format(c.openSeconds)} s"
         else "Nome da música e do artista no começo", c.openEnabled) {
         Toggle("Mostrar o cartão de título", c.openEnabled) { setCover(c.copy(openEnabled = it)) }

@@ -53,6 +53,15 @@ internal class LyricsRenderer(private val context: Context?) {
     private var lastTexSide = 1
     private var instances: FloatBuffer = alloc(64)
     private var fadeProgram = 0
+    // 1.62.0 camera: the frame is drawn into [postFbo], then moved onto the screen.
+    private var postFbo = 0
+    private var postTex = 0
+    private var postW = 0
+    private var postH = 0
+    private var postProgram = 0
+    private val camState = FloatArray(LyricCameraMath.SIZE)
+    private var camCueLines: List<LyricLine>? = null
+    private var camCues = LongArray(0)
     private val logoMotion = FloatArray(LyricLogoMotion.SIZE)
     /** Uniform locations of the programs above (never deleted; cleared with the context). */
     private val uniforms = GlUniformCache()
@@ -68,6 +77,8 @@ internal class LyricsRenderer(private val context: Context?) {
         bgProgram = 0; textProgram = 0; atlasTex = 0; atlasKey = ""; cells.clear(); atlasLines = null
         imageTex = 0; imageUri = ""; vao = 0; vbo = 0; bgVao = 0
         partProgram = 0; logoProgram = 0; logoTex = 0; logoUri = ""; fadeProgram = 0
+        // The context is gone: its framebuffer and texture went with it.
+        postFbo = 0; postTex = 0; postW = 0; postH = 0; postProgram = 0
         uniforms.clear()
     }
 
@@ -81,7 +92,10 @@ internal class LyricsRenderer(private val context: Context?) {
         val clock = clockFor(track.beat.threshold)
         val bgBeat = track.background.beat
         val bgClock = if (bgBeat.enabled) clockFor(bgBeat.threshold) else LyricBeatClock.NONE
-        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        val cam = track.extras.camera
+        val post = cam.active && ensurePost(width, height)
+        if (!cam.active) releasePost()
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, if (post) postFbo else 0)
         GLES30.glViewport(0, 0, width, height)
         GLES30.glDisable(GLES30.GL_BLEND)
         if (bgProgram == 0) bgProgram = runCatching { link(BG_VS, BG_FS) }.onFailure { Log.e(TAG, "Fundo: shader recusado", it) }.getOrDefault(-1)
@@ -107,7 +121,70 @@ internal class LyricsRenderer(private val context: Context?) {
         if (logo.enabled && !logo.front) drawLogo(logo, width, height, logoPulse, timeMs)
         drawLyrics(track, timeMs, width, height, clock)
         if (logo.enabled && logo.front) drawLogo(logo, width, height, logoPulse, timeMs)
+        if (post) drawCamera(track, cam, timeMs, width, height, clockFor)
         if (withFade) drawFade(track.background.fade, timeMs, startMs, endMs)
+    }
+
+    /* --------------------------------------------------------------- camera */
+
+    private fun ensurePost(w: Int, h: Int): Boolean {
+        if (w <= 0 || h <= 0) return false
+        if (postFbo != 0 && postW == w && postH == h) return true
+        releasePost()
+        val ids = IntArray(1)
+        GLES30.glGenTextures(1, ids, 0); postTex = ids[0]
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, postTex)
+        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8, w, h, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, null)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glGenFramebuffers(1, ids, 0); postFbo = ids[0]
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, postFbo)
+        GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, postTex, 0)
+        val ok = GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER) == GLES30.GL_FRAMEBUFFER_COMPLETE
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        if (!ok) { Log.e(TAG, "Câmera: framebuffer incompleto (${w}x$h)"); releasePost(); return false }
+        postW = w; postH = h
+        return true
+    }
+
+    private fun releasePost() {
+        if (postFbo != 0) GLES30.glDeleteFramebuffers(1, intArrayOf(postFbo), 0)
+        if (postTex != 0) GLES30.glDeleteTextures(1, intArrayOf(postTex), 0)
+        postFbo = 0; postTex = 0; postW = 0; postH = 0
+    }
+
+    /** Moves the finished frame (in [postTex]) onto the screen through the camera. */
+    private fun drawCamera(track: LyricsTrack, cam: LyricCamera, timeMs: Long, width: Int, height: Int,
+                           clockFor: (Float) -> LyricBeatClock) {
+        if (track.lines !== camCueLines) { camCueLines = track.lines; camCues = LyricCameraMath.partCues(track) }
+        val kick = if (cam.punch > 0f) clockFor(cam.threshold).env(timeMs, 170f) else 0f
+        val strong = if (cam.shake > 0f) clockFor(maxOf(cam.threshold, LyricCameraMath.STRONG)).env(timeMs, 240f) else 0f
+        LyricCameraMath.compute(cam, timeMs, kick, strong, camCues, width.toFloat() / height.coerceAtLeast(1), camState)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        GLES30.glViewport(0, 0, width, height)
+        GLES30.glDisable(GLES30.GL_BLEND)
+        if (postProgram == 0) postProgram = runCatching { link(BG_VS, CAMERA_FS) }.onFailure { Log.e(TAG, "Câmera: shader recusado", it) }.getOrDefault(-1)
+        val p = postProgram
+        if (p <= 0) {
+            // No camera shader: show the frame as it is rather than a black screen.
+            GLES30.glBindFramebuffer(GLES30.GL_READ_FRAMEBUFFER, postFbo)
+            GLES30.glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GLES30.GL_COLOR_BUFFER_BIT, GLES30.GL_NEAREST)
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+            return
+        }
+        GLES30.glUseProgram(p)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, postTex)
+        GLES30.glUniform1i(uniforms.loc(p, "uScene"), 0)
+        GLES30.glUniform1f(uniforms.loc(p, "uAspect"), width.toFloat() / height.coerceAtLeast(1))
+        GLES30.glUniform4f(uniforms.loc(p, "uCam"), camState[LyricCameraMath.ZOOM], camState[LyricCameraMath.ROT],
+            camState[LyricCameraMath.X], camState[LyricCameraMath.Y])
+        if (bgVao == 0) { val ids = IntArray(1); GLES30.glGenVertexArrays(1, ids, 0); bgVao = ids[0] }
+        GLES30.glBindVertexArray(bgVao)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        GLES30.glBindVertexArray(0)
     }
 
     /**
@@ -1319,6 +1396,21 @@ void main() {
 }
 """
         /** Whole-frame fade colour (premultiplied). */
+        /** 1.62.0: the finished frame through the camera (zoom, roll and shift about the centre). */
+        const val CAMERA_FS = """#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 frag;
+uniform sampler2D uScene;
+uniform float uAspect;
+uniform vec4 uCam; // zoom, roll (rad), shift x, shift y (frame-height units)
+void main() {
+    vec2 p = (vUv - 0.5) * vec2(uAspect, 1.0) - uCam.zw;
+    float c = cos(uCam.y), s = sin(uCam.y);
+    p = mat2(c, s, -s, c) * p / max(uCam.x, 1.0);
+    frag = vec4(texture(uScene, p / vec2(uAspect, 1.0) + 0.5).rgb, 1.0);
+}
+"""
         const val FADE_FS = """#version 300 es
 precision mediump float;
 out vec4 frag;

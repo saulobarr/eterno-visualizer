@@ -19,12 +19,16 @@ data class LyricExtras(
     val countColor: Int = 0xFFF8910E.toInt(),
     /** Silence before a line, seconds, that brings the countdown back ([LyricCountdown.GAPS]). */
     val countGapSec: Float = 8f,
+    /** 1.62.0: camera over the whole frame. */
+    val camera: LyricCamera = LyricCamera(),
 ) {
     fun sanitized() = copy(countColor = countColor or (0xFF shl 24),
-        countGapSec = if (countGapSec.isFinite()) countGapSec.coerceIn(MIN_GAP, MAX_GAP) else 8f)
+        countGapSec = if (countGapSec.isFinite()) countGapSec.coerceIn(MIN_GAP, MAX_GAP) else 8f,
+        camera = camera.sanitized())
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("count", countdown.name); put("countC", countColor); put("countGap", countGapSec.toDouble())
+        put("cam", camera.toJson())
     }
 
     companion object {
@@ -36,7 +40,8 @@ data class LyricExtras(
             val d = LyricExtras()
             return LyricExtras(
                 LyricCountdown.values().firstOrNull { it.name == j.optString("count") } ?: d.countdown,
-                j.optInt("countC", d.countColor), j.optDouble("countGap", d.countGapSec.toDouble()).toFloat()).sanitized()
+                j.optInt("countC", d.countColor), j.optDouble("countGap", d.countGapSec.toDouble()).toFloat(),
+                LyricCamera.fromJson(j.optJSONObject("cam"))).sanitized()
         }
     }
 }

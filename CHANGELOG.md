@@ -2,6 +2,16 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.53.0-templates-3 · Templates 3.0] — 2026-12-12
+
+Quatro templates novos que juntam os recursos dos blocos 47 a 52:
+- **Mix ao vivo · YouTube:** lasers lentos atrás da capa, barras neon em volta, lista de faixas no canto, aviso "Agora tocando / A seguir" e botão Inscreva-se. Basta preencher a lista de faixas.
+- **Hiperespaço · YouTube:** a capa voando entre estrelas que aceleram no kick, túnel ao fundo, aproximação lenta e salto no drop.
+- **Shorts · Festa de lasers:** cápsula neon sobre lasers, visualizador em volta do card, soco do escuro com loop perfeito e "Ative o som" no começo.
+- **Shorts · Túnel neon:** player de vidro num túnel neon, linhas de fita sobre o card, batida com loop perfeito e uma pergunta pedindo comentário.
+
+Cada um tem miniatura própria na aba Criar. Como nos outros templates, o nome, a assinatura e o logo do canal são mantidos.
+
 ## [1.52.0-youtube-text · Título, descrição e hashtags prontos] — 2026-12-12
 
 - **Novo:** o grupo "Texto para o YouTube" monta o título ("Artista - Música", com #Shorts no vídeo vertical) e a descrição completa: nome, capítulos da lista de faixas, rodapé do canal e hashtags.

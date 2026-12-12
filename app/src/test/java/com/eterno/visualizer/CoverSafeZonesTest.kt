@@ -9,7 +9,8 @@ class CoverSafeZonesTest {
     private val portrait = 9f / 16f
     private val platforms = SafeZones.Platform.values().filter { it != SafeZones.Platform.NONE }
     private val shorts = listOf(StudioPreset.SHORT_POSTER, StudioPreset.SHORT_AURORA, StudioPreset.SHORT_HORIZON,
-        StudioPreset.SHORT_PREVIEW, StudioPreset.SHORT_GLASS, StudioPreset.SHORT_CAPSULE)
+        StudioPreset.SHORT_PREVIEW, StudioPreset.SHORT_GLASS, StudioPreset.SHORT_CAPSULE,
+        StudioPreset.SHORT_LASERS, StudioPreset.SHORT_TUNNEL)
 
     @Test fun fractionsFollowTheFrame() {
         val f = CoverSafeZones.toFrac(floatArrayOf(-portrait / 2, -.5f, portrait / 2, .5f), portrait)

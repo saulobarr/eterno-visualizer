@@ -547,6 +547,9 @@ void main() {
     vec2 c = vec2(0.5);
     float ar = uAspect.x / max(uAspect.y, 1.0);
     vec2 d0 = vUv - c;
+    // Beat edit mirror cut: flip before the camera, so shake and roll keep their screen
+    // direction and the Shorts card still follows the background.
+    if (uMirror > 0.5) d0.x = -d0.x;
     d0.x *= ar;
     float cr = cos(uRoll), sr = sin(uRoll);
     d0 = mat2(cr, -sr, sr, cr) * d0;
@@ -560,8 +563,6 @@ void main() {
         float band = exp(-x * x) * (1.0 - smoothstep(0.5, 1.3, uDrop.w));
         uv -= (dq / max(r, 1e-4)) / vec2(ar, 1.0) * band * 0.045 * uDrop.z;
     }
-    // Beat edit mirror cut: the whole frame flips left-right around its middle.
-    if (uMirror > 0.5) uv.x = 1.0 - uv.x;
     vec2 split = uSplit + (vUv - c) * (uCinemaCa * 0.018);
     float vlen = length(uVel);
     // Still camera: one sample instead of ten.

@@ -52,7 +52,9 @@ internal object CoverEdit {
     const val MIN_GAP_US = 180_000L
     /** Kicks weaker than this are not cut. */
     const val MIN_STRENGTH = .30f
-    const val STATE_SIZE = 8
+    /** Eight outputs, then eight scratch slots for the cut that is still settling. */
+    const val STATE_SIZE = 16
+    private const val PREV = 8
     const val SHAKE_X = 0      // UV
     const val SHAKE_Y = 1      // UV
     const val ROLL = 2         // rad
@@ -76,12 +78,7 @@ internal object CoverEdit {
     fun plan(fx: CoverEditFx, bus: MusicEventBus, sections: SectionMap): CoverEditPlan {
         if (!fx.on) return CoverEditPlan.EMPTY
         val kinds = fx.style.kinds
-        val every = when {
-            fx.density > .80f -> 1
-            fx.density > .55f -> 2
-            fx.density > .25f -> 4
-            else -> 8
-        }
+        val every = every(fx.density)
         val times = ArrayList<Long>()
         val picked = ArrayList<CoverEditKind>()
         val gains = ArrayList<Float>()
@@ -109,13 +106,34 @@ internal object CoverEdit {
         return CoverEditPlan(times.toLongArray(), picked.toTypedArray(), gains.toFloatArray(), dirs.toFloatArray())
     }
 
-    /** Camera of the cut on screen at [timeUs]; neutral (zoom 1) when none. */
+    /** Heavy-part step of the density slider: cut every 1, 2, 4 or 8 kicks (calm parts double it). */
+    fun every(density: Float): Int = when {
+        density > .80f -> 1
+        density > .55f -> 2
+        density > .25f -> 4
+        else -> 8
+    }
+
+    /**
+     * Camera of the cut on screen at [timeUs]; neutral (zoom 1) when none. The zoom and the
+     * punch never drop below what the previous cut still holds, so a new cut never snaps back.
+     */
     fun evaluate(fx: CoverEditFx, plan: CoverEditPlan, timeUs: Long, out: FloatArray) {
         out.fill(0f)
         out[ZOOM] = 1f
+        out[PREV + ZOOM] = 1f
         if (!fx.on || plan.size == 0) return
         val i = MusicEventBus.floor(plan.timesUs, timeUs)
         if (i < 0) return
+        cut(fx, plan, i, timeUs, out, 0)
+        if (i > 0) {
+            cut(fx, plan, i - 1, timeUs, out, PREV)
+            out[ZOOM] = maxOf(out[ZOOM], out[PREV + ZOOM])
+            out[PUNCH] = maxOf(out[PUNCH], out[PREV + PUNCH])
+        }
+    }
+
+    private fun cut(fx: CoverEditFx, plan: CoverEditPlan, i: Int, timeUs: Long, out: FloatArray, o: Int) {
         val age = (timeUs - plan.timesUs[i]) / 1_000_000f
         if (age > 1.2f) return
         val g = plan.gains[i] * fx.amount
@@ -123,40 +141,41 @@ internal object CoverEdit {
         when (plan.kinds[i]) {
             CoverEditKind.ZOOM -> {
                 val e = exp(-age * 7f)
-                out[ZOOM] = 1f + .13f * g * e
-                out[PUNCH] = .10f * g * e
+                out[o + ZOOM] = 1f + .13f * g * e
+                out[o + PUNCH] = .10f * g * e
             }
             CoverEditKind.WHIP -> {
                 // A fast sideways slide that settles back, smeared along the move.
                 val e = exp(-age * 9f)
-                out[SHAKE_X] = dir * .065f * g * e
-                out[VEL_X] = dir * .035f * g * e
-                out[ZOOM] = 1f + 2.4f * abs(out[SHAKE_X]) + .03f * g * e
+                out[o + SHAKE_X] = dir * .065f * g * e
+                out[o + VEL_X] = dir * .035f * g * e
+                // The smear reaches half the velocity on each side: the zoom covers it too.
+                out[o + ZOOM] = 1f + 2.4f * abs(out[o + SHAKE_X]) + abs(out[o + VEL_X]) + .03f * g * e
             }
             CoverEditKind.RAMP -> {
                 // Speed ramp: a quick push in, then a slow settle.
                 val rise = (age / .12f).coerceIn(0f, 1f)
                 val r = rise * rise * (3f - 2f * rise) * exp(-(age - .12f).coerceAtLeast(0f) * 2.4f)
-                out[ZOOM] = 1f + .20f * g * r
-                out[PUNCH] = .06f * g * r * (1f - rise * .5f)
+                out[o + ZOOM] = 1f + .20f * g * r
+                out[o + PUNCH] = .06f * g * r * (1f - rise * .5f)
             }
             CoverEditKind.INVERT -> {
                 // Two frames of inverted picture, then a soft punch.
-                out[INVERT] = if (age < .075f) (.85f * g).coerceAtMost(1f) else 0f
-                out[ZOOM] = 1f + .05f * g * exp(-age * 8f)
+                out[o + INVERT] = if (age < .09f) (.85f * g).coerceAtMost(1f) else 0f
+                out[o + ZOOM] = 1f + .05f * g * exp(-age * 8f)
             }
             CoverEditKind.MIRROR -> {
                 // A hard cut to the mirrored frame for about half a beat.
-                out[MIRROR] = if (age < .42f) 1f else 0f
-                out[ZOOM] = 1f + .04f * g * exp(-age * 6f)
+                out[o + MIRROR] = if (age < .42f) 1f else 0f
+                out[o + ZOOM] = 1f + .04f * g * exp(-age * 6f)
             }
             CoverEditKind.JOLT -> {
                 val e = exp(-age * 14f)
                 val w = cos(age * 62f)
-                out[SHAKE_X] = dir * .022f * g * e * w
-                out[SHAKE_Y] = .016f * g * e * cos(age * 51f + 1f)
-                out[ROLL] = dir * .035f * g * e * w
-                out[ZOOM] = 1f + 2.4f * (abs(out[SHAKE_X]) + abs(out[SHAKE_Y])) + .05f * g * e
+                out[o + SHAKE_X] = dir * .022f * g * e * w
+                out[o + SHAKE_Y] = .016f * g * e * cos(age * 51f + 1f)
+                out[o + ROLL] = dir * .035f * g * e * w
+                out[o + ZOOM] = 1f + 2.4f * (abs(out[o + SHAKE_X]) + abs(out[o + SHAKE_Y])) + .05f * g * e
             }
         }
     }

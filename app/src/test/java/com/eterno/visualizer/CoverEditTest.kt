@@ -48,13 +48,29 @@ class CoverEditTest {
             for (ms in 0..1100 step 10) {
                 CoverEdit.evaluate(tiktok, plan, 1_000_000L + ms * 1000L, out)
                 // The zoom always covers the sideways move (no edge of the frame shows).
-                val need = 1f + 2f * (kotlin.math.abs(out[CoverEdit.SHAKE_X]) + kotlin.math.abs(out[CoverEdit.SHAKE_Y]))
+                // Exact margin: shift plus half the smear on each side, 1 / (1 - 2 * reach).
+                val reach = maxOf(kotlin.math.abs(out[CoverEdit.SHAKE_X]) + .5f * kotlin.math.abs(out[CoverEdit.VEL_X]),
+                    kotlin.math.abs(out[CoverEdit.SHAKE_Y]))
+                val need = 1f / (1f - 2f * reach)
                 assertTrue("$kind at $ms ms", out[CoverEdit.ZOOM] >= need - 1e-4f)
             }
             CoverEdit.evaluate(tiktok, plan, 2_400_000L, out)
             assertEquals("$kind settles", 1f, out[CoverEdit.ZOOM], 0f)
             assertEquals(0f, out[CoverEdit.MIRROR], 0f)
         }
+    }
+
+    @Test fun aNewCutNeverSnapsTheZoomBack() {
+        // A ramp still pushing in, then a mirror cut with a smaller zoom 0.2 s later.
+        val plan = CoverEditPlan(longArrayOf(1_000_000L, 1_200_000L), arrayOf(CoverEditKind.RAMP, CoverEditKind.MIRROR),
+            floatArrayOf(1f, 1f), floatArrayOf(1f, 1f))
+        val out = FloatArray(CoverEdit.STATE_SIZE)
+        CoverEdit.evaluate(tiktok, plan, 1_199_000L, out)
+        val before = out[CoverEdit.ZOOM]
+        CoverEdit.evaluate(tiktok, plan, 1_200_000L, out)
+        assertTrue(out[CoverEdit.ZOOM] >= before - .01f)
+        assertEquals(1f, out[CoverEdit.MIRROR], 0f)
+        assertEquals(2, CoverEdit.every(.6f))
     }
 
     @Test fun settingsRoundTripAndOldProjectsStayOff() {

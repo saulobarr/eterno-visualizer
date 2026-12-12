@@ -2809,7 +2809,9 @@ internal class EternoGpuRenderer(
         uniform2f(p, "uVel", velX, velY)
         uniform1f(p, "uImpactFrame", max(if (s.impactFrames) beatSync.impactAt(now) *
             s.effectStack.gain(StackEffect.IMPACT).coerceIn(0f, 1f) else 0f, coverEdit[CoverEdit.INVERT]))
-        uniform1f(p, "uMirror", coverEdit[CoverEdit.MIRROR])
+        // Texts and the logo are drawn into the stage before the POST: no mirror cut then,
+        // or they would read backwards (the Shorts card comes after the POST and is safe).
+        uniform1f(p, "uMirror", if (songOn || authorOn || logoOn) 0f else coverEdit[CoverEdit.MIRROR])
         uniform1f(p, "uCinemaFlare", cinemaParams[0])
         uniform3f(p, "uCinemaFlareColor", cinemaParams[1], cinemaParams[2], cinemaParams[3])
         uniform1f(p, "uCinemaCa", cinemaParams[7])

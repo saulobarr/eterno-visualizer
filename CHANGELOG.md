@@ -12,6 +12,7 @@ Mudanças técnicas registradas em ordem cronológica, separando código, CI e t
   - O zoom sempre cobre o movimento, sem mostrar borda; o cartão dos Shorts acompanha a câmera.
 - Os looks "Phonk drift" e "Shorts de cinema" já vêm com a edição ligada.
 - Segue o tempo de mídia e a análise pronta (prévia = MP4).
+- Revisão: o corte espelhado fica de fora quando há nome da música, assinatura ou logo no vídeo (não lê ao contrário); o cartão dos Shorts segue o fundo durante o espelho; o chicote não mostra borda; um corte novo não faz o zoom voltar de repente; o flash invertido dura uns 3 quadros; o ajuste de quantidade mostra o passo real.
 
 ## [1.40.0-drop-director · Diretor do drop] — 2026-12-12
 

@@ -66,6 +66,12 @@ data class CoverOpenFx(
  * the preview and the MP4 match; the pass is drawn still over the final frame.
  */
 internal object CoverOpening {
+    const val STAGE_NOTE = "Aparece no começo do vídeo, parado (sem tremer), e depois abre para o palco. " +
+        "Título e artista vazios usam os da música, quando preenchidos no projeto. A entrada do palco, " +
+        "o nome da música e o player esperam o cartão abrir; o botão Inscreva-se espera ele terminar."
+    const val LYRICS_NOTE = "Aparece no começo do vídeo, por cima do fundo, e depois abre para a letra. " +
+        "Título e artista vazios usam os da música, quando preenchidos no projeto. Deixe a primeira frase " +
+        "começar depois do cartão para não ficar escondida; o botão Inscreva-se espera ele terminar."
     const val MIN_SECONDS = 2f
     const val MAX_SECONDS = 8f
     const val MAX_TEXT = 60

@@ -99,6 +99,7 @@ uniform vec2 uAspect;        // frame size in pixels
 uniform vec2 uCoverC;        // square centre, frame-height units (centre 0, y up)
 uniform float uCoverS;       // square side
 uniform float uCoverRot;     // square rotation (rad)
+uniform vec2 uTilt;          // 3D lean of the square (yaw, pitch), as the stage pass (1.33.0)
 uniform float uCoverH;       // outline height / side (cassette 0.64, else 1)
 uniform int uStyle;          // 1 sparks, 2 embers, 3 smoke, 4 rain, 5 lightning
 uniform int uBursts;
@@ -126,7 +127,17 @@ vec2 edgePoint(float t) {
     float f = u - side - 0.5;
     vec2 q = side < 1.0 ? vec2(f, 0.5) : side < 2.0 ? vec2(0.5, -f) : side < 3.0 ? vec2(-f, -0.5) : vec2(-0.5, f);
     q.y *= uCoverH;
-    return uCoverC + rot(q * uCoverS, uCoverRot);
+    // Same plane and pinhole as the stage pass (coverLocal) and the shatter, forwards.
+    vec2 L = rot(q, uCoverRot);
+    float F = 2.2;
+    float cy = cos(uTilt.x);
+    float sy = sin(uTilt.x);
+    float cp = cos(uTilt.y);
+    float spp = sin(uTilt.y);
+    vec3 U = vec3(cy, 0.0, -sy);
+    vec3 V = vec3(sy * spp, cp, cy * spp);
+    vec3 W = vec3(uCoverC, 0.0) + (L.x * U + L.y * V) * uCoverS;
+    return W.xy * F / max(W.z + F, 0.2);
 }
 void main() {
     vAlpha = 0.0; vLife = 1.0; vQuad = vec2(0.0); vRound = 1; vBase = uColor.rgb;

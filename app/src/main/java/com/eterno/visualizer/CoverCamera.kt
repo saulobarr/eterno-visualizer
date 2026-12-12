@@ -1,6 +1,7 @@
 package com.eterno.visualizer
 
 import kotlin.math.PI
+import kotlin.math.max
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -52,6 +53,22 @@ internal object CoverCamera {
 
     /** One cycle every 16 s (slowest) to 5 s (fastest). */
     fun cycleSec(speed: Float) = 16f - 11f * speed.coerceIn(0f, 1f)
+
+    /**
+     * Constant extra zoom of the background so its own camera travel, roll and pull-back
+     * never reveal the frame edge (the mirrored seam of the background media). Constant,
+     * so the framing doesn't breathe with the move.
+     */
+    fun bgGuard(c: CoverStageControls, aspect: Float): Float {
+        if (c.cameraMove == CoverCameraMove.OFF || c.cameraAmount <= 0f) return 1f
+        val a = c.cameraAmount.coerceIn(0f, 1f)
+        val far = .35f + 1.65f * c.cameraDepth.coerceIn(0f, 1f)
+        val asp = aspect.coerceIn(.3f, 3f)
+        val travel = .06f * a * far
+        val roll = .02f * a
+        val deficit = .02f * a
+        return 1f + 2f * max(travel / asp, travel) * 1.1f + roll * (asp + 1f / asp) * .5f + deficit
+    }
 
     /** [scratch] holds at least one float owned by the caller (no state shared between renderers). */
     fun evaluate(c: CoverStageControls, timeUs: Long, sections: SectionMap, cuts: CoverCameraCuts,

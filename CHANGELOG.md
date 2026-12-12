@@ -4,6 +4,13 @@ Mudanças técnicas registradas em ordem cronológica, separando código, CI e t
 
 ## [1.33.0-cinema-camera · Câmera de cinema e tremidas mais fundas] — 2026-12-12
 
+- **Correções da revisão:**
+  - O fundo ganha uma margem fixa quando a câmera ou a profundidade da tremida estão ligadas, para a borda espelhada do vídeo de fundo não aparecer.
+  - A inclinação 3D chega ao limite de forma suave, sem "grudar" no pico da batida.
+  - Aproximação e cortes esperam a análise da música (como a tremida), então a prévia corta nos mesmos pontos do MP4.
+  - As partículas saem das bordas da capa inclinada, com a mesma perspectiva.
+  - A capa empilhada (aproximação + tremida + respiração) fica dentro do quadro.
+
 - **Câmera de cinema:** novo grupo na Capa, antes do "Movimento aleatório". A câmera mantém a capa como assunto e o fundo, mais longe, anda mais (paralaxe).
   - Aproximação: avança devagar em cada trecho da música e corta de volta na mudança, como numa edição; trechos longos viram mais de um plano, e o lado troca a cada corte.
   - Órbita 3D: gira devagar em volta da capa, com o fundo correndo para o outro lado.

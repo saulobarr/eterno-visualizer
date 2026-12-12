@@ -2274,7 +2274,10 @@ internal class EternoGpuRenderer(
             coverMotion[3] += coverShake[7]; coverMotion[4] += coverShake[8]
         }
         // Cinema camera (1.33.0): the cover stays the subject, the background travels further.
-        if (c.cameraMove != CoverCameraMove.OFF) {
+        // PUSH and CUTS follow the analysed song, so they wait for it like the shake does.
+        val cameraReady = beatOfflineReady && beatSync.hasTimeline() ||
+            (c.cameraMove != CoverCameraMove.PUSH && c.cameraMove != CoverCameraMove.CUTS)
+        if (c.cameraMove != CoverCameraMove.OFF && cameraReady) {
             if (c.cameraMove == CoverCameraMove.CUTS) {
                 val bus = if (beatOfflineReady && beatSync.hasTimeline()) shakeBus else null
                 if (bus !== coverCameraBus || c.cameraCutBars != coverCameraBars) {
@@ -2292,11 +2295,16 @@ internal class EternoGpuRenderer(
             coverBgMotion[0] += coverCamera[6]; coverBgMotion[1] += coverCamera[7]; coverBgMotion[2] += coverCamera[8]
             bgScale *= 1f + coverCamera[9]
         }
+        // The stacked push, shake and breath stay inside the frame (side up to 1.1 of its height).
+        val coverCap = max(1f, 1.1f / CoverStageMath.coverSide(c, aspect).coerceAtLeast(.05f))
+        coverScale = CoverShake.softLimit(coverScale, coverCap)
+        // Constant margin so the deeper travel never shows the background's edge.
+        bgScale *= CoverCamera.bgGuard(c, aspect) + CoverShake.bgGuard(c, aspect) - 1f
         // 3D flip transition (1.23.0), then the lean is held inside what the
         // perspective of the square handles at the frame corners.
         coverMotion[3] = (coverMotion[3] + CoverSectionFx.FLIP_YAW * coverSection[CoverSectionFx.FLIP])
-            .coerceIn(-CoverSectionFx.MAX_YAW, CoverSectionFx.MAX_YAW)
-        coverMotion[4] = coverMotion[4].coerceIn(-CoverSectionFx.MAX_PITCH, CoverSectionFx.MAX_PITCH)
+            .let { CoverShake.softLimit(it, CoverSectionFx.MAX_YAW) }
+        coverMotion[4] = CoverShake.softLimit(coverMotion[4], CoverSectionFx.MAX_PITCH)
         CoverArtSource.crop(coverArt.width, coverArt.height, coverCrop)
         val bgFx = c.bgBeatFx && c.beatTarget.background
         val coverBeatOn = c.beatTarget.cover && c.beatAmount > 0f
@@ -2572,7 +2580,7 @@ internal class EternoGpuRenderer(
             if (bursts > 0) {
                 val pp = coverParticleProgram
                 GLES30.glUseProgram(pp)
-                // Same square as the stage pass (tilt aside): centre, side and rotation.
+                // Same square as the stage pass: centre, side, rotation and 3D lean.
                 val pulse = if (coverBeatOn) 1f + kotlin.math.min(coverBeat[1], 1.4f) * c.coverPulse * .07f else 1f
                 val side = CoverStageMath.coverSide(c, aspect) * coverScale * pulse * (.94f + .06f * show)
                 uniform2f(pp, "uAspect", fullW.toFloat(), fullH.toFloat())
@@ -2580,6 +2588,7 @@ internal class EternoGpuRenderer(
                     CoverStageMath.coverCenterY(c, aspect) + coverMotion[1])
                 uniform1f(pp, "uCoverS", side)
                 uniform1f(pp, "uCoverRot", coverMotion[2])
+                uniform2f(pp, "uTilt", coverMotion[3], coverMotion[4])
                 uniform1f(pp, "uCoverH", c.coverShape.heightFrac)
                 GLES30.glUniform1i(GLES30.glGetUniformLocation(pp, "uStyle"), c.particleStyle.shaderValue)
                 GLES30.glUniform1i(GLES30.glGetUniformLocation(pp, "uBursts"), bursts)

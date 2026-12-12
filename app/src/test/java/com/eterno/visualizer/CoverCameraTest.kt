@@ -82,4 +82,20 @@ class CoverCameraTest {
         assertEquals(8, c.copy(cameraCutBars = 50).sanitized().cameraCutBars)
         assertEquals(CoverCameraMove.OFF, CoverStageJson.read(org.json.JSONObject()).cameraMove)
     }
+
+    @Test
+    fun backgroundGuardCoversTheTravelAndTiltNeverSticks() {
+        val off = CoverStageControls()
+        assertEquals(1f, CoverCamera.bgGuard(off, 16f / 9f), 0f)
+        assertEquals(1f, CoverShake.bgGuard(off, 16f / 9f), 0f)
+        val deep = off.copy(cameraMove = CoverCameraMove.ORBIT, cameraAmount = 1f, cameraDepth = 1f)
+        val g = CoverCamera.bgGuard(deep, 16f / 9f)
+        // The far layer travels up to .06 * 2 of the height each way, plus roll and pull-back.
+        assertTrue("guard $g", g > 1f + 2f * .12f && g < 1.6f)
+        // The soft limit keeps small values, never passes the limit and keeps growing below it.
+        assertEquals(.3f, CoverShake.softLimit(.3f, .9f), 1e-6f)
+        assertTrue(CoverShake.softLimit(5f, .9f) <= .9f)
+        assertTrue(CoverShake.softLimit(.85f, .9f) > CoverShake.softLimit(.8f, .9f))
+        assertEquals(-CoverShake.softLimit(.85f, .9f), CoverShake.softLimit(-.85f, .9f), 1e-6f)
+    }
 }

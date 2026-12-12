@@ -364,6 +364,26 @@ internal object CoverShake {
     }
 
     /** Soft limiter: exact up to ±.8, then eases into ±1 (overlapping hits never stack up). */
+    /**
+     * 1.33.0: constant extra zoom of the background against the parallax of a deep shake
+     * (the background slides and pulls back against the cover). 1 when the shake doesn't
+     * move the background through depth.
+     */
+    fun bgGuard(c: CoverStageControls, aspect: Float): Float {
+        if (c.shakeTrigger == CoverShakeTrigger.OFF || c.shakeDepth <= 0f) return 1f
+        val par = 1.6f * c.shakeDepth
+        val asp = aspect.coerceIn(.3f, 3f)
+        val (travel, deficit) = when (c.shakeTarget) {
+            CoverShakeTarget.CAMERA -> travel(c) * .5f * par to maxZoom(c) * 2f * .35f * par
+            CoverShakeTarget.COVER -> travel(c) * .35f * par to 0f
+            CoverShakeTarget.BACKGROUND -> return 1f
+        }
+        return 1f + 2f * max(travel / asp, travel) * 1.1f + deficit.coerceAtMost(.5f)
+    }
+
+    /** Soft limit at [limit]: linear up to 80%, then eased so a peak never sticks at the edge. */
+    fun softLimit(v: Float, limit: Float): Float = if (limit <= 0f) 0f else soft(v / limit) * limit
+
     internal fun soft(v: Float): Float {
         val m = abs(v)
         if (m <= .8f) return v

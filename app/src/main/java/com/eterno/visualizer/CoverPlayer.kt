@@ -65,6 +65,45 @@ internal object CoverPlayerMath {
         return "${s / 60}:${(s % 60).toString().padStart(2, '0')}"
     }
 
+    /** Indices of [ringBox]'s output. */
+    const val BOX_X = 0
+    const val BOX_Y = 1
+    const val BOX_HW = 2
+    const val BOX_HH = 3
+    const val BOX_R = 4
+    const val BOX_SIZE = 5
+
+    /**
+     * 1.47.0: the card's box on the stage (frame heights, stage frame: x right, y up from
+     * the centre) so the ring visualizer can run round it. Mirrors cardBox() and breath()
+     * of [CoverPlayerShader]; the 3D tilt is left out (the ring stays on the stage plane).
+     * Writes centre x, centre y, half width, half height and corner radius into [out].
+     */
+    fun ringBox(style: CoverPlayerStyle, aspect: Float, size: Float, y: Float, breath: Float, out: FloatArray) {
+        val s = scale(style, aspect, size)
+        val compact = compact(aspect)
+        val halfFrame = aspect * .5f / s
+        var cy: Float; var hw: Float; var hh: Float; var r: Float
+        when (style) {
+            CoverPlayerStyle.GLASS -> { cy = 0f; hw = .43f; hh = .40f; r = .05f }
+            CoverPlayerStyle.CAPSULE -> { cy = .06f; hw = .578f; hh = .192f; r = .192f }
+            else -> {
+                val top = (if (compact) .36f else .272f) + (if (compact) .34f else .16f) * .5f + .03f
+                val bottom = -.43f
+                cy = (top + bottom) * .5f
+                hw = min((if (compact) .40f else .66f) + .12f, halfFrame - .02f)
+                hh = (top - bottom) * .5f
+                r = .06f
+            }
+        }
+        val sc = min(breath.coerceAtLeast(1e-3f), kotlin.math.max(1f, (halfFrame - .005f) / hw))
+        out[BOX_X] = 0f
+        out[BOX_Y] = offsetY(y) + cy * s
+        out[BOX_HW] = hw * sc * s
+        out[BOX_HH] = hh * sc * s
+        out[BOX_R] = r * sc * s
+    }
+
     /**
      * Opening/closing of the player, 0 hidden .. 1 fully open. With the intro on, the
      * first 1.6 s open it and the last 1.2 s close it (Cápsula: dot, circle, pill).

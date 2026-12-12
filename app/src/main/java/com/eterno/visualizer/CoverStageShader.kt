@@ -21,6 +21,108 @@ package com.eterno.visualizer
 internal object CoverStageShader {
     // Split in two: one string constant can't pass 64 KB in a class file (1.34.0).
     // Plain vals (not const) so the compiler joins them at run time.
+    // Shared with SCREEN_FX (1.47.0): the noise and the colour-only screen effects.
+    private val SCREEN_NOISE = """float hash12(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
+
+float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), u.x),
+               mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+
+"""
+
+    private val SCREEN_COLOR = """// Interference bar phase from the 24 fps step of the media time (not the wrapped
+// frameStep, which would jump every ~41.5 s): one roll in ~2.6 s.
+float t_bars(float t) {
+    return fract(floor(t * 24.0) / 24.0 * 0.38);
+}
+
+// Colour-only screen effects; frame-space cells, so preview and MP4 match.
+vec3 screenColor(vec3 c, vec3 tint, vec2 uv, float aspect, float lineId, float frameStep) {
+    if (uFxD.y > 0.001) {
+        // Duotone: deep complementary shadows, highlights in the cover's colour.
+        float l = dot(c, vec3(0.299, 0.587, 0.114));
+        vec3 hi = mix(tint, vec3(1.0), 0.30);
+        vec3 lo = (vec3(1.0) - tint) * 0.07 + vec3(0.012, 0.008, 0.035);
+        c = mix(c, mix(lo, hi, smoothstep(0.02, 0.95, l)), uFxD.y);
+    }
+    if (uFxC.z > 0.001) {
+        // Bloom: highlights glow and bleed, a soft lift keeps the blacks deep.
+        float l = dot(c, vec3(0.299, 0.587, 0.114));
+        c += (c + 0.15) * smoothstep(0.45, 1.0, l) * uFxC.z * 0.60;
+        c = mix(c, 1.0 - (1.0 - c) * (1.0 - c * 0.35), uFxC.z * 0.35);
+    }
+    if (uFxC.w > 0.001) {
+        // Halftone: 90 dots per frame height (frame space, so preview and MP4 match);
+        // where a dot gets under ~5 pixels it fades to the plain colour, no moire.
+        vec2 cell = uv * vec2(aspect, 1.0) * 90.0;
+        vec2 cf = fract(cell) - 0.5;
+        float l = dot(c, vec3(0.299, 0.587, 0.114));
+        float rr = 0.68 * sqrt(clamp(l, 0.0, 1.0));
+        float aa = max(fwidth(cell.y), 1e-3);
+        float dotK = smoothstep(rr + aa, rr - aa, length(cf));
+        vec3 ink = c / max(l, 0.08) * 0.85;
+        vec3 ht = mix(vec3(0.02), min(ink, vec3(1.0)), dotK);
+        float fade = smoothstep(0.30, 0.18, aa);
+        c = mix(c, mix(c, ht, fade), uFxC.w);
+    }
+    if (uVhsA.w > 0.001) {
+        // 270 lines per frame height; where pixels are too few to draw them (ECO,
+        // small previews) they fade to their mean instead of beating into moiré.
+        float sl = 0.5 + 0.5 * cos(uv.y * 270.0 * 6.2831853);
+        sl = mix(sl, 0.5, smoothstep(0.35, 0.7, fwidth(uv.y * 270.0)));
+        c *= (1.0 - uVhsA.w * 0.30 * sl) * (1.0 + uVhsA.w * 0.10);
+    }
+    if (uFxB.y > 0.001) {
+        float l = dot(c, vec3(0.299, 0.587, 0.114));
+        vec3 tape = mix(vec3(l), c, 0.72) * 0.90 + 0.055;
+        tape *= vec3(1.05, 1.0, 0.92);
+        tape += vec3(-0.01, 0.02, 0.035) * (1.0 - l);
+        c = mix(c, tape, uFxB.y);
+    }
+    if (uFxB.x > 0.001) {
+        float snow = hash12(floor(uv * vec2(aspect, 1.0) * 360.0) + mod(frameStep * vec2(13.1, 71.7), 289.0));
+        c = mix(c, vec3(snow), uFxB.x * 0.16);
+        float drop = hash12(vec2(lineId * 1.37, frameStep * 0.71));
+        if (drop > 1.0 - 0.012 * uFxB.x) {
+            float seg = smoothstep(0.35, 0.65, vnoise(vec2(uv.x * 18.0, lineId + frameStep)));
+            c = mix(c, vec3(0.92), seg * 0.75);
+        }
+    }
+    if (uFxC.y > 0.001) {
+        // Interference: a bright bar rolls up the frame with torn lines inside it,
+        // over a slow dark hum bar (mains hum on an old set).
+        float by = t_bars(uTime);
+        float dy = abs(uv.y - by);
+        dy = min(dy, 1.0 - dy);
+        float bar = smoothstep(0.075, 0.0, dy);
+        float torn = hash12(vec2(lineId * 0.73, frameStep * 1.3)) - 0.5;
+        c = c * (1.0 + 0.30 * bar * uFxC.y) + (0.05 + 0.30 * torn) * bar * uFxC.y;
+        float hum = 0.5 + 0.5 * sin((uv.y + fract(floor(uTime * 24.0) / 24.0 * 0.21)) * 6.2831853 * 1.5);
+        c *= 1.0 - 0.14 * uFxC.y * hum;
+    }
+    if (uBeatColor.a > 0.001) {
+        float l = dot(c, vec3(0.299, 0.587, 0.114));
+        float k = uBeatColor.a;
+        if (uBeatColorMode > 1.5) {
+            c = max(mix(vec3(l), c, 1.0 + 0.9 * k), 0.0);
+        } else {
+            vec3 hue = uBeatColorMode > 0.5 ? uBeatColor.rgb : tint;
+            c = mix(c, l * hue * 1.7 + hue * 0.04, 0.55 * k);
+        }
+    }
+    return c;
+}
+
+"""
+
     private val FRAGMENT_HEAD = """precision highp float;
 precision highp int;
 in vec2 vUv;
@@ -111,6 +213,8 @@ uniform vec4 uTint;           // 1.36.0: colour change rgb, amount
 uniform vec2 uTintWhere;      // 1.36.0: background, cover (0/1)
 uniform float uSheenPos;      // 1.36.0: light pass position 0..1 (forward only, CPU)
 uniform vec2 uCine;           // 1.35.0: anamorphic streak amount, kick (0..1.2); grade and letterbox are in the POST
+uniform vec4 uRingBox;        // 1.47.0: Shorts card box (centre xy, half wh, frame units); z = 0: round the square
+uniform float uRingBoxR;      // the card's corner radius (frame units)
 uniform vec2 uRing2;          // ring thickness (0..1), spin phase in turns (media time) (1.21.0)
 uniform sampler2D uLogoTex;   // channel logo (premultiplied, row 0 = top), unit 2
 uniform vec4 uLogoRect;       // x0, y0, x1, y1 in frame-height units (scale and float applied)
@@ -125,21 +229,9 @@ uniform vec2 uOutline;        // liquid outline: amount, wave size
 uniform float uGridPx;        // stage target height / 1080: neon grid look in frame units
 uniform vec4 uWave;           // wave line: amount, centre y, half width, height (1.19.0)
 
-float hash12(vec2 p) {
-    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-    p3 += dot(p3, p3.yzx + 33.33);
-    return fract((p3.x + p3.y) * p3.z);
-}
+"""
 
-float vnoise(vec2 p) {
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    vec2 u = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), u.x),
-               mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), u.x), u.y);
-}
-
-vec2 rot(vec2 p, float a) {
+    private val FRAGMENT_HEAD_B = """vec2 rot(vec2 p, float a) {
     float c = cos(a);
     float s = sin(a);
     return vec2(c * p.x - s * p.y, s * p.x + c * p.y);
@@ -558,90 +650,9 @@ float dust(vec2 p, float t) {
     return acc;
 }
 
-// Interference bar phase from the 24 fps step of the media time (not the wrapped
-// frameStep, which would jump every ~41.5 s): one roll in ~2.6 s.
-float t_bars(float t) {
-    return fract(floor(t * 24.0) / 24.0 * 0.38);
-}
+"""
 
-// Colour-only screen effects; frame-space cells, so preview and MP4 match.
-vec3 screenColor(vec3 c, vec3 tint, vec2 uv, float aspect, float lineId, float frameStep) {
-    if (uFxD.y > 0.001) {
-        // Duotone: deep complementary shadows, highlights in the cover's colour.
-        float l = dot(c, vec3(0.299, 0.587, 0.114));
-        vec3 hi = mix(tint, vec3(1.0), 0.30);
-        vec3 lo = (vec3(1.0) - tint) * 0.07 + vec3(0.012, 0.008, 0.035);
-        c = mix(c, mix(lo, hi, smoothstep(0.02, 0.95, l)), uFxD.y);
-    }
-    if (uFxC.z > 0.001) {
-        // Bloom: highlights glow and bleed, a soft lift keeps the blacks deep.
-        float l = dot(c, vec3(0.299, 0.587, 0.114));
-        c += (c + 0.15) * smoothstep(0.45, 1.0, l) * uFxC.z * 0.60;
-        c = mix(c, 1.0 - (1.0 - c) * (1.0 - c * 0.35), uFxC.z * 0.35);
-    }
-    if (uFxC.w > 0.001) {
-        // Halftone: 90 dots per frame height (frame space, so preview and MP4 match);
-        // where a dot gets under ~5 pixels it fades to the plain colour, no moire.
-        vec2 cell = uv * vec2(aspect, 1.0) * 90.0;
-        vec2 cf = fract(cell) - 0.5;
-        float l = dot(c, vec3(0.299, 0.587, 0.114));
-        float rr = 0.68 * sqrt(clamp(l, 0.0, 1.0));
-        float aa = max(fwidth(cell.y), 1e-3);
-        float dotK = smoothstep(rr + aa, rr - aa, length(cf));
-        vec3 ink = c / max(l, 0.08) * 0.85;
-        vec3 ht = mix(vec3(0.02), min(ink, vec3(1.0)), dotK);
-        float fade = smoothstep(0.30, 0.18, aa);
-        c = mix(c, mix(c, ht, fade), uFxC.w);
-    }
-    if (uVhsA.w > 0.001) {
-        // 270 lines per frame height; where pixels are too few to draw them (ECO,
-        // small previews) they fade to their mean instead of beating into moiré.
-        float sl = 0.5 + 0.5 * cos(uv.y * 270.0 * 6.2831853);
-        sl = mix(sl, 0.5, smoothstep(0.35, 0.7, fwidth(uv.y * 270.0)));
-        c *= (1.0 - uVhsA.w * 0.30 * sl) * (1.0 + uVhsA.w * 0.10);
-    }
-    if (uFxB.y > 0.001) {
-        float l = dot(c, vec3(0.299, 0.587, 0.114));
-        vec3 tape = mix(vec3(l), c, 0.72) * 0.90 + 0.055;
-        tape *= vec3(1.05, 1.0, 0.92);
-        tape += vec3(-0.01, 0.02, 0.035) * (1.0 - l);
-        c = mix(c, tape, uFxB.y);
-    }
-    if (uFxB.x > 0.001) {
-        float snow = hash12(floor(uv * vec2(aspect, 1.0) * 360.0) + mod(frameStep * vec2(13.1, 71.7), 289.0));
-        c = mix(c, vec3(snow), uFxB.x * 0.16);
-        float drop = hash12(vec2(lineId * 1.37, frameStep * 0.71));
-        if (drop > 1.0 - 0.012 * uFxB.x) {
-            float seg = smoothstep(0.35, 0.65, vnoise(vec2(uv.x * 18.0, lineId + frameStep)));
-            c = mix(c, vec3(0.92), seg * 0.75);
-        }
-    }
-    if (uFxC.y > 0.001) {
-        // Interference: a bright bar rolls up the frame with torn lines inside it,
-        // over a slow dark hum bar (mains hum on an old set).
-        float by = t_bars(uTime);
-        float dy = abs(uv.y - by);
-        dy = min(dy, 1.0 - dy);
-        float bar = smoothstep(0.075, 0.0, dy);
-        float torn = hash12(vec2(lineId * 0.73, frameStep * 1.3)) - 0.5;
-        c = c * (1.0 + 0.30 * bar * uFxC.y) + (0.05 + 0.30 * torn) * bar * uFxC.y;
-        float hum = 0.5 + 0.5 * sin((uv.y + fract(floor(uTime * 24.0) / 24.0 * 0.21)) * 6.2831853 * 1.5);
-        c *= 1.0 - 0.14 * uFxC.y * hum;
-    }
-    if (uBeatColor.a > 0.001) {
-        float l = dot(c, vec3(0.299, 0.587, 0.114));
-        float k = uBeatColor.a;
-        if (uBeatColorMode > 1.5) {
-            c = max(mix(vec3(l), c, 1.0 + 0.9 * k), 0.0);
-        } else {
-            vec3 hue = uBeatColorMode > 0.5 ? uBeatColor.rgb : tint;
-            c = mix(c, l * hue * 1.7 + hue * 0.04, 0.55 * k);
-        }
-    }
-    return c;
-}
-
-void main() {
+    private val FRAGMENT_HEAD_C = """void main() {
     float aspect = uAspect.x / max(uAspect.y, 1.0);
     vec2 P = (vUv - 0.5) * vec2(aspect, 1.0);
     float t = uTime;
@@ -918,7 +929,19 @@ void main() {
         float halo = exp(-max(dScreen, 0.0) * 13.0) * step(0.0, dScreen);
         col += tint * halo * uCoverGlow * (0.30 + 0.45 * min(uKickCover, 1.4)) * (1.0 - uShatter);
     }
-    float ringO = dScreen - (0.004 + 0.045 * uRing.z);
+    // 1.47.0: with the Shorts card on, the ring runs round the card's box instead of the
+    // square (rLocal: -0.5..0.5 across the box, rS: its mean side, rDS: distance outside).
+    bool cardRing = uRingBox.z > 0.0;
+    vec2 rLocal = local;
+    float rS = S;
+    float rDS = dScreen;
+    if (cardRing) {
+        vec2 rp = Pc - uRingBox.xy;
+        rLocal = rp / (2.0 * uRingBox.zw);
+        rS = uRingBox.z + uRingBox.w;
+        rDS = sdRect(rp, uRingBox.zw, uRingBoxR);
+    }
+    float ringO = rDS - (0.004 + 0.045 * uRing.z);
     float kickR = min(uKickCover, 1.4);
     vec3 rc = uRingColor.w > 0.5 ? tint * 1.15 : uRingColor.rgb;
     // Only the band around the square pays for the ring (the glow halo fades by ~0.15).
@@ -933,7 +956,7 @@ void main() {
         // Audio ring: the spectrum mirrored around the square, bass at the bottom.
         // The square's border point along the ray from its centre gives an even
         // perimeter parameter on the straight sides.
-        vec2 e = local / max(max(abs(local.x), abs(local.y)), 1e-4);
+        vec2 e = rLocal / max(max(abs(rLocal.x), abs(rLocal.y)), 1e-4);
         float per = abs(e.y) >= abs(e.x) ? (e.y > 0.0 ? e.x * 0.125 : 0.5 - e.x * 0.125)
                                          : (e.x > 0.0 ? 0.25 - e.y * 0.125 : 0.75 + e.y * 0.125);
         per = fract(per);
@@ -945,7 +968,7 @@ void main() {
         float th = uRing2.x;
         vec3 rcol = uRingColor.w > 1.5 ? ringHue(per + uTime * 0.04) * 1.1 : rc;
         if (uRing.x > 10.5) {
-            float cellW = 2.0 * S / nb;
+            float cellW = 2.0 * rS / nb;
             if (uRing.x < 11.5) {
                 // Neon bars: a rounded core, a soft halo and a cap of light.
                 float bi = min(floor(sm * nb), nb - 1.0);
@@ -968,7 +991,7 @@ void main() {
                 float nbs = 48.0;
                 float bi = min(floor(sm * nbs), nbs - 1.0);
                 float lv = ringBand(bi, nbs);
-                float cw = 2.0 * S / nbs;
+                float cw = 2.0 * rS / nbs;
                 float bx = fract(sm * nbs) - 0.5;
                 for (int k = 0; k < 3; k++) {
                     float fk = float(k);
@@ -1041,7 +1064,7 @@ void main() {
                 ring *= 0.55 + 0.45 * smoothstep(0.0, h, o + 0.002);
             } else {
                 // Rays spread outwards: the spacing between bands grows with the distance.
-                float bw = 4.0 * (S + 2.0 * max(h, 0.0)) / (2.0 * nb);
+                float bw = 4.0 * (rS + 2.0 * max(h, 0.0)) / (2.0 * nb);
                 float r = bw * (0.18 + 0.24 * th) * (0.7 + 0.6 * lv);
                 float dd = length(vec2((bx - 0.5) * bw, o - h));
                 ring = smoothstep(r, r * 0.55, dd);
@@ -1103,13 +1126,15 @@ void main() {
     if (uRing.x > 7.5 && uRing.x < 10.5 && uRing.y > 0.001) {
         // Circular visualizers (1.21.0): around a circle that encloses the square.
         // The square's own frame (rotation and 3D tilt), so the circle leans with it.
-        vec2 pr = coverLocal(Pc, C, S, rz) * S;
+        vec2 pr = cardRing ? Pc - uRingBox.xy : coverLocal(Pc, C, S, rz) * S;
         float r = length(pr);
         // A round record has no corners to clear: the ring hugs its edge.
         float cornerR = (uVinyl.x > 0.5 && uVinyl.x < 2.5) ? 1.0 : (uVinyl.x > 2.5 ? 0.15 : uCoverRadius);
         float R0 = S * (0.5 + 0.21 * (1.0 - cornerR)) + 0.012 + 0.06 * uRing.z;
         // A cassette is a wide box: the ring follows its outline instead of a circle.
-        float o = uVinyl.x > 2.5 ? d * S - (0.02 * S + 0.012 + 0.06 * uRing.z) : r - R0;
+        // Round the Shorts card: the ring follows its rounded box, like the cassette.
+        float o = cardRing ? rDS - (0.012 + 0.06 * uRing.z)
+                : uVinyl.x > 2.5 ? d * S - (0.02 * S + 0.012 + 0.06 * uRing.z) : r - R0;
         float reach = uRing.x > 9.5 ? 0.45 * uRing.y + 0.08 : 0.22 * uRing.y + 0.05;
         if (o > -0.02 && o < reach && r > 1e-4) {
             float a = fract(atan(pr.y, pr.x) / 6.2831853 + 0.25);
@@ -1440,7 +1465,89 @@ void main() {
 
     /** The stage pass, joined at run time from its two halves. */
     val FRAGMENT: String = """#version 300 es
-""" + FRAGMENT_HEAD + FRAGMENT_TAIL
+""" + FRAGMENT_HEAD + SCREEN_NOISE + FRAGMENT_HEAD_B + SCREEN_COLOR + FRAGMENT_HEAD_C + FRAGMENT_TAIL
+
+    /**
+     * 1.47.0: the screen effects over the finished frame, for the Shorts card. The card
+     * draws after the stage and the POST, so the stage pass's own VHS never reached it;
+     * with the card on, the stage pass leaves these effects out and this pass runs them
+     * over everything (stage and card) from a copy of the frame. Same maths and the same
+     * frame-space cells as the stage pass ([SCREEN_COLOR]), so preview and MP4 match.
+     */
+    private val SCREEN_FX_HEAD = """#version 300 es
+precision highp float;
+precision highp int;
+in vec2 vUv;
+out vec4 frag;
+
+uniform sampler2D uScene;     // copy of the finished frame (same pixels as vUv)
+uniform sampler2D uCover;     // mipmapped cover art: its mean colour is the tint
+uniform float uCoverLods;     // index of the smallest mip level
+uniform vec2 uAspect;         // target size in pixels
+uniform float uTime;          // media time (s)
+uniform vec4 uVhsA;           // tracking, jitter, chroma bleed, scanlines
+uniform vec4 uFxB;            // noise, tape colour, lens aberration, CRT curve
+uniform vec4 uFxC;            // tape sway, interference bar, bloom, halftone
+uniform vec4 uFxD;            // x unused here (depth of field stays in the stage), duotone
+uniform float uMosaic;        // kick mosaic (0..1)
+uniform vec4 uBeatColor;      // rgb, a = amount
+uniform float uBeatColorMode; // 0 cover tint, 1 the rgb, 2 saturation
+
+"""
+
+    private val SCREEN_FX_MAIN = """
+void main() {
+    float aspect = uAspect.x / max(uAspect.y, 1.0);
+    vec2 P = (vUv - 0.5) * vec2(aspect, 1.0);
+    float t = uTime;
+    float frameStep = mod(floor(t * 24.0), 997.0);
+    float lineId = floor(vUv.y * 240.0);
+    vec2 G = P;
+    if (uFxB.w > 0.001) {
+        vec2 q = P / vec2(aspect * 0.5, 0.5);
+        G = P * (1.0 + uFxB.w * 0.075 * dot(q, q));
+    }
+    if (uFxC.x > 0.001) {
+        G.x += (sin(vUv.y * 9.0 + t * 2.3) * 0.6 + sin(vUv.y * 23.0 - t * 4.1) * 0.4) * 0.007 * uFxC.x;
+    }
+    vec2 Gc = G;
+    if (uVhsA.y > 0.001) {
+        G.x += (hash12(vec2(lineId, frameStep)) - 0.5) * 0.007 * uVhsA.y;
+    }
+    if (uVhsA.x > 0.001) {
+        float by = fract(-t * 0.09);
+        float dy = abs(vUv.y - by);
+        dy = min(dy, 1.0 - dy);
+        float band = smoothstep(0.07, 0.0, dy);
+        float head = smoothstep(0.035, 0.012, vUv.y);
+        float wob = vnoise(vec2(lineId * 0.45, t * 31.0)) - 0.5;
+        G.x += wob * (0.055 * band + 0.035 * head) * uVhsA.x;
+    }
+    if (uMosaic > 0.001) {
+        float cells = mix(260.0, 22.0, uMosaic);
+        G = (floor(G * cells) + 0.5) / cells;
+    }
+    // Colour bleed (sideways) plus lens aberration (towards the edges), frame units.
+    vec2 chroma = vec2(uVhsA.z * 0.010, 0.0) + G * length(G) * uFxB.z * 0.020;
+    vec2 toUv = vec2(1.0 / aspect, 1.0);
+    vec2 uv = G * toUv + 0.5;
+    vec2 so = chroma * toUv;
+    vec3 col = vec3(textureLod(uScene, clamp(uv + so, 0.0, 1.0), 0.0).r,
+                    textureLod(uScene, clamp(uv, 0.0, 1.0), 0.0).g,
+                    textureLod(uScene, clamp(uv - so, 0.0, 1.0), 0.0).b);
+    vec3 mean = textureLod(uCover, vec2(0.5), uCoverLods).rgb;
+    vec3 tint = mean / max(max(mean.r, max(mean.g, mean.b)), 0.06);
+    tint = mix(vec3(1.0), tint, 0.85);
+    col = screenColor(col, tint, vUv, aspect, lineId, frameStep);
+    if (uFxB.w > 0.001) {
+        vec2 e = abs(Gc / vec2(aspect * 0.5, 0.5));
+        col *= smoothstep(1.0, 0.985, e.x) * smoothstep(1.0, 0.975, e.y);
+    }
+    frag = vec4(max(col, vec3(0.0)), 1.0);
+}
+"""
+
+    val SCREEN_FX: String = SCREEN_FX_HEAD + SCREEN_NOISE + SCREEN_COLOR + SCREEN_FX_MAIN
 
     /**
      * Pre-blur of the background: the cropped cover, blurred once per frame into a

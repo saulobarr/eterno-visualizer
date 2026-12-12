@@ -41,7 +41,18 @@ internal object CoverExtras {
      */
     fun stageOnBlack(c: CoverStageControls): Boolean = backgroundOn(c) || mediaOn(c) ||
         c.fxDust > 0f || c.fxLightLeak > 0f || c.fxGrain > 0f || c.logoEnabled ||
-        c.vhsScanlines > 0f || c.vhsNoise > 0f || c.vhsTape > 0f
+        c.vhsScanlines > 0f || c.vhsNoise > 0f || c.vhsTape > 0f ||
+        // 1.47.0: every screen effect and the ring round the Shorts card show on black too.
+        screenFxOn(c) || (c.playerOn && c.ringStyle != CoverRingStyle.OFF && c.ringAmount > 0f)
+
+    /**
+     * 1.47.0: the screen (VHS) effects that the stage shader applies to the frame. With the
+     * Shorts card on they also run over the card, in a pass of their own after it.
+     */
+    fun screenFxOn(c: CoverStageControls): Boolean =
+        c.vhsScanlines > 0f || c.vhsNoise > 0f || c.vhsTape > 0f || c.vhsWarp > 0f || c.vhsBars > 0f ||
+        c.vhsTracking > 0f || c.vhsJitter > 0f || c.vhsChroma > 0f || c.fxLens > 0f || c.fxCrt > 0f || c.fxHalftone > 0f ||
+        c.fxBloom > 0f || c.fxDuotone > 0f || c.beatVignette > 0f || c.beatColor > 0f || c.fxMosaic > 0f
 
     /** rgb + w (1 = the cover tint), like [CoverParticles.color]. */
     fun color(c: CoverStageControls, out: FloatArray) {

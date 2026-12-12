@@ -170,6 +170,15 @@ uniform float uCrack;        // crack flash right after the drop, 1 .. 0
 uniform float uGain;         // the stage's kick brightening of the art
 uniform vec2 uTransition;    // section transition, as the stage: white flash, black dip
 uniform float uShow;         // intro/outro, as the stage
+uniform vec4 uTint;          // 1.36.0: cover colour change (rgb, amount; 0 = original)
+// 1.36.0: same colour change as the stage pass (keeps light and shade).
+vec3 tintColor(vec3 c, vec4 tint) {
+    float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    float lt = max(dot(tint.rgb, vec3(0.2126, 0.7152, 0.0722)), 0.05);
+    vec3 colored = clamp(tint.rgb * (l / lt), 0.0, 1.0);
+    colored = mix(colored, vec3(1.0), smoothstep(lt, 1.0, l) * 0.6);
+    return mix(c, colored, tint.a);
+}
 out vec4 frag;
 float sdRoundBox(vec2 q, float r) {
     vec2 d = abs(q) - vec2(0.5 - r);
@@ -187,6 +196,7 @@ void main() {
     float fw = max(max(fl.x, fl.y), 1e-5);
     vec2 uv = (clamp(vLocal + 0.5, 0.0, 1.0) - 0.5) * uCoverCrop + 0.5;
     vec3 art = texture(uCover, vec2(uv.x, 1.0 - uv.y)).rgb;
+    if (uTint.a > 0.001) art = tintColor(art, uTint);
     float d = uShape > 2.5 ? sdRect(vLocal, vec2(0.5, 0.32), 0.035)
         : (uShape > 0.5 ? length(vLocal) - 0.5 : sdRoundBox(vLocal, uRadius));
     float inside = clamp(0.5 - d / fw, 0.0, 1.0);

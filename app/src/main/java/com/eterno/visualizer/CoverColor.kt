@@ -32,7 +32,7 @@ internal class CoverSheenTrack private constructor(
     private val timesUs: LongArray,
     private val gains: FloatArray,
     /** Sum of the gains of kicks 0 until i. */
-    private val prefix: FloatArray
+    private val prefix: DoubleArray
 ) {
     /** Passes since the start (unbounded, never decreasing in time). */
     fun phase(timeUs: Long, react: Boolean): Double {
@@ -44,7 +44,7 @@ internal class CoverSheenTrack private constructor(
         val last = MusicEventBus.floor(timesUs, timeUs)
         if (last < 0) return p
         val done = MusicEventBus.floor(timesUs, timeUs - windowUs)
-        var extra = if (done >= 0) prefix[done + 1].toDouble() else 0.0
+        var extra = if (done >= 0) prefix[done + 1] else 0.0
         for (i in done + 1..last) {
             val k = ((timeUs - timesUs[i]) / windowUs.toDouble()).coerceIn(0.0, 1.0)
             extra += gains[i] * k * k * (3 - 2 * k)
@@ -65,11 +65,11 @@ internal class CoverSheenTrack private constructor(
         const val BOOST = .10
         const val EASE_SEC = .45
 
-        val EMPTY = CoverSheenTrack(LongArray(0), FloatArray(0), FloatArray(1))
+        val EMPTY = CoverSheenTrack(LongArray(0), FloatArray(0), DoubleArray(1))
 
         fun from(hits: CoverShakeHits): CoverSheenTrack {
             val n = hits.size
-            val prefix = FloatArray(n + 1)
+            val prefix = DoubleArray(n + 1)
             for (i in 0 until n) prefix[i + 1] = prefix[i] + hits.gains[i]
             return CoverSheenTrack(hits.timesUs.copyOf(), hits.gains.copyOf(), prefix)
         }

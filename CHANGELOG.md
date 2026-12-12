@@ -8,6 +8,7 @@ Mudanças técnicas registradas em ordem cronológica, separando código, CI e t
 - **Brilho passando na capa (Efeitos extras):** nova opção "Reage ao beat" / "Passa sem reagir".
   - Sem reagir: a luz passa sempre na mesma velocidade.
   - Reagindo: no kick a luz acelera e anda mais rápido, sempre para a frente, sem voltar.
+- Correções da revisão: a cor do fundo pega só a foto ou o vídeo (os efeitos por cima ficam originais); os cacos, o reflexo no piso e a capa do player dos Shorts também mudam de cor; a borda mantém a cor escolhida; no modo Geral a luz da camada da frente também muda; o brilho passando aparece na capa do player dos Shorts. A faixa de luz ficou um pouco mais forte que antes (0,22 → 0,30), porque agora é uma faixa só.
 - **Shorts:** o cartão do player agora segue a cor da imagem, a grade de filme e as faixas pretas; a camada da frente também fica atrás das faixas.
 
 ## [1.35.0-cinema-fx · Efeitos de cinema e looks de cinema] — 2026-12-12

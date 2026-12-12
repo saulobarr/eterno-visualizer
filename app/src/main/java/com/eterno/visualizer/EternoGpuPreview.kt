@@ -1950,6 +1950,10 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uRadius", c.coverRadius * .12f)
         uniform1f(p, "uCrack", kotlin.math.exp(-coverShatterState[0] * 7f))
         uniform1f(p, "uGain", 1f + kotlin.math.min(coverBeat[1], 1.4f) * .05f)
+        // 1.36.0: the shards keep the cover's colour change.
+        CoverTint.stageTargets(c, coverTintWhere)
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uTint"), coverTintRgb[0], coverTintRgb[1], coverTintRgb[2],
+            if (coverTintWhere[1] > .5f) c.tintAmount else 0f)
         uniform2f(p, "uTransition", coverSection[1], coverSection[2])
         uniform1f(p, "uShow", show)
         GLES30.glBindVertexArray(coverShatterVao)
@@ -2065,6 +2069,7 @@ internal class EternoGpuRenderer(
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uFilmTint"), coverTintRgb[0], coverTintRgb[1], coverTintRgb[2],
             if (CoverTint.general(c)) c.tintAmount else 0f)
         uniform2f(p, "uFilmGrade", c.cineGrade.shaderValue, c.cineGradeAmount)
+        uniform2f(p, "uSheen", c.fxSheen, coverSheen.position(mediaTimeUs, c.fxSheenBeat))
         uniform2f(p, "uCoverCrop", coverCrop[0], coverCrop[1])
         uniform1f(p, "uCoverTexels", kotlin.math.max(1, kotlin.math.min(coverArt.width, coverArt.height)).toFloat())
         GLES30.glUniform1i(GLES30.glGetUniformLocation(p, "uStyle"), style.shaderValue)
@@ -2121,8 +2126,10 @@ internal class EternoGpuRenderer(
         uniform3f(p, "uExtraDrive", coverExtraDrive[0], coverExtraDrive[1], coverExtraDrive[2])
         uniform2f(p, "uFront", c.fxRays, c.fxBokeh)
         uniform1f(p, "uShow", show)
-        // 1.36.0: the Cover Stage letterbox covers the front layer too.
+        // 1.36.0: the Cover Stage letterbox covers the front layer too, and "Geral" colours its light.
         uniform1f(p, "uLetterbox", max(cinemaParams[9], coverCineBar))
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uFilmTint"), coverTintRgb[0], coverTintRgb[1], coverTintRgb[2],
+            if (CoverTint.general(c)) c.tintAmount else 0f)
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)

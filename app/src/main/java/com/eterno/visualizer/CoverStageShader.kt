@@ -808,6 +808,8 @@ void main() {
         m += tint * shock * 0.12;
         bg = mix(bg, m, uMediaA.x);
     }
+    // 1.36.0: the colour change takes the picture (photo or media), not the effects on top.
+    if (uTintWhere.x > 0.5) bg = tintColor(bg, uTint);
     if (uLeak > 0.001) {
         vec2 c1 = vec2(-aspect * 0.42 + 0.18 * sin(t * 0.13), 0.32 * cos(t * 0.11));
         vec2 c2 = vec2(aspect * 0.45 + 0.15 * cos(t * 0.09 + 1.0), -0.28 + 0.2 * sin(t * 0.12));
@@ -854,7 +856,6 @@ void main() {
     float dScreen = d * S;
     // The floor sits under the artwork: a cassette ends at 0.32, not 0.5.
     float floorY = C.y - (uVinyl.x > 2.5 ? 0.32 : 0.5) * S;
-    if (uTintWhere.x > 0.5) bg = tintColor(bg, uTint);
     vec3 col = bg;
 
     if (uEcho > 0.001 && uEchoGate > 0.0 && uKickAge >= 0.0 && uKickAge < 0.9) {
@@ -1208,6 +1209,7 @@ void main() {
                 mirrored = textureLod(uCover, coverUv(clamp(lm + 0.5, 0.0, 1.0)), 1.2 + depth * 14.0).rgb;
             }
             float k = uReflect * 0.70 * exp(-depth * 4.5) * edge * (1.0 - uShatter);
+            if (uTintWhere.y > 0.5) mirrored = tintColor(mirrored, uTint);
             col = mix(col, mirrored * 0.85, k);
         }
         col += tint * uReflect * 0.06 * exp(-depth * 90.0) * smoothstep(aspect * 0.55, 0.0, abs(Pc.x - C.x));
@@ -1240,12 +1242,13 @@ void main() {
             // A soft key light across the tilted glass.
             art *= 0.92 + 0.16 * smoothstep(0.6, -0.6, local.x * sign(uTilt.x) - local.y * 0.3);
         }
+        // The border keeps the colour the creator chose.
+        if (uTintWhere.y > 0.5) art = tintColor(art, uTint);
         if (uCoverBorder > 0.001) {
             float bw = uCoverBorder * 0.03;
             float ring = clamp(0.5 + (d + bw) / fw, 0.0, 1.0);
             art = mix(art, uBorderColor, ring);
         }
-        if (uTintWhere.y > 0.5) art = tintColor(art, uTint);
         col = mix(col, art, inside);
     }
 

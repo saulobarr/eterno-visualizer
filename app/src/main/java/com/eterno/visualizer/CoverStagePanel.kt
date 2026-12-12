@@ -1239,7 +1239,7 @@ internal fun CoverStagePanel(
                         haptics.tick(); set(c.copy(fxSheenBeat = false))
                     })
                 }
-                Text(if (c.fxSheenBeat) "No kick a luz acelera e anda mais rápido, sempre para a frente."
+                Text(if (c.fxSheenBeat) "No kick a luz acelera e anda mais rápido, sempre para a frente. Começa quando a análise termina."
                     else "A luz passa sempre na mesma velocidade.", color = muted, fontSize = 11.sp)
             }
             CompactLevel("Ecos da capa no kick", c.fxEcho, 0f..1f, default = d.fxEcho) { set(c.copy(fxEcho = it)) }

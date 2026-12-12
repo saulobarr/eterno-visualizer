@@ -36,6 +36,7 @@ uniform float uLetterbox;     // Cinema Engine bars (screen edge share), as in t
 uniform vec4 uTint;           // 1.36.0: colour change rgb, amount (cover art)
 uniform vec4 uFilmTint;       // 1.36.0: colour change over the whole card (rgb, amount)
 uniform vec2 uFilmGrade;      // 1.36.0: Cover Stage film grade over the card (style, amount)
+uniform vec2 uSheen;          // 1.36.0: light passing over the card's cover (amount, position 0..1)
 uniform vec3 uAccent;
 uniform float uTime;          // media seconds
 uniform float uShow;          // stage intro/outro fade
@@ -125,7 +126,14 @@ vec3 filmGrade(vec3 c, float style) {
 vec3 coverArt(vec2 uv, float side) {
     float lod = max(log2(uCoverTexels * pq / max(side, 1e-4)), 0.0);
     vec3 a = textureLod(uCover, coverUv(clamp(uv, 0.0, 1.0)), lod).rgb;
-    return uTint.a > 0.001 ? tintColor(a, uTint) : a;
+    if (uTint.a > 0.001) a = tintColor(a, uTint);
+    if (uSheen.x > 0.001) {
+        // Same diagonal band as the stage's square, so the Shorts cover shines too.
+        float diag = (uv.x - 0.5) * 0.8 + (uv.y - 0.5);
+        float xs = (diag - mix(-1.5, 1.5, uSheen.y)) * 6.0;
+        a += vec3(1.0) * exp(-xs * xs) * 0.30 * uSheen.x;
+    }
+    return a;
 }
 // Efeitos 2.0: the liquid outline round the card's cover (d = cover distance, design units).
 vec4 coverOutline(vec4 o, vec2 p, float d, float side, float alpha) {
@@ -509,10 +517,10 @@ void main() {
     o *= uShow;
     if ((uFilmTint.a > 0.001 || (uFilmGrade.x > 0.5 && uFilmGrade.y > 0.001)) && o.a > 0.001) {
         // Premultiplied: grade the straight colour, then multiply back.
-        vec3 sc = clamp(o.rgb / o.a, 0.0, 1.0);
+        vec3 sc = max(o.rgb / o.a, vec3(0.0));
         if (uFilmTint.a > 0.001) sc = tintColor(sc, uFilmTint);
         if (uFilmGrade.x > 0.5 && uFilmGrade.y > 0.001) sc = mix(sc, filmGrade(sc, uFilmGrade.x), uFilmGrade.y);
-        o.rgb = sc * o.a;
+        o.rgb = max(sc, vec3(0.0)) * o.a;
     }
     // The Cinema Engine bars still cover the card (same mask as the POST's cinemaGrade).
     if (uLetterbox > 0.001) {

@@ -985,6 +985,32 @@ private fun ThumbnailGroup(render: suspend (android.net.Uri, ThumbOptions) -> Un
             }
         }
     }
+    // 1.56.0: three variants for YouTube's "Test & compare", into one folder.
+    var abDone by remember { mutableStateOf<String?>(null) }
+    val abFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+        if (tree != null) {
+            working = true; error = null; abDone = null
+            scope.launch {
+                var saved = 0
+                val parent = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree,
+                    android.provider.DocumentsContract.getTreeDocumentId(tree))
+                for ((suffix, opts) in CoverThumbnailMath.AB_VARIANTS) {
+                    val uri = runCatching {
+                        android.provider.DocumentsContract.createDocument(context.contentResolver, parent,
+                            "image/jpeg", CoverThumbnailMath.variantName(name, suffix))
+                    }.getOrNull() ?: continue
+                    runCatching { render(uri, opts) }
+                        .onSuccess { saved++ }
+                        .onFailure {
+                            runCatching { android.provider.DocumentsContract.deleteDocument(context.contentResolver, uri) }
+                            error = "Versão $suffix não gerada: " + (it.message ?: "erro")
+                        }
+                }
+                abDone = "$saved de ${CoverThumbnailMath.AB_VARIANTS.size} versões salvas na pasta."
+                working = false
+            }
+        }
+    }
     Group("Thumbnail do YouTube · 1280×720") {
         Text("Uma imagem da própria cena, no tamanho certo para o YouTube, com o nome da música em destaque.",
             color = ExportDim, fontSize = 11.sp)
@@ -1017,6 +1043,14 @@ private fun ThumbnailGroup(render: suspend (android.net.Uri, ThumbOptions) -> Un
             colors = ButtonDefaults.buttonColors(containerColor = ExportAccent)) {
             Text(if (working) "Gerando thumbnail…" else "Gerar thumbnail", color = ExportBg, fontWeight = FontWeight.Bold)
         }
+        OutlinedButton(onClick = { abFolder.launch(null) }, enabled = ready && !working,
+            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 46.dp),
+            border = BorderStroke(1.dp, ExportAccent)) {
+            Text("3 versões para o teste A/B", color = ExportAccent, fontWeight = FontWeight.SemiBold)
+        }
+        Text("Para o \"Testar e comparar\" do YouTube: três thumbnails com momento, posição do título e " +
+            "fonte diferentes, salvas na pasta que você escolher.", color = ExportDim, fontSize = 11.sp)
+        abDone?.let { Text(it, color = ExportDim, fontSize = 12.sp) }
         if (!ready) Text("Disponível quando a análise da música terminar.", color = ExportWarn, fontSize = 11.sp)
         error?.let { Text(it, color = ExportWarn, fontSize = 12.sp) }
     }

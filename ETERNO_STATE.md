@@ -6,7 +6,7 @@
 Pedido do fundador: efeitos estilo After Effects, vídeo em loop no fundo ajustável, mais profundidade nas tremidas, mais visualizers nas bordas do quadrado, movimentos suaves e diferentes, templates novos de Shorts e de vídeo longo, "me sentir numa edit de cinema". Ficam fora: karaokê, cubo 3D e keyframes.
 - [x] Bloco 32, 1.32.0-bg-media: vídeo ou imagem no fundo, em loop pelo tempo de mídia, com tamanho, enquadramento, desfoque, brilho, contraste, saturação, velocidade e "quando" (sempre, drops, fora dos drops).
 - [x] Bloco 33, 1.33.0-cinema-camera: câmera de cinema (Aproximação, Órbita 3D, Grua, Drone, Cortes no beat) com paralaxe; Profundidade 3D até 200% e tremidas Headbang 3D, Gelatina 3D e Impacto.
-- [ ] Bloco 34: novos visualizers nas bordas do quadrado.
+- [x] Bloco 34: novos visualizers nas bordas do quadrado (Barras neon, Fagulhas, Fita de luz, Moldura pulsante, Osciloscópio) e cor arco-íris. Falta testar no Redmi.
 - [ ] Bloco 35: efeitos estilo After Effects e templates de cinema (longo e Shorts).
 - [ ] Teste no Redmi do lote 32–35.
 

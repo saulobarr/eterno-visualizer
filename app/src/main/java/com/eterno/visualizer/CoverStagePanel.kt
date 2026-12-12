@@ -570,10 +570,13 @@ internal fun CoverStagePanel(
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     CoverFxColor.values().forEach { mode ->
-                        EternoChip(label = mode.label, selected = c.ringColor == mode, onClick = {
-                            haptics.tick(); set(c.copy(ringColor = mode))
+                        EternoChip(label = mode.label, selected = !c.ringRainbow && c.ringColor == mode, onClick = {
+                            haptics.tick(); set(c.copy(ringColor = mode, ringRainbow = false))
                         })
                     }
+                    EternoChip(label = "🌈 Arco-íris", selected = c.ringRainbow, onClick = {
+                        haptics.tick(); set(c.copy(ringRainbow = !c.ringRainbow))
+                    })
                 }
                 if (c.ringColor == CoverFxColor.CUSTOM) {
                     HexSetting("Cor do visualizador (#RRGGBB)", c.ringColorHex) {

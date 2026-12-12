@@ -14,7 +14,8 @@ class CoverRingsTest {
     @Test fun stylesKeepTheirShaderValuesAndOldOnesAreUnchanged() {
         val v = CoverRingStyle.values().associate { it.name to it.shaderValue }
         assertEquals(mapOf("OFF" to 0f, "BARS" to 1f, "WAVE" to 2f, "GLOW" to 3f, "DOTS" to 4f, "SPIKES" to 5f,
-            "LED" to 6f, "DOUBLE_WAVE" to 7f, "CIRCLE" to 8f, "ORBIT" to 9f, "SOUND_WAVES" to 10f), v)
+            "LED" to 6f, "DOUBLE_WAVE" to 7f, "CIRCLE" to 8f, "ORBIT" to 9f, "SOUND_WAVES" to 10f,
+            "NEON_BARS" to 11f, "SPARKS" to 12f, "RIBBON" to 13f, "FRAME_PULSE" to 14f, "SCOPE" to 15f), v)
         assertEquals(listOf(CoverRingStyle.CIRCLE, CoverRingStyle.ORBIT, CoverRingStyle.SOUND_WAVES),
             CoverRingStyle.values().filter { it.circular })
     }
@@ -47,9 +48,20 @@ class CoverRingsTest {
         listOf("uniform vec2 uRing2;", "float ringLevel(float s, float nb)", "uRing.x > 7.5",
             "uRing.x < 7.5", "-uRing2.y * 2.0").forEach { assertTrue(it, shader.contains(it)) }
         // The circular block reads the spectrum with an explicit LOD only (no derivatives inside).
-        val circ = shader.substringAfter("if (uRing.x > 7.5 && uRing.y > 0.001)").substringBefore("if (uOutline.x")
+        val circ = shader.substringAfter("if (uRing.x > 7.5 && uRing.x < 10.5 && uRing.y > 0.001)").substringBefore("if (uOutline.x")
         assertFalse(circ.contains("fwidth") || circ.contains("dFdx") || circ.contains("texture(uSpec"))
         val gpu = src("EternoGpuPreview.kt")
         assertTrue(gpu.contains("uniform2f(p, \"uRing2\", c.ringThickness, CoverStageMath.ringSpinTurns(c, mediaSec))"))
+    }
+
+    @Test fun edgeStylesUseTheSquareBlockAndRainbowSaves() {
+        val shader = src("CoverStageShader.kt")
+        // 11..15 run in the square block, never in the circular one.
+        assertTrue(shader.contains("bool edgeStyle = (uRing.x > 0.5 && uRing.x < 7.5) || uRing.x > 10.5;"))
+        assertTrue(shader.contains("if (uRing.x > 7.5 && uRing.x < 10.5 && uRing.y > 0.001)"))
+        assertTrue(shader.contains("uRingColor.w > 1.5 ? ringHue("))
+        val c = CoverStageControls(ringStyle = CoverRingStyle.SCOPE, ringRainbow = true)
+        assertEquals(c, CoverStageJson.read(CoverStageJson.write(c)))
+        assertEquals(false, CoverStageJson.read(org.json.JSONObject()).ringRainbow)
     }
 }

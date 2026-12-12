@@ -30,10 +30,16 @@ enum class CoverRingStyle(val label: String, val subtitle: String, val shaderVal
     DOUBLE_WAVE("Onda dupla", "Duas linhas em contrafase com uma fita de luz entre elas", 7f),
     CIRCLE("Círculo de barras", "Espectro em círculo em volta da capa, espelhado dos dois lados", 8f),
     ORBIT("Órbita", "Dois anéis de pontos girando em sentidos opostos, cada um no tamanho da sua faixa", 9f),
-    SOUND_WAVES("Ondas sonoras", "Círculos saindo da capa, dobrados pelo espectro, com uma frente no kick", 10f);
+    SOUND_WAVES("Ondas sonoras", "Círculos saindo da capa, dobrados pelo espectro, com uma frente no kick", 10f),
+    // 1.34.0: more styles on the square's edges.
+    NEON_BARS("Barras neon", "Barras arredondadas com núcleo aceso, brilho em volta e uma tampa de luz", 11f),
+    SPARKS("Fagulhas", "Faíscas que correm para fora das bordas, mais rápidas e altas onde o som é forte", 12f),
+    RIBBON("Fita de luz", "Uma faixa cheia que ondula com o som, acesa na borda como aurora", 13f),
+    FRAME_PULSE("Moldura pulsante", "Molduras quadradas que saem da capa sem parar, mais fortes no grave", 14f),
+    SCOPE("Osciloscópio", "Uma linha fina e nervosa como a de um osciloscópio, com um eco embaixo", 15f);
 
     /** Styles drawn around a circle that encloses the square (they can spin). */
-    val circular: Boolean get() = shaderValue > 7.5f
+    val circular: Boolean get() = shaderValue > 7.5f && shaderValue < 10.5f
 }
 
 /** Colour source for particles and the ring. */

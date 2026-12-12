@@ -1353,6 +1353,51 @@ internal fun CoverStagePanel(
             }
         }
 
+        PersonalizationGroup("▶", "Texto para o YouTube",
+            "Título, descrição com capítulos e hashtags prontos para copiar", false) {
+            val yt = remember { mutableStateOf(YouTubeDescription.loadFooter(context) to YouTubeDescription.loadTags(context)) }
+            var lang by remember { mutableStateOf(YouTubeDescription.Language.PT) }
+            val (footer, channelTags) = yt.value
+            fun keep(f: String, t: String) {
+                yt.value = f to t
+                YouTubeDescription.save(context, f, t)
+            }
+            val tracks = remember(c.trackList) { CoverTrackList.parse(c.trackList) }
+            val tags = YouTubeDescription.hashtags(settings.songTitle, settings.songArtist, channelTags, portrait)
+            val title = YouTubeDescription.title(settings.songTitle, settings.songArtist, musicName, portrait)
+            val text = YouTubeDescription.description(settings.songTitle, settings.songArtist, tracks, footer, tags, lang, musicName)
+            Text("Usa o nome da música e o artista do projeto, os capítulos da lista de faixas (quando houver) e " +
+                "o rodapé do canal, que fica salvo para os próximos vídeos." +
+                (if (portrait) " Vídeo vertical: entra #Shorts." else ""), color = muted, fontSize = 11.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                YouTubeDescription.Language.values().forEach { l ->
+                    EternoChip(label = l.label, selected = lang == l, onClick = { haptics.tick(); lang = l })
+                }
+            }
+            OutlinedTextField(value = footer,
+                onValueChange = { keep(it.take(YouTubeDescription.MAX_FOOTER), channelTags) },
+                label = { Text("Rodapé do canal (links, créditos)") }, minLines = 2, maxLines = 6, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = channelTags,
+                onValueChange = { keep(footer, it.take(YouTubeDescription.MAX_FOOTER)) },
+                label = { Text("Hashtags do canal (ex.: funk phonk remix)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            Text(title.ifEmpty { "(sem título)" }, color = EternoColors.Text, fontSize = 12.sp)
+            Text(text.take(600) + if (text.length > 600) "…" else "", color = muted, fontSize = 11.sp)
+            Text("As ${YouTubeDescription.SHOWN_HASHTAGS} primeiras hashtags aparecem acima do título no YouTube.",
+                color = muted, fontSize = 11.sp)
+            val issues = YouTubeDescription.issues(title, text, tags, tracks)
+            if (issues.isNotEmpty()) Text(issues.joinToString(" "), color = EternoColors.Text, fontSize = 11.sp)
+            val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+            var copied by remember { mutableStateOf("") }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                TextButton(onClick = {
+                    haptics.tick(); clipboard.setText(androidx.compose.ui.text.AnnotatedString(title)); copied = "title"
+                }) { Text(if (copied == "title") "Título copiado" else "Copiar título") }
+                TextButton(onClick = {
+                    haptics.tick(); clipboard.setText(androidx.compose.ui.text.AnnotatedString(text)); copied = "text"
+                }) { Text(if (copied == "text") "Descrição copiada" else "Copiar descrição") }
+            }
+        }
+
         PersonalizationGroup("🎬", "Cartão de abertura",
             if (c.openEnabled) "${c.openStyle.label} · ${"%.1f".format(c.openSeconds)} s"
             else "Título, artista e uma chamada nos primeiros segundos", c.openEnabled) {

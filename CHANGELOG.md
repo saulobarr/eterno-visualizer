@@ -2,6 +2,13 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.52.0-youtube-text · Título, descrição e hashtags prontos] — 2026-12-12
+
+- **Novo:** o grupo "Texto para o YouTube" monta o título ("Artista - Música", com #Shorts no vídeo vertical) e a descrição completa: nome, capítulos da lista de faixas, rodapé do canal e hashtags.
+- O rodapé (links, créditos) e as hashtags do canal ficam salvos no aparelho para os próximos vídeos.
+- Hashtags limpas e sem repetir, no máximo 15. O painel avisa o que o YouTube recusa: título acima de 100 caracteres, descrição acima de 5000, < ou > na descrição, capítulos fora da regra.
+- Botões para copiar o título e a descrição. Textos em português ou inglês.
+
 ## [1.51.0-now-playing · Aviso "Agora tocando / A seguir" para mixes] — 2026-12-12
 
 - **Novo:** em Lista de faixas · mix, o aviso "Agora tocando". Um cartão entra pela esquerda quando cada faixa começa, com barrinhas de equalizador que pulam no kick e uma linha que mostra o tempo restante. Alguns segundos antes da próxima faixa, ele avisa "A seguir".

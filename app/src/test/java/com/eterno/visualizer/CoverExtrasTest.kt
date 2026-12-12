@@ -65,8 +65,8 @@ class CoverExtrasTest {
         listOf("uBlackBg", "uBgFx", "uExtra", "uExtraDrive", "uOutline").forEach {
             assertTrue(it, Regex("uniform \\w+ $it;").containsMatchIn(stage))
         }
-        // Over black the blurred cover is not even read.
-        assertTrue(stage.contains("if (uBlackBg < 0.5) {"))
+        // Over black (or under media that covers it) the blurred cover is not even read.
+        assertTrue(stage.contains("if (uBlackBg < 0.5 && uMediaA.x < 0.999) {"))
         val card = CoverPlayerShader.FRAGMENT
         listOf("uOutline", "uExtra", "uExtraDrive").forEach {
             assertTrue(it, Regex("uniform \\w+ $it;").containsMatchIn(card))

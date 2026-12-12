@@ -89,6 +89,8 @@ internal fun EternoGpuPreview(
     }
     LaunchedEffect(view, settings.quality, suspendPreview) {
         if (suspendPreview) {
+            // The export opens its own decoder; this one is given back first.
+            renderer.releaseMediaDecoder()
             view.onPause()
             return@LaunchedEffect
         }
@@ -113,7 +115,12 @@ internal fun EternoGpuPreview(
         }
     }
     DisposableEffect(view) {
-        onDispose { renderer.fixedMediaTimeUs = null; view.onPause() }
+        onDispose {
+            renderer.fixedMediaTimeUs = null
+            // 1.32.0: the background video's decoder is not kept while the editor is closed.
+            renderer.releaseMediaDecoder()
+            view.onPause()
+        }
     }
     Box(modifier) {
         AndroidView(factory = { view }, modifier = Modifier.fillMaxSize())
@@ -208,6 +215,10 @@ internal class EternoGpuRenderer(
     private var coverStageProgram = 0
     private var coverBlurProgram = 0
     private var coverBlur: GpuTarget? = null
+    /** 1.32.0: the creator's background image or video, and its pre-blurred copy. */
+    private val coverMedia = CoverMediaLayer(appContext)
+    private var coverMediaBlur: GpuTarget? = null
+    private val coverMediaSize = IntArray(2)
     /** Empty VAO for the attribute-less full-screen passes (lesson 0.6). */
     private var coverVao = 0
     private val coverFbo = IntArray(1)
@@ -352,6 +363,13 @@ internal class EternoGpuRenderer(
     /** EGL/export host may request an exact media timestamp; null resumes live preview. */
     @Volatile var fixedMediaTimeUs: Long? = null
     /**
+     * 1.32.0: an export or a thumbnail waits for each exact background-video frame.
+     * The live preview (also when it pins the time for the lyrics trial) never does.
+     */
+    @Volatile var strictMedia = false
+    /** Why an export could not read its background media, or null. */
+    val mediaFailure: String? get() = coverMedia.strictFailure
+    /**
      * Automatic light mode for the live preview only. When the phone cannot hold
      * the target frame rate for a few seconds, the preview steps down one quality
      * level (smaller FBO, cheaper Feline/Phonk passes). Export never uses it.
@@ -418,6 +436,8 @@ internal class EternoGpuRenderer(
     private var lastScale = -1f
     private var lastTargetProfile = ""
     private var mediaTimeMs = 0L
+    /** The same media time in microseconds (1.32.0: a video frame needs the exact time). */
+    private var mediaTimeUs = 0L
     /** One lambda for the lyrics' beat clock (no allocation per frame). */
     private val lyricClockFor: (Float) -> LyricBeatClock = { threshold -> beatSync.lyricClock(threshold) }
 
@@ -463,6 +483,8 @@ internal class EternoGpuRenderer(
         coverTagKeyState = Long.MIN_VALUE
         coverSubColorHex = ""
         coverBlur = null
+        coverMediaBlur = null
+        coverMedia.resetContext()
         coverVao = 0
         coverArt.resetContext()
         coverSongText.resetContext()
@@ -635,6 +657,7 @@ internal class EternoGpuRenderer(
             AuraFeatureSampler.sample(spectrumFrame, auraAudio)
         }
         mediaTimeMs = if (frameUs != PlaybackClock.NO_TIME) frameUs / 1000L else (engine.time * 1000f).toLong()
+        mediaTimeUs = if (frameUs != PlaybackClock.NO_TIME) frameUs else mediaTimeMs * 1000L
         coverPulse = 0f // set again by the stage pass of this frame; never carried over
         // Etapa 1: animated parameters at this frame's media time (same in preview and export).
         s = s.atTime(mediaTimeMs)
@@ -2252,6 +2275,21 @@ internal class EternoGpuRenderer(
         CoverArtSource.crop(coverArt.width, coverArt.height, coverCrop)
         val bgFx = c.bgBeatFx && c.beatTarget.background
         val coverBeatOn = c.beatTarget.cover && c.beatAmount > 0f
+        // 1.32.0: background media. The clip keeps decoding while a drop hides it, so it
+        // comes back at the right frame; an export waits for each exact frame.
+        val mediaWanted = CoverExtras.mediaOn(c)
+        val mediaAlpha = if (mediaWanted) CoverBgMedia.alpha(c,
+            if (beatOfflineReady && beatSync.hasTimeline()) beatSync.sections() else SectionMap.NONE,
+            mediaTimeUs) else 0f
+        val mediaOn = if (mediaWanted) {
+            coverMedia.update(c.bgMediaUri, c.bgMediaVideo, mediaTimeUs, c.bgMediaSpeed,
+                strict = strictMedia, visible = mediaAlpha > .001f,
+                mips = CoverBgMedia.blurLod(c.bgMediaBlur, coverMedia.lods) > .05f) && mediaAlpha > .001f
+        } else {
+            coverMedia.release()
+            false
+        }
+        if (!mediaOn && coverMediaBlur != null) { coverMediaBlur?.destroy(); coverMediaBlur = null }
 
         GLES30.glDisable(GLES30.GL_BLEND)
         GLES30.glBindVertexArray(coverVao)
@@ -2271,10 +2309,35 @@ internal class EternoGpuRenderer(
         uniform2f(p, "uCoverCrop", coverCrop[0], coverCrop[1])
         uniform1f(p, "uCoverTexel", 1f / max(1, kotlin.math.min(coverArt.width, coverArt.height)))
         uniform1f(p, "uLod", CoverStageMath.blurLod(c, coverBeat[0], bgFx, coverArt.lods))
+        uniform2f(p, "uDiscScale", 1f, 1f)
         // Nobody reads the blur under an opaque Prévia 30s or Cápsula player, nor over a
         // black or deep-colour background (the glass card still frosts it).
-        if (!CoverExtras.blurUnused(c))
+        // Media that covers everything hides the blurred cover too (the glass card still frosts it).
+        val mediaCovers = mediaOn && mediaAlpha >= .999f && !(c.playerOn && c.playerStyle == CoverPlayerStyle.GLASS)
+        if (!CoverExtras.blurUnused(c) && !mediaCovers)
             GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        // Pass 1b (1.32.0): the background media through the same blur, at its own aspect.
+        var mediaBlur: GpuTarget? = null
+        if (mediaOn) {
+            CoverBgMedia.blurTargetSize(coverMedia.width, coverMedia.height, c.bgMediaBlur, coverMediaSize,
+                max(compose.w, compose.h))
+            if (coverMediaBlur?.w != coverMediaSize[0] || coverMediaBlur?.h != coverMediaSize[1]) {
+                coverMediaBlur?.destroy()
+                coverMediaBlur = GpuTarget.create(coverMediaSize[0], coverMediaSize[1])
+            }
+            mediaBlur = coverMediaBlur
+            if (mediaBlur != null) {
+                GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, mediaBlur.fbo)
+                GLES30.glViewport(0, 0, mediaBlur.w, mediaBlur.h)
+                texture(4, coverMedia.texture)
+                val side = max(1, kotlin.math.min(coverMedia.width, coverMedia.height)).toFloat()
+                uniform2f(p, "uCoverCrop", 1f, 1f)
+                uniform1f(p, "uCoverTexel", 1f / side)
+                uniform1f(p, "uLod", CoverBgMedia.blurLod(c.bgMediaBlur, coverMedia.lods))
+                uniform2f(p, "uDiscScale", side / coverMedia.width, side / coverMedia.height)
+                GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+            }
+        }
 
         // Pass 2: the whole stage.
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, compose.fbo)
@@ -2282,6 +2345,7 @@ internal class EternoGpuRenderer(
         texture(4, coverArt.id)
         texture(3, auraSpectrumTexture)
         texture(5, blur.texture)
+        texture(1, mediaBlur?.texture ?: blur.texture)
         // Overlay texts and the intro/outro, all from media time.
         val duration = beatSync.trackDurationSeconds()
         val show = CoverStageMath.show(c, mediaSec, duration)
@@ -2325,6 +2389,13 @@ internal class EternoGpuRenderer(
         uniform1i(p, "uCover", 4)
         uniform1i(p, "uSpec", 3)
         uniform1i(p, "uBlur", 5)
+        uniform1i(p, "uMedia", 1)
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uMediaA"),
+            if (mediaBlur != null) mediaAlpha else 0f,
+            coverMedia.width.toFloat() / max(1, coverMedia.height), c.bgMediaZoom, if (c.bgMediaMirror) 1f else 0f)
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uMediaB"),
+            c.bgMediaX, c.bgMediaY, c.bgMediaContrast, c.bgMediaSat)
+        uniform1f(p, "uMediaBright", c.bgMediaBright)
         uniform1i(p, "uSongTex", 6)
         uniform1i(p, "uAuthorTex", 7)
         uniform1i(p, "uLogoTex", 2)
@@ -3602,6 +3673,16 @@ internal class EternoGpuRenderer(
      * When a large offscreen FBO cannot be allocated, the GLES window surface
      * itself can be the target: native pixels, but without the 2-pass bloom.
      */
+    /** 1.32.0: gives the background video's hardware decoder back; any thread. */
+    fun releaseMediaDecoder() = coverMedia.releaseDecoder()
+
+    /** 1.32.0: frees the background media and its GL objects (GL thread). */
+    fun releaseMedia() {
+        coverMedia.release()
+        coverMediaBlur?.destroy()
+        coverMediaBlur = null
+    }
+
     fun hasNativeRasterTarget(): Boolean {
         val target = scene
         if (target != null) return target.w == width && target.h == height

@@ -27,6 +27,10 @@ out vec4 frag;
 
 uniform sampler2D uCover;     // mipmapped cover art (row 0 = top of the image)
 uniform sampler2D uBlur;      // the cropped cover, pre-blurred by BLUR (square space, y up)
+uniform sampler2D uMedia;     // 1.32.0: background image or video frame, pre-blurred by BLUR (y up)
+uniform vec4 uMediaA;         // alpha, aspect (w / h), zoom, mirror (1 = flipped)
+uniform vec4 uMediaB;         // framing x, framing y (-1..1), contrast, saturation
+uniform float uMediaBright;
 uniform sampler2D uSpec;      // 64x1 spectrum, red channel
 uniform vec2 uAspect;         // frame size in pixels
 uniform vec2 uCoverCrop;      // uv scale that crops non-square art to its centre square
@@ -146,6 +150,10 @@ vec2 coverUv(vec2 uv) {
 
 vec3 background(vec2 uv) {
     return textureLod(uBlur, mirrorUv(uv), 0.0).rgb;
+}
+
+vec3 mediaAt(vec2 uv) {
+    return textureLod(uMedia, mirrorUv(uv), 0.0).rgb;
 }
 
 // Overlay text: derivatives first (uniform control flow), then the masked read.
@@ -673,8 +681,11 @@ void main() {
     // Shorts black backdrop: nothing of the blurred cover, only the effects over black.
     vec3 bg = vec3(0.0);
     float shock = 0.0;
-    if (uBlackBg < 0.5) {
-    vec2 bp = rot(G - uBgMotion.xy, uBgMotion.z);
+    // 1.32.0: the photo and the creator's media share the drift, distortions, shock and beat zoom.
+    vec2 bp = vec2(0.0);
+    float zoomFx = 1.0;
+    if (uBlackBg < 0.5 || uMediaA.x > 0.001) {
+    bp = rot(G - uBgMotion.xy, uBgMotion.z);
     if (uDSwirl > 0.001) {
         float r = length(bp);
         bp = rot(bp, uDSwirl * 1.1 * exp(-r * 1.8) * sin(ds * 0.7));
@@ -702,7 +713,11 @@ void main() {
         shock = band * fade * uFxShock * min(uKickBg * 2.0 + 0.35, 1.0);
         bp -= (P / max(r, 1e-4)) * shock * 0.035;
     }
-    float zoom = uBgZoom * uStageZoom.x * (1.0 + uKickBg * uFxZoom * 0.085) * (1.0 + 0.08 * (1.0 - uShow));
+    zoomFx = uStageZoom.x * (1.0 + uKickBg * uFxZoom * 0.085) * (1.0 + 0.08 * (1.0 - uShow));
+    }
+    // Media that covers the photo completely: the photo isn't read at all.
+    if (uBlackBg < 0.5 && uMediaA.x < 0.999) {
+    float zoom = uBgZoom * zoomFx;
     vec2 buv = bp / (zoom * max(aspect, 1.0)) + 0.5;
     // The blur (and its kick focus) is done once per frame by BLUR into a small target.
     bg = background(buv);
@@ -733,6 +748,40 @@ void main() {
     bg += tint * shock * 0.12;
     } else if (uBlackBg > 1.5) {
         bg = deepBg(G, xc);
+    }
+    if (uMediaA.x > 0.001) {
+        // Fill the frame (cover fit), then the creator's zoom and framing.
+        float mh = max(1.0, aspect / max(uMediaA.y, 0.05));
+        vec2 msz = vec2(mh * uMediaA.y, mh) * uMediaA.z * zoomFx;
+        vec2 q = bp;
+        if (uMediaA.w > 0.5) q.x = -q.x;
+        vec2 slack = max(vec2(0.5) - vec2(aspect * 0.5, 0.5) / msz, vec2(0.0));
+        vec2 muv = q / msz + 0.5 + uMediaB.xy * slack;
+        vec3 m = mediaAt(muv);
+        vec2 mso = chroma / msz;
+        if (uFxSplit > 0.001 && uKickAge >= 0.0 && uKickAge < 0.35 && uKickBg > 0.01) {
+            float amt = uKickBg * uFxSplit * 0.014 * exp(-uKickAge * 9.0);
+            mso += (P / max(length(P), 0.05)) * amt;
+        }
+        if (dot(mso, mso) > 1e-10) {
+            m.r = mediaAt(muv + mso).r;
+            m.b = mediaAt(muv - mso).b;
+        }
+        if (dofFar > 0.002) {
+            vec2 r = dofFar * 0.030 / msz;
+            vec3 acc = m;
+            for (int k = 0; k < 8; k++) {
+                float a = float(k) * 0.7853982 + 0.39;
+                acc += mediaAt(muv + vec2(cos(a), sin(a)) * r);
+            }
+            m = acc / 9.0;
+        }
+        m = (m - 0.5) * uMediaB.z + 0.5;
+        float ml = dot(m, vec3(0.299, 0.587, 0.114));
+        m = max(mix(vec3(ml), m, uMediaB.w), 0.0);
+        m *= uMediaBright * (1.0 + uKickBg * uFxFlash * 0.55);
+        m += tint * shock * 0.12;
+        bg = mix(bg, m, uMediaA.x);
     }
     if (uLeak > 0.001) {
         vec2 c1 = vec2(-aspect * 0.42 + 0.18 * sin(t * 0.13), 0.32 * cos(t * 0.11));
@@ -1235,6 +1284,7 @@ uniform sampler2D uCover;
 uniform vec2 uCoverCrop;
 uniform float uCoverTexel;    // 1 / shortest side of the cover texture (the cropped square)
 uniform float uLod;           // blur size as a mip level, 0 = sharp
+uniform vec2 uDiscScale;      // 1.32.0: keeps the disc round on a non-square source (1, 1 = square)
 
 vec2 mirrorUv(vec2 uv) {
     vec2 m = mod(uv, 2.0);
@@ -1260,7 +1310,7 @@ void main() {
         float fi = float(i);
         float r = sqrt((fi + 0.5) / 16.0) * radius;
         float a = fi * 2.39996323;
-        acc += textureLod(uCover, coverUv(mirrorUv(vUv + vec2(cos(a), sin(a)) * r)), level).rgb;
+        acc += textureLod(uCover, coverUv(mirrorUv(vUv + vec2(cos(a), sin(a)) * r * uDiscScale)), level).rgb;
     }
     frag = vec4(acc / 16.0, 1.0);
 }

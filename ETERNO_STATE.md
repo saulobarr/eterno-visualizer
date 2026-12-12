@@ -2,6 +2,14 @@
 
 **Atualizado:** 2026-11-19. **Fase ativa:** Fase 0 do documento-mestre v2.0 (baseline e diagnóstico), com a Fase 1 começando pelos blocos que não mudam o visual.
 
+## Lote dos blocos 32–35 (12/12)
+Pedido do fundador: efeitos estilo After Effects, vídeo em loop no fundo ajustável, mais profundidade nas tremidas, mais visualizers nas bordas do quadrado, movimentos suaves e diferentes, templates novos de Shorts e de vídeo longo, "me sentir numa edit de cinema". Ficam fora: karaokê, cubo 3D e keyframes.
+- [ ] Bloco 32, 1.32.0-bg-media: vídeo ou imagem no fundo, em loop pelo tempo de mídia, com tamanho, enquadramento, desfoque, brilho, contraste, saturação, velocidade e "quando" (sempre, drops, fora dos drops).
+- [ ] Bloco 33: câmera com mais profundidade e movimentos suaves novos.
+- [ ] Bloco 34: novos visualizers nas bordas do quadrado.
+- [ ] Bloco 35: efeitos estilo After Effects e templates de cinema (longo e Shorts).
+- [ ] Teste no Redmi do lote 32–35.
+
 ## Lote dos blocos 28–31 (11/12)
 Pedido do fundador: "pode mesclar e continuar com o desenvolvimento".
 - [x] Bloco 28, 1.28.0-cd-cassette: capa em CD e em fita cassete, girando pelo tempo de mídia, com scratch ou rebobinar no drop.

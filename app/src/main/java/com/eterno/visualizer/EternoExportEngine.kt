@@ -160,6 +160,7 @@ internal object EternoExportEngine {
             runCatching { encoder.release() }
             throw error
         }
+        var exportRenderer: EternoGpuRenderer? = null
         try {
             egl = EternoEncoderEgl(requireNotNull(surface))
             egl.makeCurrent()
@@ -176,6 +177,8 @@ internal object EternoExportEngine {
             var framesEmitted = 0L
             val emptyFlow = MutableStateFlow(List(64) { 0f })
             val renderer = EternoGpuRenderer(emptyFlow, beatSync, context.applicationContext)
+            exportRenderer = renderer
+            renderer.strictMedia = true
             renderer.albumArtPin = AlbumArtStore.current
             renderer.settings = settings.copy(
                 gpuPreviewEnabled = true, beatSyncEnabled = true,
@@ -239,6 +242,8 @@ internal object EternoExportEngine {
                 drainVideo(0L)
                 renderer.fixedMediaTimeUs = plan.timeUs(frame)
                 renderer.onDrawFrame(null)
+                // 1.32.0: never a video that silently lost its background clip.
+                renderer.mediaFailure?.let { error(it) }
                 if (frame == 0L) {
                     check(renderer.hasNativeRasterTarget()) {
                         "A GPU não consegue renderizar no tamanho nativo " +
@@ -269,6 +274,8 @@ internal object EternoExportEngine {
             startedMuxer = false
             success = true
         } finally {
+            // 1.32.0: the background video holds a hardware decoder; give it back first.
+            runCatching { exportRenderer?.releaseMedia() }
             runCatching { egl?.release() }
             runCatching { surface?.release() }
             if (codecStarted) runCatching { encoder.stop() }

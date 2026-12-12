@@ -274,6 +274,8 @@ internal fun CoverStagePanel(
             CompactLevel("Vinheta", c.bgVignette, 0f..1f, default = d.bgVignette) { set(c.copy(bgVignette = it)) }
         }
 
+        CoverMediaGroup(c, d, ::set)
+
         PersonalizationGroup("03", "Reação ao beat", "Quem pulsa no kick: o fundo, a capa ou os dois", true) {
             Text("O que a imagem segue", color = EternoColors.Text, fontSize = 12.sp)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -1215,6 +1217,76 @@ internal fun CoverEditorSwitch(lyrics: Boolean, lyricsOn: Boolean, onChange: (Bo
 
 
 /** Shorts player (1.13.0): the song as a player card over the stage. */
+@Composable
+private fun CoverMediaGroup(c: CoverStageControls, d: CoverStageControls, set: (CoverStageControls) -> Unit) {
+    val context = LocalContext.current
+    val haptics = com.eterno.visualizer.ui.theme.rememberEternoHaptics()
+    val muted = EternoColors.Muted
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            val video = CoverBgMedia.isVideo(context.contentResolver.getType(uri))
+            set(c.copy(bgMediaEnabled = true, bgMediaUri = uri.toString(), bgMediaVideo = video))
+        }
+    }
+    val has = c.bgMediaUri.isNotBlank()
+    PersonalizationGroup("🎞", "Vídeo ou imagem no fundo",
+        if (c.bgMediaEnabled && has) (if (c.bgMediaVideo) "Vídeo em loop" else "Imagem") + " · " + c.bgMediaWhen.label
+        else "O seu clipe em loop ou uma foto, com tamanho, cor e desfoque", c.bgMediaEnabled && has) {
+        Text("Escolha um vídeo curto (ele repete em loop, no ritmo do tempo da música) ou uma imagem. " +
+            "Os efeitos do fundo (zoom na batida, tremida, distorções, profundidade) também agem sobre ele.",
+            color = muted, fontSize = 11.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            TextButton(onClick = { haptics.tick(); picker.launch(arrayOf("video/*", "image/*")) }) {
+                Text(if (has) "Trocar vídeo ou imagem" else "Escolher vídeo ou imagem")
+            }
+            if (has) TextButton(onClick = {
+                haptics.tick(); set(c.copy(bgMediaEnabled = false, bgMediaUri = "", bgMediaVideo = false))
+            }) { Text("Tirar do fundo") }
+        }
+        if (has) {
+            CompactToggle("Mostrar no fundo", c.bgMediaEnabled) { set(c.copy(bgMediaEnabled = it)) }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                CoverMediaWhen.values().forEach { w ->
+                    EternoChip(label = w.label, selected = c.bgMediaWhen == w, onClick = {
+                        haptics.tick(); set(c.copy(bgMediaWhen = w))
+                    })
+                }
+            }
+            Text(c.bgMediaWhen.subtitle, color = muted, fontSize = 11.sp)
+            CompactLevel("Cobertura", c.bgMediaOpacity, 0f..1f, default = d.bgMediaOpacity) {
+                set(c.copy(bgMediaOpacity = it))
+            }
+            CompactLevel("Tamanho", c.bgMediaZoom, CoverBgMedia.MIN_ZOOM..CoverBgMedia.MAX_ZOOM,
+                display = "×" + "%.2f".format(c.bgMediaZoom), default = d.bgMediaZoom) { set(c.copy(bgMediaZoom = it)) }
+            CompactLevel("Enquadrar (horizontal)", c.bgMediaX, -1f..1f,
+                display = "${(c.bgMediaX * 100f).roundToInt()}", default = 0f) { set(c.copy(bgMediaX = it)) }
+            CompactLevel("Enquadrar (vertical)", c.bgMediaY, -1f..1f,
+                display = "${(c.bgMediaY * 100f).roundToInt()}", default = 0f) { set(c.copy(bgMediaY = it)) }
+            CompactLevel("Desfoque", c.bgMediaBlur, 0f..1f, default = d.bgMediaBlur) { set(c.copy(bgMediaBlur = it)) }
+            CompactLevel("Brilho", c.bgMediaBright, 0f..1.5f, default = d.bgMediaBright) { set(c.copy(bgMediaBright = it)) }
+            CompactLevel("Contraste", c.bgMediaContrast, 0f..2f, default = d.bgMediaContrast) {
+                set(c.copy(bgMediaContrast = it))
+            }
+            CompactLevel("Saturação", c.bgMediaSat, 0f..2f, default = d.bgMediaSat) { set(c.copy(bgMediaSat = it)) }
+            if (c.bgMediaVideo) {
+                CompactLevel("Velocidade do loop", c.bgMediaSpeed, CoverBgMedia.MIN_SPEED..CoverBgMedia.MAX_SPEED,
+                    display = "×" + "%.2f".format(c.bgMediaSpeed), default = d.bgMediaSpeed) {
+                    set(c.copy(bgMediaSpeed = it))
+                }
+            }
+            CompactToggle("Espelhar", c.bgMediaMirror) { set(c.copy(bgMediaMirror = it)) }
+            Text("Enquadrar só muda algo quando o vídeo ou a imagem passa da tela (formato diferente ou tamanho maior).",
+                color = muted, fontSize = 11.sp)
+        }
+    }
+}
+
 @Composable
 private fun CoverPlayerGroup(c: CoverStageControls, set: (CoverStageControls) -> Unit) {
     val haptics = com.eterno.visualizer.ui.theme.rememberEternoHaptics()

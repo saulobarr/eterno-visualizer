@@ -2,6 +2,21 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.32.0-bg-media · Vídeo ou imagem no fundo] — 2026-12-12
+
+- **Vídeo ou imagem no fundo:** novo grupo na Capa, logo depois de "Fundo".
+  - Escolha um vídeo curto ou uma imagem do celular. O vídeo repete em loop desde o começo da música, no ritmo do tempo da música: a prévia e o MP4 mostram o mesmo quadro no mesmo instante.
+  - Quando: sempre, só nos drops (entra de uma vez no drop e sai devagar) ou só fora dos drops.
+  - Ajustes: cobertura (mistura com o fundo normal), tamanho, enquadrar na horizontal e na vertical, desfoque, brilho, contraste, saturação, velocidade do loop (0,25× a 2×) e espelhar.
+  - Os efeitos do fundo também agem sobre ele: movimento, zoom e flash na batida, onda de choque, RGB na batida, distorções, profundidade de campo, vinheta e tremidas de câmera.
+  - Vídeo gravado em pé ou deitado aparece na posição certa (rotação do arquivo). Cores em BT.709 ou BT.601, faixa limitada ou cheia, pelo que o arquivo informa.
+  - Também aparece atrás do cartão dos Shorts com fundo preto.
+- **Exportação:** cada quadro do MP4 espera o quadro exato do vídeo, pelo tempo em microssegundos (sem atraso de um quadro). Se o vídeo não puder ser lido, a exportação para com uma mensagem em vez de sair sem o fundo. O decodificador é liberado no fim da exportação, da miniatura, quando o editor fecha e antes de exportar.
+- **Prévia:** nunca espera o vídeo (no máximo 4 ms por quadro); se o celular atrasar, mostra o quadro anterior por um instante. Abrir no meio da música já pula para o ponto certo. Se o sistema tomar o decodificador (app em segundo plano), ele é reaberto sozinho.
+- **Desempenho:** o vídeo é convertido na GPU (planos YUV → RGB, com o formato NV12 dos decodificadores enviado direto) só quando chega um quadro novo e só enquanto aparece, com no máximo 1920 px no lado maior. Os níveis de desfoque só são gerados com desfoque ligado; com desfoque alto, o fundo é desfocado numa textura pequena, nunca maior que o quadro. Quando o vídeo cobre tudo, a capa desfocada nem é desfocada. Vídeos em 1080p são os mais leves; 4K funciona, mas pesa mais na prévia.
+- **Revisões de determinismo e GLES aplicadas.**
+- **Testes:** `CoverBgMediaTest` (posição no loop pelo tempo de mídia e velocidade, quando aparece, tamanhos com rotação, cores YUV, salvar e limites).
+
 ## [1.31.0-track-list · Lista de faixas para mixes] — 2026-12-11
 
 - **Lista de faixas · mix:** novo grupo na Capa.

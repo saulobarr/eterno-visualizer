@@ -210,9 +210,14 @@ internal object CoverThumbnail {
             renderer.onSurfaceCreated(null, null)
             renderer.onSurfaceChanged(null, w, h)
             renderer.fixedMediaTimeUs = timeUs
+            renderer.strictMedia = true
             // The first frame creates the passes; the second is the picture (same time, same result).
-            renderer.onDrawFrame(null)
-            renderer.onDrawFrame(null)
+            try {
+                renderer.onDrawFrame(null)
+                renderer.onDrawFrame(null)
+            } finally {
+                renderer.releaseMedia()
+            }
             check(renderer.hasNativeRasterTarget()) { "A GPU não renderizou em 1280×720" }
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
             // An opaque picture: alpha forced to 1 (the fallback path blends into this buffer).

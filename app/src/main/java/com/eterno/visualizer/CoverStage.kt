@@ -176,6 +176,8 @@ data class CoverStageControls(
     val distortSpeed: Float = .40f,
     // 1.38.0: more background distortions, grouped (the JVM caps a constructor at 255 slots).
     val distortFx: CoverDistortFx = CoverDistortFx(),
+    // 1.40.0 drop director: build-up before each drop and the explosion on it.
+    val dropFx: CoverDropFx = CoverDropFx(),
     // Extra effects (0 = off).
     val fxDust: Float = 0f,
     val fxLightLeak: Float = 0f,
@@ -508,6 +510,7 @@ data class CoverStageControls(
         distortHeat = distortHeat.unit(0f),
         distortSpeed = distortSpeed.unit(.40f),
         distortFx = distortFx.sanitized(),
+        dropFx = dropFx.sanitized(),
         fxDust = fxDust.unit(0f),
         fxLightLeak = fxLightLeak.unit(0f),
         fxSheen = fxSheen.unit(0f),
@@ -1208,6 +1211,10 @@ internal object CoverStageJson {
         put("distortSlices", c.distortFx.slices.toDouble())
         put("distortMirror", c.distortFx.mirror.name)
         put("distortKick", c.distortFx.kick.toDouble())
+        put("dropStyle", c.dropFx.style.name)
+        put("dropAmount", c.dropFx.amount.toDouble())
+        put("dropBuild", c.dropFx.buildSec.toDouble())
+        put("dropColor", c.dropFx.keepColor)
         put("fxDust", c.fxDust.toDouble())
         put("fxLightLeak", c.fxLightLeak.toDouble())
         put("fxSheen", c.fxSheen.toDouble())
@@ -1478,6 +1485,12 @@ internal object CoverStageJson {
                 mirror = CoverMirror.values().firstOrNull { it.name == o.optString("distortMirror") }
                     ?: d.distortFx.mirror,
                 kick = f("distortKick", d.distortFx.kick),
+            ),
+            dropFx = CoverDropFx(
+                style = CoverDropStyle.values().firstOrNull { it.name == o.optString("dropStyle") } ?: d.dropFx.style,
+                amount = f("dropAmount", d.dropFx.amount),
+                buildSec = f("dropBuild", d.dropFx.buildSec),
+                keepColor = o.optBoolean("dropColor", d.dropFx.keepColor),
             ),
             fxDust = f("fxDust", d.fxDust),
             fxLightLeak = f("fxLightLeak", d.fxLightLeak),

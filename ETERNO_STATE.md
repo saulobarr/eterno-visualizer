@@ -2,6 +2,14 @@
 
 **Atualizado:** 2026-11-19. **Fase ativa:** Fase 0 do documento-mestre v2.0 (baseline e diagnóstico), com a Fase 1 começando pelos blocos que não mudam o visual.
 
+## Lote dos blocos 40–43 (12/12)
+Pedido do fundador: "um upgrade nos vídeos shorts, quero algo foda" e "Pode implementar nos shorts e longos também, faça tudo".
+- [x] Bloco 40, 1.40.0-drop-director: subida antes de cada drop e explosão nele (Phonk, Trap, EDM, Funk).
+- [ ] Bloco 41: edição automática no beat (zoom-soco, chicote, speed ramp, flash invertido, corte espelhado, tranco).
+- [ ] Bloco 42: player 3D (inclina com o beat, vidro que entorta o fundo, piso espelhado, borda reativa no cartão, rastro de movimento).
+- [ ] Bloco 43: gancho no 1º segundo, contagem até o drop e loop perfeito.
+- [ ] Teste no Redmi do lote 40–43.
+
 ## Lote dos blocos 36–39 (12/12)
 Pedido do fundador: mais partículas, mais distorções no fundo, mais estilos e opções no cartão de abertura, brilho passando com opção de reagir ao beat (acelera sem voltar), mudar a cor do fundo, da capa, dos dois, geral ou original. Tudo dos vídeos longos também nos Shorts.
 - [x] Bloco 36, 1.36.0-color-sheen: cor da imagem (Original, Fundo, Capa, Fundo e capa, Geral) e brilho passando que só anda para a frente (reage ao beat ou passa sem reagir). O cartão do player dos Shorts segue a cor, a grade e as faixas pretas.
@@ -9,7 +17,7 @@ Pedido do fundador: mais partículas, mais distorções no fundo, mais estilos e
 - [x] Bloco 38, 1.38.0-bg-distort: Ondulação, Caleidoscópio, Lente, Fatias no kick, Espelho e "Reage ao kick" no fundo.
   - Lição: `CoverStageControls` chegou ao limite de 255 argumentos do construtor na JVM (`ClassFormatError: Too many arguments`). Ajustes novos da Capa entram agrupados em data classes (ex.: `distortFx: CoverDistortFx`), nunca como campos soltos.
 - [x] Bloco 39, 1.39.0-opening-plus: cartão de abertura com Glitch, Máquina de escrever, Impacto, Cortina e Luxo; opções de fundo, saída, posição, tamanho e linha.
-- [ ] Teste no Redmi do lote 36–39: APK 1.39.0 entregue em 12/12 (PRs #174, #175, #176, #177 empilhados, em rascunho). Aguardando o fundador.
+- [x] Teste no Redmi do lote 36–39: aprovado pelo fundador em 12/12 ("Aprovado, pode mesclar"). PRs #174–#177 mesclados.
 
 ## Lote dos blocos 32–35 (12/12)
 Pedido do fundador: efeitos estilo After Effects, vídeo em loop no fundo ajustável, mais profundidade nas tremidas, mais visualizers nas bordas do quadrado, movimentos suaves e diferentes, templates novos de Shorts e de vídeo longo, "me sentir numa edit de cinema". Ficam fora: karaokê, cubo 3D e keyframes.

@@ -2,6 +2,17 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.40.0-drop-director · Diretor do drop] — 2026-12-12
+
+- **Novo grupo "💥 Diretor do drop"** na Capa, para vídeo longo e Shorts:
+  - **Subida:** nos segundos antes de cada drop, o fundo desfoca, a cor some, a imagem escurece e treme, as faixas pretas fecham, a capa encolhe e a luz pulsa cada vez mais rápido.
+  - **Explosão no drop:** clarão (cobre também o cartão dos Shorts), onda de choque, cores separadas, soco de câmera com borrão e uma rajada de partículas. Com as partículas desligadas, a rajada usa as partículas do estilo.
+  - **Estilos:** Phonk (vermelho e roxo, brasas), Trap (azul frio, faixas pretas, faíscas), EDM (neon, luz rápida, fogos) e Funk (dourado, soco forte, confete).
+  - **Ajustes:** força, duração da subida (1,5 a 8 s) e "cor do estilo no trecho pesado".
+- Os looks "Phonk drift" e "Shorts de cinema" já vêm com o diretor ligado.
+- Segue os drops da análise e o tempo de mídia (prévia = MP4).
+- Revisão: a rajada de partículas voa até o fim (não some em 1,4 s), a tremida não mostra borda no vertical, o desfoque não apaga a capa, o clarão volta certo depois de sair e voltar ao app, e a rajada não repete o desenho dos kicks.
+
 ## [1.39.0-opening-plus · Cartão de abertura com mais estilos e opções] — 2026-12-12
 
 - **5 estilos novos** no Cartão de abertura (vídeo longo e Shorts):

@@ -2,6 +2,15 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.55.0-youtube-loudness · Volume no padrão do YouTube] — 2026-12-12
+
+- **Novo (opcional, desligado de fábrica):** em Exportar → Presets, o botão "Volume no padrão do YouTube".
+  - Mede a loudness do trecho exportado pelo padrão ITU-R BS.1770 e acerta o volume para -14 LUFS, o nível em que o YouTube toca música.
+  - Música alta é abaixada. Música baixa sobe até onde os picos deixam (-1 dB), sem compressor e sem distorção.
+- Vale para todas as exportações: a normal, a fila de músicas e os vários Shorts.
+- Com o botão ligado, o áudio é sempre recodificado em AAC, mesmo quando poderia ser copiado.
+- Se a medição falhar, o vídeo sai com o áudio original.
+
 ## [1.54.0-moments-shorts · Vários Shorts desta música] — 2026-12-12
 
 - **Novo:** em Exportar → Presets, o cartão "Vários Shorts desta música". Ele acha os melhores momentos da música aberta e exporta um Short para cada, numa pasta.

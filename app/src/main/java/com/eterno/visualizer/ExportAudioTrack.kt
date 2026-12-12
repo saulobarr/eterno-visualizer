@@ -37,8 +37,9 @@ internal class ExportAudioTrack(
  * Media timestamps are shifted to the beginning of the requested export selection.
  */
 internal object ExportAudioTrackBuilder {
+    /** [gain] (linear, 1.55.0 loudness) forces the transcode path when it is not 1. */
     suspend fun prepare(context: Context, uri: Uri, startUs: Long, endUs: Long,
-                        bitrate: Int): ExportAudioTrack {
+                        bitrate: Int, gain: Float = 1f): ExportAudioTrack {
         val extractor = MediaExtractor()
         val spool=ExportAudioSpool(
             File.createTempFile("eterno-aac-",".spool",context.cacheDir))
@@ -50,10 +51,10 @@ internal object ExportAudioTrackBuilder {
             val format = extractor.getTrackFormat(trackIndex)
             val mime = format.getString(MediaFormat.KEY_MIME) ?: error("Formato de áudio desconhecido")
             extractor.selectTrack(trackIndex)
-            if (mime == MediaFormat.MIMETYPE_AUDIO_AAC && startUs == 0L) {
+            if (mime == MediaFormat.MIMETYPE_AUDIO_AAC && startUs == 0L && gain == 1f) {
                 return copyAac(extractor, format, endUs,spool)
             }
-            return transcodeToAac(extractor, format, mime, startUs, endUs, bitrate,spool)
+            return transcodeToAac(extractor, format, mime, startUs, endUs, bitrate,spool, gain)
         } catch(error:Throwable) {
             spool.discard()
             throw error
@@ -101,7 +102,7 @@ internal object ExportAudioTrackBuilder {
 
     private suspend fun transcodeToAac(extractor: MediaExtractor, inputFormat: MediaFormat,
                                        mime: String, startUs: Long, endUs: Long,
-                                       bitrate: Int,spool:ExportAudioSpool): ExportAudioTrack {
+                                       bitrate: Int,spool:ExportAudioSpool, gain: Float = 1f): ExportAudioTrack {
         val decoder = MediaCodec.createDecoderByType(mime)
         var encoder: MediaCodec? = null
         var encoderFormat: MediaFormat? = null
@@ -244,7 +245,13 @@ internal object ExportAudioTrackBuilder {
                                 dst.clear()
                                 val take = min(left, dst.remaining() / (channels * 2))
                                 require(take > 0) { "Buffer AAC insuficiente" }
-                                if (encoding == AudioFormat.ENCODING_PCM_16BIT) {
+                                if (encoding == AudioFormat.ENCODING_PCM_16BIT && gain != 1f) {
+                                    dst.order(ByteOrder.LITTLE_ENDIAN)
+                                    repeat(take * channels) {
+                                        val value = (src.short * gain).coerceIn(-32768f, 32767f)
+                                        dst.putShort(value.toInt().toShort())
+                                    }
+                                } else if (encoding == AudioFormat.ENCODING_PCM_16BIT) {
                                     val byteCount = take * channels * 2
                                     val copy = src.duplicate().apply { limit(src.position() + byteCount) }
                                     dst.put(copy)
@@ -252,7 +259,7 @@ internal object ExportAudioTrackBuilder {
                                 } else {
                                     dst.order(ByteOrder.LITTLE_ENDIAN)
                                     repeat(take * channels) {
-                                        val value = src.float.coerceIn(-1f, 1f)
+                                        val value = (src.float * gain).coerceIn(-1f, 1f)
                                         dst.putShort((value * 32767f).toInt().toShort())
                                     }
                                 }

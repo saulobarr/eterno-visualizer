@@ -13,8 +13,8 @@ android {
         applicationId = "com.eterno.visualizer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 197
-        versionName = "1.54.0-moments-shorts"
+        versionCode = 198
+        versionName = "1.55.0-youtube-loudness"
     }
 
     // A stable signature must be injected by GitHub Actions Secrets.

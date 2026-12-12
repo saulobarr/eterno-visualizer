@@ -790,7 +790,8 @@ internal fun CoverStagePanel(
             CompactLevel("Piso espelhado", c.player3d.floor, 0f..1f, default = 0f) {
                 set(c.copy(player3d = c.player3d.copy(floor = it)))
             }
-            Text("Inclinação, respiração e piso valem para a capa do vídeo longo e para o cartão dos Shorts.",
+            Text("Inclinação, respiração e piso valem para a capa do palco (sem player) e para o cartão do Player. " +
+                "Na capa, o piso usa o maior valor entre ele e o Reflexo.",
                 color = EternoColors.Muted, fontSize = 11.sp)
             CompactLevel("Vidro que entorta o fundo · cartão", c.player3d.refract, 0f..1f, default = 0f) {
                 set(c.copy(player3d = c.player3d.copy(refract = it)))
@@ -801,8 +802,8 @@ internal fun CoverStagePanel(
             CompactToggle("Rastro de movimento · cartão", c.player3d.trail) {
                 set(c.copy(player3d = c.player3d.copy(trail = it)))
             }
-            Text("Os três últimos aparecem quando o Player · Shorts está ligado. A inclinação segue os kicks " +
-                "da análise e o tempo de mídia, igual na exportação.", color = EternoColors.Muted, fontSize = 11.sp)
+            Text("Os três últimos aparecem quando o Player · Shorts está ligado. O balanço segue o tempo de " +
+                "mídia; o aceno no kick aparece depois que a análise termina. Igual na exportação.", color = EternoColors.Muted, fontSize = 11.sp)
         }
 
         PersonalizationGroup("🎬", "Efeitos de cinema",

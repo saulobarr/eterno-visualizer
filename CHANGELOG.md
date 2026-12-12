@@ -13,6 +13,7 @@ Mudanças técnicas registradas em ordem cronológica, separando código, CI e t
   - **Rastro de movimento (cartão):** o cartão borra junto com os movimentos rápidos da câmera (chicote, tremidas).
 - O look "Shorts de cinema" já vem com o Player 3D ligado.
 - Tudo pelo tempo de mídia e pelos kicks da análise (prévia = MP4).
+- Revisão: a capa acena para o mesmo lado do cartão; a respiração e o espectro não saem pelas laterais do Shorts; o reflexo encosta na base inclinada; a lente e a borda só aparecem quando o cartão abre; o rastro ficou mais leve (vidro e lente lidos uma vez); sem cópia do fundo com a tela apagada.
 
 ## [1.41.0-beat-edit · Edição automática no beat] — 2026-12-12
 

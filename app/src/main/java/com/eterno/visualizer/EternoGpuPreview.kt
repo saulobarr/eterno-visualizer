@@ -2098,7 +2098,8 @@ internal class EternoGpuRenderer(
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo)
         GLES30.glViewport(vx, vy, vw, vh)
         val p3 = c.player3d
-        val lens = p3.refract > .001f
+        // No copy while the stage is faded out (the lens would show nothing).
+        val lens = p3.refract > .001f && show > .001f
         if (lens) {
             // Glass lens: copy the finished frame under the card (RGB: the window may have no alpha).
             if (coverSceneCopy == 0 || coverSceneCopyW != vw || coverSceneCopyH != vh) {
@@ -2132,7 +2133,7 @@ internal class EternoGpuRenderer(
         if (!lens) texture(7, coverArt.id)
         uniform1i(p, "uScene", 7)
         uniform3f(p, "uTilt3", coverP3d[CoverPlayer3d.YAW], coverP3d[CoverPlayer3d.PITCH], coverP3d[CoverPlayer3d.SCALE])
-        uniform4f(p, "uFx3", p3.refract, p3.floor, p3.edge, if (p3.trail) 1f else 0f)
+        uniform4f(p, "uFx3", if (lens) p3.refract else 0f, p3.floor, p3.edge, if (p3.trail) 1f else 0f)
         uniform2f(p, "uCamVel", camVelX, camVelY)
         // The pass's own target size: edges and text mips match the pixels drawn.
         uniform2f(p, "uAspect", vw.toFloat(), vh.toFloat())
@@ -2322,8 +2323,10 @@ internal class EternoGpuRenderer(
         CoverStageMath.coverMotion(c, mediaSec, coverMotion)
         // Player 3D (1.42.0): the cover sways in depth and nods/breathes on the analysed kick.
         CoverPlayer3d.motion(c.player3d, mediaSec, kickEnv, coverP3d)
-        coverMotion[3] += coverP3d[CoverPlayer3d.YAW]
-        coverMotion[4] += coverP3d[CoverPlayer3d.PITCH]
+        // The stage camera looks from the other side of the plane: the signs flip so the
+        // cover nods the same way as the Shorts card (top away on the kick).
+        coverMotion[3] -= coverP3d[CoverPlayer3d.YAW]
+        coverMotion[4] -= coverP3d[CoverPlayer3d.PITCH]
         // Beat shake: the hit list is rebuilt only when the analysis or the trigger changes.
         // Without a timeline events() makes a new empty bus each call: keep the cache.
         val shakeBus = if (beatSync.hasTimeline()) beatSync.events() else coverShakeBus ?: beatSync.events()

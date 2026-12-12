@@ -66,6 +66,7 @@ float pq;                     // one pixel in design units (on the card plane)
 float pq0;                    // one screen pixel in design units, before the 3D tilt
 float gHalfW;                 // half the frame width in design units
 float gZoomS;                 // design units -> frame heights on screen (scale x camera zoom)
+vec3 gFrost;                  // glass style: the frosted backdrop, once per pixel (not per card tap)
 vec2 Pf;                      // frame point
 
 float hash12(vec2 p) {
@@ -351,13 +352,7 @@ vec4 glass(vec2 q) {
     float open = smoothstep(0.0, 1.0, uIntro);
     // Frosted glass: the pre-blurred cover behind the card (no mips: four soft taps),
     // darkened. Once per pixel, shared by the three glitch channels.
-    vec2 fuv = vec2(Pf.x * uAspect.y / uAspect.x, Pf.y) + 0.5;
-    vec3 acc = vec3(0.0);
-    for (int i = 0; i < 4; i++) {
-        float an = float(i) * 1.5708 + 0.39;
-        acc += textureLod(uBlur, clamp(fuv + vec2(cos(an), sin(an)) * 0.03, 0.0, 1.0), 0.0).rgb;
-    }
-    vec3 frost = acc * (0.30 / 4.0) + vec3(0.055);
+    vec3 frost = gFrost;
     q /= mix(0.88, 1.0, open);
     vec4 o;
     float g = uGlitch;
@@ -542,18 +537,22 @@ vec4 styleAt(vec2 q) {
 
 // The card at screen point q (design units): tilt, breath, edge spectrum and glass lens
 // under the style's own drawing.
-vec4 card(vec2 q) {
+// The breath never pushes the card past the frame sides.
+float breath(vec4 box) { return min(max(uTilt3.z, 1e-3), max(1.0, (gHalfW - 0.005) / box.y)); }
+
+// layers = 0: only the style (trail taps); 1: everything; 2: only the lens and the edge.
+vec4 card(vec2 q, float layers) {
     vec4 box = cardBox();
     vec2 piv = vec2(0.0, box.x);
     vec2 sp = q - piv;
     float jac = 1.0, ok = 1.0;
     if (abs(uTilt3.x) + abs(uTilt3.y) > 1e-4) sp = tiltInv(sp, jac, ok);
     if (ok < 0.5) return vec4(0.0);
-    float sc = max(uTilt3.z, 1e-3);
+    float sc = breath(box);
     sp /= sc;
     pq = pq0 * jac / sc;
     vec4 o = vec4(0.0);
-    if (uFx3.z > 0.001 || uFx3.x > 0.001) {
+    if (layers > 0.5 && (uFx3.z > 0.001 || uFx3.x > 0.001)) {
         float k = clamp(uKick, 0.0, 1.4);
         float d = sdBox(sp, box.yz, box.w);
         if (uFx3.z > 0.001 && d > 0.0 && d < 0.16) {
@@ -563,6 +562,9 @@ vec4 card(vec2 q) {
             float bi = floor(per * nb);
             float lv = spec(abs((bi + 0.5) / nb * 2.0 - 1.0));
             float len = (0.010 + 0.080 * lv) * (0.7 + 0.4 * k) * uFx3.z;
+            // Bars on the sides only grow into the room left before the frame edge.
+            float room = max(gHalfW / sc - box.y - 0.012, 0.0);
+            len = mix(len, min(len, room), smoothstep(0.6, 0.95, abs(sp.x) / box.y));
             float cell = abs(fract(per * nb) - 0.5);
             float bar = fillq(d - 0.010 - len) * (1.0 - fillq(d - 0.010)) * smoothstep(0.40, 0.30, cell);
             vec3 col = mix(uAccent, vec3(1.0), 0.25 + 0.5 * lv);
@@ -577,15 +579,28 @@ vec4 card(vec2 q) {
             vec2 offD = (-nrm * rim * rim * 0.055 - sp * 0.07) * uFx3.x;
             vec2 off = offD * gZoomS * vec2(uAspect.y / max(uAspect.x, 1.0), 1.0);
             vec2 ca = nrm * rim * 0.004 * uFx3.x;
-            vec3 bg = vec3(texture(uScene, clamp(vUv + off + ca, 0.0, 1.0)).r,
-                           texture(uScene, clamp(vUv + off, 0.0, 1.0)).g,
-                           texture(uScene, clamp(vUv + off - ca, 0.0, 1.0)).b);
+            vec3 bg = vec3(textureLod(uScene, clamp(vUv + off + ca, 0.0, 1.0), 0.0).r,
+                           textureLod(uScene, clamp(vUv + off, 0.0, 1.0), 0.0).g,
+                           textureLod(uScene, clamp(vUv + off - ca, 0.0, 1.0), 0.0).b);
             bg = bg * 1.05 + vec3(0.10) * rim * rim * rim;
             o = over(o, bg, fillq(d) * uFx3.x);
         }
     }
-    vec4 st = styleAt(sp + piv);
+    // The lens and the edge open with the card, never before it.
+    // (The capsule grows from a dot: wait until it has stretched into the pill.)
+    o *= uStyle == 3 ? smoothstep(0.52, 0.92, uIntro) : smoothstep(0.0, 1.0, uIntro);
+    vec4 st = layers > 1.5 ? vec4(0.0) : styleAt(sp + piv);
     return st + o * (1.0 - st.a);
+}
+
+// Where the card's bottom edge lands on screen (design units), after tilt and breath.
+float floorLine(vec4 box) {
+    float yb = -box.z * breath(box);
+    float cy = cos(uTilt3.x), sy = sin(uTilt3.x);
+    float cp = cos(uTilt3.y), sn = sin(uTilt3.y);
+    vec3 P = vec3(sy * sn, cp, cy * sn) * yb;
+    const float D = 2.4;
+    return box.x + P.y * D / max(D - P.z, 0.1);
 }
 
 void main() {
@@ -606,23 +621,36 @@ void main() {
     gHalfW = aspect * 0.5 / S;
     gZoomS = S * zoom;
     vec2 q = (Pf - vec2(0.0, uOffsetY)) / S;
+    gFrost = vec3(0.0);
+    if (uStyle == 2) {
+        // Frosted glass: the pre-blurred cover behind the card (four soft taps), darkened.
+        vec2 fuv = vec2(Pf.x * uAspect.y / uAspect.x, Pf.y) + 0.5;
+        vec3 acc = vec3(0.0);
+        for (int i = 0; i < 4; i++) {
+            float an = float(i) * 1.5708 + 0.39;
+            acc += textureLod(uBlur, clamp(fuv + vec2(cos(an), sin(an)) * 0.03, 0.0, 1.0), 0.0).rgb;
+        }
+        gFrost = acc * (0.30 / 4.0) + vec3(0.055);
+    }
     vec4 o;
-    // Trail: the card smears along a fast camera move, like the stage under it.
+    // Trail: the card smears along a fast camera move, like the stage under it. The lens
+    // and the edge are drawn once under the smeared style (four style taps, one lens).
     vec2 vd = uCamVel * vec2(aspect, 1.0) / gZoomS;
     if (uFx3.w > 0.5 && length(vd) > 0.004) {
-        o = vec4(0.0);
-        for (int i = 0; i < 4; i++) o += card(q + vd * (float(i) * 0.25 - 0.375));
-        o *= 0.25;
+        vec4 st = vec4(0.0);
+        for (int i = 0; i < 4; i++) st += card(q + vd * (float(i) * 0.25 - 0.375), 0.0);
+        st *= 0.25;
+        vec4 under = (uFx3.x > 0.001 || uFx3.z > 0.001) ? card(q, 2.0) : vec4(0.0);
+        o = st + under * (1.0 - st.a);
     } else {
-        o = card(q);
+        o = card(q, 1.0);
     }
     if (uFx3.y > 0.001) {
-        // Mirrored floor: the card reflected under its own bottom, fading with distance.
-        vec4 box = cardBox();
-        float fy = box.x - box.z * max(uTilt3.z, 1e-3) - 0.012;
+        // Mirrored floor: the card reflected under its bottom as seen on screen, fading out.
+        float fy = floorLine(cardBox()) - 0.012;
         float below = fy - q.y;
         if (below > 0.0 && below < 0.42) {
-            vec4 r = card(vec2(q.x, fy + below));
+            vec4 r = card(vec2(q.x, fy + below), 0.0);
             float fade = (1.0 - smoothstep(0.0, 0.40, below)) * (1.0 - smoothstep(0.0, 0.40, below));
             o += r * (0.34 * uFx3.y * fade) * (1.0 - o.a);
         }

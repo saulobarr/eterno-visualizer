@@ -66,7 +66,7 @@ internal object LyricVizMath {
      */
     fun scissor(v: LyricViz, w: Int, h: Int, out: IntArray) {
         val aspect = w.toFloat() / h.coerceAtLeast(1)
-        val pad = .06f // glow reach, frame-height units
+        val pad = (.006f + .016f * v.glow) * 6f + .004f // glow reach (VIZ_FS falloff, under 0.2% left)
         val cx = v.x * aspect; val cy = v.y
         val x0: Float; val x1: Float; val y0: Float; val y1: Float
         if (v.style == LyricVizStyle.RING) {

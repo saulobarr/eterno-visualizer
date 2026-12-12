@@ -1557,6 +1557,30 @@ float specRaw(float x) {
     return mix(bin(i), bin(min(i + 1, 63)), f - float(i));
 }
 float spec(float x) { return specRaw(uMirror > 0.5 ? abs(x * 2.0 - 1.0) : clamp(x, 0.0, 1.0)); }
+// Distance to column k of a bar style (1 bars, 2 mirrored, 5 dots); fx = position in columns.
+float barD(int st, float fx, float k, float n, float colW, float H, float up) {
+    k = clamp(k, 0.0, n - 1.0);
+    float cx = (fx - k - 0.5) * colW;
+    float hgt = max(spec((k + 0.5) / n) * H, uPx * 2.0);
+    if (st == 5) {
+        // Dots: distance to the nearest lit dot of the column.
+        float m = floor(hgt / colW + 0.5);
+        if (m < 1.0) return 1e3;
+        float r = clamp(floor(up / colW), 0.0, m - 1.0);
+        return length(vec2(cx, up - (r + 0.5) * colW)) - colW * 0.34;
+    }
+    float dx = abs(cx) - colW * 0.34;
+    float dy = st == 2 ? abs(up) - hgt * 0.5 : max(-up, up - hgt);
+    return max(dx, dy);
+}
+float ringD(float a01, float k, float n, float rr, float H) {
+    float kk = mod(k + n, n);
+    float v = specRaw(abs((kk + 0.5) / n * 2.0 - 1.0));
+    float arcW = 6.2831853 * max(rr, 1e-4) / n;
+    float dx = abs(a01 * n - k - 0.5) * arcW - arcW * 0.34;
+    float dy = max(uRing - rr, rr - (uRing + max(v * H, uPx * 2.0)));
+    return max(dx, dy);
+}
 void main() {
     // Frame-height units, y down (as the panel's position).
     vec2 q = vec2(vUv.x * uAspect, 1.0 - vUv.y) - vec2(uPos.x * uAspect, uPos.y);
@@ -1567,39 +1591,24 @@ void main() {
     float d = 1e3;
     float t = 0.0;
     if (uStyle == 1 || uStyle == 2 || uStyle == 5) {
-        float x01 = q.x / W + 0.5;
+        // Own column and both neighbours, so the glow blends across columns and fades past the ends.
         float colW = W / n;
-        float idx = floor(x01 * n);
-        float cx = (fract(x01 * n) - 0.5) * colW;
-        float hgt = max(spec((idx + 0.5) / n) * H, uPx * 2.0);
-        float dx = abs(cx) - colW * 0.34;
-        if (uStyle == 5) {
-            // Dots: the column is a stack of round dots up to the level.
-            float u = max(up, 0.0) / colW;
-            float cy = (fract(u) - 0.5) * colW;
-            float lit = step(floor(u) * colW, hgt - colW * 0.5) * step(0.0, up);
-            d = lit > 0.5 ? length(vec2(cx, cy)) - colW * 0.34 : 1e3;
-        } else {
-            float dy = uStyle == 2 ? abs(up) - hgt * 0.5 : max(-up, up - hgt);
-            d = max(dx, dy);
-        }
-        if (x01 < 0.0 || x01 > 1.0) d = 1e3;
+        float fx = (q.x / W + 0.5) * n;
+        float idx = floor(fx);
+        d = min(barD(uStyle, fx, idx, n, colW, H, up),
+            min(barD(uStyle, fx, idx - 1.0, n, colW, H, up), barD(uStyle, fx, idx + 1.0, n, colW, H, up)));
         t = clamp(abs(up) / max(H, 1e-4), 0.0, 1.0);
     } else if (uStyle == 3) {
         float x01 = q.x / W + 0.5;
         float yv = spec(x01) * H * 0.5;
         d = min(abs(up - yv), abs(up + yv)) - (uPx * 1.5 + H * 0.01);
-        if (x01 < 0.0 || x01 > 1.0) d = 1e3;
-        t = x01;
+        d = max(d, max(-x01, x01 - 1.0) * W); // round fade past the ends
+        t = clamp(x01, 0.0, 1.0);
     } else if (uStyle == 4) {
         float rr = length(q);
         float a01 = atan(q.x, -q.y + 1e-6) / 6.2831853 + 0.5;
         float idx = floor(a01 * n);
-        float v = specRaw(abs((idx + 0.5) / n * 2.0 - 1.0));
-        float arcW = 6.2831853 * max(rr, 1e-4) / n;
-        float dx = abs(fract(a01 * n) - 0.5) * arcW - arcW * 0.34;
-        float dy = max(uRing - rr, rr - (uRing + max(v * H, uPx * 2.0)));
-        d = max(dx, dy);
+        d = min(ringD(a01, idx, n, rr, H), min(ringD(a01, idx - 1.0, n, rr, H), ringD(a01, idx + 1.0, n, rr, H)));
         t = clamp((rr - uRing) / max(H, 1e-4), 0.0, 1.0);
     }
     float core = 1.0 - smoothstep(-uPx, uPx, d);

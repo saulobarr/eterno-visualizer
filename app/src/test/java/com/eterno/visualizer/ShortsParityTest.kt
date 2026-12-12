@@ -56,6 +56,15 @@ class ShortsParityTest {
         assertTrue(a.contentEquals(b))
     }
 
+    @Test fun ringOpensWithTheCardsOwnCurve() {
+        assertEquals(0f, CoverPlayerMath.ringOpen(CoverPlayerStyle.GLASS, 0f), 0f)
+        assertEquals(1f, CoverPlayerMath.ringOpen(CoverPlayerStyle.GLASS, 1f), 0f)
+        assertEquals(.5f, CoverPlayerMath.ringOpen(CoverPlayerStyle.PREVIEW, .5f), 1e-6f)
+        // The capsule's ring waits for the pill (the card's smoothstep(.52, .92)).
+        assertEquals(0f, CoverPlayerMath.ringOpen(CoverPlayerStyle.CAPSULE, .5f), 0f)
+        assertEquals(1f, CoverPlayerMath.ringOpen(CoverPlayerStyle.CAPSULE, .95f), 0f)
+    }
+
     @Test fun shaderRunsTheRingRoundTheCard() {
         val stage = CoverStageShader.FRAGMENT
         assertTrue(stage.contains("uniform vec4 uRingBox;"))
@@ -98,6 +107,12 @@ class ShortsParityTest {
     @Test fun screenFxShaderSharesTheStageMathsAndDeclaresWhatTheRendererSets() {
         val fx = CoverStageShader.SCREEN_FX
         assertTrue(fx.startsWith("#version 300 es"))
+        // The checker resolves only expressions that start with a literal.
+        assertTrue(src("CoverStageShader.kt").contains("val SCREEN_FX: String = \"\"\"#version 300 es"))
+        // The beat vignette is a background vignette: not a screen effect over the card.
+        assertFalse(CoverExtras.screenFxOn(CoverStageControls.shortPreview().copy(beatVignette = .5f)))
+        // The mosaic reads averaged mips of the copy.
+        assertTrue(fx.contains("lod = log2(max(uAspect.y / cells, 1.0));"))
         assertTrue(fx.contains("vec3 screenColor("))
         assertTrue(CoverStageShader.FRAGMENT.contains("vec3 screenColor("))
         assertFalse(fx.contains("gl_FragCoord"))

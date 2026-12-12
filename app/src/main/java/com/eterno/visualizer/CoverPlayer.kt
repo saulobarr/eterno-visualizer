@@ -105,6 +105,16 @@ internal object CoverPlayerMath {
     }
 
     /**
+     * 1.47.0: how far the ring round the card is open for the card's [intro] (0..1): the
+     * card's own lens/edge curve, so the capsule's ring waits until the dot has become the pill.
+     */
+    fun ringOpen(style: CoverPlayerStyle, intro: Float): Float {
+        val (a, b) = if (style == CoverPlayerStyle.CAPSULE) .52f to .92f else 0f to 1f
+        val x = ((intro - a) / (b - a)).coerceIn(0f, 1f)
+        return x * x * (3f - 2f * x)
+    }
+
+    /**
      * Opening/closing of the player, 0 hidden .. 1 fully open. With the intro on, the
      * first 1.6 s open it and the last 1.2 s close it (Cápsula: dot, circle, pill).
      */

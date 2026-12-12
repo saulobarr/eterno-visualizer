@@ -1474,8 +1474,7 @@ float dust(vec2 p, float t) {
      * over everything (stage and card) from a copy of the frame. Same maths and the same
      * frame-space cells as the stage pass ([SCREEN_COLOR]), so preview and MP4 match.
      */
-    private val SCREEN_FX_HEAD = """#version 300 es
-precision highp float;
+    private val SCREEN_FX_HEAD = """precision highp float;
 precision highp int;
 in vec2 vUv;
 out vec4 frag;
@@ -1523,18 +1522,22 @@ void main() {
         float wob = vnoise(vec2(lineId * 0.45, t * 31.0)) - 0.5;
         G.x += wob * (0.055 * band + 0.035 * head) * uVhsA.x;
     }
+    // The block reads the mip that averages its own area (the copy is mipmapped then),
+    // so a block's colour is the same at any output size, like the stage's mosaic.
+    float lod = 0.0;
     if (uMosaic > 0.001) {
         float cells = mix(260.0, 22.0, uMosaic);
         G = (floor(G * cells) + 0.5) / cells;
+        lod = log2(max(uAspect.y / cells, 1.0));
     }
     // Colour bleed (sideways) plus lens aberration (towards the edges), frame units.
     vec2 chroma = vec2(uVhsA.z * 0.010, 0.0) + G * length(G) * uFxB.z * 0.020;
     vec2 toUv = vec2(1.0 / aspect, 1.0);
     vec2 uv = G * toUv + 0.5;
     vec2 so = chroma * toUv;
-    vec3 col = vec3(textureLod(uScene, clamp(uv + so, 0.0, 1.0), 0.0).r,
-                    textureLod(uScene, clamp(uv, 0.0, 1.0), 0.0).g,
-                    textureLod(uScene, clamp(uv - so, 0.0, 1.0), 0.0).b);
+    vec3 col = vec3(textureLod(uScene, clamp(uv + so, 0.0, 1.0), lod).r,
+                    textureLod(uScene, clamp(uv, 0.0, 1.0), lod).g,
+                    textureLod(uScene, clamp(uv - so, 0.0, 1.0), lod).b);
     vec3 mean = textureLod(uCover, vec2(0.5), uCoverLods).rgb;
     vec3 tint = mean / max(max(mean.r, max(mean.g, mean.b)), 0.06);
     tint = mix(vec3(1.0), tint, 0.85);
@@ -1547,7 +1550,9 @@ void main() {
 }
 """
 
-    val SCREEN_FX: String = SCREEN_FX_HEAD + SCREEN_NOISE + SCREEN_COLOR + SCREEN_FX_MAIN
+    // Starts with a literal so tools/shaders/check_shaders.py resolves and compiles it.
+    val SCREEN_FX: String = """#version 300 es
+""" + SCREEN_FX_HEAD + SCREEN_NOISE + SCREEN_COLOR + SCREEN_FX_MAIN
 
     /**
      * Pre-blur of the background: the cropped cover, blurred once per frame into a

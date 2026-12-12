@@ -336,6 +336,7 @@ internal class EternoGpuRenderer(
     private var coverScreenFxCopy = 0
     private var coverScreenFxCopyW = 0
     private var coverScreenFxCopyH = 0
+    private val coverInvalidate = IntArray(1)
     private var coverSceneCopy = 0
     private var coverSceneCopyW = 0
     private var coverSceneCopyH = 0
@@ -2272,6 +2273,14 @@ internal class EternoGpuRenderer(
         }
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, coverScreenFxCopy)
         GLES30.glCopyTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, viewport[0], viewport[1], vw, vh)
+        // The mosaic reads mips that average each block (same colour at any output size).
+        val mosaic = coverScreenFx[13] > .001f
+        if (mosaic) GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER,
+            if (mosaic) GLES30.GL_LINEAR_MIPMAP_LINEAR else GLES30.GL_LINEAR)
+        // Every pixel is redrawn opaque: tilers (Mali) need not reload the old colour.
+        coverInvalidate[0] = if (fbo == 0) GLES30.GL_COLOR else GLES30.GL_COLOR_ATTACHMENT0
+        GLES30.glInvalidateFramebuffer(GLES30.GL_FRAMEBUFFER, 1, coverInvalidate, 0)
         texture(4, coverArt.id)
         GLES30.glUseProgram(p)
         uniform1i(p, "uScene", 7)
@@ -2289,6 +2298,13 @@ internal class EternoGpuRenderer(
             coverBeatRgb[0], coverBeatRgb[1], coverBeatRgb[2], sf[14])
         uniform1f(p, "uBeatColorMode", coverBeatRgb[3])
         GLES30.glDisable(GLES30.GL_BLEND)
+        // Its own empty VAO (gl_VertexID quad): never a VAO left bound by another pass.
+        if (coverVao == 0) {
+            val ids = IntArray(1)
+            GLES30.glGenVertexArrays(1, ids, 0)
+            coverVao = ids[0]
+        }
+        GLES30.glBindVertexArray(coverVao)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         // Unit 7 must not keep a texture that is also the target's source next frame.
         GLES30.glActiveTexture(GLES30.GL_TEXTURE7)
@@ -2653,7 +2669,8 @@ internal class EternoGpuRenderer(
         // No square on the stage: the Shorts card draws it, or the template hides it (1.19.0).
         val noSquare = player || !c.coverVisible
         if (!player) coverPlayerText.release()
-        if (!player && coverScreenFxCopy != 0) {
+        // The copy lives only while a screen effect is set (not toggled by the sections).
+        if ((!player || !CoverExtras.screenFxOn(c)) && coverScreenFxCopy != 0) {
             GLES30.glDeleteTextures(1, intArrayOf(coverScreenFxCopy), 0)
             coverScreenFxCopy = 0; coverScreenFxCopyW = 0; coverScreenFxCopyH = 0
         }
@@ -2783,8 +2800,8 @@ internal class EternoGpuRenderer(
             if (player) coverRingBox[CoverPlayerMath.BOX_HW] else 0f, if (player) coverRingBox[CoverPlayerMath.BOX_HH] else 0f)
         uniform1f(p, "uRingBoxR", if (player) coverRingBox[CoverPlayerMath.BOX_R] else 0f)
         // The ring opens and closes with the card, never before it.
-        val ringOpen = if (player) CoverPlayerMath.intro(c.playerIntro, mediaSec - CoverOpening.delay(c),
-            duration - CoverOpening.delay(c)) else 1f
+        val ringOpen = if (player) CoverPlayerMath.ringOpen(c.playerStyle, CoverPlayerMath.intro(c.playerIntro,
+            mediaSec - CoverOpening.delay(c), duration - CoverOpening.delay(c))) else 1f
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRing"), if (ringRound) c.ringStyle.shaderValue else 0f,
             c.ringAmount * (.4f + .6f * level) * ringOpen, c.ringGap,
             (if (directOn) react else engine.bass).coerceIn(0f, 1f))

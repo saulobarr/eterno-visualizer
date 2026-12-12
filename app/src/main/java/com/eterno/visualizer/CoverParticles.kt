@@ -122,7 +122,7 @@ uniform float uCoverS;       // square side
 uniform float uCoverRot;     // square rotation (rad)
 uniform vec2 uTilt;          // 3D lean of the square (yaw, pitch), as the stage pass (1.33.0)
 uniform float uCoverH;       // outline height / side (cassette 0.64, else 1)
-uniform int uStyle;          // 1 sparks, 2 embers, 3 smoke, 4 rain, 5 lightning
+uniform int uStyle;          // CoverParticleStyle.shaderValue (1..12); max life must stay <= lifeSec()
 uniform int uBursts;
 uniform float uAge[10];
 uniform float uStrength[10];
@@ -134,7 +134,7 @@ out vec2 vQuad;
 out float vLife;
 out float vAlpha;
 flat out int vRound;
-flat out int vShape;         // 1.37.0: 0 streak/round (vRound), 2 ring, 3 star, 4 card
+flat out int vShape;         // 1.37.0: 0 streak/round (vRound), 1 petal, 2 ring, 3 star, 4 card
 flat out vec3 vBase;
 uniform sampler2D uCover;    // for the cover's mean colour
 uniform float uCoverLods;
@@ -212,7 +212,8 @@ void main() {
         vRound = 0;
     } else {
         // Stronger kicks release more particles.
-        if (fk >= float(PER) * clamp((0.25 + st * st) * uDensity, 0.0, 1.0)) return;
+        float nAlive = floor(float(PER) * clamp((0.25 + st * st) * uDensity, 0.0, 1.0));
+        if (fk >= nAlive) return;
         vec2 p0, v0, acc;
         float drag;
         if (uStyle == 1) {
@@ -295,15 +296,15 @@ void main() {
             // Fireworks: one shell above the square bursting into a falling sphere.
             life = 1.1 + 0.5 * h(sd + 1.0);
             float bs = uSeed[b];
-            vec2 shell = uCoverC + vec2((h(bs * 1.7) - 0.5) * uCoverS * 1.2, uCoverS * 0.55 + 0.02);
-            float ang = (fk + 0.5 * h(sd + 2.0)) / float(PER) * 6.2831853;
+            vec2 shell = uCoverC + vec2((h(fract(bs * 0.1031) * 17.0) - 0.5) * uCoverS * 1.2, uCoverS * 0.55 + 0.02);
+            float ang = (fk + 0.5 * h(sd + 2.0)) / max(nAlive, 1.0) * 6.2831853;
             p0 = shell;
             v0 = vec2(cos(ang), sin(ang)) * (0.22 + 0.16 * h(sd + 3.0)) * (0.65 + 0.55 * st) * sp;
             acc = vec2(0.0, -0.32);
             drag = 1.8;
             w = 0.0034 * sz; len = 0.006 * sz;
             vRound = 0;
-            if (uColor.w > 0.5) vBase = hue(h(bs * 2.3));
+            if (uColor.w > 0.5) vBase = hue(h(fract(bs * 0.1031) * 23.0));
         } else if (uStyle == 12) {
             // Glitter: fine dust thrown from every edge.
             life = 0.8 + 0.5 * h(sd + 1.0);
@@ -340,7 +341,7 @@ void main() {
         if (uStyle == 8) pos += vec2(sin(t * 1.9 + sd), cos(t * 1.3 + sd)) * 0.012;
         if (uStyle == 10) pos.x += sin(t * 1.7 + sd) * 0.018;
         float speed = length(vel);
-        if (vShape == 4 || vShape == 1 && vRound == 0) {
+        if (vShape == 4 || vShape == 1) {
             // Confetti and petals tumble instead of pointing along their path.
             float spin = (uStyle == 6 ? 7.0 : 2.2) * (h(sd + 8.0) - 0.5) * 2.0;
             dir = vec2(cos(spin * t + sd), sin(spin * t + sd));
@@ -353,11 +354,11 @@ void main() {
         vAlpha = fadeIn * (1.0 - vLife) * (1.0 - vLife) * (0.65 + 0.6 * st);
         if (uStyle == 3) vAlpha *= 0.55;
         // Twinkle: stars, glitter and the end of a firework.
-        if (uStyle == 9 || uStyle == 12) vAlpha *= 0.55 + 0.45 * sin(t * 19.0 + sd * 5.0);
-        if (uStyle == 11 && vLife > 0.55) vAlpha *= 0.5 + 0.5 * sin(t * 23.0 + sd * 3.0);
+        if (uStyle == 9 || uStyle == 12) vAlpha *= 0.55 + 0.45 * sin(t * 19.0 + fract(sd * 0.37) * 6.2831853);
+        if (uStyle == 11) vAlpha *= mix(1.0, 0.5 + 0.5 * sin(t * 23.0 + fract(sd * 0.53) * 6.2831853), smoothstep(0.5, 0.6, vLife));
         if (uStyle == 7 || uStyle == 10) vAlpha = fadeIn * (1.0 - vLife) * (0.55 + 0.4 * st);
         // Confetti and petals stay solid while they fall and fade only at the end.
-        if (uStyle == 6 || uStyle == 8) vAlpha = (1.0 - vLife * vLife * vLife) * (0.75 + 0.35 * st);
+        if (uStyle == 6 || uStyle == 8) vAlpha = min((1.0 - vLife * vLife * vLife) * (0.75 + 0.35 * st), 1.0);
         if (uStyle == 11 || uStyle == 12) vAlpha = min(vAlpha * 1.6, 1.0);
     }
     int ids[6] = int[6](0, 1, 2, 2, 1, 3);
@@ -394,6 +395,7 @@ void main() {
         vec2 q = abs(vQuad);
         a = exp(-q.x * 9.0) * exp(-q.y * 1.8) + exp(-q.y * 9.0) * exp(-q.x * 1.8);
         a = min(a + exp(-dot(q, q) * 10.0), 1.0);
+        a *= 1.0 - smoothstep(0.75, 1.0, max(q.x, q.y));
     } else if (vShape == 4) {
         // Confetti card: flat colour with soft edges.
         vec2 q = abs(vQuad);

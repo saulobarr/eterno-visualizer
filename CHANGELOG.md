@@ -14,6 +14,7 @@ Mudanças técnicas registradas em ordem cronológica, separando código, CI e t
   - **Purpurina:** pó fino de brilho explode das bordas e cintila.
 - Com "Cor da capa", confete, estrelas e fogos usam várias cores; com cor própria, usam a cor escolhida.
 - Fumaça, confete e pétalas agora são pintados por cima (sem somar luz), então ficam com a cor certa em fundo claro.
+- Correções da revisão: o fogo de artifício estoura sempre em círculo inteiro, mesmo com pouca quantidade; as pontas das estrelas não são mais cortadas; o brilho que pisca é igual em qualquer celular.
 
 ## [1.36.0-color-sheen · Cor da imagem e brilho passando] — 2026-12-12
 

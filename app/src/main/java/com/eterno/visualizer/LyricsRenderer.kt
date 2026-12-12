@@ -197,7 +197,11 @@ internal class LyricsRenderer(private val context: Context?) {
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, postTex)
         GLES30.glUniform1i(uniforms.loc(p, "uScene"), 0)
         GLES30.glUniform1f(uniforms.loc(p, "uAspect"), width.toFloat() / height.coerceAtLeast(1))
-        GLES30.glUniform4f(uniforms.loc(p, "uCam"), camState[LyricCameraMath.ZOOM], camState[LyricCameraMath.ROT],
+        // Glitch and whip read up to ~0.08 outside the frame: a little extra zoom while they play
+        // keeps the clamped edge column from stretching in.
+        val trStyle = transState[LyricTransitionMath.STYLE]
+        val edgeZoom = if (trStyle == 4f || trStyle == 5f) 1f + .09f * transState[LyricTransitionMath.AMOUNT] else 1f
+        GLES30.glUniform4f(uniforms.loc(p, "uCam"), camState[LyricCameraMath.ZOOM] * edgeZoom, camState[LyricCameraMath.ROT],
             camState[LyricCameraMath.X], camState[LyricCameraMath.Y])
         GLES30.glUniform4f(uniforms.loc(p, "uTrans"), transState[LyricTransitionMath.STYLE], transState[LyricTransitionMath.AMOUNT],
             transState[LyricTransitionMath.PHASE], transState[LyricTransitionMath.SEED])
@@ -1423,15 +1427,21 @@ out vec4 frag;
 uniform sampler2D uScene;
 uniform float uAspect;
 uniform vec4 uCam;   // zoom, roll (rad), shift x, shift y (frame-height units)
-uniform vec4 uTrans; // 1.63.0: style, amount (0..1), phase (-1..1), seed
+uniform vec4 uTrans; // 1.63.0: style, amount (0..1), phase (-1..1), seed + 8 × glitch steps
+vec2 gCS;            // cos / sin of the roll, once per pixel
 vec3 scene(vec2 uv) {
     vec2 p = (uv - 0.5) * vec2(uAspect, 1.0) - uCam.zw;
-    float c = cos(uCam.y), s = sin(uCam.y);
-    p = mat2(c, s, -s, c) * p / max(uCam.x, 1.0);
+    p = mat2(gCS.x, gCS.y, -gCS.y, gCS.x) * p / max(uCam.x, 1.0);
     return texture(uScene, p / vec2(uAspect, 1.0) + 0.5).rgb;
 }
-float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+// Integer hash: exact on every GPU (a sin hash loses precision on large arguments).
+float hash(int a, int b) {
+    uint n = uint(a) * 374761393u + uint(b) * 668265263u;
+    n = (n ^ (n >> 13u)) * 1274126177u;
+    return float(n >> 8u) / 16777216.0;
+}
 void main() {
+    gCS = vec2(cos(uCam.y), sin(uCam.y));
     int st = int(uTrans.x + 0.5);
     float a = clamp(uTrans.y, 0.0, 1.0);
     float ph = clamp(uTrans.z, -1.0, 1.0);
@@ -1450,11 +1460,13 @@ void main() {
         for (int i = 0; i < 12; i++) col += scene(uv + vec2(dir * (float(i) / 11.0 - 0.5) * a * 0.16, 0.0));
         col /= 12.0;
     } else if (st == 4 && a > 0.001) {
-        // Glitch: some horizontal slices slide, colours split; the pattern jumps 8 times per window.
-        float band = floor(uv.y * 18.0);
-        float step8 = floor((ph * 0.5 + 0.5) * 8.0);
-        float h = hash(vec2(band, uTrans.w * 13.0 + step8));
-        float on = step(0.55, hash(vec2(band + 7.0, step8 - uTrans.w)));
+        // Glitch: some horizontal slices slide, colours split; the pattern changes [steps] times per window.
+        int seed = int(mod(uTrans.w, 8.0) + 0.5);
+        float steps = max(floor(uTrans.w / 8.0), 1.0);
+        int stp = int(min(floor((ph * 0.5 + 0.5) * steps), steps - 1.0));
+        int band = int(floor(uv.y * 18.0));
+        float h = hash(band, seed * 16 + stp);
+        float on = step(0.55, hash(band + 101, seed * 16 + stp + 7));
         vec2 g = uv + vec2((h - 0.5) * 0.14 * a * on, 0.0);
         float sp = 0.012 * a;
         col = vec3(scene(g + vec2(sp, 0.0)).r, scene(g).g, scene(g - vec2(sp, 0.0)).b);

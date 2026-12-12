@@ -63,4 +63,31 @@ class LyricsTransitionsTest {
         assertEquals(LyricTransition(), LyricExtras.fromJson(JSONObject("{}")).transition)
         assertEquals(LyricTransition.MAX_SEC, LyricTransition(seconds = 99f).sanitized().seconds)
     }
+
+    /** Close lines: windows meet halfway, so the envelope never jumps from one frame to the next. */
+    @Test
+    fun closeCuesNeverCutEachOther() {
+        val tr = LyricTransition(LyricTransitionStyle.FLASH, seconds = 1.5f)
+        val cues = longArrayOf(5000L, 6000L, 7000L, 9500L)
+        var prev = 0f
+        var t = 3500L
+        while (t < 11_500L) {
+            LyricTransitionMath.evaluate(tr, cues, t, out)
+            val a = out[LyricTransitionMath.AMOUNT]
+            assertTrue("t=$t jump ${a - prev}", kotlin.math.abs(a - prev) < .02f)
+            prev = a; t += 5L
+        }
+        LyricTransitionMath.evaluate(tr, cues, 6000L, out)
+        assertEquals(1f, out[LyricTransitionMath.AMOUNT], 1e-6f)
+    }
+
+    /** Glitch pattern changes stay under ~12 Hz whatever the window. */
+    @Test
+    fun glitchStepsStaySlow() {
+        for (sec in listOf(.2f, .6f, 1.5f)) {
+            LyricTransitionMath.evaluate(LyricTransition(LyricTransitionStyle.GLITCH, seconds = sec), longArrayOf(5000L), 5000L, out)
+            val steps = (out[LyricTransitionMath.SEED] / 8f).toInt()
+            assertTrue("$sec s: $steps", steps in 2..8 && steps / sec <= 12f)
+        }
+    }
 }

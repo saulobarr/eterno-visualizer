@@ -62,7 +62,7 @@ internal object LyricTransitionMath {
     const val STYLE = 0  // shader value, 0 = none
     const val AMOUNT = 1 // 0..1 envelope × amount
     const val PHASE = 2  // -1 at the start of the window, 0 at the line, 1 at the end
-    const val SEED = 3   // cue index, for the glitch pattern
+    const val SEED = 3   // glitch: pattern seed (0..7) + 8 × pattern changes per window (2..8)
     const val SIZE = 4
 
     private val CYCLE = LyricTransitionStyle.values().filter { it.shader > 0f }
@@ -94,18 +94,31 @@ internal object LyricTransitionMath {
     fun evaluate(tr: LyricTransition, cues: LongArray, timeMs: Long, out: FloatArray) {
         out.fill(0f)
         if (!tr.active || cues.isEmpty()) return
-        val half = (tr.seconds * 500f).toLong().coerceAtLeast(1L)
-        // The nearest cue: the last one at or before t + half.
-        val i = MusicEventBus.floor(cues, timeMs + half)
+        val full = (tr.seconds * 500f).toLong().coerceAtLeast(1L)
+        // The cue whose window holds t. Windows of close cues are shortened to meet halfway,
+        // so one never cuts the other off in the middle (no one-frame jump).
+        val i = MusicEventBus.floor(cues, timeMs + full)
         if (i < 0) return
-        // Close cues (lines every few hundred ms) share the window: the later one wins.
-        val d = timeMs - cues[i]
+        var k0 = i
+        if (i > 0 && timeMs - cues[i - 1] < cues[i] - timeMs) k0 = i - 1
+        val half = halfWindow(cues, k0, full)
+        val d = timeMs - cues[k0]
         if (d < -half || d > half) return
         val u = d.toFloat() / half
         val k = 1f - kotlin.math.abs(u)
-        out[STYLE] = styleAt(tr, i).shader
+        out[STYLE] = styleAt(tr, k0).shader
         out[AMOUNT] = k * k * (3f - 2f * k) * tr.amount
         out[PHASE] = u
-        out[SEED] = (i % 97).toFloat()
+        // Glitch pattern changes at most ~10 per second (under 12 Hz: the 30 fps MP4 shows what the preview shows).
+        val steps = Math.round(half * 2f / 100f).coerceIn(2, 8)
+        out[SEED] = (k0 % 8 + 8 * steps).toFloat()
+    }
+
+    /** Half the window of cue [k], ms: never past halfway to its neighbours. */
+    fun halfWindow(cues: LongArray, k: Int, full: Long): Long {
+        var h = full
+        if (k > 0) h = minOf(h, (cues[k] - cues[k - 1]) / 2)
+        if (k < cues.size - 1) h = minOf(h, (cues[k + 1] - cues[k]) / 2)
+        return h.coerceAtLeast(1L)
     }
 }

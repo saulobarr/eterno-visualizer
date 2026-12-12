@@ -105,18 +105,7 @@ internal object LyricCinemaMath {
             LyricCinemaBars.OFF -> 0f
             LyricCinemaBars.ALWAYS -> 1f
             LyricCinemaBars.KICK -> KICK_REST + (1f - KICK_REST) * kick.coerceIn(0f, 1f)
-            LyricCinemaBars.CHORUS -> {
-                val slide = (c.slideSec * 1000f).coerceAtLeast(1f)
-                var best = 0f
-                var k = 0
-                while (k + 1 < spans.size) {
-                    val inT = ((timeMs - (spans[k] - slide)) / slide).coerceIn(0f, 1f)
-                    val outT = ((spans[k + 1] + slide - timeMs) / slide).coerceIn(0f, 1f)
-                    best = maxOf(best, smooth(minOf(inT, outT)))
-                    k += 2
-                }
-                best
-            }
+            LyricCinemaBars.CHORUS -> LyricSectionMath.amount(spans, timeMs, c.slideSec * 1000f)
         }
         return c.barSize * amount
     }
@@ -128,6 +117,4 @@ internal object LyricCinemaMath {
         out[1] = ((t * .4) % (2 * PI)).toFloat()
         out[2] = ((t * .9) % (2 * PI)).toFloat()
     }
-
-    private fun smooth(x: Float) = x * x * (3f - 2f * x)
 }

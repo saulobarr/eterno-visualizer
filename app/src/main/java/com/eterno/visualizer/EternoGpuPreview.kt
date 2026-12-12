@@ -439,8 +439,9 @@ internal class EternoGpuRenderer(
      * The live preview (also when it pins the time for the lyrics trial) never does.
      */
     @Volatile var strictMedia = false
-    /** Why an export could not read its background media, or null. */
-    val mediaFailure: String? get() = coverMedia.strictFailure
+        set(v) { field = v; lyricsRenderer.strictMedia = v }
+    /** Why an export could not read its background media (Cover Stage or Lyrics), or null. */
+    val mediaFailure: String? get() = coverMedia.strictFailure ?: lyricsRenderer.mediaFailure
     /**
      * Automatic light mode for the live preview only. When the phone cannot hold
      * the target frame rate for a few seconds, the preview steps down one quality
@@ -766,6 +767,8 @@ internal class EternoGpuRenderer(
         }
         // 1.62.0: the Lyrics camera's full-frame target is not needed in other scenes.
         lyricsRenderer.releaseCamera()
+        // 1.67.0: and its background clips (decoders and pictures).
+        lyricsRenderer.releaseMedia()
         val liteKey = "${s.scene}:${s.quality}"
         if (liteKey != autoLiteKey) { autoLiteKey = liteKey; autoLiteLevel = 0; lowFpsSeconds = 0 }
         val quality = if (requestedUs != null) s.quality
@@ -4329,11 +4332,12 @@ internal class EternoGpuRenderer(
      * itself can be the target: native pixels, but without the 2-pass bloom.
      */
     /** 1.32.0: gives the background video's hardware decoder back; any thread. */
-    fun releaseMediaDecoder() = coverMedia.releaseDecoder()
+    fun releaseMediaDecoder() { coverMedia.releaseDecoder(); lyricsRenderer.releaseMediaDecoders() }
 
     /** 1.32.0: frees the background media and its GL objects (GL thread). */
     fun releaseMedia() {
         coverMedia.release()
+        lyricsRenderer.releaseMedia()
         coverMediaBlur?.destroy()
         coverMediaBlur = null
     }

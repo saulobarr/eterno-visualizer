@@ -778,6 +778,34 @@ internal fun CoverStagePanel(
             }
         }
 
+        PersonalizationGroup("🧊", "Player 3D",
+            if (c.player3d.on) "Capa e cartão dos Shorts em profundidade"
+            else "Inclina e respira com o beat; vidro, piso espelhado e borda", c.player3d.on) {
+            CompactLevel("Inclinação 3D", c.player3d.tilt, 0f..1f, default = 0f) {
+                set(c.copy(player3d = c.player3d.copy(tilt = it)))
+            }
+            CompactLevel("Respira no kick", c.player3d.breathe, 0f..1f, default = 0f) {
+                set(c.copy(player3d = c.player3d.copy(breathe = it)))
+            }
+            CompactLevel("Piso espelhado", c.player3d.floor, 0f..1f, default = 0f) {
+                set(c.copy(player3d = c.player3d.copy(floor = it)))
+            }
+            Text("Inclinação, respiração e piso valem para a capa do palco (sem player) e para o cartão do Player. " +
+                "Na capa, o piso usa o maior valor entre ele e o Reflexo.",
+                color = EternoColors.Muted, fontSize = 11.sp)
+            CompactLevel("Vidro que entorta o fundo · cartão", c.player3d.refract, 0f..1f, default = 0f) {
+                set(c.copy(player3d = c.player3d.copy(refract = it)))
+            }
+            CompactLevel("Espectro na borda · cartão", c.player3d.edge, 0f..1f, default = 0f) {
+                set(c.copy(player3d = c.player3d.copy(edge = it)))
+            }
+            CompactToggle("Rastro de movimento · cartão", c.player3d.trail) {
+                set(c.copy(player3d = c.player3d.copy(trail = it)))
+            }
+            Text("Os três últimos aparecem quando o Player · Shorts está ligado. O balanço segue o tempo de " +
+                "mídia; o aceno no kick aparece depois que a análise termina. Igual na exportação.", color = EternoColors.Muted, fontSize = 11.sp)
+        }
+
         PersonalizationGroup("🎬", "Efeitos de cinema",
             "Grade de filme, faixas pretas, risco anamórfico e rampa de velocidade", CoverCinemaFx.active(c)) {
             Text("Grade de cor", color = EternoColors.Text, fontSize = 12.sp)

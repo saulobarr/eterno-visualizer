@@ -180,6 +180,8 @@ data class CoverStageControls(
     val dropFx: CoverDropFx = CoverDropFx(),
     // 1.41.0 automatic beat edit: a different cut on the chosen kicks.
     val editFx: CoverEditFx = CoverEditFx(),
+    // 1.42.0 Player 3D: tilt, breath, glass lens, mirrored floor, edge spectrum, trail.
+    val player3d: CoverPlayer3dFx = CoverPlayer3dFx(),
     // Extra effects (0 = off).
     val fxDust: Float = 0f,
     val fxLightLeak: Float = 0f,
@@ -514,6 +516,7 @@ data class CoverStageControls(
         distortFx = distortFx.sanitized(),
         dropFx = dropFx.sanitized(),
         editFx = editFx.sanitized(),
+        player3d = player3d.sanitized(),
         fxDust = fxDust.unit(0f),
         fxLightLeak = fxLightLeak.unit(0f),
         fxSheen = fxSheen.unit(0f),
@@ -1222,6 +1225,12 @@ internal object CoverStageJson {
         put("editAmount", c.editFx.amount.toDouble())
         put("editDensity", c.editFx.density.toDouble())
         put("editDrops", c.editFx.onlyDrops)
+        put("p3dTilt", c.player3d.tilt.toDouble())
+        put("p3dBreathe", c.player3d.breathe.toDouble())
+        put("p3dRefract", c.player3d.refract.toDouble())
+        put("p3dFloor", c.player3d.floor.toDouble())
+        put("p3dEdge", c.player3d.edge.toDouble())
+        put("p3dTrail", c.player3d.trail)
         put("fxDust", c.fxDust.toDouble())
         put("fxLightLeak", c.fxLightLeak.toDouble())
         put("fxSheen", c.fxSheen.toDouble())
@@ -1504,6 +1513,14 @@ internal object CoverStageJson {
                 amount = f("editAmount", d.editFx.amount),
                 density = f("editDensity", d.editFx.density),
                 onlyDrops = o.optBoolean("editDrops", d.editFx.onlyDrops),
+            ),
+            player3d = CoverPlayer3dFx(
+                tilt = f("p3dTilt", d.player3d.tilt),
+                breathe = f("p3dBreathe", d.player3d.breathe),
+                refract = f("p3dRefract", d.player3d.refract),
+                floor = f("p3dFloor", d.player3d.floor),
+                edge = f("p3dEdge", d.player3d.edge),
+                trail = o.optBoolean("p3dTrail", d.player3d.trail),
             ),
             fxDust = f("fxDust", d.fxDust),
             fxLightLeak = f("fxLightLeak", d.fxLightLeak),

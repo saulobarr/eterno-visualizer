@@ -8,7 +8,7 @@ Pedido do fundador: "pode mesclar e continuar com o desenvolvimento".
 - [x] Bloco 29, 1.29.0-cover-shatter: a capa quebra em cacos 3D em cada drop e volta ao lugar, pelo tempo de mídia.
 - [x] Bloco 30, 1.30.0-opening-card: cartão de abertura com 3 estilos (Cinema, Vidro, Neon), chamada, título, linha e artista.
 - [x] Bloco 31, 1.31.0-track-list: lista de faixas para mixes, com a faixa atual destacada e cópia dos capítulos para o YouTube.
-- [ ] Teste no Redmi do lote 28–31.
+- [x] Teste no Redmi do lote 28–31: APK 1.31.0 aprovado pelo fundador; PRs #165, #166, #167 e #168 mesclados.
 - [ ] Depois: keyframes na Capa, fundo alternativo, cubo 3D, karaokê nos Shorts, loop perfeito.
 
 ## Lote dos blocos 24–27 (11/12)

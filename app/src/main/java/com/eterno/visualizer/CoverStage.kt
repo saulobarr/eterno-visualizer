@@ -987,7 +987,7 @@ internal object CoverStageMath {
                 y0 = cy - h * .5f + c.songOffsetY.coerceIn(-1f, 1f) * side * .5f
             }
             CoverTextPlace.BELOW -> {
-                val top = cy - side * .5f - TEXT_GAP
+                val top = cy - side * .5f * c.coverShape.heightFrac - TEXT_GAP
                 val room = top - (-.5f + m)
                 if (h > room) { h = max(room, .03f); w = h * ta }
                 x0 = cx - w * .5f + c.songOffsetX.coerceIn(-1f, 1f) * aspect * .25f

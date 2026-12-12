@@ -90,7 +90,7 @@ uniform vec4 uFxB;            // VHS snow, tape colour, lens aberration, CRT cur
 uniform float uMosaic;        // blocks right after a kick (0 = off)
 uniform vec4 uFxC;            // tape sway, interference bar, bloom, halftone (1.23.0)
 uniform vec4 uFxD;            // depth of field, duotone, -, - (1.23.0)
-uniform vec4 uVinyl;          // 1 = vinyl record, spin angle (rad), label radius (share of the record), - (1.25.0)
+uniform vec4 uVinyl;          // shape (0 square, 1 vinyl, 2 CD, 3 cassette), spin angle (rad), label radius, song progress (cassette)
 uniform float uBeatVig;       // beat vignette, already shaped by the music (0..1)
 uniform vec4 uBeatColor;      // rgb, amount (already shaped by the kick)
 uniform float uBeatColorMode; // 0 = cover tint, 1 = rgb, 2 = saturation
@@ -217,8 +217,15 @@ float sdRoundBox(vec2 q, float r) {
     return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r;
 }
 
-// Outline of the artwork: the rounded square, or the round record (1.25.0).
+float sdRect(vec2 p, vec2 b, float r) {
+    vec2 d = abs(p) - b + r;
+    return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r;
+}
+
+// Outline of the artwork: the rounded square, a round disc (vinyl 1.25.0, CD 1.28.0)
+// or a cassette (1.28.0), 1 wide and 0.64 tall.
 float sdCover(vec2 q, float r) {
+    if (uVinyl.x > 2.5) return sdRect(q, vec2(0.5, 0.32), 0.035);
     return uVinyl.x > 0.5 ? length(q) - 0.5 : sdRoundBox(q, r);
 }
 
@@ -249,6 +256,81 @@ vec3 vinylDisc(vec2 q, vec2 labUv, vec2 labDx, vec2 labDy, float fwR, vec3 tint,
     c *= 1.0 - 0.35 * (smoothstep(lab - 0.012 - lw, lab - 0.012, r) - smoothstep(lab - 0.006, lab - 0.006 + lw, r));
     float hole = 1.0 - smoothstep(0.028 - lw, 0.028 + lw, r);
     return mix(c, vec3(0.01), hole);
+}
+
+// Compact disc (1.28.0): the cover printed on the whole disc, turning with it, a
+// rainbow glint that stays put, the clear hub and the centre hole.
+vec3 cdDisc(vec2 q, vec2 labUv, vec2 labDx, vec2 labDy, float fwR, vec3 tint, float kick) {
+    float r = length(q) * 2.0;
+    float lw = fwR + 1e-4;
+    vec3 art = textureGrad(uCover, labUv, labDx, labDy).rgb * 0.94;
+    // Glint: two opposite streaks from the light, coloured by the radius (diffraction).
+    vec2 dir = vec2(0.62161, 0.78333);
+    float gx = abs(dot(q, dir)) / max(length(q), 1e-4);
+    float g2 = gx * gx;
+    float g4 = g2 * g2;
+    float glint = g4 * g4 * smoothstep(0.36, 0.45, r);
+    vec3 rainbow = 0.5 + 0.5 * cos(6.2831853 * (r * 1.7 + gx * 0.6 + vec3(0.0, 0.33, 0.67)));
+    vec3 c = art + (rainbow * 0.38 + vec3(0.12) + tint * 0.05) * glint * (0.8 + 0.3 * kick);
+    // Data edge and a bright rim.
+    c = mix(c, vec3(0.80), (smoothstep(0.955, 0.975, r) - smoothstep(0.985, 1.0, r)) * 0.55);
+    // Clear plastic hub, a mirror ring, then the hole.
+    float hub = 1.0 - smoothstep(0.30 - lw, 0.30 + lw, r);
+    c = mix(c, mix(art, vec3(0.78, 0.80, 0.84), 0.70), hub);
+    float ring = smoothstep(0.20 - lw, 0.20 + lw, r) * (1.0 - smoothstep(0.26 - lw, 0.26 + lw, r));
+    c = mix(c, vec3(0.90) + rainbow * 0.08, ring * 0.6);
+    float hole = 1.0 - smoothstep(0.075 - lw, 0.075 + lw, r);
+    return mix(c, vec3(0.015), hole);
+}
+
+// Cassette (1.28.0), local q with y up, body 1 x 0.64: the cover on the sticker, two
+// reels turning in the window (the tape moves from left to right as the song plays).
+vec3 cassette(vec2 q, vec2 labUv, vec2 labDx, vec2 labDy, float fw, vec3 tint, float kick, float ang, float prog) {
+    float aa = max(fw, 1e-4);
+    vec3 body = vec3(0.085, 0.085, 0.095) * (1.0 + 0.25 * q.y);
+    float edge = sdRect(q, vec2(0.5, 0.32), 0.035);
+    body += vec3(0.10) * (1.0 - smoothstep(0.0, 0.02, -edge)) * smoothstep(-0.3, 0.3, q.y);
+    vec3 c = body;
+    // Sticker with the cover.
+    vec2 sc = vec2(0.0, 0.105);
+    float ds = sdRect(q - sc, vec2(0.43, 0.165), 0.02);
+    vec3 art = textureGrad(uCover, labUv, labDx, labDy).rgb;
+    c = mix(c, art, clamp(0.5 - ds / aa, 0.0, 1.0));
+    // Window.
+    vec2 wc = vec2(0.0, -0.14);
+    float dw = sdRect(q - wc, vec2(0.26, 0.068), 0.03);
+    float inW = clamp(0.5 - dw / aa, 0.0, 1.0);
+    vec3 win = vec3(0.035, 0.034, 0.04);
+    float p = clamp(prog, 0.0, 1.0);
+    for (int i = 0; i < 2; i++) {
+        float sx = i == 0 ? -0.155 : 0.155;
+        vec2 h = q - vec2(sx, wc.y);
+        float rh = length(h);
+        float tape = i == 0 ? mix(0.118, 0.052, p) : mix(0.052, 0.118, p);
+        win = mix(win, vec3(0.13, 0.085, 0.06) * (0.85 + 0.15 * kick), clamp(0.5 - (rh - tape) / aa, 0.0, 1.0));
+        // Hub: a white ring with six teeth, turning.
+        float hub = clamp(0.5 - (rh - 0.040) / aa, 0.0, 1.0) * clamp(0.5 - (0.026 - rh) / aa, 0.0, 1.0);
+        vec2 hr = rot(h, ang);
+        float teeth = 0.0;
+        if (rh < 0.03) {
+            float a = atan(hr.y, hr.x + 1e-6);
+            teeth = smoothstep(0.55, 0.85, cos(a * 6.0)) * clamp(0.5 - (rh - 0.029) / aa, 0.0, 1.0)
+                * clamp(0.5 - (0.017 - rh) / aa, 0.0, 1.0);
+        }
+        win = mix(win, vec3(0.88), max(hub, teeth));
+    }
+    // Smoked glass sheen.
+    win += vec3(0.05) * smoothstep(0.0, 0.06, q.y - wc.y + 0.02);
+    c = mix(c, win, inW);
+    // Bottom plate and screws.
+    float plate = sdRect(q - vec2(0.0, -0.275), vec2(0.34, 0.045), 0.02);
+    c = mix(c, c * 1.35 + vec3(0.02), clamp(0.5 - plate / aa, 0.0, 1.0));
+    for (int i = 0; i < 4; i++) {
+        vec2 sp = vec2(i < 2 ? -0.455 : 0.455, (i == 0 || i == 2) ? 0.275 : -0.275);
+        float dsc = length(q - sp) - 0.014;
+        c = mix(c, vec3(0.45), clamp(0.5 - dsc / aa, 0.0, 1.0));
+    }
+    return c;
 }
 
 // Screen point (frame-height units, centre 0) to the square's local coords
@@ -693,7 +775,8 @@ void main() {
     vec2 local = coverLocal(Pc, C, S, rz);
     float d = sdCover(local, rr);
     float dScreen = d * S;
-    float floorY = C.y - 0.5 * S;
+    // The floor sits under the artwork: a cassette ends at 0.32, not 0.5.
+    float floorY = C.y - (uVinyl.x > 2.5 ? 0.32 : 0.5) * S;
     vec3 col = bg;
 
     if (uEcho > 0.001 && uEchoGate > 0.0 && uKickAge >= 0.0 && uKickAge < 0.9) {
@@ -817,9 +900,10 @@ void main() {
         vec2 pr = coverLocal(Pc, C, S, rz) * S;
         float r = length(pr);
         // A round record has no corners to clear: the ring hugs its edge.
-        float cornerR = uVinyl.x > 0.5 ? 1.0 : uCoverRadius;
+        float cornerR = (uVinyl.x > 0.5 && uVinyl.x < 2.5) ? 1.0 : (uVinyl.x > 2.5 ? 0.15 : uCoverRadius);
         float R0 = S * (0.5 + 0.21 * (1.0 - cornerR)) + 0.012 + 0.06 * uRing.z;
-        float o = r - R0;
+        // A cassette is a wide box: the ring follows its outline instead of a circle.
+        float o = uVinyl.x > 2.5 ? d * S - (0.02 * S + 0.012 + 0.06 * uRing.z) : r - R0;
         float reach = uRing.x > 9.5 ? 0.45 * uRing.y + 0.08 : 0.22 * uRing.y + 0.05;
         if (o > -0.02 && o < reach && r > 1e-4) {
             float a = fract(atan(pr.y, pr.x) / 6.2831853 + 0.25);
@@ -856,7 +940,7 @@ void main() {
                     float Rd = R0 + (0.012 + fi * 0.05 + lv * 0.08 * (1.0 + kickR * 0.3)) * uRing.y;
                     float da = (fract(a2 * N) - 0.5) / N * 6.2831853 * r;
                     float sz = (0.0045 + 0.014 * lv * (0.5 + th)) * (1.0 - 0.3 * fi);
-                    float d = length(vec2(da, r - Rd));
+                    float d = length(vec2(da, o - (Rd - R0)));
                     ring += smoothstep(sz, sz * 0.35, d) + exp(-d * 90.0) * 0.25 * lv;
                 }
             } else {
@@ -920,13 +1004,19 @@ void main() {
     vec2 labDx = artDx;
     vec2 labDy = artDy;
     float fwR = 0.0;
-    if (uVinyl.x > 0.5) {
+    if (uVinyl.x > 0.5 && uVinyl.x < 2.5) {
         float lr = max(uVinyl.z, 0.05);
         labUv = coverUv(clamp(rot(local, -uVinyl.y) / lr + 0.5, 0.0, 1.0));
         vec2 labS = coverUv(clamp(rot(localS, -uVinyl.y) / lr + 0.5, 0.0, 1.0));
         labDx = dFdx(labS) * mosaicPx;
         labDy = dFdy(labS) * mosaicPx;
         fwR = fwidth(length(localS) * 2.0);
+    } else if (uVinyl.x > 2.5) {
+        // Cassette sticker: the cover's middle band, unscaled across the width.
+        labUv = coverUv(clamp(vec2(local.x, local.y - 0.105) / 0.86 + 0.5, 0.0, 1.0));
+        vec2 labS = coverUv(clamp(vec2(localS.x, localS.y - 0.105) / 0.86 + 0.5, 0.0, 1.0));
+        labDx = dFdx(labS) * mosaicPx;
+        labDy = dFdy(labS) * mosaicPx;
     }
     if (uReflect > 0.001 && Pc.y < floorY) {
         float depth = floorY - Pc.y;
@@ -934,7 +1024,13 @@ void main() {
         if (dm < 0.02) {
             float edge = clamp(0.5 - dm / fwm, 0.0, 1.0);
             vec3 mirrored;
-            if (uVinyl.x > 0.5) {
+            if (uVinyl.x > 2.5) {
+                // Cassette: dark body with the sticker.
+                vec3 lab = textureLod(uCover, coverUv(clamp(vec2(lm.x, lm.y - 0.105) / 0.86 + 0.5, 0.0, 1.0)),
+                    1.2 + depth * 14.0).rgb;
+                float st = step(abs(lm.x), 0.43) * step(abs(lm.y - 0.105), 0.165);
+                mirrored = mix(vec3(0.08), lab, st);
+            } else if (uVinyl.x > 0.5) {
                 // Mirror the record, not the square art: dark disc with the turning label.
                 float lr = max(uVinyl.z, 0.05);
                 vec3 lab = textureLod(uCover, coverUv(clamp(rot(lm, -uVinyl.y) / lr + 0.5, 0.0, 1.0)),
@@ -954,8 +1050,11 @@ void main() {
     float fw = max(fwS, 1e-5);
     float inside = clamp(0.5 - d / fw, 0.0, 1.0) * (1.0 - uHideCover);
     if (inside > 0.0) {
-        vec3 art = uVinyl.x > 0.5 ? vinylDisc(local, labUv, labDx, labDy, fwR, tint, min(uKickCover, 1.4))
-                                  : textureGrad(uCover, artUv, artDx, artDy).rgb;
+        vec3 art;
+        if (uVinyl.x > 2.5) art = cassette(local, labUv, labDx, labDy, fw, tint, min(uKickCover, 1.4), uVinyl.y, uVinyl.w);
+        else if (uVinyl.x > 1.5) art = cdDisc(local, labUv, labDx, labDy, fwR, tint, min(uKickCover, 1.4));
+        else if (uVinyl.x > 0.5) art = vinylDisc(local, labUv, labDx, labDy, fwR, tint, min(uKickCover, 1.4));
+        else art = textureGrad(uCover, artUv, artDx, artDy).rgb;
         if (uVinyl.x < 0.5 && uFxLayer > 0.5 && dot(chroma, chroma) > 1e-10) {
             vec2 oL = rot(chroma, -rz) / S;
             art.r = textureGrad(uCover, coverUv(clamp(local + 0.5 + oL, 0.0, 1.0)), artDx, artDy).r;

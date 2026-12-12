@@ -2192,13 +2192,16 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uCoverY", CoverStageMath.coverCenterY(c, aspect))
         uniform1f(p, "uCoverX", CoverStageMath.coverCenterX(c, aspect))
         uniform1f(p, "uCoverRadius", c.coverRadius)
-        // Vinyl record (1.25.0): angle from the media time and the analysed drops only.
-        val vinyl = c.coverShape == CoverShape.VINYL && !noSquare
-        val drops = if (vinyl && beatOfflineReady && beatSync.hasTimeline()) beatSync.sections().dropTimesUs
+        // Vinyl (1.25.0), CD and cassette (1.28.0): angle from the media time and the
+        // analysed drops only; the cassette's tape follows the song's progress.
+        val shape = if (noSquare) CoverShape.SQUARE else c.coverShape
+        val spins = shape.spins
+        val drops = if (spins && beatOfflineReady && beatSync.hasTimeline()) beatSync.sections().dropTimesUs
             else NO_DROPS
-        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uVinyl"), if (vinyl) 1f else 0f,
-            if (vinyl) (CoverVinyl.turnsAtUs(c, mediaTimeMs * 1000L, drops) * 2.0 * Math.PI).toFloat() else 0f,
-            CoverVinyl.labelRadius(c), 0f)
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uVinyl"), shape.shaderValue,
+            if (spins) (CoverVinyl.turnsAtUs(c, mediaTimeMs * 1000L, drops) * 2.0 * Math.PI).toFloat() else 0f,
+            if (shape == CoverShape.CD) 1f else CoverVinyl.labelRadius(c),
+            if (shape == CoverShape.CASSETTE && duration > 0f) (mediaSec / duration).coerceIn(0f, 1f) else 0f)
         uniform1f(p, "uCoverShadow", if (noSquare) 0f else c.coverShadow)
         uniform1f(p, "uCoverBorder", c.coverBorder)
         uniform3f(p, "uBorderColor", coverBorder.red, coverBorder.green, coverBorder.blue)
@@ -2269,6 +2272,7 @@ internal class EternoGpuRenderer(
                     CoverStageMath.coverCenterY(c, aspect) + coverMotion[1])
                 uniform1f(pp, "uCoverS", side)
                 uniform1f(pp, "uCoverRot", coverMotion[2])
+                uniform1f(pp, "uCoverH", c.coverShape.heightFrac)
                 GLES30.glUniform1i(GLES30.glGetUniformLocation(pp, "uStyle"), c.particleStyle.shaderValue)
                 GLES30.glUniform1i(GLES30.glGetUniformLocation(pp, "uBursts"), bursts)
                 GLES30.glUniform1fv(GLES30.glGetUniformLocation(pp, "uAge"), bursts, coverPartAge, 0)

@@ -39,7 +39,8 @@ internal object CoverSafeZones {
             val s = CoverStageMath.coverSide(c, aspect) * .5f
             val cx = CoverStageMath.coverCenterX(c, aspect)
             val cy = CoverStageMath.coverCenterY(c, aspect)
-            out[Item.COVER] = floatArrayOf(cx - s, cy - s, cx + s, cy + s)
+            val sy = s * c.coverShape.heightFrac
+            out[Item.COVER] = floatArrayOf(cx - s, cy - sy, cx + s, cy + sy)
         }
         if (c.songTextEnabled && !player) {
             val r = FloatArray(4)

@@ -187,18 +187,28 @@ internal fun CoverStagePanel(
                     }
                 }
             }
-            if (c.coverShape == CoverShape.VINYL && !c.playerOn) {
-                Text("A capa vira o selo de um disco de vinil que gira com a música.", color = muted, fontSize = 11.sp)
-                CompactLevel("Velocidade do disco", c.vinylSpeed, 0f..1f,
-                    display = "${CoverVinyl.rpm(c).roundToInt()} rpm", default = d.vinylSpeed) {
+            if (c.coverShape.spins && !c.playerOn) {
+                Text(when (c.coverShape) {
+                    CoverShape.CD -> "A capa vira um CD impresso que gira, com o brilho de arco-íris e o centro transparente."
+                    CoverShape.CASSETTE -> "A capa vira a etiqueta de uma fita cassete. Os carretéis giram e a fita passa " +
+                        "de um lado para o outro conforme a música avança."
+                    else -> "A capa vira o selo de um disco de vinil que gira com a música."
+                }, color = muted, fontSize = 11.sp)
+                CompactLevel(if (c.coverShape == CoverShape.CASSETTE) "Velocidade dos carretéis" else "Velocidade do disco",
+                    c.vinylSpeed, 0f..1f, display = "${CoverVinyl.rpm(c).roundToInt()} rpm", default = d.vinylSpeed) {
                     set(c.copy(vinylSpeed = it))
                 }
-                CompactLevel("Tamanho do selo", c.vinylLabel, 0f..1f, default = d.vinylLabel) {
-                    set(c.copy(vinylLabel = it))
+                if (c.coverShape == CoverShape.VINYL) {
+                    CompactLevel("Tamanho do selo", c.vinylLabel, 0f..1f, default = d.vinylLabel) {
+                        set(c.copy(vinylLabel = it))
+                    }
                 }
-                CompactToggle("Scratch no drop", c.vinylScratch) { set(c.copy(vinylScratch = it)) }
-                Text("Antes de cada drop o disco é puxado para trás e solto na batida. Precisa da análise da música. " +
-                    "Os visualizadores em círculo (Círculo de barras, Órbita, Ondas sonoras) combinam melhor com o vinil.",
+                CompactToggle(if (c.coverShape == CoverShape.CASSETTE) "Rebobinar no drop" else "Scratch no drop",
+                    c.vinylScratch) { set(c.copy(vinylScratch = it)) }
+                Text("Antes de cada drop " + (if (c.coverShape == CoverShape.CASSETTE) "os carretéis voltam" else "o disco é puxado para trás") +
+                    " e solta na batida. Precisa da análise da música." +
+                    (if (c.coverShape != CoverShape.CASSETTE) " Os visualizadores em círculo (Círculo de barras, Órbita, " +
+                        "Ondas sonoras) combinam melhor com o disco." else ""),
                     color = muted, fontSize = 11.sp)
             } else {
                 CompactLevel("Cantos arredondados", c.coverRadius, 0f..1f, default = d.coverRadius) {

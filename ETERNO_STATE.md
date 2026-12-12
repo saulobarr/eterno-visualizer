@@ -2,6 +2,15 @@
 
 **Atualizado:** 2026-11-19. **Fase ativa:** Fase 0 do documento-mestre v2.0 (baseline e diagnóstico), com a Fase 1 começando pelos blocos que não mudam o visual.
 
+## Lote dos blocos 28–31 (11/12)
+Pedido do fundador: "pode mesclar e continuar com o desenvolvimento".
+- [x] Bloco 28, 1.28.0-cd-cassette: capa em CD e em fita cassete, girando pelo tempo de mídia, com scratch ou rebobinar no drop.
+- [ ] Bloco 29: capa quebrando no drop.
+- [ ] Bloco 30: cartão de abertura.
+- [ ] Bloco 31: lista de faixas (capítulos).
+- [ ] Teste no Redmi do lote 28–31.
+- [ ] Depois: keyframes na Capa, fundo alternativo, cubo 3D, karaokê nos Shorts, loop perfeito.
+
 ## Lote dos blocos 24–27 (11/12)
 Pedido do fundador: "O resto pode implementar". Fica fora o Shorts do drop, que ele prefere exportar manualmente.
 - [x] Bloco 24, 1.24.0-safe-zones: guia de área segura dos Shorts na Capa, com avisos, "Mover para a área segura" e "Diminuir até caber". PR #161.
@@ -10,7 +19,6 @@ Pedido do fundador: "O resto pode implementar". Fica fora o Shorts do drop, que 
 - [x] Bloco 26: opção em inglês ("SUBSCRIBE" / "SUBSCRIBED") pedida pelo fundador; revisões de determinismo e GLES aplicadas (scissor, mip do texto, atlas mantido). PR #163.
 - [x] Bloco 27, 1.27.0-progress-tags: 5 estilos de barra de progresso (Linha, Onda, Neon, Blocos, Espectro), tempo passado/total e etiqueta de BPM e tom. O tom é detectado na análise (cache v13).
 - [x] Teste no Redmi do lote 24–27: aprovado pelo fundador (APK 1.27.0). PRs #161 a #164 mesclados na `main` com autorização ("pode mesclar").
-- [ ] Próximos lotes: fundo alternativo, keyframes na Capa, cassete/CD, cubo 3D, capa quebrando no drop, cartão de abertura, lista de faixas, karaokê nos Shorts, loop perfeito.
 
 ## Merge (11/12)
 - [x] PRs #139 a #159 (1.6.0 a 1.23.0) mesclados na `main` em ordem, com autorização do fundador ("pode mesclar todos que passaram da aprovação").

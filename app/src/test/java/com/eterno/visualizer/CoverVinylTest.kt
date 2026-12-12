@@ -80,4 +80,25 @@ class CoverVinylTest {
         assertEquals(1f, wild.vinylSpeed, 0f)
         assertEquals(.40f, wild.vinylLabel, 0f)
     }
+
+    @Test
+    fun cdAndCassetteSpinSaveAndDrawWithoutTheSquare() {
+        assertEquals(listOf(false, true, true, true), CoverShape.values().map { it.spins })
+        for (shape in listOf(CoverShape.CD, CoverShape.CASSETTE)) {
+            val c = CoverStageControls(coverShape = shape)
+            assertEquals(shape, CoverStageJson.read(CoverStageJson.write(c)).coverShape)
+        }
+        val src = CoverStageShader.FRAGMENT
+        assertTrue(src.contains("vec3 cdDisc(") && src.contains("vec3 cassette("))
+        assertTrue(!src.contains("pow(") && !src.contains("gl_FragCoord"))
+    }
+
+    @Test
+    fun cassetteBoxIsShorterThanTheSquare() {
+        val sq = CoverSafeZones.boxes(CoverStageControls(), 16f / 9f)[CoverSafeZones.Item.COVER]!!
+        val cs = CoverSafeZones.boxes(CoverStageControls(coverShape = CoverShape.CASSETTE), 16f / 9f)[CoverSafeZones.Item.COVER]!!
+        assertEquals(sq[2] - sq[0], cs[2] - cs[0], 1e-5f)
+        assertEquals((sq[3] - sq[1]) * .64f, cs[3] - cs[1], 1e-5f)
+        assertTrue(CoverParticlesShader.VS.contains("uniform float uCoverH;"))
+    }
 }

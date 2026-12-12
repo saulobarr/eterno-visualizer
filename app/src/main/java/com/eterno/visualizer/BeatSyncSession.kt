@@ -47,6 +47,8 @@ internal class BeatSyncBridge {
      */
     companion object {
         const val MAX_DISPLAY_LEAD_US = 50_000L
+        /** Longest a touch may precede the anchor and still be extrapolated back to. */
+        const val MAX_TAP_LAG_NS = 200_000_000L
         private val NO_TIMES = LongArray(0)
         private val NO_VALUES = FloatArray(0)
 
@@ -201,6 +203,21 @@ internal class BeatSyncBridge {
     /** False while the player holds no song (empty editor). Main-thread writer. */
     @Volatile var hasMedia: Boolean = false
         private set
+
+    /**
+     * 1.45.0 tap calibration: the player position at [eventNs] (System.nanoTime base),
+     * with no display lead and no offset, i.e. what the player reports as heard then.
+     * The anchor is often republished between the touch and its handler (both on the
+     * main thread), so the touch may be before the anchor: that side is extrapolated
+     * backwards too (PlaybackClock clamps it to zero for drawing). Only at 1x speed, so
+     * the measured delay is real time. NO_TIME while paused, at another speed or with no song.
+     */
+    fun heardUsAt(eventNs: Long): Long {
+        val p = anchor.get()
+        if (!hasMedia || !p.playing || p.speed != 1f) return PlaybackClock.NO_TIME
+        val deltaNs = (eventNs - p.sampledAtNs).coerceIn(-MAX_TAP_LAG_NS, PlaybackClock.MAX_EXTRAPOLATION_NS)
+        return p.posUs + deltaNs / 1000L
+    }
 
     /**
      * Preview only: the player's position for a frame drawn now (anchor + elapsed +

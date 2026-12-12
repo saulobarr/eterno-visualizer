@@ -2,6 +2,16 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.45.0-tap-calibration · Calibrar com toques] — 2026-12-12
+
+- **Novo cartão "Calibrar com toques"** no ajuste de sincronia: com a música tocando, você toca no quadrado a cada kick que ouve (18 toques) e o app mede o atraso do som na saída escolhida (alto-falante, fone com fio ou Bluetooth).
+- Mostra o atraso medido e a variação; "Usar" salva para aquela saída, igual ao ajuste manual.
+- Aguenta alguns toques errados ou duplos, ignora os 2 primeiros (aquecimento) e pede para refazer quando os toques não seguem o kick.
+- Funciona mesmo quando o atraso do Bluetooth é maior que meia batida.
+- Quando os kicks são certinhos demais e dois atrasos servem igual, avisa em vez de chutar; se o atraso passa do ajuste (−250 a +350 ms), mostra o valor em vez de cortar. Só conta toques com a música em 1x.
+- Usa a hora exata do toque na tela, sem o atraso da interface.
+- Só a prévia: o vídeo exportado não usa o ajuste (o MP4 já sai sincronizado).
+
 ## [1.44.0-kick-precision · Analisador 3.4: kick no milissegundo] — 2026-12-12
 
 - **Kick no tempo exato:** a análise guarda um envelope fino (blocos de 1 ms) dos graves (30–250 Hz) e do soco (110–500 Hz) e leva cada kick ao ataque real. Antes o kick caía na janela de 11,6 ms da análise e um 808 sem soco podia variar ±17 ms; agora fica a ±3 ms.

@@ -762,6 +762,15 @@ internal fun VisualizerEditor(
                             BeatSyncCalibrationStore.save(context,selectedBeatRoute,adjusted)
                             onSettingsChange(settings.copy(beatSyncOffsetMs=adjusted))
                         }
+                        TapCalibrationCard(bridge = beatSync,
+                            ready = beatSyncStatus.phase == BeatSyncPhase.READY,
+                            isPlaying = isPlaying, route = selectedBeatRoute,
+                            routeLabel = stringResource(selectedBeatRoute.labelRes), trackKey = musicUri,
+                            currentMs = settings.beatSyncOffsetMs, onPlay = onPlayPause) { measured ->
+                            val adjusted = BeatSyncCalibrationStore.normalized(measured)
+                            BeatSyncCalibrationStore.save(context, selectedBeatRoute, adjusted)
+                            onSettingsChange(settings.copy(beatSyncOffsetMs = adjusted))
+                        }
                         if (advancedMode) {
                             StudioSlider("Filtro de falsos kicks", settings.beatSyncStrictness, 0f..1f,
                                 percent(settings.beatSyncStrictness)) {

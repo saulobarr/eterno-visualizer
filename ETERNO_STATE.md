@@ -9,7 +9,7 @@ Pedido do fundador: mais partículas, mais distorções no fundo, mais estilos e
 - [x] Bloco 38, 1.38.0-bg-distort: Ondulação, Caleidoscópio, Lente, Fatias no kick, Espelho e "Reage ao kick" no fundo.
   - Lição: `CoverStageControls` chegou ao limite de 255 argumentos do construtor na JVM (`ClassFormatError: Too many arguments`). Ajustes novos da Capa entram agrupados em data classes (ex.: `distortFx: CoverDistortFx`), nunca como campos soltos.
 - [x] Bloco 39, 1.39.0-opening-plus: cartão de abertura com Glitch, Máquina de escrever, Impacto, Cortina e Luxo; opções de fundo, saída, posição, tamanho e linha.
-- [ ] Teste no Redmi do lote 36–39.
+- [ ] Teste no Redmi do lote 36–39: APK 1.39.0 entregue em 12/12 (PRs #174, #175, #176, #177 empilhados, em rascunho). Aguardando o fundador.
 
 ## Lote dos blocos 32–35 (12/12)
 Pedido do fundador: efeitos estilo After Effects, vídeo em loop no fundo ajustável, mais profundidade nas tremidas, mais visualizers nas bordas do quadrado, movimentos suaves e diferentes, templates novos de Shorts e de vídeo longo, "me sentir numa edit de cinema". Ficam fora: karaokê, cubo 3D e keyframes.

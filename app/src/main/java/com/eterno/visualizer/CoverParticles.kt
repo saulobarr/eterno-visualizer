@@ -15,7 +15,15 @@ enum class CoverParticleStyle(val label: String, val subtitle: String, val shade
     EMBERS("Brasas", "Sobem devagar balançando, como fagulhas de uma fogueira", 2),
     SMOKE("Fumaça", "Nuvens suaves que crescem e sobem atrás de cada golpe", 3),
     RAIN("Chuva neon", "Riscos de luz caem pela tela inteira no kick", 4),
-    LIGHTNING("Raios", "Um raio desce até a capa nos kicks mais fortes", 5)
+    LIGHTNING("Raios", "Um raio desce até a capa nos kicks mais fortes", 5),
+    // 1.37.0: more particles.
+    CONFETTI("Confete", "Papéis coloridos voam do alto da capa e caem girando", 6),
+    BUBBLES("Bolhas", "Bolhas de sabão sobem devagar, balançando", 7),
+    PETALS("Pétalas", "Pétalas leves saem da capa e flutuam de lado com o vento", 8),
+    STARS("Estrelas", "Estrelas de quatro pontas estouram da capa e piscam", 9),
+    SNOW("Neve", "Flocos caem devagar pela tela inteira a cada kick", 10),
+    FIREWORKS("Fogos", "Um fogo de artifício estoura acima da capa e cai em chuva", 11),
+    GLITTER("Purpurina", "Pó de brilho fino explode das bordas e cintila", 12)
 }
 
 /** Audio-reactive shape drawn around the square. */
@@ -62,6 +70,13 @@ internal object CoverParticles {
         CoverParticleStyle.SMOKE -> 2.3f
         CoverParticleStyle.RAIN -> 1.2f
         CoverParticleStyle.LIGHTNING -> .35f
+        CoverParticleStyle.CONFETTI -> 2.2f
+        CoverParticleStyle.BUBBLES -> 2.3f
+        CoverParticleStyle.PETALS -> 2.3f
+        CoverParticleStyle.STARS -> 1.4f
+        CoverParticleStyle.SNOW -> 2.3f
+        CoverParticleStyle.FIREWORKS -> 1.6f
+        CoverParticleStyle.GLITTER -> 1.3f
     }
 
     /** Kicks below this do not emit; lightning needs a strong one. */
@@ -119,6 +134,7 @@ out vec2 vQuad;
 out float vLife;
 out float vAlpha;
 flat out int vRound;
+flat out int vShape;         // 1.37.0: 0 streak/round (vRound), 2 ring, 3 star, 4 card
 flat out vec3 vBase;
 uniform sampler2D uCover;    // for the cover's mean colour
 uniform float uCoverLods;
@@ -126,6 +142,7 @@ uniform vec4 uColor;         // rgb, w = 1: use the cover tint
 const int PER = 48;
 float h(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
 vec2 rot(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
+vec3 hue(float x) { return clamp(abs(fract(x + vec3(0.0, 0.6666667, 0.3333333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0); }
 // A point on the cover's border (a box of 1 x uCoverH), t in 0..1 around it.
 vec2 edgePoint(float t) {
     float u = fract(t) * 4.0;
@@ -146,7 +163,7 @@ vec2 edgePoint(float t) {
     return W.xy * F / max(W.z + F, 0.2);
 }
 void main() {
-    vAlpha = 0.0; vLife = 1.0; vQuad = vec2(0.0); vRound = 1; vBase = uColor.rgb;
+    vAlpha = 0.0; vLife = 1.0; vQuad = vec2(0.0); vRound = 1; vShape = 0; vBase = uColor.rgb;
     gl_Position = vec4(2.0, 2.0, 0.0, 1.0);
     int b = gl_InstanceID / PER;
     int k = gl_InstanceID - b * PER;
@@ -223,6 +240,79 @@ void main() {
             acc = vec2((h(sd + 6.0) - 0.5) * 0.04, 0.02);
             drag = 0.8;
             w = (0.03 + 0.05 * h(sd + 5.0)) * sz * (0.6 + 0.9 * min(t / life, 1.0)); len = w;
+        } else if (uStyle == 6) {
+            // Confetti: cards thrown up from the top edge, tumbling down.
+            life = 1.6 + 0.6 * h(sd + 1.0);
+            p0 = edgePoint(0.25 * h(sd + 2.0));
+            vec2 out0 = normalize(p0 - uCoverC + vec2(1e-5));
+            v0 = (out0 * 0.20 + vec2((h(sd + 3.0) - 0.5) * 0.7, 0.35 + 0.30 * h(sd + 4.0))) * (0.55 + 0.6 * st) * sp;
+            acc = vec2(0.0, -0.45);
+            drag = 1.7;
+            w = 0.0060 * sz; len = 0.0036 * sz;
+            vShape = 4; vRound = 0;
+            if (uColor.w > 0.5) vBase = hue(h(sd + 9.0));
+        } else if (uStyle == 7) {
+            // Bubbles: rise slowly and wobble.
+            life = 1.7 + 0.6 * h(sd + 1.0);
+            if (k >= 24) return;
+            p0 = edgePoint(h(sd + 2.0));
+            v0 = (normalize(p0 - uCoverC + vec2(1e-5)) * 0.05 + vec2(0.0, 0.10 + 0.08 * h(sd + 4.0))) * sp;
+            acc = vec2(0.0, 0.03);
+            drag = 0.7;
+            w = (0.008 + 0.012 * h(sd + 5.0)) * sz; len = w;
+            vShape = 2;
+        } else if (uStyle == 8) {
+            // Petals: blown sideways, drifting down.
+            life = 1.8 + 0.5 * h(sd + 1.0);
+            if (k >= 30) return;
+            p0 = edgePoint(h(sd + 2.0));
+            v0 = (normalize(p0 - uCoverC + vec2(1e-5)) * 0.14 + vec2(0.10, 0.06)) * sp;
+            acc = vec2(0.05, -0.07);
+            drag = 0.9;
+            w = 0.0095 * sz; len = 0.0052 * sz;
+            vRound = 0; vShape = 1;
+            vBase = mix(vBase, vec3(1.0, 0.72, 0.84), 0.45);
+        } else if (uStyle == 9) {
+            // Stars: thrown out, braking hard, then hanging and twinkling.
+            life = 1.0 + 0.4 * h(sd + 1.0);
+            if (k >= 26) return;
+            p0 = edgePoint(h(sd + 2.0));
+            vec2 out0 = normalize(p0 - uCoverC + vec2(1e-5));
+            v0 = (out0 * (0.18 + 0.30 * st) + (vec2(h(sd + 3.0), h(sd + 4.0)) - 0.5) * 0.12) * sp;
+            acc = vec2(0.0);
+            drag = 3.0;
+            w = 0.011 * sz * (0.6 + 0.8 * h(sd + 5.0)); len = w;
+            vShape = 3;
+        } else if (uStyle == 10) {
+            // Snow: soft flakes over the whole frame.
+            life = 2.3;
+            p0 = vec2((h(sd + 2.0) - 0.5) * aspect * 1.1, 0.52 + 0.25 * h(sd + 3.0));
+            v0 = vec2((h(sd + 6.0) - 0.5) * 0.06, -(0.36 + 0.22 * h(sd + 4.0))) * sp;
+            acc = vec2(0.0, -0.02);
+            drag = 0.0;
+            w = (0.0028 + 0.0040 * h(sd + 5.0)) * sz; len = w;
+        } else if (uStyle == 11) {
+            // Fireworks: one shell above the square bursting into a falling sphere.
+            life = 1.1 + 0.5 * h(sd + 1.0);
+            float bs = uSeed[b];
+            vec2 shell = uCoverC + vec2((h(bs * 1.7) - 0.5) * uCoverS * 1.4, uCoverS * 0.75 + 0.06);
+            float ang = (fk + 0.5 * h(sd + 2.0)) / float(PER) * 6.2831853;
+            p0 = shell;
+            v0 = vec2(cos(ang), sin(ang)) * (0.22 + 0.16 * h(sd + 3.0)) * (0.65 + 0.55 * st) * sp;
+            acc = vec2(0.0, -0.32);
+            drag = 1.8;
+            w = 0.0024 * sz; len = 0.004 * sz;
+            vRound = 0;
+            if (uColor.w > 0.5) vBase = hue(h(bs * 2.3));
+        } else if (uStyle == 12) {
+            // Glitter: fine dust thrown from every edge.
+            life = 0.8 + 0.5 * h(sd + 1.0);
+            p0 = edgePoint(h(sd + 2.0));
+            vec2 out0 = normalize(p0 - uCoverC + vec2(1e-5));
+            v0 = (out0 * (0.25 + 0.35 * h(sd + 3.0)) + (vec2(h(sd + 4.0), h(sd + 6.0)) - 0.5) * 0.25) * (0.6 + 0.6 * st) * sp;
+            acc = vec2(0.0, -0.10);
+            drag = 2.5;
+            w = 0.0022 * sz; len = w;
         } else {
             life = 0.6 + 0.6 * h(sd + 1.0);
             p0 = vec2((h(sd + 2.0) - 0.5) * aspect * 1.05, 0.52 + 0.3 * h(sd + 3.0));
@@ -245,8 +335,16 @@ void main() {
             vel = v0 + acc * t;
         }
         if (uStyle == 2) pos.x += sin(t * 3.1 + sd) * 0.012;
+        if (uStyle == 6) pos.x += sin(t * 5.0 + sd) * 0.014;
+        if (uStyle == 7) pos.x += sin(t * 2.3 + sd) * 0.010;
+        if (uStyle == 8) pos += vec2(sin(t * 1.9 + sd), cos(t * 1.3 + sd)) * 0.012;
+        if (uStyle == 10) pos.x += sin(t * 1.7 + sd) * 0.018;
         float speed = length(vel);
-        if (vRound == 0 && speed > 1e-4) {
+        if (vShape == 4 || vShape == 1 && vRound == 0) {
+            // Confetti and petals tumble instead of pointing along their path.
+            float spin = (uStyle == 6 ? 7.0 : 2.2) * (h(sd + 8.0) - 0.5) * 2.0;
+            dir = vec2(cos(spin * t + sd), sin(spin * t + sd));
+        } else if (vRound == 0 && speed > 1e-4) {
             dir = vel / speed;
             len += clamp(speed * 0.035, 0.0, 0.06);
         }
@@ -254,6 +352,10 @@ void main() {
         float fadeIn = uStyle == 3 ? smoothstep(0.0, 0.25, t) : 1.0;
         vAlpha = fadeIn * (1.0 - vLife) * (1.0 - vLife) * (0.65 + 0.6 * st);
         if (uStyle == 3) vAlpha *= 0.55;
+        // Twinkle: stars, glitter and the end of a firework.
+        if (uStyle == 9 || uStyle == 12) vAlpha *= 0.55 + 0.45 * sin(t * 19.0 + sd * 5.0);
+        if (uStyle == 11 && vLife > 0.55) vAlpha *= 0.5 + 0.5 * sin(t * 23.0 + sd * 3.0);
+        if (uStyle == 7 || uStyle == 10) vAlpha = fadeIn * (1.0 - vLife) * (0.55 + 0.4 * st);
     }
     int ids[6] = int[6](0, 1, 2, 2, 1, 3);
     int id = ids[gl_VertexID];
@@ -272,12 +374,28 @@ in vec2 vQuad;
 in float vLife;
 in float vAlpha;
 flat in int vRound;
+flat in int vShape;
 flat in vec3 vBase;
 uniform int uStyle;
 out vec4 frag;
 void main() {
     float a;
-    if (vRound == 1) {
+    if (vShape == 2) {
+        // Bubble: a thin bright ring, a faint fill and a highlight.
+        float r = length(vQuad);
+        a = smoothstep(0.16, 0.0, abs(r - 0.78)) + 0.12 * step(r, 0.8);
+        a += 0.6 * smoothstep(0.22, 0.0, length(vQuad - vec2(-0.35, 0.35)));
+        a *= step(r, 1.0);
+    } else if (vShape == 3) {
+        // Four-point star with a soft core.
+        vec2 q = abs(vQuad);
+        a = exp(-q.x * 9.0) * exp(-q.y * 1.8) + exp(-q.y * 9.0) * exp(-q.x * 1.8);
+        a = min(a + exp(-dot(q, q) * 10.0), 1.0);
+    } else if (vShape == 4) {
+        // Confetti card: flat colour with soft edges.
+        vec2 q = abs(vQuad);
+        a = smoothstep(1.0, 0.8, max(q.x, q.y));
+    } else if (vRound == 1 || vShape == 1) {
         float r = length(vQuad);
         a = smoothstep(1.0, 0.0, r);
         a *= a;
@@ -294,6 +412,12 @@ void main() {
         c = mix(vec3(1.0, 0.85, 0.55), base * vec3(1.0, 0.55, 0.25) + base * 0.4, smoothstep(0.0, 0.6, vLife));
     } else if (uStyle == 3) {
         c = mix(vec3(0.75), base, 0.35);
+    } else if (uStyle == 6 || uStyle == 8) {
+        c = base;
+    } else if (uStyle == 7) {
+        c = mix(vec3(0.85, 0.95, 1.0), base, 0.35);
+    } else if (uStyle == 10) {
+        c = mix(vec3(1.0), base, 0.15);
     } else {
         // Hot white at birth, then the colour.
         c = mix(vec3(1.0), base, smoothstep(0.0, 0.35, vLife));

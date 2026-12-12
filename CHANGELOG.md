@@ -2,6 +2,19 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.60.0-lyrics-text-fx · Lyrics Studio: 7 efeitos de texto novos] — 2026-12-12
+
+- **Novos em Efeitos → Adicionar efeito:**
+  - **Holograma:** texto ciano translúcido com linhas que sobem. Ajustes: densidade e velocidade.
+  - **Neon falhando:** a letra apaga e volta como um letreiro com defeito. Ajuste: frequência.
+  - **Degradê em movimento:** as cores correm pelas letras, entre a cor 1 e a cor 2 do estilo ou em arco-íris. Ajustes: velocidade e "Arco-íris".
+  - **Cromado:** metal espelhado com horizonte brilhante. Ajuste: brilho.
+  - **Pixelado:** letras em pixels grandes. Ajuste: tamanho do pixel.
+  - **Fogo:** amarelo embaixo, vermelho em cima, tremulando. Ajuste: velocidade.
+  - **Glitch em blocos:** faixas da letra deslizam de lado por instantes. Ajuste: frequência.
+- Todos têm intensidade e "Reage ao beat", como os efeitos que já existiam.
+- São calculados pelo tempo da mídia (prévia = MP4) e foram conferidos renderizados em WebGL2.
+
 ## [1.59.0-lyrics-worlds · Lyrics Studio: 10 fundos e 6 efeitos de fundo novos] — 2026-12-12
 
 - **10 fundos novos (Fundo → Fundo):** Aurora boreal, Pôr do sol retrô, Plasma, Nebulosa, Oceano ao pôr do sol, Lâmpada de lava, Caleidoscópio, Seda, Dobra estelar e Céu com nuvens.

@@ -40,7 +40,11 @@ enum class CoverShakeStyle(val label: String, val subtitle: String, val depth3d:
     PARALLAX("Paralaxe", "Fundo e capa se movem em profundidades diferentes, como câmera real", true),
     QUAKE("Terremoto", "Tremor pesado e lento de baixo para cima, com a capa balançando em 3D", true),
     DOLLY("Dolly zoom", "Empurrão de câmera: a capa cresce e o fundo recua, sem tremer", true),
-    SPIRAL("Espiral", "A imagem faz um pequeno giro em espiral que se fecha, com inclinação 3D", true);
+    SPIRAL("Espiral", "A imagem faz um pequeno giro em espiral que se fecha, com inclinação 3D", true),
+    // 1.33.0
+    HEADBANG("Headbang 3D", "A capa acena para frente na batida, como uma cabeça no show", true),
+    JELLY("Gelatina 3D", "Balança mole em 3D, inclinando para os lados e para frente até parar", true),
+    IMPACT("Impacto", "Pancada que vem com tudo para a câmera e volta, separando fundo e capa", true);
 
     constructor(label: String, subtitle: String) : this(label, subtitle, false)
 }
@@ -125,6 +129,7 @@ internal object CoverShake {
     fun tailSec(c: CoverStageControls) = decaySec(c) * when (c.shakeStyle) {
         CoverShakeStyle.RUMBLE -> 7.5f
         CoverShakeStyle.QUAKE -> 8f
+        CoverShakeStyle.JELLY -> 9f
         else -> 6f
     }
 
@@ -315,6 +320,38 @@ internal object CoverShake {
                 out[5] = -.6f * a * cos(turn)
                 out[6] = .9f * a
             }
+        }
+        when (c.shakeStyle) {
+            CoverShakeStyle.HEADBANG -> {
+                // A fast nod down and a slower return with a small rebound.
+                val nod = (1f - exp(-age / .012f)) * exp(-age / (d * .9f)) * cos(tau * .30f * f * age)
+                out[1] = -.35f * nod
+                out[3] = .30f * nod
+                out[5] = -1.0f * nod
+                out[4] = .12f * side * nod
+                out[6] = .8f * abs(nod)
+            }
+            CoverShakeStyle.JELLY -> {
+                val aj = (1f - exp(-age / .01f)) * exp(-age / (d * 1.5f))
+                out[4] = side * aj * sin(tau * .65f * f * age + .4f)
+                out[5] = aj * .75f * sin(tau * .85f * f * age + 1.2f)
+                out[2] = side * .20f * aj * sin(tau * .65f * f * age)
+                out[3] = .15f * aj * cos(tau * .85f * f * age)
+                out[0] = .25f * side * aj * sin(tau * .65f * f * age + .4f)
+                out[6] = .7f * aj
+            }
+            CoverShakeStyle.IMPACT -> {
+                // Square of the envelope: a hard, short hit towards the lens.
+                val ai = a * a
+                val theta = hash(index, 29) * tau
+                val jitter = cos(tau * .9f * f * age)
+                out[0] = .30f * cos(theta) * a * jitter
+                out[1] = .30f * sin(theta) * a * jitter
+                out[3] = 2.0f * ai
+                out[5] = -.40f * ai
+                out[6] = 1.6f * a
+            }
+            else -> Unit
         }
         if (!c.shakeStyle.depth3d) {
             // Flat styles: with "Profundidade 3D" up, the cover leans with the push.

@@ -31,9 +31,22 @@ internal class LyricsRenderer(private val context: Context?) {
     private var atlasKey = ""
     private val cells = HashMap<Char, Int>()
     private var emAtlasPx = 1f
-    private var imageTex = 0
-    private var imageUri = ""
-    private var imageAspect = 1f
+    /** Picture behind one background: an image texture, or a looping clip (1.67.0). */
+    private inner class BgSlot {
+        var imageTex = 0
+        var imageUri = ""
+        var imageAspect = 1f
+        val media = CoverMediaLayer(context)
+    }
+    private val mainBg = BgSlot()
+    // 1.67.0: the chorus background has its own picture.
+    private val chorusSlot = BgSlot()
+    private var secCueLines: List<LyricLine>? = null
+    private var secSpans = LongArray(0)
+    /** Export / thumbnail: wait for each exact frame of a background clip. */
+    @Volatile var strictMedia = false
+    /** Why an export could not read a Lyrics background clip, or null. */
+    val mediaFailure: String? get() = mainBg.media.strictFailure ?: chorusSlot.media.strictFailure
     private var measureKey = ""
     private val advances = HashMap<Char, Float>()
     private var measurePaint: Paint? = null
@@ -91,7 +104,8 @@ internal class LyricsRenderer(private val context: Context?) {
 
     fun reset() {
         bgProgram = 0; textProgram = 0; atlasTex = 0; atlasKey = ""; cells.clear(); atlasLines = null
-        imageTex = 0; imageUri = ""; vao = 0; vbo = 0; bgVao = 0
+        for (b in arrayOf(mainBg, chorusSlot)) { b.imageTex = 0; b.imageUri = ""; b.media.resetContext() }
+        vao = 0; vbo = 0; bgVao = 0
         partProgram = 0; logoProgram = 0; logoTex = 0; logoUri = ""; fadeProgram = 0
         // The context is gone: its framebuffer and texture went with it.
         postFbo = 0; postTex = 0; postW = 0; postH = 0; postProgram = 0; postFailW = 0; postFailH = 0; vizProgram = 0; cineProgram = 0
@@ -129,7 +143,17 @@ internal class LyricsRenderer(private val context: Context?) {
             isGenWorld -> clock.env(timeMs, 220f) * 0.45f
             else -> 0f
         }
-        drawBackground(track.background, timeMs, width, height, bgPulse)
+        // 1.67.0: the chorus world crossfades over the main one (constant alpha, opaque shader).
+        val sec = track.extras.chorusBg
+        if (sec.active && track.lines !== secCueLines) { secCueLines = track.lines; secSpans = LyricCinemaMath.chorusSpans(track) }
+        val secAmt = if (sec.active) LyricSectionMath.amount(secSpans, timeMs, sec.fadeSec * 1000f) else 0f
+        // The hidden background's clip starts decoding a little before a swap (no black first frames).
+        val warm = sec.active && LyricSectionMath.nearSwap(secSpans, timeMs, sec.fadeSec * 1000f)
+        if (secAmt < 1f) drawBackground(track.background, mainBg, timeMs, width, height, bgPulse)
+        else if (warm) warmClip(track.background, mainBg, timeMs)
+        if (!sec.active) chorusSlot.release()
+        if (secAmt > 0f) drawBackground(sec.background, chorusSlot, timeMs, width, height, bgPulse, alpha = secAmt)
+        else if (warm) warmClip(sec.background, chorusSlot, timeMs)
         drawParticles(track.background, timeMs, width, height, bgClock, bgEnv)
         if (track.extras.viz.active) drawViz(track.extras.viz, spectrum, width, height)
         val logo = track.background.logo
@@ -417,16 +441,55 @@ internal class LyricsRenderer(private val context: Context?) {
 
     /* ------------------------------------------------------------ background */
 
-    private fun drawBackground(bg: LyricBackground, timeMs: Long, width: Int, height: Int, pulse: Float) {
+    private fun BgSlot.release() {
+        if (imageTex != 0) GLES30.glDeleteTextures(1, intArrayOf(imageTex), 0)
+        imageTex = 0; imageUri = ""
+        media.release()
+    }
+
+    /** Decodes a hidden background's clip without GPU work, so it is ready when it shows. */
+    private fun warmClip(bg: LyricBackground, slot: BgSlot, timeMs: Long) {
+        if (bg.mode != LyricBackgroundMode.VIDEO || bg.videoUri.isBlank()) return
+        slot.media.update(bg.videoUri, true, timeMs * 1000L, bg.videoSpeed, strict = false, visible = false, mips = false)
+    }
+
+    /** Frees the background clips' decoders and pictures (another scene is on screen). GL thread. */
+    fun releaseMedia() { mainBg.release(); chorusSlot.release() }
+
+    /** Gives the clips' hardware decoders back; any thread (the editor closing). */
+    fun releaseMediaDecoders() { mainBg.media.releaseDecoder(); chorusSlot.media.releaseDecoder() }
+
+    private fun drawBackground(bg: LyricBackground, slot: BgSlot, timeMs: Long, width: Int, height: Int, pulse: Float,
+                               alpha: Float = 1f) {
         if (bgProgram <= 0) { GLES30.glClearColor(0f, 0f, 0f, 1f); GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT); return }
-        if (bg.mode == LyricBackgroundMode.IMAGE && bg.imageUri != imageUri) {
-            if (imageTex != 0) GLES30.glDeleteTextures(1, intArrayOf(imageTex), 0)
-            imageTex = loadImage(bg.imageUri); imageUri = bg.imageUri
+        if (bg.mode == LyricBackgroundMode.IMAGE && bg.imageUri != slot.imageUri) {
+            if (slot.imageTex != 0) GLES30.glDeleteTextures(1, intArrayOf(slot.imageTex), 0)
+            val (tex, aspect) = loadTexture(bg.imageUri, 2048)
+            slot.imageTex = tex; slot.imageUri = bg.imageUri; if (tex != 0) slot.imageAspect = aspect
         }
+        // 1.67.0: a looping clip, brought to the media time (exact frame in an export).
+        var picture = if (bg.mode == LyricBackgroundMode.IMAGE) slot.imageTex else 0
+        var pictureAspect = slot.imageAspect
+        if (bg.mode == LyricBackgroundMode.VIDEO && bg.videoUri.isNotBlank()) {
+            // Levels only for the blur (textureLod); the texture is complete without them.
+            if (slot.media.update(bg.videoUri, true, timeMs * 1000L, bg.videoSpeed, strictMedia, visible = true, mips = bg.blur > .001f)) {
+                picture = slot.media.texture
+                pictureAspect = slot.media.width.toFloat() / slot.media.height.coerceAtLeast(1)
+            }
+        } else if (bg.mode != LyricBackgroundMode.VIDEO) slot.media.release()
+        if (bg.mode != LyricBackgroundMode.IMAGE && slot.imageTex != 0) {
+            GLES30.glDeleteTextures(1, intArrayOf(slot.imageTex), 0); slot.imageTex = 0; slot.imageUri = ""
+        }
+        // Blend only after the clip's frame conversion above (its own pass must not blend).
+        if (alpha < 1f) {
+            GLES30.glEnable(GLES30.GL_BLEND)
+            GLES30.glBlendColor(0f, 0f, 0f, alpha)
+            GLES30.glBlendFunc(GLES30.GL_CONSTANT_ALPHA, GLES30.GL_ONE_MINUS_CONSTANT_ALPHA)
+        } else GLES30.glDisable(GLES30.GL_BLEND)
         val p = bgProgram
         GLES30.glUseProgram(p)
         fun u(n: String) = uniforms.loc(p, n)
-        GLES30.glUniform1i(u("uMode"), bg.mode.ordinal)
+        GLES30.glUniform1i(u("uMode"), bg.mode.shaderMode)
         color3(u("uC1"), bg.color1); color3(u("uC2"), bg.color2); color3(u("uC3"), bg.color3)
         GLES30.glUniform1f(u("uAngle"), Math.toRadians(bg.angle.toDouble()).toFloat())
         GLES30.glUniform1f(u("uTime"), timeMs / 1000f * bg.speed)
@@ -437,20 +500,21 @@ internal class LyricsRenderer(private val context: Context?) {
         GLES30.glUniform1f(u("uGrain"), bg.grain)
         GLES30.glUniform1f(u("uPulse"), pulse)
         GLES30.glUniform2f(u("uRes"), width.toFloat(), height.toFloat())
-        GLES30.glUniform1f(u("uImageAspect"), imageAspect)
-        GLES30.glUniform1i(u("uHasImage"), if (imageTex != 0) 1 else 0)
+        GLES30.glUniform1f(u("uImageAspect"), pictureAspect)
+        GLES30.glUniform1i(u("uHasImage"), if (picture != 0) 1 else 0)
         GLES30.glUniform1f(u("uKen"), bg.kenBurns)
         GLES30.glUniform1f(u("uSat"), bg.saturation)
         color3(u("uTint"), bg.tint)
         GLES30.glUniform1f(u("uTintAmt"), bg.tintAmount)
         GLES30.glUniform1f(u("uLeak"), bg.lightLeak)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
-        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, imageTex)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, picture)
         GLES30.glUniform1i(u("uImage"), 0)
         if (bgVao == 0) { val ids = IntArray(1); GLES30.glGenVertexArrays(1, ids, 0); bgVao = ids[0] }
         GLES30.glBindVertexArray(bgVao)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         GLES30.glBindVertexArray(0)
+        GLES30.glDisable(GLES30.GL_BLEND)
     }
 
     /* ------------------------------------------------------------ particles */
@@ -535,12 +599,6 @@ internal class LyricsRenderer(private val context: Context?) {
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         GLES30.glBindVertexArray(0)
         GLES30.glDisable(GLES30.GL_BLEND)
-    }
-
-    private fun loadImage(uriString: String): Int {
-        val (tex, aspect) = loadTexture(uriString, 2048)
-        if (tex != 0) imageAspect = aspect
-        return tex
     }
 
     /** Decodes an image (content://) into a mipmapped texture; returns (texture, width/height). */

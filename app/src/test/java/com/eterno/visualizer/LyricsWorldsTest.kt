@@ -29,7 +29,9 @@ class LyricsWorldsTest {
         assertEquals(8, LyricBackgroundMode.VHS_ANALOG_HELL.ordinal)
         assertEquals(11, BgParticleType.LIGHTNING.ordinal)
         assertTrue(LyricBackgroundMode.values().filter { it.ordinal <= 8 }.all { it.palette == null })
-        assertTrue(LyricBackgroundMode.values().filter { it.ordinal > 8 }.all { it.palette?.size == 3 && it.world })
+        // Every later world has a palette; 1.67.0 VIDEO is not a world (it draws like an image).
+        assertTrue(LyricBackgroundMode.values().filter { it.ordinal > 8 && it != LyricBackgroundMode.VIDEO }
+            .all { it.palette?.size == 3 && it.world })
     }
 
     @Test

@@ -2,6 +2,13 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.67.0-lyrics-video-bg · Lyrics Studio: vídeo em loop no fundo e fundo do refrão] — 2026-12-12
+
+- **Fundo → Vídeo em loop:** um clipe curto repete no fundo do Lyrics, no tempo da música, com velocidade (0,25× a 2×), escurecer, desfoque e Ken Burns. Usa o mesmo leitor de vídeo do Cover Stage; a exportação espera cada quadro exato e para com aviso se o vídeo não puder ser lido.
+- **Fundo → Fundo do refrão:** outro fundo (cor, degradê, mundo, imagem ou vídeo) entra se misturando quando o refrão começa e sai quando ele termina, com tempo de troca ajustável. Partículas, logo e fade continuam os do fundo principal.
+- O vídeo e a imagem do fundo são liberados quando outra cena está na tela.
+- Tudo pelo tempo da mídia (prévia = MP4).
+
 ## [1.66.0-lyrics-cinema · Lyrics Studio: faixas de cinema, raios de luz e flare] — 2026-12-12
 
 - **Cena → Cinema e luz:**

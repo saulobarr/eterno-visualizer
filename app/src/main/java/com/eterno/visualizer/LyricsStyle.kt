@@ -317,12 +317,16 @@ enum class LyricBackgroundMode(val label: String, val palette: IntArray? = null)
     SILK("Seda", intArrayOf(0xFF0A0A14.toInt(), 0xFFC9A7FF.toInt(), 0xFFFFD6A5.toInt())),
     WARP("Dobra estelar", intArrayOf(0xFF02030A.toInt(), 0xFF9FD8FF.toInt(), 0xFFFFFFFF.toInt())),
     CLOUDS("Céu com nuvens", intArrayOf(0xFF4A6FA5.toInt(), 0xFFFFB878.toInt(), 0xFFFFE2C8.toInt())),
+    /** 1.67.0: a video clip looping with the song (drawn by the image branch, see [shaderMode]). */
+    VIDEO("Vídeo em loop"),
     ;
 
     /** The 0.9.x generative worlds pulse with the text's beat by default; nothing else does. */
     val legacyWorld: Boolean get() = ordinal in 5..8
     /** Procedural worlds with base / colour 2 / glow, dim and speed controls. */
-    val world: Boolean get() = ordinal >= 5
+    val world: Boolean get() = ordinal >= 5 && this != VIDEO
+    /** The background shader's uMode: a video frame is drawn like an image. */
+    val shaderMode: Int get() = if (this == VIDEO) IMAGE.ordinal else ordinal
 }
 
 /** Procedural layers drawn over the background (deterministic by media time). */
@@ -538,8 +542,13 @@ data class LyricBackground(
     val logo: LyricLogo = LyricLogo(),
     val beat: BgBeat = BgBeat(),
     val fade: LyricFade = LyricFade(),
+    /** 1.67.0: the looping clip of [LyricBackgroundMode.VIDEO] and its speed. */
+    val videoUri: String = "",
+    val videoSpeed: Float = 1f,
 ) {
-    fun sanitized() = copy(angle = ((angle % 360f) + 360f) % 360f, speed = speed.coerceIn(0f, 2f),
+    fun sanitized() = copy(videoUri = videoUri.trim().take(2048),
+        videoSpeed = if (videoSpeed.isFinite()) videoSpeed.coerceIn(CoverBgMedia.MIN_SPEED, CoverBgMedia.MAX_SPEED) else 1f,
+        angle = ((angle % 360f) + 360f) % 360f, speed = speed.coerceIn(0f, 2f),
         dim = dim.coerceIn(0f, .95f), blur = blur.coerceIn(0f, 1f), vignette = vignette.coerceIn(0f, 1f),
         grain = grain.coerceIn(0f, .3f), kenBurns = kenBurns.coerceIn(0f, 1f), saturation = saturation.coerceIn(0f, 2f),
         tintAmount = tintAmount.coerceIn(0f, 1f), lightLeak = lightLeak.coerceIn(0f, 1f),
@@ -554,6 +563,7 @@ data class LyricBackground(
         put("tint", tint); put("tintA", tintAmount.toDouble()); put("leak", lightLeak.toDouble())
         put("parts", org.json.JSONArray().apply { particles.forEach { put(it.toJson()) } })
         put("logo", logo.toJson()); put("beat", beat.toJson()); put("fade", fade.toJson())
+        put("vid", videoUri); put("vspd", videoSpeed.toDouble())
     }
 
     companion object {
@@ -571,7 +581,7 @@ data class LyricBackground(
                 f("grain", d.grain), f("ken", 0f), f("sat", 1f), j.optInt("tint", d.tint), f("tintA", 0f), f("leak", 0f),
                 if (parts == null) emptyList() else (0 until parts.length()).mapNotNull { BgParticles.fromJson(parts.optJSONObject(it)) },
                 LyricLogo.fromJson(j.optJSONObject("logo")), BgBeat.fromJson(j.optJSONObject("beat")),
-                LyricFade.fromJson(j.optJSONObject("fade"))).sanitized()
+                LyricFade.fromJson(j.optJSONObject("fade")), j.optString("vid", ""), f("vspd", 1f)).sanitized()
         }
     }
 }

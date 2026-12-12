@@ -624,6 +624,74 @@ private fun BeatTab(track: LyricsTrack, set: (LyricsTrack) -> Unit, overlay: Boo
 
 /* ==================================================================== FUNDO */
 
+/** Background world picker and its settings; shared by the main and the chorus background. */
+@Composable
+private fun BgModeControls(bg: LyricBackground, s: (LyricBackground) -> Unit, dim: @Composable () -> Unit) {
+    val context = LocalContext.current
+    fun persist(uri: Uri) = runCatching {
+        context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) { persist(uri); s(bg.copy(mode = LyricBackgroundMode.IMAGE, imageUri = uri.toString())) }
+    }
+    val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) { persist(uri); s(bg.copy(mode = LyricBackgroundMode.VIDEO, videoUri = uri.toString())) }
+    }
+    ScrollRow { LyricBackgroundMode.values().forEach { m -> Chip(m.label, bg.mode == m) {
+        // 1.59.0 worlds open with colours that fit them (the user can change them after).
+        val pal = m.palette
+        s(if (pal != null && bg.mode != m) bg.copy(mode = m, color1 = pal[0], color2 = pal[1], color3 = pal[2]) else bg.copy(mode = m))
+    } } }
+    when (bg.mode) {
+        LyricBackgroundMode.SOLID -> ColorSetting("Cor", bg.color1) { s(bg.copy(color1 = it)) }
+        LyricBackgroundMode.GRADIENT -> {
+            ColorSetting("Cor 1", bg.color1) { s(bg.copy(color1 = it)) }
+            ColorSetting("Cor 2", bg.color2) { s(bg.copy(color2 = it)) }
+            Level("Ângulo", bg.angle, 0f..359f, default = 90f, display = "${bg.angle.roundToInt()}°") { s(bg.copy(angle = it)) }
+        }
+        LyricBackgroundMode.ANIMATED -> {
+            ColorSetting("Base", bg.color1) { s(bg.copy(color1 = it)) }
+            ColorSetting("Cor 2", bg.color2) { s(bg.copy(color2 = it)) }
+            ColorSetting("Cor 3", bg.color3) { s(bg.copy(color3 = it)) }
+            Level("Velocidade", bg.speed, 0f..2f, default = .4f) { s(bg.copy(speed = it)) }
+        }
+        LyricBackgroundMode.IMAGE -> {
+            OutlinedButton(onClick = { picker.launch(arrayOf("image/*")) }, border = BorderStroke(1.dp, LEdge)) {
+                Text(if (bg.imageUri.isBlank()) "Escolher imagem" else "Trocar imagem", color = LText, fontSize = 12.sp)
+            }
+            dim()
+            Level("Desfoque", bg.blur, 0f..1f, default = 0f) { s(bg.copy(blur = it)) }
+            Level("Movimento lento (Ken Burns)", bg.kenBurns, 0f..1f, default = 0f) { s(bg.copy(kenBurns = it)) }
+        }
+        LyricBackgroundMode.VOID_SINGULARITY,
+        LyricBackgroundMode.LIQUID_CHROME,
+        LyricBackgroundMode.CYBER_OVERDRIVE,
+        LyricBackgroundMode.VHS_ANALOG_HELL,
+        LyricBackgroundMode.AURORA, LyricBackgroundMode.RETRO_SUN, LyricBackgroundMode.PLASMA, LyricBackgroundMode.NEBULA,
+        LyricBackgroundMode.OCEAN, LyricBackgroundMode.LAVA_LAMP, LyricBackgroundMode.KALEIDOSCOPE, LyricBackgroundMode.SILK,
+        LyricBackgroundMode.WARP, LyricBackgroundMode.CLOUDS -> {
+            ColorSetting("Base", bg.color1) { s(bg.copy(color1 = it)) }
+            ColorSetting("Cor 2", bg.color2) { s(bg.copy(color2 = it)) }
+            ColorSetting("Brilho", bg.color3) { s(bg.copy(color3 = it)) }
+            dim()
+            Level("Velocidade", bg.speed, 0f..2f, default = .5f) { s(bg.copy(speed = it)) }
+        }
+        LyricBackgroundMode.VIDEO -> {
+            OutlinedButton(onClick = { videoPicker.launch(arrayOf("video/*")) }, border = BorderStroke(1.dp, LEdge)) {
+                Text(if (bg.videoUri.isBlank()) "Escolher vídeo" else "Trocar vídeo", color = LText, fontSize = 12.sp)
+            }
+            Level("Velocidade do vídeo", bg.videoSpeed, CoverBgMedia.MIN_SPEED..CoverBgMedia.MAX_SPEED, default = 1f,
+                display = "%.2f×".format(bg.videoSpeed)) { s(bg.copy(videoSpeed = it)) }
+            dim()
+            Level("Desfoque", bg.blur, 0f..1f, default = 0f) { s(bg.copy(blur = it)) }
+            Level("Movimento lento (Ken Burns)", bg.kenBurns, 0f..1f, default = 0f) { s(bg.copy(kenBurns = it)) }
+            Text("Um vídeo curto repete em loop, no tempo da música (a prévia e o MP4 mostram o mesmo quadro).",
+                color = LMuted, fontSize = 11.sp)
+        }
+        LyricBackgroundMode.NONE -> {}
+    }
+}
+
 @Composable
 private fun BackgroundTab(track: LyricsTrack, advanced: Boolean, set: (LyricsTrack) -> Unit, k: KeyCtx) {
     val context = LocalContext.current
@@ -632,53 +700,24 @@ private fun BackgroundTab(track: LyricsTrack, advanced: Boolean, set: (LyricsTra
     fun persist(uri: Uri) = runCatching {
         context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri != null) { persist(uri); s(bg.copy(mode = LyricBackgroundMode.IMAGE, imageUri = uri.toString())) }
-    }
     val logoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) { persist(uri); s(bg.copy(logo = bg.logo.copy(uri = uri.toString()))) }
     }
     Group("01", "Fundo", bg.mode.label, true) {
-        ScrollRow { LyricBackgroundMode.values().forEach { m -> Chip(m.label, bg.mode == m) {
-            // 1.59.0 worlds open with colours that fit them (the user can change them after).
-            val pal = m.palette
-            s(if (pal != null && bg.mode != m) bg.copy(mode = m, color1 = pal[0], color2 = pal[1], color3 = pal[2]) else bg.copy(mode = m))
-        } } }
-        when (bg.mode) {
-            LyricBackgroundMode.SOLID -> ColorSetting("Cor", bg.color1) { s(bg.copy(color1 = it)) }
-            LyricBackgroundMode.GRADIENT -> {
-                ColorSetting("Cor 1", bg.color1) { s(bg.copy(color1 = it)) }
-                ColorSetting("Cor 2", bg.color2) { s(bg.copy(color2 = it)) }
-                Level("Ângulo", bg.angle, 0f..359f, default = 90f, display = "${bg.angle.roundToInt()}°") { s(bg.copy(angle = it)) }
+        BgModeControls(bg, ::s) { KeyLevel(k, AnimatableParam.BG_DIM, default = .35f) }
+    }
+    val sec = track.extras.chorusBg
+    fun sc(v: LyricSectionBg) = set(track.copy(extras = track.extras.copy(chorusBg = v)))
+    Group("01", "Fundo do refrão", if (sec.enabled) sec.background.mode.label else "Outro fundo quando o refrão começa", sec.enabled) {
+        Toggle("Trocar o fundo no refrão", sec.enabled) { sc(sec.copy(enabled = it)) }
+        if (sec.enabled) {
+            BgModeControls(sec.background, { sc(sec.copy(background = it)) }) {
+                Level("Escurecer", sec.background.dim, 0f..0.95f, default = .35f) { sc(sec.copy(background = sec.background.copy(dim = it))) }
             }
-            LyricBackgroundMode.ANIMATED -> {
-                ColorSetting("Base", bg.color1) { s(bg.copy(color1 = it)) }
-                ColorSetting("Cor 2", bg.color2) { s(bg.copy(color2 = it)) }
-                ColorSetting("Cor 3", bg.color3) { s(bg.copy(color3 = it)) }
-                Level("Velocidade", bg.speed, 0f..2f, default = .4f) { s(bg.copy(speed = it)) }
-            }
-            LyricBackgroundMode.IMAGE -> {
-                OutlinedButton(onClick = { picker.launch(arrayOf("image/*")) }, border = BorderStroke(1.dp, LEdge)) {
-                    Text(if (bg.imageUri.isBlank()) "Escolher imagem" else "Trocar imagem", color = LText, fontSize = 12.sp)
-                }
-                KeyLevel(k, AnimatableParam.BG_DIM, default = .35f)
-                Level("Desfoque", bg.blur, 0f..1f, default = 0f) { s(bg.copy(blur = it)) }
-                Level("Movimento lento (Ken Burns)", bg.kenBurns, 0f..1f, default = 0f) { s(bg.copy(kenBurns = it)) }
-            }
-            LyricBackgroundMode.VOID_SINGULARITY,
-            LyricBackgroundMode.LIQUID_CHROME,
-            LyricBackgroundMode.CYBER_OVERDRIVE,
-            LyricBackgroundMode.VHS_ANALOG_HELL,
-            LyricBackgroundMode.AURORA, LyricBackgroundMode.RETRO_SUN, LyricBackgroundMode.PLASMA, LyricBackgroundMode.NEBULA,
-            LyricBackgroundMode.OCEAN, LyricBackgroundMode.LAVA_LAMP, LyricBackgroundMode.KALEIDOSCOPE, LyricBackgroundMode.SILK,
-            LyricBackgroundMode.WARP, LyricBackgroundMode.CLOUDS -> {
-                ColorSetting("Base", bg.color1) { s(bg.copy(color1 = it)) }
-                ColorSetting("Cor 2", bg.color2) { s(bg.copy(color2 = it)) }
-                ColorSetting("Brilho", bg.color3) { s(bg.copy(color3 = it)) }
-                KeyLevel(k, AnimatableParam.BG_DIM, default = .35f)
-                Level("Velocidade", bg.speed, 0f..2f, default = .5f) { s(bg.copy(speed = it)) }
-            }
-            LyricBackgroundMode.NONE -> {}
+            Level("Tempo da troca", sec.fadeSec, LyricSectionBg.MIN_FADE..LyricSectionBg.MAX_FADE, default = .8f,
+                display = "%.1f s".format(sec.fadeSec)) { sc(sec.copy(fadeSec = kotlin.math.round(it * 10f) / 10f)) }
+            Text("O fundo do refrão entra se misturando com o principal quando o refrão começa e sai quando ele termina. " +
+                "Usa as partes marcadas na aba Letra. Partículas, logo e fade continuam os do fundo principal.", color = LMuted, fontSize = 11.sp)
         }
     }
     Group("02", "Efeitos de fundo", if (bg.particles.isEmpty()) "Chuva, neve, estrelas, partículas…" else bg.particles.joinToString(" + ") { it.type.label }, true) {

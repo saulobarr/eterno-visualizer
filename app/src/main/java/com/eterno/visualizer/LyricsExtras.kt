@@ -29,16 +29,18 @@ data class LyricExtras(
     val viz: LyricViz = LyricViz(),
     /** 1.66.0: cinema bars, light rays and lens flare. */
     val cinema: LyricCinema = LyricCinema(),
+    /** 1.67.0: a different background world during the chorus. */
+    val chorusBg: LyricSectionBg = LyricSectionBg(),
 ) {
     fun sanitized() = copy(countColor = countColor or (0xFF shl 24),
         countGapSec = if (countGapSec.isFinite()) countGapSec.coerceIn(MIN_GAP, MAX_GAP) else 8f,
         camera = camera.sanitized(), transition = transition.sanitized(), keyword = keyword.sanitized(), viz = viz.sanitized(),
-        cinema = cinema.sanitized())
+        cinema = cinema.sanitized(), chorusBg = chorusBg.sanitized())
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("count", countdown.name); put("countC", countColor); put("countGap", countGapSec.toDouble())
         put("cam", camera.toJson()); put("tr", transition.toJson()); put("kw", keyword.toJson()); put("viz", viz.toJson())
-        put("cine", cinema.toJson())
+        put("cine", cinema.toJson()); put("secBg", chorusBg.toJson())
     }
 
     companion object {
@@ -53,7 +55,8 @@ data class LyricExtras(
                 j.optInt("countC", d.countColor), j.optDouble("countGap", d.countGapSec.toDouble()).toFloat(),
                 LyricCamera.fromJson(j.optJSONObject("cam")), LyricTransition.fromJson(j.optJSONObject("tr")),
                 LyricKeyword.fromJson(j.optJSONObject("kw")), LyricViz.fromJson(j.optJSONObject("viz")),
-                LyricCinema.fromJson(j.optJSONObject("cine"))).sanitized()
+                LyricCinema.fromJson(j.optJSONObject("cine")),
+                LyricSectionBg.fromJson(j.optJSONObject("secBg"))).sanitized()
         }
     }
 }

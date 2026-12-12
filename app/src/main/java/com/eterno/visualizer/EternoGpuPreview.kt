@@ -2495,7 +2495,7 @@ internal class EternoGpuRenderer(
             (if (directOn) react else engine.bass).coerceIn(0f, 1f))
         uniform2f(p, "uRing2", c.ringThickness, CoverStageMath.ringSpinTurns(c, mediaSec))
         GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uRingColor"),
-            coverRingRgb[0], coverRingRgb[1], coverRingRgb[2], coverRingRgb[3])
+            coverRingRgb[0], coverRingRgb[1], coverRingRgb[2], if (c.ringRainbow) 2f else coverRingRgb[3])
         uniform1f(p, "uBeatColorMode", coverBeatRgb[3])
         uniform1f(p, "uCoverSize", CoverStageMath.coverSide(c, aspect))
         uniform1f(p, "uCoverY", CoverStageMath.coverCenterY(c, aspect))

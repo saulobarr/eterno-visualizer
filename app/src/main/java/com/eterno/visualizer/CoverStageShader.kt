@@ -19,8 +19,9 @@ package com.eterno.visualizer
  * ([CoverStageMath]), so preview and MP4 match. The output feeds FelineAveeShader.POST.
  */
 internal object CoverStageShader {
-    const val FRAGMENT = """#version 300 es
-precision highp float;
+    // Split in two: one string constant can't pass 64 KB in a class file (1.34.0).
+    // Plain vals (not const) so the compiler joins them at run time.
+    private val FRAGMENT_HEAD = """precision highp float;
 precision highp int;
 in vec2 vUv;
 out vec4 frag;
@@ -100,8 +101,8 @@ uniform float uBeatVig;       // beat vignette, already shaped by the music (0..
 uniform vec4 uBeatColor;      // rgb, amount (already shaped by the kick)
 uniform float uBeatColorMode; // 0 = cover tint, 1 = rgb, 2 = saturation
 uniform vec2 uTransition;     // section transition: white flash, black dip (0..1)
-uniform vec4 uRing;           // ring style (0 off, 1..7 around the square, 8..10 circular), amount, gap, bass
-uniform vec4 uRingColor;      // rgb, w = 1: use the cover tint
+uniform vec4 uRing;           // ring style (0 off, 1..7 and 11..15 around the square, 8..10 circular), amount, gap, bass
+uniform vec4 uRingColor;      // rgb, w = 1: use the cover tint, w = 2: rainbow round the cover (1.34.0)
 uniform vec2 uRing2;          // ring thickness (0..1), spin phase in turns (media time) (1.21.0)
 uniform sampler2D uLogoTex;   // channel logo (premultiplied, row 0 = top), unit 2
 uniform vec4 uLogoRect;       // x0, y0, x1, y1 in frame-height units (scale and float applied)
@@ -388,6 +389,16 @@ float neonGrid(vec2 P, vec2 Ps, float T, float kick) {
     float grid = max(ln.x, ln.y) * smoothstep(0.0, 0.16, dy) * floorSide;
     float horizon = exp(-dy * dy * 700.0) * 0.55;
     return (grid * 0.65 + horizon) * (0.65 + 0.55 * kick);
+}
+
+// 1.34.0: rainbow colour for the ring (hue 0..1).
+vec3 ringHue(float h) {
+    return clamp(abs(fract(h + vec3(0.0, 0.6666667, 0.3333333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+}
+
+// Level of band [bi] out of [nb] (no blending between bands).
+float ringBand(float bi, float nb) {
+    return textureLod(uSpec, vec2(0.03 + (bi + 0.5) / nb * 0.62, 0.5), 0.0).r;
 }
 
 // Spectrum level at s (0 bass .. 1 highs) over nb bands, blended between neighbours.
@@ -813,7 +824,9 @@ void main() {
         float vb = smoothstep(1.25, 0.15, length(vq * vec2(1.0, 0.92)));
         bg *= mix(1.0, vb * vb, uBeatVig);
     }
+"""
 
+    private val FRAGMENT_TAIL = """
     float fwY = fwidth(Gs.y);
     if (uWave.x > 0.001) bg += waveLine(G, xc, xT, xk, fwY);
 
@@ -856,9 +869,12 @@ void main() {
     // Only the band around the square pays for the ring (the glow halo fades by ~0.15).
     // Spikes and LED reach further on a strong kick: their band is wider.
     float ringReach = uRing.x > 4.5 && uRing.x < 6.5 ? 0.24 * uRing.y + 0.03 : max(0.17 * uRing.y + 0.02, 0.15);
+    // 1.34.0: sparks and the pulsing frame travel further out.
+    if (uRing.x > 11.5 && uRing.x < 12.5 || uRing.x > 13.5 && uRing.x < 14.5) ringReach = 0.32 * uRing.y + 0.04;
+    bool edgeStyle = (uRing.x > 0.5 && uRing.x < 7.5) || uRing.x > 10.5;
     // Line widths in frame units, never thinner than about a pixel (preview = MP4).
     float px1 = fwY * 0.8;
-    if (uRing.x > 0.5 && uRing.x < 7.5 && uRing.y > 0.001 && ringO > -0.012 && ringO < ringReach) {
+    if (edgeStyle && uRing.y > 0.001 && ringO > -0.012 && ringO < ringReach) {
         // Audio ring: the spectrum mirrored around the square, bass at the bottom.
         // The square's border point along the ray from its centre gives an even
         // perimeter parameter on the straight sides.
@@ -872,7 +888,92 @@ void main() {
         float nb = 36.0;
         float ring = 0.0;
         float th = uRing2.x;
-        if (uRing.x < 1.5 || (uRing.x > 3.5 && uRing.x < 4.5)) {
+        vec3 rcol = uRingColor.w > 1.5 ? ringHue(per + uTime * 0.04) * 1.1 : rc;
+        if (uRing.x > 10.5) {
+            float cellW = 2.0 * S / nb;
+            if (uRing.x < 11.5) {
+                // Neon bars: a rounded core, a soft halo and a cap of light.
+                float bi = min(floor(sm * nb), nb - 1.0);
+                float lv = ringBand(bi, nb);
+                float cx = fract(sm * nb) - 0.5;
+                float h = (0.006 + lv * 0.12 * (1.0 + kick * 0.35)) * uRing.y;
+                float hw = 0.08 + 0.12 * th;
+                float dx = max(abs(cx) - hw, 0.0) * cellW;
+                float dy = o < 0.0 ? -o : max(o - h, 0.0);
+                float dd = length(vec2(dx, dy));
+                float core = smoothstep(max(px1, 0.0015), 0.0, dd);
+                ring = core * (0.55 + 0.45 * clamp(o / max(h, 1e-4), 0.0, 1.0));
+                ring += exp(-dd * 95.0) * (0.25 + 0.55 * lv);
+                float xc2 = (o - h) / 0.0030;
+                ring += exp(-xc2 * xc2) * step(abs(cx), hw + 0.06) * 0.6;
+                float xb = o / max(px1, 0.0012);
+                ring += exp(-xb * xb) * 0.22;
+            } else if (uRing.x < 12.5) {
+                // Sparks: three per band running outwards, faster and further where it is loud.
+                float nbs = 48.0;
+                float bi = min(floor(sm * nbs), nbs - 1.0);
+                float lv = ringBand(bi, nbs);
+                float cw = 2.0 * S / nbs;
+                float bx = fract(sm * nbs) - 0.5;
+                for (int k = 0; k < 3; k++) {
+                    float fk = float(k);
+                    float s1 = hash12(vec2(bi, fk * 7.31 + 1.7));
+                    float s2 = hash12(vec2(fk * 3.17 + 2.3, bi));
+                    // Fixed speed per spark: a level-driven speed would jump the phase (time x delta).
+                    float p = fract(uTime * (0.35 + 0.55 * s1) + s2);
+                    float far = ((0.03 + 0.26 * lv) * (1.0 + kick * 0.25)) * uRing.y + 0.015;
+                    float sz = 0.0040 + 0.0070 * lv * (0.6 + th);
+                    float dd = length(vec2((bx - (s1 - 0.5) * 0.6) * cw, o - p * far));
+                    ring += smoothstep(sz, sz * 0.2, dd) * (1.0 - p) * (0.6 + 1.2 * lv);
+                    ring += exp(-dd * 260.0) * (1.0 - p) * 0.25;
+                }
+                // Fade before the band limit so a loud kick never clips a spark.
+                ring *= smoothstep(ringReach, ringReach - 0.05, o);
+                float xb = o / max(px1, 0.0012);
+                ring += exp(-xb * xb) * 0.18;
+            } else if (uRing.x < 13.5) {
+                // Ribbon of light: a filled wave, brightest at its edge, like an aurora.
+                float lv = ringLevel(sm, nb);
+                float h = (0.006 + lv * 0.11 * (1.0 + kick * 0.3)) * uRing.y;
+                float fe = max(px1, 0.002);
+                float fill = smoothstep(-0.0008, 0.0, o) * smoothstep(h, h - fe, o);
+                ring = fill * (0.10 + 0.40 * clamp(o / max(h, 1e-4), 0.0, 1.0));
+                float xe = (o - h) / max(0.0012 + 0.0020 * th, px1);
+                ring += exp(-xe * xe) * 0.95;
+                ring += exp(-max(o - h, 0.0) * 55.0) * step(h, o) * 0.30 * (0.4 + lv);
+            } else if (uRing.x < 14.5) {
+                // Pulsing frame: square outlines leaving the cover without pause.
+                float spacing = 0.035 + 0.030 * (1.0 - th);
+                // Fixed speed: the bass drives brightness only, never the phase.
+                float ph = fract(o / spacing - uTime * 0.55);
+                float dl = min(ph, 1.0 - ph) * spacing;
+                float line = smoothstep(max(px1, 0.0012) * 1.6, 0.0, dl);
+                float fade = exp(-max(o, 0.0) * 5.0 / max(uRing.y, 0.15));
+                ring = line * fade * (0.30 + 0.60 * uRing.w + 0.45 * kick) * (0.6 + 0.8 * ringLevel(sm, nb));
+                ring *= step(0.0, o) * smoothstep(ringReach, ringReach - 0.04, o);
+            } else {
+                // Oscilloscope: a fine line swinging up and down band by band, with an echo.
+                float nbo = 40.0;
+                float fx = sm * nbo;
+                float i0 = min(floor(fx), nbo - 1.0);
+                float i1 = min(i0 + 1.0, nbo - 1.0);
+                float s0 = mod(i0, 2.0) < 0.5 ? 1.0 : -1.0;
+                float fr = fract(fx);
+                float e = fr * fr * (3.0 - 2.0 * fr);
+                float a0 = ringBand(i0, nbo) * s0;
+                float a1 = -ringBand(i1, nbo) * s0;
+                float wv = mix(a0, a1, e);
+                float amp = 0.040 * (1.0 + kick * 0.3) * uRing.y;
+                // Slope of the line along the edge, so steep parts keep the same width.
+                float slope = (a1 - a0) * 6.0 * fr * (1.0 - fr) * amp * nbo / max(cellW * nb, 1e-3);
+                float base = 0.030 * uRing.y + 0.006;
+                float w = max(0.0010 + 0.0020 * th, px1) * sqrt(1.0 + slope * slope);
+                float x1 = (o - (base + wv * amp)) / w;
+                float x2 = (o - (base - wv * amp * 0.5)) / w;
+                ring = exp(-x1 * x1) * 1.1 + 0.30 * exp(-x2 * x2);
+                ring += exp(-abs(o - (base + wv * amp)) * 120.0) * 0.18;
+            }
+        } else if (uRing.x < 1.5 || (uRing.x > 3.5 && uRing.x < 4.5)) {
             float bi = min(floor(sm * nb), nb - 1.0);
             float lv = textureLod(uSpec, vec2(0.03 + (bi + 0.5) / nb * 0.62, 0.5), 0.0).r;
             float bx = fract(sm * nb);
@@ -942,9 +1043,9 @@ void main() {
             float fe = max(0.001, fwY);
             ring += 0.20 * smoothstep(min(h1, h2) - fe, min(h1, h2), o) * smoothstep(max(h1, h2), max(h1, h2) - fe, o);
         }
-        col += rc * ring;
+        col += rcol * ring;
     }
-    if (uRing.x > 7.5 && uRing.y > 0.001) {
+    if (uRing.x > 7.5 && uRing.x < 10.5 && uRing.y > 0.001) {
         // Circular visualizers (1.21.0): around a circle that encloses the square.
         // The square's own frame (rotation and 3D tilt), so the circle leans with it.
         vec2 pr = coverLocal(Pc, C, S, rz) * S;
@@ -1011,7 +1112,8 @@ void main() {
                 }
                 ring *= smoothstep(reach, reach - 0.04, o);
             }
-            col += rc * ring * min(uRing.y * 1.6, 1.0);
+            vec3 rcol = uRingColor.w > 1.5 ? ringHue(a + uTime * 0.04) * 1.1 : rc;
+            col += rcol * ring * min(uRing.y * 1.6, 1.0);
         }
     }
     if (uOutline.x > 0.001 && uHideCover < 0.5 && uShatter < 0.5 && dScreen > -0.01) {
@@ -1270,6 +1372,10 @@ void main() {
     frag = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
 """
+
+    /** The stage pass, joined at run time from its two halves. */
+    val FRAGMENT: String = """#version 300 es
+""" + FRAGMENT_HEAD + FRAGMENT_TAIL
 
     /**
      * Pre-blur of the background: the cropped cover, blurred once per frame into a

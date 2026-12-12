@@ -258,6 +258,8 @@ data class CoverStageControls(
     val ringGap: Float = .30f,
     val ringColor: CoverFxColor = CoverFxColor.COVER,
     val ringColorHex: String = "#7FE8FF",
+    /** 1.34.0: the colour runs through the rainbow around the square. */
+    val ringRainbow: Boolean = false,
     // 1.21.0: line or bar thickness, and the spin of the circular visualizers.
     val ringThickness: Float = .50f,
     val ringSpin: Float = .30f,
@@ -1231,6 +1233,7 @@ internal object CoverStageJson {
         put("ringGap", c.ringGap.toDouble())
         put("ringColor", c.ringColor.name)
         put("ringColorHex", c.ringColorHex)
+        put("ringRainbow", c.ringRainbow)
         put("ringThickness", c.ringThickness.toDouble())
         put("ringSpin", c.ringSpin.toDouble())
         put("logoEnabled", c.logoEnabled)
@@ -1484,6 +1487,7 @@ internal object CoverStageJson {
             ringGap = f("ringGap", d.ringGap),
             ringColor = CoverFxColor.values().firstOrNull { it.name == o.optString("ringColor") } ?: d.ringColor,
             ringColorHex = o.optString("ringColorHex", d.ringColorHex),
+            ringRainbow = o.optBoolean("ringRainbow", d.ringRainbow),
             ringThickness = f("ringThickness", d.ringThickness),
             ringSpin = f("ringSpin", d.ringSpin),
             logoEnabled = o.optBoolean("logoEnabled", d.logoEnabled),

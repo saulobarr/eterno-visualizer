@@ -2,6 +2,18 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.34.0-edge-viz · Novos visualizers nas bordas do quadrado] — 2026-12-12
+
+- **Cinco estilos novos** no "Visualizador em volta da capa" (aparecem junto com os antigos):
+  - **Barras neon:** barras arredondadas com halo e uma ponta de luz em cada uma.
+  - **Fagulhas:** faíscas saem das bordas, mais rápidas e mais longe onde a música está mais alta.
+  - **Fita de luz:** uma onda preenchida, mais clara na borda, como uma aurora.
+  - **Moldura pulsante:** contornos quadrados saindo da capa sem parar, mais fortes no grave e no kick.
+  - **Osciloscópio:** uma linha fina que sobe e desce banda a banda, com um eco.
+- **Cor arco-íris:** novo chip "🌈 Arco-íris" nas cores do visualizador; a cor gira em volta do quadrado (também nos estilos circulares).
+- Correções da revisão: Fagulhas e Moldura pulsante andam em velocidade fixa (o som muda só alcance, tamanho e brilho), para não saltarem; as fagulhas somem antes do limite da faixa; o campo de cor personalizada some com o arco-íris ligado.
+- Técnico: o shader do palco passou de 64 KB e foi dividido em duas partes juntadas em tempo de execução.
+
 ## [1.33.0-cinema-camera · Câmera de cinema e tremidas mais fundas] — 2026-12-12
 
 - **Correções da revisão:**

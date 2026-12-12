@@ -40,9 +40,12 @@ internal object ExportAudioTrackBuilder {
     /**
      * [gain] (linear, 1.55.0 loudness) and [fadeInUs] / [fadeOutUs] (1.58.0 Lyrics fade,
      * same curve as the picture: [LyricFadeMath.level]) force the transcode path.
+     * [fadeLengthUs] is the picture's own window (first to last video frame), so the
+     * sound reaches silence on the same frame the picture is fully covered.
      */
     suspend fun prepare(context: Context, uri: Uri, startUs: Long, endUs: Long,
-                        bitrate: Int, gain: Float = 1f, fadeInUs: Long = 0L, fadeOutUs: Long = 0L): ExportAudioTrack {
+                        bitrate: Int, gain: Float = 1f, fadeInUs: Long = 0L, fadeOutUs: Long = 0L,
+                        fadeLengthUs: Long = 0L): ExportAudioTrack {
         val extractor = MediaExtractor()
         val spool=ExportAudioSpool(
             File.createTempFile("eterno-aac-",".spool",context.cacheDir))
@@ -57,11 +60,9 @@ internal object ExportAudioTrackBuilder {
             if (mime == MediaFormat.MIMETYPE_AUDIO_AAC && startUs == 0L && gain == 1f && fadeInUs <= 0L && fadeOutUs <= 0L) {
                 return copyAac(extractor, format, endUs,spool)
             }
-            // The fade out ends where the audio really ends (the window may run past the file).
-            val fileUs = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) else Long.MAX_VALUE
-            val lengthUs = (minOf(endUs, fileUs) - startUs).coerceAtLeast(0L)
+            // No container duration here: it is an estimate (VBR MP3) and could end the fade early.
             return transcodeToAac(extractor, format, mime, startUs, endUs, bitrate,spool, gain,
-                fadeInUs.coerceAtLeast(0L), if (fileUs == Long.MAX_VALUE && endUs == Long.MAX_VALUE) 0L else fadeOutUs.coerceAtLeast(0L), lengthUs)
+                fadeInUs.coerceAtLeast(0L), if (fadeLengthUs > 0L) fadeOutUs.coerceAtLeast(0L) else 0L, fadeLengthUs)
         } catch(error:Throwable) {
             spool.discard()
             throw error

@@ -742,6 +742,7 @@ private fun BackgroundTab(track: LyricsTrack, advanced: Boolean, set: (LyricsTra
         }
         ColorSetting("Cor do fade", fd.color) { f(fd.copy(color = it)) }
         Toggle("O áudio também faz fade", fd.audio) { f(fd.copy(audio = it)) }
+        if (fd.audio) Text("O fade do som entra no vídeo exportado; a prévia toca o áudio normal.", color = LMuted, fontSize = 11.sp)
         Text("O fade acontece no começo e no fim do vídeo exportado. Num corte (Shorts, gancho), vale para as bordas do corte; na prévia, para o começo e o fim da música.",
             color = LMuted, fontSize = 11.sp)
     }

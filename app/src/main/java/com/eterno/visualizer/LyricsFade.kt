@@ -88,7 +88,8 @@ internal object LyricLogoMotion {
             }
             LogoAnim.PULSE -> out[SCALE] *= 1f + .16f * a * k
             LogoAnim.BREATHE -> out[SCALE] *= 1f + .05f * a * sin(sec * 2f * PI.toFloat() / 4f)
-            LogoAnim.SPIN -> out[ROT] += sec * .9f * a
+            // Kept in 0..2π: huge angles lose precision in cos/sin on some mobile drivers.
+            LogoAnim.SPIN -> out[ROT] += (sec * .9f * a) % (2f * PI.toFloat())
             LogoAnim.SWING -> out[ROT] += .14f * a * sin(sec * 2f * PI.toFloat() / 2.6f)
             LogoAnim.SHAKE -> {
                 val step = floor(sec * 30f).toInt()

@@ -92,4 +92,11 @@ class LyricsFadeLogoTest {
         assertEquals(1f, parsed.logo.animAmount, 0f)
         assertEquals(LogoIntro.NONE, parsed.logo.intro)
     }
+
+    @Test
+    fun spinStaysInOneTurn() {
+        val m = FloatArray(LyricLogoMotion.SIZE)
+        LyricLogoMotion.compute(LyricLogo(uri = "x", anim = LogoAnim.SPIN), 600_000, 0, 0, 0f, m)
+        assertTrue(m[LyricLogoMotion.ROT] >= 0f && m[LyricLogoMotion.ROT] < 2f * Math.PI.toFloat())
+    }
 }

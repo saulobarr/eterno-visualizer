@@ -92,7 +92,9 @@ internal object EternoExportEngine {
                 options.startMs * 1000L, options.endMs * 1000L,
                 options.audioBitrateKbps * 1000, gain,
                 if (fadeAudio) (fade.inSec * 1e6f).toLong() else 0L,
-                if (fadeAudio) (fade.outSec * 1e6f).toLong() else 0L)
+                if (fadeAudio) (fade.outSec * 1e6f).toLong() else 0L,
+                // The picture fades over first → last frame (hookWindowUs): the same length here.
+                plan.timeUs(plan.frameCount - 1L) - plan.timeUs(0L))
         } else null
         try {
         currentCoroutineContext().ensureActive()

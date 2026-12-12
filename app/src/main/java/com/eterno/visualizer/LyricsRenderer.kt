@@ -48,6 +48,9 @@ internal class LyricsRenderer(private val context: Context?) {
     private var logoTex = 0
     private var logoUri = ""
     private var logoAspect = 1f
+    /** Longest side of the logo texture in texels: the halo is sized in texels, not screen pixels. */
+    private var logoSide = 1
+    private var lastTexSide = 1
     private var instances: FloatBuffer = alloc(64)
     private var fadeProgram = 0
     private val logoMotion = FloatArray(LyricLogoMotion.SIZE)
@@ -267,7 +270,7 @@ internal class LyricsRenderer(private val context: Context?) {
         if (logo.uri != logoUri) {
             if (logoTex != 0) GLES30.glDeleteTextures(1, intArrayOf(logoTex), 0)
             val loaded = loadTexture(logo.uri, 1024)
-            logoTex = loaded.first; logoAspect = loaded.second; logoUri = logo.uri
+            logoTex = loaded.first; logoAspect = loaded.second; logoUri = logo.uri; logoSide = lastTexSide
         }
         if (logoTex == 0) return
         val m = logoMotion
@@ -285,8 +288,9 @@ internal class LyricsRenderer(private val context: Context?) {
         GLES30.glUniform2f(u("uFrame"), width.toFloat(), height.toFloat())
         GLES30.glUniform1f(u("uOpacity"), opacity)
         GLES30.glUniform1f(u("uPad"), pad)
-        // Halo and shadow softness from the mip chain: ~4% of the logo, the same at any image size.
-        val lod = (kotlin.math.ln(max(1f, max(w, h) * .04f)) / kotlin.math.ln(2f)).coerceIn(0f, 7f)
+        // Halo and shadow softness from the mip chain: a mip texel ~4% of the logo, counted in
+        // texture texels, so the look is the same at any image size and any export size.
+        val lod = (kotlin.math.ln(max(1f, logoSide * .04f)) / kotlin.math.ln(2f)).coerceIn(0f, 7f)
         GLES30.glUniform1f(u("uSoftLod"), lod)
         GLES30.glUniform1f(u("uGlow"), logo.glow)
         color3(u("uGlowColor"), logo.glowColor)
@@ -294,7 +298,8 @@ internal class LyricsRenderer(private val context: Context?) {
         GLES30.glUniform1f(u("uShine"), if (m[LyricLogoMotion.SHINE] >= -.5f) logo.shine else 0f)
         GLES30.glUniform1f(u("uShinePos"), m[LyricLogoMotion.SHINE])
         GLES30.glUniform1f(u("uSplit"), m[LyricLogoMotion.SPLIT])
-        GLES30.glUniform1f(u("uBlurLod"), m[LyricLogoMotion.BLUR])
+        // Soft-focus entrance: up to ~1.3x the halo's mip, proportional to the logo like the halo.
+        GLES30.glUniform1f(u("uBlurLod"), (lod + 1.5f) * (m[LyricLogoMotion.BLUR] / 5f))
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, logoTex)
         GLES30.glUniform1i(u("uTex"), 0)
@@ -325,6 +330,7 @@ internal class LyricsRenderer(private val context: Context?) {
             val bmp = ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
                 ?: return@runCatching 0 to 1f
             val aspect = bmp.width.toFloat() / bmp.height.coerceAtLeast(1)
+            lastTexSide = max(bmp.width, bmp.height).coerceAtLeast(1)
             val ids = IntArray(1); GLES30.glGenTextures(1, ids, 0)
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, ids[0])
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR_MIPMAP_LINEAR)
@@ -982,7 +988,7 @@ void main() {
             g += tap(uv + d * 0.35, uSoftLod).a * 0.25 + tap(uv + d * 0.7, uSoftLod + 1.0).a * 0.15;
         }
         float ga = clamp(g * uGlow, 0.0, 1.0);
-        under = vec4(uGlowColor * ga, ga * 0.85) + under * (1.0 - ga * 0.85);
+        under = vec4(uGlowColor * ga, ga) + under * (1.0 - ga);
     }
     vec4 o = c + under * (1.0 - c.a);
     frag = vec4(min(o.rgb, vec3(1.0)), clamp(o.a, 0.0, 1.0)) * uOpacity;

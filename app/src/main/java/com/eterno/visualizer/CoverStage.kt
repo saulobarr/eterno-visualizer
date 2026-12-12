@@ -1246,6 +1246,15 @@ internal object CoverStageJson {
         put("sfxLasers", c.stageFx.lasers.toDouble())
         put("sfxWarpKick", c.stageFx.warpKick.toDouble())
         put("sfxWarpSpeed", c.stageFx.warpSpeed.toDouble())
+        put("stkSound", c.stageFx.soundBadge)
+        put("stkSoundText", c.stageFx.soundText)
+        put("stkSoundSec", c.stageFx.soundSec.toDouble())
+        put("stkAsk", c.stageFx.askEnabled)
+        put("stkAskText", c.stageFx.askText)
+        put("stkAskAt", c.stageFx.askAt.toDouble())
+        put("stkAskEvery", c.stageFx.askEvery.toDouble())
+        put("stkAskY", c.stageFx.askY.toDouble())
+        put("stkColor", c.stageFx.stickerColorHex)
         put("fxDust", c.fxDust.toDouble())
         put("fxLightLeak", c.fxLightLeak.toDouble())
         put("fxSheen", c.fxSheen.toDouble())
@@ -1549,6 +1558,15 @@ internal object CoverStageJson {
                 lasers = f("sfxLasers", d.stageFx.lasers),
                 warpKick = f("sfxWarpKick", d.stageFx.warpKick),
                 warpSpeed = f("sfxWarpSpeed", d.stageFx.warpSpeed),
+                soundBadge = o.optBoolean("stkSound", d.stageFx.soundBadge),
+                soundText = o.optString("stkSoundText", d.stageFx.soundText),
+                soundSec = f("stkSoundSec", d.stageFx.soundSec),
+                askEnabled = o.optBoolean("stkAsk", d.stageFx.askEnabled),
+                askText = o.optString("stkAskText", d.stageFx.askText),
+                askAt = f("stkAskAt", d.stageFx.askAt),
+                askEvery = f("stkAskEvery", d.stageFx.askEvery),
+                askY = f("stkAskY", d.stageFx.askY),
+                stickerColorHex = o.optString("stkColor", d.stageFx.stickerColorHex),
             ),
             fxDust = f("fxDust", d.fxDust),
             fxLightLeak = f("fxLightLeak", d.fxLightLeak),

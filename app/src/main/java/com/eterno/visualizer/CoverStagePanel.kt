@@ -1437,6 +1437,54 @@ internal fun CoverStagePanel(
             }
         }
 
+        val stk = c.stageFx
+        PersonalizationGroup("💬", "Engajamento · Shorts",
+            if (stk.stickersOn) listOfNotNull("som".takeIf { stk.soundBadge }, "pergunta".takeIf { stk.askEnabled })
+                .joinToString(" · ") else "\"Ative o som\" no começo e uma pergunta pedindo comentário", stk.stickersOn) {
+            Text("Adesivos desenhados do zero, que seguram quem chega com o som desligado e chamam " +
+                "comentários (o que ajuda o vídeo a ser mostrado). Pulam junto com o kick.",
+                color = EternoColors.Muted, fontSize = 11.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                CoverStickers.Language.values().forEach { lang ->
+                    EternoChip(label = lang.label, selected = stk.soundText == lang.sound && stk.askText == lang.ask, onClick = {
+                        haptics.tick(); set(c.copy(stageFx = stk.copy(soundText = lang.sound, askText = lang.ask)))
+                    })
+                }
+            }
+            CompactToggle("\"Ative o som\" no começo", stk.soundBadge) { set(c.copy(stageFx = stk.copy(soundBadge = it))) }
+            if (stk.soundBadge) {
+                CompactLevel("Fica na tela", stk.soundSec, CoverStickers.MIN_SOUND_SEC..CoverStickers.MAX_SOUND_SEC,
+                    display = "%.1f s".format(stk.soundSec), default = 3.5f) {
+                    set(c.copy(stageFx = stk.copy(soundSec = kotlin.math.round(it * 2f) / 2f)))
+                }
+                OutlinedTextField(value = stk.soundText,
+                    onValueChange = { set(c.copy(stageFx = stk.copy(soundText = it.replace('\n', ' ').take(CoverStickers.MAX_TEXT)))) },
+                    label = { Text("Texto do aviso de som") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            }
+            CompactToggle("Pergunta para comentar", stk.askEnabled) { set(c.copy(stageFx = stk.copy(askEnabled = it))) }
+            if (stk.askEnabled) {
+                CompactLevel("Aparece em", stk.askAt, 0f..120f, display = formatSubTime(stk.askAt), default = 4f) {
+                    set(c.copy(stageFx = stk.copy(askAt = kotlin.math.round(it))))
+                }
+                CompactLevel("Repetir", stk.askEvery, 0f..CoverStickers.MAX_EVERY,
+                    display = if (stk.askEvery <= 0f) "Só uma vez" else "a cada ${stk.askEvery.toInt()} s", default = 0f) {
+                    val v = kotlin.math.round(it / 5f) * 5f
+                    set(c.copy(stageFx = stk.copy(askEvery = if (v < CoverStickers.MIN_EVERY) 0f else v)))
+                }
+                CompactLevel("Posição vertical", stk.askY, .08f..0.92f, default = .70f) {
+                    set(c.copy(stageFx = stk.copy(askY = it)))
+                }
+                OutlinedTextField(value = stk.askText,
+                    onValueChange = { set(c.copy(stageFx = stk.copy(askText = it.replace('\n', ' ').take(CoverStickers.MAX_TEXT)))) },
+                    label = { Text("Pergunta") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Text("Ideias: \"Nota de 0 a 10?\", \"Qual parte você mais curtiu?\", \"Marca quem precisa ouvir isso\".",
+                    color = EternoColors.Muted, fontSize = 11.sp)
+            }
+            if (stk.stickersOn) HexSetting("Cor de destaque (#RRGGBB)", stk.stickerColorHex) {
+                set(c.copy(stageFx = stk.copy(stickerColorHex = it)))
+            }
+        }
+
         PersonalizationGroup("15", "Efeitos extras", "Adicione o que quiser; em 0% fica desligado") {
             CompactLevel("Poeira de luz", c.fxDust, 0f..1f, default = d.fxDust) { set(c.copy(fxDust = it)) }
             CompactLevel("Luz vazada", c.fxLightLeak, 0f..1f, default = d.fxLightLeak) {

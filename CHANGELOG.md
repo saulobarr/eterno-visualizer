@@ -2,6 +2,15 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.49.0-shorts-stickers · Engajamento nos Shorts] — 2026-12-12
+
+- **Novo grupo "Engajamento · Shorts"** com dois adesivos desenhados do zero (sem marca de plataforma), que também servem nos vídeos longos:
+  - **"Ative o som":** uma pílula com um alto-falante cujas ondas acendem uma a uma, no topo, nos primeiros segundos (1,5 a 8 s). Segura quem chega com o som desligado.
+  - **Pergunta para comentar:** um balão de fala branco ("NOTA DE 0 A 10? COMENTA") que entra no segundo escolhido e pode voltar a cada N segundos. Comentário ajuda o vídeo a ser mostrado.
+- Os dois entram com um pulinho, pulsam no kick analisado e saem suaves. Nunca aparecem por cima do cartão de abertura.
+- Textos prontos em português e inglês (dá para editar), altura do balão e cor de destaque ajustáveis.
+- Prévia e vídeo iguais (prévia = MP4): tudo vem do tempo da mídia e do kick da análise.
+
 ## [1.48.0-travel-fx · Hiperespaço, túnel e lasers] — 2026-12-12
 
 - **Três fundos novos** em "Efeitos 2.0 · Fundo", para vídeos longos e Shorts:

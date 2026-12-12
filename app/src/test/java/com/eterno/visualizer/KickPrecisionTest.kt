@@ -18,7 +18,7 @@ class KickPrecisionTest {
     private val rate = 44100
 
     /** Pitch sweep 140 -> 48 Hz, 0.8 ms attack, optional beater click, 50 ms fade at the end. */
-    private fun kick(gain: Double, click: Boolean): FloatArray {
+    private fun kick(gain: Double, click: Boolean, rate: Int = this.rate): FloatArray {
         val n = (.35 * rate).toInt()
         var seed = 777
         return FloatArray(n) { i ->
@@ -34,7 +34,22 @@ class KickPrecisionTest {
     }
 
     private fun analyze(truth: List<Double>, gains: List<Double>, click: Boolean, bed: Double, pad: Double,
-                        seconds: Int): BeatSyncTimeline {
+                        seconds: Int): BeatSyncTimeline =
+        feed(signal(truth, gains, click, bed, pad, seconds, rate), rate, 4096, 0L)
+
+    private fun feed(x: FloatArray, sampleRate: Int, chunk: Int, initialTimeUs: Long): BeatSyncTimeline {
+        val analyzer = BeatSyncAnalyzer(sampleRate, initialTimeUs)
+        var off = 0
+        while (off < x.size) {
+            val len = minOf(chunk, x.size - off)
+            analyzer.accept(x.copyOfRange(off, off + len), len)
+            off += len
+        }
+        return analyzer.finish()
+    }
+
+    private fun signal(truth: List<Double>, gains: List<Double>, click: Boolean, bed: Double, pad: Double,
+                       seconds: Int, rate: Int): FloatArray {
         val x = FloatArray(seconds * rate)
         var seed = 4242
         for (i in x.indices) {
@@ -44,18 +59,11 @@ class KickPrecisionTest {
                 pad * sin(2 * PI * 55 * t) * (.8 + .2 * sin(2 * PI * .3 * t))).toFloat()
         }
         for ((j, at) in truth.withIndex()) {
-            val k = kick(gains[j], click)
+            val k = kick(gains[j], click, rate)
             val o = (at * rate).toInt()
             for (i in k.indices) if (o + i < x.size) x[o + i] += k[i]
         }
-        val analyzer = BeatSyncAnalyzer(rate)
-        var off = 0
-        while (off < x.size) {
-            val len = minOf(4096, x.size - off)
-            analyzer.accept(x.copyOfRange(off, off + len), len)
-            off += len
-        }
-        return analyzer.finish()
+        return x
     }
 
     private class Score(val recall: Int, val total: Int, val extra: Int, val meanMs: Double, val sdMs: Double, val worstMs: Double)
@@ -107,6 +115,27 @@ class KickPrecisionTest {
         val fast = List(120) { 1.0 + it * .1071 + (it % 3) * .0011 }
         val gains = List(120) { if (it % 4 == 0) .8 else .3 }
         assertPrecise("16ths", score(fast, analyze(fast, gains, true, .01, .0, 15)))
+    }
+
+    @Test fun sameKicksWhateverTheChunkSizeAndStartTime() {
+        // Prévia = MP4: the decoder hands the PCM over in any chunk size and may start at
+        // a non-zero timestamp; the kick moments must not depend on either.
+        val x = signal(truth.take(12), mixed.take(12), true, .01, .0, 8, rate)
+        val reference = feed(x, rate, 4096, 0L).kickTimesUs
+        assertTrue(reference.size == 12)
+        for (chunk in listOf(1, 1000, 7777))
+            assertTrue("chunk $chunk", reference.contentEquals(feed(x, rate, chunk, 0L).kickTimesUs))
+        val shifted = feed(x, rate, 4096, 123_456L).kickTimesUs
+        assertTrue("start time shifts every kick exactly",
+            reference.map { it + 123_456L }.toLongArray().contentEquals(shifted))
+    }
+
+    @Test fun otherSampleRatesStayPrecise() {
+        for (sr in listOf(22050, 48000, 96000)) {
+            val t = truth.take(16)
+            val tl = feed(signal(t, mixed.take(16), true, .01, .0, 10, sr), sr, 4096, 0L)
+            assertPrecise("$sr Hz", score(t, tl))
+        }
     }
 
     @Test fun softerHitsReactLessButStillReact() {

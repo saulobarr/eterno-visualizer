@@ -1,5 +1,6 @@
 package com.eterno.visualizer
 
+import kotlin.math.exp
 import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.min
@@ -26,8 +27,10 @@ internal class KickOnsetEnvelope(private val sampleRate: Int, private val initia
     private val punchCut = Biquad.highPass(110f, sampleRate)
     private val punchCut2 = Biquad.highPass(110f, sampleRate)
     private val punchTop = Biquad.lowPass(500f, sampleRate)
-    private var low = FloatArray(1 shl 14)
-    private var punch = FloatArray(1 shl 14)
+    // Block energies in centi-dB, in fixed chunks: 4 bytes per millisecond (14 MB for a
+    // one-hour mix), never copied while growing.
+    private val low = ArrayList<ShortArray>()
+    private val punch = ArrayList<ShortArray>()
     private var blocks = 0
     private var lowSum = 0.0
     private var punchSum = 0.0
@@ -39,9 +42,9 @@ internal class KickOnsetEnvelope(private val sampleRate: Int, private val initia
         lowSum += (y * y).toDouble()
         punchSum += (p * p).toDouble()
         if (++inBlock == block) {
-            if (blocks == low.size) { low = low.copyOf(low.size * 2); punch = punch.copyOf(punch.size * 2) }
-            low[blocks] = (lowSum / block).toFloat()
-            punch[blocks] = (punchSum / block).toFloat()
+            if (blocks and CHUNK_MASK == 0) { low.add(ShortArray(CHUNK)); punch.add(ShortArray(CHUNK)) }
+            low[blocks ushr CHUNK_BITS][blocks and CHUNK_MASK] = centiDb(lowSum / block)
+            punch[blocks ushr CHUNK_BITS][blocks and CHUNK_MASK] = centiDb(punchSum / block)
             blocks++
             lowSum = 0.0
             punchSum = 0.0
@@ -49,9 +52,16 @@ internal class KickOnsetEnvelope(private val sampleRate: Int, private val initia
         }
     }
 
+    private fun centiDb(energy: Double): Short =
+        (1000.0 * log10(energy + FLOOR)).roundToInt().coerceIn(-32000, 32000).toShort()
+
+    private fun energy(e: ArrayList<ShortArray>, b: Int): Double =
+        exp(e[b ushr CHUNK_BITS][b and CHUNK_MASK] * LN10_PER_CENTI_DB)
+
     /**
      * Time of block boundary [b] as an attack time: an attack inside block b makes b the
-     * best boundary, so the block centre is the unbiased estimate; then the filters' delay.
+     * best boundary, so the block centre is the unbiased estimate (measured on
+     * KickPrecisionTest: mean error under 1 ms, so no filter delay is taken out).
      */
     private fun boundaryUs(b: Int): Long =
         initialTimeUs + (b.toLong() * block + block / 2) * 1_000_000L / sampleRate - FILTER_DELAY_US
@@ -67,12 +77,14 @@ internal class KickOnsetEnvelope(private val sampleRate: Int, private val initia
      */
     fun jumpDb(b: Int, side: Int): Float = max(jump(low, b, side), jump(punch, b, side))
 
-    private fun jump(e: FloatArray, b: Int, side: Int): Float {
-        if (b - side < 0 || b + side > blocks) return 0f
+    private fun jump(e: ArrayList<ShortArray>, b: Int, side: Int): Float {
+        // Near the start or end of the track the windows shrink (at least MIN_SIDE blocks).
+        val n = min(side, min(b, blocks - b))
+        if (n < MIN_SIDE) return 0f
         var before = 0.0
         var after = 0.0
-        for (k in b - side until b) before += e[k]
-        for (k in b until b + side) after += e[k]
+        for (k in b - n until b) before += energy(e, k)
+        for (k in b until b + n) after += energy(e, k)
         return (10.0 * log10((after + FLOOR) / (before + FLOOR))).toFloat()
     }
 
@@ -80,7 +92,7 @@ internal class KickOnsetEnvelope(private val sampleRate: Int, private val initia
     fun attackDb(timeUs: Long): Float {
         val side = max(1, (SIDE_MS / BLOCK_MS).roundToInt())
         var best = 0f
-        for (b in max(side, boundaryOf(timeUs - SEARCH_BEFORE_US))..min(blocks - side, boundaryOf(timeUs + SEARCH_AFTER_US)))
+        for (b in max(MIN_SIDE, boundaryOf(timeUs - SEARCH_BEFORE_US))..min(blocks - MIN_SIDE, boundaryOf(timeUs + SEARCH_AFTER_US)))
             best = max(best, jumpDb(b, side))
         return best
     }
@@ -94,8 +106,8 @@ internal class KickOnsetEnvelope(private val sampleRate: Int, private val initia
         val out = timesUs.copyOf()
         for (k in timesUs.indices) {
             val t = timesUs[k]
-            val from = max(side, boundaryOf(t - SEARCH_BEFORE_US))
-            val to = min(blocks - side, boundaryOf(t + SEARCH_AFTER_US))
+            val from = max(MIN_SIDE, boundaryOf(t - SEARCH_BEFORE_US))
+            val to = min(blocks - MIN_SIDE, boundaryOf(t + SEARCH_AFTER_US))
             var best = -1
             var bestScore = -Float.MAX_VALUE
             for (b in from..to) {
@@ -107,7 +119,7 @@ internal class KickOnsetEnvelope(private val sampleRate: Int, private val initia
                 if (score > bestScore) { bestScore = score; best = b }
             }
             if (best < 0) continue
-            val moved = boundaryUs(best).coerceAtLeast(0L)
+            val moved = boundaryUs(best)
             val previous = if (k > 0) out[k - 1] else Long.MIN_VALUE / 2
             val next = if (k + 1 < timesUs.size) timesUs[k + 1] else Long.MAX_VALUE / 2
             if (moved - previous >= MIN_GAP_US && next - moved >= MIN_GAP_US) out[k] = moved
@@ -123,8 +135,16 @@ internal class KickOnsetEnvelope(private val sampleRate: Int, private val initia
         const val MIN_JUMP_DB = 3f
         const val DISTANCE_DB_PER_MS = .06f
         const val MIN_GAP_US = 30_000L
-        /** Group delay of the 30 Hz high-pass + 250 Hz low-pass on a kick, measured. */
+        /**
+         * Filter delay taken out of each attack. The two bands delay by under 1 ms and the
+         * half-block centre already lands the measured mean within ±1 ms: zero.
+         */
         const val FILTER_DELAY_US = 0L
+        private const val MIN_SIDE = 3
+        private const val CHUNK_BITS = 16
+        private const val CHUNK = 1 shl CHUNK_BITS
+        private const val CHUNK_MASK = CHUNK - 1
+        private const val LN10_PER_CENTI_DB = 2.302585092994046 / 1000.0
         private const val FLOOR = 1e-11
     }
 }

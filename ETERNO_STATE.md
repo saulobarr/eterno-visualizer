@@ -6,7 +6,7 @@
 Pedido do fundador: "se der para deixar mais sincronizado e fiel, sem deixar nenhuma batida de fora nem os mais fracos seria top. Fiel eu digo o áudio todo, tem que saber analisar tudo."
 - [x] Bloco 44, 1.44.0-kick-precision: Analisador 3.4 — kick no milissegundo (envelope fino de 1 ms, ataque real) e golpes fracos até -24 dB, sob pad e em semicolcheias rápidas. Medido em material sintético: erro ±3 ms (antes ±17 ms no 808), 100% dos golpes, nenhum falso. Cache da análise v14 (as músicas são analisadas de novo).
 - [x] Bloco 45, 1.45.0-tap-calibration: "Calibrar com toques" — o usuário toca a cada kick que ouve e o app mede o atraso da saída escolhida (alto-falante, fone, Bluetooth), salvo por saída. Só a prévia; o MP4 não usa o ajuste.
-- [ ] Bloco 46: travar os kicks na grade do beat (opcional, desligado).
+- [x] Bloco 46, 1.46.0-grid-lock: "Travar na grade" (opcional, desligado) — kicks até 30 ms fora do tempo encaixam na grade do beat (semicolcheias), com a grade alinhada aos kicks firmes de cada trecho; viradas ficam onde estão. Prévia e vídeo iguais; apagar à mão não leva vizinho; kicks à mão perto da grade encaixam junto.
 - [ ] Teste no Redmi do lote 44–46.
 
 ## Lote dos blocos 40–43 (12/12)

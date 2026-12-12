@@ -29,15 +29,22 @@ internal class BeatSyncBridge {
     private data class PlaybackAnchor(val posUs: Long, val sampledAtNs: Long, val speed: Float, val playing: Boolean)
     private val anchor = AtomicReference(PlaybackAnchor(0L, System.nanoTime(), 1f, false))
     private val timeline = AtomicReference<BeatSyncTimeline?>(null)
-    private val bus = AtomicReference<MusicEventBus?>(null)
-    private val flash = AtomicReference<FlashPlan?>(null)
-    private val impact = AtomicReference<FlashPlan?>(null)
-    private val overview = AtomicReference<TimelineOverview?>(null)
+    // Caches built from the playing timeline are stored with it and used only while it is
+    // still the playing one (1.46.0): a cache built on the GL thread from the previous
+    // timeline while the main thread swaps in a new one can never stick.
+    private val bus = AtomicReference<Pair<BeatSyncTimeline, MusicEventBus>?>(null)
+    private val flash = AtomicReference<Pair<BeatSyncTimeline, FlashPlan>?>(null)
+    private val impact = AtomicReference<Pair<BeatSyncTimeline, FlashPlan>?>(null)
+    private val overview = AtomicReference<Pair<BeatSyncTimeline, TimelineOverview>?>(null)
+    private inline fun <T : Any> cached(ref: AtomicReference<Pair<BeatSyncTimeline, T>?>,
+                                        current: BeatSyncTimeline, build: (BeatSyncTimeline) -> T): T {
+        ref.get()?.let { if (it.first === current) return it.second }
+        return build(current).also { ref.set(current to it) }
+    }
     /** Phase 3 editor timeline (energy + kicks), built once per timeline. */
     fun overview(): TimelineOverview? {
-        overview.get()?.let { return it }
         val current = timeline.get() ?: return null
-        return TimelineOverview.from(current).also { overview.compareAndSet(null, it) }
+        return cached(overview, current) { TimelineOverview.from(it) }
     }
     private val sections = AtomicReference<Pair<BeatSyncTimeline, SectionMap>?>(null)
     /**
@@ -74,14 +81,15 @@ internal class BeatSyncBridge {
     /** Item 507: the beat grid for snapping lyrics (empty until the analysis is ready). */
     fun beatGridUs(): LongArray = timeline.get()?.rhythm?.beatGridUs ?: LongArray(0)
 
-    private val lyricClock = AtomicReference<Map<Float, LyricBeatClock>?>(null)
+    private val lyricClock = AtomicReference<Pair<BeatSyncTimeline, Map<Float, LyricBeatClock>>?>(null)
     /** Lyrics Studio: kicks at least [threshold] strong (text and background may use different ones). */
     fun lyricClock(threshold: Float): LyricBeatClock {
-        val cache = lyricClock.get() ?: emptyMap()
-        cache[threshold]?.let { return it }
         val current = timeline.get() ?: return LyricBeatClock.NONE
+        val held = lyricClock.get()
+        val cache = if (held != null && held.first === current) held.second else emptyMap()
+        cache[threshold]?.let { return it }
         val clock = LyricBeatClock(current.kickTimesUs, current.kickStrengths, threshold)
-        lyricClock.set((if (cache.size >= 4) emptyMap() else cache) + (threshold to clock))
+        lyricClock.set(current to ((if (cache.size >= 4) emptyMap() else cache) + (threshold to clock)))
         return clock
     }
 
@@ -92,10 +100,8 @@ internal class BeatSyncBridge {
     }
     /** Item 528: 1 while an impact frame is on screen. */
     fun impactAt(timeUs: Long): Float {
-        val plan = impact.get() ?: run {
-            val current = timeline.get() ?: return 0f
-            FlashPlan.impacts(current.kickTimesUs, current.kickStrengths).also { impact.compareAndSet(null, it) }
-        }
+        val current = timeline.get() ?: return 0f
+        val plan = cached(impact, current) { FlashPlan.impacts(it.kickTimesUs, it.kickStrengths) }
         return plan.held(timeUs, FlashPlan.IMPACT_HOLD_MS)
     }
     private val rawTimeline = AtomicReference<BeatSyncTimeline?>(null)
@@ -104,13 +110,31 @@ internal class BeatSyncBridge {
     fun detectedTimeline(): BeatSyncTimeline? = rawTimeline.get()
     /** B2.1: the kicks as they play (after the hand edits). */
     fun editedTimeline(): BeatSyncTimeline? = timeline.get()
+    /**
+     * The kicks as performed: hand edits but no grid lock. Tap calibration measures the
+     * sound against these, not against kicks moved for the picture.
+     */
+    fun heardTimeline(): BeatSyncTimeline? = rawTimeline.get()?.withKickEdits(kickEdits.get(), false)
+    /**
+     * Changes whenever the playing kicks are rebuilt (Compose state, so UI that caches
+     * them recomposes: the grid lock rebuilds the kicks after the setting already changed).
+     */
+    private val version = androidx.compose.runtime.mutableIntStateOf(0)
+    val timelineVersion: Int get() = version.intValue
     fun setKickEdits(edits: KickEdits) {
         if (kickEdits.getAndSet(edits) == edits) return
         replaceTimeline(rawTimeline.get())
     }
+    private val gridLock = java.util.concurrent.atomic.AtomicBoolean(false)
+    /** 1.46.0 "Travar na grade"; the export applies the same through withKickEdits. */
+    fun setGridLock(on: Boolean) {
+        if (gridLock.getAndSet(on) == on) return
+        replaceTimeline(rawTimeline.get())
+    }
     fun replaceTimeline(value: BeatSyncTimeline?) {
         rawTimeline.set(value)
-        timeline.set(value?.withKickEdits(kickEdits.get()))
+        timeline.set(value?.withKickEdits(kickEdits.get(), gridLock.get()))
+        version.intValue++
         lyricClock.set(null)
         bus.set(null)
         flash.set(null)
@@ -119,17 +143,14 @@ internal class BeatSyncBridge {
     }
     /** Item 526: comfort-limited flash amount (0..1) at a media time. */
     fun flashAt(timeUs: Long): Float {
-        val plan = flash.get() ?: run {
-            val current = timeline.get() ?: return 0f
-            FlashPlan.from(current.kickTimesUs, current.kickStrengths).also { flash.compareAndSet(null, it) }
-        }
+        val current = timeline.get() ?: return 0f
+        val plan = cached(flash, current) { FlashPlan.from(it.kickTimesUs, it.kickStrengths) }
         return plan.sample(timeUs)
     }
     /** Typed musical events for this track, built once per timeline (Fase 1.1). */
     fun events(): MusicEventBus {
-        bus.get()?.let { return it }
         val current = timeline.get() ?: return MusicEventBus.empty()
-        return MusicEventBus.from(current).also { bus.compareAndSet(null, it) }
+        return cached(bus, current) { MusicEventBus.from(it) }
     }
     fun hasTimeline(): Boolean = timeline.get() != null
     /**

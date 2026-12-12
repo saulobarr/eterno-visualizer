@@ -67,6 +67,8 @@ data class VisualizerSettings(
     val shakeDecayMs: Float = 140f,
     val shakeRotation: Float = .55f,
     val beatSyncStrictness: Float = .70f,
+    /** 1.46.0: kicks a hair off the beat grid snap onto it (preview and export). */
+    val beatGridLock: Boolean = false,
     val centerText: String = "ETERNO",
     val centerTextEnabled: Boolean = true,
     // Identity is split: the logo image and the name/text can be turned off
@@ -323,6 +325,7 @@ enum class StudioPreset(val label: String, val subtitle: String) {
             beatSyncEnabled = current.beatSyncEnabled,
             beatSyncSensitivity = current.beatSyncSensitivity,
             beatSyncStrictness = current.beatSyncStrictness,
+            beatGridLock = current.beatGridLock,
             beatSyncOffsetMs = current.beatSyncOffsetMs,
             beatSyncImpact = current.beatSyncImpact,
             spectrumPunch = current.spectrumPunch,

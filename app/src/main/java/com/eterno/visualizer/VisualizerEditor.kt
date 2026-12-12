@@ -459,7 +459,7 @@ internal fun VisualizerEditor(
                 }
             }
 
-            val overview = remember(beatSyncStatus.phase, beatSyncStatus.detail, settings.kickEdits) { beatSync.overview() }
+            val overview = remember(beatSyncStatus.phase, beatSyncStatus.detail, settings.kickEdits, beatSync.timelineVersion) { beatSync.overview() }
             StudioTransportDock(
                 musicName = musicName, positionMs = positionMs, durationMs = durationMs,
                 isPlaying = isPlaying, onPickAudio = onPickAudio,
@@ -771,6 +771,9 @@ internal fun VisualizerEditor(
                             BeatSyncCalibrationStore.save(context, selectedBeatRoute, adjusted)
                             onSettingsChange(settings.copy(beatSyncOffsetMs = adjusted))
                         }
+                        StudioSwitch("Travar na grade",
+                            "Kicks quase no tempo encaixam na batida, como uma máquina. Viradas e golpes fora do tempo ficam onde estão. Vale na prévia e no vídeo.",
+                            settings.beatGridLock) { onSettingsChange(settings.copy(beatGridLock = it)) }
                         if (advancedMode) {
                             StudioSlider("Filtro de falsos kicks", settings.beatSyncStrictness, 0f..1f,
                                 percent(settings.beatSyncStrictness)) {

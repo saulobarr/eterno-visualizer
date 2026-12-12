@@ -235,7 +235,7 @@ class EternoExportForegroundService:Service() {
                 AlbumArtStore.loadFrom(applicationContext, source)
                 val timeline=analyze(source) { p -> update((p*7f).toInt(),"Analisando música…") }
                 render(source,destination,settings,options,
-                    timeline.withKickEdits(KickEdits.decode(settings.kickEdits))) { progress ->
+                    timeline.withKickEdits(KickEdits.decode(settings.kickEdits),settings.beatGridLock)) { progress ->
                     update(progress,"Renderizando vídeo — "+progress+"%")
                 }
                 update(100,"Vídeo salvo e validado")
@@ -299,7 +299,7 @@ class EternoExportForegroundService:Service() {
                 val options=template.copy(startMs=window.first,endMs=window.last,
                     fileName=item.fileName+template.codec.extension,hideTimecode=true)
                 render(source,destination,EternoBatchExport.settingsFor(base,item.musicName),
-                    options,timeline) { p -> update(p,"Renderizando $p%") }
+                    options,timeline.withKickEdits(KickEdits.NONE,base.beatGridLock)) { p -> update(p,"Renderizando $p%") }
                 saved++
                 lastUri=destination
             } catch(cancelled:CancellationException) {

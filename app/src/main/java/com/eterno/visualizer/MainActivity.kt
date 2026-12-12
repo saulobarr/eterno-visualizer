@@ -200,6 +200,7 @@ internal fun EternoApp(viewModel: EternoAppViewModel) {
     LaunchedEffect(settings.kickEdits) {
         beatSyncSession.bridge.setKickEdits(KickEdits.decode(settings.kickEdits))
     }
+    LaunchedEffect(settings.beatGridLock) { beatSyncSession.bridge.setGridLock(settings.beatGridLock) }
     val pickMusic = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
             // SAF persisted URI lets a project reopen its track after app restart.

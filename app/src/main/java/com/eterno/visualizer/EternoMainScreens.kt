@@ -168,7 +168,7 @@ internal object MainScreensLogic {
     val featured = listOf(StudioPreset.COVER_SPOTLIGHT, StudioPreset.COVER_NEON_SIDE, StudioPreset.COVER_HORIZON,
         StudioPreset.COVER_VITRINE, StudioPreset.SHORT_POSTER, StudioPreset.SHORT_HORIZON,
         StudioPreset.SHORT_PREVIEW, StudioPreset.SHORT_GLASS, StudioPreset.SHORT_CAPSULE,
-        StudioPreset.CYBER_REACTOR, StudioPreset.FELINE_REBORN, StudioPreset.PHONK_PULSE)
+        StudioPreset.SAULO_SONGS, StudioPreset.CYBER_REACTOR, StudioPreset.FELINE_REBORN, StudioPreset.PHONK_PULSE)
     /** Name shown on a project card: Lyrics projects are not a spectrum template. */
     fun sceneLabel(scene: StudioScene): String =
         when (scene) {
@@ -192,7 +192,7 @@ internal object MainScreensLogic {
         StudioPreset.SHORT_POSTER, StudioPreset.SHORT_AURORA, StudioPreset.SHORT_HORIZON,
         StudioPreset.SHORT_LASERS, StudioPreset.SHORT_TUNNEL,
         StudioPreset.CYBER_REACTOR,
-        StudioPreset.FELINE_REBORN, StudioPreset.PHONK_PULSE, StudioPreset.FELINE,
+        StudioPreset.SAULO_SONGS, StudioPreset.FELINE_REBORN, StudioPreset.PHONK_PULSE, StudioPreset.FELINE,
         StudioPreset.AURA, StudioPreset.AVEE_REFERENCE)
 
     /** Criar (1.17.0): the gallery split by what the video is for. */

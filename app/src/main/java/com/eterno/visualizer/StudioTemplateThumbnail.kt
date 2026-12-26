@@ -300,7 +300,7 @@ internal fun StudioTemplateThumbnail(
                 }
             }
             // Feline Reborn: dense mirrored spectrum, kick rays and shockwave.
-            StudioPreset.FELINE_REBORN, StudioPreset.CYBER_REACTOR -> {
+            StudioPreset.SAULO_SONGS, StudioPreset.FELINE_REBORN, StudioPreset.CYBER_REACTOR -> {
                 drawRect(Color(0xFF07080C))
                 val r=unit*.20f
                 val bars=56

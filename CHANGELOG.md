@@ -2,6 +2,18 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [Unreleased · Template Saulo Songs] — 2026-12-26
+
+- **Novo template "Saulo Songs"** (galeria e destaques): o visual do
+  visualizer da nuvem reconstruído no pipeline GPU do Feline Reborn —
+  72 barras circulares brancas de ponta vermelha, disco preto com a
+  identidade do criador, shake de tela toda no kick ("blum blum"),
+  liquify/glitch/mirror do passe FX do Reborn, grão, vinheta e
+  exposição equilibrada com roll-off ACES (Cinema Phonk Overdrive).
+- O logo e a foto de fundo do criador acompanham o template
+  (`curatedFor`), para usar a arte de caveiras e o logo SS próprios.
+- Ainda não testado no aparelho; CI compila shaders, testes e APK.
+
 ## [1.60.0-lyrics-text-fx · Lyrics Studio: 7 efeitos de texto novos] — 2026-12-12
 
 - **Novos em Efeitos → Adicionar efeito:**

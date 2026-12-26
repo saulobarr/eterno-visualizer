@@ -254,6 +254,7 @@ enum class RenderQuality(val label: String) {
 }
 
 enum class StudioPreset(val label: String, val subtitle: String) {
+    SAULO_SONGS("Saulo Songs", "Caveiras vermelhas, disco preto, barras brancas de ponta vermelha e shake no beat"),
     PHONK_PULSE("Phonk Pulse", "Espectro líquido, halo de luz e impacto de edit no beat"),
     FELINE("Feline · Avee Style", "Orelhas reativas, chuva, fumaça e dois logos alternando"),
     FELINE_REBORN("Feline Reborn", "Espectro radial espelhado, orelhas, raios, ondas de choque e granulado"),
@@ -304,7 +305,7 @@ enum class StudioPreset(val label: String, val subtitle: String) {
     fun curatedFor(current: VisualizerSettings): VisualizerSettings {
         val fresh = apply()
         val clean = CompositionProject()
-        val keepsIdentity = this == FELINE || this == PHONK_PULSE || this == FELINE_REBORN ||
+        val keepsIdentity = this == SAULO_SONGS || this == FELINE || this == PHONK_PULSE || this == FELINE_REBORN ||
             this == CYBER_REACTOR || isCoverLong || isShort
         fun noTitle(project: CompositionProject) = project.withLayer(
             project.layer(LayerId.TITLE).copy(visible = false))
@@ -312,7 +313,7 @@ enum class StudioPreset(val label: String, val subtitle: String) {
             project.layer(LayerId.SPECTRUM).copy(opacity = opacity,
                 audioRoute = AudioRoute.KICK, reactivity = .55f))
         val composition = when (this) {
-            FELINE, PHONK_PULSE, FELINE_REBORN, CYBER_REACTOR -> clean // The shaders own spectrum, rain, fog and identity.
+            SAULO_SONGS, FELINE, PHONK_PULSE, FELINE_REBORN, CYBER_REACTOR -> clean // The shaders own spectrum, rain, fog and identity.
             COVER_SPOTLIGHT, COVER_VITRINE, COVER_NEON_SIDE, COVER_HORIZON, COVER_LIQUID,
             SHORT_PREVIEW, SHORT_GLASS, SHORT_CAPSULE, SHORT_POSTER, SHORT_AURORA, SHORT_HORIZON,
             COVER_MIX, COVER_HYPER, SHORT_LASERS, SHORT_TUNNEL ->
@@ -361,6 +362,33 @@ enum class StudioPreset(val label: String, val subtitle: String) {
     }
 
     fun apply(): VisualizerSettings = when (this) {
+        SAULO_SONGS -> FELINE_REBORN.apply().copy(
+            // Cloud visualizer v3 look, rebuilt on the Eterno GPU pipeline:
+            // dark red skull mood (background photo slot kept for the creator's
+            // own skull art), black disc identity, white bars with red tips.
+            colorMode = StudioColorMode.GRADIENT,
+            customColorTop = "#FFFFFF", customColorMiddle = "#FF2E3E",
+            customColorBottom = "#3D0208",
+            barCount = 72, radius = .39f, thickness = .55f,
+            glowStrength = .55f, bassStrength = .90f,
+            beatSyncImpact = 1.50f, spectrumPunch = 1.12f,
+            // "Blum blum": whole-frame shake only when the kick lands.
+            shakeStrength = .65f, shakeMode = ShakeMode.IMPACT,
+            cameraPreset = CameraShakePreset.PHONK,
+            zoomStrength = .14f, chromaticStrength = .14f, trailStrength = .24f,
+            vignetteStrength = .38f, filmGrain = .16f,
+            particlesEnabled = true, particleCount = 42,
+            // Liquify / RGB split / glitch / mirror / rings approximations
+            // already in the Reborn FX pass, driven by the kick envelope.
+            rebornDistortion = .45f, rebornGlitch = .35f, rebornEmbers = .25f,
+            rebornMirror = .30f, rebornSweep = .20f, rebornScan = .12f,
+            rebornAccent = RebornAccent.BLOOD, rebornAccentMix = .70f,
+            rebornBackground = RebornBackground.ATMOS,
+            // ACES roll-off keeps exposure balanced: dirty, never blown out.
+            cinemaMode = CinemaMode.PHONK_OVERDRIVE, cinemaFlare = .45f,
+            showPerformanceHud = false, centerText = "SAULO SONGS",
+            centerTextEnabled = true, logoPeriodSeconds = 4f, showTimecode = true
+        )
         PHONK_PULSE -> FELINE.apply().copy(scene = StudioScene.PHONK_PULSE,
             centerText = "ETERNO", logoPeriodSeconds = 4f)
         FELINE -> VisualizerSettings(

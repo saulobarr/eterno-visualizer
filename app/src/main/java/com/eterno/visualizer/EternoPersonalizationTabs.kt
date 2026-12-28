@@ -73,6 +73,7 @@ internal class PersonalizationTabContext(
 
 @Composable
 internal fun PersonalizationVisualTab(ctx: PersonalizationTabContext) {
+    val timeMs = ctx.args.timeMs
     val settings = ctx.args.settings
     val advanced = ctx.args.advanced
     val onSettingsChange = ctx.args.onSettingsChange
@@ -255,6 +256,7 @@ if (settings.isCoverStage) {
 
 @Composable
 internal fun PersonalizationRhythmTab(ctx: PersonalizationTabContext) {
+    val timeMs = ctx.args.timeMs
     val settings = ctx.args.settings
     val advanced = ctx.args.advanced
     val onSettingsChange = ctx.args.onSettingsChange
@@ -319,6 +321,7 @@ PersonalizationGroup("01","Reação à música",
 
 @Composable
 internal fun PersonalizationEffectsTab(ctx: PersonalizationTabContext) {
+    val timeMs = ctx.args.timeMs
     val settings = ctx.args.settings
     val advanced = ctx.args.advanced
     val onSettingsChange = ctx.args.onSettingsChange

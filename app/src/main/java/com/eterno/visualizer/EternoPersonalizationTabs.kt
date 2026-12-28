@@ -86,6 +86,7 @@ internal fun PersonalizationVisualTab(ctx: PersonalizationTabContext) {
     val isSource = ctx.isSource
     val isCrimson = ctx.isCrimson
     val isFeline = ctx.isFeline
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
 if (settings.isCoverStage) {
     // Cover Stage: the cover is the palette; every control lives here.
     CoverStagePanel(settings, onSettingsChange, onPickBackground, musicName, onPickLogo,
@@ -248,6 +249,7 @@ if (settings.isCoverStage) {
             }
         }
     }
+    }
 }
 }
 
@@ -257,6 +259,7 @@ internal fun PersonalizationRhythmTab(ctx: PersonalizationTabContext) {
     val advanced = ctx.args.advanced
     val onSettingsChange = ctx.args.onSettingsChange
     val isFeline = ctx.isFeline
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
 PersonalizationGroup("01","Reação à música",
     "Como o visual responde aos graves e ao kick",true) {
     if(isFeline){
@@ -310,6 +313,7 @@ PersonalizationGroup("01","Reação à música",
             }
         }
     }
+    }
 }
 }
 
@@ -320,6 +324,7 @@ internal fun PersonalizationEffectsTab(ctx: PersonalizationTabContext) {
     val onSettingsChange = ctx.args.onSettingsChange
     val isFeline = ctx.isFeline
     val haptics = ctx.haptics
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
 if (settings.scene == StudioScene.GENERATIVE_WORLD) {
     PersonalizationGroup("00", "Universo Generativo · Pad XY",
         "Escolha o motor SDF e esculpa Energia × Caos com um dedo", true) {
@@ -344,6 +349,7 @@ if (settings.scene == StudioScene.GENERATIVE_WORLD) {
                 onSettingsChange(settings.copy(worldEnergy = energy, worldChaos = chaos))
             }
         )
+    }
     }
 }
 if (isFeline) {
@@ -580,6 +586,7 @@ internal fun PersonalizationContentTab(ctx: PersonalizationTabContext) {
     val isCrimson = ctx.isCrimson
     val isPremium = ctx.isPremium
     val isFeline = ctx.isFeline
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
 PersonalizationGroup("03", "Logo REBORN", "Luz que varre só a logo e o nome", true) {
     if (settings.scene != StudioScene.FELINE_REBORN && settings.scene != StudioScene.CYBER_REACTOR) {
         Text("Ative Feline Reborn ou Cyber Reactor para usar estes efeitos.", color = PanelSecondary, fontSize = 12.sp)
@@ -587,6 +594,7 @@ PersonalizationGroup("03", "Logo REBORN", "Luz que varre só a logo e o nome", t
         CompactLevel("Luz varrendo na logo e no nome", settings.rebornSweep, 0f..1f) {
             onSettingsChange(settings.copy(rebornSweep = it))
         }
+    }
     }
 }
 PersonalizationGroup("01", "Textos", "Nome, contador e nome da música", true) {

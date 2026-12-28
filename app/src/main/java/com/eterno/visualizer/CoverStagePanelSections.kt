@@ -67,6 +67,7 @@ internal fun CoverPanelSectionA(ctx: CoverPanelContext) {
     val muted = ctx.muted
     var hasKit by ctx.hasKitState
     fun set(next: CoverStageControls) = ctx.set(next)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
 if (portrait) {
     PersonalizationGroup("▣", "Área segura dos Shorts",
         "Mostra na prévia onde ficam os botões e a legenda do app (não sai no vídeo)", true) {
@@ -104,6 +105,7 @@ if (portrait) {
                     "A largura dos textos é estimada; confira na prévia.", color = muted, fontSize = 11.sp)
             }
         }
+    }
     }
 }
 PersonalizationGroup("★", "Looks prontos e kit do canal",
@@ -617,6 +619,7 @@ internal fun CoverPanelSectionB(ctx: CoverPanelContext) {
     val haptics = ctx.haptics
     val muted = ctx.muted
     fun set(next: CoverStageControls) = ctx.set(next)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
 PersonalizationGroup("🎨", "Cor da imagem",
     if (c.tintTarget == CoverTintTarget.ORIGINAL) "Original, sem mudança" else c.tintTarget.label,
     c.tintTarget != CoverTintTarget.ORIGINAL) {
@@ -641,6 +644,7 @@ PersonalizationGroup("🎨", "Cor da imagem",
         }
         HexSetting("Cor (#RRGGBB)", c.tintHex) { onSettingsChange(settings.copy(cover = c.copy(tintHex = it))) }
         CompactLevel("Força da cor", c.tintAmount, 0f..1f, default = d.tintAmount) { set(c.copy(tintAmount = it)) }
+    }
     }
 }
 
@@ -1064,6 +1068,7 @@ internal fun CoverPanelSectionC(ctx: CoverPanelContext) {
     val haptics = ctx.haptics
     val muted = ctx.muted
     fun set(next: CoverStageControls) = ctx.set(next)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
 PersonalizationGroup("11", "Nome da música", "Música e artista num canto da tela", true) {
     CompactToggle("Mostrar", c.songTextEnabled) { set(c.copy(songTextEnabled = it)) }
     if (c.songTextEnabled) {
@@ -1139,6 +1144,7 @@ PersonalizationGroup("11", "Nome da música", "Música e artista num canto da te
                 set(c.copy(songAtSeconds = it))
             }
         }
+    }
     }
 }
 

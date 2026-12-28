@@ -53,31 +53,58 @@ internal enum class LyricsTab(val label: String, val icon: ImageVector) {
  * The Lyrics Studio editor: its own tabs, separate from the spectrum editor. Every
  * control writes [LyricsTrack], which the renderer reads for preview and export.
  */
+/**
+ * Block 62 (1.62.0-editor-fix): one holder instead of ~20 parameters (two
+ * Long), the same shape that made the Android verifier reject the old editor
+ * class at load time (VerifyError). See VisualizerEditorTabs.kt.
+ */
+internal class LyricsStudioPanelArgs(
+    val settings: VisualizerSettings,
+    val timeMs: Long,
+    val songMs: Long,
+    val beatGridUs: () -> LongArray,
+    val onSeekTo: (Long) -> Unit,
+    val advanced: Boolean,
+    val onAdvancedChange: (Boolean) -> Unit,
+    val canUndo: Boolean,
+    val canRedo: Boolean,
+    val onUndo: () -> Unit,
+    val onRedo: () -> Unit,
+    val onSettingsChange: (VisualizerSettings) -> Unit,
+    val trying: Boolean = false,
+    val canTry: Boolean = false,
+    val onTryStart: () -> Unit = {},
+    val onTryApply: () -> Unit = {},
+    val onTryDiscard: () -> Unit = {},
+    val songName: String = "",
+    val safeZone: SafeZones.Platform = SafeZones.Platform.NONE,
+    val onSafeZone: (SafeZones.Platform) -> Unit = {},
+    val overlay: Boolean = false
+)
+
 @Composable
-internal fun LyricsStudioPanel(
-    settings: VisualizerSettings,
-    timeMs: Long,
-    songMs: Long,
-    beatGridUs: () -> LongArray,
-    onSeekTo: (Long) -> Unit,
-    advanced: Boolean,
-    onAdvancedChange: (Boolean) -> Unit,
-    canUndo: Boolean, canRedo: Boolean, onUndo: () -> Unit, onRedo: () -> Unit,
-    onSettingsChange: (VisualizerSettings) -> Unit,
-    // L2.2 "Experimentar": edits go to a temporary copy while the preview repeats a phrase.
-    trying: Boolean = false,
-    canTry: Boolean = false,
-    onTryStart: () -> Unit = {},
-    onTryApply: () -> Unit = {},
-    onTryDiscard: () -> Unit = {},
-    /** L2.3: the song's file name (export title and the per-song lyrics cache). */
-    songName: String = "",
-    /** L2.5: guide over the preview + warning when the lyrics sit under it. */
-    safeZone: SafeZones.Platform = SafeZones.Platform.NONE,
-    onSafeZone: (SafeZones.Platform) -> Unit = {},
-    /** Block 9: lyrics over the Cover Stage. The cover is the background: no Fundo tab. */
-    overlay: Boolean = false,
-) {
+internal fun LyricsStudioPanel(args: LyricsStudioPanelArgs) {
+    val settings = args.settings
+    val timeMs = args.timeMs
+    val songMs = args.songMs
+    val beatGridUs = args.beatGridUs
+    val onSeekTo = args.onSeekTo
+    val advanced = args.advanced
+    val onAdvancedChange = args.onAdvancedChange
+    val canUndo = args.canUndo
+    val canRedo = args.canRedo
+    val onUndo = args.onUndo
+    val onRedo = args.onRedo
+    val onSettingsChange = args.onSettingsChange
+    val trying = args.trying
+    val canTry = args.canTry
+    val onTryStart = args.onTryStart
+    val onTryApply = args.onTryApply
+    val onTryDiscard = args.onTryDiscard
+    val songName = args.songName
+    val safeZone = args.safeZone
+    val onSafeZone = args.onSafeZone
+    val overlay = args.overlay
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val tabs = LyricsTab.values().filter { !overlay || it != LyricsTab.BACKGROUND }
     if (tab !in tabs.indices) tab = 0

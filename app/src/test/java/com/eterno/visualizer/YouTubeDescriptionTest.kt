@@ -55,7 +55,7 @@ class YouTubeDescriptionTest {
     }
 
     @Test fun panelOffersTheCopyButtons() {
-        val p = src("CoverStagePanel.kt")
+        val p = src("CoverStagePanelSections.kt")
         assertTrue(p.contains("YouTubeDescription.description("))
         assertTrue(p.contains("YouTubeDescription.save("))
         assertFalse(src("YouTubeDescription.kt").contains("http"))

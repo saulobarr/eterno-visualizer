@@ -505,18 +505,67 @@ internal class EternoGpuRenderer(
     private var drawCount = 0
     private var lastScale = -1f
     private var lastTargetProfile = ""
+    /**
+     * 1.61.0 studio-entry guard: the first renderer failure is recorded to the
+     * diagnostic file and every later frame is the black fallback, instead of
+     * the process dying with no message when a studio opens. A new surface
+     * (new GL context) clears it and tries again.
+     */
+    @Volatile private var renderFailure: String? = null
+    private var frameStage = "início"
+
     private var mediaTimeMs = 0L
     /** The same media time in microseconds (1.32.0: a video frame needs the exact time). */
     private var mediaTimeUs = 0L
     /** One lambda for the lyrics' beat clock (no allocation per frame). */
     private val lyricClockFor: (Float) -> LyricBeatClock = { threshold -> beatSync.lyricClock(threshold) }
 
+    /** Links a base program; a driver refusal leaves it 0 and is recorded, never fatal. */
+    private fun linkBase(name: String, vs: String, fs: String): Int =
+        runCatching { link(vs, fs) }.onFailure {
+            EternoDiagnostics.record(appContext, "link:$name", settings.scene.name, it)
+        }.getOrDefault(0)
+
+    /** The black frame shown after a guarded failure; itself failure-proof. */
+    private fun drawBlackFallback() {
+        runCatching {
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+            GLES30.glViewport(0, 0, width, height)
+            GLES30.glDisable(GLES30.GL_BLEND)
+            GLES30.glUseProgram(0)
+            GLES30.glBindVertexArray(0)
+            GLES30.glClearColor(0f, 0f, 0f, 1f)
+            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+        }
+    }
+
+    private fun guardRenderer(stage: String, block: () -> Unit) {
+        if (renderFailure != null) {
+            drawBlackFallback()
+            return
+        }
+        try {
+            block()
+        } catch (error: Throwable) {
+            renderFailure = stage
+            EternoDiagnostics.record(appContext, stage, settings.scene.name, error,
+                "etapa do quadro: $frameStage")
+            drawBlackFallback()
+        }
+    }
+
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+        renderFailure = null
+        frameStage = "onSurfaceCreated"
+        guardRenderer("onSurfaceCreated") { onSurfaceCreatedInner() }
+    }
+
+    private fun onSurfaceCreatedInner() {
         GLES30.glDisable(GLES30.GL_DEPTH_TEST)
         GLES30.glDisable(GLES30.GL_CULL_FACE)
-        sceneProgram = link(FULLSCREEN_VS, BACKGROUND_FS)
-        chromeProgram = link(FULLSCREEN_VS, CHROME_FS)
-        elementsProgram = link(FULLSCREEN_VS, ELEMENTAL_FS)
+        sceneProgram = linkBase("BACKGROUND_FS", FULLSCREEN_VS, BACKGROUND_FS)
+        chromeProgram = linkBase("CHROME_FS", FULLSCREEN_VS, CHROME_FS)
+        elementsProgram = linkBase("ELEMENTAL_FS", FULLSCREEN_VS, ELEMENTAL_FS)
         // New Signature shader is compiled on first use: legacy scenes are immune
         // to unsupported driver syntax and remain safe on older devices.
         auraProgram = 0
@@ -604,12 +653,12 @@ internal class EternoGpuRenderer(
         studioImageLayer.resetContext()
         identityTransition.resetContext()
         cachedLogoTitle = settings.centerText
-        barsProgram = link(BARS_VS, BARS_FS)
-        titleProgram = link(FULLSCREEN_VS, TITLE_FS)
+        barsProgram = linkBase("BARS_FS", BARS_VS, BARS_FS)
+        titleProgram = linkBase("TITLE_FS", FULLSCREEN_VS, TITLE_FS)
         // 0.9.22.0: timer effects; if the driver refuses it, the classic timer is used.
-        timerFxProgram = runCatching { link(FULLSCREEN_VS, TIMER_FX_FS) }.getOrDefault(0)
-        blurProgram = link(FULLSCREEN_VS, BLUR_FS)
-        compositeProgram = link(FULLSCREEN_VS, COMPOSITE_FS)
+        timerFxProgram = linkBase("TIMER_FX_FS", FULLSCREEN_VS, TIMER_FX_FS)
+        blurProgram = linkBase("BLUR_FS", FULLSCREEN_VS, BLUR_FS)
+        compositeProgram = linkBase("COMPOSITE_FS", FULLSCREEN_VS, COMPOSITE_FS)
         val ids = IntArray(1)
         GLES30.glGenVertexArrays(1, ids, 0)
         vao = ids[0]
@@ -646,6 +695,11 @@ internal class EternoGpuRenderer(
     }
 
     override fun onDrawFrame(gl: GL10?) {
+        frameStage = "preparação"
+        guardRenderer("onDrawFrame") { onDrawFrameInner() }
+    }
+
+    private fun onDrawFrameInner() {
         val started = System.nanoTime()
         var s = settings
         if (s.centerText != cachedLogoTitle) {
@@ -749,6 +803,7 @@ internal class EternoGpuRenderer(
             val window = hookWindowUs
             val lyricStartMs = (window?.get(0) ?: 0L) / 1000L
             val lyricEndMs = window?.get(1)?.div(1000L) ?: (beatSync.trackDurationSeconds() * 1000f).toLong()
+            frameStage = "lyrics"
             lyricsRenderer.draw(s.lyrics, mediaTimeMs, width, height, lyricStartMs, lyricEndMs) { threshold -> beatSync.lyricClock(threshold) }
             updateStats(started, System.nanoTime(), false)
             // Never capture a thumbnail of a style that is only being tried (L2.2).
@@ -803,6 +858,7 @@ internal class EternoGpuRenderer(
             GLES30.glViewport(0, 0, width, height)
         }
         GLES30.glDisable(GLES30.GL_BLEND)
+        frameStage = "fundo"
         if (s.composition.layer(LayerId.BACKGROUND).visible) {
             drawBackground(s)
         } else {
@@ -820,6 +876,7 @@ internal class EternoGpuRenderer(
         // Never paint the old synthetic Aura/Crimson layers on top of it.
         // On imported .viz we skip only the old synthetic background-companion
         // spectrum/title layers. User-added Studio effects and elements remain usable.
+        frameStage = "camadas"
         for (key in s.composition.orderedVisualKeys()) {
             if (nativeViz && (key == "SPECTRUM" ||
                     key == "PARTICLES" || key == "TITLE")) continue
@@ -890,6 +947,7 @@ internal class EternoGpuRenderer(
                 }
             }
         }
+        frameStage = "composite"
         if (target != null) {
             val a = bloomA
             val b = bloomB
@@ -897,74 +955,86 @@ internal class EternoGpuRenderer(
                 blurPass(target.texture, a, 1f / a.w, 0f, threshold = 1)
                 blurPass(a.texture, b, 0f, 1f / b.h, threshold = 0)
             }
-            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
-            GLES30.glViewport(0, 0, width, height)
-            GLES30.glDisable(GLES30.GL_BLEND)
-            GLES30.glUseProgram(compositeProgram)
-            texture(0, target.texture)
-            texture(1, b?.texture ?: target.texture)
-            uniform1i(compositeProgram, "uScene", 0)
-            uniform1i(compositeProgram, "uBloom", 1)
-            uniform1f(compositeProgram, "uBloomStrength", if (b != null) s.glowStrength * 0.9f else 0f)
-            // Feline: RGB split bursts on each kick (phonk edit look).
-            // Cover Stage has its own (gated) RGB split; never add the Feline one.
-            val felineSplit = if (feline && !coverStage && engine.kickAgeMs >= 0f)
-                kotlin.math.exp(-engine.kickAgeMs * .006f) * engine.kickConfidence *
-                    s.crimson.sanitized().kickRippleLevel * .45f *
-                    beatFrame.intensity.coerceIn(0f, 1f) *
-                    // Phase 3 truthfulness: the camera preset and the effect stack own this split too.
-                    s.cameraPreset.amp * s.effectStack.gain(StackEffect.SPLIT) else 0f
-            uniform1f(compositeProgram, "uChromatic", s.chromaticStrength + felineSplit)
-            uniform1f(compositeProgram, "uVignette", s.vignetteStrength)
-            uniform1f(compositeProgram, "uLensBarrel", s.lensBarrel)
-            uniform1f(compositeProgram, "uGrain", s.filmGrain)
-            uniform1f(compositeProgram, "uPosterize", s.posterize)
-            uniform1f(compositeProgram, "uSeed", kotlin.math.floor(mediaTimeMs * 24f / 1000f))
-            val cameraLayer = s.composition.layer(LayerId.CAMERA).at(mediaTimeMs)
-            val cameraRoute = CompositionAudio.sample(cameraLayer, engine.bass, engine.beat,
-            beatFrame.snare, beatFrame.hat, beatFrame.drop)
-            uniform1f(compositeProgram, "uFlash", cameraRoute.total * s.flashStrength * 0.09f)
-            uniform2f(compositeProgram, "uPixel", 1f / width, 1f / height)
-            // Screen-space impact: affects the background, chrome emblem and particles together.
-            // CLASSIC preserves the original spectrum-only shake for existing projects.
-            // Phase of the camera motion resets at each detected kick.
-            // The previous implementation used global time, making kicks look random.
-            val impact = engine.beat.coerceIn(0f, 1f)
-            val wholeScene = cameraLayer.visible && s.shakeMode != ShakeMode.CLASSIC
-            // Stage 4: camera IMPULSE must originate from a timestamped kick only.
-            // Never turn a continuous bass signal into global-time pseudo-shake.
-            val kickValid = offlineReady && engine.kickAgeMs >= 0f
-            val rawKick = if (kickValid) (engine.kickConfidence * s.beatSyncImpact).coerceIn(0f, 1f) else 0f
-            // Feline: camera kicks only where the section is really driving.
-            val sectionGate = if (feline) {
-                val x = ((beatFrame.intensity - .35f) / .45f).coerceIn(0f, 1f)
-                x * x * (3f - 2f * x)
-            } else 1f
-            val kickImpulse = if (cameraLayer.audioRoute == AudioRoute.NONE) 0f else
-                (rawKick * cameraLayer.reactivity * sectionGate).coerceIn(0f, 1f)
-            val camera = if (wholeScene && kickValid) {
-                KickCamera.evaluate(
-                    ageMs = engine.kickAgeMs,
-                    impulse = kickImpulse, strength = s.shakeStrength * cameraLayer.opacity,
-                    frequencyHz = s.shakeFrequency, decayMs = s.shakeDecayMs,
-                    rotate = s.shakeRotation,
-                    chaos = s.shakeMode == ShakeMode.CHAOS
-                )
-            } else KickCamera.Sample(0f, 0f, 0f, 0f)
-            // Phase 3 truthfulness: on Feline/Phonk this second (scene) camera also obeys the
-            // camera preset and the stack, so "Desligado", Solo and 0% really stop all motion.
-            val felineShake = if (feline) s.cameraPreset.amp * s.effectStack.gain(StackEffect.SHAKE) else 1f
-            val felineZoom = if (feline) s.cameraPreset.zoom * s.effectStack.gain(StackEffect.ZOOM) else 1f
-            val shakeX = camera.x * felineShake
-            val shakeY = camera.y * felineShake
-            val angle = camera.rotation * felineShake
-            val impactZoom = camera.zoom * felineZoom
-            uniform2f(compositeProgram, "uShake", shakeX, shakeY)
-            uniform1f(compositeProgram, "uShakeAngle", angle)
-            uniform1f(compositeProgram, "uImpactZoom", impactZoom)
-            uniform1f(compositeProgram, "uAspectRatio", width.toFloat() / height.coerceAtLeast(1))
-            GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+            if (compositeProgram == 0) {
+                // COMPOSITE_FS refused by the driver: blit the finished scene as-is
+                // (no bloom/shake/grain) instead of drawing with an invalid program.
+                GLES30.glBindFramebuffer(GLES30.GL_READ_FRAMEBUFFER, target.fbo)
+                GLES30.glBindFramebuffer(GLES30.GL_DRAW_FRAMEBUFFER, 0)
+                GLES30.glBlitFramebuffer(0, 0, target.w, target.h, 0, 0, width, height,
+                    GLES30.GL_COLOR_BUFFER_BIT, GLES30.GL_LINEAR)
+                GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+                GLES30.glViewport(0, 0, width, height)
+            } else {
+                GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+                GLES30.glViewport(0, 0, width, height)
+                GLES30.glDisable(GLES30.GL_BLEND)
+                GLES30.glUseProgram(compositeProgram)
+                texture(0, target.texture)
+                texture(1, b?.texture ?: target.texture)
+                uniform1i(compositeProgram, "uScene", 0)
+                uniform1i(compositeProgram, "uBloom", 1)
+                uniform1f(compositeProgram, "uBloomStrength", if (b != null && blurProgram != 0) s.glowStrength * 0.9f else 0f)
+                // Feline: RGB split bursts on each kick (phonk edit look).
+                // Cover Stage has its own (gated) RGB split; never add the Feline one.
+                val felineSplit = if (feline && !coverStage && engine.kickAgeMs >= 0f)
+                    kotlin.math.exp(-engine.kickAgeMs * .006f) * engine.kickConfidence *
+                        s.crimson.sanitized().kickRippleLevel * .45f *
+                        beatFrame.intensity.coerceIn(0f, 1f) *
+                        // Phase 3 truthfulness: the camera preset and the effect stack own this split too.
+                        s.cameraPreset.amp * s.effectStack.gain(StackEffect.SPLIT) else 0f
+                uniform1f(compositeProgram, "uChromatic", s.chromaticStrength + felineSplit)
+                uniform1f(compositeProgram, "uVignette", s.vignetteStrength)
+                uniform1f(compositeProgram, "uLensBarrel", s.lensBarrel)
+                uniform1f(compositeProgram, "uGrain", s.filmGrain)
+                uniform1f(compositeProgram, "uPosterize", s.posterize)
+                uniform1f(compositeProgram, "uSeed", kotlin.math.floor(mediaTimeMs * 24f / 1000f))
+                val cameraLayer = s.composition.layer(LayerId.CAMERA).at(mediaTimeMs)
+                val cameraRoute = CompositionAudio.sample(cameraLayer, engine.bass, engine.beat,
+                beatFrame.snare, beatFrame.hat, beatFrame.drop)
+                uniform1f(compositeProgram, "uFlash", cameraRoute.total * s.flashStrength * 0.09f)
+                uniform2f(compositeProgram, "uPixel", 1f / width, 1f / height)
+                // Screen-space impact: affects the background, chrome emblem and particles together.
+                // CLASSIC preserves the original spectrum-only shake for existing projects.
+                // Phase of the camera motion resets at each detected kick.
+                // The previous implementation used global time, making kicks look random.
+                val impact = engine.beat.coerceIn(0f, 1f)
+                val wholeScene = cameraLayer.visible && s.shakeMode != ShakeMode.CLASSIC
+                // Stage 4: camera IMPULSE must originate from a timestamped kick only.
+                // Never turn a continuous bass signal into global-time pseudo-shake.
+                val kickValid = offlineReady && engine.kickAgeMs >= 0f
+                val rawKick = if (kickValid) (engine.kickConfidence * s.beatSyncImpact).coerceIn(0f, 1f) else 0f
+                // Feline: camera kicks only where the section is really driving.
+                val sectionGate = if (feline) {
+                    val x = ((beatFrame.intensity - .35f) / .45f).coerceIn(0f, 1f)
+                    x * x * (3f - 2f * x)
+                } else 1f
+                val kickImpulse = if (cameraLayer.audioRoute == AudioRoute.NONE) 0f else
+                    (rawKick * cameraLayer.reactivity * sectionGate).coerceIn(0f, 1f)
+                val camera = if (wholeScene && kickValid) {
+                    KickCamera.evaluate(
+                        ageMs = engine.kickAgeMs,
+                        impulse = kickImpulse, strength = s.shakeStrength * cameraLayer.opacity,
+                        frequencyHz = s.shakeFrequency, decayMs = s.shakeDecayMs,
+                        rotate = s.shakeRotation,
+                        chaos = s.shakeMode == ShakeMode.CHAOS
+                    )
+                } else KickCamera.Sample(0f, 0f, 0f, 0f)
+                // Phase 3 truthfulness: on Feline/Phonk this second (scene) camera also obeys the
+                // camera preset and the stack, so "Desligado", Solo and 0% really stop all motion.
+                val felineShake = if (feline) s.cameraPreset.amp * s.effectStack.gain(StackEffect.SHAKE) else 1f
+                val felineZoom = if (feline) s.cameraPreset.zoom * s.effectStack.gain(StackEffect.ZOOM) else 1f
+                val shakeX = camera.x * felineShake
+                val shakeY = camera.y * felineShake
+                val angle = camera.rotation * felineShake
+                val impactZoom = camera.zoom * felineZoom
+                uniform2f(compositeProgram, "uShake", shakeX, shakeY)
+                uniform1f(compositeProgram, "uShakeAngle", angle)
+                uniform1f(compositeProgram, "uImpactZoom", impactZoom)
+                uniform1f(compositeProgram, "uAspectRatio", width.toFloat() / height.coerceAtLeast(1))
+                GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+            }
         }
+        frameStage = "sobreposições"
         // 1.27.0: BPM / key tag and the progress timer, still, under the end screen.
         if (s.scene == StudioScene.COVER_STAGE && !s.cover.playerOn &&
             (s.cover.tagEnabled || (s.cover.progressBar && s.cover.progressTimer))) {
@@ -1071,6 +1141,13 @@ internal class EternoGpuRenderer(
             chrome -> chromeProgram
             elements -> elementsProgram
             else -> sceneProgram
+        }
+        if (program == 0) {
+            // Base shader refused by the driver (recorded at link time): black
+            // background, the composition layers still draw over it.
+            GLES30.glClearColor(0.004f, 0.005f, 0.011f, 1f)
+            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+            return
         }
         GLES30.glUseProgram(program)
         uniform1f(program, "uTime", engine.time * s.sceneSpeed)
@@ -3458,6 +3535,7 @@ internal class EternoGpuRenderer(
     }
 
     private fun drawReferenceIdentity(s: VisualizerSettings, layer: LayerConfig, response: Float) {
+        if (titleProgram == 0) return
         val hasLogo = s.centerLogoEnabled && crimsonLogoTexture != 0
         val logoOpacity = CrimsonFrameLogic.logoOpacity(mediaTimeMs, s.logoPeriodSeconds, hasLogo)
         val nameTex = if (referenceNameTexture != 0) referenceNameTexture else crimsonTitleTexture
@@ -3490,6 +3568,7 @@ internal class EternoGpuRenderer(
     }
 
     private fun drawCrimsonIdentity(s: VisualizerSettings, layer: LayerConfig, response: Float) {
+        if (titleProgram == 0) return
         val logoWeight = CrimsonFrameLogic.logoOpacity(
             mediaTimeMs, s.logoPeriodSeconds, s.centerLogoEnabled && crimsonLogoTexture != 0)
         GLES30.glEnable(GLES30.GL_BLEND)
@@ -3529,7 +3608,7 @@ internal class EternoGpuRenderer(
         if (title.isEmpty() && artist.isEmpty()) return
         val (visible, slide) = StudioOnScreenText.cardState(s.songCardMode, mediaTimeMs,
             trackDurationMs())
-        if (visible <= .003f) return
+        if (visible <= .003f || titleProgram == 0) return
         val key = "$title\u0000$artist"
         if (key != cachedSongCard || songCardTexture == 0) {
             if (songCardTexture != 0) GLES30.glDeleteTextures(1, intArrayOf(songCardTexture), 0)
@@ -3614,6 +3693,7 @@ internal class EternoGpuRenderer(
         if ((s.timerFx != TimerFx.CLASSIC || s.timerProgress) && timerFxProgram != 0) {
             drawTimerFx(s, layer); return
         }
+        if (titleProgram == 0) return
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
         GLES30.glUseProgram(titleProgram)
@@ -3766,6 +3846,7 @@ internal class EternoGpuRenderer(
 
     /** Independent title pass: can be hidden or adjusted without hiding the scene. */
     private fun drawTitle(s: VisualizerSettings) {
+        if (titleProgram == 0) return
         val layer = s.composition.layer(LayerId.TITLE).at(mediaTimeMs)
         if (!layer.visible || !s.centerTextEnabled || s.scene == StudioScene.CLASSIC) return
         val response = CompositionAudio.sample(layer, engine.bass, engine.beat,
@@ -3856,7 +3937,7 @@ internal class EternoGpuRenderer(
                     }
                     else -> 0
                 }
-                if (cached == 0) return
+                if (cached == 0 || titleProgram == 0) return
                 if (s.templateId.isNotBlank() && item.kind == NativeElementKind.TEXT &&
                     s.centerLogoEnabled && crimsonLogoTexture > 0) {
                     StudioTransitionClock.sampleInto(mediaTimeMs,
@@ -3893,6 +3974,7 @@ internal class EternoGpuRenderer(
             }
             NativeElementKind.BARS, NativeElementKind.PARTICLES, NativeElementKind.BOX3D -> Unit
         }
+        if (barsProgram == 0) return
 
         val response = CompositionAudio.sample(layer, engine.bass, engine.beat,
             beatFrame.snare, beatFrame.hat, beatFrame.drop)
@@ -3981,6 +4063,7 @@ internal class EternoGpuRenderer(
     }
 
     private fun drawGeometry(s: VisualizerSettings, renderSpectrum: Boolean, renderParticles: Boolean) {
+        if (barsProgram == 0) return
         val spectrumLayer = s.composition.layer(LayerId.SPECTRUM).at(mediaTimeMs)
         val particlesLayer = s.composition.layer(LayerId.PARTICLES).at(mediaTimeMs)
         if ((!renderSpectrum || !spectrumLayer.visible) &&
@@ -4117,6 +4200,7 @@ internal class EternoGpuRenderer(
 
     /** Sparse white crosses, outlines and dust. The chrome shape itself is drawn in GLSL. */
     private fun drawChromeParticles(s: VisualizerSettings) {
+        if (barsProgram == 0) return
         geometry.clear(width, height)
         configureGeometryDisplacement(s)
         val particleLayer = s.composition.layer(LayerId.PARTICLES).at(mediaTimeMs)
@@ -4173,6 +4257,7 @@ internal class EternoGpuRenderer(
 
     /** User-created geometry layers: GPU beams using the existing vector batch. */
     private fun drawEffectLayer(s: VisualizerSettings, item: EffectLayer) {
+        if (barsProgram == 0) return
         val layer = item.config.at(mediaTimeMs)
         if (!layer.visible || layer.opacity <= .001f) return
         val response = CompositionAudio.sample(layer, engine.bass, engine.beat,
@@ -4271,6 +4356,7 @@ internal class EternoGpuRenderer(
     }
 
     private fun blurPass(sourceTexture: Int, target: GpuTarget, dx: Float, dy: Float, threshold: Int) {
+        if (blurProgram == 0) return
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, target.fbo)
         GLES30.glViewport(0, 0, target.w, target.h)
         GLES30.glDisable(GLES30.GL_BLEND)

@@ -11,6 +11,8 @@ Mudanças técnicas registradas em ordem cronológica, separando código, CI e t
   - Rápido de postar: fundo preto é barato de renderizar; é escolher a música e a capa, exportar e postar. O de Shorts tem gancho "soco do escuro" e loop perfeito.
 - **A cor de destaque do player Prévia agora pinta o player inteiro:** borda da capa, linha de progresso, agulhas do espectro e a forma de onda com a janela. Com o branco da Prévia 30s o visual continua o de antes; trocando a cor nos ajustes, o player inteiro acompanha.
 - Tudo pelo tempo da mídia (prévia = MP4) e sem controles novos: projetos antigos abrem iguais.
+- **Proteção contra o fechamento ao entrar nos estúdios:** o aplicativo abria, mas fechava sem mensagem ao entrar no estúdio do visualizador ou no de lyrics. Agora o renderer guarda a criação da superfície e cada quadro: a primeira falha é registrada e os quadros seguintes são um fundo preto de reserva, em vez de o processo morrer. Os shaders base (fundo, chrome, elementais, barras, título, timer, blur e composite) são ligados com proteção: se o driver de vídeo recusar um deles, ele fica desligado e a cena correspondente é pulada com segurança (o composite recusado vira uma cópia direta da cena, sem bloom/tremor/grão). Sem erro, o visual não muda.
+- **Arquivo de diagnóstico no aparelho:** cada falha guardada (e qualquer fechamento fora do renderer) grava etapa, cena, registro do driver e pilha de erro em `Android/data/com.eterno.visualizer.beta/files/diagnostico-eterno.txt`, acessível pelo gerenciador de arquivos para enviar por mensagem. Nada sai do aparelho sozinho e nenhuma permissão nova é pedida.
 
 ## [1.60.0-lyrics-text-fx · Lyrics Studio: 7 efeitos de texto novos] — 2026-12-12
 

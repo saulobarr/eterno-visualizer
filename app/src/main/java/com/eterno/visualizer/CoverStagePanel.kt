@@ -57,9 +57,9 @@ internal fun CoverStagePanel(
         set = ::set
     )
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        /* diagnosis */
-        /* diagnosis */
-        /* diagnosis */
+        CoverPanelSectionA(ctx)
+        CoverPanelSectionB(ctx)
+        CoverPanelSectionC(ctx)
     }
 }
 

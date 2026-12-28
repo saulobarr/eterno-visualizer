@@ -106,13 +106,13 @@ internal fun EternoPersonalizationPanel(args: PersonalizationPanelArgs) {
         )
         when (PanelTab.values()[tab]) {
             // VISUAL: base look and geometry, no camera effects.
-            PanelTab.VISUAL -> { /* diagnosis */ }
+            PanelTab.VISUAL -> PersonalizationVisualTab(tabContext)
             // RITMO: how the visual reacts to the music and the kick.
-            PanelTab.RHYTHM -> { /* diagnosis */ }
+            PanelTab.RHYTHM -> PersonalizationRhythmTab(tabContext)
             // EFEITOS: camera, atmosphere and post-processing.
-            PanelTab.EFFECTS -> { /* diagnosis */ }
+            PanelTab.EFFECTS -> PersonalizationEffectsTab(tabContext)
             // CONTEÚDO: what appears inside the composition.
-            PanelTab.CONTENT -> { /* diagnosis */ }
+            PanelTab.CONTENT -> PersonalizationContentTab(tabContext)
         }
         }
         Text("Parâmetros avançados de cada camada e keyframes ficam em Camadas.",

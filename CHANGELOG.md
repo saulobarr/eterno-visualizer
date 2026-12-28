@@ -2,6 +2,13 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.62.0-editor-fix · Correção do fechamento ao entrar nos estúdios] — 2026-12-28
+
+- **Causa-raiz encontrada (prints do Redmi do fundador, já na 1.61.0):** não era shader nem GPU — a hipótese do bloco 61 estava errada. O Android recusava a tela do editor inteira ao carregá-la (`java.lang.VerifyError: Verifier rejected class VisualizerEditorKt ... register v2 has type Long (High Half) but expected Integer`). A função do editor tinha virado um gigante de ~1.400 linhas com 24 parâmetros (dois deles de tempo, tipo Long), mais os parâmetros escondidos que o Compose adiciona; o verificador do aparelho rejeitava a classe e os dois estúdios (visualizer e lyrics, a mesma tela) fechavam na hora. A proteção de renderer do bloco 61 continua valendo para falhas de desenho, mas não cobre esse tipo de erro, que acontece antes de desenhar qualquer coisa.
+- **Correção estrutural, sem mudar o visual:** os 24 parâmetros do editor viraram um único objeto (`VisualizerEditorArgs`); as 8 abas, o cabeçalho, a prévia, a tela cheia e a rota de exportação saíram para `VisualizerEditorTabs.kt`, cada um uma função pequena em classe própria. Os painéis do caminho de entrada com o mesmo formato também foram divididos: Personalizar (22 parâmetros, ~740 linhas → holder + 4 abas em `EternoPersonalizationTabs.kt`), Lyrics Studio (holder) e os controles da Capa (~1.570 linhas → 3 seções em `CoverStagePanelSections.kt`).
+- **Trava de regressão:** `EditorVerifyErrorContractTest` (4) confere no CI que as assinaturas continuam com no máximo 2 parâmetros e que o método do editor não volta a crescer.
+- Sem controles novos, sem campo novo: projetos antigos abrem iguais. Falta o teste no Redmi do fundador (entrar nos dois estúdios e no Player Preto).
+
 ## [1.61.0-player-preto · Player Preto: preto e vermelho, Shorts e YouTube] — 2026-12-28
 
 - **Dois templates novos, da referência do fundador** (funk brasileiro + hardtekkk):

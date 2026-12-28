@@ -550,7 +550,7 @@ internal fun EternoApp(viewModel: EternoAppViewModel) {
 
     Box(Modifier.fillMaxSize().background(Night).statusBarsPadding()) {
         when (currentScreen) {
-            "editor" -> VisualizerEditor(
+            "editor" -> VisualizerEditor(VisualizerEditorArgs(
                 levelsFlow = audioLevels, settings = settings, musicName = musicName,
                 projectName = workspaceProjects.firstOrNull { it.id == activeProjectId }?.name ?: "Projeto",
                 onPickAudio = { pickMusic.launch(arrayOf("audio/*")) },
@@ -592,7 +592,7 @@ internal fun EternoApp(viewModel: EternoAppViewModel) {
                     activeProjectId?.let { ProjectThumbnails.request(context, it) }
                     saveActiveProject()
                 }
-            )
+            ))
             "player" -> EternoPlayer(
                 levelsFlow = audioLevels, settings = settings,
                 name = musicName, isPlaying = isPlaying,

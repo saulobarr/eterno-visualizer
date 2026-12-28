@@ -61,6 +61,10 @@ private val Grey = EternoColors.Muted
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 1.61.0: any failure outside the renderer guards (a studio opening,
+        // for example) leaves a diagnostic entry on the phone before the
+        // previous handler runs, instead of closing with no trace.
+        EternoDiagnostics.installCrashRecorder(this)
         // Debug/Beta builds: any accidental disk read/write on the main thread (SharedPreferences
         // commit, project JSON) is logged with its stack trace instead of showing up only as
         // jank on a slow phone. Log only: release builds are untouched.

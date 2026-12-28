@@ -47,7 +47,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 internal val Ink = EternoColors.Background
-internal val Panel = EternoColors.Surface
+internal val EditorPanel = EternoColors.Surface
 internal val Line = EternoColors.Divider
 internal val Accent = EternoColors.Accent
 internal val TextColor = EternoColors.Text
@@ -397,7 +397,7 @@ internal fun VisualizerEditor(args: VisualizerEditorArgs) {
                     .then(if (panelHeight == EditorPanelHeight.COMPACT)
                         Modifier.height(EditorPanelHeight.COMPACT_DP.dp)
                         else Modifier.weight(panelHeight.panelWeight))
-                    .background(Panel)
+                    .background(EditorPanel)
                     // E2: with the keyboard open the panel shrinks instead of hiding the
                     // numeric/HEX field behind it (the app targets 35, so the window is not resized).
                     .imePadding()
@@ -800,7 +800,7 @@ private fun PanelHandle(height: EditorPanelHeight, onHeightRaw: (EditorPanelHeig
     val onHeight = { h: EditorPanelHeight -> if (h != height) haptics.tick(); onHeightRaw(h) }
     Column(Modifier.fillMaxWidth()
         .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
-        .background(Panel)
+        .background(EditorPanel)
         .pointerInput(height) {
             detectVerticalDragGestures(
                 onDragStart = { drag = 0f },
@@ -875,7 +875,7 @@ internal fun StudioTab(label: String, selected: Boolean, onClick: () -> Unit) {
         modifier = Modifier.clip(shape).then(if (selected) Modifier.background(com.eterno.visualizer.ui.components.EternoBrush.Signature, shape) else Modifier)
             .clickable(onClick = onClick),
         shape = shape,
-        color = if (selected) Color.Transparent else Panel,
+        color = if (selected) Color.Transparent else EditorPanel,
         border = if (selected) null else BorderStroke(1.dp, Line)
     ) {
         Text(label, modifier = Modifier.defaultMinSize(minHeight = EternoSpacing.TouchTarget)

@@ -8,7 +8,6 @@ import org.junit.Test
 import java.io.File
 
 /** 1.52.0: ready-to-paste YouTube title, description and hashtags. */
-@org.junit.Ignore("diagnosis")
 class YouTubeDescriptionTest {
     private fun src(name: String) = (File("app/src/main/java/com/eterno/visualizer/$name").takeIf { it.exists() }
         ?: File("src/main/java/com/eterno/visualizer/$name")).readText()

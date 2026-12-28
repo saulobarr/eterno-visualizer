@@ -121,7 +121,7 @@ internal fun TimingChips(selected: CoverTextTiming, onPick: (CoverTextTiming) ->
 }
 
 /** 95 -> "1:35". */
-internal fun clock(seconds: Float): String {
+internal fun coverClock(seconds: Float): String {
     val s = seconds.toInt().coerceAtLeast(0)
     return "%d:%02d".format(s / 60, s % 60)
 }

@@ -24,8 +24,6 @@ import com.eterno.visualizer.ui.theme.EternoColors
 import kotlin.math.roundToInt
 import android.content.Context
 import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 
 /**
  * Block 62 (1.62.0-editor-fix): the Cover Stage controls in three sections in

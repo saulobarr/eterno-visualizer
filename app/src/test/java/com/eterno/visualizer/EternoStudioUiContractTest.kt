@@ -11,7 +11,7 @@ class EternoStudioUiContractTest {
     }
 
     @Test fun dedicatedExportScreenHasNoModalDialogWrapper() {
-        val editor=File(root(),"app/src/main/java/com/eterno/visualizer/VisualizerEditor.kt").readText()
+        val editor=File(root(),"app/src/main/java/com/eterno/visualizer/VisualizerEditorTabs.kt").readText()
         val screen=File(root(),"app/src/main/java/com/eterno/visualizer/EternoExportDialog.kt").readText()
         assertTrue(editor.contains("EternoExportScreen("))
         assertTrue(screen.contains("internal fun EternoExportScreen("))

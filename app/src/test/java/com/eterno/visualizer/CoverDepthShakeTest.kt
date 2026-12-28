@@ -70,6 +70,6 @@ class CoverDepthShakeTest {
         val gpu = src("EternoGpuPreview.kt")
         assertTrue(gpu.contains("coverMotion[3] += coverShake[7]; coverMotion[4] += coverShake[8]"))
         assertTrue(gpu.contains("val par = coverShake[9]"))
-        assertTrue(src("CoverStagePanel.kt").contains("\"Profundidade 3D\""))
+        assertTrue(src("CoverStagePanelSections.kt").contains("\"Profundidade 3D\""))
     }
 }

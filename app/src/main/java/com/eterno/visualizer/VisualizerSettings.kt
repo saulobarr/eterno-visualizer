@@ -273,6 +273,9 @@ enum class StudioPreset(val label: String, val subtitle: String) {
     COVER_HYPER("Hiperespaço · YouTube", "Capa voando entre estrelas que aceleram no kick e saltam no drop"),
     SHORT_LASERS("Shorts · Festa de lasers", "Cápsula neon sobre lasers, anel em volta, soco do escuro e Ative o som"),
     SHORT_TUNNEL("Shorts · Túnel neon", "Player de vidro num túnel neon, linhas de fita, batida e pergunta"),
+    // Player Preto (1.61.0): the founder's black-and-red reference, Shorts and long.
+    SHORT_BLACK_PLAYER("Shorts · Player Preto", "Preto e vermelho: capa pequena, onda correndo e pulso no grave"),
+    COVER_BLACK_PLAYER("Player Preto · YouTube", "Preto e vermelho: capa pequena, onda correndo e pulso no grave"),
     CYBER_REACTOR("Cyber Reactor", "Anel duplo em contra-rotação, núcleo 3D e raios volumétricos"),
     NIGHTDRIVE("Nightdrive", "Neon limpo e espacial"),
     IMPACT("Impact", "Graves fortes e movimento"),
@@ -295,11 +298,11 @@ enum class StudioPreset(val label: String, val subtitle: String) {
     /** Shorts player templates (1.13.0): Cover Stage with a player card. */
     val isShort: Boolean get() = this == SHORT_PREVIEW || this == SHORT_GLASS || this == SHORT_CAPSULE ||
         this == SHORT_POSTER || this == SHORT_AURORA || this == SHORT_HORIZON ||
-        this == SHORT_LASERS || this == SHORT_TUNNEL
+        this == SHORT_LASERS || this == SHORT_TUNNEL || this == SHORT_BLACK_PLAYER
     /** Long YouTube templates built on the Cover Stage (16:9). */
     val isCoverLong: Boolean get() = this == COVER_SPOTLIGHT || this == COVER_VITRINE ||
         this == COVER_NEON_SIDE || this == COVER_HORIZON || this == COVER_LIQUID ||
-        this == COVER_MIX || this == COVER_HYPER
+        this == COVER_MIX || this == COVER_HYPER || this == COVER_BLACK_PLAYER
 
     fun curatedFor(current: VisualizerSettings): VisualizerSettings {
         val fresh = apply()
@@ -315,7 +318,8 @@ enum class StudioPreset(val label: String, val subtitle: String) {
             FELINE, PHONK_PULSE, FELINE_REBORN, CYBER_REACTOR -> clean // The shaders own spectrum, rain, fog and identity.
             COVER_SPOTLIGHT, COVER_VITRINE, COVER_NEON_SIDE, COVER_HORIZON, COVER_LIQUID,
             SHORT_PREVIEW, SHORT_GLASS, SHORT_CAPSULE, SHORT_POSTER, SHORT_AURORA, SHORT_HORIZON,
-            COVER_MIX, COVER_HYPER, SHORT_LASERS, SHORT_TUNNEL ->
+            COVER_MIX, COVER_HYPER, SHORT_LASERS, SHORT_TUNNEL,
+            SHORT_BLACK_PLAYER, COVER_BLACK_PLAYER ->
                 clean // The cover (or its player) is the whole picture; no bars, no title.
             NIGHTDRIVE, IMPACT, SILK -> clean // preserve the familiar original looks
             MINIMAL -> noTitle(clean).withLayer(clean.layer(LayerId.PARTICLES).copy(visible = false))
@@ -408,6 +412,8 @@ enum class StudioPreset(val label: String, val subtitle: String) {
         COVER_HYPER -> coverStageBase(CoverStageControls.hyperJump())
         SHORT_LASERS -> coverStageBase(CoverStageControls.shortLasers())
         SHORT_TUNNEL -> coverStageBase(CoverStageControls.shortTunnel())
+        SHORT_BLACK_PLAYER -> coverStageBase(CoverStageControls.shortBlackPlayer())
+        COVER_BLACK_PLAYER -> coverStageBase(CoverStageControls.blackPlayer())
         CYBER_REACTOR -> FELINE.apply().copy(
             scene = StudioScene.CYBER_REACTOR,
             colorMode = StudioColorMode.GRADIENT,

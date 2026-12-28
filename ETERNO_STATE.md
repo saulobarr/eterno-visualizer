@@ -2,6 +2,11 @@
 
 **Atualizado:** 2026-11-19. **Fase ativa:** Fase 0 do documento-mestre v2.0 (baseline e diagnóstico), com a Fase 1 começando pelos blocos que não mudam o visual.
 
+## Bloco 61 — Player Preto (28/12)
+Pedido do fundador: templates novos no estilo das referências que ele separou (player minimalista de fundo escuro), começando pelo preto com vermelho do hardtekkk; bem trabalhado com os efeitos que o app já tem, mas rápido de gerar vídeo e postar nos canais de funk + hardtekkk.
+- [x] Bloco 61, 1.61.0-player-preto: templates Shorts · Player Preto e Player Preto · YouTube sobre o player Prévia (fundo preto, capa pequena com contorno líquido vermelho, título/artista, progresso vermelho com selo "30", forma de onda vermelha com janela que enche). Efeitos existentes: brasas, contorno de luz, bloom, brilho na capa, soco nos kicks fortes, player 3D, drop Phonk, seções; sem flash forte. A cor de destaque do Prévia passou a pintar o player inteiro (branco mantém o visual antigo). CoverBlackPlayerTest (4). Sem controles novos; projetos antigos abrem iguais.
+- [ ] Teste no Redmi do bloco 61 (e do lote 54–60, ainda pendente). Merge só com CI verde e o fundador dizendo "pode mesclar".
+
 ## Lote dos blocos 47+ — Shorts e novidades para o YouTube (12/12)
 Pedido do fundador: "Adicione visualizador em volta da capa para shorts tmb, alguns efeitos VHS não aparecem nos shorts. Adicione mais coisas para longos e shorts."
 - [x] Bloco 47, 1.47.0-shorts-parity: o visualizador em volta da capa roda em volta do card do player nos Shorts (os 15 estilos, abrindo junto com o card). Os efeitos VHS e de tela agora aparecem nos Shorts: sobre o fundo preto (antes só 3 dos efeitos ligavam o palco) e, com "Fundo e capa", também por cima do card, num passe próprio depois dele.

@@ -71,29 +71,47 @@ internal fun StudioTemplateThumbnail(
                 drawCircle(Color.White.copy(alpha=.85f),side*.12f,Offset(cx,cy))
                 drawCircle(deep,side*.04f,Offset(cx,cy))
             }
-            // Shorts players (1.13.0): a sketch of each card.
-            StudioPreset.SHORT_PREVIEW -> {
+            // Shorts players (1.13.0): a sketch of each card. Player Preto (1.61.0) is the
+            // same sketch in red on black, with embers.
+            StudioPreset.SHORT_PREVIEW, StudioPreset.SHORT_BLACK_PLAYER, StudioPreset.COVER_BLACK_PLAYER -> {
+                val preto=preset!=StudioPreset.SHORT_PREVIEW
+                val accent=if(preto) Color(0xFFFF2A2A) else Color.White
                 drawRect(Color.Black)
+                if(preto) for(i in 0 until 14) {
+                    val ex=w*((i*37)%100)/100f; val ey=h*((i*53)%100)/100f
+                    drawCircle(Color(0xFFFF5A3C).copy(alpha=.35f+.4f*((i*7)%5)/5f),1.1.dp.toPx(),Offset(ex,ey))
+                }
                 val s=h*.18f
+                if(preto) drawRoundRect(accent.copy(alpha=.55f),
+                    Offset(w*.5f-s/2f-2.dp.toPx(),h*.10f-2.dp.toPx()),
+                    androidx.compose.ui.geometry.Size(s+4.dp.toPx(),s+4.dp.toPx()),
+                    androidx.compose.ui.geometry.CornerRadius(s*.14f),style=Stroke(1.2.dp.toPx()))
                 drawRoundRect(Brush.linearGradient(listOf(Color(0xFF5B5B6B),Color(0xFFD9D9E0))),
                     Offset(w*.5f-s/2f,h*.10f),androidx.compose.ui.geometry.Size(s,s),
                     androidx.compose.ui.geometry.CornerRadius(s*.12f))
                 drawLine(Color.White,Offset(w*.36f,h*.40f),Offset(w*.64f,h*.40f),2.dp.toPx())
                 drawLine(Color.Gray,Offset(w*.42f,h*.48f),Offset(w*.58f,h*.48f),1.4.dp.toPx())
+                drawLine(accent.copy(alpha=.35f),Offset(w*.20f,h*.60f),Offset(w*.80f,h*.60f),1.4.dp.toPx())
+                drawLine(accent,Offset(w*.20f,h*.60f),Offset(w*.52f,h*.60f),1.8.dp.toPx())
                 drawCircle(Color.White,h*.06f,Offset(w*.14f,h*.60f),style=Stroke(1.dp.toPx()))
                 drawCircle(Color.White,h*.06f,Offset(w*.86f,h*.60f))
                 val wy=h*.80f
-                drawRoundRect(Color.White,Offset(w*.38f,wy-h*.09f),androidx.compose.ui.geometry.Size(w*.12f,h*.18f),
+                drawRoundRect(accent,Offset(w*.38f,wy-h*.09f),androidx.compose.ui.geometry.Size(w*.12f,h*.18f),
                     androidx.compose.ui.geometry.CornerRadius(h*.03f))
                 var x=w*.03f; var k=0
                 while(x<w) {
                     val bh=h*(if(k%2==0) .07f else .035f)
                     val inside=x in w*.38f..w*.50f
-                    drawLine(if(inside) Color(0xFF202020) else Color.White,Offset(x,wy-bh),Offset(x,wy+bh),1.5.dp.toPx(),
+                    val inWindow=x in w*.38f..w*.62f
+                    drawLine(when { inside -> Color(0xFF202020)
+                        preto && inWindow -> accent
+                        preto -> accent.copy(alpha=.55f)
+                        else -> Color.White },Offset(x,wy-bh),Offset(x,wy+bh),1.5.dp.toPx(),
                         cap=androidx.compose.ui.graphics.StrokeCap.Round)
                     x+=w*.045f; k++
                 }
-                drawRoundRect(Color.Gray,Offset(w*.38f,wy-h*.09f),androidx.compose.ui.geometry.Size(w*.24f,h*.18f),
+                drawRoundRect(if(preto) accent.copy(alpha=.8f) else Color.Gray,
+                    Offset(w*.38f,wy-h*.09f),androidx.compose.ui.geometry.Size(w*.24f,h*.18f),
                     androidx.compose.ui.geometry.CornerRadius(h*.03f),style=Stroke(1.dp.toPx()))
             }
             StudioPreset.SHORT_GLASS -> {

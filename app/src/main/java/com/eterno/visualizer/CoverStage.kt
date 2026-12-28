@@ -858,6 +858,47 @@ data class CoverStageControls(
             vhsScanlines = .35f, vhsChroma = .25f, fxBloom = .20f,
             hookFx = CoverHookFx(CoverHookStyle.SLAM, .9f, CoverCountStyle.OFF, loop = true)
         )
+
+        // ---- Player Preto (1.61.0): the founder's black-and-red reference ----
+
+        /**
+         * Player Preto: pure black, the small cover with a red liquid outline, title and
+         * artist centred, the red progress and the waveform tape whose window fills as the
+         * song plays (the Prévia player with a red accent). Deep but clean: embers, a glow
+         * ring round the card, bloom, a punch on the strong kicks, the Phonk drop director
+         * and calm sections holding the effects back. No strong flash by default, and the
+         * black backdrop keeps the render cheap: pick the song and the cover, export, post.
+         * The same factory serves Shorts (9:16) and long videos (16:9): the player card
+         * already has a compact and a wide arrangement.
+         */
+        fun blackPlayer() = CoverStageControls(
+            playerStyle = CoverPlayerStyle.PREVIEW, playerBackdrop = true, playerAccentHex = "#FF2A2A",
+            playerMotion = .85f, playerBars = true, playerControls = true, playerIntro = true,
+            beatAmount = 1.0f, reactHit = .80f, reactGain = .65f,
+            fxOutline = .85f, fxOutlineWave = .50f,
+            extrasColor = CoverFxColor.CUSTOM, extrasColorHex = "#FF2A2A",
+            extrasSpeed = .35f, extrasReact = .85f,
+            ringStyle = CoverRingStyle.GLOW, ringAmount = .50f, ringGap = .18f,
+            ringColor = CoverFxColor.CUSTOM, ringColorHex = "#FF2A2A",
+            ringThickness = .45f, ringSpin = 0f,
+            particleStyle = CoverParticleStyle.EMBERS, particleAmount = .40f,
+            particleSize = .45f, particleSpeed = .40f,
+            particleColor = CoverFxColor.CUSTOM, particleColorHex = "#FF5A3C",
+            fxSheen = .50f, fxBloom = .25f, fxGrain = .06f,
+            beatColor = .20f, beatColorMode = CoverBeatColorMode.CUSTOM, beatColorHex = "#FF2A2A",
+            shakeTrigger = CoverShakeTrigger.STRONG_KICK, shakeStyle = CoverShakeStyle.PUNCH,
+            shakeTarget = CoverShakeTarget.CAMERA, shakeStrength = .38f, shakeDepth = .60f,
+            player3d = CoverPlayer3dFx(tilt = .35f, breathe = .70f),
+            dropFx = CoverDropFx(CoverDropStyle.PHONK, .50f),
+            sectionsEnabled = true, sectionCalm = .45f,
+            introOutro = true, introSeconds = 1f, outroSeconds = 1.2f,
+            songTextEnabled = false, authorEnabled = true
+        )
+
+        /** Shorts · Player Preto: the black player with a punch hook and a seamless loop. */
+        fun shortBlackPlayer() = blackPlayer().copy(
+            hookFx = CoverHookFx(CoverHookStyle.PUNCH, .9f, CoverCountStyle.OFF, loop = true)
+        )
     }
 }
 

@@ -2,6 +2,16 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.61.0-player-preto · Player Preto: preto e vermelho, Shorts e YouTube] — 2026-12-28
+
+- **Dois templates novos, da referência do fundador** (funk brasileiro + hardtekkk):
+  - **Shorts · Player Preto** (9:16, TikTok/Reels) e **Player Preto · YouTube** (16:9), na galeria Criar e o de Shorts também nos destaques.
+  - Fundo preto puro, capa pequena no topo com contorno líquido vermelho, título e artista centralizados, progresso vermelho com o selo "30" e a forma de onda vermelha de ponta a ponta, com a janela que enche conforme a música toca.
+  - Bem trabalhado com os efeitos que já existem: brasas, contorno de luz em volta do cartão, bloom, brilho passando na capa, soco nos kicks fortes, player 3D respirando no grave, diretor de drop Phonk e seções (partes calmas seguram os efeitos). Sem flash forte por padrão.
+  - Rápido de postar: fundo preto é barato de renderizar; é escolher a música e a capa, exportar e postar. O de Shorts tem gancho "soco do escuro" e loop perfeito.
+- **A cor de destaque do player Prévia agora pinta o player inteiro:** borda da capa, linha de progresso, agulhas do espectro e a forma de onda com a janela. Com o branco da Prévia 30s o visual continua o de antes; trocando a cor nos ajustes, o player inteiro acompanha.
+- Tudo pelo tempo da mídia (prévia = MP4) e sem controles novos: projetos antigos abrem iguais.
+
 ## [1.60.0-lyrics-text-fx · Lyrics Studio: 7 efeitos de texto novos] — 2026-12-12
 
 - **Novos em Efeitos → Adicionar efeito:**

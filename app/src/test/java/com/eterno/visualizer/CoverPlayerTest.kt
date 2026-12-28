@@ -90,7 +90,8 @@ class CoverPlayerTest {
         // Only the bars go: the window and its fill stay.
         val shader = CoverPlayerShader.FRAGMENT
         assertTrue(shader.contains("bar * max(edgeFade, inW) * open * uBars"))
-        assertTrue(shader.contains("o = over(o, vec3(0.97), filled * open);"))
+        // 1.61.0: the window fill follows the accent (white on the Prévia 30s).
+        assertTrue(shader.contains("o = over(o, mix(vec3(0.97), uAccent, 0.9), filled * open);"))
         assertTrue(src("EternoGpuPreview.kt").contains("uniform1f(p, \"uBars\", if (c.playerBars) 1f else 0f)"))
     }
 

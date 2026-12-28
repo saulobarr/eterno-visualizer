@@ -228,7 +228,9 @@ vec4 preview(vec2 q, float halfW) {
     float dC = sdBox(q - cc, vec2(side * 0.5), side * 0.11);
     float aC = fillq(dC) * open;
     if (aC > 0.0) o = over(o, coverArt((q - cc) / side + 0.5, side * uScale), aC);
-    o = over(o, vec3(0.86), strokeq(dC, 0.004) * 0.8 * open);
+    // 1.61.0: the accent paints the player (Player Preto is red on black; the white
+    // accent of the Prévia 30s keeps its old look).
+    o = over(o, mix(vec3(0.86), uAccent, 0.75), strokeq(dC, 0.004) * 0.8 * open);
     o = coverOutline(o, q - cc, dC, side, open);
     o = over(o, vec3(1.0), textMask(0, q, vec2(0.0, 0.128), 0.068, 0.5) * open);
     o = over(o, vec3(0.60), textMask(1, q, vec2(0.0, 0.060), 0.052, 0.5) * open);
@@ -251,7 +253,10 @@ vec4 preview(vec2 q, float halfW) {
         // The line between them: a dim track, three dots, the progress dash and
         // spectrum needles that rise on the beat.
         float x0 = -rx + 0.105, x1 = rx - 0.105;
-        o = over(o, vec3(0.20), fillq(sdSeg(q, vec2(x0, ly), vec2(x1, ly)) - 0.0022) * open);
+        o = over(o, mix(vec3(0.20), uAccent * 0.35, 0.7), fillq(sdSeg(q, vec2(x0, ly), vec2(x1, ly)) - 0.0022) * open);
+        // The played share of the line burns in the accent, up to the progress dash.
+        float xp0 = mix(x0 + 0.04, x1 - 0.04, uProgress);
+        o = over(o, uAccent, fillq(sdSeg(q, vec2(x0, ly), vec2(xp0, ly)) - 0.0028) * open);
         if (q.x > x0 && q.x < x1 && abs(q.y - ly) < 0.08) {
             float u = (q.x - x0) / (x1 - x0);
             float nb = 64.0;
@@ -260,14 +265,14 @@ vec4 preview(vec2 q, float halfW) {
             float lv = spec((bi + 0.5) / nb);
             float hh = (0.002 + lv * 0.045 * (0.4 + 0.6 * uMotion)) * (0.7 + 0.5 * k);
             float needle = fillq(abs(bx) - 0.0011) * fillq(abs(q.y - ly) - hh);
-            o = over(o, vec3(0.92), needle * 0.85 * open);
+            o = over(o, mix(vec3(0.92), uAccent, 0.8), needle * 0.85 * open);
         }
         for (int i = 1; i <= 3; i++) {
             vec2 dp = vec2(mix(x0, x1, float(i) / 4.0), ly);
             o = over(o, vec3(1.0), fillq(length(q - dp) - 0.0058) * open);
         }
         float xp = mix(x0 + 0.04, x1 - 0.04, uProgress);
-        o = over(o, vec3(1.0), fillq(sdSeg(q, vec2(xp - 0.034, ly), vec2(xp + 0.034, ly)) - 0.0042) * open);
+        o = over(o, mix(vec3(1.0), uAccent, 0.85), fillq(sdSeg(q, vec2(xp - 0.034, ly), vec2(xp + 0.034, ly)) - 0.0042) * open);
     }
 
     // The tape: the song's own waveform runs past a window that fills with the progress.
@@ -286,10 +291,12 @@ vec4 preview(vec2 q, float halfW) {
     float filled = inW * clamp(0.5 - (q.x - (-ww + 2.0 * ww * uProgress + ink)) / pq, 0.0, 1.0);
     // Bars fade towards the frame edges; the window opens with the player.
     float edgeFade = smoothstep(halfW, halfW - 0.22, abs(q.x));
-    o = over(o, vec3(0.04), inW * 0.92 * open);
-    o = over(o, vec3(0.97), filled * open);
-    o = over(o, vec3(0.42), strokeq(dW, 0.004) * open);
-    vec3 barC = mix(vec3(0.80), vec3(1.0) * (1.0 + 0.15 * k), inW);
+    o = over(o, mix(vec3(0.04), uAccent * 0.16, 0.85), inW * 0.92 * open);
+    o = over(o, mix(vec3(0.97), uAccent, 0.9), filled * open);
+    o = over(o, mix(vec3(0.42), uAccent, 0.7), strokeq(dW, 0.004) * open);
+    // Dim accent bars outside the window, bright inside it, dark over the filled share.
+    vec3 barC = mix(mix(vec3(0.80), uAccent * 0.62, 0.85),
+        min(mix(vec3(1.0), uAccent * 1.15, 0.9), vec3(1.0)) * (1.0 + 0.15 * k), inW);
     barC = mix(barC, vec3(0.10), filled);
     o = over(o, min(barC, vec3(1.0)), bar * max(edgeFade, inW) * open * uBars);
     // Signature under the tape.

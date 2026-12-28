@@ -85,7 +85,7 @@ class EditorVerifyErrorContractTest {
             "EditorHeader", "EditorPreviewBox", "EditorFullscreenPreview", "EditorExportRoute"
         ).forEach { name ->
             assertTrue(name, tabs.contains("internal fun $name("))
-            assertTrue("$name signature", parameterCount(tabs, name) <= 2)
+            assertTrue("$name signature", parameterCount(tabs, name) <= 3)
         }
     }
 

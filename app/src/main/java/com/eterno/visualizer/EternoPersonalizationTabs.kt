@@ -27,9 +27,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
-private val PanelBg = EternoColors.Surface
-private val DefaultSettings = VisualizerSettings()
-
 /**
  * Block 62 (1.62.0-editor-fix): the Personalizar tabs in their own file/class,
  * for the same reason as VisualizerEditorTabs.kt - the old editor method was

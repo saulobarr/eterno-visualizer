@@ -95,4 +95,59 @@ class ParedaoEtapa2Test {
         assertEquals(-0.37f, land.titleCenterY, 0f)
         assertEquals(1.45f, land.titleScale, 0f)
     }
+
+    @Test fun ssaaOnlyOnMaximoExportWithinCaps() {
+        assertEquals(1.5f, ParedaoQuality.ssaaFactor(true, RenderQuality.HIGH,
+            true, 1920, 1080, 8192), 0f)
+        assertEquals(1.5f, ParedaoQuality.ssaaFactor(true, RenderQuality.HIGH,
+            true, 1080, 1920, 8192), 0f)
+        assertEquals(1f, ParedaoQuality.ssaaFactor(false, RenderQuality.HIGH,
+            true, 1920, 1080, 8192), 0f)
+        assertEquals(1f, ParedaoQuality.ssaaFactor(true, RenderQuality.BALANCED,
+            true, 1920, 1080, 8192), 0f)
+        assertEquals(1f, ParedaoQuality.ssaaFactor(true, RenderQuality.ECO,
+            true, 1920, 1080, 8192), 0f)
+        assertEquals(1f, ParedaoQuality.ssaaFactor(true, RenderQuality.HIGH,
+            false, 1920, 1080, 8192), 0f)
+        assertEquals(1f, ParedaoQuality.ssaaFactor(true, RenderQuality.HIGH,
+            true, 3840, 2160, 8192), 0f)
+        assertEquals(1f, ParedaoQuality.ssaaFactor(true, RenderQuality.HIGH,
+            true, 1920, 1080, 2048), 0f)
+    }
+
+    @Test fun newControlsDefaultsRangesAndOldProjects() {
+        val d = ParedaoControls()
+        assertEquals(1f, d.choreography, 0f)
+        assertEquals(1f, d.camera, 0f)
+        assertEquals(1f, d.smoke, 0f)
+        assertEquals(1f, d.embers, 0f)
+        assertTrue(d.maxQualitySsaa)
+        val wild = ParedaoControls(choreography = 9f, camera = -1f,
+            smoke = Float.NaN, embers = 7f).sanitized()
+        assertEquals(1.5f, wild.choreography, 0f)
+        assertEquals(0f, wild.camera, 0f)
+        assertEquals(1f, wild.smoke, 0f)
+        assertEquals(2f, wild.embers, 0f)
+        val original = StudioPreset.SHORT_PAREDAO.apply().copy(
+            paredao = ParedaoControls(series = ParedaoSeries.FUNK,
+                choreography = 0.4f, camera = 1.3f, smoke = 1.8f,
+                embers = 0.2f, maxQualitySsaa = false))
+        val restored = VisualizerProjectStore.deserialize(
+            VisualizerProjectStore.serialize(original))
+        assertEquals(original.paredao, restored.paredao)
+        val mvp = VisualizerProjectStore.serialize(StudioPreset.PAREDAO.apply()
+            .copy(paredao = ParedaoControls(series = ParedaoSeries.HARDTEKK,
+                conePush = 1.4f)))
+            .replace(Regex(""","choreography":[^,}]*"""), "")
+            .replace(Regex(""","camera":[^,}]*"""), "")
+            .replace(Regex(""","smoke":[^,}]*"""), "")
+            .replace(Regex(""","embers":[^,}]*"""), "")
+            .replace(Regex(""","maxQualitySsaa":[^,}]*"""), "")
+        assertFalse(mvp.contains("choreography"))
+        val migrated = VisualizerProjectStore.deserialize(mvp)
+        assertEquals(ParedaoSeries.HARDTEKK, migrated.paredao.series)
+        assertEquals(1.4f, migrated.paredao.conePush, 0.001f)
+        assertEquals(1f, migrated.paredao.choreography, 0f)
+        assertTrue(migrated.paredao.maxQualitySsaa)
+    }
 }

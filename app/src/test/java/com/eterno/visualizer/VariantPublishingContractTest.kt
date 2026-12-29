@@ -31,14 +31,18 @@ import java.io.File
  * check below requires the whole three-APK publication, never a partial one.
  */
 class VariantPublishingContractTest {
-    private fun source(path: String): String {
-        val file = File(path).takeIf { it.isFile } ?: File("app/$path")
-            .takeIf { it.isFile } ?: File("../$path")
-        return file.readText()
+    // Same root detection as the other contract tests: the unit-test working
+    // directory may be the repo root or app/. Resolving from the root avoids
+    // reading the root build.gradle.kts (plugins only) instead of the app one.
+    private fun root(): File {
+        val here = File(".").canonicalFile
+        return if (File(here, "README.md").isFile) here else File("..").canonicalFile
     }
 
+    private fun source(path: String): String = File(root(), path).readText()
+
     @Test fun everyVariantUsesTheRegisteredSigningKey() {
-        val gradle = source("build.gradle.kts")
+        val gradle = source("app/build.gradle.kts")
         // One registered key, injected by CI secrets, alias eterno-beta.
         assertTrue(gradle.contains("create(\"betaPersistent\")"))
         assertTrue(gradle.contains("keyAlias = \"eterno-beta\""))
@@ -61,7 +65,7 @@ class VariantPublishingContractTest {
     }
 
     @Test fun workflowPublishesTheSignedBetaApk() {
-        val workflow = source("../.github/workflows/build.yml")
+        val workflow = source(".github/workflows/build.yml")
         // What CI does today, under our control: test + build the Beta
         // variant with the registered signing secrets and publish it on the
         // "beta" release from main, always under the same file name, so it

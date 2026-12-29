@@ -2,6 +2,15 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.64.0-player-preto-custom · Player Preto: barras vermelhas e tamanho do template] — 2026-12-28
+
+- **Pedido do fundador:** conseguir aumentar/diminuir as duas barras vermelhas do Player Preto (mais aberto ou mais fechado) e aumentar/diminuir o template todo, para ele não ficar cortado na tela. As duas barras são as duas faixas vermelhas do player: a linha de progresso (com as agulhas do espectro) e a forma de onda da fita com a janela que enche.
+- **Novo, no grupo Player (só no Player Preto/Prévia, Shorts 9:16 e YouTube 16:9):**
+  - **Barras vermelhas** (50% a 160%, padrão 100% = visual aprovado): engrossa as duas faixas, deixa as barras da onda mais altas e afasta um pouco uma faixa da outra (mais aberto); diminuindo, ficam mais finas e fechadas.
+  - **Tamanho do template** (40% a 135%, padrão 100%): capa, título, artista, barras e onda crescem/encolhem juntos. Diminuindo, as pontas da onda também entram para dentro da tela em vez de continuarem cortadas nas bordas; o anel de luz em volta do cartão acompanha. No Player Preto ele substitui o antigo slider "Tamanho" (que continua nos outros players).
+- Projetos antigos abrem com a mesma imagem: sem os campos novos, as barras ficam em 100% e o tamanho antigo do player vira o Tamanho do template. Prévia e MP4 usam o mesmo renderer e o tempo da mídia; sem flash novo.
+- Testes novos: `CoverPlayerCustomTest` (5) — padrões nos dois presets, faixas, escala nos dois formatos, salvar/abrir e projeto antigo, contrato shader/renderer/painel.
+
 ## [1.63.0-backup-completo · Backup completo e os três aplicativos atualizáveis] — 2026-12-28
 
 - **Por que o outro Eterno Studio não atualizava:** existem três aplicativos com o mesmo nome no celular — **Eterno Studio** (estável 5.3), **Eterno Studio Alpha** (5.4.1) e **Eterno Studio Beta** (atual). Para o Android são aplicativos diferentes: um nunca atualiza por cima do outro, e os projetos de cada um ficam guardados separados. Além disso, só o Beta era assinado com a chave registrada; os antigos foram assinados com chaves de compilação que não existem mais, então mesmo o arquivo certo pode ser recusado ao atualizar por cima.

@@ -21,13 +21,19 @@ data class CoverPlayer3dFx(
     val edge: Float = 0f,
     /** Motion trail: the card smears along fast camera moves. */
     val trail: Boolean = false,
+    /**
+     * 1.64.0 Player Preto personalização (red bands + whole-template size).
+     * Nested in this holder on purpose: CoverStageControls itself is at the
+     * JVM constructor limit, so it cannot take even one more field.
+     */
+    val custom: CoverPlayerCustom = CoverPlayerCustom(),
 ) {
     val motionOn: Boolean get() = tilt > .001f || breathe > .001f
     val on: Boolean get() = motionOn || refract > .001f || floor > .001f || edge > .001f || trail
 
     fun sanitized() = copy(
         tilt = clean(tilt), breathe = clean(breathe), refract = clean(refract),
-        floor = clean(floor), edge = clean(edge),
+        floor = clean(floor), edge = clean(edge), custom = custom.sanitized(),
     )
 
     private fun clean(v: Float) = if (v.isFinite()) v.coerceIn(0f, 1f) else 0f

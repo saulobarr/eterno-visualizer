@@ -3349,16 +3349,16 @@ internal class EternoGpuRenderer(
     /** Background photo: bounded size, mipmapped so the shader can blur cheaply. */
     private fun createFelineBackground(uriString: String): Int {
         val context = appContext ?: return 0
-        if (!uriString.startsWith("content://")) return 0
+        // SAF image, or background restored from a complete backup.
+        if (!uriString.startsWith("content://") && !uriString.startsWith("file://")) return 0
         return runCatching {
-            val uri = Uri.parse(uriString)
             val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            context.contentResolver.openInputStream(uri)?.use {
+            StudioMediaFiles.open(context, uriString)?.use {
                 BitmapFactory.decodeStream(it, null, options)
             }
             options.inJustDecodeBounds = false
             options.inSampleSize = max(1, max(options.outWidth, options.outHeight) / 1280)
-            val bitmap = context.contentResolver.openInputStream(uri)?.use {
+            val bitmap = StudioMediaFiles.open(context, uriString)?.use {
                 BitmapFactory.decodeStream(it, null, options)
             } ?: return@runCatching 0
             val ids = IntArray(1)
@@ -3804,20 +3804,10 @@ internal class EternoGpuRenderer(
         return uploadCrimsonBitmap(image)
     }
 
-    private fun logoInput(context: Context, uriString: String): InputStream? {
-        return when {
-            uriString.startsWith("content://") ->
-                context.contentResolver.openInputStream(Uri.parse(uriString))
-            uriString.startsWith("file://") -> {
-                // Only allow files that our vetted VIZ importer wrote privately.
-                val dir = File(context.filesDir, "eterno_reference_assets").canonicalFile
-                val file = File(requireNotNull(Uri.parse(uriString).path)).canonicalFile
-                if (file.parentFile == dir && file.extension == "png")
-                    file.inputStream() else null
-            }
-            else -> null
-        }
-    }
+    private fun logoInput(context: Context, uriString: String): InputStream? =
+        // SAF image, .viz reference asset, or logo restored from a complete
+        // backup: file:// is only opened inside the app's private folders.
+        StudioMediaFiles.open(context, uriString)
 
     private fun createImportedCrimsonLogo(uriString: String): Int {
         val context = appContext ?: return 0

@@ -247,6 +247,33 @@ internal fun EternoApp(viewModel: EternoAppViewModel) {
         }
     }
 
+    // Complete backup (1.63.0): one ZIP with projects, songs and images, so
+    // work can move between the stable/Alpha/Beta packages (or phones) even
+    // when Android refuses to update an old install in place.
+    val saveCompleteBackup = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri: Uri? ->
+        if (uri != null) {
+            exportScope.launch {
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        val output = context.contentResolver.openOutputStream(uri, "w")
+                            ?: error("Não foi possível abrir o arquivo escolhido.")
+                        output.use { StudioCompleteBackup.export(context, it) }
+                    }
+                }.onSuccess { report ->
+                    Toast.makeText(context, backupReportText(
+                        "Backup completo salvo", report), Toast.LENGTH_LONG).show()
+                }.onFailure { error ->
+                    Toast.makeText(context,
+                        "Erro ao exportar backup completo: " +
+                            (error.message ?: "desconhecido"),
+                        Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
     val restoreBackup = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
@@ -256,14 +283,30 @@ internal fun EternoApp(viewModel: EternoAppViewModel) {
                     withContext(Dispatchers.IO) {
                         val input = context.contentResolver.openInputStream(uri)
                             ?: error("Arquivo não encontrado.")
-                        val raw = input.use(::readLimitedBackup)
-                        StudioProjectLibrary.importBackup(context, raw)
+                        input.use { stream ->
+                            // ZIP (complete backup) or JSON (settings-only,
+                            // including backups made by older versions).
+                            val buffered = java.io.BufferedInputStream(stream)
+                            buffered.mark(4)
+                            val magic = ByteArray(4)
+                            val read = buffered.read(magic)
+                            buffered.reset()
+                            if (read == 4 && magic[0] == 'P'.code.toByte() &&
+                                magic[1] == 'K'.code.toByte()) {
+                                StudioCompleteBackup.import(context, buffered)
+                            } else {
+                                val count = StudioProjectLibrary.importBackup(
+                                    context, readLimitedBackup(buffered))
+                                BackupReport(count, 0, listOf(
+                                    "Backup só de configurações: selecione as " +
+                                        "músicas de novo em cada projeto."))
+                            }
+                        }
                     }
-                }.onSuccess { count ->
+                }.onSuccess { report ->
                     workspaceProjects = StudioProjectLibrary.list(context)
-                    Toast.makeText(context,
-                        count.toString() + " projeto(s) restaurado(s). Revincule os áudios.",
-                        Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, backupReportText(
+                        "Backup restaurado", report), Toast.LENGTH_LONG).show()
                 }.onFailure { error ->
                     Toast.makeText(context,
                         "Backup não importado: " + (error.message ?: "arquivo inválido"),
@@ -710,21 +753,49 @@ internal fun EternoApp(viewModel: EternoAppViewModel) {
                             }
                         },
                         onOpenProject = { openProject(it) },
-                        onBackup = {
-                            if (activeProjectId != null && !saveActiveProject()) {
-                                Toast.makeText(context, "Salve o projeto antes de criar o backup.",
-                                    Toast.LENGTH_LONG).show()
-                            } else {
-                                saveBackup.launch("EternoStudio-Backup.json")
-                            }
-                        },
-                        onRestore = { restoreBackup.launch(arrayOf("application/json", "text/plain", "*/*")) },
-                        hasProjects = workspaceProjects.isNotEmpty())
+                        backup = BackupActions(
+                            onCompleteBackup = {
+                                if (activeProjectId != null && !saveActiveProject()) {
+                                    Toast.makeText(context,
+                                        "Salve o projeto antes de criar o backup.",
+                                        Toast.LENGTH_LONG).show()
+                                } else {
+                                    saveCompleteBackup.launch(
+                                        "EternoStudio-Backup-completo.zip")
+                                }
+                            },
+                            onSettingsBackup = {
+                                if (activeProjectId != null && !saveActiveProject()) {
+                                    Toast.makeText(context,
+                                        "Salve o projeto antes de criar o backup.",
+                                        Toast.LENGTH_LONG).show()
+                                } else {
+                                    saveBackup.launch("EternoStudio-Backup.json")
+                                }
+                            },
+                            onRestore = {
+                                restoreBackup.launch(arrayOf(
+                                    "application/zip", "application/json",
+                                    "text/plain", "*/*"))
+                            },
+                            hasProjects = workspaceProjects.isNotEmpty()))
                 }
             }
         }
     }
     }
+}
+
+/** Honest PT-BR summary: what went in, and exactly what was left out. */
+private fun backupReportText(action: String, report: BackupReport): String {
+    val base = action + ": " + report.projects + " projeto(s)" +
+        if (report.mediaFiles > 0) ", " + report.mediaFiles + " arquivo(s) de mídia."
+        else "."
+    if (report.warnings.isEmpty()) return base
+    val shown = report.warnings.take(3).joinToString(" ")
+    val extra = if (report.warnings.size > 3)
+        " (+" + (report.warnings.size - 3) + " avisos)" else ""
+    return base + " Atenção: " + shown + extra
 }
 
 /** Limit untrusted SAF input before parsing JSON to avoid oversized allocations. */

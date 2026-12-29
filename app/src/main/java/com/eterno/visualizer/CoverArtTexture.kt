@@ -9,7 +9,6 @@ import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.graphics.Typeface
-import android.net.Uri
 import android.opengl.GLES30
 import android.opengl.GLUtils
 import android.util.Log
@@ -92,16 +91,17 @@ internal class CoverArtTexture(private val context: Context?) {
 
     private fun decodeUri(uriString: String): Bitmap? {
         val ctx = context ?: return null
-        if (!uriString.startsWith("content://")) return null
+        // SAF image picked by the user, or cover restored from a complete
+        // backup into the private backup_media folder.
+        if (!uriString.startsWith("content://") && !uriString.startsWith("file://")) return null
         return runCatching {
-            val uri = Uri.parse(uriString)
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            StudioMediaFiles.open(ctx, uriString)?.use { BitmapFactory.decodeStream(it, null, bounds) }
             val options = BitmapFactory.Options().apply {
                 inSampleSize = CoverArtSource.sampleSize(bounds.outWidth, bounds.outHeight)
                 inPreferredConfig = Bitmap.Config.ARGB_8888
             }
-            ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+            StudioMediaFiles.open(ctx, uriString)?.use { BitmapFactory.decodeStream(it, null, options) }
         }.onFailure { Log.w("EternoCover", "Imagem da capa inacessível", it) }.getOrNull()
     }
 
@@ -154,7 +154,7 @@ internal enum class CoverArtSource {
         const val MAX_SIDE = 1024
 
         fun pick(customUri: String, hasAlbumArt: Boolean): CoverArtSource = when {
-            customUri.startsWith("content://") -> CUSTOM
+            customUri.startsWith("content://") || customUri.startsWith("file://") -> CUSTOM
             hasAlbumArt -> ALBUM
             else -> PLACEHOLDER
         }

@@ -182,7 +182,13 @@ class CoverStageTest {
     fun coverArtSourceRules() {
         assertEquals(CoverArtSource.CUSTOM, CoverArtSource.pick("content://x", true))
         assertEquals(CoverArtSource.ALBUM, CoverArtSource.pick("", true))
-        assertEquals(CoverArtSource.PLACEHOLDER, CoverArtSource.pick("file:///x", false))
+        // 1.63.0: a cover restored from a complete backup lives in the app's
+        // private backup_media folder as file:// and must be used. The safety
+        // gate is StudioMediaFiles (private folders only), not this pick.
+        assertEquals(CoverArtSource.CUSTOM, CoverArtSource.pick(
+            "file:///data/data/com.eterno.visualizer.beta/files/backup_media/x/0001.png",
+            false))
+        assertEquals(CoverArtSource.PLACEHOLDER, CoverArtSource.pick("", false))
         assertEquals(1, CoverArtSource.sampleSize(1000, 1000))
         assertEquals(4, CoverArtSource.sampleSize(3000, 3000))
         assertEquals(9f, CoverArtSource.mipLevels(512, 512), 0f)

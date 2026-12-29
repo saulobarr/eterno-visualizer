@@ -135,14 +135,13 @@ class ParedaoEtapa2Test {
         val restored = VisualizerProjectStore.deserialize(
             VisualizerProjectStore.serialize(original))
         assertEquals(original.paredao, restored.paredao)
-        val mvp = VisualizerProjectStore.serialize(StudioPreset.PAREDAO.apply()
-            .copy(paredao = ParedaoControls(series = ParedaoSeries.HARDTEKK,
-                conePush = 1.4f)))
-            .replace(Regex(""","choreography":[^,}]*"""), "")
-            .replace(Regex(""","camera":[^,}]*"""), "")
-            .replace(Regex(""","smoke":[^,}]*"""), "")
-            .replace(Regex(""","embers":[^,}]*"""), "")
-            .replace(Regex(""","maxQualitySsaa":[^,}]*"""), "")
+        // An MVP-era paredao object: only the etapa 1 fields. Replaced as a
+        // whole object, so the test does not depend on JSONObject key order.
+        val mvp = VisualizerProjectStore.serialize(StudioPreset.PAREDAO.apply())
+            .replace(Regex("""\"paredao\":\{[^}]*\}"""),
+                "\"paredao\":{\"series\":\"HARDTEKK\",\"centerMode\":\"SS\"," +
+                    "\"conePush\":1.4,\"ledIntensity\":1.0,\"dropOpen\":true," +
+                    "\"dropOpenStrength\":1.0}")
         assertFalse(mvp.contains("choreography"))
         val migrated = VisualizerProjectStore.deserialize(mvp)
         assertEquals(ParedaoSeries.HARDTEKK, migrated.paredao.series)

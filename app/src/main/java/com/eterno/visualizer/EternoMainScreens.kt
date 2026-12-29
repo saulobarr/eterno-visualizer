@@ -169,7 +169,8 @@ internal object MainScreensLogic {
     val featured = listOf(StudioPreset.PAREDAO, StudioPreset.SHORT_PAREDAO,
         StudioPreset.COVER_SPOTLIGHT, StudioPreset.COVER_NEON_SIDE, StudioPreset.COVER_HORIZON,
         StudioPreset.COVER_VITRINE, StudioPreset.SHORT_POSTER, StudioPreset.SHORT_HORIZON,
-        StudioPreset.SHORT_BLACK_PLAYER, StudioPreset.SHORT_PREVIEW, StudioPreset.SHORT_GLASS, StudioPreset.SHORT_CAPSULE,
+        StudioPreset.SHORT_BLACK_PLAYER, StudioPreset.COVER_BLACK_PLAYER,
+        StudioPreset.SHORT_PREVIEW, StudioPreset.SHORT_GLASS, StudioPreset.SHORT_CAPSULE,
         StudioPreset.CYBER_REACTOR, StudioPreset.FELINE_REBORN, StudioPreset.PHONK_PULSE)
     /** Name shown on a project card: Lyrics projects are not a spectrum template. */
     fun sceneLabel(scene: StudioScene): String =

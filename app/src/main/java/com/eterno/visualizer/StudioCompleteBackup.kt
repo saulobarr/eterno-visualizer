@@ -35,7 +35,11 @@ import java.util.zip.ZipOutputStream
 internal data class BackupReport(
     val projects: Int,
     val mediaFiles: Int,
-    val warnings: List<String>
+    val warnings: List<String>,
+    /** Block 66: visible check after a restore (what really arrived). */
+    val projectsWithAudio: Int = 0,
+    val projectsWithCover: Int = 0,
+    val projectNames: List<String> = emptyList()
 )
 
 internal data class CompleteBackupMedia(
@@ -86,6 +90,30 @@ internal object StudioCompleteBackupFormat {
     )
 
     fun isSafeMediaEntry(name: String): Boolean = ENTRY_REGEX.matches(name)
+
+    /**
+     * True when the settings carry a cover/background image of their own
+     * (backgroundImageUri at the top, bgMediaUri nested in the cover).
+     * The cover embedded in the song file is not a setting and is not
+     * counted here; the check card says "capa/imagem própria".
+     */
+    fun hasCoverImage(settingsJson: String): Boolean {
+        val root = runCatching { JSONObject(settingsJson) }.getOrNull()
+            ?: return false
+        fun walk(node: Any?): Boolean = when (node) {
+            is JSONObject -> {
+                val keys = node.keys().asSequence().toList()
+                keys.any { key ->
+                    val value = node.opt(key)
+                    ((key == "backgroundImageUri" || key == "bgMediaUri") &&
+                        value is String && value.isNotBlank()) || walk(value)
+                }
+            }
+            is JSONArray -> (0 until node.length()).any { walk(node.opt(it)) }
+            else -> false
+        }
+        return walk(root)
+    }
 
     fun tokenFor(entry: String): String = TOKEN_PREFIX + entry
 
@@ -491,7 +519,16 @@ internal object StudioCompleteBackup {
             val manifest = CompleteBackupManifest(projects, media, warnings)
             StudioCompleteBackupFormat.writeArchive(
                 output, manifest, collected.values.associate { it.entry to it.spool })
-            return BackupReport(projects.size, media.size, warnings)
+            return BackupReport(
+                projects = projects.size,
+                mediaFiles = media.size,
+                warnings = warnings,
+                projectsWithAudio = projects.count { it.audioEntry != null },
+                projectsWithCover = projects.count {
+                    StudioCompleteBackupFormat.hasCoverImage(it.settingsJson)
+                },
+                projectNames = projects.map { it.name }
+            )
         } finally {
             spoolDir.deleteRecursively()
         }
@@ -538,7 +575,18 @@ internal object StudioCompleteBackup {
                 )
             }
             val count = StudioProjectLibrary.addImported(context, items)
-            return BackupReport(count, extracted.size, warnings)
+            // Block 66: the check counts what is linked in the restored
+            // projects themselves, not what the archive claimed to hold.
+            return BackupReport(
+                projects = count,
+                mediaFiles = extracted.size,
+                warnings = warnings,
+                projectsWithAudio = items.count { it.audioUri != null },
+                projectsWithCover = items.count {
+                    StudioCompleteBackupFormat.hasCoverImage(it.settingsJson)
+                },
+                projectNames = items.map { it.name }
+            )
         } catch (error: Exception) {
             importDir.deleteRecursively()
             throw error

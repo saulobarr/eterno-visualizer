@@ -18,17 +18,21 @@ import java.io.File
  *    (Eterno-Studio-Beta.apk, com.eterno.visualizer.beta) on the "beta"
  *    release from main — that Beta updates in place over the installed Beta.
  *
- * PENDING — publication of all three APKs: the workflow that also builds,
- * verifies (package/versionCode/single signature via aapt2+apksigner) and
- * publishes Eterno-Studio.apk + Eterno-Studio-Alpha.apk is ready, but it
- * cannot be pushed yet because the Muse GitHub App lacks the Workflows
- * permission (GitHub returns 403 when writing .github/workflows/build.yml).
- * The ready file is kept with the founder as
- * eterno-build-workflow-1.63.yml (see docs/BETA_SIGNING_AND_BACKUP.md). It
- * lands when the founder grants Workflows permission to the GitHub App or
- * pastes the file through the GitHub web UI. Until then this test must not
- * require the new workflow — but if any part of it lands, the conditional
- * check below requires the whole three-APK publication, never a partial one.
+ * RETIRED (block 66, 1.66.0): the stable and Alpha variants are retired
+ * and only the Beta APK is published; projects move to the Beta through
+ * the complete backup and the guided migration. The retired variants stay
+ * defined and signed in code only so an APK for those packages could still
+ * be built if an old install ever needs an in-place update to reach its
+ * projects. Publishing those extra APKs would still need the workflow
+ * that builds/verifies/publishes all three, which cannot be pushed because
+ * the Muse GitHub App lacks the Workflows permission (GitHub returns 403
+ * when writing .github/workflows/build.yml); the ready file is kept with
+ * the founder as eterno-build-workflow-1.63.yml (see
+ * docs/BETA_SIGNING_AND_BACKUP.md). It lands only if the founder grants
+ * Workflows permission to the GitHub App or pastes the file through the
+ * GitHub web UI. This test must not require that workflow — but if any
+ * part of it lands, the conditional check below requires the whole
+ * three-APK publication, never a partial one.
  */
 class VariantPublishingContractTest {
     // Same root detection as the other contract tests: the unit-test working
@@ -60,8 +64,8 @@ class VariantPublishingContractTest {
         assertTrue(gradle.contains("manifestPlaceholders[\"eternoAppLabel\"] = \"Eterno Studio Alpha\""))
         assertTrue(gradle.contains("manifestPlaceholders[\"eternoAppLabel\"] = \"Eterno Studio\""))
         // Current release identity.
-        assertTrue(gradle.contains("versionCode = 208"))
-        assertTrue(gradle.contains("versionName = \"1.65.0-paredao-mvp\""))
+        assertTrue(gradle.contains("versionCode = 209"))
+        assertTrue(gradle.contains("versionName = \"1.66.0-migracao-guiada\""))
     }
 
     @Test fun workflowPublishesTheSignedBetaApk() {

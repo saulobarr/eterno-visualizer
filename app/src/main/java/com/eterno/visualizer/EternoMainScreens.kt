@@ -431,6 +431,8 @@ internal fun HomeTab(
                 Text("Retomar sessão de áudio", color = TextC, fontSize = 13.sp)
             }
         }
+        // Block 66: footer identity — which Eterno Studio is open.
+        AppIdentityFooter(rememberAppIdentity())
     }
 }
 
@@ -694,7 +696,9 @@ internal class BackupActions(
     val onCompleteBackup: () -> Unit,
     val onSettingsBackup: () -> Unit,
     val onRestore: () -> Unit,
-    val hasProjects: Boolean
+    val hasProjects: Boolean,
+    /** Block 66: check of the last restore, shown in the migration guide. */
+    val lastRestore: BackupReport? = null
 )
 
 @Composable
@@ -707,6 +711,8 @@ internal fun ExportsTab(
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         ScreenHeader("Exportações", "Vídeos MP4 prontos para postar")
+        // Block 66: which app is open (name, variant, version), always visible.
+        AppIdentityFooter(rememberAppIdentity())
         if (idle && exported.isEmpty()) {
             EternoEmptyState(EmptyArt.EXPORTS, "Seus vídeos aparecem aqui",
                 "Abra um projeto e toque em Exportar. O progresso, o vídeo pronto e o histórico ficam nesta tela.")
@@ -769,5 +775,9 @@ internal fun ExportsTab(
                 }
             }
         }
+        // Block 66: guided migration from the retired stable/Alpha apps,
+        // with the visible check of what arrived after restoring.
+        SectionTitle(MigrationLogic.TITLE)
+        MigrationGuideCard(MigrationHolder(backup.lastRestore, backup.onRestore))
     }
 }

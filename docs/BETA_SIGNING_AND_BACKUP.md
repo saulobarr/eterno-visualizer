@@ -1,4 +1,8 @@
-# Eterno Studio · assinatura persistente e backup (atualizado na 1.63.0)
+# Eterno Studio · assinatura persistente e backup (atualizado na 1.66.0)
+
+## Um aplicativo só (1.66.0, bloco 66)
+
+O **Eterno Studio Beta** (`com.eterno.visualizer.beta`) é o único aplicativo oficial e o único publicado. O estável (`com.eterno.visualizer`) e o Alpha (`com.eterno.visualizer.alpha`) estão **aposentados**: seguem definidos e assinados no código só para um eventual APK de resgate, mas nenhum APK deles é publicado. O Beta mantém o nome exibido "Eterno Studio Beta" enquanto os aposentados estiverem no celular, para os ícones não se confundirem (renomear não mudaria pacote/chave/projetos/atualização por cima). Dentro do aplicativo, o rodapé do Início e o topo de Exportações mostram nome/variante/versão do aplicativo aberto, e Exportações tem a migração guiada "Trazer projetos de outro Eterno Studio" (Backup completo no antigo → Restaurar no Beta → conferência visível do que veio → só então, se quiser, remover o antigo; nunca antes).
 
 ## Por que isso existe
 
@@ -16,11 +20,11 @@ A 5.4.2 Beta usa o pacote `com.eterno.visualizer.beta`. Ele instala separado da 
 
 A automação verifica a chave `eterno-beta`. Desde a 1.63.0, os **três** pacotes que existem no celular do fundador estão definidos no `app/build.gradle.kts` e assinados com essa mesma chave registrada:
 
-- `Eterno-Studio-Beta.apk` → `com.eterno.visualizer.beta` (Eterno Studio Beta) — **publicado hoje** na release `beta` pelo workflow atual; atualiza por cima do Beta instalado.
-- `Eterno-Studio.apk` → `com.eterno.visualizer` (Eterno Studio, estável) — assinado no código, **ainda não publicado**.
-- `Eterno-Studio-Alpha.apk` → `com.eterno.visualizer.alpha` (Eterno Studio Alpha) — assinado no código, **ainda não publicado**.
+- `Eterno-Studio-Beta.apk` → `com.eterno.visualizer.beta` (Eterno Studio Beta) — **o único publicado**, na release `beta` pelo workflow atual; é o aplicativo oficial e atualiza por cima do Beta instalado.
+- `Eterno-Studio.apk` → `com.eterno.visualizer` (Eterno Studio, estável) — variante **aposentada** (1.66.0); assinada no código, **não publicada**.
+- `Eterno-Studio-Alpha.apk` → `com.eterno.visualizer.alpha` (Eterno Studio Alpha) — variante **aposentada** (1.66.0); assinada no código, **não publicada**.
 
-**Bloqueio da publicação dos três APKs:** o workflow novo que compila os três, confere pacote/versionCode/assinatura única antes de publicar (aapt2+apksigner) e sobe os três arquivos na release `beta` está pronto, mas não pôde ser enviado porque o aplicativo GitHub da Muse não tem permissão **Workflows** — o GitHub retorna 403 ao escrever `.github/workflows/build.yml`. O arquivo pronto está guardado com o fundador como `eterno-build-workflow-1.63.yml`. Ele entra de um destes dois jeitos: (1) o fundador libera a permissão Workflows do aplicativo Muse nas configurações do GitHub e a Muse envia o arquivo; ou (2) o fundador cola o conteúdo do arquivo em `.github/workflows/build.yml` pela interface web do GitHub. Só depois disso os APKs estável/Alpha passam a ser publicados; até lá, o caminho para tirar projetos do outro aplicativo é o backup completo abaixo, restaurado no Beta.
+**Publicação dos APKs aposentados (opcional, só resgate):** o workflow que compila os três, confere pacote/versionCode/assinatura única antes de publicar (aapt2+apksigner) e sobe os três arquivos na release `beta` está pronto, mas não pôde ser enviado porque o aplicativo GitHub da Muse não tem permissão **Workflows** — o GitHub retorna 403 ao escrever `.github/workflows/build.yml`. Não há caminho alternativo hoje: o CI atual só compila/publica o Beta (nenhum artefato estável/Alpha existe) e o conector GitHub não sobe asset binário de release. O arquivo pronto está guardado com o fundador como `eterno-build-workflow-1.63.yml`. Se um dia ele quiser esses APKs de resgate, entra de um destes dois jeitos: (1) liberar a permissão **Workflows** do aplicativo Muse nas configurações do GitHub (Settings → Applications/GitHub Apps → Muse → permissões) e pedir o envio; ou (2) colar o conteúdo do arquivo em `.github/workflows/build.yml` pela interface web do GitHub. Nada do uso diário depende disso: o caminho dos projetos é o backup completo abaixo, restaurado no Beta pela migração guiada.
 
 Android só atualiza por cima quando pacote **e** assinatura coincidem. As instalações antigas do estável/Alpha provavelmente foram assinadas com chaves debug perdidas (antes dos secrets), então mesmo quando o APK do pacote certo for publicado ele pode ser recusado por assinatura diferente — nesse caso não desinstale: use o backup completo abaixo para levar os projetos. Depois que um pacote estiver instalado com a chave registrada, ele atualiza por cima de si mesmo daí em diante. Sem os secrets, os testes rodam mas nenhum APK é distribuído.
 

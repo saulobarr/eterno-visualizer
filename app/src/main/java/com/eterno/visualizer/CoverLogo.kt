@@ -3,11 +3,9 @@ package com.eterno.visualizer
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.net.Uri
 import android.opengl.GLES30
 import android.opengl.GLUtils
 import android.util.Log
-import java.io.File
 import kotlin.math.PI
 import kotlin.math.max
 import kotlin.math.sin
@@ -105,16 +103,9 @@ internal class CoverLogoTexture(private val context: Context?) {
 
     private fun decode(uriString: String): Bitmap? {
         val ctx = context ?: return null
-        fun open() = when {
-            uriString.startsWith("content://") -> ctx.contentResolver.openInputStream(Uri.parse(uriString))
-            uriString.startsWith("file://") -> {
-                // Same rule as the other logos: only PNGs our importer wrote privately.
-                val dir = File(ctx.filesDir, "eterno_reference_assets").canonicalFile
-                val file = File(Uri.parse(uriString).path ?: return null).canonicalFile
-                if (file.parentFile == dir && file.extension == "png") file.inputStream() else null
-            }
-            else -> null
-        }
+        // SAF image, .viz reference asset, or logo restored from a complete
+        // backup: file:// is only opened inside the app's private folders.
+        fun open() = StudioMediaFiles.open(ctx, uriString)
         return runCatching {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             open()?.use { BitmapFactory.decodeStream(it, null, bounds) }

@@ -367,7 +367,8 @@ internal object VisualizerProjectStore {
                     .takeIf { it.isEmpty() || it.startsWith("content://") ||
                         it.startsWith("file://") } ?: "",
                 backgroundImageUri = json.optString("backgroundImageUri", "").take(1024)
-                    .takeIf { it.isEmpty() || it.startsWith("content://") } ?: "",
+                    .takeIf { it.isEmpty() || it.startsWith("content://") ||
+                        it.startsWith("file://") } ?: "",
                 backgroundMirrored = json.optBoolean("backgroundMirrored", false),
                 felineEarStyle = enumOr(json.optString("felineEarStyle", FelineEarStyle.CLASSIC.name),
                     FelineEarStyle.values(), FelineEarStyle.CLASSIC),

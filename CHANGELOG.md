@@ -2,6 +2,15 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.63.0-backup-completo · Backup completo e os três aplicativos atualizáveis] — 2026-12-28
+
+- **Por que o outro Eterno Studio não atualizava:** existem três aplicativos com o mesmo nome no celular — **Eterno Studio** (estável 5.3), **Eterno Studio Alpha** (5.4.1) e **Eterno Studio Beta** (atual). Para o Android são aplicativos diferentes: um nunca atualiza por cima do outro, e os projetos de cada um ficam guardados separados. Além disso, só o Beta era assinado com a chave registrada; os antigos foram assinados com chaves de compilação que não existem mais, então mesmo o arquivo certo pode ser recusado ao atualizar por cima.
+- **Três arquivos para baixar, um para cada aplicativo:** `Eterno-Studio-Beta.apk` (Beta), `Eterno-Studio.apk` (Eterno Studio, sem Beta no nome) e `Eterno-Studio-Alpha.apk` (Alpha) — todos o mesmo aplicativo novo, assinados com a mesma chave registrada, com trava no CI que confere pacote, versão e assinatura de cada um antes de publicar. Daqui para frente, qualquer um dos três atualiza por cima de si mesmo sem perder projetos.
+- **Backup completo (novo, em Exportações):** um arquivo só (`.zip`) com os projetos **e** as músicas e imagens deles (capa, logo, fundo, vídeo de fundo, imagens de elementos, fonte da letra). Restaurar acrescenta os projetos sem apagar os que já existem, e a música já vem vinculada — não precisa selecionar de novo. Se alguma mídia não puder ser lida ou for uma cena importada (.viz, que é uma pasta), o aplicativo avisa exatamente o que ficou de fora em vez de fingir que foi tudo.
+- **Backup só de configurações continua existindo** (JSON leve, sem músicas), e backups JSON feitos em versões antigas continuam restaurando.
+- Sem permissão nova: salvar/restaurar usa o seletor de arquivos do Android. As mídias restauradas ficam na pasta privada do aplicativo.
+- Testes novos: `StudioCompleteBackupTest` (9) e `VariantPublishingContractTest` (2).
+
 ## [1.62.0-editor-fix · Correção do fechamento ao entrar nos estúdios] — 2026-12-28
 
 - **Causa-raiz encontrada (prints do Redmi do fundador, já na 1.61.0):** não era shader nem GPU — a hipótese do bloco 61 estava errada. O Android recusava a tela do editor inteira ao carregá-la (`java.lang.VerifyError: Verifier rejected class VisualizerEditorKt ... register v2 has type Long (High Half) but expected Integer`). A função do editor tinha virado um gigante de ~1.400 linhas com 24 parâmetros (dois deles de tempo, tipo Long), mais os parâmetros escondidos que o Compose adiciona; o verificador do aparelho rejeitava a classe e os dois estúdios (visualizer e lyrics, a mesma tela) fechavam na hora. A proteção de renderer do bloco 61 continua valendo para falhas de desenho, mas não cobre esse tipo de erro, que acontece antes de desenhar qualquer coisa.

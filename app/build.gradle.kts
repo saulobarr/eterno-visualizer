@@ -13,8 +13,8 @@ android {
         applicationId = "com.eterno.visualizer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 205
-        versionName = "1.62.0-editor-fix"
+        versionCode = 206
+        versionName = "1.63.0-backup-completo"
     }
 
     // A stable signature must be injected by GitHub Actions Secrets.
@@ -32,7 +32,15 @@ android {
     }
 
     buildTypes {
-        // Separate package: preserves both the stable 5.3 and the existing 5.4.1 Alpha.
+        // Three packages exist on the founder's phone (see
+        // docs/BETA_SIGNING_AND_BACKUP.md): stable com.eterno.visualizer (5.3),
+        // Alpha com.eterno.visualizer.alpha (5.4.1) and Beta
+        // com.eterno.visualizer.beta (5.4.2+). Android only updates an app in
+        // place when package AND signing key match, so CI publishes one APK
+        // per package, all signed with the same registered key. Whichever
+        // package the founder settles on keeps updating in place from now on;
+        // the complete backup moves projects between packages when an old
+        // install was signed with a different (lost) key.
         debug {
             applicationIdSuffix = ".beta"
             versionNameSuffix = "-preview"
@@ -41,9 +49,26 @@ android {
                 signingConfig = signingConfigs.getByName("betaPersistent")
             }
         }
+        // Same code as Beta, Alpha package: updates the 5.4.1 Alpha install
+        // in place when its signature matches the registered key.
+        create("alpha") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".alpha"
+            versionNameSuffix = "-alpha"
+            manifestPlaceholders["eternoAppLabel"] = "Eterno Studio Alpha"
+            if (signingConfigs.findByName("betaPersistent") != null) {
+                signingConfig = signingConfigs.getByName("betaPersistent")
+            }
+        }
         release {
             isMinifyEnabled = false
             manifestPlaceholders["eternoAppLabel"] = "Eterno Studio"
+            // The stable package is signed with the same registered key as
+            // Beta/Alpha. Without the CI secrets it stays unsigned (local
+            // only) and the workflow refuses to publish it.
+            if (signingConfigs.findByName("betaPersistent") != null) {
+                signingConfig = signingConfigs.getByName("betaPersistent")
+            }
         }
     }
 

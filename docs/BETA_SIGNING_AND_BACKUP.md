@@ -1,4 +1,4 @@
-# Eterno Studio · Beta 5.4.2 — assinatura persistente
+# Eterno Studio · assinatura persistente e backup (atualizado na 1.63.0)
 
 ## Por que isso existe
 
@@ -14,18 +14,22 @@ A 5.4.2 Beta usa o pacote `com.eterno.visualizer.beta`. Ele instala separado da 
 4. Adicione `ETERNO_BETA_STORE_PASSWORD` com a senha do keystore (a senha da chave é a mesma).
 5. Solicite uma nova compilação pelo workflow. **Não cole os secrets em issues, comentários, mensagens públicas ou commits.**
 
-A automação verifica a chave `eterno-beta`, usa-a apenas para APKs Beta e publica o artefato **Eterno-Studio-Beta-Persistent-Signature** somente quando ambos os secrets estiverem presentes. Caso contrário, os testes continuam sendo executados mas o APK não é distribuído.
+A automação verifica a chave `eterno-beta` e, desde a 1.63.0, assina com ela os **três** pacotes que existem no celular do fundador, publicando um APK para cada um na release `beta` (com trava que confere pacote, versionCode e assinatura única antes de publicar):
 
-O keystore Beta não serve para assinar a versão pública definitiva. O processo de release de produção deve usar uma chave nova e privada, estratégia de backups e migração testada antes de uma atualização pelo mesmo package ID.
+- `Eterno-Studio-Beta.apk` → `com.eterno.visualizer.beta` (Eterno Studio Beta)
+- `Eterno-Studio.apk` → `com.eterno.visualizer` (Eterno Studio, estável)
+- `Eterno-Studio-Alpha.apk` → `com.eterno.visualizer.alpha` (Eterno Studio Alpha)
 
-## Backup portátil em JSON
+Android só atualiza por cima quando pacote **e** assinatura coincidem. As instalações antigas do estável/Alpha provavelmente foram assinadas com chaves debug perdidas (antes dos secrets), então o APK do pacote certo pode ser recusado por assinatura diferente — nesse caso não desinstale: use o backup completo abaixo para levar os projetos. Da 1.63.0 em diante, qualquer um dos três pacotes atualiza por cima de si mesmo com a chave registrada. Sem os secrets, os testes rodam mas nenhum APK é distribuído.
 
-- A biblioteca permite **Exportar backup** para um arquivo JSON fora do app.
-- **Restaurar** acrescenta projetos, não substitui os existentes.
-- O arquivo guarda os nomes e configurações visuais completas de cada projeto, não os arquivos de música.
-- É preciso selecionar a música novamente ao restaurar em outra instalação; URIs SAF privadas nunca são exportadas.
-- Versão do formato: `eterno-workspace-backup / 1`.
-- Limites: até 60 projetos, arquivo de até 4 MB e snapshots de até 180.000 caracteres.
+O keystore registrado é a chave de assinatura do projeto; guardá-lo (kit privado) continua sendo obrigatório. Uma futura publicação em loja exigiria avaliar uma chave de produção própria com migração planejada.
+
+## Backup completo (1.63.0) e backup só de configurações
+
+- **Backup completo** (Exportações → Backup completo): um arquivo `.zip` único via seletor de arquivos do Android, com os projetos e as mídias que eles referenciam — música, capa, logo, fundo, vídeo de fundo, imagens de elementos e fonte da letra. Restaurar acrescenta os projetos (nunca apaga os existentes), extrai as mídias para a pasta privada `backup_media/` e já deixa a música vinculada.
+- O que não pode ser embutido (arquivo ilegível, mídia grande demais, pasta de cena importada .viz) é listado em avisos na tela ao salvar e ao restaurar — nada some em silêncio.
+- **Só configurações**: o JSON leve de antes (formato `eterno-workspace-backup / 1`, até 60 projetos, 4 MB). Não copia músicas; ao restaurar em outra instalação é preciso selecionar as músicas de novo. Backups JSON de versões antigas continuam restaurando.
+- Formato do completo: `eterno-workspace-backup / 2` (`backup.json` + `media/NNNN.ext` dentro do ZIP), com limites de tamanho/quantidade e rejeição de caminhos perigosos na restauração.
 
 ## Validação manual obrigatória antes de divulgar Beta
 

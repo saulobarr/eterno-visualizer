@@ -3,7 +3,12 @@ package com.eterno.visualizer
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Portable, versioned backup. Never embeds music files or private SAF URIs. */
+/**
+ * Settings-only backup (format v1). Songs are not embedded and the audio SAF
+ * URI is dropped (only its name travels); image references inside the
+ * settings JSON travel as-is, so they only resolve again in the same package.
+ * The complete backup with embedded media is [StudioCompleteBackup] (v2).
+ */
 internal data class StudioBackupEntry(
     val name: String,
     val settingsJson: String,
@@ -71,7 +76,7 @@ internal object StudioBackupFormat {
         }
     }
 
-    private fun parseSnapshot(raw: String): JSONObject {
+    internal fun parseSnapshot(raw: String): JSONObject {
         require(raw.length in 2..MAX_SNAPSHOT_CHARS) {
             "Configurações grandes demais ou vazias."
         }

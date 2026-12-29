@@ -36,6 +36,16 @@ internal object StudioProjectLibrary {
     fun normalizeName(raw: String, fallback: String = "Sem título"): String =
         raw.trim().replace(Regex("\\s+"), " ").take(48).ifBlank { fallback }
 
+    /**
+     * A stored song reference is either a persisted SAF document URI picked by
+     * the user, or a file restored from a complete backup into the private
+     * backup_media folder. Anything else is dropped, never trusted.
+     */
+    internal fun isStoredAudioUri(raw: String?): Boolean =
+        raw != null && (raw.startsWith("content://") ||
+            (raw.startsWith("file://") && raw.contains("/" +
+                StudioMediaFiles.BACKUP_MEDIA_DIR + "/")))
+
     private fun preferences(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -54,7 +64,7 @@ internal object StudioProjectLibrary {
                         updatedAt = obj.optLong("updatedAt").coerceAtLeast(0L),
                         scene = runCatching { enumValueOf<StudioScene>(obj.optString("scene")) }
                             .getOrDefault(StudioScene.CLASSIC),
-                        audioUri = obj.optString("audioUri").takeIf { it.startsWith("content://") },
+                        audioUri = obj.optString("audioUri").takeIf { isStoredAudioUri(it) },
                         audioName = obj.optString("audioName").takeIf { it.isNotBlank() }?.take(96),
                         exportedAt = obj.optLong("exportedAt").coerceAtLeast(0L)
                     ))
@@ -149,7 +159,7 @@ internal object StudioProjectLibrary {
             if (item.id != id) item else item.copy(
                 updatedAt = System.currentTimeMillis(),
                 scene = settings.scene,
-                audioUri = audioUri?.toString()?.takeIf { it.startsWith("content://") },
+                audioUri = audioUri?.toString()?.takeIf { isStoredAudioUri(it) },
                 audioName = audioName?.takeIf { it.isNotBlank() }?.take(96)
             )
         }
@@ -223,6 +233,52 @@ internal object StudioProjectLibrary {
         editor.putString(INDEX, encodeIndex(original + items.map { it.first }))
         check(editor.commit()) { "Falha ao gravar o backup. Dados antigos preservados." }
         return items.size
+    }
+
+    /** Projects with their raw settings snapshots, for backup export. */
+    fun rawProjects(context: Context): List<Pair<StudioProject, String>> {
+        val prefs = preferences(context)
+        return list(context).map { item ->
+            val snapshot = prefs.getString(SNAPSHOT_PREFIX + item.id, null)
+                ?: throw IllegalStateException("Projeto indisponível: " + item.name)
+            item to snapshot
+        }
+    }
+
+    /** One project coming from a backup import (complete or settings-only). */
+    internal data class ImportedProject(
+        val name: String,
+        val settingsJson: String,
+        val audioUri: String?,
+        val audioName: String?
+    )
+
+    /**
+     * Additive import shared by both backup formats: never deletes or
+     * replaces existing work; all snapshots and the index commit together.
+     */
+    fun addImported(context: Context, items: List<ImportedProject>): Int {
+        val original = list(context)
+        require(original.size + items.size <= MAX_PROJECTS) {
+            "Limite de 60 projetos. Exclua cópias desnecessárias antes de restaurar."
+        }
+        val created = items.map { item ->
+            StudioProject(
+                id = UUID.randomUUID().toString(),
+                name = normalizeName(item.name),
+                updatedAt = System.currentTimeMillis(),
+                scene = VisualizerProjectStore.deserialize(item.settingsJson).scene,
+                audioUri = item.audioUri?.takeIf { isStoredAudioUri(it) },
+                audioName = item.audioName?.takeIf { it.isNotBlank() }?.take(96)
+            ) to item.settingsJson
+        }
+        val editor = preferences(context).edit()
+        created.forEach { (project, snapshot) ->
+            editor.putString(SNAPSHOT_PREFIX + project.id, snapshot)
+        }
+        editor.putString(INDEX, encodeIndex(original + created.map { it.first }))
+        check(editor.commit()) { "Falha ao gravar o backup. Dados antigos preservados." }
+        return created.size
     }
 
     fun delete(context: Context, id: String): Boolean {

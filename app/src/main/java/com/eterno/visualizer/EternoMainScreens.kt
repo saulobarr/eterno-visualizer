@@ -685,11 +685,19 @@ internal fun LibraryTab(
 
 // ---------------------------------------------------------------- Exportações
 
+/** Backup actions for the Exports tab, grouped to keep the signature small. */
+internal class BackupActions(
+    val onCompleteBackup: () -> Unit,
+    val onSettingsBackup: () -> Unit,
+    val onRestore: () -> Unit,
+    val hasProjects: Boolean
+)
+
 @Composable
 internal fun ExportsTab(
     status: EternoExportStatus, lastExportUri: Uri?, exportingName: String?,
     exported: List<StudioProject>, onOpenExport: (Uri) -> Unit, onOpenProject: (String) -> Unit,
-    onBackup: () -> Unit, onRestore: () -> Unit, hasProjects: Boolean,
+    backup: BackupActions,
 ) {
     val idle = !status.running && !status.completed && status.message.isBlank()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
@@ -740,12 +748,20 @@ internal fun ExportsTab(
         Text("A fila com pausar e retomar chega com a Exportação 2.0.", color = Dim, fontSize = 11.sp)
         SectionTitle("Backup dos projetos")
         GlowCard(shape = RoundedCornerShape(EternoRadius.Medium)) {
-            Column(Modifier.fillMaxWidth().padding(14.dp)) {
-                Text("Arquivo JSON com as configurações dos projetos. As músicas não são copiadas.",
+            Column(Modifier.fillMaxWidth().padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Backup completo: um arquivo só com os projetos, as músicas " +
+                    "e as imagens (capa, logo, fundo). Use para levar os projetos " +
+                    "para outro Eterno Studio ou outro celular sem perder nada.",
                     color = Dim, fontSize = 12.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TextButton(onClick = onBackup, enabled = hasProjects) { Text("Fazer backup") }
-                    TextButton(onClick = onRestore) { Text("Restaurar") }
+                Text("Só configurações: arquivo JSON leve, sem músicas nem imagens.",
+                    color = Dim, fontSize = 12.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = backup.onCompleteBackup,
+                        enabled = backup.hasProjects) { Text("Backup completo") }
+                    TextButton(onClick = backup.onSettingsBackup,
+                        enabled = backup.hasProjects) { Text("Só configurações") }
+                    TextButton(onClick = backup.onRestore) { Text("Restaurar") }
                 }
             }
         }

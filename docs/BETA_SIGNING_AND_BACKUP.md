@@ -14,13 +14,15 @@ A 5.4.2 Beta usa o pacote `com.eterno.visualizer.beta`. Ele instala separado da 
 4. Adicione `ETERNO_BETA_STORE_PASSWORD` com a senha do keystore (a senha da chave é a mesma).
 5. Solicite uma nova compilação pelo workflow. **Não cole os secrets em issues, comentários, mensagens públicas ou commits.**
 
-A automação verifica a chave `eterno-beta` e, desde a 1.63.0, assina com ela os **três** pacotes que existem no celular do fundador, publicando um APK para cada um na release `beta` (com trava que confere pacote, versionCode e assinatura única antes de publicar):
+A automação verifica a chave `eterno-beta`. Desde a 1.63.0, os **três** pacotes que existem no celular do fundador estão definidos no `app/build.gradle.kts` e assinados com essa mesma chave registrada:
 
-- `Eterno-Studio-Beta.apk` → `com.eterno.visualizer.beta` (Eterno Studio Beta)
-- `Eterno-Studio.apk` → `com.eterno.visualizer` (Eterno Studio, estável)
-- `Eterno-Studio-Alpha.apk` → `com.eterno.visualizer.alpha` (Eterno Studio Alpha)
+- `Eterno-Studio-Beta.apk` → `com.eterno.visualizer.beta` (Eterno Studio Beta) — **publicado hoje** na release `beta` pelo workflow atual; atualiza por cima do Beta instalado.
+- `Eterno-Studio.apk` → `com.eterno.visualizer` (Eterno Studio, estável) — assinado no código, **ainda não publicado**.
+- `Eterno-Studio-Alpha.apk` → `com.eterno.visualizer.alpha` (Eterno Studio Alpha) — assinado no código, **ainda não publicado**.
 
-Android só atualiza por cima quando pacote **e** assinatura coincidem. As instalações antigas do estável/Alpha provavelmente foram assinadas com chaves debug perdidas (antes dos secrets), então o APK do pacote certo pode ser recusado por assinatura diferente — nesse caso não desinstale: use o backup completo abaixo para levar os projetos. Da 1.63.0 em diante, qualquer um dos três pacotes atualiza por cima de si mesmo com a chave registrada. Sem os secrets, os testes rodam mas nenhum APK é distribuído.
+**Bloqueio da publicação dos três APKs:** o workflow novo que compila os três, confere pacote/versionCode/assinatura única antes de publicar (aapt2+apksigner) e sobe os três arquivos na release `beta` está pronto, mas não pôde ser enviado porque o aplicativo GitHub da Muse não tem permissão **Workflows** — o GitHub retorna 403 ao escrever `.github/workflows/build.yml`. O arquivo pronto está guardado com o fundador como `eterno-build-workflow-1.63.yml`. Ele entra de um destes dois jeitos: (1) o fundador libera a permissão Workflows do aplicativo Muse nas configurações do GitHub e a Muse envia o arquivo; ou (2) o fundador cola o conteúdo do arquivo em `.github/workflows/build.yml` pela interface web do GitHub. Só depois disso os APKs estável/Alpha passam a ser publicados; até lá, o caminho para tirar projetos do outro aplicativo é o backup completo abaixo, restaurado no Beta.
+
+Android só atualiza por cima quando pacote **e** assinatura coincidem. As instalações antigas do estável/Alpha provavelmente foram assinadas com chaves debug perdidas (antes dos secrets), então mesmo quando o APK do pacote certo for publicado ele pode ser recusado por assinatura diferente — nesse caso não desinstale: use o backup completo abaixo para levar os projetos. Depois que um pacote estiver instalado com a chave registrada, ele atualiza por cima de si mesmo daí em diante. Sem os secrets, os testes rodam mas nenhum APK é distribuído.
 
 O keystore registrado é a chave de assinatura do projeto; guardá-lo (kit privado) continua sendo obrigatório. Uma futura publicação em loja exigiria avaliar uma chave de produção própria com migração planejada.
 

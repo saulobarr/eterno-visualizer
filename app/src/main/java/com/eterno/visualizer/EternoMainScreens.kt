@@ -169,7 +169,8 @@ internal object MainScreensLogic {
     val featured = listOf(StudioPreset.PAREDAO, StudioPreset.SHORT_PAREDAO,
         StudioPreset.COVER_SPOTLIGHT, StudioPreset.COVER_NEON_SIDE, StudioPreset.COVER_HORIZON,
         StudioPreset.COVER_VITRINE, StudioPreset.SHORT_POSTER, StudioPreset.SHORT_HORIZON,
-        StudioPreset.SHORT_BLACK_PLAYER, StudioPreset.SHORT_PREVIEW, StudioPreset.SHORT_GLASS, StudioPreset.SHORT_CAPSULE,
+        StudioPreset.SHORT_BLACK_PLAYER, StudioPreset.COVER_BLACK_PLAYER,
+        StudioPreset.SHORT_PREVIEW, StudioPreset.SHORT_GLASS, StudioPreset.SHORT_CAPSULE,
         StudioPreset.CYBER_REACTOR, StudioPreset.FELINE_REBORN, StudioPreset.PHONK_PULSE)
     /** Name shown on a project card: Lyrics projects are not a spectrum template. */
     fun sceneLabel(scene: StudioScene): String =
@@ -199,13 +200,26 @@ internal object MainScreensLogic {
         StudioPreset.FELINE_REBORN, StudioPreset.PHONK_PULSE, StudioPreset.FELINE,
         StudioPreset.AURA, StudioPreset.AVEE_REFERENCE)
 
-    /** Criar (1.17.0): the gallery split by what the video is for. */
+    /**
+     * Criar gallery (1.17.0 categories; block 68 adds Destaques, Assinatura,
+     * Lyrics and search). LONG/SHORTS/SPECTRUM partition the gallery;
+     * FEATURED and SIGNATURE are curated views over the same templates and
+     * LYRICS opens the lyrics studio (it has no spectrum preset).
+     */
     enum class CreateCategory(val label: String, val title: String, val subtitle: String) {
-        LONG("Vídeos longos", "Vídeos longos · YouTube", "16:9 com a capa, o nome da música e a tela final"),
+        FEATURED("Destaques", "Destaques", "Os templates mais usados, para começar rápido"),
+        LONG("YouTube", "Vídeos longos · YouTube", "16:9 com a capa, o nome da música e a tela final"),
         SHORTS("Shorts", "Shorts · Reels · TikTok", "9:16 com o player, a capa e a música correndo"),
-        SPECTRUM("Spectrum", "Spectrum", "Visualizadores que reagem ao som, do zero ou por template")
+        SIGNATURE("Assinatura", "Assinatura do canal", "Paredão de Som e Player Preto, a cara do Saulo Songs"),
+        SPECTRUM("Spectrum", "Spectrum", "Visualizadores que reagem ao som, do zero ou por template"),
+        LYRICS("Lyrics", "Lyrics", "Letra animada: estilos, efeitos, sincronia e ritmo")
     }
 
+    /** The channel's signature templates, YouTube and Shorts. */
+    val signature = listOf(StudioPreset.PAREDAO, StudioPreset.SHORT_PAREDAO,
+        StudioPreset.COVER_BLACK_PLAYER, StudioPreset.SHORT_BLACK_PLAYER)
+
+    /** Primary category: every gallery template is in exactly one of these. */
     fun categoryOf(preset: StudioPreset): CreateCategory = when {
         preset.isShort -> CreateCategory.SHORTS
         preset.isCoverLong -> CreateCategory.LONG
@@ -213,7 +227,60 @@ internal object MainScreensLogic {
     }
 
     /** The gallery's templates of one category, in gallery order. */
-    fun templates(category: CreateCategory): List<StudioPreset> = gallery.filter { categoryOf(it) == category }
+    fun templates(category: CreateCategory): List<StudioPreset> = when (category) {
+        CreateCategory.FEATURED -> featured.filter { it in gallery }
+        CreateCategory.SIGNATURE -> signature.filter { it in gallery }
+        CreateCategory.LYRICS -> emptyList()
+        else -> gallery.filter { categoryOf(it) == category }
+    }
+
+    /** Lowercase, no accents, punctuation as spaces: "Paredão" -> "paredao". */
+    fun normalizeSearch(text: String): String =
+        java.text.Normalizer.normalize(text.lowercase(Locale.ROOT),
+            java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")
+            .replace(Regex("[^a-z0-9:]+"), " ")
+            .trim()
+
+    /** Words a template answers to, beyond its name and subtitle. */
+    fun searchTerms(preset: StudioPreset): String {
+        val extra = when (preset) {
+            StudioPreset.PAREDAO, StudioPreset.SHORT_PAREDAO ->
+                "assinatura baile caixa de som ss coroa grave"
+            StudioPreset.COVER_BLACK_PLAYER, StudioPreset.SHORT_BLACK_PLAYER ->
+                "assinatura preto vermelho player"
+            StudioPreset.FELINE, StudioPreset.FELINE_REBORN ->
+                "gato orelhas avee"
+            StudioPreset.PHONK_PULSE -> "phonk grave"
+            StudioPreset.AURA -> "assinatura nucleo"
+            else -> ""
+        }
+        val format = when {
+            // No generic "player" here: it made "player preto" also match
+            // the black-background Prévia instead of only Player Preto.
+            preset.isShort -> "shorts tiktok reels vertical 9:16"
+            preset.isCoverLong -> "youtube horizontal 16:9 capa video longo"
+            else -> "spectrum espectro visualizador"
+        }
+        val views = (if (preset in featured) "destaque " else "") +
+            (if (preset in signature) "assinatura " else "")
+        return normalizeSearch(preset.label + " " + preset.subtitle + " " +
+            extra + " " + format + " " + views)
+    }
+
+    /**
+     * Search across the whole gallery (every category), accent-insensitive.
+     * Every word typed must match, so "player preto" narrows instead of
+     * widening. Blank query returns nothing: the category view owns that.
+     */
+    fun searchTemplates(query: String): List<StudioPreset> {
+        val words = normalizeSearch(query).split(" ").filter { it.isNotBlank() }
+        if (words.isEmpty()) return emptyList()
+        return gallery.filter { preset ->
+            val terms = searchTerms(preset)
+            words.all { it in terms }
+        }
+    }
 }
 
 private val Bg = EternoColors.Background
@@ -431,6 +498,8 @@ internal fun HomeTab(
                 Text("Retomar sessão de áudio", color = TextC, fontSize = 13.sp)
             }
         }
+        // Block 68: new-version notice (silent when offline or up to date).
+        UpdateNoticeCard()
         // Block 66: footer identity — which Eterno Studio is open.
         AppIdentityFooter(rememberAppIdentity())
     }
@@ -541,43 +610,97 @@ private fun TemplateCard(preset: StudioPreset, index: Int, onClick: () -> Unit) 
 
 // ---------------------------------------------------------------- Criar
 
+/** Block 68: gallery state in one holder (VerifyError lesson). */
+internal class CreateGalleryHolder(
+    val query: String,
+    val category: MainScreensLogic.CreateCategory,
+    val onQuery: (String) -> Unit,
+    val onCategory: (MainScreensLogic.CreateCategory) -> Unit,
+    val onNew: () -> Unit,
+    val onImport: () -> Unit,
+    val onNewLyrics: () -> Unit
+) {
+    val searching: Boolean get() = query.isNotBlank()
+    val shown: List<StudioPreset> get() =
+        if (searching) MainScreensLogic.searchTemplates(query)
+        else MainScreensLogic.templates(category)
+}
+
+/** Gallery header: search, category chips and the section intro. */
 @Composable
-internal fun CreateTab(onNew: () -> Unit, onImport: () -> Unit, onTemplate: (StudioPreset) -> Unit,
-                       onNewLyrics: () -> Unit = {}) {
-    // 1.17.0: the templates by category (long videos, Shorts, spectrum); the choice survives rotation.
-    var categoryName by rememberSaveable { mutableStateOf(MainScreensLogic.CreateCategory.LONG.name) }
-    val category = MainScreensLogic.CreateCategory.values().firstOrNull { it.name == categoryName }
-        ?: MainScreensLogic.CreateCategory.LONG
-    val templates = MainScreensLogic.templates(category)
-    LazyVerticalGrid(GridCells.Fixed(2), Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item(span = { GridItemSpan(2) }) {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                ScreenHeader("Criar", "Escolha por onde começar")
-                CreateKindCard("Lyrics", "Letra animada: estilos, efeitos, sincronia e ritmo", EternoIcons.Content,
-                    false, onNewLyrics, Modifier.fillMaxWidth())
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    MainScreensLogic.CreateCategory.values().forEach { c ->
-                        EternoChip(c.label + " · " + MainScreensLogic.templates(c).size, c == category,
-                            { categoryName = c.name })
-                    }
+private fun CreateGalleryHeader(holder: CreateGalleryHolder) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        ScreenHeader("Criar", "Escolha por onde começar")
+        OutlinedTextField(value = holder.query, onValueChange = { holder.onQuery(it.take(40)) },
+            leadingIcon = { Icon(EternoIcons.Search, contentDescription = null, tint = Dim) },
+            placeholder = { Text("Buscar template: paredão, player preto, capa…") },
+            singleLine = true, shape = RoundedCornerShape(EternoRadius.Medium),
+            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Brand,
+                unfocusedBorderColor = Edge, focusedContainerColor = Panel,
+                unfocusedContainerColor = Panel),
+            modifier = Modifier.fillMaxWidth())
+        if (holder.searching) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                SectionTitle("Resultados da busca")
+                Text(if (holder.shown.isEmpty())
+                    "Nenhum template com esse nome. Tente \"paredão\", \"preto\" ou \"capa\"."
+                    else holder.shown.size.toString() +
+                        if (holder.shown.size == 1) " template encontrado"
+                        else " templates encontrados",
+                    color = Dim, fontSize = 13.sp)
+            }
+        } else {
+            Row(Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                MainScreensLogic.CreateCategory.values().forEach { c ->
+                    val count = MainScreensLogic.templates(c).size
+                    EternoChip(if (count > 0) c.label + " · " + count else c.label,
+                        c == holder.category, { holder.onCategory(c) })
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    SectionTitle(category.title)
-                    Text(category.subtitle, color = Dim, fontSize = 13.sp)
-                }
-                if (category == MainScreensLogic.CreateCategory.SPECTRUM) {
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                SectionTitle(holder.category.title)
+                Text(holder.category.subtitle, color = Dim, fontSize = 13.sp)
+            }
+            when (holder.category) {
+                MainScreensLogic.CreateCategory.LYRICS ->
+                    CreateKindCard("Lyrics",
+                        "Letra animada: estilos, efeitos, sincronia e ritmo",
+                        EternoIcons.Content, false, holder.onNewLyrics, Modifier.fillMaxWidth())
+                MainScreensLogic.CreateCategory.SPECTRUM -> {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        SignatureButton("Spectrum em branco", onNew, Modifier.fillMaxWidth(), icon = EternoIcons.Waveform)
-                        GhostButton("Começar por uma música", onImport, Modifier.fillMaxWidth(), icon = EternoIcons.Music)
+                        SignatureButton("Spectrum em branco", holder.onNew,
+                            Modifier.fillMaxWidth(), icon = EternoIcons.Waveform)
+                        GhostButton("Começar por uma música", holder.onImport,
+                            Modifier.fillMaxWidth(), icon = EternoIcons.Music)
                     }
                     Text("Ou escolha um template", color = Dim, fontSize = 13.sp)
                 }
+                else -> {}
             }
         }
-        itemsIndexed(templates, key = { _, p -> p.name }) { i, preset ->
+    }
+}
+
+@Composable
+internal fun CreateTab(onNew: () -> Unit, onImport: () -> Unit, onTemplate: (StudioPreset) -> Unit,
+                       onNewLyrics: () -> Unit = {}) {
+    // Categories + search (block 68); both choices survive rotation.
+    var categoryName by rememberSaveable {
+        mutableStateOf(MainScreensLogic.CreateCategory.FEATURED.name) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val category = MainScreensLogic.CreateCategory.values()
+        .firstOrNull { it.name == categoryName }
+        ?: MainScreensLogic.CreateCategory.FEATURED
+    val holder = CreateGalleryHolder(query, category,
+        onQuery = { query = it }, onCategory = { categoryName = it.name },
+        onNew = onNew, onImport = onImport, onNewLyrics = onNewLyrics)
+    LazyVerticalGrid(GridCells.Fixed(2), Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item(span = { GridItemSpan(2) }) { CreateGalleryHeader(holder) }
+        itemsIndexed(holder.shown, key = { _, p -> p.name }) { i, preset ->
             TemplateCard(preset, 4 + i) { onTemplate(preset) }
         }
     }
@@ -713,6 +836,8 @@ internal fun ExportsTab(
         ScreenHeader("Exportações", "Vídeos MP4 prontos para postar")
         // Block 66: which app is open (name, variant, version), always visible.
         AppIdentityFooter(rememberAppIdentity())
+        // Block 68: new-version notice with the direct download link.
+        UpdateNoticeCard()
         if (idle && exported.isEmpty()) {
             EternoEmptyState(EmptyArt.EXPORTS, "Seus vídeos aparecem aqui",
                 "Abra um projeto e toque em Exportar. O progresso, o vídeo pronto e o histórico ficam nesta tela.")

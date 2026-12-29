@@ -32,13 +32,19 @@ class MainScreensLogicTest {
         for (scene in StudioScene.values()) MainScreensLogic.presetFor(scene)
     }
 
-    /** 1.17.0: Criar by category. Every gallery template is in exactly one, none is lost. */
+    /**
+     * 1.17.0 categories; block 68 adds curated Destaques/Assinatura views
+     * and the Lyrics entry. The primary categories (YouTube/Shorts/
+     * Spectrum) still partition the gallery: none lost, none duplicated.
+     */
     @Test fun createCategoriesCoverTheWholeGallery() {
-        val cats = MainScreensLogic.CreateCategory.values()
-        val listed = cats.flatMap { MainScreensLogic.templates(it) }
+        val primary = listOf(MainScreensLogic.CreateCategory.LONG,
+            MainScreensLogic.CreateCategory.SHORTS,
+            MainScreensLogic.CreateCategory.SPECTRUM)
+        val listed = primary.flatMap { MainScreensLogic.templates(it) }
         assertEquals(MainScreensLogic.gallery.sorted(), listed.sorted())
         assertEquals(listed.size, listed.toSet().size)
-        assertTrue(cats.all { MainScreensLogic.templates(it).isNotEmpty() })
+        assertTrue(primary.all { MainScreensLogic.templates(it).isNotEmpty() })
         assertTrue(MainScreensLogic.templates(MainScreensLogic.CreateCategory.SHORTS).all { it.isShort })
         assertTrue(MainScreensLogic.templates(MainScreensLogic.CreateCategory.LONG)
             .all { (it.apply().isCoverStage || it.apply().isParedao) && !it.isShort })

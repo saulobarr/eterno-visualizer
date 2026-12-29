@@ -59,7 +59,5 @@ internal object TemplateControlVisibility {
         anyImageScene && !isCoverOrParedao(scene)
 
     /** Note shown where the hidden controls used to sit (Cover/Paredão). */
-    const val COVER_PAREDAO_NOTE =
-        "Neste template, a reação à música, os textos, a capa e as imagens " +
-            "ficam na aba Visual, no grupo do próprio template."
+    const val COVER_PAREDAO_NOTE = "Neste template, a reação à música, os textos, a capa e as imagens ficam na aba Visual, no grupo do próprio template."
 }

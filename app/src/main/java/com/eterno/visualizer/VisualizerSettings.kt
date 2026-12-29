@@ -366,6 +366,10 @@ enum class StudioPreset(val label: String, val subtitle: String) {
             // creator already typed when switching into it.
             songTitle = if (this == PAREDAO || this == SHORT_PAREDAO) current.songTitle else fresh.songTitle,
             songArtist = if (this == PAREDAO || this == SHORT_PAREDAO) current.songArtist else fresh.songArtist,
+            // Switching between the two Paredão formats keeps the creator's
+            // series/centre/controls; only the framing changes.
+            paredao = if ((this == PAREDAO || this == SHORT_PAREDAO) &&
+                current.isParedao) current.paredao else fresh.paredao,
             composition = composition,
             exportSize = if (this == PAREDAO || this == SHORT_PAREDAO) fresh.exportSize else current.exportSize,
             exportFps = current.exportFps,
@@ -569,9 +573,10 @@ enum class StudioPreset(val label: String, val subtitle: String) {
     }
 
     /**
-     * Paredão de Som base (etapa 1/MVP): the shader owns the wall, the SS/cover
-     * centre and the title; the generic composite only adds bloom, a camera
-     * punch on the kick and vignette. No flash, no timecode, no bars.
+     * Paredão de Som base (etapa 1/MVP, POST dosed in etapa 2): the shader
+     * owns the wall, the SS/cover centre and the title; the generic composite
+     * only adds bloom, a camera punch on the kick, vignette and a whisper of
+     * film grain. No flash, no timecode, no bars.
      */
     private fun paredaoBase(exportSize: ExportSize) = VisualizerSettings(
         scene = StudioScene.PAREDAO, gpuPreviewEnabled = true,
@@ -584,7 +589,7 @@ enum class StudioPreset(val label: String, val subtitle: String) {
         shakeStrength = .45f, shakeMode = ShakeMode.IMPACT,
         cameraPreset = CameraShakePreset.PHONK,
         zoomStrength = .12f, chromaticStrength = .06f, trailStrength = 0f,
-        vignetteStrength = .28f, filmGrain = 0f, flashStrength = 0f,
+        vignetteStrength = .28f, filmGrain = .08f, flashStrength = 0f,
         beatFlash = 0f, impactFrames = false,
         particlesEnabled = false, showPerformanceHud = false,
         centerText = "SAULO SONGS", centerTextEnabled = true,

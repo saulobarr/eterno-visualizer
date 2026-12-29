@@ -88,6 +88,37 @@ internal fun ParedaoStudioControls(args: ParedaoPanelArgs) {
                 update(values.copy(dropOpenStrength = it))
             }
         }
+        Text("COREOGRAFIA E ATMOSFERA", color = EternoColors.Text,
+            fontWeight = FontWeight.Bold, fontSize = 12.sp)
+        Text("O paredão dança por trecho da música: intro calma, build " +
+            "apertando, drop abrindo e break respirando. Em 0%, volta ao " +
+            "visual da primeira versão.",
+            color = EternoColors.Muted, fontSize = 11.sp)
+        ParedaoLevel("Coreografia por trecho", values.choreography, 0f..1.5f) {
+            update(values.copy(choreography = it))
+        }
+        ParedaoLevel("Câmera (zoom e balanço)", values.camera, 0f..1.5f) {
+            update(values.copy(camera = it))
+        }
+        ParedaoLevel("Fumaça", values.smoke, 0f..2f) {
+            update(values.copy(smoke = it))
+        }
+        ParedaoLevel("Brasas subindo", values.embers, 0f..2f) {
+            update(values.copy(embers = it))
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween) {
+            Column(Modifier.weight(1f)) {
+                Text("Qualidade máxima na exportação", color = EternoColors.Text,
+                    fontSize = 12.sp)
+                Text("Desenha maior e reduz (SSAA 1,5×) para bordas limpas. " +
+                    "Só na exportação com qualidade Máximo; pode demorar " +
+                    "minutos e esquentar o celular. A prévia continua leve.",
+                    color = EternoColors.Muted, fontSize = 11.sp)
+            }
+            Switch(checked = values.maxQualitySsaa,
+                onCheckedChange = { update(values.copy(maxQualitySsaa = it)) })
+        }
         OutlinedTextField(
             value = settings.songTitle,
             onValueChange = { args.onSettingsChange(settings.copy(songTitle = it.take(40))) },

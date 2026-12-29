@@ -125,8 +125,11 @@ internal object CoverPlayerMath {
      * Writes centre x, centre y, half width, half height and corner radius into [out].
      */
     fun ringBox(style: CoverPlayerStyle, aspect: Float, size: Float, y: Float, breath: Float, out: FloatArray,
-                custom: CoverPlayerCustom = CoverPlayerCustom()) {
-        val s = effectiveScale(style, aspect, size, custom)
+                custom: CoverPlayerCustom? = null) {
+        // Without the new holder, the old card-size slider still drives the box
+        // (its factor is exactly what old projects migrate into templateScale).
+        val s = effectiveScale(style, aspect, size,
+            custom ?: CoverPlayerCustom(templateScale = sizeFactor(size)))
         val compact = compact(aspect)
         val halfFrame = aspect * .5f / s
         var cy: Float; var hw: Float; var hh: Float; var r: Float

@@ -182,8 +182,6 @@ data class CoverStageControls(
     val editFx: CoverEditFx = CoverEditFx(),
     // 1.42.0 Player 3D: tilt, breath, glass lens, mirrored floor, edge spectrum, trail.
     val player3d: CoverPlayer3dFx = CoverPlayer3dFx(),
-    // 1.64.0 Player Preto personalização: red bands + whole-template size, grouped.
-    val playerCustom: CoverPlayerCustom = CoverPlayerCustom(),
     // 1.43.0 first-second hook, countdown to the drop and the Shorts loop.
     val hookFx: CoverHookFx = CoverHookFx(),
     // 1.48.0 travel backgrounds (hyperspace, neon tunnel, lasers); later stage effects join it.
@@ -523,7 +521,6 @@ data class CoverStageControls(
         dropFx = dropFx.sanitized(),
         editFx = editFx.sanitized(),
         player3d = player3d.sanitized(),
-        playerCustom = playerCustom.sanitized(),
         hookFx = hookFx.sanitized(),
         stageFx = stageFx.sanitized(),
         fxDust = fxDust.unit(0f),
@@ -1476,8 +1473,8 @@ internal object CoverStageJson {
         put("playerControls", c.playerControls)
         put("playerIntro", c.playerIntro)
         put("playerBars", c.playerBars)
-        put("playerRedBars", c.playerCustom.redBars.toDouble())
-        put("playerTemplateScale", c.playerCustom.templateScale.toDouble())
+        put("playerRedBars", c.player3d.custom.redBars.toDouble())
+        put("playerTemplateScale", c.player3d.custom.templateScale.toDouble())
         put("endEnabled", c.endEnabled)
         put("endSeconds", c.endSeconds.toDouble())
         put("endLayout", c.endLayout.name)
@@ -1658,6 +1655,14 @@ internal object CoverStageJson {
                 floor = f("p3dFloor", d.player3d.floor),
                 edge = f("p3dEdge", d.player3d.edge),
                 trail = o.optBoolean("p3dTrail", d.player3d.trail),
+                // 1.64.0: projects saved before have no template size; their old
+                // card size becomes it, so the Prévia player keeps the same picture.
+                custom = CoverPlayerCustom(
+                    redBars = f("playerRedBars", d.player3d.custom.redBars),
+                    templateScale = if (o.has("playerTemplateScale"))
+                        f("playerTemplateScale", d.player3d.custom.templateScale)
+                    else CoverPlayerMath.sizeFactor(f("playerSize", d.playerSize)),
+                ),
             ),
             hookFx = CoverHookFx(
                 style = CoverHookStyle.values().firstOrNull { it.name == o.optString("hookStyle") } ?: d.hookFx.style,
@@ -1811,14 +1816,6 @@ internal object CoverStageJson {
             playerControls = o.optBoolean("playerControls", d.playerControls),
             playerIntro = o.optBoolean("playerIntro", d.playerIntro),
             playerBars = o.optBoolean("playerBars", d.playerBars),
-            // 1.64.0: projects saved before have no template size; their old card
-            // size becomes it, so the Prévia player keeps the exact same picture.
-            playerCustom = CoverPlayerCustom(
-                redBars = f("playerRedBars", d.playerCustom.redBars),
-                templateScale = if (o.has("playerTemplateScale"))
-                    f("playerTemplateScale", d.playerCustom.templateScale)
-                else CoverPlayerMath.sizeFactor(f("playerSize", d.playerSize)),
-            ),
             // Projects saved before 1.14.0 have no end screen.
             endEnabled = o.optBoolean("endEnabled", d.endEnabled),
             endSeconds = f("endSeconds", d.endSeconds),

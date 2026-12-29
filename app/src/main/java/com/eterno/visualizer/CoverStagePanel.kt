@@ -259,18 +259,18 @@ internal fun CoverPlayerGroup(c: CoverStageControls, set: (CoverStageControls) -
                 // size of the whole template (Shorts 9:16 and YouTube 16:9).
                 val red = c.playerAccentHex.equals("#FF2A2A", ignoreCase = true)
                 CompactLevel(if (red) "Barras vermelhas" else "Barras do progresso e da onda",
-                    c.playerCustom.redBars,
+                    c.player3d.custom.redBars,
                     CoverPlayerCustom.MIN_RED_BARS..CoverPlayerCustom.MAX_RED_BARS,
-                    display = "${(c.playerCustom.redBars * 100).roundToInt()}%", default = 1f) {
-                    set(c.copy(playerCustom = c.playerCustom.copy(redBars = it)))
+                    display = "${(c.player3d.custom.redBars * 100).roundToInt()}%", default = 1f) {
+                    set(c.copy(player3d = c.player3d.copy(custom = c.player3d.custom.copy(redBars = it))))
                 }
                 Text("Aumenta as duas barras (a do progresso e a da onda): mais grossas " +
                     "e mais abertas. Diminui para deixar mais finas e fechadas. 100% é o visual de sempre.",
                     color = muted, fontSize = 11.sp)
-                CompactLevel("Tamanho do template", c.playerCustom.templateScale,
+                CompactLevel("Tamanho do template", c.player3d.custom.templateScale,
                     CoverPlayerCustom.MIN_TEMPLATE_SCALE..CoverPlayerCustom.MAX_TEMPLATE_SCALE,
-                    display = "${(c.playerCustom.templateScale * 100).roundToInt()}%", default = 1f) {
-                    set(c.copy(playerCustom = c.playerCustom.copy(templateScale = it)))
+                    display = "${(c.player3d.custom.templateScale * 100).roundToInt()}%", default = 1f) {
+                    set(c.copy(player3d = c.player3d.copy(custom = c.player3d.custom.copy(templateScale = it))))
                 }
                 Text("Capa, título, barras e onda juntos: diminui para o template caber " +
                     "inteiro na tela, sem cortar; aumenta para preencher mais. 100% é o visual de sempre.",

@@ -18,7 +18,7 @@ class CoverPlayerCustomTest {
     @Test fun defaultsAreTheApprovedLookInBothPresets() {
         assertEquals(CoverPlayerCustom(), CoverPlayerCustom(redBars = 1f, templateScale = 1f))
         listOf(StudioPreset.SHORT_BLACK_PLAYER, StudioPreset.COVER_BLACK_PLAYER).forEach {
-            assertEquals(CoverPlayerCustom(), it.apply().cover.playerCustom)
+            assertEquals(CoverPlayerCustom(), it.apply().cover.player3d.custom)
             assertEquals(CoverPlayerStyle.PREVIEW, it.apply().cover.playerStyle)
         }
         // At 1.0 the effective scale is exactly the old fitted scale, both formats.
@@ -73,11 +73,12 @@ class CoverPlayerCustomTest {
     }
 
     @Test fun survivesSaveAndOpenAndOldProjectsKeepTheirPicture() {
-        val c = CoverStageControls.blackPlayer().copy(
-            playerCustom = CoverPlayerCustom(redBars = 1.4f, templateScale = .7f))
+        val base = CoverStageControls.blackPlayer()
+        val c = base.copy(player3d = base.player3d.copy(
+            custom = CoverPlayerCustom(redBars = 1.4f, templateScale = .7f)))
         assertEquals(c.sanitized(), CoverStageJson.read(CoverStageJson.write(c)))
         // A look never removes the personalização (player keys are layout).
-        assertEquals(c.playerCustom, CoverLooks.apply(CoverLook.VHS_90, c).playerCustom)
+        assertEquals(c.player3d.custom, CoverLooks.apply(CoverLook.VHS_90, c).player3d.custom)
         // Project saved before 1.64.0: no new keys, old card size becomes the
         // template size, so the picture is the same as before the update.
         val old = CoverStageJson.write(
@@ -85,15 +86,15 @@ class CoverPlayerCustomTest {
             remove("playerRedBars"); remove("playerTemplateScale")
         }
         val read = CoverStageJson.read(old)
-        assertEquals(1f, read.playerCustom.redBars, 0f)
-        assertEquals(CoverPlayerMath.sizeFactor(.8f), read.playerCustom.templateScale, 1e-6f)
+        assertEquals(1f, read.player3d.custom.redBars, 0f)
+        assertEquals(CoverPlayerMath.sizeFactor(.8f), read.player3d.custom.templateScale, 1e-6f)
         assertEquals(
             CoverPlayerMath.scale(CoverPlayerStyle.PREVIEW, 16f / 9f, .8f),
-            CoverPlayerMath.effectiveScale(CoverPlayerStyle.PREVIEW, 16f / 9f, .8f, read.playerCustom),
+            CoverPlayerMath.effectiveScale(CoverPlayerStyle.PREVIEW, 16f / 9f, .8f, read.player3d.custom),
             1e-5f
         )
         // Empty/ancient JSON opens with the approved defaults.
-        assertEquals(CoverPlayerCustom(), CoverStageJson.read(org.json.JSONObject()).playerCustom)
+        assertEquals(CoverPlayerCustom(), CoverStageJson.read(org.json.JSONObject()).player3d.custom)
     }
 
     @Test fun shaderRendererAndPanelContract() {
@@ -110,7 +111,7 @@ class CoverPlayerCustomTest {
         assertTrue(renderer.contains("uniform1f(p, \"uRedBars\", previewCustom.redBars)"))
         assertTrue(renderer.contains("uniform1f(p, \"uTemplateScale\", previewCustom.templateScale)"))
         assertTrue(renderer.contains(
-            "CoverPlayerMath.effectiveScale(style, aspect, c.playerSize, c.playerCustom)"))
+            "CoverPlayerMath.effectiveScale(style, aspect, c.playerSize, c.player3d.custom)"))
         // UI: clear PT-BR labels, only in the Prévia/Player Preto branch, and the
         // panel composable keeps its small signature (VerifyError lesson, block 62).
         val panel = src("CoverStagePanel.kt")
@@ -119,10 +120,13 @@ class CoverPlayerCustomTest {
         assertTrue(panel.contains("internal fun CoverPlayerGroup(c: CoverStageControls, set: (CoverStageControls) -> Unit)"))
         val previewBranch = panel.indexOf("if (c.playerStyle == CoverPlayerStyle.PREVIEW)")
         assertTrue(previewBranch > 0 && panel.indexOf("\"Barras vermelhas\"") > previewBranch)
-        // Grouped holder, never loose fields on CoverStageControls.
+        // Grouped holder nested in player3d: CoverStageControls is at the JVM
+        // constructor limit, so it must not gain even one more field.
         val stage = src("CoverStage.kt")
-        assertTrue(stage.contains("val playerCustom: CoverPlayerCustom = CoverPlayerCustom()"))
+        assertTrue(!stage.contains("val playerCustom:"))
         assertTrue(!stage.contains("val playerRedBars:"))
         assertTrue(!stage.contains("val playerTemplateScale:"))
+        assertTrue(src("CoverPlayer3d.kt").contains(
+            "val custom: CoverPlayerCustom = CoverPlayerCustom()"))
     }
 }

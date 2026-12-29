@@ -52,12 +52,36 @@ data class ParedaoControls(
     /** The wall halves slide open on the drop. */
     val dropOpen: Boolean = true,
     /** How far the wall opens on the drop. */
-    val dropOpenStrength: Float = 1f
+    val dropOpenStrength: Float = 1f,
+    /**
+     * Etapa 2 (1.67.0): section choreography master (intro/verse/build/drop/
+     * break, kick echoes, LED chase). 1 = etapa 2 look, 0 = back to the
+     * approved MVP behaviour. Old projects get 1: same series/centre/push,
+     * the wall just dances by section now.
+     */
+    val choreography: Float = 1f,
+    /** Virtual camera: dolly, parallax, subtle roll and kick punch. */
+    val camera: Float = 1f,
+    /** Layered fog/smoke density. */
+    val smoke: Float = 1f,
+    /** Rising embers density. */
+    val embers: Float = 1f,
+    /**
+     * Spatial supersampling (1.5x) on export only, and only in the Máximo
+     * quality: the scene renders bigger and the composite downsamples into
+     * the encoder surface. Preview never pays for it. Capped by output size
+     * and the driver's max texture (see ParedaoQuality.ssaaFactor).
+     */
+    val maxQualitySsaa: Boolean = true
 ) {
     fun sanitized() = copy(
         conePush = conePush.paredaoValid(0f, 2f, 1f),
         ledIntensity = ledIntensity.paredaoValid(0f, 2f, 1f),
-        dropOpenStrength = dropOpenStrength.paredaoValid(0f, 1.5f, 1f)
+        dropOpenStrength = dropOpenStrength.paredaoValid(0f, 1.5f, 1f),
+        choreography = choreography.paredaoValid(0f, 1.5f, 1f),
+        camera = camera.paredaoValid(0f, 1.5f, 1f),
+        smoke = smoke.paredaoValid(0f, 2f, 1f),
+        embers = embers.paredaoValid(0f, 2f, 1f)
     )
 }
 

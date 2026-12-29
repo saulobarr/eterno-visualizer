@@ -196,6 +196,11 @@ internal class EternoGpuRenderer(
     private var auraSpectrumTexture = 0
     private var auraProgram = 0
     private var paredaoProgram = 0
+    // Etapa 2: this frame's Paredão section weights, for the composite POST
+    // (bloom/RGB split/grain dosed by section). Set in drawParedao, read by
+    // the composite later in the same frame; never carried across frames.
+    private var paredaoBuildW = 0f
+    private var paredaoDropW = 0f
     private var crimsonProgram = 0
     private var felineProgram = 0
     private var felineMaskProgram = 0
@@ -843,10 +848,15 @@ internal class EternoGpuRenderer(
         val auraTargets = s.scene == StudioScene.AURA ||
             s.scene == StudioScene.CRIMSON || s.scene == StudioScene.REFERENCE ||
             s.scene == StudioScene.PAREDAO || feline
-        val targetProfile = if (auraTargets) "aura:$quality:${requestedUs != null}:$sharpCard" else "legacy"
+        // Paredão etapa 2: SSAA 1.5x scene target on Máximo export only
+        // (preview stays light; the encoder surface never changes size).
+        val paredaoSsaa = s.scene == StudioScene.PAREDAO &&
+            s.paredao.sanitized().maxQualitySsaa
+        val targetProfile = if (auraTargets) "aura:$quality:${requestedUs != null}:$sharpCard:$paredaoSsaa" else "legacy"
         if (scale != lastScale || targetProfile != lastTargetProfile) {
             // Native size (like the export) for the Shorts player, never the 960-1600 px cap.
-            rebuildTargets(scale, auraTargets, requestedUs != null || sharpCard, quality)
+            rebuildTargets(scale, auraTargets, requestedUs != null || sharpCard, quality,
+                paredaoSsaa && requestedUs != null)
             lastScale = scale
             lastTargetProfile = targetProfile
         }
@@ -978,7 +988,11 @@ internal class EternoGpuRenderer(
                 texture(1, b?.texture ?: target.texture)
                 uniform1i(compositeProgram, "uScene", 0)
                 uniform1i(compositeProgram, "uBloom", 1)
-                uniform1f(compositeProgram, "uBloomStrength", if (b != null && blurProgram != 0) s.glowStrength * 0.9f else 0f)
+                // Paredão etapa 2: bloom grows through the build and peaks
+                // on the drop (section weights from drawParedao, same frame).
+                val paredaoBloom = if (s.scene == StudioScene.PAREDAO)
+                    1f + 0.25f * paredaoBuildW + 0.45f * paredaoDropW else 1f
+                uniform1f(compositeProgram, "uBloomStrength", if (b != null && blurProgram != 0) s.glowStrength * 0.9f * paredaoBloom else 0f)
                 // Feline: RGB split bursts on each kick (phonk edit look).
                 // Cover Stage has its own (gated) RGB split; never add the Feline one.
                 val felineSplit = if (feline && !coverStage && engine.kickAgeMs >= 0f)
@@ -987,10 +1001,15 @@ internal class EternoGpuRenderer(
                         beatFrame.intensity.coerceIn(0f, 1f) *
                         // Phase 3 truthfulness: the camera preset and the effect stack own this split too.
                         s.cameraPreset.amp * s.effectStack.gain(StackEffect.SPLIT) else 0f
-                uniform1f(compositeProgram, "uChromatic", s.chromaticStrength + felineSplit)
+                // Paredão: RGB split only swells on the drop impact, grain
+                // only thickens a little in the build. No flash, no strobe.
+                val paredaoSplit = if (s.scene == StudioScene.PAREDAO)
+                    0.35f * paredaoDropW else 0f
+                uniform1f(compositeProgram, "uChromatic", s.chromaticStrength + felineSplit + paredaoSplit)
                 uniform1f(compositeProgram, "uVignette", s.vignetteStrength)
                 uniform1f(compositeProgram, "uLensBarrel", s.lensBarrel)
-                uniform1f(compositeProgram, "uGrain", s.filmGrain)
+                uniform1f(compositeProgram, "uGrain", s.filmGrain +
+                    if (s.scene == StudioScene.PAREDAO) 0.04f * paredaoBuildW else 0f)
                 uniform1f(compositeProgram, "uPosterize", s.posterize)
                 uniform1f(compositeProgram, "uSeed", kotlin.math.floor(mediaTimeMs * 24f / 1000f))
                 val cameraLayer = s.composition.layer(LayerId.CAMERA).at(mediaTimeMs)
@@ -1270,10 +1289,11 @@ internal class EternoGpuRenderer(
 
 
     /**
-     * Paredão de Som (1.65.0, etapa 1/MVP): one lazy-compiled procedural pass
-     * (Aura pattern). A driver refusal falls back to a dark frame with the
-     * song title, never a crash; the entry guard covers the rest. Musical
-     * decisions are resolved here from media time; the shader only draws.
+     * Paredão de Som (1.65.0 MVP, etapa 2 in 1.67.0): one lazy-compiled
+     * procedural pass (Aura pattern). A driver refusal falls back to a dark
+     * frame with the song title, never a crash; the entry guard covers the
+     * rest. Musical decisions (section choreography, camera, echoes) are
+     * resolved here from media time; the shader only draws.
      */
     private fun drawParedao(s: VisualizerSettings) {
         if (paredaoProgram == 0) {
@@ -1285,6 +1305,8 @@ internal class EternoGpuRenderer(
                 .getOrDefault(-1)
         }
         if (paredaoProgram < 0) {
+            paredaoBuildW = 0f
+            paredaoDropW = 0f
             GLES30.glClearColor(.008f, .005f, .018f, 1f)
             GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
             drawParedaoTitle(s)
@@ -1344,6 +1366,47 @@ internal class EternoGpuRenderer(
         val support = controls.series.support
         uniform3f(p, "uColor0", primary.red, primary.green, primary.blue)
         uniform3f(p, "uColor1", support.red, support.green, support.blue)
+        // Etapa 2: section choreography + virtual camera, resolved from the
+        // offline analysis at this media time (preview = MP4).
+        val kickEnv = ParedaoFrameLogic.kickEnvelope(
+            if (kickValid) engine.kickAgeMs else -1f, kickStrength)
+        val choreo = ParedaoChoreography.evaluate(
+            if (beatOfflineReady && beatSync.hasTimeline()) beatSync.sections()
+            else SectionMap.NONE,
+            mediaTimeMs * 1000L, beatFrame.intensity, beatFrame.drop,
+            kickEnv, controls)
+        paredaoBuildW = choreo.build * controls.choreography
+        paredaoDropW = choreo.drop * controls.choreography
+        uniform4f(p, "uSections", choreo.intro, choreo.build, choreo.drop,
+            choreo.breakW)
+        uniform1f(p, "uEnergy", choreo.energy)
+        uniform4f(p, "uCamera", choreo.camZoom, choreo.camX, choreo.camY,
+            choreo.camRoll)
+        // Kick echoes: recent kicks (newest first), ages in seconds.
+        fun echoAge(i: Int) = if (beatOfflineReady && i < beatFrame.recentKickCount)
+            beatFrame.recentKickAgesMs[i] * .001f else -1f
+        fun echoStrength(i: Int) =
+            if (beatOfflineReady && i < beatFrame.recentKickCount)
+                beatFrame.recentKickStrengths[i] else 0f
+        uniform4f(p, "uEchoAge", echoAge(0), echoAge(1), echoAge(2), echoAge(3))
+        uniform4f(p, "uEchoStrength", echoStrength(0), echoStrength(1),
+            echoStrength(2), echoStrength(3))
+        uniform1f(p, "uChoreo", controls.choreography)
+        uniform1f(p, "uBeam", choreo.beam)
+        uniform1f(p, "uSmokeCtl", controls.smoke)
+        uniform1f(p, "uSmokeSec", choreo.smoke)
+        uniform1f(p, "uEmberCtl", controls.embers)
+        uniform1f(p, "uEmberSec", choreo.embers)
+        uniform1f(p, "uLedChase", choreo.ledChase)
+        uniform1f(p, "uConeCalm", choreo.coneCalm)
+        // ECO preview sheds the finest fog/ember layer; export keeps it.
+        uniform1f(p, "uDetail", if (s.quality == RenderQuality.ECO &&
+            fixedMediaTimeUs == null) 0f else 1f)
+        val layout = ParedaoLayout.frame(height > width)
+        uniform2f(p, "uWallHalf", layout.wallHalfX, layout.wallHalfY)
+        uniform2f(p, "uWallC", 0f, layout.wallCenterY)
+        uniform2f(p, "uPanelHalf", layout.panelHalfX, layout.panelHalfY)
+        uniform2f(p, "uPanelC", 0f, layout.panelCenterY)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         drawParedaoTitle(s)
     }
@@ -1373,10 +1436,13 @@ internal class EternoGpuRenderer(
         uniform1f(titleProgram, "uOpacity", 1f)
         uniform1f(titleProgram, "uReactive",
             .35f * beatFrame.beat.coerceIn(0f, 1f))
-        // Title quad centre (short-side units): over the floor in 16:9,
-        // lower third in 9:16. Offset is twice the centre in TITLE_FS.
-        uniform2f(titleProgram, "uOffset", 0f, if (portrait) -1.24f else -0.74f)
-        uniform1f(titleProgram, "uScale", if (portrait) 1.30f else 1.45f)
+        // Title quad centre (short-side units, ParedaoLayout): over the
+        // floor in 16:9 (approved MVP position), and in 9:16 lifted above
+        // the TikTok caption zone and clear of the right button column.
+        // Offset is twice the centre in TITLE_FS.
+        val layout = ParedaoLayout.frame(portrait)
+        uniform2f(titleProgram, "uOffset", 0f, layout.titleCenterY * 2f)
+        uniform1f(titleProgram, "uScale", layout.titleScale)
         uniform1f(titleProgram, "uRotation", 0f)
         uniform1f(titleProgram, "uSoftMask", 0f)
         val tint = s.paredao.sanitized().series.primary
@@ -4517,10 +4583,20 @@ internal class EternoGpuRenderer(
     }
 
     private fun rebuildTargets(
-        scale: Float, aura: Boolean, export: Boolean, quality: RenderQuality
+        scale: Float, aura: Boolean, export: Boolean, quality: RenderQuality,
+        paredaoSsaaExport: Boolean = false
     ) {
         scene?.destroy(); bloomA?.destroy(); bloomB?.destroy(); postScratch?.destroy()
         postScratch = null
+        val maxTexture = IntArray(1)
+        GLES30.glGetIntegerv(GLES30.GL_MAX_TEXTURE_SIZE, maxTexture, 0)
+        // Paredão SSAA: render the scene 1.5x and let the composite
+        // downsample into the encoder surface (cleaner cabinet/SS edges,
+        // same MP4 size). Capped in ParedaoQuality; if the bigger target
+        // cannot be created, GpuTarget.create fails soft and the existing
+        // direct-to-surface path below takes over, as before.
+        val ssaa = ParedaoQuality.ssaaFactor(paredaoSsaaExport, quality,
+            paredaoSsaaExport, width, height, maxTexture[0])
         val target = if (aura || export) {
             // Export ALL templates at their native raster size, never stretch an
             // old 900x900 legacy framebuffer into a high-resolution 9:16 MP4.
@@ -4529,13 +4605,13 @@ internal class EternoGpuRenderer(
                 RenderQuality.BALANCED -> 1280
                 RenderQuality.HIGH -> 1600
             }
-            val maxTexture = IntArray(1)
-            GLES30.glGetIntegerv(GLES30.GL_MAX_TEXTURE_SIZE, maxTexture, 0)
             AuraTargetSizing.calculate(width, height, if (export) 1f else scale,
                 min(maxSide, maxTexture[0].coerceAtLeast(16)))
         } else null
-        val w = target?.width ?: min(900, max(16, (width * scale).toInt()))
-        val h = target?.height ?: min(900, max(16, (height * scale).toInt()))
+        val w = if (ssaa > 1f) (width * ssaa).toInt()
+            else target?.width ?: min(900, max(16, (width * scale).toInt()))
+        val h = if (ssaa > 1f) (height * ssaa).toInt()
+            else target?.height ?: min(900, max(16, (height * scale).toInt()))
         if (aura || export) Log.i("EternoGPU",
             "FBO ${w}x${h}, viewport ${width}x${height}, export=$export")
         scene = GpuTarget.create(w, h)

@@ -243,6 +243,11 @@ internal object VisualizerProjectStore {
                 put("ledIntensity", pc.ledIntensity.toDouble())
                 put("dropOpen", pc.dropOpen)
                 put("dropOpenStrength", pc.dropOpenStrength.toDouble())
+                put("choreography", pc.choreography.toDouble())
+                put("camera", pc.camera.toDouble())
+                put("smoke", pc.smoke.toDouble())
+                put("embers", pc.embers.toDouble())
+                put("maxQualitySsaa", pc.maxQualitySsaa)
             })
             put("exportSize", s.exportSize.name)
             put("exportFps", s.exportFps)
@@ -468,7 +473,15 @@ internal object VisualizerProjectStore {
                         conePush = param("conePush", defaults.conePush),
                         ledIntensity = param("ledIntensity", defaults.ledIntensity),
                         dropOpen = o.optBoolean("dropOpen", defaults.dropOpen),
-                        dropOpenStrength = param("dropOpenStrength", defaults.dropOpenStrength)
+                        dropOpenStrength = param("dropOpenStrength", defaults.dropOpenStrength),
+                        // Etapa 2 fields: absent in MVP projects, which open
+                        // with the etapa 2 defaults (same series/centre/push).
+                        choreography = param("choreography", defaults.choreography),
+                        camera = param("camera", defaults.camera),
+                        smoke = param("smoke", defaults.smoke),
+                        embers = param("embers", defaults.embers),
+                        maxQualitySsaa = o.optBoolean("maxQualitySsaa",
+                            defaults.maxQualitySsaa)
                     ).sanitized()
                 } ?: ParedaoControls(),
                 cover = CoverStageJson.read(json.optJSONObject("cover")),

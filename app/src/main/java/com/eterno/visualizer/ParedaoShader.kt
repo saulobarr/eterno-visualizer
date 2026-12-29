@@ -1,16 +1,23 @@
 package com.eterno.visualizer
 
 /**
- * Paredão de Som (1.65.0, etapa 1/MVP): one procedural GLES 3.0 pass.
+ * Paredão de Som: one procedural GLES 3.0 pass.
  *
- * A wall of baile speaker cabinets drawn entirely with SDFs (cabinet, woofer
- * cone, tweeter, screws, LED strip per box), the crowned SS monogram drawn
- * procedurally in the centre module (or the song cover, or both), a simple
- * halo/beam atmosphere and a reflective floor strip. No external texture
- * except the cover and the 64-band spectrum; everything animates from media
- * time and analysed audio uniforms resolved in Kotlin, so preview and MP4
- * are the same frame. No full-screen flash: the drop is light of the series
- * colour plus movement, never a white strobe.
+ * Etapa 1/MVP (1.65.0): a wall of baile speaker cabinets drawn entirely with
+ * SDFs (cabinet, woofer cone, tweeter, screws, LED strip per box), the
+ * crowned SS monogram drawn procedurally in the centre module (or the song
+ * cover, or both), halo/beam atmosphere and a reflective floor. No external
+ * texture except the cover and the 64-band spectrum.
+ *
+ * Etapa 2 (1.67.0): section choreography resolved in Kotlin
+ * ([ParedaoChoreography]: intro/verse/build/drop/break weights, virtual
+ * camera with parallax, beam/smoke/ember/LED-chase multipliers), kick echo
+ * rings from the recent-kick list, layered fog, a more convincing reflective
+ * floor, rising embers and the TikTok-safe 9:16 layout ([ParedaoLayout],
+ * passed in as geometry uniforms). Everything still animates from media
+ * time and analysed audio uniforms, so preview and MP4 are the same frame.
+ * No full-screen flash or strobe: the drop is light of the series colour
+ * plus movement, never a white flash.
  *
  * Compiled lazily with a dark fallback in the renderer (Aura pattern): a
  * driver refusal never closes the app.
@@ -42,6 +49,25 @@ uniform float uGlow;
 uniform float uCenterMode;
 uniform vec3 uColor0;
 uniform vec3 uColor1;
+// Etapa 2: choreography decided in Kotlin, geometry from ParedaoLayout.
+uniform vec4 uSections;
+uniform float uEnergy;
+uniform vec4 uCamera;
+uniform vec4 uEchoAge;
+uniform vec4 uEchoStrength;
+uniform float uChoreo;
+uniform float uBeam;
+uniform float uSmokeCtl;
+uniform float uSmokeSec;
+uniform float uEmberCtl;
+uniform float uEmberSec;
+uniform float uLedChase;
+uniform float uConeCalm;
+uniform float uDetail;
+uniform vec2 uWallHalf;
+uniform vec2 uWallC;
+uniform vec2 uPanelHalf;
+uniform vec2 uPanelC;
 
 float hash21(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
@@ -101,52 +127,114 @@ vec3 neonStroke(float d, float width, vec3 col, float energy) {
     return (vec3(1.0) * core * 0.9 + col * body * 1.15 + col * halo * 0.38) * energy;
 }
 
+// Virtual camera with parallax: background moves less, embers move more.
+vec2 camP(vec2 p, float parallax) {
+    float roll = uCamera.w * parallax;
+    float cs = cos(roll);
+    float sn = sin(roll);
+    vec2 q = mat2(cs, sn, -sn, cs) * p;
+    q /= 1.0 + uCamera.x * parallax;
+    q -= uCamera.yz * parallax;
+    return q;
+}
+// One rising-ember layer: hashed grid cells, each with one drifting point.
+float embers(vec2 p, float scale, float speed, float seed) {
+    vec2 gp = p * scale + vec2(seed, -uTime * speed);
+    vec2 cell = floor(gp);
+    float rnd = hash21(cell + seed * 17.0);
+    if (rnd > 0.42) return 0.0;
+    vec2 centre = vec2(hash21(cell + 3.1), hash21(cell + 7.7));
+    centre.x += sin(uTime * (0.6 + rnd) + rnd * 40.0) * 0.08;
+    float d = length(fract(gp) - centre);
+    float twinkle = 0.55 + 0.45 * sin(uTime * (2.0 + rnd * 3.0) + rnd * 60.0);
+    return exp(-d * d * 160.0) * twinkle * (1.0 - smoothstep(0.10, 0.42, rnd));
+}
+
 void main() {
     float aspect = uAspect.x / max(1.0, uAspect.y);
     float portrait = step(aspect, 1.0);
     // Short side = 1: landscape x -0.89..0.89/y -0.5..0.5, portrait swapped.
-    vec2 p = (vUv - 0.5) * uAspect / max(1.0, min(uAspect.x, uAspect.y));
+    vec2 pRaw = (vUv - 0.5) * uAspect / max(1.0, min(uAspect.x, uAspect.y));
+    vec2 p = camP(pRaw, 1.0);
+    vec2 pBg = camP(pRaw, 0.42);
+    vec2 pFg = camP(pRaw, 1.28);
     float kick = clamp(uKick, 0.0, 1.5);
-    float push = kick * uConePush;
+    float coneCalm = mix(1.0, uConeCalm, clamp(uChoreo, 0.0, 1.0));
+    float push = kick * uConePush * coneCalm;
+    float introW = uSections.x * uChoreo;
+    float buildW = uSections.y * uChoreo;
+    float dropW = uSections.z * uChoreo;
+    float breakW = uSections.w * uChoreo;
 
-    // Wall and centre geometry per format (same scene, reframed).
-    vec2 wallHalf = mix(vec2(0.80, 0.40), vec2(0.47, 0.60), portrait);
-    vec2 wallC = vec2(0.0, mix(0.06, 0.12, portrait));
+    // Wall and centre geometry per format (ParedaoLayout, same scene reframed).
+    vec2 wallHalf = uWallHalf;
+    vec2 wallC = uWallC;
     vec2 grid = mix(vec2(7.0, 4.0), vec2(4.0, 6.0), portrait);
-    vec2 panelHalf = mix(vec2(0.24, 0.22), vec2(0.30, 0.30), portrait);
-    vec2 panelC = vec2(0.0, mix(0.07, 0.16, portrait));
+    vec2 panelHalf = uPanelHalf;
+    vec2 panelC = uPanelC;
     float floorY = wallC.y - wallHalf.y;
 
-    // ---- Atmosphere: dark hall, centre halo, slow beams, low smoke. ----
+    // ---- Atmosphere: dark hall, centre halo, beams, layered fog. ----
     vec3 col = mix(vec3(0.004, 0.004, 0.010), vec3(0.010, 0.006, 0.020), vUv.y);
-    float haloR = length((p - panelC) * vec2(0.85, 1.15));
+    float haloR = length((pBg - panelC) * vec2(0.85, 1.15));
     col += mix(uColor1, uColor0, 0.35) * exp(-haloR * haloR * 3.2)
-        * (0.16 + 0.20 * uSub + 0.22 * push + 0.30 * uDrop) * uLed;
-    float beamSwing = sin(uTime * (0.35 + 0.55 * uIntensity)) * 0.45;
+        * (0.16 + 0.20 * uSub + 0.22 * push + 0.30 * uDrop)
+        * (1.0 - 0.45 * introW) * uLed;
+    float beamSwing = sin(uTime * (0.35 + 0.55 * uIntensity) * uBeam) * 0.45;
     for (int i = 0; i < 2; i++) {
         float side = i == 0 ? -1.0 : 1.0;
-        vec2 origin = vec2(side * (wallHalf.x + 0.10), wallC.y + wallHalf.y + 0.06);
-        vec2 dir = normalize(vec2(-side * (0.55 + beamSwing * side), -1.0));
-        vec2 rel = p - origin;
+        // Beams ignite through the intro, converge in the build, tranco on snare.
+        vec2 origin = vec2(side * (wallHalf.x + 0.10) + uSnare * 0.02 * side,
+            wallC.y + wallHalf.y + 0.06);
+        float converge = 0.55 + 0.35 * buildW;
+        vec2 dir = normalize(vec2(-side * (converge + beamSwing * side), -1.0));
+        vec2 rel = pBg - origin;
         float along = dot(rel, dir);
         float across = length(rel - dir * along);
         float beam = exp(-across * across * 90.0) * smoothstep(0.0, 0.25, along)
             * exp(-along * 0.85);
-        col += mix(uColor0, uColor1, 0.5) * beam * 0.20 * uLed
-            * (0.45 + 0.55 * uIntensity + 0.5 * uHat);
+        float ignite = 1.0 - introW * (i == 0 ? 0.75 : 0.45);
+        col += mix(uColor0, uColor1, 0.5) * beam * 0.20 * uLed * ignite
+            * (0.30 + 0.35 * uBeam + 0.5 * uHat);
     }
-    float smoke = vnoise(p * vec2(2.2, 3.4) + vec2(uTime * 0.05, -uTime * 0.02));
-    smoke = smoke * 0.6 + 0.4 * vnoise(p * vec2(5.0, 7.0) - vec2(uTime * 0.03, 0.0));
-    col += mix(uColor1, vec3(0.5), 0.55) * smoke * 0.045 * (1.0 - vUv.y);
+    // Fog in layers: far haze, mid rolling smoke, low ground fog. The drop
+    // pushes the centre clear; intro/break let it settle back in.
+    float smokeCtl = uSmokeCtl * mix(1.0, uSmokeSec, clamp(uChoreo, 0.0, 1.0));
+    float centreClear = 1.0 - 0.55 * dropW * exp(-haloR * haloR * 2.4);
+    float fogFar = vnoise(pBg * vec2(1.6, 2.4) + vec2(uTime * 0.020, -uTime * 0.008));
+    float fogMid = vnoise(pBg * vec2(3.1, 4.6) + vec2(uTime * 0.045, -uTime * 0.016));
+    float fog = fogFar * 0.55 + fogMid * 0.45;
+    if (uDetail > 0.5) {
+        fog += 0.30 * vnoise(pBg * vec2(6.5, 9.0) - vec2(uTime * 0.030, uTime * 0.010));
+    }
+    col += mix(uColor1, vec3(0.5), 0.55) * fog * 0.050 * smokeCtl
+        * centreClear * (1.15 - vUv.y);
+    float groundFog = vnoise(vec2(pBg.x * 2.6 + uTime * 0.07, pBg.y * 7.0));
+    col += mix(uColor0, vec3(0.45), 0.5) * groundFog
+        * exp(-abs(pBg.y - floorY) * 7.5) * 0.055 * smokeCtl * centreClear;
 
-    // ---- Floor: dark reflective strip with neon pools under the wall. ----
+    // ---- Floor: reflective strip, LED streaks, centre-panel reflection. ----
     if (p.y < floorY) {
         float depth = clamp((floorY - p.y) / max(0.08, floorY + 0.9), 0.0, 1.0);
-        float wobble = sin(p.x * 34.0 + uTime * 1.6) * 0.006 * (0.4 + uSub);
+        float wobble = sin(p.x * 34.0 + uTime * 1.6) * 0.006 * (0.4 + uSub)
+            + sin(p.x * 90.0 - uTime * 2.6) * 0.0025 * (0.3 + uSub);
         float pools = 0.5 + 0.5 * sin((p.x + wobble) * grid.x * 3.14159 / max(wallHalf.x, 0.1));
+        float streaks = pow(pools, 3.0);
         vec3 floorCol = vec3(0.006, 0.006, 0.012);
-        floorCol += mix(uColor0, uColor1, clamp(p.x / max(wallHalf.x, 0.1) * 0.5 + 0.5, 0.0, 1.0))
-            * pools * exp(-depth * 3.4) * (0.10 + 0.22 * push + 0.10 * uHat) * uLed;
+        vec3 grad = mix(uColor0, uColor1,
+            clamp(p.x / max(wallHalf.x, 0.1) * 0.5 + 0.5, 0.0, 1.0));
+        floorCol += grad * (pools * 0.55 + streaks * 0.85) * exp(-depth * 3.2)
+            * (0.10 + 0.22 * push + 0.10 * uHat + 0.10 * uEnergy) * uLed;
+        // The glowing centre module reflected under itself, rippling on the sub.
+        float centreRefl = exp(-pow((p.x + wobble * 2.0) * 3.4, 2.0))
+            * exp(-depth * 2.1);
+        floorCol += mix(uColor0, uColor1, 0.4) * centreRefl
+            * (0.10 + 0.18 * push + 0.16 * uDrop) * uLed;
+        // Wet-floor shimmer lines travelling toward the viewer on the beat.
+        float shimmer = 0.5 + 0.5 * sin(depth * 46.0 - uTime * 2.2
+            + sin(p.x * 22.0) * 1.6);
+        floorCol += grad * shimmer * shimmer * exp(-depth * 4.5)
+            * 0.030 * (0.4 + uEnergy) * uLed;
         float horizon = exp(-abs(p.y - floorY) * 90.0);
         floorCol += mix(uColor0, uColor1, 0.5) * horizon * (0.35 + 0.5 * push) * uLed;
         col = mix(floorCol, col, smoothstep(floorY - 0.012, floorY + 0.012, p.y));
@@ -161,6 +249,11 @@ void main() {
     vec2 cellId = floor(gpos);
     vec2 cellC = (cellId + 0.5) * cellSize - wallHalf;
     vec2 q = wp - cellC;
+    // Build tension: edge cabinets tremble subpixel, faster as the drop nears.
+    float edgeFactor = smoothstep(0.5, 1.0, abs(cellC.x) / max(wallHalf.x, 0.1));
+    float jitterSeed = hash21(cellId + floor(uTime * 24.0) * 0.37);
+    q += (vec2(jitterSeed, hash21(cellId + 9.2 + floor(uTime * 24.0) * 0.41)) - 0.5)
+        * 0.007 * buildW * edgeFactor;
     float inWall = step(0.0, gpos.x) * step(gpos.x, grid.x)
         * step(0.0, gpos.y) * step(gpos.y, grid.y);
     if (inWall > 0.5) {
@@ -171,7 +264,7 @@ void main() {
         float localAge = uKickAge - distC * 0.10;
         float wave = (uKickAge >= 0.0 && localAge >= 0.0)
             ? exp(-localAge * 7.0) * clamp(uKickStrength, 0.0, 1.5) : 0.0;
-        float conePulse = max(kick * 0.65, wave) * uConePush;
+        float conePulse = max(kick * 0.65, wave) * uConePush * coneCalm;
         // Column band: lows in the centre, highs at the edges, subtle.
         float bandU = clamp(abs(cellId.x / max(grid.x - 1.0, 1.0) - 0.5) * 1.7 + 0.04, 0.0, 1.0);
         float band = texture(uBands, vec2(bandU, 0.5)).r;
@@ -184,6 +277,8 @@ void main() {
         cabCol += vec3(0.05) * exp(-abs(cab + 0.006) * 160.0) * step(0.0, q.y);
         cabCol *= 0.92 + 0.16 * hash21(floor((wp + 2.0) * 420.0));
         cabCol += neon * (0.03 + 0.10 * conePulse + 0.05 * band);
+        // The wall wakes through the intro and settles in the break.
+        cabCol *= 1.0 - 0.35 * introW - 0.15 * breakW;
         vec3 box = cabCol;
         // Light leaking between cabinets on the kick.
         float leak = (1.0 - cabMask) * (0.25 + 0.75 * conePulse);
@@ -221,22 +316,41 @@ void main() {
         float screw = 1.0 - smoothstep(0.004, 0.008, length(screwQ));
         box = mix(box, vec3(0.16), screw * cabMask);
 
-        // LED strip at the base: idle chase, hat checker, kick wave.
+        // LED strip at the base: idle chase, beat-locked radial chase,
+        // hat checker, kick wave. Build/drop run the chase harder.
         vec2 ledQ = q - vec2(0.0, -cellSize.y * 0.40);
         float ledD = sdBox(ledQ, vec2(cellSize.x * 0.36, cellSize.y * 0.028), 0.008);
         float checker = mod(cellId.x + cellId.y, 2.0);
-        float chase = 0.5 + 0.5 * sin(uTime * 2.2 - (cellId.x + cellId.y) * 0.9
-            + uBeatPhase * 6.28318);
-        float ledLevel = 0.22 + 0.30 * chase * (1.0 - uIntensity * 0.6)
+        float idleChase = 0.5 + 0.5 * sin(uTime * 2.2 - (cellId.x + cellId.y) * 0.9);
+        float beatChase = 0.5 + 0.5 * cos(6.28318 * (uBeatPhase - distC * 1.35));
+        beatChase *= beatChase;
+        float chase = mix(idleChase, beatChase, clamp(uEnergy, 0.0, 1.0));
+        float ledLevel = 0.22 + 0.34 * chase * clamp(uLedChase, 0.0, 1.6)
+                * (1.0 - uIntensity * 0.35)
             + uHat * mix(0.25, 1.0, checker) * (0.5 + uHigh)
-            + wave * 1.1 + band * 0.35;
+            + wave * 1.1 + band * 0.35 + dropW * beatChase * 0.55;
         ledLevel *= (1.0 - 0.55 * clamp(uSnare, 0.0, 1.0));
+        ledLevel *= 1.0 - 0.30 * introW;
         float ledCore = 1.0 - smoothstep(0.0, 0.006, ledD);
         float ledGlow = exp(-max(ledD, 0.0) * 55.0);
         box += (neon * ledCore * 1.5 + vec3(1.0) * ledCore * 0.35
             + neon * ledGlow * 0.35) * ledLevel * uLed * cabMask;
 
         col = mix(col, box, inWall);
+    }
+
+    // Kick echo rings: the last kicks leave delayed rings of series light
+    // expanding from the centre (ages/strengths resolved in Kotlin).
+    float echoDist = length(p - panelC);
+    for (int i = 0; i < 4; i++) {
+        float age = uEchoAge[i];
+        if (age > 0.12 && age < 1.45) {
+            float radius = 0.12 + age * 0.85;
+            float ring = exp(-pow((echoDist - radius) * 11.0, 2.0))
+                * exp(-age * 2.3) * clamp(uEchoStrength[i], 0.0, 1.0);
+            col += mix(uColor0, uColor1, clamp(age, 0.0, 1.0)) * ring
+                * 0.34 * uChoreo * uLed;
+        }
     }
 
     // ---- Centre module: dark panel, neon frame, SS and/or cover. ----
@@ -254,7 +368,8 @@ void main() {
     float ring = exp(-pow((length(cp * vec2(0.82, 1.0)) - 1.22) * 7.0, 2.0));
     col += uColor0 * ring * (0.10 + 0.30 * push) * uLed;
 
-    float energy = (0.85 + 0.45 * push + 0.35 * uDrop) * max(uGlow, 0.25);
+    float energy = (0.85 + 0.45 * push + 0.35 * uDrop) * max(uGlow, 0.25)
+        * (1.0 - 0.25 * introW + 0.15 * buildW);
     if (uCenterMode < 0.5) {
         // SS big, crowned.
         vec2 sp = vec2(cp.x, cp.y + 0.16) / 0.72;
@@ -297,9 +412,21 @@ void main() {
         * clamp(uDrop, 0.0, 1.0) * uOpen;
     col += mix(uColor0, uColor1, 0.5) * shock * 0.55 * uLed;
 
-    // Grade: soft tonemap, vignette, dither against banding.
+    // Rising embers in front of the wall (parallax layer), denser and
+    // faster in the build, bursting on the drop, settling in the break.
+    float emberCtl = uEmberCtl * mix(1.0, uEmberSec, clamp(uChoreo, 0.0, 1.0));
+    if (emberCtl > 0.01) {
+        float speed = 0.55 + 0.45 * uEmberSec;
+        float e = embers(pFg, 7.0, 0.16 * speed, 1.0);
+        if (uDetail > 0.5) e += 0.7 * embers(pFg, 13.0, 0.11 * speed, 5.0);
+        vec3 emberCol = mix(uColor0, vec3(1.0, 0.72, 0.38), 0.45);
+        col += emberCol * e * 0.38 * emberCtl * (0.45 + 0.55 * uEnergy);
+    }
+
+    // Grade: soft tonemap, vignette (tightens in the build), dither.
     col = 1.0 - exp(-max(col, 0.0) * 1.25);
-    float vig = 1.0 - 0.38 * smoothstep(0.45, 1.25, length(p * vec2(0.75, 1.0)));
+    float vigAmt = 0.38 + 0.16 * buildW;
+    float vig = 1.0 - vigAmt * smoothstep(0.45, 1.25, length(pRaw * vec2(0.75, 1.0)));
     col *= vig;
     col += (hash21(floor(vUv * uAspect)) - 0.5) * (1.0 / 255.0);
     frag = vec4(clamp(col, 0.0, 1.0), 1.0);

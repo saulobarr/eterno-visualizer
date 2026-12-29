@@ -243,17 +243,16 @@ if (settings.isParedao) {
         }
     }
     }
+    // Block 68: REBORN groups only exist where they render (no dead placeholder).
+    if (TemplateControlVisibility.showRebornGroups(settings.scene)) {
     PersonalizationGroup("03", "Fundo REBORN", "VHS e espelho, só no fundo", true) {
-        if (settings.scene != StudioScene.FELINE_REBORN && settings.scene != StudioScene.CYBER_REACTOR) {
-            Text("Ative Feline Reborn ou Cyber Reactor para usar estes efeitos.", color = PanelSecondary, fontSize = 12.sp)
-        } else {
-            CompactLevel("VHS no fundo", settings.rebornScan, 0f..1f) {
-                onSettingsChange(settings.copy(rebornScan = it))
-            }
-            CompactLevel("Espelho no fundo (caleidoscópio)", settings.rebornMirror, 0f..1f) {
-                onSettingsChange(settings.copy(rebornMirror = it))
-            }
+        CompactLevel("VHS no fundo", settings.rebornScan, 0f..1f) {
+            onSettingsChange(settings.copy(rebornScan = it))
         }
+        CompactLevel("Espelho no fundo (caleidoscópio)", settings.rebornMirror, 0f..1f) {
+            onSettingsChange(settings.copy(rebornMirror = it))
+        }
+    }
     }
     }
 }
@@ -290,13 +289,18 @@ PersonalizationGroup("01","Reação à música",
                 if (settings.felineEarStyle == FelineEarStyle.ORGANIC) ". Kick mais forte, orelha maior e mais pontuda." else ".",
                 color = PanelSecondary, fontSize = 11.sp)
         }
-    } else {
+    } else if (TemplateControlVisibility.showGenericRhythm(settings.scene)) {
         CompactLevel("Resposta aos graves",settings.bassStrength,0f..1f, default = DefaultSettings.bassStrength) {
             onSettingsChange(settings.copy(bassStrength=it))
         }
     }
+    if (TemplateControlVisibility.isCoverOrParedao(settings.scene)) {
+        Text(TemplateControlVisibility.COVER_PAREDAO_NOTE,
+            color = PanelSecondary, fontSize = 11.sp)
+    }
     // E2 (doc do cofundador): macro do modo Simples que move os impactos juntos.
-    if(!advanced){
+    // Block 68: hidden on Cover/Paredão, where its stack gains do not render.
+    if(!advanced && TemplateControlVisibility.showImpactMacro(settings.scene)){
         CompactLevel("Intensidade dos impactos",
             ImpactMacro.level(settings.effectStack), 0f..EffectStack.MAX_LEVEL,
             default = 1f) {
@@ -314,7 +318,7 @@ PersonalizationGroup("01","Reação à música",
         CompactLevel("Força do kick detectado",settings.beatSyncImpact,0f..1.6f, default = DefaultSettings.beatSyncImpact) {
             onSettingsChange(settings.copy(beatSyncImpact=it))
         }
-        if(!isFeline){
+        if(!isFeline && TemplateControlVisibility.showGenericRhythm(settings.scene)){
             CompactLevel("Zoom no kick",settings.zoomStrength,0f..1f, default = DefaultSettings.zoomStrength) {
                 onSettingsChange(settings.copy(zoomStrength=it))
             }
@@ -389,25 +393,28 @@ if (isFeline) {
         }
     }
 }
+if (TemplateControlVisibility.showRebornGroups(settings.scene)) {
 PersonalizationGroup("02", "Efeitos REBORN", "Glitch, distorção e brasas", true) {
-    if (settings.scene != StudioScene.FELINE_REBORN && settings.scene != StudioScene.CYBER_REACTOR) {
-        Text("Ative Feline Reborn ou Cyber Reactor para usar estes efeitos.", color = PanelSecondary, fontSize = 12.sp)
-    } else {
-        CompactLevel("Glitch", settings.rebornGlitch, 0f..1f) {
-            onSettingsChange(settings.copy(rebornGlitch = it))
-        }
-        CompactLevel("Distorção vítrea", settings.rebornDistortion, 0f..1f) {
-            onSettingsChange(settings.copy(rebornDistortion = it))
-        }
-        CompactLevel("Brasas", settings.rebornEmbers, 0f..1f) {
-            onSettingsChange(settings.copy(rebornEmbers = it))
-        }
+    CompactLevel("Glitch", settings.rebornGlitch, 0f..1f) {
+        onSettingsChange(settings.copy(rebornGlitch = it))
+    }
+    CompactLevel("Distorção vítrea", settings.rebornDistortion, 0f..1f) {
+        onSettingsChange(settings.copy(rebornDistortion = it))
+    }
+    CompactLevel("Brasas", settings.rebornEmbers, 0f..1f) {
+        onSettingsChange(settings.copy(rebornEmbers = it))
     }
 }
+}
+// Block 68: the group only appears when it holds a working control;
+// the generic particles toggle is inert on Cover/Paredão (own controls there).
+if (TemplateControlVisibility.showCameraAtmosphere(settings.scene, advanced, isFeline)) {
 PersonalizationGroup("01","Câmera e atmosfera",
     "Câmera, partículas, chuva, fumaça e luz",true){
+    if (TemplateControlVisibility.showParticlesToggle(settings.scene)) {
     CompactToggle("Partículas",settings.particlesEnabled) {
         onSettingsChange(settings.copy(particlesEnabled=it))
+    }
     }
     if (isFeline) {
         // 529: camera presets (Feline / Phonk Pulse)
@@ -516,6 +523,7 @@ PersonalizationGroup("01","Câmera e atmosfera",
         }
     }
 }
+}
 if (isFeline && advanced) {
     // 540: effect stack — on/off, solo and amount per effect
     // 540: effect stack — on/off, solo and amount per effect
@@ -595,16 +603,20 @@ internal fun PersonalizationContentTab(ctx: PersonalizationTabContext) {
     val isPremium = ctx.isPremium
     val isFeline = ctx.isFeline
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+if (TemplateControlVisibility.showRebornGroups(settings.scene)) {
 PersonalizationGroup("03", "Logo REBORN", "Luz que varre só a logo e o nome", true) {
-    if (settings.scene != StudioScene.FELINE_REBORN && settings.scene != StudioScene.CYBER_REACTOR) {
-        Text("Ative Feline Reborn ou Cyber Reactor para usar estes efeitos.", color = PanelSecondary, fontSize = 12.sp)
-    } else {
-        CompactLevel("Luz varrendo na logo e no nome", settings.rebornSweep, 0f..1f) {
-            onSettingsChange(settings.copy(rebornSweep = it))
-        }
+    CompactLevel("Luz varrendo na logo e no nome", settings.rebornSweep, 0f..1f) {
+        onSettingsChange(settings.copy(rebornSweep = it))
     }
     }
 }
+// Block 68: centre text/song card do not render on Cover/Paredão (their
+// own title fields live in the Visual tab), so the group is hidden there.
+if (TemplateControlVisibility.isCoverOrParedao(settings.scene)) {
+    Text(TemplateControlVisibility.COVER_PAREDAO_NOTE,
+        color = PanelSecondary, fontSize = 11.sp)
+}
+if (TemplateControlVisibility.showContentTexts(settings.scene)) {
 PersonalizationGroup("01", "Textos", "Nome, contador e nome da música", true) {
     CompactToggle("Mostrar nome ou logo", settings.centerTextEnabled) {
         val project = settings.composition
@@ -683,11 +695,10 @@ PersonalizationGroup("01", "Textos", "Nome, contador e nome da música", true) {
             color = PanelSecondary, fontSize = 11.sp)
     }
 }
+}
+if (TemplateControlVisibility.showContentImages(settings.scene,
+        isSource || isCrimson || isPremium || isFeline)) {
 PersonalizationGroup("01", "Imagens", "Logos, fundo e alternância", true) {
-    if (!(isSource || isCrimson || isPremium || isFeline)) {
-        Text("Este template não usa imagens. Escolha o Feline ou o Phonk Pulse " +
-            "para usar logos e imagem de fundo.", color = PanelSecondary, fontSize = 12.sp)
-    }
     if (isSource) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
@@ -801,5 +812,7 @@ PersonalizationGroup("01", "Imagens", "Logos, fundo e alternância", true) {
             }
         }
     }
+}
+}
 }
 }

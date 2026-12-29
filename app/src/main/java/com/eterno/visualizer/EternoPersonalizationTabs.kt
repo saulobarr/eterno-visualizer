@@ -88,7 +88,12 @@ internal fun PersonalizationVisualTab(ctx: PersonalizationTabContext) {
     val isCrimson = ctx.isCrimson
     val isFeline = ctx.isFeline
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-if (settings.isCoverStage) {
+if (settings.isParedao) {
+    // Paredão de Som: série, centro, empurrão, luz e abertura — só aqui.
+    PersonalizationGroup("01","Paredão de Som","Parede de caixas, SS coroado e luz de baile",true) {
+        ParedaoStudioControls(ParedaoPanelArgs(settings, onSettingsChange, onPickBackground))
+    }
+} else if (settings.isCoverStage) {
     // Cover Stage: the cover is the palette; every control lives here.
     CoverStagePanel(settings, onSettingsChange, onPickBackground, musicName, onPickLogo,
         safeZone = safeZone, onSafeZone = onSafeZone, portrait = previewPortrait)

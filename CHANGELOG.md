@@ -2,6 +2,17 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.65.0-paredao-mvp · Paredão de Som — etapa 1 (MVP visual)] — 2026-12-29
+
+- **Template de assinatura novo, em dois formatos:** **Paredão de Som · YouTube** (16:9) e **Shorts · Paredão de Som** (9:16), na galeria Criar (Vídeos longos e Shorts) e nos destaques. É a mesma cena reenquadrada: grade de 7×4 caixas no YouTube e 4×6 nos Shorts.
+- **O paredão:** parede de caixas de som de baile desenhada por código (gabinete, cone, tweeter, parafusos e faixa de LED em cada caixa, sem imagem externa), ocupando a tela sobre um halo da cor da série, com feixes laterais, fumaça baixa e piso reflexivo simples. No centro, o **SS com coroa** em neon desenhado proceduralmente; título e artista legíveis embaixo do paredão.
+- **Reação à música (tempo de mídia, prévia = MP4):** cada grave empurra os cones com uma onda que sai do centro, a parede inteira avança um pouco e a câmera dá o soco; os agudos/hat piscam os LEDs em xadrez como luz de baile; no drop as duas metades do paredão deslizam abrindo e soltam uma onda de luz da cor da série. **Sem flash forte nem estrobo** por padrão.
+- **Controles que funcionam de verdade** (grupo Paredão de Som em Personalizar, só neste template): **Série de cor** (Marca Saulo Songs rosa/roxo, Hardtekk vermelho/laranja, Slowed roxo/magenta, Funk ciano/verde-água), **Centro** (SS com coroa, Capa, SS + capa), **Empurrão do grave**, **Luz de baile**, **Abrir no drop** com força da abertura, nome da música/artista e escolha da capa (sem capa escolhida, entra a capa embutida na música).
+- **Qualidade:** prévia leve pelos alvos de qualidade que já existem (Econômico/Equilibrado/Máximo); na exportação, escolha **Máximo** para o acabamento cheio — pode demorar minutos numa música inteira, como o fundador aceitou. Sem sistema novo de supersampling nesta etapa.
+- **Segurança:** shader novo compilado só ao entrar no template, com reserva escura + título se o driver recusar (nunca fecha o app); controles agrupados fora do `CoverStageControls`; projetos antigos abrem iguais (sem o campo novo, valem os padrões).
+- **É a etapa 1 de 5 da especificação.** Faltam, nas próximas etapas (só depois do teste no Redmi): coreografia completa por seção (intro/build/break, ecos de kick, chase travado no beat), atmosfera e chão elaborados (névoa volumétrica, reflexo espelhado, brasas, foco simulado), calibragem fina de bloom/grão e, por último, supersampling espacial/temporal opcional na exportação máxima.
+- Testes novos: `ParedaoDeSomTest` (8) — presets/formatos/galeria, séries, faixas dos controles, envelope do kick e abertura do drop, salvar/abrir e projeto antigo, contrato do shader, compilação preguiçosa com reserva e assinatura pequena do painel.
+
 ## [1.64.0-player-preto-custom · Player Preto: barras vermelhas e tamanho do template] — 2026-12-28
 
 - **Pedido do fundador:** conseguir aumentar/diminuir as duas barras vermelhas do Player Preto (mais aberto ou mais fechado) e aumentar/diminuir o template todo, para ele não ficar cortado na tela. As duas barras são as duas faixas vermelhas do player: a linha de progresso (com as agulhas do espectro) e a forma de onda da fita com a janela que enche.

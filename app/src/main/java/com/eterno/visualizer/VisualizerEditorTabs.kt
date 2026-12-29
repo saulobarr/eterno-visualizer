@@ -121,7 +121,7 @@ internal fun EditorCreateTab(ctx: EditorTabContext) {
         it == StudioScene.CLASSIC || it == StudioScene.AURA ||
             it == StudioScene.FELINE || it == StudioScene.PHONK_PULSE ||
             it == StudioScene.FELINE_REBORN || it == StudioScene.CYBER_REACTOR ||
-            it == StudioScene.COVER_STAGE ||
+            it == StudioScene.COVER_STAGE || it == StudioScene.PAREDAO ||
             it == StudioScene.REFERENCE || it == settings.scene
     }.chunked(2).forEach { pair ->
         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp),
@@ -144,6 +144,7 @@ internal fun EditorCreateTab(ctx: EditorTabContext) {
                         StudioScene.CYBER_REACTOR -> "Cyber Reactor"
                         StudioScene.GENERATIVE_WORLD -> "Mundos Generativos (legado)"
                         StudioScene.COVER_STAGE -> "Capa · YouTube"
+                        StudioScene.PAREDAO -> "Paredão de Som"
                         StudioScene.PHONK_PULSE -> "Phonk Pulse"
                         StudioScene.LYRICS -> "Lyrics"
                     },
@@ -162,6 +163,7 @@ internal fun EditorCreateTab(ctx: EditorTabContext) {
                         StudioScene.CYBER_REACTOR -> "Anel duplo, núcleo 3D e raios"
                         StudioScene.GENERATIVE_WORLD -> "SDF 3D, lente e plasma 4 bandas"
                         StudioScene.COVER_STAGE -> "Capa nítida sobre ela mesma desfocada"
+                        StudioScene.PAREDAO -> "Parede de caixas e SS coroado"
                         StudioScene.PHONK_PULSE -> "Espectro líquido e impacto"
                         StudioScene.LYRICS -> "Letra animada"
                     },

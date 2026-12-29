@@ -40,7 +40,8 @@ class MainScreensLogicTest {
         assertEquals(listed.size, listed.toSet().size)
         assertTrue(cats.all { MainScreensLogic.templates(it).isNotEmpty() })
         assertTrue(MainScreensLogic.templates(MainScreensLogic.CreateCategory.SHORTS).all { it.isShort })
-        assertTrue(MainScreensLogic.templates(MainScreensLogic.CreateCategory.LONG).all { it.apply().isCoverStage && !it.isShort })
+        assertTrue(MainScreensLogic.templates(MainScreensLogic.CreateCategory.LONG)
+            .all { (it.apply().isCoverStage || it.apply().isParedao) && !it.isShort })
         assertTrue(MainScreensLogic.templates(MainScreensLogic.CreateCategory.SPECTRUM).none { it.apply().isCoverStage })
     }
 }

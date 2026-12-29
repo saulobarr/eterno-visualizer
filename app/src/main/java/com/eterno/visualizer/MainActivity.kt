@@ -274,6 +274,9 @@ internal fun EternoApp(viewModel: EternoAppViewModel) {
         }
     }
 
+    // Block 66: check of the last restore, kept visible in Exportações
+    // (migration guide) instead of only flashing in a toast.
+    var lastRestoreReport by remember { mutableStateOf<BackupReport?>(null) }
     val restoreBackup = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
@@ -305,8 +308,11 @@ internal fun EternoApp(viewModel: EternoAppViewModel) {
                     }
                 }.onSuccess { report ->
                     workspaceProjects = StudioProjectLibrary.list(context)
+                    lastRestoreReport = report
                     Toast.makeText(context, backupReportText(
-                        "Backup restaurado", report), Toast.LENGTH_LONG).show()
+                        "Backup restaurado", report) +
+                        " Confira o resumo em Exportações.",
+                        Toast.LENGTH_LONG).show()
                 }.onFailure { error ->
                     Toast.makeText(context,
                         "Backup não importado: " + (error.message ?: "arquivo inválido"),
@@ -778,7 +784,8 @@ internal fun EternoApp(viewModel: EternoAppViewModel) {
                                     "application/zip", "application/json",
                                     "text/plain", "*/*"))
                             },
-                            hasProjects = workspaceProjects.isNotEmpty()))
+                            hasProjects = workspaceProjects.isNotEmpty(),
+                            lastRestore = lastRestoreReport))
                 }
             }
         }
@@ -788,7 +795,9 @@ internal fun EternoApp(viewModel: EternoAppViewModel) {
 
 /** Honest PT-BR summary: what went in, and exactly what was left out. */
 private fun backupReportText(action: String, report: BackupReport): String {
-    val base = action + ": " + report.projects + " projeto(s)" +
+    val base = action + ": " + report.projects + " projeto(s), " +
+        report.projectsWithAudio + " com música, " +
+        report.projectsWithCover + " com capa" +
         if (report.mediaFiles > 0) ", " + report.mediaFiles + " arquivo(s) de mídia."
         else "."
     if (report.warnings.isEmpty()) return base

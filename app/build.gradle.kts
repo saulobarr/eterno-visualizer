@@ -13,8 +13,8 @@ android {
         applicationId = "com.eterno.visualizer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 208
-        versionName = "1.65.0-paredao-mvp"
+        versionCode = 209
+        versionName = "1.66.0-migracao-guiada"
     }
 
     // A stable signature must be injected by GitHub Actions Secrets.
@@ -35,12 +35,17 @@ android {
         // Three packages exist on the founder's phone (see
         // docs/BETA_SIGNING_AND_BACKUP.md): stable com.eterno.visualizer (5.3),
         // Alpha com.eterno.visualizer.alpha (5.4.1) and Beta
-        // com.eterno.visualizer.beta (5.4.2+). Android only updates an app in
-        // place when package AND signing key match, so CI publishes one APK
-        // per package, all signed with the same registered key. Whichever
-        // package the founder settles on keeps updating in place from now on;
-        // the complete backup moves projects between packages when an old
-        // install was signed with a different (lost) key.
+        // com.eterno.visualizer.beta (5.4.2+). Since block 66 (1.66.0) the
+        // stable and Alpha variants are RETIRED: only the Beta APK is built
+        // and published by CI, and it is the one official app. The retired
+        // variants stay defined (same registered key) only so an APK for
+        // those packages could still be built if the founder ever needs to
+        // update an old install in place to reach its projects; they are not
+        // published. Projects move to the Beta through the complete backup
+        // and the guided migration in Exportacoes. The Beta keeps the
+        // display name "Eterno Studio Beta" while the retired apps are still
+        // on the phone, so the three icons stay tellable apart; renaming the
+        // label later would not change package, key or projects.
         debug {
             applicationIdSuffix = ".beta"
             versionNameSuffix = "-preview"

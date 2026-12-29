@@ -196,6 +196,8 @@ internal class EternoGpuRenderer(
     private var auraSpectrumTexture = 0
     private var auraProgram = 0
     private var paredaoProgram = 0
+    private var turboDashProgram = 0
+    private var laserCageProgram = 0
     // Etapa 2: this frame's Paredão section weights, for the composite POST
     // (bloom/RGB split/grain dosed by section). Set in drawParedao, read by
     // the composite later in the same frame; never carried across frames.
@@ -576,6 +578,8 @@ internal class EternoGpuRenderer(
         // to unsupported driver syntax and remain safe on older devices.
         auraProgram = 0
         paredaoProgram = 0
+        turboDashProgram = 0
+        laserCageProgram = 0
         crimsonProgram = 0
         felineProgram = 0
         rebornMaskProgram = 0
@@ -789,7 +793,8 @@ internal class EternoGpuRenderer(
             engine.update(levelsFlow.value, s, dt, frameUs)
         }
         if (s.scene == StudioScene.AURA || s.scene == StudioScene.CRIMSON ||
-            s.scene == StudioScene.REFERENCE || s.scene == StudioScene.PAREDAO || feline) {
+            s.scene == StudioScene.REFERENCE || s.scene == StudioScene.PAREDAO ||
+            s.isSignatureStage || feline) {
             // The PCM timeline is canonical; only use live FFT when it is unavailable.
             if (!offlineReady) {
                 val live = levelsFlow.value
@@ -847,7 +852,7 @@ internal class EternoGpuRenderer(
         coverStageEco = quality == RenderQuality.ECO
         val auraTargets = s.scene == StudioScene.AURA ||
             s.scene == StudioScene.CRIMSON || s.scene == StudioScene.REFERENCE ||
-            s.scene == StudioScene.PAREDAO || feline
+            s.scene == StudioScene.PAREDAO || s.isSignatureStage || feline
         // Paredão etapa 2: SSAA 1.5x scene target on Máximo export only
         // (preview stays light; the encoder surface never changes size).
         val paredaoSsaa = s.scene == StudioScene.PAREDAO &&
@@ -878,8 +883,8 @@ internal class EternoGpuRenderer(
             GLES30.glClearColor(0.004f, 0.005f, 0.011f, 1f)
             GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
         }
-        // Block 9: the song's lyrics over the Cover Stage, from the Lyrics Studio engine, into the
-        // frame's scene target (still bound: the stage restores it), before the final composite.
+        // Block 9 + 1.69.0: the song's lyrics over Cover Stage, Paredão and signature stages,
+        // from the Lyrics Studio engine, into the frame's scene target before final composite.
         if (CoverLyrics.visible(s)) {
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, target?.fbo ?: 0)
             GLES30.glViewport(0, 0, target?.w ?: width, target?.h ?: height)
@@ -893,8 +898,8 @@ internal class EternoGpuRenderer(
         for (key in s.composition.orderedVisualKeys()) {
             if (nativeViz && (key == "SPECTRUM" ||
                     key == "PARTICLES" || key == "TITLE")) continue
-            // Feline's ears/rain replace the generic spectrum bars and particles.
-            if ((feline || s.scene == StudioScene.PAREDAO) &&
+            // Feline's ears/rain and signature stages replace the generic spectrum bars and particles.
+            if ((feline || s.scene == StudioScene.PAREDAO || s.isSignatureStage) &&
                 (key == "SPECTRUM" || key == "PARTICLES")) continue
             when (key) {
                 "SPECTRUM" -> drawGeometry(s, renderSpectrum = true, renderParticles = false)
@@ -904,9 +909,9 @@ internal class EternoGpuRenderer(
                     if ((s.scene == StudioScene.CRIMSON || feline ||
                         s.scene == StudioScene.REFERENCE) && s.showTimecode)
                         drawCrimsonTimecode(s)
-                    // Cover Stage draws its own song name in the corner.
+                    // Cover Stage, Paredão and signature stages draw their own song name.
                     if (s.songCardEnabled && s.scene != StudioScene.COVER_STAGE &&
-                        s.scene != StudioScene.PAREDAO) drawSongCard(s)
+                        s.scene != StudioScene.PAREDAO && !s.isSignatureStage) drawSongCard(s)
                 }
                 else -> if (key.startsWith("el")) {
                     s.composition.elements.firstOrNull { it.key == key }?.let { element ->
@@ -1055,6 +1060,12 @@ internal class EternoGpuRenderer(
                 uniform1f(compositeProgram, "uShakeAngle", angle)
                 uniform1f(compositeProgram, "uImpactZoom", impactZoom)
                 uniform1f(compositeProgram, "uAspectRatio", width.toFloat() / height.coerceAtLeast(1))
+                // 1.69.0: global optical shockwave and lens raindrops (zero cost when 0).
+                uniform1f(compositeProgram, "uShockwave", s.postShockwave.coerceIn(0f, 1.5f))
+                uniform1f(compositeProgram, "uLensRain", s.postLensRain.coerceIn(0f, 1.5f))
+                uniform1f(compositeProgram, "uKickAge", if (kickValid) engine.kickAgeMs * .001f else -1f)
+                uniform1f(compositeProgram, "uKickStrength", rawKick)
+                uniform1f(compositeProgram, "uTime", mediaTimeMs / 1000f)
                 GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
             }
         }
@@ -1157,6 +1168,14 @@ internal class EternoGpuRenderer(
         }
         if (s.scene == StudioScene.PAREDAO) {
             drawParedao(s)
+            return
+        }
+        if (s.scene == StudioScene.TURBO_DASH) {
+            drawSignatureStage(s, isTurbo = true)
+            return
+        }
+        if (s.scene == StudioScene.LASER_CAGE) {
+            drawSignatureStage(s, isTurbo = false)
             return
         }
         val chrome = s.scene == StudioScene.CHROME_PULSE
@@ -1313,10 +1332,12 @@ internal class EternoGpuRenderer(
             return
         }
         val controls = s.paredao.sanitized()
-        if (controls.centerMode != ParedaoCenterMode.SS) {
+        if (controls.centerMode == ParedaoCenterMode.CAPA || controls.centerMode == ParedaoCenterMode.SS_CAPA) {
             coverArt.ensure(s.backgroundImageUri, s.centerText,
                 albumArtPin ?: AlbumArtStore.current)
         }
+        val logoReady = controls.centerMode == ParedaoCenterMode.LOGO &&
+            s.centerLogoUri.isNotBlank() && coverLogo.ensure(s.centerLogoUri)
         if (auraSpectrumTexture == 0) auraSpectrumTexture = createAuraSpectrumTexture()
         auraSpectrumBytes.clear()
         for (i in 0 until 64) {
@@ -1338,6 +1359,10 @@ internal class EternoGpuRenderer(
         uniform1i(p, "uBands", 3)
         texture(4, coverArt.id)
         uniform1i(p, "uCover", 4)
+        texture(2, if (logoReady) coverLogo.id else coverArt.id)
+        uniform1i(p, "uLogo", 2)
+        uniform1f(p, "uHasLogo", if (logoReady) 1f else 0f)
+        uniform1f(p, "uLogoAspect", if (logoReady) coverLogo.aspect else 1f)
         uniform2f(p, "uCoverCrop", coverCrop[0], coverCrop[1])
         uniform2f(p, "uAspect", width.toFloat(), height.toFloat())
         // Media time only: preview and the frame-by-frame MP4 agree.
@@ -1361,9 +1386,10 @@ internal class EternoGpuRenderer(
             ParedaoCenterMode.SS -> 0f
             ParedaoCenterMode.CAPA -> 1f
             ParedaoCenterMode.SS_CAPA -> 2f
+            ParedaoCenterMode.LOGO -> 3f
         })
-        val primary = controls.series.primary
-        val support = controls.series.support
+        val primary = controls.resolvedPrimary()
+        val support = controls.resolvedSupport()
         uniform3f(p, "uColor0", primary.red, primary.green, primary.blue)
         uniform3f(p, "uColor1", support.red, support.green, support.blue)
         // Etapa 2: section choreography + virtual camera, resolved from the
@@ -1399,6 +1425,9 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uEmberSec", choreo.embers)
         uniform1f(p, "uLedChase", choreo.ledChase)
         uniform1f(p, "uConeCalm", choreo.coneCalm)
+        uniform1f(p, "uShockwave", controls.shockwave)
+        uniform1f(p, "uPreDrop", choreo.preDrop)
+        uniform1f(p, "uLensRain", controls.lensRain)
         // ECO preview sheds the finest fog/ember layer; export keeps it.
         uniform1f(p, "uDetail", if (s.quality == RenderQuality.ECO &&
             fixedMediaTimeUs == null) 0f else 1f)
@@ -1415,9 +1444,115 @@ internal class EternoGpuRenderer(
      *  as the song card; positioned clear of the TikTok caption zone in 9:16). */
     private fun drawParedaoTitle(s: VisualizerSettings) {
         if (titleProgram == 0) return
+        val paredao = s.paredao.sanitized()
+        if (!paredao.showTitle) return
         val title = s.songTitle.trim().ifEmpty { s.centerText.trim() }
         val artist = s.songArtist.trim()
         if (title.isEmpty() && artist.isEmpty()) return
+        drawStageFooterTitle(title, artist, paredao.resolvedPrimary())
+    }
+
+    /** 1.69.0 — Painel Turbo / Redline and Gaiola de Lasers: lazy-compiled procedural stages. */
+    private fun drawSignatureStage(s: VisualizerSettings, isTurbo: Boolean) {
+        val prog = if (isTurbo) {
+            if (turboDashProgram == 0) {
+                turboDashProgram = runCatching { link(FULLSCREEN_VS, TurboDashShader.FRAGMENT) }
+                    .onFailure {
+                        Log.e("EternoStage", "Shader Painel Turbo indisponível", it)
+                        EternoDiagnostics.record(appContext, "link:TURBO_DASH", s.scene.name, it)
+                    }.getOrDefault(-1)
+            }
+            turboDashProgram
+        } else {
+            if (laserCageProgram == 0) {
+                laserCageProgram = runCatching { link(FULLSCREEN_VS, LaserCageShader.FRAGMENT) }
+                    .onFailure {
+                        Log.e("EternoStage", "Shader Gaiola de Lasers indisponível", it)
+                        EternoDiagnostics.record(appContext, "link:LASER_CAGE", s.scene.name, it)
+                    }.getOrDefault(-1)
+            }
+            laserCageProgram
+        }
+        val controls = s.signatureStage.sanitized()
+        if (prog < 0) {
+            GLES30.glClearColor(.006f, .006f, .014f, 1f)
+            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+            drawSignatureStageTitle(s, controls)
+            return
+        }
+        if (controls.centerMode == ParedaoCenterMode.CAPA || controls.centerMode == ParedaoCenterMode.SS_CAPA) {
+            coverArt.ensure(s.backgroundImageUri, s.centerText,
+                albumArtPin ?: AlbumArtStore.current)
+        }
+        val logoReady = controls.centerMode == ParedaoCenterMode.LOGO &&
+            s.centerLogoUri.isNotBlank() && coverLogo.ensure(s.centerLogoUri)
+        if (auraSpectrumTexture == 0) auraSpectrumTexture = createAuraSpectrumTexture()
+        auraSpectrumBytes.clear()
+        for (i in 0 until 64) {
+            val value = spectrumFrame[i].takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
+            auraSpectrumBytes.put((value * 255f).toInt().toByte())
+        }
+        auraSpectrumBytes.flip()
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE3)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, auraSpectrumTexture)
+        GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, 64, 1,
+            GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, auraSpectrumBytes)
+        CoverArtSource.crop(coverArt.width, coverArt.height, coverCrop)
+        val kickValid = beatOfflineReady && engine.kickAgeMs >= 0f
+        val kickStrength = if (kickValid)
+            (engine.kickConfidence * s.beatSyncImpact).coerceIn(0f, 1.5f) else 0f
+        GLES30.glUseProgram(prog)
+        texture(3, auraSpectrumTexture)
+        uniform1i(prog, "uBands", 3)
+        texture(4, coverArt.id)
+        uniform1i(prog, "uCover", 4)
+        texture(2, if (logoReady) coverLogo.id else coverArt.id)
+        uniform1i(prog, "uLogo", 2)
+        uniform1f(prog, "uHasLogo", if (logoReady) 1f else 0f)
+        uniform1f(prog, "uLogoAspect", if (logoReady) coverLogo.aspect else 1f)
+        uniform2f(prog, "uCoverCrop", coverCrop[0], coverCrop[1])
+        uniform2f(prog, "uAspect", width.toFloat(), height.toFloat())
+        uniform1f(prog, "uTime", mediaTimeMs / 1000f)
+        uniform1f(prog, "uKick", ParedaoFrameLogic.kickEnvelope(
+            if (kickValid) engine.kickAgeMs else -1f, kickStrength))
+        uniform1f(prog, "uKickAge", if (kickValid) engine.kickAgeMs * .001f else -1f)
+        uniform1f(prog, "uKickStrength", kickStrength)
+        uniform1f(prog, "uHat", beatFrame.hat.coerceIn(0f, 1f))
+        uniform1f(prog, "uSnare", beatFrame.snare.coerceIn(0f, 1f))
+        uniform1f(prog, "uDrop", beatFrame.drop.coerceIn(0f, 1f))
+        uniform1f(prog, "uIntensity", beatFrame.intensity.coerceIn(0f, 1f))
+        uniform1f(prog, "uSub", auraAudio.sub.coerceIn(0f, 1f))
+        uniform1f(prog, "uHigh", (auraAudio.high + auraAudio.air * .3f).coerceIn(0f, 1f))
+        uniform1f(prog, "uBeatPhase", beatFrame.beatPhase)
+        uniform1f(prog, "uBassDrive", controls.bassDrive)
+        uniform1f(prog, "uLight", controls.lightLevel)
+        uniform1f(prog, "uAtmos", controls.atmosphere)
+        uniform1f(prog, "uImpactFx", controls.impactFx)
+        uniform1f(prog, "uCenterMode", when (controls.centerMode) {
+            ParedaoCenterMode.SS -> 0f
+            ParedaoCenterMode.CAPA -> 1f
+            ParedaoCenterMode.SS_CAPA -> 2f
+            ParedaoCenterMode.LOGO -> 3f
+        })
+        uniform1f(prog, "uDetail", if (s.quality == RenderQuality.ECO &&
+            fixedMediaTimeUs == null) 0f else 1f)
+        val primary = controls.resolvedPrimary()
+        val support = controls.resolvedSupport()
+        uniform3f(prog, "uColor0", primary.red, primary.green, primary.blue)
+        uniform3f(prog, "uColor1", support.red, support.green, support.blue)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        drawSignatureStageTitle(s, controls)
+    }
+
+    private fun drawSignatureStageTitle(s: VisualizerSettings, controls: SignatureStageControls) {
+        if (titleProgram == 0 || !controls.showTitle) return
+        val title = s.songTitle.trim().ifEmpty { s.centerText.trim() }
+        val artist = s.songArtist.trim()
+        if (title.isEmpty() && artist.isEmpty()) return
+        drawStageFooterTitle(title, artist, controls.resolvedPrimary())
+    }
+
+    private fun drawStageFooterTitle(title: String, artist: String, tint: androidx.compose.ui.graphics.Color) {
         val key = "$title\u0000$artist"
         if (key != cachedSongCard || songCardTexture == 0) {
             if (songCardTexture != 0)
@@ -1439,13 +1574,11 @@ internal class EternoGpuRenderer(
         // Title quad centre (short-side units, ParedaoLayout): over the
         // floor in 16:9 (approved MVP position), and in 9:16 lifted above
         // the TikTok caption zone and clear of the right button column.
-        // Offset is twice the centre in TITLE_FS.
         val layout = ParedaoLayout.frame(portrait)
         uniform2f(titleProgram, "uOffset", 0f, layout.titleCenterY * 2f)
         uniform1f(titleProgram, "uScale", layout.titleScale)
         uniform1f(titleProgram, "uRotation", 0f)
         uniform1f(titleProgram, "uSoftMask", 0f)
-        val tint = s.paredao.sanitized().series.primary
         uniform3f(titleProgram, "uTint", tint.red, tint.green, tint.blue)
         uniform1f(titleProgram, "uRecolor", 0f)
         uniform1f(titleProgram, "uIdentityGlow", 0f)
@@ -4052,7 +4185,7 @@ internal class EternoGpuRenderer(
         if (s.scene == StudioScene.FELINE || s.scene == StudioScene.FELINE_REBORN ||
             s.scene == StudioScene.CYBER_REACTOR || s.scene == StudioScene.GENERATIVE_WORLD ||
             s.scene == StudioScene.PHONK_PULSE || s.scene == StudioScene.COVER_STAGE ||
-            s.scene == StudioScene.PAREDAO) return
+            s.scene == StudioScene.PAREDAO || s.isSignatureStage) return
         // Text identity off: the logo image (if any) is drawn by its own path.
         if (!s.centerNameTextEnabled) return
         GLES30.glEnable(GLES30.GL_BLEND)
@@ -5140,7 +5273,31 @@ uniform vec2 uShake;
 uniform float uShakeAngle;
 uniform float uImpactZoom;
 uniform float uAspectRatio;
+uniform float uShockwave;
+uniform float uLensRain;
+uniform float uKickAge;
+uniform float uKickStrength;
+uniform float uTime;
 out vec4 frag;
+float compHash(vec2 p) {
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
+vec3 compRain(vec2 p, float scale, float speed, float seed, float kickKick) {
+    vec2 gp = p * vec2(scale, scale * 0.65) + vec2(seed * 3.1, uTime * speed + kickKick * 0.12);
+    vec2 cell = floor(gp);
+    float rnd = compHash(cell + seed * 17.0);
+    if (rnd > 0.34) return vec3(0.0);
+    vec2 f = fract(gp) - 0.5;
+    float sway = sin(gp.y * 2.2 + rnd * 25.0) * 0.12;
+    vec2 d = vec2(f.x - sway, (f.y - (compHash(cell + 4.7) - 0.5) * 0.45) * 0.72);
+    float rad = 0.11 + 0.12 * compHash(cell + 9.3);
+    float drop = smoothstep(rad, rad * 0.25, length(d));
+    vec2 nrm = d / max(rad, 1e-3);
+    float glint = pow(max(0.0, dot(normalize(vec2(-nrm.x, nrm.y) + vec2(0.0, 0.001)), normalize(vec2(-0.5, 0.85)))), 6.0) * drop;
+    return vec3(nrm * drop, glint);
+}
 void main() {
     vec2 centered = vUv - 0.5;
     vec2 q = centered;
@@ -5150,7 +5307,33 @@ void main() {
     q = mat2(cs, sn, -sn, cs) * q / (1.0 + uImpactZoom);
     q.x /= max(0.1, uAspectRatio);
     vec2 uv = clamp(q + 0.5 + uShake, vec2(0.001), vec2(0.999));
-    vec2 offset = centered * uChromatic * 4.0 * uPixel;
+    float extraChroma = 0.0;
+    // 1.69.0: optical refraction shockwave ring on kicks.
+    if (uShockwave > 0.001 && uKickAge >= 0.0 && uKickAge < 0.75) {
+        vec2 sd = (uv - 0.5) * vec2(uAspectRatio, 1.0);
+        float sLen = max(length(sd), 1e-4);
+        float waveR = 0.06 + uKickAge * 1.15;
+        float band = exp(-pow((sLen - waveR) * 16.0, 2.0)) * exp(-uKickAge * 4.5)
+            * clamp(uKickStrength, 0.0, 1.5) * uShockwave;
+        vec2 dir = sd / sLen;
+        dir.x /= max(0.1, uAspectRatio);
+        uv = clamp(uv - dir * band * 0.032, vec2(0.001), vec2(0.999));
+        extraChroma = band * 0.55;
+    }
+    // 1.69.0: refractive raindrops on camera glass.
+    float rainGlint = 0.0;
+    if (uLensRain > 0.001) {
+        float kJump = (uKickAge >= 0.0 && uKickAge < 0.35) ? exp(-uKickAge * 8.0) * uKickStrength : 0.0;
+        vec2 rp = (uv - 0.5) * vec2(uAspectRatio, 1.0);
+        vec3 r1 = compRain(rp, 8.0, 0.32, 1.0, kJump);
+        vec3 r2 = compRain(rp, 14.0, 0.50, 5.0, kJump);
+        vec2 off = (r1.xy * 0.018 + r2.xy * 0.011) * uLensRain;
+        off.x /= max(0.1, uAspectRatio);
+        uv = clamp(uv + off, vec2(0.001), vec2(0.999));
+        rainGlint = (r1.z + 0.65 * r2.z) * uLensRain;
+    }
+    float totalChroma = uChromatic + extraChroma;
+    vec2 offset = centered * totalChroma * 4.0 * uPixel;
     vec2 lensUv = uv;
     if (uLensBarrel > 0.001) {
         vec2 c = uv - 0.5;
@@ -5158,12 +5341,12 @@ void main() {
         lensUv = clamp(c + 0.5, vec2(0.001), vec2(0.999));
     }
     vec3 scene = texture(uScene,lensUv).rgb;
-    if (uChromatic > 0.001) {
+    if (totalChroma > 0.001) {
         scene.r = texture(uScene,clamp(lensUv + offset, vec2(0.001), vec2(0.999))).r;
         scene.b = texture(uScene,clamp(lensUv - offset, vec2(0.001), vec2(0.999))).b;
     }
     vec3 bloom = texture(uBloom,lensUv).rgb;
-    vec3 color = scene + bloom * uBloomStrength;
+    vec3 color = scene + bloom * uBloomStrength + vec3(rainGlint * 0.28);
     if (uPosterize > 0.001) {
         float levels = mix(256.0, 5.0, uPosterize);
         color = mix(color, floor(color * levels) / levels, uPosterize);

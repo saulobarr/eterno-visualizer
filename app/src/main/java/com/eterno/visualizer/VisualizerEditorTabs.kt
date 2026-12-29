@@ -122,6 +122,7 @@ internal fun EditorCreateTab(ctx: EditorTabContext) {
             it == StudioScene.FELINE || it == StudioScene.PHONK_PULSE ||
             it == StudioScene.FELINE_REBORN || it == StudioScene.CYBER_REACTOR ||
             it == StudioScene.COVER_STAGE || it == StudioScene.PAREDAO ||
+            it == StudioScene.TURBO_DASH || it == StudioScene.LASER_CAGE ||
             it == StudioScene.REFERENCE || it == settings.scene
     }.chunked(2).forEach { pair ->
         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp),
@@ -145,6 +146,8 @@ internal fun EditorCreateTab(ctx: EditorTabContext) {
                         StudioScene.GENERATIVE_WORLD -> "Mundos Generativos (legado)"
                         StudioScene.COVER_STAGE -> "Capa · YouTube"
                         StudioScene.PAREDAO -> "Paredão de Som"
+                        StudioScene.TURBO_DASH -> "Painel Turbo"
+                        StudioScene.LASER_CAGE -> "Gaiola de Lasers"
                         StudioScene.PHONK_PULSE -> "Phonk Pulse"
                         StudioScene.LYRICS -> "Lyrics"
                     },
@@ -164,6 +167,8 @@ internal fun EditorCreateTab(ctx: EditorTabContext) {
                         StudioScene.GENERATIVE_WORLD -> "SDF 3D, lente e plasma 4 bandas"
                         StudioScene.COVER_STAGE -> "Capa nítida sobre ela mesma desfocada"
                         StudioScene.PAREDAO -> "Parede de caixas e SS coroado"
+                        StudioScene.TURBO_DASH -> "Cluster RPM redline e display OLED"
+                        StudioScene.LASER_CAGE -> "Palco truss, telão LED P3 e lasers"
                         StudioScene.PHONK_PULSE -> "Espectro líquido e impacto"
                         StudioScene.LYRICS -> "Letra animada"
                     },
@@ -193,7 +198,8 @@ internal fun EditorCreateTab(ctx: EditorTabContext) {
     if (settings.scene == StudioScene.CRIMSON || settings.scene == StudioScene.AURA ||
         settings.scene == StudioScene.REFERENCE || settings.scene == StudioScene.FELINE ||
         settings.scene == StudioScene.PHONK_PULSE ||
-        settings.scene == StudioScene.FELINE_REBORN) {
+        settings.scene == StudioScene.FELINE_REBORN ||
+        settings.scene == StudioScene.CYBER_REACTOR) {
         StudioLabel("TAMANHO DO NÚCLEO")
         StudioSlider("Tamanho do visual", settings.radius, .22f..0.70f,
             "${(settings.radius / .39f * 100).roundToInt()}%") {
@@ -948,9 +954,13 @@ internal fun EditorCustomizeTab(ctx: EditorTabContext) {
             onSettingsChange(styled)
         }, onDismiss = { showStyles = false })
     }
-    // Block 9: the Cover Stage edits its lyrics with the same Lyrics Studio panel.
-    if (settings.isCoverStage) CoverEditorSwitch(coverLyricsMode, settings.lyrics.enabled) { coverLyricsMode = it }
-    if (settings.scene == StudioScene.LYRICS || (settings.isCoverStage && coverLyricsMode)) LyricsStudioPanel(LyricsStudioPanelArgs(
+    // Block 9 + 1.69.0: Cover Stage, Paredão and signature stages edit their lyrics with the same Lyrics Studio panel.
+    if (settings.supportsLyricsOverlay) CoverEditorSwitch(
+        coverLyricsMode,
+        settings.lyrics.enabled,
+        if (settings.isCoverStage) "Capa e efeitos" else "Palco e efeitos"
+    ) { coverLyricsMode = it }
+    if (settings.scene == StudioScene.LYRICS || (settings.supportsLyricsOverlay && coverLyricsMode)) LyricsStudioPanel(LyricsStudioPanelArgs(
         settings = trialSettings ?: settings, timeMs = positionMs, songMs = durationMs,
         beatGridUs = { beatSync.beatGridUs() }, onSeekTo = onSeekTo,
         advanced = advancedMode,
@@ -978,8 +988,8 @@ internal fun EditorCustomizeTab(ctx: EditorTabContext) {
         },
         onTryApply = {
             trialSettings?.let { trial ->
-                // Over the cover, a trial only ever changes the lyrics.
-                val tried = if (settings.isCoverStage) settings.copy(lyrics = trial.lyrics) else trial
+                // Over a stage, a trial only ever changes the lyrics.
+                val tried = if (settings.supportsLyricsOverlay) settings.copy(lyrics = trial.lyrics) else trial
                 if (tried != settings) { history.checkpoint(settings); historyTick++; onSettingsChange(tried) }
             }
             trialSettings = null; trialLoop = null
@@ -988,7 +998,7 @@ internal fun EditorCustomizeTab(ctx: EditorTabContext) {
         songName = musicName,
         safeZone = safeZone,
         onSafeZone = { z -> safeZone = z; editorPreferences.edit().putString("safeZone", z.name).apply() },
-        overlay = settings.isCoverStage
+        overlay = settings.supportsLyricsOverlay
     )) else EternoPersonalizationPanel(PersonalizationPanelArgs(
         safeZone = safeZone,
         onSafeZone = { z -> safeZone = z; editorPreferences.edit().putString("safeZone", z.name).apply() },

@@ -156,6 +156,8 @@ internal object VisualizerProjectStore {
             put("lensBarrel", s.lensBarrel.toDouble())
             put("filmGrain", s.filmGrain.toDouble())
             put("posterize", s.posterize.toDouble())
+            put("postShockwave", s.postShockwave.toDouble())
+            put("postLensRain", s.postLensRain.toDouble())
             put("particlesEnabled", s.particlesEnabled)
             put("particleCount", s.particleCount)
             put("quality", s.quality.name)
@@ -233,7 +235,7 @@ internal object VisualizerProjectStore {
                 put("secondLogoScale", s.crimson.secondLogoScale.toDouble())
                 put("motionLevel", s.crimson.motionLevel.toDouble())
             })
-            // Paredão de Som (1.65.0): grouped controls; absent in old
+            // Paredão de Som (1.65.0 + 1.69.0): grouped controls; absent in old
             // projects, which then open with the defaults.
             put("paredao", JSONObject().apply {
                 val pc = s.paredao.sanitized()
@@ -248,6 +250,25 @@ internal object VisualizerProjectStore {
                 put("smoke", pc.smoke.toDouble())
                 put("embers", pc.embers.toDouble())
                 put("maxQualitySsaa", pc.maxQualitySsaa)
+                put("showTitle", pc.showTitle)
+                put("customPrimaryHex", pc.customPrimaryHex)
+                put("customSupportHex", pc.customSupportHex)
+                put("shockwave", pc.shockwave.toDouble())
+                put("preDropSuction", pc.preDropSuction.toDouble())
+                put("lensRain", pc.lensRain.toDouble())
+            })
+            // 1.69.0: grouped controls for Turbo Dash & Laser Cage stages.
+            put("signatureStage", JSONObject().apply {
+                val sc = s.signatureStage.sanitized()
+                put("palette", sc.palette.name)
+                put("centerMode", sc.centerMode.name)
+                put("bassDrive", sc.bassDrive.toDouble())
+                put("lightLevel", sc.lightLevel.toDouble())
+                put("atmosphere", sc.atmosphere.toDouble())
+                put("impactFx", sc.impactFx.toDouble())
+                put("showTitle", sc.showTitle)
+                put("customPrimaryHex", sc.customPrimaryHex)
+                put("customSupportHex", sc.customSupportHex)
             })
             put("exportSize", s.exportSize.name)
             put("exportFps", s.exportFps)
@@ -355,6 +376,8 @@ internal object VisualizerProjectStore {
                 lensBarrel = number("lensBarrel", d.lensBarrel).coerceIn(0f, 1f),
                 filmGrain = number("filmGrain", d.filmGrain).coerceIn(0f, 1f),
                 posterize = number("posterize", d.posterize).coerceIn(0f, 1f),
+                postShockwave = number("postShockwave", 0f).coerceIn(0f, 1.5f),
+                postLensRain = number("postLensRain", 0f).coerceIn(0f, 1.5f),
                 particlesEnabled = json.optBoolean("particlesEnabled", d.particlesEnabled),
                 particleCount = json.optInt("particleCount", d.particleCount).coerceIn(0, 96),
                 quality = enumOr(json.optString("quality", d.quality.name), RenderQuality.values(), d.quality),
@@ -481,9 +504,34 @@ internal object VisualizerProjectStore {
                         smoke = param("smoke", defaults.smoke),
                         embers = param("embers", defaults.embers),
                         maxQualitySsaa = o.optBoolean("maxQualitySsaa",
-                            defaults.maxQualitySsaa)
+                            defaults.maxQualitySsaa),
+                        // 1.69.0 fields: safe defaults for older projects.
+                        showTitle = o.optBoolean("showTitle", defaults.showTitle),
+                        customPrimaryHex = o.optString("customPrimaryHex", defaults.customPrimaryHex),
+                        customSupportHex = o.optString("customSupportHex", defaults.customSupportHex),
+                        shockwave = param("shockwave", defaults.shockwave),
+                        preDropSuction = param("preDropSuction", defaults.preDropSuction),
+                        lensRain = param("lensRain", defaults.lensRain)
                     ).sanitized()
                 } ?: ParedaoControls(),
+                signatureStage = json.optJSONObject("signatureStage")?.let { o ->
+                    val defaults = SignatureStageControls()
+                    fun param(name: String, base: Float) =
+                        o.optDouble(name, base.toDouble()).toFloat()
+                    SignatureStageControls(
+                        palette = enumOr(o.optString("palette", defaults.palette.name),
+                            SignatureStagePalette.values(), defaults.palette),
+                        centerMode = enumOr(o.optString("centerMode", defaults.centerMode.name),
+                            ParedaoCenterMode.values(), defaults.centerMode),
+                        bassDrive = param("bassDrive", defaults.bassDrive),
+                        lightLevel = param("lightLevel", defaults.lightLevel),
+                        atmosphere = param("atmosphere", defaults.atmosphere),
+                        impactFx = param("impactFx", defaults.impactFx),
+                        showTitle = o.optBoolean("showTitle", defaults.showTitle),
+                        customPrimaryHex = o.optString("customPrimaryHex", defaults.customPrimaryHex),
+                        customSupportHex = o.optString("customSupportHex", defaults.customSupportHex)
+                    ).sanitized()
+                } ?: SignatureStageControls(),
                 cover = CoverStageJson.read(json.optJSONObject("cover")),
                 exportSize = runCatching { enumValueOf<ExportSize>(json.optString("exportSize")) }
                     .getOrDefault(d.exportSize),

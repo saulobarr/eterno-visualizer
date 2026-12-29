@@ -2,6 +2,21 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.69.0-evolucao · Novos templates de assinatura, Paredão turbinado, letra nos palcos, efeitos de drop e mixes até 120 min] — 2026-12-29
+
+- **4 novas famílias de templates (7 presets novos, prévia = MP4, sem flash branco/estrobo, miniaturas vetoriais exclusivas e busca na galeria):**
+  - **Painel Turbo · YouTube (16:9) e Shorts · Painel Turbo (9:16):** cena GPU dedicada (`TURBO_DASH`, `TurboDashShader.kt`) com túnel noturno acelerando no grave, conta-giros esportivo com corte de giro RPM, barra F1 de 9 LEDs shift-light e display OLED central com espectro circular de 64 bandas e capa/SS/logo PNG.
+  - **Gaiola de Lasers · YouTube (16:9) e Shorts · Gaiola de Lasers (9:16):** cena GPU dedicada (`LASER_CAGE`, `LaserCageShader.kt`) com palco de treliça metálica e LEDs no beat, 6 moving heads varrendo névoa volumétrica, piso reflexivo molhado, telão LED P3 com grade de micro-pixels e jatos de faíscas frias (cold sparks) nos kicks.
+  - **Player Brutalista · YouTube e Shorts · Player Brutalista:** preset minimalista hardware em fundo OLED puro com destaque âmbar técnico, osciloscópio e BPM/tom sobre o Cover Stage.
+  - **Saulo Songs · Spectrum:** 72 barras brancas com ponta vermelha, disco central preto, impacto Phonk ACES e zero flash branco sobre o Feline Reborn.
+- **Paredão de Som turbinado:** nova série **Personalizada** com duas cores HEX próprias; modo central **Logo PNG** para usar a marca transparente do canal; opção **Mostrar título embaixo** para deixar o palco 100% limpo; **Sucção pré-drop** (0,42 s de antecipação elástica antes do drop); **Onda de choque óptica**; e **Chuva na lente** (gotas refrativas procedurais).
+- **Letra sincronizada sobre Paredão e novos palcos:** o painel **Letra** (Lyrics Studio) agora funciona sobre **Paredão de Som**, **Painel Turbo** e **Gaiola de Lasers** pelo mesmo caminho do Cover Stage (com switch "Palco e efeitos | Letra").
+- **Novos efeitos globais de pós-processamento GPU (no Avançado, desligados por padrão):** **Onda de choque óptica** (anel de refração que distorce a cena no kick) e **Chuva na lente** (gotas refrativas sobre o vídeo), compatíveis com qualquer cena sem custo quando em 0%.
+- **Exportação de mixes longos até 120 minutos + "Testar 5 s do drop":** limite de duração aumentado de 10 min para **120 min** (até 432.000 quadros em 60 FPS), cache temporário de áudio AAC ampliado para **256 MiB**, e novo botão **"Testar 5 s do drop"** na tela de exportação para conferir o ponto mais pesado da música em baixa resolução antes do render completo.
+- **Correções técnicas sob o capô:** VAO dedicado em `StudioPostEffects` e `AveeGlesCompositionRunner` (com cache de uniforms e buffers reutilizados sem alocação por quadro), `CoverCache` limitado por 16 MiB de RAM em vez de contagem fixa, controle **Tamanho do visual** liberado no **Cyber Reactor**, e `README.md` atualizado para 1.69.0.
+- Projetos antigos abrem iguais: todos os campos novos têm valores padrão seguros.
+- Testes novos: `EvolutionBlock169Test` cobrindo upgrades do Paredão, novos templates/galeria/busca, `SignatureStageControls`, letra nos palcos, contratos dos shaders GLES 3.0 + pós global, exportação 120 min/256 MiB/drop preview e hardening de GPU/cache. Contratos atualizados para 1.69.0-evolucao (versionCode 212).
+
 ## [1.68.0-polimento · Polimento geral: galeria organizada, aviso de versão nova e controles honestos] — 2026-12-29
 
 - **Galeria Criar organizada:** categorias **Destaques** (abre nela: Paredão, Player Preto, capas e Feline Reborn primeiro), **YouTube**, **Shorts**, **Assinatura** (Paredão de Som + Player Preto, nos dois formatos), **Spectrum** e **Lyrics**. Nenhum template sumiu: YouTube/Shorts/Spectrum continuam cobrindo a galeria inteira, Destaques/Assinatura são atalhos sobre os mesmos templates e o Lyrics continua abrindo o estúdio de letra.

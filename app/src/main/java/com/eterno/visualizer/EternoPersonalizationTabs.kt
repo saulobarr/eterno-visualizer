@@ -91,7 +91,14 @@ internal fun PersonalizationVisualTab(ctx: PersonalizationTabContext) {
 if (settings.isParedao) {
     // Paredão de Som: série, centro, empurrão, luz e abertura — só aqui.
     PersonalizationGroup("01","Paredão de Som","Parede de caixas, SS coroado e luz de baile",true) {
-        ParedaoStudioControls(ParedaoPanelArgs(settings, onSettingsChange, onPickBackground))
+        ParedaoStudioControls(ParedaoPanelArgs(settings, onSettingsChange, onPickBackground, onPickLogo))
+    }
+} else if (settings.isSignatureStage) {
+    val title = if (settings.isTurboDash) "Painel Turbo · Redline" else "Gaiola de Lasers · Baile"
+    val sub = if (settings.isTurboDash) "Cluster esportivo, corte de giro RPM e display OLED"
+        else "Estrutura truss, telão LED P3, lasers e faíscas frias"
+    PersonalizationGroup("01", title, sub, true) {
+        SignatureStageStudioControls(SignatureStagePanelArgs(settings, onSettingsChange, onPickBackground, onPickLogo))
     }
 } else if (settings.isCoverStage) {
     // Cover Stage: the cover is the palette; every control lives here.
@@ -517,6 +524,12 @@ PersonalizationGroup("01","Câmera e atmosfera",
         }
         CompactLevel("Posterizar (tons)",settings.posterize,0f..1f, default = 0f) {
             onSettingsChange(settings.copy(posterize=it))
+        }
+        CompactLevel("Onda de choque (refração)",settings.postShockwave,0f..1.5f, default = 0f) {
+            onSettingsChange(settings.copy(postShockwave=it))
+        }
+        CompactLevel("Gotas na lente (refração)",settings.postLensRain,0f..1.5f, default = 0f) {
+            onSettingsChange(settings.copy(postLensRain=it))
         }
         CompactLevel("Flash da câmera",settings.flashStrength,0f..1f, default = DefaultSettings.flashStrength) {
             onSettingsChange(settings.copy(flashStrength=it))

@@ -899,6 +899,46 @@ data class CoverStageControls(
         fun shortBlackPlayer() = blackPlayer().copy(
             hookFx = CoverHookFx(CoverHookStyle.PUNCH, .9f, CoverCountStyle.OFF, loop = true)
         )
+
+        /** 1.69.0 — Player Brutalista OLED (YouTube 16:9): pure #000000 hardware aesthetic with Estúdio Noturno amber. */
+        fun brutalOled() = blackPlayer().copy(
+            playerStyle = CoverPlayerStyle.PREVIEW,
+            playerBackdrop = true,
+            playerAccentHex = "#F8910E",
+            playerMotion = .95f,
+            playerBars = true,
+            playerControls = true,
+            fxOutline = .70f,
+            fxOutlineWave = .28f,
+            extrasColor = CoverFxColor.CUSTOM,
+            extrasColorHex = "#F8910E",
+            ringStyle = CoverRingStyle.SCOPE,
+            ringAmount = .65f,
+            ringGap = .14f,
+            ringColor = CoverFxColor.CUSTOM,
+            ringColorHex = "#F8910E",
+            ringThickness = .35f,
+            particleStyle = CoverParticleStyle.SPARKS,
+            particleAmount = .28f,
+            particleColor = CoverFxColor.CUSTOM,
+            particleColorHex = "#FFBA70",
+            beatColor = .18f,
+            beatColorMode = CoverBeatColorMode.CUSTOM,
+            beatColorHex = "#F8910E",
+            fxBloom = .22f,
+            fxGrain = .08f,
+            tagEnabled = true,
+            tagBpm = true,
+            tagKey = true,
+            tagColorHex = "#F8910E",
+            player3d = CoverPlayer3dFx(tilt = .28f, breathe = .60f, edge = .45f),
+            dropFx = CoverDropFx(CoverDropStyle.TRAP, .55f)
+        )
+
+        /** 1.69.0 — Shorts · Player Brutalista OLED (9:16): punch hook and seamless loop. */
+        fun shortBrutalOled() = brutalOled().copy(
+            hookFx = CoverHookFx(CoverHookStyle.PUNCH, .9f, CoverCountStyle.OFF, loop = true)
+        )
     }
 }
 

@@ -38,12 +38,16 @@ internal data class ParedaoChoreoFrame(
     /** LED chase rate multiplier (beat-locked in the shader). */
     val ledChase: Float,
     /** Cone calm factor: intro/break hold the cones back. */
-    val coneCalm: Float
+    val coneCalm: Float,
+    /** 1.69.0: elastic suction/tape-stop tension in the last 400 ms before a drop (0..1.5). */
+    val preDrop: Float = 0f
 )
 
 internal object ParedaoChoreography {
     /** Seconds of build ramp before a drop boundary. */
     const val BUILD_WINDOW_SEC = 8f
+    /** Seconds of tight pre-drop suction/tape-stop tension right before impact. */
+    const val PRE_DROP_SEC = 0.42f
     /** Seconds the intro dolly/fade takes. */
     const val INTRO_SEC = 12f
 
@@ -104,6 +108,8 @@ internal object ParedaoChoreography {
         val build = if (toDropSec.isFinite() && toDropSec <= BUILD_WINDOW_SEC)
             smooth(1f - toDropSec / BUILD_WINDOW_SEC) * calm *
                 (0.45f + 0.55f * inten) else 0f
+        val preDrop = if (toDropSec.isFinite() && toDropSec in 0f..PRE_DROP_SEC)
+            smooth(1f - toDropSec / PRE_DROP_SEC) * c.preDropSuction * c.choreography else 0f
         val breakW = if (droppedBefore)
             (calm * (1f - build) * (1f - drop)).coerceIn(0f, 1f) else 0f
         val verse = (1f - max(max(intro, build), max(drop, breakW)))
@@ -145,7 +151,8 @@ internal object ParedaoChoreography {
                 .coerceIn(0f, 2.6f),
             ledChase = (0.35f + 0.65f * energy + 1.3f * build + 0.8f * drop)
                 .coerceIn(0f, 3f),
-            coneCalm = (1f - 0.55f * intro - 0.35f * breakW).coerceIn(0.3f, 1f)
+            coneCalm = (1f - 0.55f * intro - 0.35f * breakW).coerceIn(0.3f, 1f),
+            preDrop = preDrop.coerceIn(0f, 1.5f)
         )
     }
 }

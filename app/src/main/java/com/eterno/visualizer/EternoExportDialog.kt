@@ -161,7 +161,7 @@ internal fun EternoExportScreen(
     val startSec = start.toLongOrNull()
     val endSec = end.toLongOrNull()
     val validRange = startSec != null && endSec != null && startSec >= 0 && endSec > startSec &&
-        endSec * 1000L <= durationMs && endSec - startSec <= 600L
+        endSec * 1000L <= durationMs && endSec - startSec <= 7200L
     var showSave by remember { mutableStateOf(false) }
     val canExport = validRange && beatSyncReady && encoderSupported && idle && !status.completed
 
@@ -554,7 +554,7 @@ internal fun EternoExportScreen(
                     NumberField(start, "Início (s)", idle, Modifier.weight(1f)) { start = it.take(5); clipMode = -1 }
                     NumberField(end, "Fim (s)", idle, Modifier.weight(1f)) { end = it.take(5); clipMode = -1 }
                 }
-                Text("Música: ${StudioTransportLogic.clock(durationMs)} · máximo 10 min por vídeo",
+                Text("Música: ${StudioTransportLogic.clock(durationMs)} · máximo 120 min por vídeo",
                     color = ExportDim, fontSize = 11.sp)
                 if (!validRange) Text("Selecione um intervalo válido.", color = ExportBad, fontSize = 11.sp)
                 OutlinedTextField(value = fileName,
@@ -580,10 +580,10 @@ internal fun EternoExportScreen(
             modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 10.dp))
         if (canExport && !busy && quickPreview != null) {
             val p = previewPercent
-            TextButton(enabled = p == null, onClick = {
-                val startMs = requireNotNull(startSec) * 1000L
-                val opts = QuickPreview.options(options(startMs, requireNotNull(endSec) * 1000L, outputName),
-                    startMs, minOf(requireNotNull(endSec) * 1000L, durationMs))
+            val dropClip = remember(durationMs, beatSyncReady) { dropWindow(QuickPreview.CLIP_MS) }
+            fun launchQuickPreview(windowStartMs: Long, windowEndMs: Long) {
+                val base = options(windowStartMs, windowEndMs, outputName)
+                val opts = QuickPreview.options(base, windowStartMs, minOf(windowEndMs, durationMs))
                 previewPercent = 0; previewError = null
                 scope.launch {
                     runCatching { quickPreview(opts) { previewPercent = it } }
@@ -591,9 +591,25 @@ internal fun EternoExportScreen(
                         .onFailure { previewError = "Prévia não gerada: " + (it.message ?: "erro") }
                     previewPercent = null
                 }
-            }, modifier = Modifier.fillMaxWidth()) {
-                Text(if (p != null) "Gerando prévia… $p%" else "Ver prévia rápida de 5 s (baixa resolução)",
-                    color = ExportAccent, fontSize = 13.sp)
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(enabled = p == null, onClick = {
+                    val startMs = requireNotNull(startSec) * 1000L
+                    launchQuickPreview(startMs, requireNotNull(endSec) * 1000L)
+                }, modifier = Modifier.weight(1f)) {
+                    Text(if (p != null) "Gerando prévia… $p%" else "Prévia 5 s (início)",
+                        color = ExportAccent, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (dropClip != null) {
+                    TextButton(enabled = p == null, onClick = {
+                        launchQuickPreview(dropClip.first, dropClip.last)
+                    }, modifier = Modifier.weight(1f)) {
+                        Text(if (p != null) "Aguarde…" else "Testar 5 s do drop",
+                            color = ExportAccent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
             }
             previewError?.let { Text(it, color = ExportWarn, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 18.dp)) }
         }

@@ -47,6 +47,10 @@ data class VisualizerSettings(
     val lensBarrel: Float = 0f,
     val filmGrain: Float = 0f,
     val posterize: Float = 0f,
+    /** 1.69.0: optical refraction shockwave ring on kicks in the shared composite pass (0 = off). */
+    val postShockwave: Float = 0f,
+    /** 1.69.0: refractive raindrops on the camera lens in the shared composite pass (0 = off). */
+    val postLensRain: Float = 0f,
     val particlesEnabled: Boolean = true,
     val particleCount: Int = 30,
     val quality: RenderQuality = RenderQuality.BALANCED,
@@ -155,6 +159,8 @@ data class VisualizerSettings(
     val crimson: CrimsonControls = CrimsonControls(),
     /** Paredão de Som (1.65.0): grouped controls, outside CoverStageControls. */
     val paredao: ParedaoControls = ParedaoControls(),
+    /** 1.69.0: grouped controls for Turbo Dash & Laser Cage stages. */
+    val signatureStage: SignatureStageControls = SignatureStageControls(),
     val composition: CompositionProject = CompositionProject(),
     val exportSize: ExportSize = ExportSize.PORTRAIT_1080,
     val exportFps: Int = 30,
@@ -215,6 +221,10 @@ enum class StudioScene {
     COVER_STAGE,
     /** Paredão de Som (1.65.0): procedural speaker wall, crowned SS centre. */
     PAREDAO,
+    /** 1.69.0: automotive night-run tachometer cluster, redline rev-limiter & OLED centre. */
+    TURBO_DASH,
+    /** 1.69.0: dark baile arena truss, P3 LED matrix jumbotron, moving-head lasers & cold sparks. */
+    LASER_CAGE,
     /** Lyrics Studio project: background + animated text only (no spectrum). */
     LYRICS
 }
@@ -283,6 +293,14 @@ enum class StudioPreset(val label: String, val subtitle: String) {
     // Paredão de Som (1.65.0, etapa 1/MVP): assinatura do canal, YouTube e Shorts.
     PAREDAO("Paredão de Som · YouTube", "Parede de caixas de baile, SS coroado no centro e o grave empurrando"),
     SHORT_PAREDAO("Shorts · Paredão de Som", "O paredão em 9:16: SS coroado, LEDs no hat e abertura no drop"),
+    // 1.69.0 — Evolução: novos templates de assinatura (YouTube, Shorts e Spectrum).
+    TURBO_REDLINE("Painel Turbo · YouTube", "Cluster esportivo noturno, corte de giro RPM no grave e display OLED"),
+    SHORT_TURBO_REDLINE("Shorts · Painel Turbo", "Conta-giros em 9:16, shift-light no kick e túnel acelerando no drop"),
+    LASER_CAGE("Gaiola de Lasers · YouTube", "Palco de baile com telão LED P3, moving heads e faíscas frias no kick"),
+    SHORT_LASER_CAGE("Shorts · Gaiola de Lasers", "Palco 9:16 com telão LED P3, leques de laser no hat e cold sparks"),
+    COVER_BRUTAL_OLED("Player Brutalista · YouTube", "Fundo OLED puro, estética hardware em âmbar, osciloscópio e BPM/tom"),
+    SHORT_BRUTAL_OLED("Shorts · Player Brutalista", "Player OLED minimalista 9:16 em âmbar técnico, gancho e loop perfeito"),
+    SAULO_SONGS("Saulo Songs · Spectrum", "72 barras brancas com ponta vermelha, disco preto e impacto Phonk ACES"),
     CYBER_REACTOR("Cyber Reactor", "Anel duplo em contra-rotação, núcleo 3D e raios volumétricos"),
     NIGHTDRIVE("Nightdrive", "Neon limpo e espacial"),
     IMPACT("Impact", "Graves fortes e movimento"),
@@ -302,33 +320,38 @@ enum class StudioPreset(val label: String, val subtitle: String) {
      * the previous template's bars, title and custom effects. Saved projects are
      * untouched until the user explicitly applies a template.
      */
-    /** Shorts player templates (1.13.0): Cover Stage with a player card. */
+    /** Shorts player templates (1.13.0): Cover Stage with a player card, plus signature stages. */
     val isShort: Boolean get() = this == SHORT_PREVIEW || this == SHORT_GLASS || this == SHORT_CAPSULE ||
         this == SHORT_POSTER || this == SHORT_AURORA || this == SHORT_HORIZON ||
         this == SHORT_LASERS || this == SHORT_TUNNEL || this == SHORT_BLACK_PLAYER ||
-        this == SHORT_PAREDAO
-    /** Long YouTube templates built on the Cover Stage (16:9). */
+        this == SHORT_PAREDAO || this == SHORT_TURBO_REDLINE || this == SHORT_LASER_CAGE ||
+        this == SHORT_BRUTAL_OLED
+    /** Long YouTube templates built on the Cover Stage or signature stages (16:9). */
     val isCoverLong: Boolean get() = this == COVER_SPOTLIGHT || this == COVER_VITRINE ||
         this == COVER_NEON_SIDE || this == COVER_HORIZON || this == COVER_LIQUID ||
         this == COVER_MIX || this == COVER_HYPER || this == COVER_BLACK_PLAYER ||
-        this == PAREDAO
+        this == PAREDAO || this == TURBO_REDLINE || this == LASER_CAGE ||
+        this == COVER_BRUTAL_OLED
 
     fun curatedFor(current: VisualizerSettings): VisualizerSettings {
         val fresh = apply()
         val clean = CompositionProject()
         val keepsIdentity = this == FELINE || this == PHONK_PULSE || this == FELINE_REBORN ||
-            this == CYBER_REACTOR || isCoverLong || isShort || this == PAREDAO || this == SHORT_PAREDAO
+            this == CYBER_REACTOR || this == SAULO_SONGS || isCoverLong || isShort ||
+            this == PAREDAO || this == SHORT_PAREDAO
         fun noTitle(project: CompositionProject) = project.withLayer(
             project.layer(LayerId.TITLE).copy(visible = false))
         fun subduedSpectrum(project: CompositionProject, opacity: Float) = project.withLayer(
             project.layer(LayerId.SPECTRUM).copy(opacity = opacity,
                 audioRoute = AudioRoute.KICK, reactivity = .55f))
         val composition = when (this) {
-            FELINE, PHONK_PULSE, FELINE_REBORN, CYBER_REACTOR, PAREDAO, SHORT_PAREDAO -> clean // The shaders own spectrum, rain, fog and identity.
+            FELINE, PHONK_PULSE, FELINE_REBORN, CYBER_REACTOR, SAULO_SONGS,
+            PAREDAO, SHORT_PAREDAO, TURBO_REDLINE, SHORT_TURBO_REDLINE,
+            LASER_CAGE, SHORT_LASER_CAGE -> clean // The shaders own spectrum, rain, fog and identity.
             COVER_SPOTLIGHT, COVER_VITRINE, COVER_NEON_SIDE, COVER_HORIZON, COVER_LIQUID,
             SHORT_PREVIEW, SHORT_GLASS, SHORT_CAPSULE, SHORT_POSTER, SHORT_AURORA, SHORT_HORIZON,
             COVER_MIX, COVER_HYPER, SHORT_LASERS, SHORT_TUNNEL,
-            SHORT_BLACK_PLAYER, COVER_BLACK_PLAYER ->
+            SHORT_BLACK_PLAYER, COVER_BLACK_PLAYER, COVER_BRUTAL_OLED, SHORT_BRUTAL_OLED ->
                 clean // The cover (or its player) is the whole picture; no bars, no title.
             NIGHTDRIVE, IMPACT, SILK -> clean // preserve the familiar original looks
             MINIMAL -> noTitle(clean).withLayer(clean.layer(LayerId.PARTICLES).copy(visible = false))
@@ -341,6 +364,14 @@ enum class StudioPreset(val label: String, val subtitle: String) {
             AURA -> noTitle(clean).withLayer(clean.layer(LayerId.PARTICLES).copy(visible = false))
             CRIMSON, AVEE_REFERENCE -> clean // Native shaders own their particles.
         }
+        val keepsSong = this == PAREDAO || this == SHORT_PAREDAO ||
+            this == TURBO_REDLINE || this == SHORT_TURBO_REDLINE ||
+            this == LASER_CAGE || this == SHORT_LASER_CAGE
+        val sameSignatureFormat = (this == TURBO_REDLINE || this == SHORT_TURBO_REDLINE) && current.isTurboDash ||
+            (this == LASER_CAGE || this == SHORT_LASER_CAGE) && current.isLaserCage
+        val fixedFormat = this == PAREDAO || this == SHORT_PAREDAO ||
+            this == TURBO_REDLINE || this == SHORT_TURBO_REDLINE ||
+            this == LASER_CAGE || this == SHORT_LASER_CAGE
         return fresh.copy(
             quality = current.quality,
             beatSyncEnabled = current.beatSyncEnabled,
@@ -362,16 +393,15 @@ enum class StudioPreset(val label: String, val subtitle: String) {
             centerTextEnabled = (keepsIdentity && !fresh.isCoverStage) || this == NIGHTDRIVE || this == IMPACT || this == SILK ||
                 this == CRIMSON || this == AVEE_REFERENCE,
             templateTransition = fresh.templateTransition,
-            // The Paredão prints the song name under the wall: keep what the
-            // creator already typed when switching into it.
-            songTitle = if (this == PAREDAO || this == SHORT_PAREDAO) current.songTitle else fresh.songTitle,
-            songArtist = if (this == PAREDAO || this == SHORT_PAREDAO) current.songArtist else fresh.songArtist,
-            // Switching between the two Paredão formats keeps the creator's
-            // series/centre/controls; only the framing changes.
+            // Signature stages print the song name under the stage: keep what the creator already typed.
+            songTitle = if (keepsSong) current.songTitle else fresh.songTitle,
+            songArtist = if (keepsSong) current.songArtist else fresh.songArtist,
+            // Switching between formats keeps the creator's controls; only the framing changes.
             paredao = if ((this == PAREDAO || this == SHORT_PAREDAO) &&
                 current.isParedao) current.paredao else fresh.paredao,
+            signatureStage = if (sameSignatureFormat) current.signatureStage else fresh.signatureStage,
             composition = composition,
-            exportSize = if (this == PAREDAO || this == SHORT_PAREDAO) fresh.exportSize else current.exportSize,
+            exportSize = if (fixedFormat) fresh.exportSize else current.exportSize,
             exportFps = current.exportFps,
             // The auto-preset switch and the Reborn sequence belong to the
             // creator, not to the template: applying a template keeps them.
@@ -414,6 +444,24 @@ enum class StudioPreset(val label: String, val subtitle: String) {
             showPerformanceHud = false, centerText = "SAULO SONGS",
             centerTextEnabled = true, logoPeriodSeconds = 4f, showTimecode = true
         )
+        SAULO_SONGS -> FELINE_REBORN.apply().copy(
+            colorMode = StudioColorMode.GRADIENT,
+            customColorTop = "#FFFFFF", customColorMiddle = "#FF2236",
+            customColorBottom = "#280409",
+            barCount = 72, radius = .39f, thickness = .58f,
+            glowStrength = .72f, bassStrength = .88f,
+            beatSyncImpact = 1.50f, spectrumPunch = 1.15f,
+            shakeStrength = .52f, shakeMode = ShakeMode.IMPACT,
+            cameraPreset = CameraShakePreset.PHONK,
+            zoomStrength = .16f, chromaticStrength = .10f,
+            vignetteStrength = .32f, filmGrain = .08f,
+            rebornAccent = RebornAccent.BLOOD, rebornAccentMix = .55f,
+            rebornDistortion = .14f, rebornGlitch = .18f,
+            rebornEmbers = .42f, rebornSweep = .24f,
+            cinemaMode = CinemaMode.PHONK_OVERDRIVE, cinemaFlare = .45f,
+            beatFlash = 0f, flashStrength = 0f, impactFrames = false,
+            centerText = "SAULO SONGS", centerTextEnabled = true, showTimecode = true
+        )
         COVER_SPOTLIGHT -> coverStageBase(CoverStageControls.spotlight())
         COVER_VITRINE -> coverStageBase(CoverStageControls.vitrine())
         SHORT_PREVIEW -> coverStageBase(CoverStageControls.shortPreview())
@@ -431,8 +479,18 @@ enum class StudioPreset(val label: String, val subtitle: String) {
         SHORT_TUNNEL -> coverStageBase(CoverStageControls.shortTunnel())
         SHORT_BLACK_PLAYER -> coverStageBase(CoverStageControls.shortBlackPlayer())
         COVER_BLACK_PLAYER -> coverStageBase(CoverStageControls.blackPlayer())
+        COVER_BRUTAL_OLED -> coverStageBase(CoverStageControls.brutalOled())
+        SHORT_BRUTAL_OLED -> coverStageBase(CoverStageControls.shortBrutalOled())
         PAREDAO -> paredaoBase(ExportSize.LANDSCAPE_1080)
         SHORT_PAREDAO -> paredaoBase(ExportSize.PORTRAIT_1080)
+        TURBO_REDLINE -> signatureStageBase(StudioScene.TURBO_DASH,
+            SignatureStageControls.turboDefault(), ExportSize.LANDSCAPE_1080)
+        SHORT_TURBO_REDLINE -> signatureStageBase(StudioScene.TURBO_DASH,
+            SignatureStageControls.turboDefault(), ExportSize.PORTRAIT_1080)
+        LASER_CAGE -> signatureStageBase(StudioScene.LASER_CAGE,
+            SignatureStageControls.laserCageDefault(), ExportSize.LANDSCAPE_1080)
+        SHORT_LASER_CAGE -> signatureStageBase(StudioScene.LASER_CAGE,
+            SignatureStageControls.laserCageDefault(), ExportSize.PORTRAIT_1080)
         CYBER_REACTOR -> FELINE.apply().copy(
             scene = StudioScene.CYBER_REACTOR,
             colorMode = StudioColorMode.GRADIENT,
@@ -597,6 +655,30 @@ enum class StudioPreset(val label: String, val subtitle: String) {
         exportSize = exportSize
     )
 
+    private fun signatureStageBase(
+        scene: StudioScene,
+        controls: SignatureStageControls,
+        exportSize: ExportSize
+    ) = VisualizerSettings(
+        scene = scene, gpuPreviewEnabled = true,
+        signatureStage = controls,
+        colorMode = StudioColorMode.GRADIENT,
+        customColorTop = StudioHex.encode(controls.palette.primary),
+        customColorMiddle = StudioHex.encode(controls.palette.primary),
+        customColorBottom = StudioHex.encode(controls.palette.support),
+        glowStrength = .62f, bassStrength = .82f,
+        beatSyncImpact = 1.35f, spectrumPunch = 1.05f,
+        shakeStrength = .40f, shakeMode = ShakeMode.IMPACT,
+        cameraPreset = CameraShakePreset.PHONK,
+        zoomStrength = .10f, chromaticStrength = .05f, trailStrength = 0f,
+        vignetteStrength = .26f, filmGrain = .07f, flashStrength = 0f,
+        beatFlash = 0f, impactFrames = false,
+        particlesEnabled = false, showPerformanceHud = false,
+        centerText = "SAULO SONGS", centerTextEnabled = true,
+        showTimecode = false, songCardEnabled = false,
+        exportSize = exportSize
+    )
+
     /**
      * Cover Stage base: the cover shader owns blur, vignette, grain and beat, so the
      * generic composite stays neutral (no camera kick, no bars, no title, no timecode).
@@ -619,3 +701,16 @@ val VisualizerSettings.isCoverStage: Boolean get() = scene == StudioScene.COVER_
 
 /** True for the Paredão de Som scene (both formats). */
 val VisualizerSettings.isParedao: Boolean get() = scene == StudioScene.PAREDAO
+
+/** True for the Painel Turbo / Redline scene (both formats). */
+val VisualizerSettings.isTurboDash: Boolean get() = scene == StudioScene.TURBO_DASH
+
+/** True for the Gaiola de Lasers / Baile scene (both formats). */
+val VisualizerSettings.isLaserCage: Boolean get() = scene == StudioScene.LASER_CAGE
+
+/** True for the 1.69.0 signature stages (Turbo Dash & Laser Cage). */
+val VisualizerSettings.isSignatureStage: Boolean get() = isTurboDash || isLaserCage
+
+/** True for scenes that support the Lyrics Studio text overlay on top of the stage. */
+val VisualizerSettings.supportsLyricsOverlay: Boolean get() =
+    isCoverStage || isParedao || isSignatureStage

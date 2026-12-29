@@ -13,13 +13,16 @@ internal data class ExportAudioSample(
 
 /** Strictly bounded on-disk AAC spool. Not the user source file. */
 internal class ExportAudioSpool(private val file:File) {
+    companion object {
+        const val MAX_BYTES = 256L * 1024L * 1024L
+    }
     private val out=BufferedOutputStream(file.outputStream(),128*1024)
     private var position=0L
     private var finished=false
     fun append(data:ByteArray,ptsUs:Long,flags:Int=0):ExportAudioSample {
         check(!finished){"Áudio temporário já finalizado"}
         require(data.size in 1..2_097_152)
-        require(position+data.size<=64L*1024L*1024L){"Áudio excedeu cache temporário de 64 MiB"}
+        require(position+data.size<=MAX_BYTES){"Áudio excedeu cache temporário de 256 MiB"}
         val metadata=ExportAudioSample(position,data.size,ptsUs,flags)
         out.write(data)
         position+=data.size

@@ -32,14 +32,17 @@ enum class ParedaoSeries(
     SLOWED("Slowed", "Roxo e magenta suave, para slowed/reverb",
         Color(0xFF8A3FFC), Color(0xFFFF4FD8)),
     FUNK("Funk", "Ciano e verde-água, para funk brasileiro",
-        Color(0xFF00E5FF), Color(0xFF00FFB2))
+        Color(0xFF00E5FF), Color(0xFF00FFB2)),
+    CUSTOM("Personalizada", "Escolha duas cores livres para o paredão",
+        Color(0xFFFF2E88), Color(0xFF00E5FF))
 }
 
 /** What lives in the centre module of the wall. */
 enum class ParedaoCenterMode(val label: String, val subtitle: String) {
     SS("SS com coroa", "Só o monograma coroado, assinatura do canal"),
     CAPA("Capa", "A capa da música no módulo central"),
-    SS_CAPA("SS + capa", "Capa no centro e o SS coroando acima dela")
+    SS_CAPA("SS + capa", "Capa no centro e o SS coroando acima dela"),
+    LOGO("Logo próprio", "Seu logo PNG transparente no módulo central")
 }
 
 data class ParedaoControls(
@@ -72,8 +75,27 @@ data class ParedaoControls(
      * the encoder surface. Preview never pays for it. Capped by output size
      * and the driver's max texture (see ParedaoQuality.ssaaFactor).
      */
-    val maxQualitySsaa: Boolean = true
+    val maxQualitySsaa: Boolean = true,
+    /** 1.69.0: allow hiding the bottom song title/artist cleanly. */
+    val showTitle: Boolean = true,
+    /** 1.69.0: custom neon pair used when [series] is [ParedaoSeries.CUSTOM]. */
+    val customPrimaryHex: String = "#FF2E88",
+    val customSupportHex: String = "#00E5FF",
+    /** 1.69.0: optical refraction shockwave ring on strong kicks and drops. */
+    val shockwave: Float = 0.55f,
+    /** 1.69.0: elastic pre-drop suction/tape-stop tension in the last 400 ms before a drop. */
+    val preDropSuction: Float = 0.65f,
+    /** 1.69.0: refractive raindrops running down the camera glass, jumping on kicks. */
+    val lensRain: Float = 0f
 ) {
+    fun resolvedPrimary(): Color =
+        if (series == ParedaoSeries.CUSTOM) StudioHex.color(customPrimaryHex, series.primary)
+        else series.primary
+
+    fun resolvedSupport(): Color =
+        if (series == ParedaoSeries.CUSTOM) StudioHex.color(customSupportHex, series.support)
+        else series.support
+
     fun sanitized() = copy(
         conePush = conePush.paredaoValid(0f, 2f, 1f),
         ledIntensity = ledIntensity.paredaoValid(0f, 2f, 1f),
@@ -81,7 +103,12 @@ data class ParedaoControls(
         choreography = choreography.paredaoValid(0f, 1.5f, 1f),
         camera = camera.paredaoValid(0f, 1.5f, 1f),
         smoke = smoke.paredaoValid(0f, 2f, 1f),
-        embers = embers.paredaoValid(0f, 2f, 1f)
+        embers = embers.paredaoValid(0f, 2f, 1f),
+        customPrimaryHex = StudioHex.safe(customPrimaryHex, "#FF2E88"),
+        customSupportHex = StudioHex.safe(customSupportHex, "#00E5FF"),
+        shockwave = shockwave.paredaoValid(0f, 1.5f, 0.55f),
+        preDropSuction = preDropSuction.paredaoValid(0f, 1.5f, 0.65f),
+        lensRain = lensRain.paredaoValid(0f, 1.5f, 0f)
     )
 }
 

@@ -366,6 +366,10 @@ enum class StudioPreset(val label: String, val subtitle: String) {
             // creator already typed when switching into it.
             songTitle = if (this == PAREDAO || this == SHORT_PAREDAO) current.songTitle else fresh.songTitle,
             songArtist = if (this == PAREDAO || this == SHORT_PAREDAO) current.songArtist else fresh.songArtist,
+            // Switching between the two Paredão formats keeps the creator's
+            // series/centre/controls; only the framing changes.
+            paredao = if ((this == PAREDAO || this == SHORT_PAREDAO) &&
+                current.isParedao) current.paredao else fresh.paredao,
             composition = composition,
             exportSize = if (this == PAREDAO || this == SHORT_PAREDAO) fresh.exportSize else current.exportSize,
             exportFps = current.exportFps,

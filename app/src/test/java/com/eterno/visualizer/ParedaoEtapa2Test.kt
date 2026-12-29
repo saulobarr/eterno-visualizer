@@ -207,6 +207,14 @@ class ParedaoEtapa2Test {
         assertTrue(panel.contains("Qualidade máxima na exportação"))
         assertTrue(panel.contains("internal fun ParedaoStudioControls(args: ParedaoPanelArgs)"))
         assertTrue(panel.lines().size <= 220)
+        // Switching Paredão format keeps series/controls, changes framing.
+        val tuned = StudioPreset.PAREDAO.apply().copy(
+            paredao = ParedaoControls(series = ParedaoSeries.HARDTEKK,
+                choreography = 0.5f), songTitle = "Teste")
+        val shorts = StudioPreset.SHORT_PAREDAO.curatedFor(tuned)
+        assertEquals(ParedaoSeries.HARDTEKK, shorts.paredao.series)
+        assertEquals(0.5f, shorts.paredao.choreography, 0f)
+        assertEquals(ExportSize.PORTRAIT_1080, shorts.exportSize)
         // Preset POST: a whisper of grain, still no flash.
         val preset = StudioPreset.PAREDAO.apply()
         assertTrue(preset.filmGrain > 0f)

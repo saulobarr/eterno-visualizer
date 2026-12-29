@@ -1,5 +1,6 @@
 package com.eterno.visualizer
 
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -148,5 +149,49 @@ class ParedaoEtapa2Test {
         assertEquals(1.4f, migrated.paredao.conePush, 0.001f)
         assertEquals(1f, migrated.paredao.choreography, 0f)
         assertTrue(migrated.paredao.maxQualitySsaa)
+    }
+
+    @Test fun shaderAndRendererWireEtapa2() {
+        fun src(name: String) =
+            (File("app/src/main/java/com/eterno/visualizer/$name").takeIf { it.exists() }
+                ?: File("src/main/java/com/eterno/visualizer/$name")).readText()
+        val fs = ParedaoShader.FRAGMENT
+        listOf("uniform vec4 uSections;", "uniform vec4 uCamera;",
+            "uniform vec4 uEchoAge;", "uniform vec4 uEchoStrength;",
+            "uniform float uChoreo;", "uniform float uSmokeCtl;",
+            "uniform float uEmberCtl;", "uniform vec2 uWallHalf;",
+            "uniform vec2 uPanelC;")
+            .forEach { assertTrue(it, fs.contains(it)) }
+        assertTrue(fs.contains("fogFar") && fs.contains("groundFog"))
+        assertTrue(fs.contains("float embers("))
+        assertTrue(fs.contains("uEchoAge[i]"))
+        assertTrue(fs.contains("beatChase"))
+        assertTrue(fs.contains("centreRefl"))
+        assertTrue(fs.contains("camP(pRaw, 0.42)"))
+        assertFalse(fs.contains("strobe", ignoreCase = true))
+        val r = src("EternoGpuPreview.kt")
+        assertTrue(r.contains("ParedaoChoreography.evaluate("))
+        assertTrue(r.contains("beatFrame.recentKickAgesMs"))
+        assertTrue(r.contains("ParedaoLayout.frame(height > width)"))
+        assertTrue(r.contains("ParedaoQuality.ssaaFactor("))
+        assertTrue(r.contains("paredaoSsaa && requestedUs != null"))
+        val panel = src("ParedaoStudioControls.kt")
+        assertTrue(panel.contains("Coreografia por trecho"))
+        assertTrue(panel.contains("Qualidade máxima na exportação"))
+        assertTrue(panel.contains("internal fun ParedaoStudioControls(args: ParedaoPanelArgs)"))
+        assertTrue(panel.lines().size <= 220)
+        // Switching Paredão format keeps series/controls, changes framing.
+        val tuned = StudioPreset.PAREDAO.apply().copy(
+            paredao = ParedaoControls(series = ParedaoSeries.HARDTEKK,
+                choreography = 0.5f), songTitle = "Teste")
+        val shorts = StudioPreset.SHORT_PAREDAO.curatedFor(tuned)
+        assertEquals(ParedaoSeries.HARDTEKK, shorts.paredao.series)
+        assertEquals(0.5f, shorts.paredao.choreography, 0f)
+        assertEquals(ExportSize.PORTRAIT_1080, shorts.exportSize)
+        // Preset POST: a whisper of grain, still no flash.
+        val preset = StudioPreset.PAREDAO.apply()
+        assertTrue(preset.filmGrain > 0f)
+        assertEquals(0f, preset.beatFlash, 0f)
+        assertEquals(0f, preset.flashStrength, 0f)
     }
 }

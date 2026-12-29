@@ -195,6 +195,7 @@ internal class EternoGpuRenderer(
     private val auraSpectrumBytes = ByteBuffer.allocateDirect(64)
     private var auraSpectrumTexture = 0
     private var auraProgram = 0
+    private var paredaoProgram = 0
     private var crimsonProgram = 0
     private var felineProgram = 0
     private var felineMaskProgram = 0
@@ -569,6 +570,7 @@ internal class EternoGpuRenderer(
         // New Signature shader is compiled on first use: legacy scenes are immune
         // to unsupported driver syntax and remain safe on older devices.
         auraProgram = 0
+        paredaoProgram = 0
         crimsonProgram = 0
         felineProgram = 0
         rebornMaskProgram = 0
@@ -782,7 +784,7 @@ internal class EternoGpuRenderer(
             engine.update(levelsFlow.value, s, dt, frameUs)
         }
         if (s.scene == StudioScene.AURA || s.scene == StudioScene.CRIMSON ||
-            s.scene == StudioScene.REFERENCE || feline) {
+            s.scene == StudioScene.REFERENCE || s.scene == StudioScene.PAREDAO || feline) {
             // The PCM timeline is canonical; only use live FFT when it is unavailable.
             if (!offlineReady) {
                 val live = levelsFlow.value
@@ -839,7 +841,8 @@ internal class EternoGpuRenderer(
         } else 1f
         coverStageEco = quality == RenderQuality.ECO
         val auraTargets = s.scene == StudioScene.AURA ||
-            s.scene == StudioScene.CRIMSON || s.scene == StudioScene.REFERENCE || feline
+            s.scene == StudioScene.CRIMSON || s.scene == StudioScene.REFERENCE ||
+            s.scene == StudioScene.PAREDAO || feline
         val targetProfile = if (auraTargets) "aura:$quality:${requestedUs != null}:$sharpCard" else "legacy"
         if (scale != lastScale || targetProfile != lastTargetProfile) {
             // Native size (like the export) for the Shorts player, never the 960-1600 px cap.
@@ -881,7 +884,8 @@ internal class EternoGpuRenderer(
             if (nativeViz && (key == "SPECTRUM" ||
                     key == "PARTICLES" || key == "TITLE")) continue
             // Feline's ears/rain replace the generic spectrum bars and particles.
-            if (feline && (key == "SPECTRUM" || key == "PARTICLES")) continue
+            if ((feline || s.scene == StudioScene.PAREDAO) &&
+                (key == "SPECTRUM" || key == "PARTICLES")) continue
             when (key) {
                 "SPECTRUM" -> drawGeometry(s, renderSpectrum = true, renderParticles = false)
                 "PARTICLES" -> drawGeometry(s, renderSpectrum = false, renderParticles = true)
@@ -891,7 +895,8 @@ internal class EternoGpuRenderer(
                         s.scene == StudioScene.REFERENCE) && s.showTimecode)
                         drawCrimsonTimecode(s)
                     // Cover Stage draws its own song name in the corner.
-                    if (s.songCardEnabled && s.scene != StudioScene.COVER_STAGE) drawSongCard(s)
+                    if (s.songCardEnabled && s.scene != StudioScene.COVER_STAGE &&
+                        s.scene != StudioScene.PAREDAO) drawSongCard(s)
                 }
                 else -> if (key.startsWith("el")) {
                     s.composition.elements.firstOrNull { it.key == key }?.let { element ->
@@ -1131,6 +1136,10 @@ internal class EternoGpuRenderer(
             drawAura(s)
             return
         }
+        if (s.scene == StudioScene.PAREDAO) {
+            drawParedao(s)
+            return
+        }
         val chrome = s.scene == StudioScene.CHROME_PULSE
         val elements = s.templateId.isNotBlank() ||
             (s.scene != StudioScene.CLASSIC && !chrome)
@@ -1259,6 +1268,124 @@ internal class EternoGpuRenderer(
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
     }
 
+
+    /**
+     * Paredão de Som (1.65.0, etapa 1/MVP): one lazy-compiled procedural pass
+     * (Aura pattern). A driver refusal falls back to a dark frame with the
+     * song title, never a crash; the entry guard covers the rest. Musical
+     * decisions are resolved here from media time; the shader only draws.
+     */
+    private fun drawParedao(s: VisualizerSettings) {
+        if (paredaoProgram == 0) {
+            paredaoProgram = runCatching { link(FULLSCREEN_VS, ParedaoShader.FRAGMENT) }
+                .onFailure {
+                    Log.e("EternoParedao", "Shader do Paredão indisponível", it)
+                    EternoDiagnostics.record(appContext, "link:PAREDAO", s.scene.name, it)
+                }
+                .getOrDefault(-1)
+        }
+        if (paredaoProgram < 0) {
+            GLES30.glClearColor(.008f, .005f, .018f, 1f)
+            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+            drawParedaoTitle(s)
+            return
+        }
+        val controls = s.paredao.sanitized()
+        if (controls.centerMode != ParedaoCenterMode.SS) {
+            coverArt.ensure(s.backgroundImageUri, s.centerText,
+                albumArtPin ?: AlbumArtStore.current)
+        }
+        if (auraSpectrumTexture == 0) auraSpectrumTexture = createAuraSpectrumTexture()
+        auraSpectrumBytes.clear()
+        for (i in 0 until 64) {
+            val value = spectrumFrame[i].takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
+            auraSpectrumBytes.put((value * 255f).toInt().toByte())
+        }
+        auraSpectrumBytes.flip()
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE3)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, auraSpectrumTexture)
+        GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, 64, 1,
+            GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, auraSpectrumBytes)
+        CoverArtSource.crop(coverArt.width, coverArt.height, coverCrop)
+        val kickValid = beatOfflineReady && engine.kickAgeMs >= 0f
+        val kickStrength = if (kickValid)
+            (engine.kickConfidence * s.beatSyncImpact).coerceIn(0f, 1.5f) else 0f
+        val p = paredaoProgram
+        GLES30.glUseProgram(p)
+        texture(3, auraSpectrumTexture)
+        uniform1i(p, "uBands", 3)
+        texture(4, coverArt.id)
+        uniform1i(p, "uCover", 4)
+        uniform2f(p, "uCoverCrop", coverCrop[0], coverCrop[1])
+        uniform2f(p, "uAspect", width.toFloat(), height.toFloat())
+        // Media time only: preview and the frame-by-frame MP4 agree.
+        uniform1f(p, "uTime", mediaTimeMs / 1000f)
+        uniform1f(p, "uKick", ParedaoFrameLogic.kickEnvelope(
+            if (kickValid) engine.kickAgeMs else -1f, kickStrength))
+        uniform1f(p, "uKickAge", if (kickValid) engine.kickAgeMs * .001f else -1f)
+        uniform1f(p, "uKickStrength", kickStrength)
+        uniform1f(p, "uHat", beatFrame.hat.coerceIn(0f, 1f))
+        uniform1f(p, "uSnare", beatFrame.snare.coerceIn(0f, 1f))
+        uniform1f(p, "uDrop", beatFrame.drop.coerceIn(0f, 1f))
+        uniform1f(p, "uIntensity", beatFrame.intensity.coerceIn(0f, 1f))
+        uniform1f(p, "uSub", auraAudio.sub.coerceIn(0f, 1f))
+        uniform1f(p, "uHigh", (auraAudio.high + auraAudio.air * .3f).coerceIn(0f, 1f))
+        uniform1f(p, "uBeatPhase", beatFrame.beatPhase)
+        uniform1f(p, "uOpen", ParedaoFrameLogic.openAmount(beatFrame.drop, controls))
+        uniform1f(p, "uConePush", controls.conePush)
+        uniform1f(p, "uLed", controls.ledIntensity)
+        uniform1f(p, "uGlow", s.glowStrength)
+        uniform1f(p, "uCenterMode", when (controls.centerMode) {
+            ParedaoCenterMode.SS -> 0f
+            ParedaoCenterMode.CAPA -> 1f
+            ParedaoCenterMode.SS_CAPA -> 2f
+        })
+        val primary = controls.series.primary
+        val support = controls.series.support
+        uniform3f(p, "uColor0", primary.red, primary.green, primary.blue)
+        uniform3f(p, "uColor1", support.red, support.green, support.blue)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        drawParedaoTitle(s)
+    }
+
+    /** Song title + artist under the wall, always legible (same texture cache
+     *  as the song card; positioned clear of the TikTok caption zone in 9:16). */
+    private fun drawParedaoTitle(s: VisualizerSettings) {
+        if (titleProgram == 0) return
+        val title = s.songTitle.trim().ifEmpty { s.centerText.trim() }
+        val artist = s.songArtist.trim()
+        if (title.isEmpty() && artist.isEmpty()) return
+        val key = "$title\u0000$artist"
+        if (key != cachedSongCard || songCardTexture == 0) {
+            if (songCardTexture != 0)
+                GLES30.glDeleteTextures(1, intArrayOf(songCardTexture), 0)
+            songCardTexture = createSongCard(title, artist)
+            cachedSongCard = key
+        }
+        if (songCardTexture == 0) return
+        val portrait = height > width
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        GLES30.glUseProgram(titleProgram)
+        texture(2, songCardTexture)
+        uniform1i(titleProgram, "uLogo", 2)
+        uniform2f(titleProgram, "uAspect", width.toFloat(), height.toFloat())
+        uniform1f(titleProgram, "uOpacity", 1f)
+        uniform1f(titleProgram, "uReactive",
+            .35f * beatFrame.beat.coerceIn(0f, 1f))
+        // Title quad centre (short-side units): over the floor in 16:9,
+        // lower third in 9:16. Offset is twice the centre in TITLE_FS.
+        uniform2f(titleProgram, "uOffset", 0f, if (portrait) -1.24f else -0.74f)
+        uniform1f(titleProgram, "uScale", if (portrait) 1.30f else 1.45f)
+        uniform1f(titleProgram, "uRotation", 0f)
+        uniform1f(titleProgram, "uSoftMask", 0f)
+        val tint = s.paredao.sanitized().series.primary
+        uniform3f(titleProgram, "uTint", tint.red, tint.green, tint.blue)
+        uniform1f(titleProgram, "uRecolor", 0f)
+        uniform1f(titleProgram, "uIdentityGlow", 0f)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        GLES30.glDisable(GLES30.GL_BLEND)
+    }
 
     /** Feline · Avee Style: one pass for ears, rain, smoke, identity and grade. */
     /**
@@ -3858,7 +3985,8 @@ internal class EternoGpuRenderer(
         // Feline Reborn does the same, so it must not stack a title pass on top.
         if (s.scene == StudioScene.FELINE || s.scene == StudioScene.FELINE_REBORN ||
             s.scene == StudioScene.CYBER_REACTOR || s.scene == StudioScene.GENERATIVE_WORLD ||
-            s.scene == StudioScene.PHONK_PULSE || s.scene == StudioScene.COVER_STAGE) return
+            s.scene == StudioScene.PHONK_PULSE || s.scene == StudioScene.COVER_STAGE ||
+            s.scene == StudioScene.PAREDAO) return
         // Text identity off: the logo image (if any) is drawn by its own path.
         if (!s.centerNameTextEnabled) return
         GLES30.glEnable(GLES30.GL_BLEND)

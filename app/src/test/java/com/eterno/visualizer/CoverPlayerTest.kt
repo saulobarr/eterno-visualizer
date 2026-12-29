@@ -103,7 +103,9 @@ class CoverPlayerTest {
         assertEquals(CoverPlayerStyle.PREVIEW, StudioPreset.SHORT_PREVIEW.apply().cover.playerStyle)
         assertEquals(CoverPlayerStyle.GLASS, StudioPreset.SHORT_GLASS.apply().cover.playerStyle)
         assertEquals(CoverPlayerStyle.CAPSULE, StudioPreset.SHORT_CAPSULE.apply().cover.playerStyle)
-        assertTrue(StudioPreset.values().filter { it.isShort }.all { it.apply().isCoverStage })
+        // Shorts are Cover Stage players, plus the Paredão de Som scene (1.65.0).
+        assertTrue(StudioPreset.values().filter { it.isShort }
+            .all { it.apply().isCoverStage || it.apply().isParedao })
     }
 
     @Test fun shaderAndRendererContract() {

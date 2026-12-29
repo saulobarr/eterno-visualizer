@@ -153,6 +153,7 @@ internal object MainScreensLogic {
         // Legacy generative worlds (templates removed in 1.1.0) keep a neutral thumbnail.
         StudioScene.GENERATIVE_WORLD -> StudioPreset.CYBER_REACTOR
         StudioScene.COVER_STAGE -> StudioPreset.COVER_SPOTLIGHT
+        StudioScene.PAREDAO -> StudioPreset.PAREDAO
         StudioScene.REFERENCE -> StudioPreset.AVEE_REFERENCE
         StudioScene.AURA -> StudioPreset.AURA
         StudioScene.PRISM_ORB -> StudioPreset.PRISM_ORB
@@ -165,7 +166,8 @@ internal object MainScreensLogic {
     }
 
     /** Templates shown first: few, visually distinct. */
-    val featured = listOf(StudioPreset.COVER_SPOTLIGHT, StudioPreset.COVER_NEON_SIDE, StudioPreset.COVER_HORIZON,
+    val featured = listOf(StudioPreset.PAREDAO, StudioPreset.SHORT_PAREDAO,
+        StudioPreset.COVER_SPOTLIGHT, StudioPreset.COVER_NEON_SIDE, StudioPreset.COVER_HORIZON,
         StudioPreset.COVER_VITRINE, StudioPreset.SHORT_POSTER, StudioPreset.SHORT_HORIZON,
         StudioPreset.SHORT_BLACK_PLAYER, StudioPreset.SHORT_PREVIEW, StudioPreset.SHORT_GLASS, StudioPreset.SHORT_CAPSULE,
         StudioPreset.CYBER_REACTOR, StudioPreset.FELINE_REBORN, StudioPreset.PHONK_PULSE)
@@ -175,6 +177,7 @@ internal object MainScreensLogic {
             StudioScene.LYRICS -> "Lyrics"
             StudioScene.GENERATIVE_WORLD -> "Mundos Generativos (legado)"
             StudioScene.COVER_STAGE -> "Capa · YouTube"
+            StudioScene.PAREDAO -> "Paredão de Som"
             else -> presetFor(scene).label
         }
 
@@ -188,6 +191,7 @@ internal object MainScreensLogic {
     val gallery = listOf(StudioPreset.COVER_SPOTLIGHT, StudioPreset.COVER_VITRINE,
         StudioPreset.COVER_NEON_SIDE, StudioPreset.COVER_HORIZON, StudioPreset.COVER_LIQUID,
         StudioPreset.COVER_MIX, StudioPreset.COVER_HYPER, StudioPreset.COVER_BLACK_PLAYER,
+        StudioPreset.PAREDAO, StudioPreset.SHORT_PAREDAO,
         StudioPreset.SHORT_BLACK_PLAYER, StudioPreset.SHORT_PREVIEW, StudioPreset.SHORT_GLASS, StudioPreset.SHORT_CAPSULE,
         StudioPreset.SHORT_POSTER, StudioPreset.SHORT_AURORA, StudioPreset.SHORT_HORIZON,
         StudioPreset.SHORT_LASERS, StudioPreset.SHORT_TUNNEL,

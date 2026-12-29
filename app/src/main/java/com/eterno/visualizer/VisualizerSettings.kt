@@ -153,6 +153,8 @@ data class VisualizerSettings(
     val songCardMode: SongCardMode = SongCardMode.INTRO,
     // Individual controls for the source-inspired scene, not hardcoded values.
     val crimson: CrimsonControls = CrimsonControls(),
+    /** Paredão de Som (1.65.0): grouped controls, outside CoverStageControls. */
+    val paredao: ParedaoControls = ParedaoControls(),
     val composition: CompositionProject = CompositionProject(),
     val exportSize: ExportSize = ExportSize.PORTRAIT_1080,
     val exportFps: Int = 30,
@@ -211,6 +213,8 @@ enum class StudioScene {
     GENERATIVE_WORLD,
     /** Cover Stage (1.1.0): the song cover, sharp in the centre over itself enlarged and blurred. */
     COVER_STAGE,
+    /** Paredão de Som (1.65.0): procedural speaker wall, crowned SS centre. */
+    PAREDAO,
     /** Lyrics Studio project: background + animated text only (no spectrum). */
     LYRICS
 }
@@ -276,6 +280,9 @@ enum class StudioPreset(val label: String, val subtitle: String) {
     // Player Preto (1.61.0): the founder's black-and-red reference, Shorts and long.
     SHORT_BLACK_PLAYER("Shorts · Player Preto", "Preto e vermelho: capa pequena, onda correndo e pulso no grave"),
     COVER_BLACK_PLAYER("Player Preto · YouTube", "Preto e vermelho: capa pequena, onda correndo e pulso no grave"),
+    // Paredão de Som (1.65.0, etapa 1/MVP): assinatura do canal, YouTube e Shorts.
+    PAREDAO("Paredão de Som · YouTube", "Parede de caixas de baile, SS coroado no centro e o grave empurrando"),
+    SHORT_PAREDAO("Shorts · Paredão de Som", "O paredão em 9:16: SS coroado, LEDs no hat e abertura no drop"),
     CYBER_REACTOR("Cyber Reactor", "Anel duplo em contra-rotação, núcleo 3D e raios volumétricos"),
     NIGHTDRIVE("Nightdrive", "Neon limpo e espacial"),
     IMPACT("Impact", "Graves fortes e movimento"),
@@ -298,24 +305,26 @@ enum class StudioPreset(val label: String, val subtitle: String) {
     /** Shorts player templates (1.13.0): Cover Stage with a player card. */
     val isShort: Boolean get() = this == SHORT_PREVIEW || this == SHORT_GLASS || this == SHORT_CAPSULE ||
         this == SHORT_POSTER || this == SHORT_AURORA || this == SHORT_HORIZON ||
-        this == SHORT_LASERS || this == SHORT_TUNNEL || this == SHORT_BLACK_PLAYER
+        this == SHORT_LASERS || this == SHORT_TUNNEL || this == SHORT_BLACK_PLAYER ||
+        this == SHORT_PAREDAO
     /** Long YouTube templates built on the Cover Stage (16:9). */
     val isCoverLong: Boolean get() = this == COVER_SPOTLIGHT || this == COVER_VITRINE ||
         this == COVER_NEON_SIDE || this == COVER_HORIZON || this == COVER_LIQUID ||
-        this == COVER_MIX || this == COVER_HYPER || this == COVER_BLACK_PLAYER
+        this == COVER_MIX || this == COVER_HYPER || this == COVER_BLACK_PLAYER ||
+        this == PAREDAO
 
     fun curatedFor(current: VisualizerSettings): VisualizerSettings {
         val fresh = apply()
         val clean = CompositionProject()
         val keepsIdentity = this == FELINE || this == PHONK_PULSE || this == FELINE_REBORN ||
-            this == CYBER_REACTOR || isCoverLong || isShort
+            this == CYBER_REACTOR || isCoverLong || isShort || this == PAREDAO || this == SHORT_PAREDAO
         fun noTitle(project: CompositionProject) = project.withLayer(
             project.layer(LayerId.TITLE).copy(visible = false))
         fun subduedSpectrum(project: CompositionProject, opacity: Float) = project.withLayer(
             project.layer(LayerId.SPECTRUM).copy(opacity = opacity,
                 audioRoute = AudioRoute.KICK, reactivity = .55f))
         val composition = when (this) {
-            FELINE, PHONK_PULSE, FELINE_REBORN, CYBER_REACTOR -> clean // The shaders own spectrum, rain, fog and identity.
+            FELINE, PHONK_PULSE, FELINE_REBORN, CYBER_REACTOR, PAREDAO, SHORT_PAREDAO -> clean // The shaders own spectrum, rain, fog and identity.
             COVER_SPOTLIGHT, COVER_VITRINE, COVER_NEON_SIDE, COVER_HORIZON, COVER_LIQUID,
             SHORT_PREVIEW, SHORT_GLASS, SHORT_CAPSULE, SHORT_POSTER, SHORT_AURORA, SHORT_HORIZON,
             COVER_MIX, COVER_HYPER, SHORT_LASERS, SHORT_TUNNEL,
@@ -353,8 +362,12 @@ enum class StudioPreset(val label: String, val subtitle: String) {
             centerTextEnabled = (keepsIdentity && !fresh.isCoverStage) || this == NIGHTDRIVE || this == IMPACT || this == SILK ||
                 this == CRIMSON || this == AVEE_REFERENCE,
             templateTransition = fresh.templateTransition,
+            // The Paredão prints the song name under the wall: keep what the
+            // creator already typed when switching into it.
+            songTitle = if (this == PAREDAO || this == SHORT_PAREDAO) current.songTitle else fresh.songTitle,
+            songArtist = if (this == PAREDAO || this == SHORT_PAREDAO) current.songArtist else fresh.songArtist,
             composition = composition,
-            exportSize = current.exportSize,
+            exportSize = if (this == PAREDAO || this == SHORT_PAREDAO) fresh.exportSize else current.exportSize,
             exportFps = current.exportFps,
             // The auto-preset switch and the Reborn sequence belong to the
             // creator, not to the template: applying a template keeps them.
@@ -414,6 +427,8 @@ enum class StudioPreset(val label: String, val subtitle: String) {
         SHORT_TUNNEL -> coverStageBase(CoverStageControls.shortTunnel())
         SHORT_BLACK_PLAYER -> coverStageBase(CoverStageControls.shortBlackPlayer())
         COVER_BLACK_PLAYER -> coverStageBase(CoverStageControls.blackPlayer())
+        PAREDAO -> paredaoBase(ExportSize.LANDSCAPE_1080)
+        SHORT_PAREDAO -> paredaoBase(ExportSize.PORTRAIT_1080)
         CYBER_REACTOR -> FELINE.apply().copy(
             scene = StudioScene.CYBER_REACTOR,
             colorMode = StudioColorMode.GRADIENT,
@@ -554,6 +569,30 @@ enum class StudioPreset(val label: String, val subtitle: String) {
     }
 
     /**
+     * Paredão de Som base (etapa 1/MVP): the shader owns the wall, the SS/cover
+     * centre and the title; the generic composite only adds bloom, a camera
+     * punch on the kick and vignette. No flash, no timecode, no bars.
+     */
+    private fun paredaoBase(exportSize: ExportSize) = VisualizerSettings(
+        scene = StudioScene.PAREDAO, gpuPreviewEnabled = true,
+        paredao = ParedaoControls(),
+        colorMode = StudioColorMode.GRADIENT,
+        customColorTop = "#FF2E88", customColorMiddle = "#FF2E88",
+        customColorBottom = "#7B2FFF",
+        glowStrength = .65f, bassStrength = .80f,
+        beatSyncImpact = 1.35f, spectrumPunch = 1.05f,
+        shakeStrength = .45f, shakeMode = ShakeMode.IMPACT,
+        cameraPreset = CameraShakePreset.PHONK,
+        zoomStrength = .12f, chromaticStrength = .06f, trailStrength = 0f,
+        vignetteStrength = .28f, filmGrain = 0f, flashStrength = 0f,
+        beatFlash = 0f, impactFrames = false,
+        particlesEnabled = false, showPerformanceHud = false,
+        centerText = "SAULO SONGS", centerTextEnabled = true,
+        showTimecode = false, songCardEnabled = false,
+        exportSize = exportSize
+    )
+
+    /**
      * Cover Stage base: the cover shader owns blur, vignette, grain and beat, so the
      * generic composite stays neutral (no camera kick, no bars, no title, no timecode).
      */
@@ -572,3 +611,6 @@ enum class StudioPreset(val label: String, val subtitle: String) {
 
 /** True for the Cover Stage templates. */
 val VisualizerSettings.isCoverStage: Boolean get() = scene == StudioScene.COVER_STAGE
+
+/** True for the Paredão de Som scene (both formats). */
+val VisualizerSettings.isParedao: Boolean get() = scene == StudioScene.PAREDAO

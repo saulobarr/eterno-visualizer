@@ -1,0 +1,99 @@
+package com.eterno.visualizer
+
+import androidx.compose.ui.graphics.Color
+import kotlin.math.exp
+
+/**
+ * Paredão de Som (1.65.0, etapa 1/MVP): grouped controls for the signature
+ * speaker-wall scene. Kept in its own data class, outside
+ * [CoverStageControls] (which is at the JVM constructor limit — the
+ * VerifyError lesson of block 62), and stored as one JSON object with
+ * defaults, so old projects open unchanged.
+ *
+ * Every field is consumed by [ParedaoShader] through the renderer, in the
+ * preview and in the MP4 alike. Musical decisions (kick envelope, drop
+ * opening) are resolved in Kotlin from the analysed media time; the shader
+ * only draws.
+ */
+
+/** Colour series: one tap recolours LEDs, halo, SS, beams and floor. */
+enum class ParedaoSeries(
+    val label: String,
+    val subtitle: String,
+    /** Main neon. */
+    val primary: Color,
+    /** Support neon (the diagonal gradient runs primary -> support). */
+    val support: Color
+) {
+    MARCA("Marca Saulo Songs", "Rosa neon e roxo, a identidade do canal",
+        Color(0xFFFF2E88), Color(0xFF7B2FFF)),
+    HARDTEKK("Hardtekk", "Vermelho e laranja brasa, para o hardtekkk pesado",
+        Color(0xFFFF1E1E), Color(0xFFFF6A00)),
+    SLOWED("Slowed", "Roxo e magenta suave, para slowed/reverb",
+        Color(0xFF8A3FFC), Color(0xFFFF4FD8)),
+    FUNK("Funk", "Ciano e verde-água, para funk brasileiro",
+        Color(0xFF00E5FF), Color(0xFF00FFB2))
+}
+
+/** What lives in the centre module of the wall. */
+enum class ParedaoCenterMode(val label: String, val subtitle: String) {
+    SS("SS com coroa", "Só o monograma coroado, assinatura do canal"),
+    CAPA("Capa", "A capa da música no módulo central"),
+    SS_CAPA("SS + capa", "Capa no centro e o SS coroando acima dela")
+}
+
+data class ParedaoControls(
+    val series: ParedaoSeries = ParedaoSeries.MARCA,
+    val centerMode: ParedaoCenterMode = ParedaoCenterMode.SS,
+    /** Cone/wall push on the kick. 1 = approved MVP look, 0 = still cones. */
+    val conePush: Float = 1f,
+    /** LED strips, beams and halo intensity ("luz de baile"). */
+    val ledIntensity: Float = 1f,
+    /** The wall halves slide open on the drop. */
+    val dropOpen: Boolean = true,
+    /** How far the wall opens on the drop. */
+    val dropOpenStrength: Float = 1f
+) {
+    fun sanitized() = copy(
+        conePush = conePush.paredaoValid(0f, 2f, 1f),
+        ledIntensity = ledIntensity.paredaoValid(0f, 2f, 1f),
+        dropOpenStrength = dropOpenStrength.paredaoValid(0f, 1.5f, 1f)
+    )
+}
+
+private fun Float.paredaoValid(low: Float, high: Float, fallback: Float): Float =
+    if (isFinite()) coerceIn(low, high) else fallback
+
+/** Pure media-time choreography for the MVP, tested on the JVM. */
+internal object ParedaoFrameLogic {
+    /**
+     * Kick envelope from the timestamped kick age only (no frame history):
+     * fast attack, ~180 ms elastic decay with a small rebound, so preview
+     * and the frame-by-frame export agree at any media time.
+     */
+    fun kickEnvelope(kickAgeMs: Float, strength: Float): Float {
+        if (!kickAgeMs.isFinite() || kickAgeMs < 0f || kickAgeMs > 700f) return 0f
+        val s = if (strength.isFinite()) strength.coerceIn(0f, 1.5f) else 0f
+        val decay = exp(-kickAgeMs / 150f)
+        val reboundAge = (kickAgeMs - 230f) / 75f
+        val rebound = 0.22f * exp(-reboundAge * reboundAge)
+        return (s * (decay - rebound)).coerceIn(0f, 1.5f)
+    }
+
+    /**
+     * Wall opening 0..~1.2 from the analysed drop envelope. Disabled (or a
+     * zero strength) means the wall never opens; the rest of the
+     * choreography is untouched.
+     */
+    fun openAmount(drop: Float, controls: ParedaoControls): Float {
+        val c = controls.sanitized()
+        if (!c.dropOpen || c.dropOpenStrength <= 0f) return 0f
+        val d = if (drop.isFinite()) drop.coerceIn(0f, 1f) else 0f
+        val eased = d * d * (3f - 2f * d)
+        return (eased * c.dropOpenStrength).coerceIn(0f, 1.2f)
+    }
+
+    /** Speaker grid per format: the same scene, reframed. */
+    fun gridColumns(aspect: Float): Int = if (aspect < 1f) 4 else 7
+    fun gridRows(aspect: Float): Int = if (aspect < 1f) 6 else 4
+}

@@ -233,6 +233,17 @@ internal object VisualizerProjectStore {
                 put("secondLogoScale", s.crimson.secondLogoScale.toDouble())
                 put("motionLevel", s.crimson.motionLevel.toDouble())
             })
+            // Paredão de Som (1.65.0): grouped controls; absent in old
+            // projects, which then open with the defaults.
+            put("paredao", JSONObject().apply {
+                val pc = s.paredao.sanitized()
+                put("series", pc.series.name)
+                put("centerMode", pc.centerMode.name)
+                put("conePush", pc.conePush.toDouble())
+                put("ledIntensity", pc.ledIntensity.toDouble())
+                put("dropOpen", pc.dropOpen)
+                put("dropOpenStrength", pc.dropOpenStrength.toDouble())
+            })
             put("exportSize", s.exportSize.name)
             put("exportFps", s.exportFps)
             put("cover", CoverStageJson.write(s.cover))
@@ -445,6 +456,21 @@ internal object VisualizerProjectStore {
                         motionLevel = param("motionLevel", defaults.motionLevel)
                     ).sanitized()
                 } ?: CrimsonControls(),
+                paredao = json.optJSONObject("paredao")?.let { o ->
+                    val defaults = ParedaoControls()
+                    fun param(name: String, base: Float) =
+                        o.optDouble(name, base.toDouble()).toFloat()
+                    ParedaoControls(
+                        series = enumOr(o.optString("series", defaults.series.name),
+                            ParedaoSeries.values(), defaults.series),
+                        centerMode = enumOr(o.optString("centerMode", defaults.centerMode.name),
+                            ParedaoCenterMode.values(), defaults.centerMode),
+                        conePush = param("conePush", defaults.conePush),
+                        ledIntensity = param("ledIntensity", defaults.ledIntensity),
+                        dropOpen = o.optBoolean("dropOpen", defaults.dropOpen),
+                        dropOpenStrength = param("dropOpenStrength", defaults.dropOpenStrength)
+                    ).sanitized()
+                } ?: ParedaoControls(),
                 cover = CoverStageJson.read(json.optJSONObject("cover")),
                 exportSize = runCatching { enumValueOf<ExportSize>(json.optString("exportSize")) }
                     .getOrDefault(d.exportSize),

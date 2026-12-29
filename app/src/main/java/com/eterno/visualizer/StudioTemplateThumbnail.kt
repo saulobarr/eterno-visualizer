@@ -397,6 +397,58 @@ internal fun StudioTemplateThumbnail(
                         Offset(center.x+d*sin(a).toFloat(),center.y-d*cos(a).toFloat()))
                 }
             }
+            // Paredão de Som: speaker wall, crowned SS in the centre, LEDs lit.
+            StudioPreset.PAREDAO, StudioPreset.SHORT_PAREDAO -> {
+                val pink=Color(0xFFFF2E88); val purple=Color(0xFF7B2FFF)
+                drawRect(Color(0xFF05040C))
+                drawCircle(Brush.radialGradient(listOf(purple.copy(alpha=.45f),Color.Transparent),
+                    center,w*.55f),w*.55f,center)
+                val cols=if(preset==StudioPreset.PAREDAO) 7 else 4
+                val rows=if(preset==StudioPreset.PAREDAO) 4 else 6
+                val cw=w*.92f/cols; val ch=h*.82f/rows
+                val x0=w*.04f; val y0=h*.05f
+                for(cx in 0 until cols) for(cy in 0 until rows) {
+                    val tl=Offset(x0+cw*cx+cw*.05f,y0+ch*cy+ch*.05f)
+                    val sz=androidx.compose.ui.geometry.Size(cw*.90f,ch*.90f)
+                    drawRoundRect(Color(0xFF14161F),tl,sz,
+                        androidx.compose.ui.geometry.CornerRadius(ch*.08f))
+                    val cc=Offset(tl.x+sz.width/2f,tl.y+sz.height*.44f)
+                    val r=min(sz.width,sz.height)*.30f
+                    drawCircle(Color(0xFF262A38),r,cc)
+                    drawCircle(pink.copy(alpha=.55f),r,cc,style=Stroke(1.dp.toPx()))
+                    drawCircle(Color(0xFF0B0C12),r*.38f,cc)
+                    drawLine(if((cx+cy)%2==0) pink else purple,
+                        Offset(tl.x+sz.width*.18f,tl.y+sz.height*.86f),
+                        Offset(tl.x+sz.width*.82f,tl.y+sz.height*.86f),1.6.dp.toPx(),
+                        cap=androidx.compose.ui.graphics.StrokeCap.Round)
+                }
+                val pw=w*.34f; val ph=h*.46f
+                val ptl=Offset(w*.5f-pw/2f,h*.5f-ph/2f)
+                drawRoundRect(Color(0xFF0A0616),ptl,androidx.compose.ui.geometry.Size(pw,ph),
+                    androidx.compose.ui.geometry.CornerRadius(ph*.10f))
+                drawRoundRect(pink,ptl,androidx.compose.ui.geometry.Size(pw,ph),
+                    androidx.compose.ui.geometry.CornerRadius(ph*.10f),style=Stroke(1.4.dp.toPx()))
+                // Crown over two S arcs.
+                val crown=Path()
+                val kx=w*.5f; val ky=h*.5f-ph*.30f; val kw=pw*.26f; val kh=ph*.16f
+                crown.moveTo(kx-kw,ky+kh); crown.lineTo(kx-kw,ky-kh*.4f)
+                crown.lineTo(kx-kw*.45f,ky+kh*.25f); crown.lineTo(kx,ky-kh)
+                crown.lineTo(kx+kw*.45f,ky+kh*.25f); crown.lineTo(kx+kw,ky-kh*.4f)
+                crown.lineTo(kx+kw,ky+kh); crown.close()
+                drawPath(crown,pink,style=Stroke(1.6.dp.toPx()))
+                for(sgn in listOf(-1f,1f)) {
+                    val sp=Path(); val sx=w*.5f+sgn*pw*.17f; val sy=h*.56f
+                    val sr=pw*.13f
+                    sp.moveTo(sx+sr,sy-sr*1.15f)
+                    sp.cubicTo(sx-sr*1.3f,sy-sr*1.5f,sx-sr*1.2f,sy-sr*.1f,sx,sy)
+                    sp.cubicTo(sx+sr*1.2f,sy+sr*.1f,sx+sr*1.3f,sy+sr*1.4f,sx-sr,sy+sr*1.25f)
+                    drawPath(sp,Brush.linearGradient(listOf(pink,purple),
+                        Offset(sx,sy-sr*1.5f),Offset(sx,sy+sr*1.5f)),
+                        style=Stroke(2.2.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round))
+                }
+                drawLine(Color.White,Offset(w*.36f,h*.90f),Offset(w*.64f,h*.90f),2.dp.toPx(),
+                    cap=androidx.compose.ui.graphics.StrokeCap.Round)
+            }
             else -> {
                 drawCircle(tones.middle.copy(alpha=.24f),unit*.27f,center)
                 drawCircle(tones.top.copy(alpha=.7f),unit*.27f,center,

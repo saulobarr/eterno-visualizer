@@ -255,10 +255,31 @@ internal fun CoverPlayerGroup(c: CoverStageControls, set: (CoverStageControls) -
                 CompactToggle("Barras da música", c.playerBars) { set(c.copy(playerBars = it)) }
                 if (!c.playerBars) Text("Sem as barras, fica só o quadro enchendo com o progresso.",
                     color = muted, fontSize = 11.sp)
-            }
-            CompactLevel("Tamanho", c.playerSize, -.5f..1f,
-                display = "${(CoverPlayerMath.sizeFactor(c.playerSize) * 100).toInt()}%", default = d.playerSize) {
-                set(c.copy(playerSize = it))
+                // 1.64.0: Player Preto personalização. The two red bands and the
+                // size of the whole template (Shorts 9:16 and YouTube 16:9).
+                val red = c.playerAccentHex.equals("#FF2A2A", ignoreCase = true)
+                CompactLevel(if (red) "Barras vermelhas" else "Barras do progresso e da onda",
+                    c.playerCustom.redBars,
+                    CoverPlayerCustom.MIN_RED_BARS..CoverPlayerCustom.MAX_RED_BARS,
+                    display = "${(c.playerCustom.redBars * 100).roundToInt()}%", default = 1f) {
+                    set(c.copy(playerCustom = c.playerCustom.copy(redBars = it)))
+                }
+                Text("Aumenta as duas barras (a do progresso e a da onda): mais grossas " +
+                    "e mais abertas. Diminui para deixar mais finas e fechadas. 100% é o visual de sempre.",
+                    color = muted, fontSize = 11.sp)
+                CompactLevel("Tamanho do template", c.playerCustom.templateScale,
+                    CoverPlayerCustom.MIN_TEMPLATE_SCALE..CoverPlayerCustom.MAX_TEMPLATE_SCALE,
+                    display = "${(c.playerCustom.templateScale * 100).roundToInt()}%", default = 1f) {
+                    set(c.copy(playerCustom = c.playerCustom.copy(templateScale = it)))
+                }
+                Text("Capa, título, barras e onda juntos: diminui para o template caber " +
+                    "inteiro na tela, sem cortar; aumenta para preencher mais. 100% é o visual de sempre.",
+                    color = muted, fontSize = 11.sp)
+            } else {
+                CompactLevel("Tamanho", c.playerSize, -.5f..1f,
+                    display = "${(CoverPlayerMath.sizeFactor(c.playerSize) * 100).toInt()}%", default = d.playerSize) {
+                    set(c.copy(playerSize = it))
+                }
             }
             CompactLevel("Altura na tela", c.playerY, -1f..1f, default = d.playerY,
                 display = when {

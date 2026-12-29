@@ -51,6 +51,8 @@ uniform float uTotal;         // song length, seconds
 uniform float uTape[48];      // Prévia 30s bar levels 0..1
 uniform float uTapeShift;     // scroll phase of one bar 0..1
 uniform float uBars;          // Prévia 30s: 1 = bars on the tape, 0 = only the window filling
+uniform float uRedBars;       // 1.64.0: size of the two accent bands, 1 = approved look
+uniform float uTemplateScale; // 1.64.0: whole-template zoom, 1 = approved look
 uniform vec4 uRowA;           // text width / height per atlas row (row 3 = one glyph cell)
 uniform vec4 uRowW;           // share of the atlas width per row
 uniform vec2 uOutline;        // Efeitos 2.0 liquid outline round the cover: amount, wave size
@@ -235,8 +237,12 @@ vec4 preview(vec2 q, float halfW) {
     o = over(o, vec3(1.0), textMask(0, q, vec2(0.0, 0.128), 0.068, 0.5) * open);
     o = over(o, vec3(0.60), textMask(1, q, vec2(0.0, 0.060), 0.052, 0.5) * open);
 
+    // 1.64.0: the two red bands (progress line + waveform tape). Bigger = thicker
+    // and a little further apart (mais aberto); smaller = thinner and closer
+    // (mais fechado). At 1.0 every number below is the approved Player Preto.
+    float rb = clamp(uRedBars, 0.5, 1.6);
     float rx = uCompact > 0.5 ? 0.40 : 0.66;
-    float ly = -0.052;
+    float ly = -0.052 + 0.016 * (rb - 1.0);
     if (uControls > 0.5) {
         // "30" ring (left) with the song progress running around it.
         vec2 rc = vec2(-rx, ly);
@@ -244,7 +250,7 @@ vec4 preview(vec2 q, float halfW) {
         float lr = length(dv);
         o = over(o, vec3(0.92), strokeq(lr - 0.058, 0.0065) * open);
         float ang = fract(atan(dv.x, dv.y) / (2.0 * PI));
-        o = over(o, uAccent, strokeq(lr - 0.074, 0.0045) * step(ang, uProgress) * 0.95 * open);
+        o = over(o, uAccent, strokeq(lr - 0.074, 0.0045 * rb) * step(ang, uProgress) * 0.95 * open);
         o = over(o, vec3(1.0), numMask(q, rc, 0.052, 30.0) * open);
         // Stop button (right): it breathes with the beat.
         vec2 sc = vec2(rx, ly);
@@ -253,18 +259,19 @@ vec4 preview(vec2 q, float halfW) {
         // The line between them: a dim track, three dots, the progress dash and
         // spectrum needles that rise on the beat.
         float x0 = -rx + 0.105, x1 = rx - 0.105;
-        o = over(o, mix(vec3(0.20), uAccent * 0.35, 0.7), fillq(sdSeg(q, vec2(x0, ly), vec2(x1, ly)) - 0.0022) * open);
+        o = over(o, mix(vec3(0.20), uAccent * 0.35, 0.7), fillq(sdSeg(q, vec2(x0, ly), vec2(x1, ly)) - 0.0022 * rb) * open);
         // The played share of the line burns in the accent, up to the progress dash.
         float xp0 = mix(x0 + 0.04, x1 - 0.04, uProgress);
-        o = over(o, uAccent, fillq(sdSeg(q, vec2(x0, ly), vec2(xp0, ly)) - 0.0028) * open);
+        o = over(o, uAccent, fillq(sdSeg(q, vec2(x0, ly), vec2(xp0, ly)) - 0.0028 * rb) * open);
         if (q.x > x0 && q.x < x1 && abs(q.y - ly) < 0.08) {
             float u = (q.x - x0) / (x1 - x0);
             float nb = 64.0;
             float bi = floor(u * nb);
             float bx = (fract(u * nb) - 0.5) * (x1 - x0) / nb;
             float lv = spec((bi + 0.5) / nb);
-            float hh = (0.002 + lv * 0.045 * (0.4 + 0.6 * uMotion)) * (0.7 + 0.5 * k);
-            float needle = fillq(abs(bx) - 0.0011) * fillq(abs(q.y - ly) - hh);
+            float hh = (0.002 + lv * 0.045 * (0.4 + 0.6 * uMotion)) * (0.7 + 0.5 * k)
+                * (0.75 + 0.25 * rb);
+            float needle = fillq(abs(bx) - 0.0011 * rb) * fillq(abs(q.y - ly) - hh);
             o = over(o, mix(vec3(0.92), uAccent, 0.8), needle * 0.85 * open);
         }
         for (int i = 1; i <= 3; i++) {
@@ -272,25 +279,29 @@ vec4 preview(vec2 q, float halfW) {
             o = over(o, vec3(1.0), fillq(length(q - dp) - 0.0058) * open);
         }
         float xp = mix(x0 + 0.04, x1 - 0.04, uProgress);
-        o = over(o, mix(vec3(1.0), uAccent, 0.85), fillq(sdSeg(q, vec2(xp - 0.034, ly), vec2(xp + 0.034, ly)) - 0.0042) * open);
+        o = over(o, mix(vec3(1.0), uAccent, 0.85), fillq(sdSeg(q, vec2(xp - 0.034, ly), vec2(xp + 0.034, ly)) - 0.0042 * rb) * open);
     }
 
     // The tape: the song's own waveform runs past a window that fills with the progress.
-    float ty = -0.235;
+    float ty = -0.235 - 0.016 * (rb - 1.0);
     float sp = 0.047;
     float fx = q.x / sp + uTapeShift;
     float kk = floor(fx + 0.5);
     float idx = kk + 24.0;
     float lvl = (idx >= 0.0 && idx < 48.0) ? uTape[clamp(int(idx), 0, 47)] : 0.4;
-    float bh = (0.020 + 0.060 * lvl * (0.55 + 0.45 * uMotion)) * (1.0 + 0.10 * k);
-    float bar = fillq(sdSeg(vec2((fx - kk) * sp, q.y), vec2(0.0, ty - bh), vec2(0.0, ty + bh)) - 0.0062);
-    float ww = 0.19, wh = 0.088;
+    float bh = (0.020 + 0.060 * lvl * (0.55 + 0.45 * uMotion)) * (1.0 + 0.10 * k)
+        * (0.70 + 0.30 * rb);
+    float bar = fillq(sdSeg(vec2((fx - kk) * sp, q.y), vec2(0.0, ty - bh), vec2(0.0, ty + bh)) - 0.0062 * rb);
+    float ww = 0.19 * (0.90 + 0.10 * rb), wh = 0.088 * (0.80 + 0.20 * rb);
     float dW = sdBox(q - vec2(0.0, ty), vec2(ww, wh), 0.022);
     float inW = fillq(dW);
     float ink = 0.008 * sin(q.y * 70.0 + uTime * 5.0) * uMotion;
     float filled = inW * clamp(0.5 - (q.x - (-ww + 2.0 * ww * uProgress + ink)) / pq, 0.0, 1.0);
     // Bars fade towards the frame edges; the window opens with the player.
-    float edgeFade = smoothstep(halfW, halfW - 0.22, abs(q.x));
+    // 1.64.0: shrinking the whole template also pulls the tape ends in (at 1.0
+    // they still run edge to edge), so nothing looks cut by the frame.
+    float tapeHalf = halfW * clamp(uTemplateScale, 0.4, 1.35);
+    float edgeFade = smoothstep(tapeHalf, tapeHalf - 0.22 * clamp(uTemplateScale, 0.4, 1.0), abs(q.x));
     o = over(o, mix(vec3(0.04), uAccent * 0.16, 0.85), inW * 0.92 * open);
     o = over(o, mix(vec3(0.97), uAccent, 0.9), filled * open);
     o = over(o, mix(vec3(0.42), uAccent, 0.7), strokeq(dW, 0.004) * open);

@@ -2470,7 +2470,7 @@ internal class EternoGpuRenderer(
         uniform2f(p, "uCoverCrop", coverCrop[0], coverCrop[1])
         uniform1f(p, "uCoverTexels", kotlin.math.max(1, kotlin.math.min(coverArt.width, coverArt.height)).toFloat())
         GLES30.glUniform1i(uniforms.loc(p, "uStyle"), style.shaderValue)
-        uniform1f(p, "uScale", CoverPlayerMath.scale(style, aspect, c.playerSize))
+        uniform1f(p, "uScale", CoverPlayerMath.effectiveScale(style, aspect, c.playerSize, c.playerCustom))
         uniform1f(p, "uOffsetY", CoverPlayerMath.offsetY(c.playerY))
         uniform1f(p, "uCompact", if (CoverPlayerMath.compact(aspect)) 1f else 0f)
         uniform3f(p, "uAccent", coverPlayerAccent[0], coverPlayerAccent[1], coverPlayerAccent[2])
@@ -2487,6 +2487,11 @@ internal class EternoGpuRenderer(
         GLES30.glUniform1fv(uniforms.loc(p, "uTape"), coverPlayerTape.size, coverPlayerTape, 0)
         uniform1f(p, "uTapeShift", shift)
         uniform1f(p, "uBars", if (c.playerBars) 1f else 0f)
+        // 1.64.0: Player Preto personalização (Prévia only; other styles keep 1.0).
+        val previewCustom = if (style == CoverPlayerStyle.PREVIEW) c.playerCustom.sanitized()
+            else CoverPlayerCustom()
+        uniform1f(p, "uRedBars", previewCustom.redBars)
+        uniform1f(p, "uTemplateScale", previewCustom.templateScale)
         uniform2f(p, "uOutline", c.fxOutline, c.fxOutlineWave)
         GLES30.glUniform4f(uniforms.loc(p, "uExtra"),
             coverExtraRgb[0], coverExtraRgb[1], coverExtraRgb[2], coverExtraRgb[3])
@@ -3057,7 +3062,7 @@ internal class EternoGpuRenderer(
         // only when the template hides the cover without a card).
         val ringRound = if (player) true else c.coverVisible
         if (player) {
-            CoverPlayerMath.ringBox(c.playerStyle, aspect, c.playerSize, c.playerY, coverP3d[CoverPlayer3d.SCALE], coverRingBox)
+            CoverPlayerMath.ringBox(c.playerStyle, aspect, c.playerSize, c.playerY, coverP3d[CoverPlayer3d.SCALE], coverRingBox, c.playerCustom)
             // 1.50.0: the ring stays on the card through the hook's zoom and shake.
             CoverPlayerMath.hookAlign(coverRingBox, coverHook[CoverHook.ZOOM], coverHook[CoverHook.SHAKE_X],
                 coverHook[CoverHook.SHAKE_Y], aspect)

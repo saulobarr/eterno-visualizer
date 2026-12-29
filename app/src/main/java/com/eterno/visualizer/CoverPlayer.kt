@@ -14,6 +14,34 @@ import kotlin.math.min
  * Three styles studied from the founder's references, redrawn in Eterno's own way:
  * nothing is a copy of a real app (no brand marks, the channel logo is the creator's).
  */
+/**
+ * Player Preto personalização (1.64.0): the two accent bands of the Prévia player
+ * (the progress line with its spectrum needles and the waveform tape whose window
+ * fills) and the size of the whole template. Grouped in one holder:
+ * CoverStageControls is near the JVM constructor limit, so no loose fields.
+ * Both are multipliers and 1 = the approved look, so old projects open unchanged.
+ */
+data class CoverPlayerCustom(
+    /** Thickness/height of the two red bands and how far apart they sit (.5 fechado .. 1.6 aberto). */
+    val redBars: Float = 1f,
+    /** Whole-template zoom: cover, title, bands and tape together (.4 .. 1.35). */
+    val templateScale: Float = 1f,
+) {
+    fun sanitized() = copy(
+        redBars = clean(redBars, MIN_RED_BARS, MAX_RED_BARS),
+        templateScale = clean(templateScale, MIN_TEMPLATE_SCALE, MAX_TEMPLATE_SCALE),
+    )
+
+    companion object {
+        const val MIN_RED_BARS = .5f
+        const val MAX_RED_BARS = 1.6f
+        const val MIN_TEMPLATE_SCALE = .4f
+        const val MAX_TEMPLATE_SCALE = 1.35f
+        private fun clean(v: Float, min: Float, max: Float) =
+            if (v.isFinite()) v.coerceIn(min, max) else 1f
+    }
+}
+
 enum class CoverPlayerStyle(val label: String, val subtitle: String, val shaderValue: Int) {
     OFF("Desligado", "Só a capa, sem player", 0),
     PREVIEW("Prévia 30s", "Fundo preto, capa pequena e a forma de onda da música correndo", 1),
@@ -52,6 +80,23 @@ internal object CoverPlayerMath {
     /** Card size factor shown in the panel (1 = the fitted card). */
     fun sizeFactor(size: Float): Float = .70f + .60f * size.coerceIn(-.5f, 1f)
 
+    /**
+     * 1.64.0: the scale the renderer actually uses. The Prévia player (Player Preto,
+     * Shorts and YouTube) follows [CoverPlayerCustom.templateScale] — the whole
+     * template grows/shrinks together, so it can be pulled in until nothing is cut
+     * by the frame edge. The other styles keep the old card-size slider. Projects
+     * saved before 1.64.0 migrate their old card size into templateScale on read
+     * (see CoverStageJson), so their picture does not change.
+     */
+    fun effectiveScale(style: CoverPlayerStyle, aspect: Float, size: Float,
+                       custom: CoverPlayerCustom): Float {
+        val (w, h) = design(style, compact(aspect))
+        val fit = min(aspect.coerceAtLeast(.2f) * .94f / w, .94f / h)
+        val factor = if (style == CoverPlayerStyle.PREVIEW)
+            custom.sanitized().templateScale else sizeFactor(size)
+        return fit * factor
+    }
+
     /** Vertical position of the card centre in frame heights (slider -1..1). */
     fun offsetY(y: Float): Float = y.coerceIn(-1f, 1f) * .25f
 
@@ -79,8 +124,9 @@ internal object CoverPlayerMath {
      * of [CoverPlayerShader]; the 3D tilt is left out (the ring stays on the stage plane).
      * Writes centre x, centre y, half width, half height and corner radius into [out].
      */
-    fun ringBox(style: CoverPlayerStyle, aspect: Float, size: Float, y: Float, breath: Float, out: FloatArray) {
-        val s = scale(style, aspect, size)
+    fun ringBox(style: CoverPlayerStyle, aspect: Float, size: Float, y: Float, breath: Float, out: FloatArray,
+                custom: CoverPlayerCustom = CoverPlayerCustom()) {
+        val s = effectiveScale(style, aspect, size, custom)
         val compact = compact(aspect)
         val halfFrame = aspect * .5f / s
         var cy: Float; var hw: Float; var hh: Float; var r: Float

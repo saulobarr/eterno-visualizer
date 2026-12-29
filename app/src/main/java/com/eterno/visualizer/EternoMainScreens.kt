@@ -255,7 +255,9 @@ internal object MainScreensLogic {
             else -> ""
         }
         val format = when {
-            preset.isShort -> "shorts tiktok reels vertical 9:16 player"
+            // No generic "player" here: it made "player preto" also match
+            // the black-background Prévia instead of only Player Preto.
+            preset.isShort -> "shorts tiktok reels vertical 9:16"
             preset.isCoverLong -> "youtube horizontal 16:9 capa video longo"
             else -> "spectrum espectro visualizador"
         }

@@ -449,6 +449,108 @@ internal fun StudioTemplateThumbnail(
                 drawLine(Color.White,Offset(w*.36f,h*.90f),Offset(w*.64f,h*.90f),2.dp.toPx(),
                     cap=androidx.compose.ui.graphics.StrokeCap.Round)
             }
+            // 1.69.0 — Painel Turbo / Redline: instrument cluster with RPM dials & shift-light bar.
+            StudioPreset.TURBO_REDLINE, StudioPreset.SHORT_TURBO_REDLINE -> {
+                val red = Color(0xFFFF1E2D); val amber = Color(0xFFFF8A00)
+                drawRect(Color(0xFF06070C))
+                // Shift-light bar at top.
+                for (i in 0 until 7) {
+                    val x = w * (.20f + .60f * i / 6f)
+                    val c = if (i in 2..4) red else amber
+                    drawCircle(c, 2.dp.toPx(), Offset(x, h * .14f))
+                }
+                // Dual dials in landscape or big dial + OLED in portrait.
+                val r = unit * .25f
+                if (preset == StudioPreset.TURBO_REDLINE) {
+                    for (side in listOf(-1f, 1f)) {
+                        val dc = Offset(w * .5f + side * w * .28f, h * .54f)
+                        drawCircle(Color(0xFF131620), r, dc)
+                        drawCircle(if (side < 0f) red else amber, r, dc, style = Stroke(1.6.dp.toPx()))
+                        drawLine(Color.White, dc, Offset(dc.x + r * .68f, dc.y - r * .48f), 1.6.dp.toPx())
+                    }
+                    val box = unit * .28f
+                    drawRoundRect(Color(0xFF0D1019), Offset(w * .5f - box / 2f, h * .54f - box / 2f),
+                        androidx.compose.ui.geometry.Size(box, box), androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()))
+                    drawRoundRect(red, Offset(w * .5f - box / 2f, h * .54f - box / 2f),
+                        androidx.compose.ui.geometry.Size(box, box), androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()),
+                        style = Stroke(1.2.dp.toPx()))
+                } else {
+                    val dc = Offset(w * .5f, h * .46f)
+                    drawCircle(Color(0xFF131620), r * 1.15f, dc)
+                    drawCircle(red, r * 1.15f, dc, style = Stroke(2.dp.toPx()))
+                    drawLine(Color.White, dc, Offset(dc.x + r * .8f, dc.y - r * .4f), 1.8.dp.toPx())
+                    drawLine(amber, Offset(w * .32f, h * .82f), Offset(w * .68f, h * .82f), 2.dp.toPx())
+                }
+            }
+            // 1.69.0 — Gaiola de Lasers: metallic truss, crossing beams, P3 LED jumbotron & cold sparks.
+            StudioPreset.LASER_CAGE, StudioPreset.SHORT_LASER_CAGE -> {
+                val neon = Color(0xFF00FFA3); val pink = Color(0xFFFF2E88)
+                drawRect(Color(0xFF05060D))
+                for (i in 0 until 4) {
+                    val ox = if (i < 2) w * .12f else w * .88f
+                    val tx = w * (.20f + .60f * i / 3f)
+                    drawLine((if (i % 2 == 0) neon else pink).copy(alpha = .55f),
+                        Offset(ox, h * .10f), Offset(tx, h * .92f), 2.2.dp.toPx())
+                }
+                // Truss frame.
+                drawRect(Color(0xFF282D3B), Offset(w * .08f, h * .08f),
+                    androidx.compose.ui.geometry.Size(w * .84f, h * .76f), style = Stroke(2.2.dp.toPx()))
+                // Central P3 LED matrix screen.
+                val sw = w * .44f; val sh = h * .40f
+                val tl = Offset(w * .5f - sw / 2f, h * .46f - sh / 2f)
+                drawRoundRect(Color(0xFF0B101C), tl, androidx.compose.ui.geometry.Size(sw, sh),
+                    androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()))
+                drawRoundRect(neon, tl, androidx.compose.ui.geometry.Size(sw, sh),
+                    androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()), style = Stroke(1.4.dp.toPx()))
+                // Cold spark dots at the stage base.
+                for (s in listOf(.22f, .78f)) {
+                    for (k in 0 until 5) {
+                        drawCircle(Color(0xFFFFDF8E), 1.3.dp.toPx(),
+                            Offset(w * s + ((k - 2) * 2.5f), h * (.84f - k * .05f)))
+                    }
+                }
+            }
+            // 1.69.0 — Player Brutalista OLED: pure black with Estúdio Noturno amber accents.
+            StudioPreset.COVER_BRUTAL_OLED, StudioPreset.SHORT_BRUTAL_OLED -> {
+                val amber = Color(0xFFF8910E)
+                drawRect(Color.Black)
+                val s = h * .22f
+                drawRoundRect(amber.copy(alpha = .85f), Offset(w * .5f - s / 2f - 2.dp.toPx(), h * .11f - 2.dp.toPx()),
+                    androidx.compose.ui.geometry.Size(s + 4.dp.toPx(), s + 4.dp.toPx()),
+                    androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()), style = Stroke(1.3.dp.toPx()))
+                drawRoundRect(Brush.linearGradient(listOf(Color(0xFF1F1914), amber.copy(alpha = .65f))),
+                    Offset(w * .5f - s / 2f, h * .11f), androidx.compose.ui.geometry.Size(s, s),
+                    androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
+                drawLine(Color.White, Offset(w * .34f, h * .44f), Offset(w * .66f, h * .44f), 2.dp.toPx())
+                drawLine(amber, Offset(w * .20f, h * .60f), Offset(w * .56f, h * .60f), 1.8.dp.toPx())
+                drawLine(amber.copy(alpha = .35f), Offset(w * .56f, h * .60f), Offset(w * .80f, h * .60f), 1.4.dp.toPx())
+                val wy = h * .79f
+                for (i in 0 until 15) {
+                    val x = w * (.10f + .80f * i / 14f)
+                    val bh = h * (.03f + .06f * ((i * 5) % 4) / 3f)
+                    drawLine(if (i in 5..9) amber else Color.White.copy(alpha = .55f),
+                        Offset(x, wy - bh), Offset(x, wy + bh), 1.4.dp.toPx())
+                }
+            }
+            // 1.69.0 — Saulo Songs Spectrum: 72 white bars with crimson tips over a black disc.
+            StudioPreset.SAULO_SONGS -> {
+                val red = Color(0xFFFF2236)
+                drawRect(Color(0xFF0A0306))
+                val r = unit * .21f
+                val bars = 40
+                for (k in 0 until bars) {
+                    val a = 2 * PI * k / bars
+                    val amp = .18f + .65f * ((k * 13) % 7) / 6f
+                    val dx = sin(a).toFloat(); val dy = -cos(a).toFloat()
+                    val r1 = r * (1f + amp)
+                    drawLine(Color.White.copy(alpha = .92f),
+                        Offset(center.x + dx * r, center.y + dy * r),
+                        Offset(center.x + dx * r1, center.y + dy * r1), 1.5.dp.toPx())
+                    drawCircle(red, 1.3.dp.toPx(), Offset(center.x + dx * r1, center.y + dy * r1))
+                }
+                drawCircle(Color.Black, r, center)
+                drawCircle(red, r, center, style = Stroke(1.2.dp.toPx()))
+            }
             else -> {
                 drawCircle(tones.middle.copy(alpha=.24f),unit*.27f,center)
                 drawCircle(tones.top.copy(alpha=.7f),unit*.27f,center,

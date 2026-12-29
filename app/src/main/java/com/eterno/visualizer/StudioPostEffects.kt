@@ -13,6 +13,7 @@ import kotlin.math.max
  */
 internal class StudioPostEffects {
     private var program = 0
+    private var emptyVao = 0
     private var uSource = -1
     private var uMode = -1
     private var uPixel = -1
@@ -22,7 +23,7 @@ internal class StudioPostEffects {
     private var uRotation = -1
     private var uCenter = -1
 
-    fun resetContext() { program = 0 }
+    fun resetContext() { program = 0; emptyVao = 0 }
 
     fun draw(source: Int, outputFbo: Int, width: Int, height: Int,
              kind: EffectKind, config: LayerConfig, mediaTimeMs: Long,
@@ -54,6 +55,11 @@ internal class StudioPostEffects {
             uRotation = GLES30.glGetUniformLocation(program, "uRotation")
             uCenter = GLES30.glGetUniformLocation(program, "uCenter")
         }
+        if (emptyVao == 0) {
+            val ids = IntArray(1)
+            GLES30.glGenVertexArrays(1, ids, 0)
+            emptyVao = ids[0]
+        }
         val b = if (config.audioRoute == AudioRoute.BASS || config.audioRoute == AudioRoute.BOTH)
             bass.coerceIn(0f, 1f) else 0f
         val k = when (config.audioRoute) {
@@ -81,7 +87,9 @@ internal class StudioPostEffects {
         GLES30.glUniform2f(uCenter,
             (.5f + config.x * .45f).coerceIn(.05f, .95f),
             (.5f - config.y * .45f).coerceIn(.05f, .95f))
+        GLES30.glBindVertexArray(emptyVao)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        GLES30.glBindVertexArray(0)
         return GLES30.glGetError() == GLES30.GL_NO_ERROR
     }
 

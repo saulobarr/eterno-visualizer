@@ -202,9 +202,12 @@ internal fun MusicTab(
 @Composable
 private fun MusicChip(label: String, on: Boolean, onClick: () -> Unit) = EternoChip(label, on, onClick)
 
-/** Small cache of decoded covers so scrolling back does not decode again. */
+/** Small cache of decoded covers capped by memory (16 MiB) so scrolling back does not decode again. */
 private object CoverCache {
-    private val cache = android.util.LruCache<Long, android.graphics.Bitmap>(80)
+    private val cache = object : android.util.LruCache<Long, android.graphics.Bitmap>(16 * 1024) {
+        override fun sizeOf(key: Long, value: android.graphics.Bitmap): Int =
+            maxOf(1, value.byteCount / 1024)
+    }
     private val missing = java.util.Collections.synchronizedSet(HashSet<Long>())
     fun get(id: Long) = cache.get(id)
     fun isMissing(id: Long) = id in missing

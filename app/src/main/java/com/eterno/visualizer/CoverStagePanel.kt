@@ -131,10 +131,15 @@ internal fun coverClock(seconds: Float): String {
  * its lyrics (the Lyrics Studio panel without its background).
  */
 @Composable
-internal fun CoverEditorSwitch(lyrics: Boolean, lyricsOn: Boolean, onChange: (Boolean) -> Unit) {
+internal fun CoverEditorSwitch(
+    lyrics: Boolean,
+    lyricsOn: Boolean,
+    stageLabel: String = "Capa e efeitos",
+    onChange: (Boolean) -> Unit
+) {
     val haptics = com.eterno.visualizer.ui.theme.rememberEternoHaptics()
     Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(false to "Capa e efeitos", true to if (lyricsOn) "Letra · ligada" else "Letra").forEach { (mode, label) ->
+        listOf(false to stageLabel, true to if (lyricsOn) "Letra · ligada" else "Letra").forEach { (mode, label) ->
             EternoChip(label = label, selected = lyrics == mode, onClick = { haptics.tick(); onChange(mode) })
         }
     }

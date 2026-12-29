@@ -218,9 +218,9 @@ internal fun VisualizerEditor(args: VisualizerEditorArgs) {
     var trialSettings by trialSettingsState
     val trialLoopState = remember { mutableStateOf<LongRange?>(null) }
     var trialLoop by trialLoopState
-    // Block 9: leaving the cover's lyrics editor ends a running "Experimentar" (it is lyrics-only).
-    LaunchedEffect(coverLyricsMode, selectedTab, settings.isCoverStage) {
-        if (settings.isCoverStage && (!coverLyricsMode || selectedTab != 6)) { trialSettings = null; trialLoop = null }
+    // Block 9 + 1.69.0: leaving a stage's lyrics editor ends a running "Experimentar" (it is lyrics-only).
+    LaunchedEffect(coverLyricsMode, selectedTab, settings.supportsLyricsOverlay) {
+        if (settings.supportsLyricsOverlay && (!coverLyricsMode || selectedTab != 6)) { trialSettings = null; trialLoop = null }
     }
     val editorHaptics = com.eterno.visualizer.ui.theme.rememberEternoHaptics()
     val savedMessageState = remember { mutableStateOf("") }

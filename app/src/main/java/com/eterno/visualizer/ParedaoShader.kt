@@ -68,6 +68,13 @@ uniform vec2 uWallHalf;
 uniform vec2 uWallC;
 uniform vec2 uPanelHalf;
 uniform vec2 uPanelC;
+// 1.69.0: custom logo PNG, optical refraction shockwave, pre-drop suction, lens raindrops.
+uniform sampler2D uLogo;
+uniform float uHasLogo;
+uniform float uLogoAspect;
+uniform float uShockwave;
+uniform float uPreDrop;
+uniform float uLensRain;
 
 float hash21(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
@@ -149,15 +156,57 @@ float embers(vec2 p, float scale, float speed, float seed) {
     float twinkle = 0.55 + 0.45 * sin(uTime * (2.0 + rnd * 3.0) + rnd * 60.0);
     return exp(-d * d * 160.0) * twinkle * (1.0 - smoothstep(0.10, 0.42, rnd));
 }
+// Refractive raindrop layer on the camera glass: returns vec3(refractX, refractY, glint).
+vec3 lensRainLayer(vec2 p, float scale, float speed, float seed, float kickJump) {
+    vec2 gp = p * vec2(scale, scale * 0.65) + vec2(seed * 3.7, uTime * speed + kickJump * 0.14);
+    vec2 cell = floor(gp);
+    float rnd = hash21(cell + seed * 29.0);
+    if (rnd > 0.34) return vec3(0.0);
+    vec2 f = fract(gp) - 0.5;
+    float sway = sin(gp.y * 2.4 + rnd * 30.0) * 0.12;
+    vec2 d = vec2(f.x - sway, (f.y - (hash21(cell + 5.1) - 0.5) * 0.45) * 0.72);
+    float r = length(d);
+    float radius = 0.11 + 0.13 * hash21(cell + 11.3);
+    float drop = smoothstep(radius, radius * 0.25, r);
+    vec2 nrm = d / max(radius, 1e-3);
+    float glint = pow(max(0.0, dot(normalize(vec2(-nrm.x, nrm.y) + vec2(0.0, 0.001)), normalize(vec2(-0.5, 0.85)))), 6.0) * drop;
+    return vec3(nrm * drop, glint);
+}
 
 void main() {
     float aspect = uAspect.x / max(1.0, uAspect.y);
     float portrait = step(aspect, 1.0);
     // Short side = 1: landscape x -0.89..0.89/y -0.5..0.5, portrait swapped.
     vec2 pRaw = (vUv - 0.5) * uAspect / max(1.0, min(uAspect.x, uAspect.y));
+    // 1.69.0: pre-drop elastic suction (tightens inward right before drop impact).
+    float preDrop = clamp(uPreDrop, 0.0, 1.5);
+    if (preDrop > 0.001) {
+        float rr = dot(pRaw, pRaw);
+        pRaw *= 1.0 - 0.085 * preDrop + 0.10 * preDrop * rr;
+    }
+    // 1.69.0: lens rain refraction on the camera glass.
+    float rainGlint = 0.0;
+    if (uLensRain > 0.001) {
+        vec3 r1 = lensRainLayer(pRaw, 7.5, 0.34, 1.0, uKick);
+        vec3 r2 = uDetail > 0.5 ? lensRainLayer(pRaw, 13.0, 0.52, 4.0, uKick) : vec3(0.0);
+        vec2 refractOff = (r1.xy * 0.022 + r2.xy * 0.014) * clamp(uLensRain, 0.0, 1.5);
+        pRaw += refractOff;
+        rainGlint = (r1.z + 0.7 * r2.z) * clamp(uLensRain, 0.0, 1.5);
+    }
     vec2 p = camP(pRaw, 1.0);
     vec2 pBg = camP(pRaw, 0.42);
     vec2 pFg = camP(pRaw, 1.28);
+    // 1.69.0: optical refraction shockwave ring expanding from the centre on strong kicks/drops.
+    float shockGlow = 0.0;
+    if (uShockwave > 0.001 && uKickAge >= 0.0 && uKickAge < 0.75) {
+        vec2 sd = p - uPanelC;
+        float sLen = max(length(sd), 1e-4);
+        float waveR = 0.10 + uKickAge * 1.45;
+        float waveBand = exp(-pow((sLen - waveR) * 14.0, 2.0)) * exp(-uKickAge * 4.2)
+            * clamp(uKickStrength + uDrop * 0.6, 0.0, 1.5) * clamp(uShockwave, 0.0, 1.5);
+        p -= (sd / sLen) * waveBand * 0.042;
+        shockGlow = waveBand;
+    }
     float kick = clamp(uKick, 0.0, 1.5);
     float coneCalm = mix(1.0, uConeCalm, clamp(uChoreo, 0.0, 1.0));
     float push = kick * uConePush * coneCalm;
@@ -370,8 +419,20 @@ void main() {
 
     float energy = (0.85 + 0.45 * push + 0.35 * uDrop) * max(uGlow, 0.25)
         * (1.0 - 0.25 * introW + 0.15 * buildW);
-    if (uCenterMode < 0.5) {
-        // SS big, crowned.
+    if (uCenterMode > 2.5 && uHasLogo > 0.5) {
+        // Custom transparent PNG logo inside the centre module, aspect-preserved.
+        float la = max(uLogoAspect, 0.1);
+        vec2 fit = la >= 1.0 ? vec2(0.84, 0.84 / la) : vec2(0.84 * la, 0.84);
+        vec2 luv = (cp / max(fit, vec2(0.05))) * 0.5 + 0.5;
+        if (luv.x >= 0.0 && luv.x <= 1.0 && luv.y >= 0.0 && luv.y <= 1.0) {
+            vec4 lg = texture(uLogo, vec2(luv.x, 1.0 - luv.y));
+            vec4 lgHalo = textureLod(uLogo, vec2(luv.x, 1.0 - luv.y), 2.5);
+            vec3 logoLit = lg.rgb * (0.95 + 0.25 * push + 0.25 * uDrop);
+            col += mix(uColor0, uColor1, 0.45) * lgHalo.a * 0.42 * energy * panelMask;
+            col = mix(col, logoLit, lg.a * panelMask);
+        }
+    } else if (uCenterMode < 0.5 || uCenterMode > 2.5) {
+        // SS big, crowned (also clean fallback if LOGO mode has no image yet).
         vec2 sp = vec2(cp.x, cp.y + 0.16) / 0.72;
         float d = min(sdS((sp - vec2(-0.42, 0.0)) / 0.52),
                       sdS((sp - vec2(0.42, 0.0)) / 0.52)) * 0.52;
@@ -410,7 +471,10 @@ void main() {
     float shockR = (1.0 - clamp(uDrop, 0.0, 1.0)) * 1.35 + 0.08;
     float shock = exp(-pow((length(p - panelC) - shockR) * 14.0, 2.0))
         * clamp(uDrop, 0.0, 1.0) * uOpen;
-    col += mix(uColor0, uColor1, 0.5) * shock * 0.55 * uLed;
+    col += mix(uColor0, uColor1, 0.5) * (shock * 0.55 + shockGlow * 0.28) * uLed;
+    if (rainGlint > 0.001) {
+        col += mix(vec3(0.95), uColor0, 0.45) * rainGlint * 0.42;
+    }
 
     // Rising embers in front of the wall (parallax layer), denser and
     // faster in the build, bursting on the drop, settling in the break.
@@ -423,9 +487,13 @@ void main() {
         col += emberCol * e * 0.38 * emberCtl * (0.45 + 0.55 * uEnergy);
     }
 
-    // Grade: soft tonemap, vignette (tightens in the build), dither.
+    // Grade: soft tonemap, vignette (tightens in build & pre-drop suction), dither.
+    if (preDrop > 0.001) {
+        float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+        col = mix(col, vec3(lum) * 0.85 + uColor0 * 0.08, 0.38 * clamp(preDrop, 0.0, 1.0));
+    }
     col = 1.0 - exp(-max(col, 0.0) * 1.25);
-    float vigAmt = 0.38 + 0.16 * buildW;
+    float vigAmt = 0.38 + 0.16 * buildW + 0.24 * clamp(preDrop, 0.0, 1.0);
     float vig = 1.0 - vigAmt * smoothstep(0.45, 1.25, length(pRaw * vec2(0.75, 1.0)));
     col *= vig;
     col += (hash21(floor(vUv * uAspect)) - 0.5) * (1.0 / 255.0);

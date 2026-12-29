@@ -36,6 +36,10 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
     private var w=0
     private var h=0
     private var screenProgram=0
+    private var emptyVao=0
+    private val uniforms=GlUniformCache()
+    private val savedFb=IntArray(1)
+    private val savedVp=IntArray(4)
     private var lastError=""
     var coverageReport: Map<String,Int> = emptyMap()
         private set
@@ -45,7 +49,7 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
         lastKey="";plan=null;audioRouter=null;neutralMasks=emptySet()
         reconstructed=null
         live.clear();free.clear()
-        w=0;h=0;screenProgram=0;lastError=""
+        w=0;h=0;screenProgram=0;emptyVao=0;uniforms.clear();lastError=""
         lastDebugMode=AveeVizDebugMode.NORMAL
         assets.resetContext();bars.resetContext();effects.resetContext()
         particles.resetContext()
@@ -58,7 +62,8 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
         for(t in live.values+free)destroy(t)
         live.clear();free.clear()
         if(screenProgram>0)GLES30.glDeleteProgram(screenProgram)
-        screenProgram=0
+        if(emptyVao>0)GLES30.glDeleteVertexArrays(1,intArrayOf(emptyVao),0)
+        screenProgram=0;emptyVao=0;uniforms.clear()
         assets.release();bars.release();effects.release();particles.release()
         textPass.release()
         inspector.release()
@@ -108,8 +113,11 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
         }
         if(screenProgram==0)screenProgram=compileScreen()
         if(screenProgram<=0) return fail("Shader final não compilou no dispositivo")
-        val savedFb=IntArray(1)
-        val savedVp=IntArray(4)
+        if(emptyVao==0) {
+            val ids=IntArray(1)
+            GLES30.glGenVertexArrays(1,ids,0)
+            emptyVao=ids[0]
+        }
         GLES30.glGetIntegerv(GLES30.GL_FRAMEBUFFER_BINDING,savedFb,0)
         GLES30.glGetIntegerv(GLES30.GL_VIEWPORT,savedVp,0)
         live.clear()
@@ -229,9 +237,10 @@ internal class AveeGlesCompositionRunner(private val context: Context) {
             GLES30.glUseProgram(screenProgram)
             GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D,root.texture)
-            GLES30.glUniform1i(
-                GLES30.glGetUniformLocation(screenProgram,"uTexture"),0)
+            GLES30.glUniform1i(uniforms.loc(screenProgram,"uTexture"),0)
+            GLES30.glBindVertexArray(emptyVao)
             GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP,0,4)
+            GLES30.glBindVertexArray(0)
             val gpuError=GLES30.glGetError()
             if(gpuError!=GLES30.GL_NO_ERROR) {
                 return fail("Erro OpenGL 0x${gpuError.toString(16)} na " +

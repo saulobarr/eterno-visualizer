@@ -18,40 +18,37 @@ The constraints shape the engineering. Heavy work is split into small steps, the
 
 ## What it does today
 
-Everything below is in the `main` branch (version `1.0.0-revolution`). Items marked *in review* live in open pull requests and are not merged yet.
+Everything below is in the `main` branch (`1.69.0-evolucao`). Items marked *in review* live in open pull requests and are not merged yet.
 
 **Audio analysis**
-- Offline analysis of the whole track (kick, snare, hi-hat, drops, BPM and a beat grid) with microsecond timestamps, independent of the frame rate (`BeatSyncCore`, `BeatSyncRhythmCore`).
-- Results are cached per track. Kicks can be edited by hand, and output latency can be calibrated.
+- Offline analysis of the whole track (kick, snare, hi-hat, drops, BPM, musical key, section map and beat grid) with microsecond timestamps, independent of the frame rate (`BeatSyncCore`, `BeatSyncRhythmCore`).
+- Results are cached per track. Kicks can be edited by hand, grid-locked, and output latency can be calibrated by tapping.
 
 **Rendering**
 - An OpenGL ES 3.0 renderer. **The same renderer draws the live preview and the exported video**, and everything animates from media time, so the preview matches the MP4.
-- Templates and scenes, including Feline, Feline Reborn, Phonk Pulse, Cyber Reactor and two YouTube cover templates (the song cover over a blurred copy of itself, with beat, drift and distortion controls). Four SDF/raymarched "generative worlds" remain for existing projects and Lyrics backgrounds.
-- A post-processing chain: tone mapping, flares, camera shake, transitions.
-- Every GLSL shader is compiled in CI with `glslang`, so a broken shader fails the build.
+- Templates and scenes across **YouTube (16:9)**, **Shorts/TikTok (9:16)** and **Spectrum**, including signature scenes (**Paredão de Som**, **Painel Turbo / Redline**, **Gaiola de Lasers**, **Player Preto**, **Player Brutalista OLED**, **Saulo Songs**), **Feline**, **Feline Reborn**, **Phonk Pulse**, **Cyber Reactor**, Cover Stage templates and Lyrics Studio.
+- A deterministic post-processing chain: tone mapping, flares, camera shake, optical refraction shockwave, lens raindrops, transitions and optional 1.5× SSAA on Máximo export.
+- Every GLSL shader is compiled and linked in CI with `glslang`, so a broken shader fails the build.
 
 **Editing**
-- Layers with pose keyframes and easing curves, an Energy × Chaos XY pad, undo/redo.
-- Projects are saved locally as versioned JSON, plus a portable JSON backup that excludes media.
+- Layers with pose keyframes and easing curves, global parameter automation, undo/redo, channel kits, and complete ZIP backups with embedded media.
+- Projects are saved locally as versioned JSON, plus portable JSON and complete ZIP backups.
 
 **Lyrics Studio**
-- Timed lyrics with kinetic animation (position, size, rotation, glow, spacing, shadow).
+- Timed lyrics with kinetic animation (position, size, rotation, glow, spacing, shadow, text FX, procedural worlds) usable standalone or as an overlay over Cover Stage and signature scenes.
 - Export to `.lrc` and `.srt`.
 
 **Export**
-- MP4 (H.264 + AAC) through MediaCodec/MediaMuxer in a foreground service.
-- Presets from 1080p up to 4K, offered only when the device's encoder reports support. Vertical (9:16) and batch exports.
+- MP4 (H.264 / HEVC + AAC) through MediaCodec/MediaMuxer in a foreground service, supporting long mixes up to 120 minutes, quick 5-second drop previews, and optional YouTube -14 LUFS loudness normalization.
+- Presets from 720p up to 4K, offered only when the device's encoder reports support. Vertical (9:16), square (1:1), landscape (16:9), best-moments Shorts and batch exports.
 - An output validator checks the finished file.
 
 **Experimental `.viz` import**
 - Opens visualizer templates in the `.viz` format and rebuilds their scene graph on the GPU.
 - This is an **approximate, independent reconstruction**. Many effects are missing or look different. Imported files and their images stay on the device.
 
-**Ambient Studio** *(in review)*
-- Long-form ambient and playlist videos: layered Christmas scenes, seamless loops, audio-reactive or automatic bars, exports up to 280 minutes.
-
 **Privacy**
-- The app does not request the `INTERNET` permission. Nothing you load leaves your phone.
+- The app requests the normal `INTERNET` permission **only** to read the public GitHub `beta` release metadata and show an optional in-app notice when a newer Beta APK is available. It never uploads user files, audio, projects, or analytics, and never downloads or installs APKs automatically.
 
 ## Architecture
 

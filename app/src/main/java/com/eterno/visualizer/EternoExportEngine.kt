@@ -50,7 +50,11 @@ internal data class EternoExportOptions(
         }
         require(audioBitrateKbps in 96..384)
         require(startMs >= 0 && endMs > startMs)
-        require(endMs - startMs <= 10 * 60_000L) { "Limite experimental: 10 minutos por vídeo" }
+        require(endMs - startMs <= MAX_DURATION_MS) { "Limite experimental: 120 minutos por vídeo" }
+    }
+    companion object {
+        const val MAX_DURATION_MS = 120L * 60_000L
+        const val MAX_FRAMES = 432_000
     }
     fun plan() = ExportPlan(size, fps, (endMs - startMs) * 1000L,
         startMs * 1000L, customWidth ?: size.width, customHeight ?: size.height)
@@ -74,7 +78,7 @@ internal object EternoExportEngine {
             options.exportAudio)) { "Codec ou contêiner não disponível neste Android" }
         require(beatSync.hasTimeline()) { "Aguarde o BeatSync concluir a análise PCM antes de exportar" }
         val plan = options.plan()
-        require(plan.frameCount in 1..36_000) { "Intervalo de exportação inválido" }
+        require(plan.frameCount in 1..EternoExportOptions.MAX_FRAMES) { "Intervalo de exportação inválido" }
         onProgress(1)
         val audio = if (options.exportAudio) {
             // 1.55.0: optional YouTube loudness, one gain for the exported stretch.

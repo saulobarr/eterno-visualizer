@@ -154,6 +154,8 @@ internal object MainScreensLogic {
         StudioScene.GENERATIVE_WORLD -> StudioPreset.CYBER_REACTOR
         StudioScene.COVER_STAGE -> StudioPreset.COVER_SPOTLIGHT
         StudioScene.PAREDAO -> StudioPreset.PAREDAO
+        StudioScene.TURBO_DASH -> StudioPreset.TURBO_REDLINE
+        StudioScene.LASER_CAGE -> StudioPreset.LASER_CAGE
         StudioScene.REFERENCE -> StudioPreset.AVEE_REFERENCE
         StudioScene.AURA -> StudioPreset.AURA
         StudioScene.PRISM_ORB -> StudioPreset.PRISM_ORB
@@ -167,9 +169,13 @@ internal object MainScreensLogic {
 
     /** Templates shown first: few, visually distinct. */
     val featured = listOf(StudioPreset.PAREDAO, StudioPreset.SHORT_PAREDAO,
+        StudioPreset.TURBO_REDLINE, StudioPreset.SHORT_TURBO_REDLINE,
+        StudioPreset.LASER_CAGE, StudioPreset.SHORT_LASER_CAGE,
+        StudioPreset.SHORT_BLACK_PLAYER, StudioPreset.COVER_BLACK_PLAYER,
+        StudioPreset.SHORT_BRUTAL_OLED, StudioPreset.COVER_BRUTAL_OLED,
+        StudioPreset.SAULO_SONGS,
         StudioPreset.COVER_SPOTLIGHT, StudioPreset.COVER_NEON_SIDE, StudioPreset.COVER_HORIZON,
         StudioPreset.COVER_VITRINE, StudioPreset.SHORT_POSTER, StudioPreset.SHORT_HORIZON,
-        StudioPreset.SHORT_BLACK_PLAYER, StudioPreset.COVER_BLACK_PLAYER,
         StudioPreset.SHORT_PREVIEW, StudioPreset.SHORT_GLASS, StudioPreset.SHORT_CAPSULE,
         StudioPreset.CYBER_REACTOR, StudioPreset.FELINE_REBORN, StudioPreset.PHONK_PULSE)
     /** Name shown on a project card: Lyrics projects are not a spectrum template. */
@@ -179,6 +185,8 @@ internal object MainScreensLogic {
             StudioScene.GENERATIVE_WORLD -> "Mundos Generativos (legado)"
             StudioScene.COVER_STAGE -> "Capa · YouTube"
             StudioScene.PAREDAO -> "Paredão de Som"
+            StudioScene.TURBO_DASH -> "Painel Turbo"
+            StudioScene.LASER_CAGE -> "Gaiola de Lasers"
             else -> presetFor(scene).label
         }
 
@@ -192,11 +200,15 @@ internal object MainScreensLogic {
     val gallery = listOf(StudioPreset.COVER_SPOTLIGHT, StudioPreset.COVER_VITRINE,
         StudioPreset.COVER_NEON_SIDE, StudioPreset.COVER_HORIZON, StudioPreset.COVER_LIQUID,
         StudioPreset.COVER_MIX, StudioPreset.COVER_HYPER, StudioPreset.COVER_BLACK_PLAYER,
+        StudioPreset.COVER_BRUTAL_OLED,
         StudioPreset.PAREDAO, StudioPreset.SHORT_PAREDAO,
-        StudioPreset.SHORT_BLACK_PLAYER, StudioPreset.SHORT_PREVIEW, StudioPreset.SHORT_GLASS, StudioPreset.SHORT_CAPSULE,
+        StudioPreset.TURBO_REDLINE, StudioPreset.SHORT_TURBO_REDLINE,
+        StudioPreset.LASER_CAGE, StudioPreset.SHORT_LASER_CAGE,
+        StudioPreset.SHORT_BLACK_PLAYER, StudioPreset.SHORT_BRUTAL_OLED,
+        StudioPreset.SHORT_PREVIEW, StudioPreset.SHORT_GLASS, StudioPreset.SHORT_CAPSULE,
         StudioPreset.SHORT_POSTER, StudioPreset.SHORT_AURORA, StudioPreset.SHORT_HORIZON,
         StudioPreset.SHORT_LASERS, StudioPreset.SHORT_TUNNEL,
-        StudioPreset.CYBER_REACTOR,
+        StudioPreset.SAULO_SONGS, StudioPreset.CYBER_REACTOR,
         StudioPreset.FELINE_REBORN, StudioPreset.PHONK_PULSE, StudioPreset.FELINE,
         StudioPreset.AURA, StudioPreset.AVEE_REFERENCE)
 
@@ -210,14 +222,18 @@ internal object MainScreensLogic {
         FEATURED("Destaques", "Destaques", "Os templates mais usados, para começar rápido"),
         LONG("YouTube", "Vídeos longos · YouTube", "16:9 com a capa, o nome da música e a tela final"),
         SHORTS("Shorts", "Shorts · Reels · TikTok", "9:16 com o player, a capa e a música correndo"),
-        SIGNATURE("Assinatura", "Assinatura do canal", "Paredão de Som e Player Preto, a cara do Saulo Songs"),
+        SIGNATURE("Assinatura", "Assinatura do canal", "Paredão, Painel Turbo, Gaiola de Lasers, Player Preto e Saulo Songs"),
         SPECTRUM("Spectrum", "Spectrum", "Visualizadores que reagem ao som, do zero ou por template"),
         LYRICS("Lyrics", "Lyrics", "Letra animada: estilos, efeitos, sincronia e ritmo")
     }
 
-    /** The channel's signature templates, YouTube and Shorts. */
+    /** The channel's signature templates, YouTube, Shorts and Spectrum. */
     val signature = listOf(StudioPreset.PAREDAO, StudioPreset.SHORT_PAREDAO,
-        StudioPreset.COVER_BLACK_PLAYER, StudioPreset.SHORT_BLACK_PLAYER)
+        StudioPreset.TURBO_REDLINE, StudioPreset.SHORT_TURBO_REDLINE,
+        StudioPreset.LASER_CAGE, StudioPreset.SHORT_LASER_CAGE,
+        StudioPreset.COVER_BLACK_PLAYER, StudioPreset.SHORT_BLACK_PLAYER,
+        StudioPreset.COVER_BRUTAL_OLED, StudioPreset.SHORT_BRUTAL_OLED,
+        StudioPreset.SAULO_SONGS)
 
     /** Primary category: every gallery template is in exactly one of these. */
     fun categoryOf(preset: StudioPreset): CreateCategory = when {
@@ -247,8 +263,16 @@ internal object MainScreensLogic {
         val extra = when (preset) {
             StudioPreset.PAREDAO, StudioPreset.SHORT_PAREDAO ->
                 "assinatura baile caixa de som ss coroa grave"
+            StudioPreset.TURBO_REDLINE, StudioPreset.SHORT_TURBO_REDLINE ->
+                "assinatura carro turbo redline rpm conta giros drift phonk hardtekk"
+            StudioPreset.LASER_CAGE, StudioPreset.SHORT_LASER_CAGE ->
+                "assinatura baile mandelao rave palco telao led p3 laser cold sparks"
             StudioPreset.COVER_BLACK_PLAYER, StudioPreset.SHORT_BLACK_PLAYER ->
                 "assinatura preto vermelho player"
+            StudioPreset.COVER_BRUTAL_OLED, StudioPreset.SHORT_BRUTAL_OLED ->
+                "assinatura oled brutalista ambar hardware osciloscopio"
+            StudioPreset.SAULO_SONGS ->
+                "assinatura saulo songs barras brancas vermelha phonk"
             StudioPreset.FELINE, StudioPreset.FELINE_REBORN ->
                 "gato orelhas avee"
             StudioPreset.PHONK_PULSE -> "phonk grave"

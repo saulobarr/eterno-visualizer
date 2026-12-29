@@ -374,13 +374,13 @@ object LyricsAnimator {
             ?.takeIf { timeMs < it.endMs }
 }
 
-/** Block 9: the song's lyrics over the Cover Stage (the Lyrics Studio engine, no background). */
+/** Block 9 + 1.69.0: the song's lyrics over Cover Stage, Paredão and signature stages (Lyrics Studio engine, no background). */
 internal object CoverLyrics {
-    /** Drawn over the cover only when switched on and there is text. */
+    /** Drawn over the stage only when switched on and there is text. */
     fun visible(s: VisualizerSettings): Boolean =
-        s.scene == StudioScene.COVER_STAGE && s.lyrics.enabled && s.lyrics.lines.isNotEmpty()
+        s.supportsLyricsOverlay && s.lyrics.enabled && s.lyrics.lines.isNotEmpty()
 
-    /** An edit in the cover's lyrics panel: the first lines pasted switch the lyrics on. */
+    /** An edit in the stage's lyrics panel: the first lines pasted switch the lyrics on. */
     fun onEdit(before: LyricsTrack, after: LyricsTrack): LyricsTrack =
         if (before.lines.isEmpty() && after.lines.isNotEmpty() && !before.enabled) after.copy(enabled = true) else after
 }

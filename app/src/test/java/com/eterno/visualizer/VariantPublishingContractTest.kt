@@ -60,8 +60,8 @@ class VariantPublishingContractTest {
         assertTrue(gradle.contains("manifestPlaceholders[\"eternoAppLabel\"] = \"Eterno Studio Alpha\""))
         assertTrue(gradle.contains("manifestPlaceholders[\"eternoAppLabel\"] = \"Eterno Studio\""))
         // Current release identity.
-        assertTrue(gradle.contains("versionCode = 207"))
-        assertTrue(gradle.contains("versionName = \"1.64.0-player-preto-custom\""))
+        assertTrue(gradle.contains("versionCode = 208"))
+        assertTrue(gradle.contains("versionName = \"1.65.0-paredao-mvp\""))
     }
 
     @Test fun workflowPublishesTheSignedBetaApk() {

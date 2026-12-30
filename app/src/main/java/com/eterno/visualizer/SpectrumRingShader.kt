@@ -43,7 +43,7 @@ package com.eterno.visualizer
  * rebuilt original: two images (main logo + second logo/cover/name) with
  * a constant transition (crossfade/zoom/spin/flip, media-time mix from
  * Kotlin), beat pulse and glow, plus a moderate bass/drop shake offset
- * for the whole ring. No flash, no strobe.
+ * for the whole ring. No flash, ever.
  *
  * All motion is a function of media time + analysed audio (64 bands now,
  * the same bands ~45 ms earlier for peak dots and attack/fall smoothing,

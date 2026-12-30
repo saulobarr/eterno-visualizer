@@ -1381,7 +1381,8 @@ internal class EternoGpuRenderer(
         uniform2f(p, "uAspect", width.toFloat(), height.toFloat())
         // Media time only: preview and the frame-by-frame MP4 agree.
         uniform1f(p, "uTime", mediaTimeMs / 1000f)
-        uniform1f(p, "uKick", kickEnvelope)
+        uniform1f(p, "uKick", ParedaoFrameLogic.kickEnvelope(
+            if (kickValid) engine.kickAgeMs else -1f, kickStrength))
         uniform1f(p, "uKickAge", if (kickValid) engine.kickAgeMs * .001f else -1f)
         uniform1f(p, "uKickStrength", kickStrength)
         uniform1f(p, "uHat", beatFrame.hat.coerceIn(0f, 1f))

@@ -18,7 +18,7 @@ The constraints shape the engineering. Heavy work is split into small steps, the
 
 ## What it does today
 
-Everything below is in the `main` branch (`1.69.0-evolucao`). Items marked *in review* live in open pull requests and are not merged yet.
+Everything below is in the `main` branch (`1.70.0-spectrum`). Items marked *in review* live in open pull requests and are not merged yet.
 
 **Audio analysis**
 - Offline analysis of the whole track (kick, snare, hi-hat, drops, BPM, musical key, section map and beat grid) with microsecond timestamps, independent of the frame rate (`BeatSyncCore`, `BeatSyncRhythmCore`).
@@ -26,7 +26,7 @@ Everything below is in the `main` branch (`1.69.0-evolucao`). Items marked *in r
 
 **Rendering**
 - An OpenGL ES 3.0 renderer. **The same renderer draws the live preview and the exported video**, and everything animates from media time, so the preview matches the MP4.
-- Templates and scenes across **YouTube (16:9)**, **Shorts/TikTok (9:16)** and **Spectrum**, including signature scenes (**Paredão de Som**, **Painel Turbo / Redline**, **Gaiola de Lasers**, **Player Preto**, **Player Brutalista OLED**, **Saulo Songs**), **Feline**, **Feline Reborn**, **Phonk Pulse**, **Cyber Reactor**, Cover Stage templates and Lyrics Studio.
+- Templates and scenes across **YouTube (16:9)**, **Shorts/TikTok (9:16)** and **Spectrum**, including signature scenes (**Paredão de Som**, **Painel Turbo / Redline**, **Gaiola de Lasers**, **Player Preto**, **Player Brutalista OLED**, **Saulo Songs**, **Spectrum Circular**), **Feline**, **Feline Reborn**, **Phonk Pulse**, **Cyber Reactor**, Cover Stage templates and Lyrics Studio.
 - A deterministic post-processing chain: tone mapping, flares, camera shake, optical refraction shockwave, lens raindrops, transitions and optional 1.5× SSAA on Máximo export.
 - Every GLSL shader is compiled and linked in CI with `glslang`, so a broken shader fails the build.
 

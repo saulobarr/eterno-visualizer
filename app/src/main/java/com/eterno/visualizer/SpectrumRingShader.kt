@@ -30,6 +30,21 @@ package com.eterno.visualizer
  * slow rotation, centre size/opacity, background choice and pure-black
  * mode. Defaults reproduce the approved 1.71 look.
  *
+ * Block 73: the solid ring is the template default (80 bars, like the
+ * founder's approved screenshot and the solid .viz bars) and stays smooth
+ * WITHOUT 200+ bars: the height between slot centres is interpolated with
+ * a smoothstep (angular interpolation), so the top edge is a continuous
+ * curve at 64-96 bars; the count control still reaches 256. Cost: the
+ * band smoothing is 3 taps instead of 5 (the band texture is LINEAR, the
+ * look is the same), bar sampling only runs in the annulus the bars can
+ * reach, and centre identity only inside the disc — the corners and the
+ * disc interior skip the expensive part, preview stays fluid and the
+ * export draws the identical frame. The centre gains the .viz treatment
+ * rebuilt original: two images (main logo + second logo/cover/name) with
+ * a constant transition (crossfade/zoom/spin/flip, media-time mix from
+ * Kotlin), beat pulse and glow, plus a moderate bass/drop shake offset
+ * for the whole ring. No flash, no strobe.
+ *
  * All motion is a function of media time + analysed audio (64 bands now,
  * the same bands ~45 ms earlier for peak dots and attack/fall smoothing,
  * kick envelope from the timestamped kick age, rotation from media time),
@@ -47,6 +62,7 @@ uniform sampler2D uBands;      // 64 bins, current spectrum
 uniform sampler2D uBandsPrev;  // 64 bins, ~45 ms earlier (peak dots, smoothing)
 uniform sampler2D uCover;
 uniform sampler2D uLogoTex;    // creator logo image (may be empty)
+uniform sampler2D uLogo2Tex;   // second centre image (block 73, may be empty)
 uniform sampler2D uNameTex;    // centre name text texture
 uniform vec2 uCoverCrop;
 uniform vec2 uAspect;
@@ -91,6 +107,15 @@ uniform float uGradientAmount; // 0 one colour, 1 full gradient around
 uniform float uRotate;         // ring rotation in radians, from media time
 uniform float uBgMode;         // 0 depth, 1 pure black, 2 blurred cover
 uniform float uCenterOpacity;
+uniform vec2 uShakeOffset;     // bass/drop shake, media-time (block 73)
+uniform float uTwoLogos;       // 1 = two centre images alternating
+uniform float uSecondSource;   // 0 second logo, 1 cover, 2 name
+uniform float uHasLogo2;
+uniform float uLogo2Aspect;
+uniform float uLogoMix;        // 0 main image, 1 second image
+uniform float uLogoTransStyle; // 0 crossfade, 1 zoom, 2 spin, 3 flip
+uniform float uLogoPulseScale; // beat pulse of the centre images
+uniform float uLogoGlowAmt;    // halo around the centre images
 
 const float PI = 3.14159265359;
 uint hashU(uvec2 v) {
@@ -130,14 +155,12 @@ float bandAt(sampler2D tex, float u) {
     return texture(tex, vec2(m * (63.0 / 64.0) + 0.5 / 64.0, 0.5)).r;
 }
 float bandSmooth(sampler2D tex, float u) {
-    float s = 0.0;
-    float w = 0.0;
-    for (int k = -2; k <= 2; k++) {
-        float g = exp(-float(k * k) / 3.2);
-        s += bandAt(tex, u + float(k) * 0.006) * g;
-        w += g;
-    }
-    return s / w;
+    // 3 taps (block 73): the band texture is LINEAR, so hardware already
+    // interpolates between bins; the wider 5-tap version cost 40% more
+    // band samples per pixel for the same smooth reading.
+    float s = bandAt(tex, u) * 1.0
+        + (bandAt(tex, u - 0.007) + bandAt(tex, u + 0.007)) * 0.73;
+    return s / 2.46;
 }
 float heightOf(float v) {
     return pow(clamp((v * uSensitivity - 0.030) / 0.97, 0.0, 1.0), 1.22);
@@ -191,7 +214,7 @@ void main() {
     screen.x *= aspect;
     float t = uTime;
     float kick = clamp(uKick, 0.0, 1.2) * uBassPunch;
-    vec2 p = screen - vec2(0.0, uCenterY);
+    vec2 p = screen - vec2(0.0, uCenterY) - uShakeOffset;
     float r = length(p);
     float aa = 2.2 / max(uAspect.y, 1.0);
     // The disc breathes on the bass: a punch you feel, not a flash.
@@ -216,9 +239,11 @@ void main() {
     }
     float haloBg = exp(-r * 1.55);
     col += uColor1 * haloBg * (0.10 + 0.07 * uBeat + 0.10 * kick) * bgDepth;
-    float smoke = fbm(screen * vec2(0.9, 1.25) + vec2(t * 0.030, -t * 0.018));
-    col += uColor1 * smoothstep(0.45, 0.85, smoke) * 0.045
-        * (0.6 + 0.4 * uIntensity) * bgDepth;
+    if (bgDepth > 0.01) {
+        float smoke = fbm(screen * vec2(0.9, 1.25) + vec2(t * 0.030, -t * 0.018));
+        col += uColor1 * smoothstep(0.45, 0.85, smoke) * 0.045
+            * (0.6 + 0.4 * uIntensity) * bgDepth;
+    }
     // Soft floor of light under the ring, so the disc floats over something.
     float floorGlow = exp(-pow((screen.y - (uCenterY - R - 0.34)) / 0.16, 2.0))
         * exp(-abs(screen.x) * 1.4);
@@ -248,93 +273,115 @@ void main() {
     // ---------- The bars: one system, mirrored, fillable to a solid ring ----------
     float arc = uMirrored > 0.5 ? PI : 2.0 * PI;
     float phi = atan(p.x, p.y);                    // 0 at top, clockwise
-    float phiB = mod(phi - uRotate + PI, 2.0 * PI) - PI;
-    float u = uMirrored > 0.5 ? abs(phiB) / PI : fract(phiB / (2.0 * PI));
-    float slot = u * uBarCount;
-    float bf = fract(slot) - 0.5;
-    float uc = (floor(slot) + 0.5) / uBarCount;
-    float vNow = bandSmooth(uBands, uc);
-    float vPrev = bandSmooth(uBandsPrev, uc);
-    // Attack/fall smoothing against the bands of ~45 ms ago. Defaults
-    // (attack 1, fall 0) pass vNow through untouched: the approved look.
-    float v = vNow >= vPrev
-        ? mix(vPrev, vNow, 0.15 + 0.85 * clamp(uAttack, 0.0, 1.0))
-        : mix(vPrev, vNow, 1.0 - 0.90 * clamp(uFall, 0.0, 1.0));
-    float hC = heightOf(v);
-    // Height smoothed between neighbours as fill rises, so a fully closed
-    // ring has a continuous top edge instead of steps and holes.
-    float stepU = 1.0 / uBarCount;
-    float hL = heightOf(bandSmooth(uBands, uc - stepU));
-    float hR = heightOf(bandSmooth(uBands, uc + stepU));
-    float hInterp = bf < 0.0 ? mix(hC, hL, -bf) : mix(hC, hR, bf);
-    float fill = clamp(uFill, 0.0, 1.0);
-    float h = mix(hC, hInterp, fill);
     float gap = 0.020;
     float y0 = R + gap;
-    float ext = (uMinHeight * 0.06 + h * uMaxReach * uBarLength)
-        * (1.0 + 0.07 * kick);
-    // Radial span by direction: out, in, or split across the ring.
-    float rIn = y0;
-    float rOut = y0 + ext;
-    if (uDirection > 0.5 && uDirection < 1.5) {
-        rIn = max(y0 - ext, 0.04);
-        rOut = y0;
-    } else if (uDirection > 1.5) {
-        rIn = max(y0 - ext * 0.5, 0.04);
-        rOut = y0 + ext * 0.5;
-    }
-    // Soft ceiling: outward tips ease before the frame edge, never clip.
-    if (uDirection < 0.5 || uDirection > 1.5) {
-        vec2 dir = p / max(r, 1e-4);
-        vec2 room = vec2(aspect,
-                         dir.y >= 0.0 ? 1.0 - uCenterY : 1.0 + uCenterY);
-        float edge = min(room.x / max(abs(dir.x), 1e-4),
-                         room.y / max(abs(dir.y), 1e-4)) * 0.94;
-        float cap = max(edge - y0, 0.03);
-        float knee = 0.62 * cap;
-        float outExt = rOut - y0;
-        if (outExt > knee) {
-            float span = cap - knee;
-            rOut = y0 + knee + span * (1.0 - exp(-(outExt - knee) / span));
-        }
-    }
-    // Bar width: constant physical width when spaced; as fill rises the
-    // width becomes a wedge (proportional to radius) slightly wider than
-    // its slot, so neighbouring bars overlap and every gap closes.
-    float slotArc = arc / uBarCount;
-    float dx = abs(bf) * slotArc * r;
-    float halfW = slotArc * 0.5 * mix(R * clamp(uThickness, 0.05, 1.0),
-                                       r * 1.04, fill);
-    float dy;
-    if (uDirection > 0.5 && uDirection < 1.5) {
-        dy = r - clamp(r, rIn, rOut - halfW * 0.4);
-    } else if (uDirection > 1.5) {
-        dy = r - clamp(r, rIn, rOut);
-    } else {
-        dy = r - clamp(r, rIn + halfW * 0.4, rOut);
-    }
-    float capsuleSdf = length(vec2(dx, dy)) - halfW;
-    vec2 boxQ = vec2(dx - halfW, max(rIn - r, r - rOut));
-    float boxSdf = length(max(boxQ, 0.0)) + min(max(boxQ.x, boxQ.y), 0.0);
-    float sdf = mix(boxSdf, capsuleSdf, clamp(uRoundTips, 0.0, 1.0));
-    float barMask = (1.0 - smoothstep(-aa, aa, sdf)) * clamp(uBarOpacity, 0.0, 1.0);
-    float along = clamp((r - rIn) / max(rOut - rIn, 1e-4), 0.0, 1.0);
-    vec3 barCol = mix(uColor0 * 0.72, uColor0, smoothstep(0.0, 0.55, along));
-    barCol = mix(barCol, uColorTip, smoothstep(0.70, 1.0, along));
-    // Gradient between the bar colour and a second colour around the circle.
-    float gradT = clamp(uGradientAmount, 0.0, 1.0) * (0.5 + 0.5 * cos(phi));
-    barCol = mix(barCol, uColorGradient, gradT);
-    barCol *= 0.82 + 0.45 * h + 0.18 * kick;
-    // Controlled glow: a tight halo hugging each bar, nothing blooming out.
+    float fill = clamp(uFill, 0.0, 1.0);
     float glowAmt = uGlow * clamp(uGlowOpacity, 0.0, 1.0);
-    float barGlow = exp(-max(sdf, 0.0) * 46.0) * (1.0 - barMask);
-    vec3 glowAdd = mix(uColorGlow, uColor0, 0.5) * barGlow * glowAmt
-        * (0.16 + 0.30 * h + 0.16 * kick);
-    // Rays glow behind the bars (the .viz "spectrum rays" layer, rebuilt):
-    // a wider, fainter wedge that only wakes on loud bands.
-    float rays = exp(-max(sdf, 0.0) * 13.0) * (1.0 - barMask)
-        * smoothstep(R, R + uMaxReach * 0.9, r);
-    glowAdd += uColorGlow * rays * glowAmt * (0.05 * h + 0.05 * kick);
+    float barMask = 0.0;
+    vec3 barCol = uColor0;
+    vec3 glowAdd = vec3(0.0);
+    float v = 0.0;
+    float vPrev = 0.0;
+    float h = 0.0;
+    float dx = 0.0;
+    float halfW = 0.006;
+    // Cost guard (block 73): outward bars only exist in an annulus around
+    // the ring (plus a glow margin). Corners and the disc interior skip
+    // the band sampling entirely; inward/both keep the full path.
+    float maxExt = (uMinHeight * 0.06 + uMaxReach * uBarLength)
+        * (1.0 + 0.07 * kick);
+    bool nearBars = uDirection >= 0.5 ||
+        (r > y0 - 0.12 && r < y0 + maxExt + 0.28);
+    if (nearBars) {
+        float phiB = mod(phi - uRotate + PI, 2.0 * PI) - PI;
+        float u = uMirrored > 0.5 ? abs(phiB) / PI : fract(phiB / (2.0 * PI));
+        float slot = u * uBarCount;
+        float bf = fract(slot) - 0.5;
+        float uc = (floor(slot) + 0.5) / uBarCount;
+        float vNow = bandSmooth(uBands, uc);
+        vPrev = bandSmooth(uBandsPrev, uc);
+        // Attack/fall smoothing against the bands of ~45 ms ago. Defaults
+        // (attack 1, fall 0) pass vNow through untouched: the approved look.
+        v = vNow >= vPrev
+            ? mix(vPrev, vNow, 0.15 + 0.85 * clamp(uAttack, 0.0, 1.0))
+            : mix(vPrev, vNow, 1.0 - 0.90 * clamp(uFall, 0.0, 1.0));
+        float hC = heightOf(v);
+        // Angular interpolation (block 73): the height between slot
+        // centres follows a smoothstep curve through the neighbour
+        // heights, so the solid ring's top edge is continuous and smooth
+        // at 64-96 bars — no 200+ bars needed for a closed, liso ring.
+        float stepU = 1.0 / uBarCount;
+        float hL = heightOf(bandSmooth(uBands, uc - stepU));
+        float hR = heightOf(bandSmooth(uBands, uc + stepU));
+        float bt = bf + 0.5;                       // 0..1 across the slot
+        float hInterp = bt < 0.5
+            ? mix(mix(hL, hC, 0.5), hC, smoothstep(0.0, 0.5, bt))
+            : mix(hC, mix(hC, hR, 0.5), smoothstep(0.5, 1.0, bt));
+        h = mix(hC, hInterp, fill);
+        float ext = (uMinHeight * 0.06 + h * uMaxReach * uBarLength)
+            * (1.0 + 0.07 * kick);
+        // Radial span by direction: out, in, or split across the ring.
+        float rIn = y0;
+        float rOut = y0 + ext;
+        if (uDirection > 0.5 && uDirection < 1.5) {
+            rIn = max(y0 - ext, 0.04);
+            rOut = y0;
+        } else if (uDirection > 1.5) {
+            rIn = max(y0 - ext * 0.5, 0.04);
+            rOut = y0 + ext * 0.5;
+        }
+        // Soft ceiling: outward tips ease before the frame edge, never clip.
+        if (uDirection < 0.5 || uDirection > 1.5) {
+            vec2 dir = p / max(r, 1e-4);
+            vec2 room = vec2(aspect,
+                             dir.y >= 0.0 ? 1.0 - uCenterY : 1.0 + uCenterY);
+            float edge = min(room.x / max(abs(dir.x), 1e-4),
+                             room.y / max(abs(dir.y), 1e-4)) * 0.94;
+            float cap = max(edge - y0, 0.03);
+            float knee = 0.62 * cap;
+            float outExt = rOut - y0;
+            if (outExt > knee) {
+                float span = cap - knee;
+                rOut = y0 + knee + span * (1.0 - exp(-(outExt - knee) / span));
+            }
+        }
+        // Bar width: constant physical width when spaced; as fill rises the
+        // width becomes a wedge (proportional to radius) slightly wider than
+        // its slot, so neighbouring bars overlap and every gap closes.
+        float slotArc = arc / uBarCount;
+        dx = abs(bf) * slotArc * r;
+        halfW = slotArc * 0.5 * mix(R * clamp(uThickness, 0.05, 1.0),
+                                           r * 1.04, fill);
+        float dy;
+        if (uDirection > 0.5 && uDirection < 1.5) {
+            dy = r - clamp(r, rIn, rOut - halfW * 0.4);
+        } else if (uDirection > 1.5) {
+            dy = r - clamp(r, rIn, rOut);
+        } else {
+            dy = r - clamp(r, rIn + halfW * 0.4, rOut);
+        }
+        float capsuleSdf = length(vec2(dx, dy)) - halfW;
+        vec2 boxQ = vec2(dx - halfW, max(rIn - r, r - rOut));
+        float boxSdf = length(max(boxQ, 0.0)) + min(max(boxQ.x, boxQ.y), 0.0);
+        float sdf = mix(boxSdf, capsuleSdf, clamp(uRoundTips, 0.0, 1.0));
+        barMask = (1.0 - smoothstep(-aa, aa, sdf)) * clamp(uBarOpacity, 0.0, 1.0);
+        float along = clamp((r - rIn) / max(rOut - rIn, 1e-4), 0.0, 1.0);
+        barCol = mix(uColor0 * 0.72, uColor0, smoothstep(0.0, 0.55, along));
+        barCol = mix(barCol, uColorTip, smoothstep(0.70, 1.0, along));
+        // Gradient between the bar colour and a second colour around the circle.
+        float gradT = clamp(uGradientAmount, 0.0, 1.0) * (0.5 + 0.5 * cos(phi));
+        barCol = mix(barCol, uColorGradient, gradT);
+        barCol *= 0.82 + 0.45 * h + 0.18 * kick;
+        // Controlled glow: a tight halo hugging each bar, nothing blooming out.
+        float barGlow = exp(-max(sdf, 0.0) * 46.0) * (1.0 - barMask);
+        glowAdd = mix(uColorGlow, uColor0, 0.5) * barGlow * glowAmt
+            * (0.16 + 0.30 * h + 0.16 * kick);
+        // Rays glow behind the bars (the .viz "spectrum rays" layer, rebuilt):
+        // a wider, fainter wedge that only wakes on loud bands.
+        float rays = exp(-max(sdf, 0.0) * 13.0) * (1.0 - barMask)
+            * smoothstep(R, R + uMaxReach * 0.9, r);
+        glowAdd += uColorGlow * rays * glowAmt * (0.05 * h + 0.05 * kick);
+    }
     // Outward bars sit behind the disc; inward/both draw over its edge.
     if (uDirection < 0.5) {
         col += glowAdd;
@@ -358,34 +405,115 @@ void main() {
     col = mix(col, discCol, disc * clamp(uCenterOpacity, 0.0, 1.0));
     // Identity inside the disc: logo and name alternate (disco mode), the
     // creator logo alone, or the crowned SS. Cover mode keeps the cover
-    // clean; no-centre mode draws nothing here.
-    if (uCenterMode < 0.5 || (uCenterMode > 1.5 && uCenterMode < 2.5)) {
-        float period = max(uLogoPeriod, 1.0);
-        float cycle = mod(t, period * 2.0);
-        float useName = step(period, cycle);
-        vec4 logoTex = logoSample(uLogoTex, p, discR * 1.55,
-            1.0 / max(uLogoAspect, 0.2)) * uHasLogo;
-        vec4 nameTex = logoSample(uNameTex, p, discR * 1.72, 0.5) * uHasName;
-        vec4 identity;
-        if (uCenterMode > 1.5) {
-            identity = logoTex;
-            if (uHasLogo < 0.5) identity = nameTex;
-        } else if (uHasLogo < 0.5) {
-            identity = nameTex;
-        } else if (uHasName < 0.5) {
-            identity = logoTex;
-        } else {
-            float trans = clamp(mod(cycle, period) / 0.45, 0.0, 1.0);
-            float diag = (p.x * 0.8 + p.y) / (discR * 2.2) + 0.5;
-            float reveal = smoothstep(trans * 1.4 - 0.24, trans * 1.4 - 0.16, diag);
-            vec4 cur = mix(logoTex, nameTex, useName);
-            vec4 prev = mix(nameTex, logoTex, useName);
-            identity = mix(cur, prev, reveal * (1.0 - step(0.999, trans)));
-        }
+    // clean; no-centre mode draws nothing here. Only sampled inside the
+    // disc (block 73 cost guard); the old path is untouched when the
+    // two-image centre is off, so saved projects open identical.
+    if (r < discR + 0.02 &&
+        (uCenterMode < 0.5 || (uCenterMode > 1.5 && uCenterMode < 2.5))) {
         vec3 idCol = mix(vec3(0.92), uColorTip, 0.18);
-        col = mix(col, idCol * (0.88 + 0.20 * uBeat),
-            identity.a * disc * clamp(uCenterOpacity, 0.0, 1.0));
-    } else if (uCenterMode > 2.5 && uCenterMode < 3.5) {
+        if (uTwoLogos > 0.5) {
+            // Two centre images with a constant transition (block 73),
+            // the .viz hero-logo pair rebuilt original. Real colours for
+            // logo/cover/second logo; the written name stays tinted.
+            float m = clamp(uLogoMix, 0.0, 1.0);
+            vec2 q = p / max(uLogoPulseScale, 0.5);
+            vec2 qa = q;
+            vec2 qb = q;
+            float aFade = 1.0 - m;
+            float bFade = m;
+            if (uLogoTransStyle > 0.5 && uLogoTransStyle < 1.5) {
+                // Zoom: outgoing grows past, incoming comes from far.
+                qa = q / (1.0 + 0.45 * m);
+                qb = q / (0.55 + 0.45 * m);
+            } else if (uLogoTransStyle > 1.5 && uLogoTransStyle < 2.5) {
+                // Spin: both turn through the hand-over.
+                float aAng = m * PI * 0.5;
+                float bAng = (m - 1.0) * PI * 0.5;
+                qa = mat2(cos(aAng), -sin(aAng), sin(aAng), cos(aAng)) * q;
+                qb = mat2(cos(bAng), -sin(bAng), sin(bAng), cos(bAng)) * q;
+                aFade = 1.0 - smoothstep(0.15, 0.85, m);
+                bFade = smoothstep(0.15, 0.85, m);
+            } else if (uLogoTransStyle > 2.5) {
+                // Flip: squeeze to an edge at the midpoint, swap, reopen.
+                float flipS = cos(m * PI);
+                vec2 qf = vec2(q.x / max(abs(flipS), 0.06), q.y);
+                qa = qf;
+                qb = qf;
+                float edgeFade = smoothstep(0.0, 0.14, abs(flipS));
+                aFade = (m < 0.5 ? 1.0 : 0.0) * edgeFade;
+                bFade = (m < 0.5 ? 0.0 : 1.0) * edgeFade;
+            }
+            // Main image: creator logo, name as fallback.
+            vec4 aTex = uHasLogo > 0.5
+                ? logoSample(uLogoTex, qa, discR * 1.55,
+                      1.0 / max(uLogoAspect, 0.2))
+                : logoSample(uNameTex, qa, discR * 1.72, 0.5) * uHasName;
+            vec4 aCol = uHasLogo > 0.5 ? aTex : vec4(idCol, aTex.a);
+            // Second image: second logo, cover disc, or written name,
+            // each with a sensible fallback so the centre never empties.
+            vec4 bCol;
+            if (uSecondSource < 0.5 && uHasLogo2 > 0.5) {
+                bCol = logoSample(uLogo2Tex, qb, discR * 1.55,
+                    1.0 / max(uLogo2Aspect, 0.2));
+            } else if (uSecondSource < 1.5 && uHasCover > 0.5) {
+                vec2 cuv = qb / (2.0 * discR) * uCoverCrop + 0.5;
+                cuv.y = 1.0 - cuv.y;
+                vec3 cover = texture(uCover,
+                    clamp(cuv, 0.001, 0.999)).rgb;
+                float coverA = 1.0 - smoothstep(discR * 0.97, discR,
+                    length(qb));
+                bCol = vec4(cover, coverA);
+            } else {
+                vec4 nameTex = logoSample(uNameTex, qb, discR * 1.72, 0.5)
+                    * uHasName;
+                bCol = vec4(idCol, nameTex.a);
+            }
+            vec4 identity = vec4(
+                (aCol.rgb * aCol.a * aFade + bCol.rgb * bCol.a * bFade)
+                    / max(aCol.a * aFade + bCol.a * bFade, 1e-4),
+                clamp(aCol.a * aFade + bCol.a * bFade, 0.0, 1.0));
+            // Glow: the same images sampled a touch larger, halo only.
+            if (uLogoGlowAmt > 0.001) {
+                vec4 aHalo = uHasLogo > 0.5
+                    ? logoSample(uLogoTex, q * 0.92, discR * 1.55,
+                          1.0 / max(uLogoAspect, 0.2))
+                    : logoSample(uNameTex, q * 0.92, discR * 1.72, 0.5)
+                        * uHasName;
+                float halo = max(aHalo.a * aFade - identity.a, 0.0);
+                col += uColor1 * halo * uLogoGlowAmt * 0.55
+                    * (0.7 + 0.5 * kick) * disc
+                    * clamp(uCenterOpacity, 0.0, 1.0);
+            }
+            col = mix(col, identity.rgb * (0.92 + 0.16 * uBeat),
+                identity.a * disc * clamp(uCenterOpacity, 0.0, 1.0));
+        } else {
+            float period = max(uLogoPeriod, 1.0);
+            float cycle = mod(t, period * 2.0);
+            float useName = step(period, cycle);
+            vec4 logoTex = logoSample(uLogoTex, p, discR * 1.55,
+                1.0 / max(uLogoAspect, 0.2)) * uHasLogo;
+            vec4 nameTex = logoSample(uNameTex, p, discR * 1.72, 0.5) * uHasName;
+            vec4 identity;
+            if (uCenterMode > 1.5) {
+                identity = logoTex;
+                if (uHasLogo < 0.5) identity = nameTex;
+            } else if (uHasLogo < 0.5) {
+                identity = nameTex;
+            } else if (uHasName < 0.5) {
+                identity = logoTex;
+            } else {
+                float trans = clamp(mod(cycle, period) / 0.45, 0.0, 1.0);
+                float diag = (p.x * 0.8 + p.y) / (discR * 2.2) + 0.5;
+                float reveal = smoothstep(trans * 1.4 - 0.24, trans * 1.4 - 0.16, diag);
+                vec4 cur = mix(logoTex, nameTex, useName);
+                vec4 prev = mix(nameTex, logoTex, useName);
+                identity = mix(cur, prev, reveal * (1.0 - step(0.999, trans)));
+            }
+            col = mix(col, idCol * (0.88 + 0.20 * uBeat),
+                identity.a * disc * clamp(uCenterOpacity, 0.0, 1.0));
+        }
+    } else if (r < discR + 0.02 &&
+        uCenterMode > 2.5 && uCenterMode < 3.5) {
         // Crowned SS monogram, the channel identity, drawn procedurally.
         vec2 cp = p / max(discR, 1e-4);
         vec2 sp = vec2(cp.x, cp.y + 0.14) / 0.66;
@@ -406,7 +534,7 @@ void main() {
     }
     // Optional held-peak dots (off by default): one dot per bar, from the
     // bands of a moment ago, so a hit leaves a small marker that glides down.
-    if (uPeakDots > 0.5) {
+    if (uPeakDots > 0.5 && nearBars) {
         float pv = max(v, vPrev);
         float ph = heightOf(pv);
         float pExt = uMinHeight * 0.06 + ph * uMaxReach * uBarLength;

@@ -325,6 +325,8 @@ internal class EternoGpuRenderer(
     private val coverRingCustom = FloatArray(3)
     // Channel logo (1.8.0).
     private val coverLogo = CoverLogoTexture(appContext)
+    /** Second centre image of the Spectrum two-logo centre (block 73). */
+    private val coverLogo2 = CoverLogoTexture(appContext)
     private val coverLogoFx = FloatArray(CoverLogo.SIZE)
     private val coverLogoRect = FloatArray(4)
     private val coverSongText = CoverTextTexture(appContext, 6)
@@ -633,6 +635,7 @@ internal class EternoGpuRenderer(
         coverSongText.resetContext()
         coverAuthorText.resetContext()
         coverLogo.resetContext()
+        coverLogo2.resetContext()
         rebornFxProgram = 0
         felineLowTexture = 0
         // GL objects died with the old context; just forget them.
@@ -1378,8 +1381,7 @@ internal class EternoGpuRenderer(
         uniform2f(p, "uAspect", width.toFloat(), height.toFloat())
         // Media time only: preview and the frame-by-frame MP4 agree.
         uniform1f(p, "uTime", mediaTimeMs / 1000f)
-        uniform1f(p, "uKick", ParedaoFrameLogic.kickEnvelope(
-            if (kickValid) engine.kickAgeMs else -1f, kickStrength))
+        uniform1f(p, "uKick", kickEnvelope)
         uniform1f(p, "uKickAge", if (kickValid) engine.kickAgeMs * .001f else -1f)
         uniform1f(p, "uKickStrength", kickStrength)
         uniform1f(p, "uHat", beatFrame.hat.coerceIn(0f, 1f))
@@ -1565,7 +1567,11 @@ internal class EternoGpuRenderer(
 
     private fun drawStageFooterTitle(title: String, artist: String,
                                      tint: androidx.compose.ui.graphics.Color,
-                                     titleScale: Float = 1f) {
+                                     titleScale: Float = 1f,
+                                     pulseScale: Float = 1f,
+                                     glow: Float = 0f,
+                                     shakeX: Float = 0f,
+                                     shakeY: Float = 0f) {
         val key = "$title\u0000$artist"
         if (key != cachedSongCard || songCardTexture == 0) {
             if (songCardTexture != 0)
@@ -1588,14 +1594,18 @@ internal class EternoGpuRenderer(
         // floor in 16:9 (approved MVP position), and in 9:16 lifted above
         // the TikTok caption zone and clear of the right button column.
         val layout = ParedaoLayout.frame(portrait)
-        uniform2f(titleProgram, "uOffset", 0f, layout.titleCenterY * 2f)
+        // Title fx (block 73): shake offset is in short-side units, the
+        // title quad offset is twice that; a whisper of rotation sells it.
+        uniform2f(titleProgram, "uOffset", shakeX * 2f,
+            layout.titleCenterY * 2f + shakeY * 2f)
         uniform1f(titleProgram, "uScale",
-            layout.titleScale * titleScale.coerceIn(0.6f, 1.6f))
-        uniform1f(titleProgram, "uRotation", 0f)
+            layout.titleScale * titleScale.coerceIn(0.6f, 1.6f) *
+                pulseScale.coerceIn(0.8f, 1.3f))
+        uniform1f(titleProgram, "uRotation", shakeX * 0.6f)
         uniform1f(titleProgram, "uSoftMask", 0f)
         uniform3f(titleProgram, "uTint", tint.red, tint.green, tint.blue)
         uniform1f(titleProgram, "uRecolor", 0f)
-        uniform1f(titleProgram, "uIdentityGlow", 0f)
+        uniform1f(titleProgram, "uIdentityGlow", glow.coerceIn(0f, 1.5f))
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         GLES30.glDisable(GLES30.GL_BLEND)
     }
@@ -1622,11 +1632,16 @@ internal class EternoGpuRenderer(
             return
         }
         if (controls.centerMode == SpectrumRingCenter.CAPA ||
-            controls.stage.background == SpectrumRingBackground.CAPA_DESFOCADA) {
+            controls.stage.background == SpectrumRingBackground.CAPA_DESFOCADA ||
+            (controls.centerFx.twoLogos &&
+                controls.centerFx.secondSource == SpectrumRingSecondImage.CAPA)) {
             coverArt.ensure(s.backgroundImageUri, s.centerText,
                 albumArtPin ?: AlbumArtStore.current)
         }
         val logoReady = s.centerLogoUri.isNotBlank() && coverLogo.ensure(s.centerLogoUri)
+        val logo2Ready = controls.centerFx.twoLogos &&
+            s.profileNameImageUri.isNotBlank() &&
+            coverLogo2.ensure(s.profileNameImageUri)
         if (auraSpectrumTexture == 0) auraSpectrumTexture = createAuraSpectrumTexture()
         if (spectrumPrevTexture == 0) spectrumPrevTexture = createAuraSpectrumTexture()
         fun uploadBands(textureId: Int, unit: Int, values: FloatArray) {
@@ -1649,6 +1664,8 @@ internal class EternoGpuRenderer(
         val kickValid = beatOfflineReady && engine.kickAgeMs >= 0f
         val kickStrength = if (kickValid)
             (engine.kickConfidence * s.beatSyncImpact).coerceIn(0f, 1.5f) else 0f
+        val kickEnvelope = ParedaoFrameLogic.kickEnvelope(
+            if (kickValid) engine.kickAgeMs else -1f, kickStrength)
         val portrait = height > width
         val p = spectrumRingProgram
         GLES30.glUseProgram(p)
@@ -1660,6 +1677,8 @@ internal class EternoGpuRenderer(
         uniform1i(p, "uCover", 4)
         texture(5, if (logoReady) coverLogo.id else auraSpectrumTexture)
         uniform1i(p, "uLogoTex", 5)
+        texture(8, if (logo2Ready) coverLogo2.id else auraSpectrumTexture)
+        uniform1i(p, "uLogo2Tex", 8)
         val nameTexture = if (referenceNameTexture != 0) referenceNameTexture
             else crimsonTitleTexture
         texture(6, if (nameTexture != 0) nameTexture else auraSpectrumTexture)
@@ -1718,6 +1737,32 @@ internal class EternoGpuRenderer(
             SpectrumRingBackground.CAPA_DESFOCADA -> 2f
         })
         uniform1f(p, "uCenterOpacity", controls.stage.centerOpacity)
+        // Block 73: bass/drop shake, two centre images, pulse and glow.
+        // All from media time + analysed audio: preview = MP4.
+        val shake = SpectrumRingFx.shakeOffset(mediaTimeMs, kickEnvelope,
+            controls.motion.shake)
+        uniform2f(p, "uShakeOffset", shake.first, shake.second)
+        uniform1f(p, "uTwoLogos", if (controls.centerFx.twoLogos) 1f else 0f)
+        uniform1f(p, "uSecondSource", when (controls.centerFx.secondSource) {
+            SpectrumRingSecondImage.LOGO2 -> 0f
+            SpectrumRingSecondImage.CAPA -> 1f
+            SpectrumRingSecondImage.NOME -> 2f
+        })
+        uniform1f(p, "uHasLogo2", if (logo2Ready) 1f else 0f)
+        uniform1f(p, "uLogo2Aspect", if (logo2Ready) coverLogo2.aspect else 1f)
+        uniform1f(p, "uLogoMix", SpectrumRingFx.transitionMix(mediaTimeMs,
+            controls.centerFx.transitionSpeed,
+            controls.centerFx.transitionOn))
+        uniform1f(p, "uLogoTransStyle",
+            when (controls.centerFx.transitionStyle) {
+                SpectrumRingTransitionStyle.CROSSFADE -> 0f
+                SpectrumRingTransitionStyle.ZOOM -> 1f
+                SpectrumRingTransitionStyle.GIRO -> 2f
+                SpectrumRingTransitionStyle.FLIP -> 3f
+            })
+        uniform1f(p, "uLogoPulseScale", SpectrumRingFx.logoPulseScale(
+            kickEnvelope, beatFrame.beat, controls.centerFx.logoPulse))
+        uniform1f(p, "uLogoGlowAmt", controls.centerFx.logoGlow)
         uniform1f(p, "uHasCover", if (coverArt.id != 0) 1f else 0f)
         uniform1f(p, "uHasLogo", if (logoReady) 1f else 0f)
         uniform1f(p, "uHasName", if (nameTexture != 0 && s.centerTextEnabled &&
@@ -1746,8 +1791,21 @@ internal class EternoGpuRenderer(
         val title = s.songTitle.trim().ifEmpty { s.centerText.trim() }
         val artist = s.songArtist.trim()
         if (title.isEmpty() && artist.isEmpty()) return
+        // Title fx (block 73): beat pulse, glow and a light shake that
+        // rides the same kick envelope as the ring, from media time.
+        val kickValid = beatOfflineReady && engine.kickAgeMs >= 0f
+        val kickEnvelope = ParedaoFrameLogic.kickEnvelope(
+            if (kickValid) engine.kickAgeMs else -1f,
+            if (kickValid) (engine.kickConfidence * s.beatSyncImpact)
+                .coerceIn(0f, 1.5f) else 0f)
+        val titleShake = SpectrumRingFx.shakeOffset(mediaTimeMs,
+            kickEnvelope, controls.titleFx.shake * 0.7f)
         drawStageFooterTitle(title, artist, controls.resolvedSupport(),
-            controls.stage.titleScale)
+            controls.stage.titleScale,
+            pulseScale = SpectrumRingFx.titlePulseScale(kickEnvelope,
+                beatFrame.beat, controls.titleFx.pulse),
+            glow = controls.titleFx.glow,
+            shakeX = titleShake.first, shakeY = titleShake.second)
     }
 
     /** Feline · Avee Style: one pass for ears, rain, smoke, identity and grade. */
@@ -5367,7 +5425,7 @@ void main() {
     vec3 brand = uTint * (.70 + .30*brightness);
     vec3 inkColor = mix(logo.rgb,brand,clamp(uRecolor,0.,1.));
     float glow = 0.0;
-    if (uRecolor > .5 && uIdentityGlow > .001) {
+    if (uIdentityGlow > .001) {
         // Cheap 4-tap local aura, only evaluated over the title/logo quad.
         glow = (texture(uLogo,uv+vec2(.024,0.)).a
               + texture(uLogo,uv-vec2(.024,0.)).a

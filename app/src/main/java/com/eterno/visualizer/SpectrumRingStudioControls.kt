@@ -37,7 +37,8 @@ internal class SpectrumRingPanelArgs(
     val settings: VisualizerSettings,
     val onSettingsChange: (VisualizerSettings) -> Unit,
     val onPickCover: () -> Unit,
-    val onPickLogo: () -> Unit = {}
+    val onPickLogo: () -> Unit = {},
+    val onPickSecondLogo: () -> Unit = {}
 )
 
 /** Shared section state: current values plus the two writers. */
@@ -60,6 +61,7 @@ internal fun SpectrumRingStudioControls(args: SpectrumRingPanelArgs) {
         RingColorSection(section)
         RingBehaviourSection(section)
         RingCenterSection(section)
+        RingTwoLogosSection(section)
         RingTitleSection(section)
         Text("Um sistema de barras só, limpo, igual na prévia e no MP4. Sem flash forte: o grave é soco e brilho controlado.",
             color = EternoColors.Muted, fontSize = 11.sp)
@@ -118,7 +120,7 @@ private fun RingBarsSection(s: RingSection) {
     SpectrumRingLevel("Preenchimento das barras", v.bars.fill, 0f..1f) {
         s.update(v.copy(bars = v.bars.copy(fill = it)))
     }
-    Text("Em 100% as barras se juntam e viram um anel sólido, sem buracos. Com mais barras, o anel fica ainda mais fechado e liso.",
+    Text("Em 100% as barras se juntam e viram um anel sólido, sem buracos. Com 80 barras o anel já fecha liso e leve; subir a quantidade é opcional.",
         color = EternoColors.Muted, fontSize = 11.sp)
     SpectrumRingLevel("Espessura das barras", v.barThickness, 0.10f..1f) {
         s.update(v.copy(barThickness = it))
@@ -211,6 +213,11 @@ private fun RingBehaviourSection(s: RingSection) {
     SpectrumRingLevel("Soco do grave", v.bassPunch, 0f..1.8f) {
         s.update(v.copy(bassPunch = it))
     }
+    SpectrumRingLevel("Tremida no grave e no drop", v.motion.shake, 0f..2f) {
+        s.update(v.copy(motion = v.motion.copy(shake = it)))
+    }
+    Text("O anel inteiro treme no grave, moderado. Em 0% fica parado.",
+        color = EternoColors.Muted, fontSize = 11.sp)
     SpectrumRingSwitch("Girar o anel devagar",
         "O anel de barras gira sem parar, no ritmo do tempo da música.",
         v.motion.rotate) {
@@ -277,6 +284,77 @@ private fun RingCenterSection(s: RingSection) {
 }
 
 @Composable
+private fun RingTwoLogosSection(s: RingSection) {
+    val v = s.values
+    RingSectionTitle("DUAS LOGOS NO CENTRO")
+    if (v.centerMode != SpectrumRingCenter.DISCO &&
+        v.centerMode != SpectrumRingCenter.LOGO) {
+        Text("Para alternar duas imagens, escolha o centro Disco com nome/logo ou Logo próprio aqui em cima.",
+            color = EternoColors.Muted, fontSize = 11.sp)
+        return
+    }
+    SpectrumRingSwitch("Duas imagens no centro",
+        "A logo principal alterna com uma segunda imagem, sem parar.",
+        v.centerFx.twoLogos) {
+        s.update(v.copy(centerFx = v.centerFx.copy(twoLogos = it)))
+    }
+    if (!v.centerFx.twoLogos) return
+    Button(onClick = s.args.onPickLogo) { Text("Escolher logo principal") }
+    Text("Segunda imagem", color = EternoColors.Text, fontSize = 12.sp)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        SpectrumRingSecondImage.values().forEach { src ->
+            EternoChip(src.label, v.centerFx.secondSource == src,
+                { s.update(v.copy(centerFx = v.centerFx.copy(secondSource = src))) })
+        }
+    }
+    Text(v.centerFx.secondSource.subtitle + ".",
+        color = EternoColors.Muted, fontSize = 11.sp)
+    when (v.centerFx.secondSource) {
+        SpectrumRingSecondImage.LOGO2 ->
+            Button(onClick = s.args.onPickSecondLogo) {
+                Text("Escolher segunda logo")
+            }
+        SpectrumRingSecondImage.CAPA ->
+            Button(onClick = s.args.onPickCover) {
+                Text("Escolher a capa")
+            }
+        SpectrumRingSecondImage.NOME ->
+            Text("O nome do canal é o texto central do projeto.",
+                color = EternoColors.Muted, fontSize = 11.sp)
+    }
+    SpectrumRingSwitch("Transição constante",
+        "Ligada, as imagens trocam sozinhas. Desligada, fica só a principal.",
+        v.centerFx.transitionOn) {
+        s.update(v.copy(centerFx = v.centerFx.copy(transitionOn = it)))
+    }
+    if (v.centerFx.transitionOn) {
+        Text("Estilo da transição", color = EternoColors.Text, fontSize = 12.sp)
+        SpectrumRingTransitionStyle.values().toList().chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                row.forEach { style ->
+                    EternoChip(style.label, v.centerFx.transitionStyle == style,
+                        { s.update(v.copy(centerFx =
+                            v.centerFx.copy(transitionStyle = style))) })
+                }
+            }
+        }
+        Text(v.centerFx.transitionStyle.subtitle + ".",
+            color = EternoColors.Muted, fontSize = 11.sp)
+        SpectrumRingLevel("Velocidade da transição",
+            v.centerFx.transitionSpeed, 0.25f..2.5f) {
+            s.update(v.copy(centerFx = v.centerFx.copy(transitionSpeed = it)))
+        }
+    }
+    SpectrumRingLevel("Pulso das logos no beat", v.centerFx.logoPulse, 0f..1.5f) {
+        s.update(v.copy(centerFx = v.centerFx.copy(logoPulse = it)))
+    }
+    SpectrumRingLevel("Brilho das logos (glow)", v.centerFx.logoGlow, 0f..1.5f) {
+        s.update(v.copy(centerFx = v.centerFx.copy(logoGlow = it)))
+    }
+}
+
+@Composable
 private fun RingTitleSection(s: RingSection) {
     val v = s.values
     val settings = s.args.settings
@@ -287,6 +365,15 @@ private fun RingTitleSection(s: RingSection) {
     if (v.showTitle) {
         SpectrumRingLevel("Tamanho do título", v.stage.titleScale, 0.6f..1.6f) {
             s.update(v.copy(stage = v.stage.copy(titleScale = it)))
+        }
+        SpectrumRingLevel("Pulso do título no beat", v.titleFx.pulse, 0f..1.5f) {
+            s.update(v.copy(titleFx = v.titleFx.copy(pulse = it)))
+        }
+        SpectrumRingLevel("Brilho do título (glow)", v.titleFx.glow, 0f..1.5f) {
+            s.update(v.copy(titleFx = v.titleFx.copy(glow = it)))
+        }
+        SpectrumRingLevel("Tremida leve do título", v.titleFx.shake, 0f..1.5f) {
+            s.update(v.copy(titleFx = v.titleFx.copy(shake = it)))
         }
         OutlinedTextField(value = settings.songTitle,
             onValueChange = {

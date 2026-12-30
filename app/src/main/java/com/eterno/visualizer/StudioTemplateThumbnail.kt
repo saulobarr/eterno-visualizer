@@ -532,7 +532,7 @@ internal fun StudioTemplateThumbnail(
                         Offset(x, wy - bh), Offset(x, wy + bh), 1.4.dp.toPx())
                 }
             }
-            // 1.70.0 — Spectrum Circular: thin mirrored bars around a cover disc.
+            // 1.73.0 — Spectrum Circular: solid mirrored ring around the disc.
             StudioPreset.SPECTRUM_RING, StudioPreset.SHORT_SPECTRUM_RING -> {
                 drawRect(Color(0xFF07060F))
                 val r = unit * .20f
@@ -545,16 +545,16 @@ internal fun StudioTemplateThumbnail(
                     val tone = if (amp > .65f) Color(0xFFFF2E88) else Color(0xFF7B2FFF)
                     drawLine(tone.copy(alpha = .92f),
                         Offset(center.x + dx * r, center.y + dy * r),
-                        Offset(center.x + dx * r1, center.y + dy * r1), 1.4.dp.toPx())
+                        Offset(center.x + dx * r1, center.y + dy * r1), 3.4.dp.toPx())
                     drawLine(tone.copy(alpha = .92f),
                         Offset(center.x - dx * r, center.y + dy * r),
-                        Offset(center.x - dx * r1, center.y + dy * r1), 1.4.dp.toPx())
+                        Offset(center.x - dx * r1, center.y + dy * r1), 3.4.dp.toPx())
                 }
                 drawCircle(Color(0xFF14101F), r, center)
                 drawCircle(Color(0xFFFF2E88), r, center, style = Stroke(1.1.dp.toPx()))
                 drawCircle(Color.White.copy(alpha = .75f), r * .34f, center)
             }
-            // 1.69.0 — Saulo Songs Spectrum: 72 white bars with crimson tips over a black disc.
+            // 1.73.0 — Saulo Songs Spectrum: solid white ring, red tips, black disc.
             StudioPreset.SAULO_SONGS -> {
                 val red = Color(0xFFFF2236)
                 drawRect(Color(0xFF0A0306))
@@ -567,7 +567,7 @@ internal fun StudioTemplateThumbnail(
                     val r1 = r * (1f + amp)
                     drawLine(Color.White.copy(alpha = .92f),
                         Offset(center.x + dx * r, center.y + dy * r),
-                        Offset(center.x + dx * r1, center.y + dy * r1), 1.5.dp.toPx())
+                        Offset(center.x + dx * r1, center.y + dy * r1), 3.6.dp.toPx())
                     drawCircle(red, 1.3.dp.toPx(), Offset(center.x + dx * r1, center.y + dy * r1))
                 }
                 drawCircle(Color.Black, r, center)

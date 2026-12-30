@@ -8,12 +8,18 @@ package com.eterno.visualizer
  * echo, no ear layers, no second spectrum: that stacking was exactly what
  * made the old Spectrum tab read as "barras e bars ao mesmo tempo".
  *
- * Structure learned from the AveePlayer reference the founder uses (his
- * AVRX/.viz material): bars mirrored left/right with lows meeting at the
- * top, even spacing with air between bars, a solid disc the bars grow
- * from, identity inside the disc, dark stage behind. Implementation,
- * colours and code are original to Eterno; no third-party assets, presets
- * or code.
+ * Structure studied in the founder's .viz packages (saulobarr/Vizu-Pro,
+ * e.g. VizuPro_AfterEffects_Genesis.viz, DarkCyan_BassImpact_Pro.viz):
+ * layered compositions — master output, post bloom, background photo/edge
+ * light/liquify aura, spectrum bars raw, bars mirrored, rays glow, ambient
+ * bokeh particles, centre hero logos, HUD. The bars there are several
+ * stacked Bars elements fed by AudioProviders with different capture
+ * windows (100-200 ms, ~52-500 Hz linear, smoothed) over a circle, with a
+ * minimum bar height so the ring never fully disappears. That stacking is
+ * what read as duplicated bars in Eterno, so here the same structure is
+ * rebuilt as ONE original bar system (mirrored, minimum height, rays glow
+ * behind the bars, bokeh dust, centre identity, title HUD) in a single
+ * deterministic pass. No third-party assets, presets or code copied.
  *
  * All motion is a function of media time + analysed audio (64 bands now,
  * the same bands ~45 ms earlier for the optional peak dots, kick envelope
@@ -198,6 +204,11 @@ void main() {
     float barGlow = exp(-max(sdf, 0.0) * 46.0) * (1.0 - barMask);
     col += mix(uColor1, uColor0, 0.5) * barGlow * uGlow
         * (0.16 + 0.30 * h + 0.16 * kick);
+    // Rays glow behind the bars (the .viz "spectrum rays" layer, rebuilt):
+    // a wider, fainter wedge that only wakes on loud bands.
+    float rays = exp(-max(sdf, 0.0) * 13.0) * (1.0 - barMask)
+        * smoothstep(R, R + uMaxReach * 0.9, r);
+    col += uColor1 * rays * uGlow * (0.05 * h + 0.05 * kick);
     col = mix(col, barCol, barMask);
 
     // Optional held-peak dots (off by default): one dot per bar, from the

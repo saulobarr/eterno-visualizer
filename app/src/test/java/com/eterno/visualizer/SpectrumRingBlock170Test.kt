@@ -66,10 +66,10 @@ class SpectrumRingBlock170Test {
             barThickness = Float.NaN, barLength = 9f, circleSize = 0f,
             glow = -1f, particles = 9f, bassPunch = Float.POSITIVE_INFINITY,
             customPrimaryHex = "nope", customSupportHex = "#00FFAA").sanitized()
-        assertEquals(128, bad.barCount)
+        assertEquals(256, bad.barCount) // widened in block 72 (32-256)
         assertEquals(0.42f, bad.barThickness, 0f)
         assertEquals(1.8f, bad.barLength, 0f)
-        assertEquals(0.55f, bad.circleSize, 0f)
+        assertEquals(0.4f, bad.circleSize, 0f) // widened in block 72
         assertEquals(0f, bad.glow, 0f)
         assertEquals(1.6f, bad.particles, 0f)
         assertEquals(1f, bad.bassPunch, 0f)
@@ -157,10 +157,10 @@ class SpectrumRingBlock170Test {
         assertTrue(renderer.contains("thickness * .58f"))
     }
 
-    @Test fun versionIs1710ShortsNeon214() {
+    @Test fun versionIs1720SpectrumCustom215() {
         val gradle = (File("app/build.gradle.kts").takeIf { it.exists() }
             ?: File("build.gradle.kts")).readText()
-        assertTrue(gradle.contains("versionCode = 214"))
-        assertTrue(gradle.contains("versionName = \"1.71.0-shorts-neon\""))
+        assertTrue(gradle.contains("versionCode = 215"))
+        assertTrue(gradle.contains("versionName = \"1.72.0-spectrum-custom\""))
     }
 }

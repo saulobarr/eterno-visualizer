@@ -157,10 +157,10 @@ class SpectrumRingBlock170Test {
         assertTrue(renderer.contains("thickness * .58f"))
     }
 
-    @Test fun versionIs1700Spectrum213() {
+    @Test fun versionIs1710ShortsNeon214() {
         val gradle = (File("app/build.gradle.kts").takeIf { it.exists() }
             ?: File("build.gradle.kts")).readText()
-        assertTrue(gradle.contains("versionCode = 213"))
-        assertTrue(gradle.contains("versionName = \"1.70.0-spectrum\""))
+        assertTrue(gradle.contains("versionCode = 214"))
+        assertTrue(gradle.contains("versionName = \"1.71.0-shorts-neon\""))
     }
 }

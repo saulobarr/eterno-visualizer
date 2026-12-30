@@ -174,6 +174,8 @@ internal object MainScreensLogic {
         StudioPreset.LASER_CAGE, StudioPreset.SHORT_LASER_CAGE,
         StudioPreset.SHORT_BLACK_PLAYER, StudioPreset.COVER_BLACK_PLAYER,
         StudioPreset.SHORT_BRUTAL_OLED, StudioPreset.COVER_BRUTAL_OLED,
+        StudioPreset.SHORT_COROA_NEON, StudioPreset.SHORT_CAPA_ORBITA,
+        StudioPreset.SHORT_BARRAS_BAILE,
         StudioPreset.SAULO_SONGS,
         StudioPreset.COVER_SPOTLIGHT, StudioPreset.COVER_NEON_SIDE, StudioPreset.COVER_HORIZON,
         StudioPreset.COVER_VITRINE, StudioPreset.SHORT_POSTER, StudioPreset.SHORT_HORIZON,
@@ -206,6 +208,8 @@ internal object MainScreensLogic {
         StudioPreset.TURBO_REDLINE, StudioPreset.SHORT_TURBO_REDLINE,
         StudioPreset.LASER_CAGE, StudioPreset.SHORT_LASER_CAGE,
         StudioPreset.SHORT_BLACK_PLAYER, StudioPreset.SHORT_BRUTAL_OLED,
+        StudioPreset.SHORT_COROA_NEON, StudioPreset.SHORT_CAPA_ORBITA,
+        StudioPreset.SHORT_BARRAS_BAILE,
         StudioPreset.SHORT_PREVIEW, StudioPreset.SHORT_GLASS, StudioPreset.SHORT_CAPSULE,
         StudioPreset.SHORT_POSTER, StudioPreset.SHORT_AURORA, StudioPreset.SHORT_HORIZON,
         StudioPreset.SHORT_LASERS, StudioPreset.SHORT_TUNNEL,
@@ -235,6 +239,8 @@ internal object MainScreensLogic {
         StudioPreset.LASER_CAGE, StudioPreset.SHORT_LASER_CAGE,
         StudioPreset.COVER_BLACK_PLAYER, StudioPreset.SHORT_BLACK_PLAYER,
         StudioPreset.COVER_BRUTAL_OLED, StudioPreset.SHORT_BRUTAL_OLED,
+        StudioPreset.SHORT_COROA_NEON, StudioPreset.SHORT_CAPA_ORBITA,
+        StudioPreset.SHORT_BARRAS_BAILE,
         StudioPreset.SAULO_SONGS)
 
     /** Primary category: every gallery template is in exactly one of these. */
@@ -273,6 +279,13 @@ internal object MainScreensLogic {
                 "assinatura preto vermelho player"
             StudioPreset.COVER_BRUTAL_OLED, StudioPreset.SHORT_BRUTAL_OLED ->
                 "assinatura oled brutalista ambar hardware osciloscopio"
+            // No "player"/"preto" here: "player preto" must stay the black pair only.
+            StudioPreset.SHORT_COROA_NEON ->
+                "assinatura coroa neon rosa roxo moldura ss"
+            StudioPreset.SHORT_CAPA_ORBITA ->
+                "assinatura capa orbita espectro circular anel"
+            StudioPreset.SHORT_BARRAS_BAILE ->
+                "assinatura barras baile neon bordas funk hardtekk"
             StudioPreset.SAULO_SONGS ->
                 "assinatura saulo songs barras brancas vermelha phonk aveeplayer circular"
             StudioPreset.SPECTRUM_RING, StudioPreset.SHORT_SPECTRUM_RING ->

@@ -1,6 +1,7 @@
 package com.eterno.visualizer
 
 import androidx.compose.ui.graphics.Color
+import org.json.JSONObject
 
 /**
  * Spectrum Circular (1.70.0, block 70): grouped controls for the clean
@@ -133,4 +134,57 @@ internal object SpectrumRingLayout {
     /** Longest bar reach so tips stay inside the short side of the frame. */
     fun maxReach(portrait: Boolean, circleSize: Float): Float =
         (0.94f - radius(portrait, circleSize)).coerceIn(0.18f, 0.62f)
+}
+
+/**
+ * JSON for [SpectrumRingControls], kept out of VisualizerProjectStore so
+ * its serialize/deserialize methods stay under the JVM method-size limit.
+ * Absent object (old projects) reads as the defaults.
+ */
+internal object SpectrumRingJson {
+    fun write(controls: SpectrumRingControls): JSONObject {
+        val rc = controls.sanitized()
+        return JSONObject().apply {
+            put("series", rc.series.name)
+            put("centerMode", rc.centerMode.name)
+            put("barCount", rc.barCount)
+            put("barThickness", rc.barThickness.toDouble())
+            put("barLength", rc.barLength.toDouble())
+            put("circleSize", rc.circleSize.toDouble())
+            put("glow", rc.glow.toDouble())
+            put("particles", rc.particles.toDouble())
+            put("bassPunch", rc.bassPunch.toDouble())
+            put("mirrored", rc.mirrored)
+            put("peakDots", rc.peakDots)
+            put("showTitle", rc.showTitle)
+            put("customPrimaryHex", rc.customPrimaryHex)
+            put("customSupportHex", rc.customSupportHex)
+        }
+    }
+
+    fun read(o: JSONObject?): SpectrumRingControls {
+        if (o == null) return SpectrumRingControls()
+        val defaults = SpectrumRingControls()
+        fun param(name: String, base: Float) = o.optDouble(name, base.toDouble()).toFloat()
+        fun <T : Enum<T>> enumOr(raw: String, values: Array<T>, fallback: T): T =
+            values.firstOrNull { it.name == raw } ?: fallback
+        return SpectrumRingControls(
+            series = enumOr(o.optString("series", defaults.series.name),
+                SpectrumRingSeries.values(), defaults.series),
+            centerMode = enumOr(o.optString("centerMode", defaults.centerMode.name),
+                SpectrumRingCenter.values(), defaults.centerMode),
+            barCount = o.optInt("barCount", defaults.barCount),
+            barThickness = param("barThickness", defaults.barThickness),
+            barLength = param("barLength", defaults.barLength),
+            circleSize = param("circleSize", defaults.circleSize),
+            glow = param("glow", defaults.glow),
+            particles = param("particles", defaults.particles),
+            bassPunch = param("bassPunch", defaults.bassPunch),
+            mirrored = o.optBoolean("mirrored", defaults.mirrored),
+            peakDots = o.optBoolean("peakDots", defaults.peakDots),
+            showTitle = o.optBoolean("showTitle", defaults.showTitle),
+            customPrimaryHex = o.optString("customPrimaryHex", defaults.customPrimaryHex),
+            customSupportHex = o.optString("customSupportHex", defaults.customSupportHex)
+        ).sanitized()
+    }
 }

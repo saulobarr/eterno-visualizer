@@ -270,25 +270,7 @@ internal object VisualizerProjectStore {
                 put("customPrimaryHex", sc.customPrimaryHex)
                 put("customSupportHex", sc.customSupportHex)
             })
-            // Spectrum Circular (1.70.0): grouped controls; absent in old
-            // projects, which then open with the defaults.
-            put("spectrumRing", JSONObject().apply {
-                val rc = s.spectrumRing.sanitized()
-                put("series", rc.series.name)
-                put("centerMode", rc.centerMode.name)
-                put("barCount", rc.barCount)
-                put("barThickness", rc.barThickness.toDouble())
-                put("barLength", rc.barLength.toDouble())
-                put("circleSize", rc.circleSize.toDouble())
-                put("glow", rc.glow.toDouble())
-                put("particles", rc.particles.toDouble())
-                put("bassPunch", rc.bassPunch.toDouble())
-                put("mirrored", rc.mirrored)
-                put("peakDots", rc.peakDots)
-                put("showTitle", rc.showTitle)
-                put("customPrimaryHex", rc.customPrimaryHex)
-                put("customSupportHex", rc.customSupportHex)
-            })
+            put("spectrumRing", SpectrumRingJson.write(s.spectrumRing))
             put("exportSize", s.exportSize.name)
             put("exportFps", s.exportFps)
             put("cover", CoverStageJson.write(s.cover))
@@ -551,29 +533,7 @@ internal object VisualizerProjectStore {
                         customSupportHex = o.optString("customSupportHex", defaults.customSupportHex)
                     ).sanitized()
                 } ?: SignatureStageControls(),
-                spectrumRing = json.optJSONObject("spectrumRing")?.let { o ->
-                    val defaults = SpectrumRingControls()
-                    fun param(name: String, base: Float) =
-                        o.optDouble(name, base.toDouble()).toFloat()
-                    SpectrumRingControls(
-                        series = enumOr(o.optString("series", defaults.series.name),
-                            SpectrumRingSeries.values(), defaults.series),
-                        centerMode = enumOr(o.optString("centerMode", defaults.centerMode.name),
-                            SpectrumRingCenter.values(), defaults.centerMode),
-                        barCount = o.optInt("barCount", defaults.barCount),
-                        barThickness = param("barThickness", defaults.barThickness),
-                        barLength = param("barLength", defaults.barLength),
-                        circleSize = param("circleSize", defaults.circleSize),
-                        glow = param("glow", defaults.glow),
-                        particles = param("particles", defaults.particles),
-                        bassPunch = param("bassPunch", defaults.bassPunch),
-                        mirrored = o.optBoolean("mirrored", defaults.mirrored),
-                        peakDots = o.optBoolean("peakDots", defaults.peakDots),
-                        showTitle = o.optBoolean("showTitle", defaults.showTitle),
-                        customPrimaryHex = o.optString("customPrimaryHex", defaults.customPrimaryHex),
-                        customSupportHex = o.optString("customSupportHex", defaults.customSupportHex)
-                    ).sanitized()
-                } ?: SpectrumRingControls(),
+                spectrumRing = SpectrumRingJson.read(json.optJSONObject("spectrumRing")),
                 cover = CoverStageJson.read(json.optJSONObject("cover")),
                 exportSize = runCatching { enumValueOf<ExportSize>(json.optString("exportSize")) }
                     .getOrDefault(d.exportSize),

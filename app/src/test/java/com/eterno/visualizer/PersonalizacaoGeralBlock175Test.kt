@@ -171,8 +171,10 @@ class PersonalizacaoGeralBlock175Test {
 
     @Test fun oldProjectsOpenAsSavedAndJsonRoundTrips() {
         // No templateFrame object (pre-1.75 project) = 100% centred.
-        val old = VisualizerProjectStore.deserialize(
-            """{"scene":"COVER_STAGE","templateId":"SHORT_BARRAS_BAILE"}""")
+        val oldJson = org.json.JSONObject(VisualizerProjectStore.serialize(
+            StudioPreset.SHORT_BARRAS_BAILE.apply()))
+            .apply { remove("templateFrame") }.toString()
+        val old = VisualizerProjectStore.deserialize(oldJson)
         assertEquals(TemplateFrameCustom(), old.templateFrame)
         // A saved size/position and a saved weak shake survive intact.
         val saved = StudioPreset.SHORT_KALEIDO_PLAYER.apply().copy(

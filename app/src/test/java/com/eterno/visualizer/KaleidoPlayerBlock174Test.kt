@@ -114,13 +114,14 @@ class KaleidoPlayerBlock174Test {
         // Unknown duration: no fade-out trap.
         assertEquals(1f, KaleidoPlayerLogic.fadeAlpha(600f, 0f,
             Float.POSITIVE_INFINITY, fade), 0f)
-        // Shake: still without kick or strength, moderate at the default.
+        // Shake: still without kick or strength; 1.75.0 doubled the
+        // amplitude (founder found it weak), still a small offset.
         assertEquals(0f to 0f,
             KaleidoPlayerLogic.shakeOffset(1000L, 0f, 0.55f))
         assertEquals(0f to 0f,
             KaleidoPlayerLogic.shakeOffset(1000L, 1f, 0f))
         val (x, y) = KaleidoPlayerLogic.shakeOffset(1234L, 1f, 0.55f)
-        assertTrue(kotlin.math.abs(x) < 0.01f && kotlin.math.abs(y) < 0.01f)
+        assertTrue(kotlin.math.abs(x) < 0.02f && kotlin.math.abs(y) < 0.02f)
         assertEquals(KaleidoPlayerLogic.shakeOffset(1234L, 1f, 0.55f),
             KaleidoPlayerLogic.shakeOffset(1234L, 1f, 0.55f))
         // Card framing: 9:16 above the caption zone, inside the width.

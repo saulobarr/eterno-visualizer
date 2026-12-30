@@ -532,6 +532,28 @@ internal fun StudioTemplateThumbnail(
                         Offset(x, wy - bh), Offset(x, wy + bh), 1.4.dp.toPx())
                 }
             }
+            // 1.70.0 — Spectrum Circular: thin mirrored bars around a cover disc.
+            StudioPreset.SPECTRUM_RING, StudioPreset.SHORT_SPECTRUM_RING -> {
+                drawRect(Color(0xFF07060F))
+                val r = unit * .20f
+                val bars = 36
+                for (k in 0 until bars) {
+                    val a = PI * k / bars
+                    val amp = .22f + .70f * ((k * 11) % 7) / 6f
+                    val dx = sin(a).toFloat(); val dy = -cos(a).toFloat()
+                    val r1 = r * (1f + amp)
+                    val tone = if (amp > .65f) Color(0xFFFF2E88) else Color(0xFF7B2FFF)
+                    drawLine(tone.copy(alpha = .92f),
+                        Offset(center.x + dx * r, center.y + dy * r),
+                        Offset(center.x + dx * r1, center.y + dy * r1), 1.4.dp.toPx())
+                    drawLine(tone.copy(alpha = .92f),
+                        Offset(center.x - dx * r, center.y + dy * r),
+                        Offset(center.x - dx * r1, center.y + dy * r1), 1.4.dp.toPx())
+                }
+                drawCircle(Color(0xFF14101F), r, center)
+                drawCircle(Color(0xFFFF2E88), r, center, style = Stroke(1.1.dp.toPx()))
+                drawCircle(Color.White.copy(alpha = .75f), r * .34f, center)
+            }
             // 1.69.0 — Saulo Songs Spectrum: 72 white bars with crimson tips over a black disc.
             StudioPreset.SAULO_SONGS -> {
                 val red = Color(0xFFFF2236)

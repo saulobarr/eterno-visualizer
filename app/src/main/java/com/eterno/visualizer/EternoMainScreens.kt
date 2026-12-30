@@ -156,6 +156,7 @@ internal object MainScreensLogic {
         StudioScene.PAREDAO -> StudioPreset.PAREDAO
         StudioScene.TURBO_DASH -> StudioPreset.TURBO_REDLINE
         StudioScene.LASER_CAGE -> StudioPreset.LASER_CAGE
+        StudioScene.SPECTRUM_RING -> StudioPreset.SPECTRUM_RING
         StudioScene.REFERENCE -> StudioPreset.AVEE_REFERENCE
         StudioScene.AURA -> StudioPreset.AURA
         StudioScene.PRISM_ORB -> StudioPreset.PRISM_ORB
@@ -208,7 +209,8 @@ internal object MainScreensLogic {
         StudioPreset.SHORT_PREVIEW, StudioPreset.SHORT_GLASS, StudioPreset.SHORT_CAPSULE,
         StudioPreset.SHORT_POSTER, StudioPreset.SHORT_AURORA, StudioPreset.SHORT_HORIZON,
         StudioPreset.SHORT_LASERS, StudioPreset.SHORT_TUNNEL,
-        StudioPreset.SAULO_SONGS, StudioPreset.CYBER_REACTOR,
+        StudioPreset.SAULO_SONGS, StudioPreset.SPECTRUM_RING,
+        StudioPreset.SHORT_SPECTRUM_RING, StudioPreset.CYBER_REACTOR,
         StudioPreset.FELINE_REBORN, StudioPreset.PHONK_PULSE, StudioPreset.FELINE,
         StudioPreset.AURA, StudioPreset.AVEE_REFERENCE)
 
@@ -272,7 +274,9 @@ internal object MainScreensLogic {
             StudioPreset.COVER_BRUTAL_OLED, StudioPreset.SHORT_BRUTAL_OLED ->
                 "assinatura oled brutalista ambar hardware osciloscopio"
             StudioPreset.SAULO_SONGS ->
-                "assinatura saulo songs barras brancas vermelha phonk"
+                "assinatura saulo songs barras brancas vermelha phonk aveeplayer circular"
+            StudioPreset.SPECTRUM_RING, StudioPreset.SHORT_SPECTRUM_RING ->
+                "spectrum circular aveeplayer barras espelhadas capa redonda anel"
             StudioPreset.FELINE, StudioPreset.FELINE_REBORN ->
                 "gato orelhas avee"
             StudioPreset.PHONK_PULSE -> "phonk grave"

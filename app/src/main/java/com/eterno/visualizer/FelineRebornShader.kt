@@ -4,11 +4,9 @@ package com.eterno.visualizer
  * Feline Reborn (item 636) — the approved Feline kept untouched, with its own
  * renderer built on the same four-pass idea:
  *
- *  1. MASK   (half res)  the disc **plus one dense 64-bin radial spectrum**,
- *                        mirrored. Block 70 removed the inner echo and the ear
- *                        layers that used to stack over these bars (the founder
- *                        saw "barras e bars ao mesmo tempo"); the ears live on
- *                        in Feline, whose whole identity they are. Channels:
+ *  1. MASK   (half res)  the disc, the reactive ears (classic or organic) **plus
+ *                        a dense 64-bin radial spectrum**, mirrored, with an inner
+ *                        echo of the same spectrum 131 ms earlier. Channels:
  *                        R = silhouette, G = bar light, B = kick shockwave/rays,
  *                        A = bar energy.
  *  2. blur   (quarter)   the light halo, unchanged from Feline.
@@ -337,7 +335,7 @@ void main() {
     float bu = u * 64.0;
     float bi = floor(bu);
     float bf = fract(bu) - 0.5;
-    float bw = 0.13 + 0.24 * clamp(uThickness, 0.0, 1.0);
+    float bw = 0.20 + 0.28 * clamp(uThickness, 0.0, 1.0);
     float barMask = 1.0 - smoothstep(bw, bw + 0.16, abs(bf));
     float uc = clamp((bi + 0.5) / 64.0, 0.0, 1.0);
     float v = bandSmooth(uc);
@@ -380,12 +378,45 @@ void main() {
         float pTop = R + (0.030 + 2.15 * uEarLevel * peakH * shoulder + 0.030) * R * dropPull;
         pTop = capTop(R, pTop, p / max(r, 1e-4), vec2(uOffset.x * aspect, uOffset.y), aspect);
         float peakMask = mix(1.0, barMask, barShape);
-        tips = max(tips, exp(-pow((r - pTop) / (capW * 1.5), 2.0)) * peakMask * 0.45);
+        tips = max(tips, exp(-pow((r - pTop) / (capW * 1.5), 2.0)) * peakMask * 0.75);
         energy = max(energy, peakH * peakMask * 0.60);
     }
 
-    // Block 70: no ear layers over the Reborn bars anymore. The dense
-    // spectrum is the whole silhouette here; Feline keeps the ears.
+    // ---------- Inner echo: the same spectrum 131 ms earlier ----------
+    float v2 = uHasLow > 0.5 ? texture(uLowHist, vec2(uc, 1.5 / 4.0)).r : v;
+    float e2 = pow(clamp(v2 - 0.04, 0.0, 1.0), 1.3) * (0.45 + 0.55 * shoulder);
+    float inner = R - (0.014 + 0.52 * uEarLevel * e2) * R;
+    float echo = smoothstep(inner + aa, inner - aa, r) *
+                 smoothstep(R * 0.30, R * 0.48, r) * barMask * 0.55;
+    tips = max(tips, echo);
+
+    // ---------- Ears on the kick, layered over the spectrum ----------
+    float ks = kickStrength();
+    float gate = smoothstep(0.30, 0.80, ks);
+    float t = uMediaSec;
+    for (int i = 0; i < 4; i++) {
+        float fi = float(i);
+        float age = uKickAge - fi * 0.018;
+        float env = spring(age) * gate * ks;
+        float climb = smoothstep(0.0, 0.07, max(age, 0.0));
+        float centre = mix(1.50, 0.80, climb);
+        float earShape = exp(-pow((phi - centre) / 0.30, 2.0));
+        float ear = env * earShape * (0.45 + 1.1 * v);
+        if (uEarMode > 0.5) {
+            vec4 ea = uEarA[i];
+            vec2 eb = uEarB[i];
+            float e = clamp((r - R) / (R * 1.6), 0.0, 1.5);
+            float x = phi + eb.x * e - ea.x;
+            float sig = x < 0.0 ? ea.z : ea.w;
+            ear = ea.y * exp(-pow(abs(x) / max(sig, 1e-3), eb.y)) * (0.55 + 0.9 * v);
+        }
+        float eTop = R * (1.0 + 0.012 + 1.70 * uEarLevel * ear);
+        eTop = capTop(R, eTop, p / max(r, 1e-4),
+            vec2(uOffset.x * aspect, uOffset.y), aspect);
+        body = max(body, smoothstep(eTop + aa, eTop - aa, r));
+        tips = max(tips, exp(-pow((r - eTop) / capW, 2.0)) * 0.6);
+    }
+
     // ---------- Kick shockwave + rays (glow channel) ----------
     float shock = 0.0;
     if (uKickAge >= 0.0 && uKickAge < 0.55) {

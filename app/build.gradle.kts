@@ -109,3 +109,34 @@ kotlin {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
+
+// CI diagnostics: emit every unit-test failure as a GitHub Actions
+// annotation (::error::), so a red build names the failing test and its
+// message even when the full log is not readable. Harmless locally.
+tasks.withType<Test>().configureEach {
+    testLogging {
+        showStandardStreams = true
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
+    addTestListener(object : org.gradle.api.tasks.testing.TestListener {
+        override fun beforeSuite(suite: org.gradle.api.tasks.testing.TestDescriptor) {}
+        override fun afterSuite(
+            suite: org.gradle.api.tasks.testing.TestDescriptor,
+            result: org.gradle.api.tasks.testing.TestResult
+        ) {}
+        override fun beforeTest(desc: org.gradle.api.tasks.testing.TestDescriptor) {}
+        override fun afterTest(
+            desc: org.gradle.api.tasks.testing.TestDescriptor,
+            result: org.gradle.api.tasks.testing.TestResult
+        ) {
+            if (result.resultType ==
+                org.gradle.api.tasks.testing.TestResult.ResultType.FAILURE) {
+                val ex = result.exception
+                println("::error::TEST FAILED ${desc.className}.${desc.name}: " +
+                    (ex?.message ?: ex?.toString() ?: "unknown")
+                        .replace("\n", " | ").take(600))
+                ex?.stackTrace?.take(4)?.forEach { println("::error::  at $it") }
+            }
+        }
+    })
+}

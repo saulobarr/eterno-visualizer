@@ -111,7 +111,7 @@ class EvolutionBlock169Test {
         // Block 70 redesigned Saulo Songs onto the clean Spectrum Circular scene.
         assertEquals(StudioScene.SPECTRUM_RING, saulo.apply().scene)
         assertEquals(MainScreensLogic.CreateCategory.SPECTRUM, MainScreensLogic.categoryOf(saulo))
-        assertEquals(72, saulo.apply().barCount)
+        assertEquals(80, saulo.apply().barCount) // solid default, block 73
         assertEquals(0f, saulo.apply().beatFlash, 0f)
         assertEquals(0f, saulo.apply().flashStrength, 0f)
 

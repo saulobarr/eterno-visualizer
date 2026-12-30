@@ -1,6 +1,8 @@
 package com.eterno.visualizer
 
 import androidx.compose.ui.graphics.Color
+import kotlin.math.cos
+import kotlin.math.sin
 import org.json.JSONObject
 
 /**
@@ -22,6 +24,19 @@ import org.json.JSONObject
  * template default he asked for (documented in the changelog). Every field
  * is consumed by [SpectrumRingShader] through the renderer, in preview and
  * MP4 alike; all motion is a function of media time + analysed audio.
+ *
+ * Block 73 (1.73.0): the founder approved the solid white ring with red
+ * tips (circle size 83% in his screenshot) and asked for it as the DEFAULT
+ * of the Spectrum Circular and Saulo Songs templates — like the .viz bars,
+ * which read solid — plus the .viz centre treatment studied in depth in
+ * saulobarr/Vizu-Pro: normally TWO centre images with a constant
+ * transition, beat shake/pulse/glow on logos and texts. The solid default
+ * and the two-logo centre live in the template factories
+ * ([SpectrumRingControls.circular] / [SpectrumRingControls.sauloSongs])
+ * and the one-tap presets only: the grouped-holder defaults stay neutral,
+ * so a saved project opens exactly as saved. The solid ring is smooth
+ * with 80 bars (angular smoothstep interpolation in the shader), no need
+ * for 200+; the count control still goes to 256 for whoever wants it.
  */
 
 /** Colour series: bar body, bar tip and halo in one tap. */
@@ -70,6 +85,21 @@ enum class SpectrumRingBackground(val label: String, val subtitle: String) {
     PROFUNDIDADE("Profundidade", "Fundo escuro com halo, fumaça leve e luz de piso"),
     PRETO("Preto puro", "Preto total atrás das barras, sem halo de fundo"),
     CAPA_DESFOCADA("Capa desfocada", "A capa da música borrada e escurecida atrás do anel")
+}
+
+/** How the two centre images hand over to each other (block 73). */
+enum class SpectrumRingTransitionStyle(val label: String, val subtitle: String) {
+    CROSSFADE("Suave", "Uma imagem some enquanto a outra aparece"),
+    ZOOM("Zoom", "A que sai cresce e some, a que entra vem de longe"),
+    GIRO("Giro", "As imagens giram trocando de lugar no centro"),
+    FLIP("Virada", "A imagem vira como uma carta e mostra a outra")
+}
+
+/** What the second centre image is (block 73). */
+enum class SpectrumRingSecondImage(val label: String, val subtitle: String) {
+    LOGO2("Segunda logo", "Outra imagem sua alternando com a logo principal"),
+    CAPA("Capa da música", "A capa alternando com a logo principal no disco"),
+    NOME("Nome do canal", "O nome escrito alternando com a logo principal")
 }
 
 /** Framing: whole template, centre disc and vertical position. */
@@ -137,14 +167,60 @@ data class SpectrumRingColors(
     )
 }
 
-/** Slow ring rotation, deterministic from media time. */
+/** Slow ring rotation and bass/drop shake, deterministic from media time. */
 data class SpectrumRingMotion(
     val rotate: Boolean = false,
     /** Signed speed: negative turns the other way. */
-    val rotationSpeed: Float = 0.25f
+    val rotationSpeed: Float = 0.25f,
+    /**
+     * Shake on the bass/drop (block 73, the .viz BeatCamShake rebuilt
+     * moderate): 0 = still (old projects), the templates start ~0.5.
+     */
+    val shake: Float = 0f
 ) {
     fun sanitized() = copy(
-        rotationSpeed = rotationSpeed.ringValid(-1f, 1f, 0.25f)
+        rotationSpeed = rotationSpeed.ringValid(-1f, 1f, 0.25f),
+        shake = shake.ringValid(0f, 2f, 0f)
+    )
+}
+
+/**
+ * Two centre images with a constant transition (block 73), the .viz
+ * "center hero logos" structure rebuilt original: main logo alternating
+ * with a second logo/cover/name, plus beat pulse and glow on the images.
+ * Defaults are neutral (off) so old projects open unchanged; the template
+ * factories turn it on.
+ */
+data class SpectrumRingCenterFx(
+    val twoLogos: Boolean = false,
+    val secondSource: SpectrumRingSecondImage = SpectrumRingSecondImage.CAPA,
+    val transitionOn: Boolean = true,
+    /** 1 = each image holds ~6 s; higher swaps faster. */
+    val transitionSpeed: Float = 1f,
+    val transitionStyle: SpectrumRingTransitionStyle =
+        SpectrumRingTransitionStyle.CROSSFADE,
+    /** Logo size pulse on the beat/kick. */
+    val logoPulse: Float = 0f,
+    /** Halo around the centre images. */
+    val logoGlow: Float = 0f
+) {
+    fun sanitized() = copy(
+        transitionSpeed = transitionSpeed.ringValid(0.25f, 2.5f, 1f),
+        logoPulse = logoPulse.ringValid(0f, 1.5f, 0f),
+        logoGlow = logoGlow.ringValid(0f, 1.5f, 0f)
+    )
+}
+
+/** Title effects (block 73): beat pulse, glow and a light shake. */
+data class SpectrumRingTitleFx(
+    val pulse: Float = 0f,
+    val glow: Float = 0f,
+    val shake: Float = 0f
+) {
+    fun sanitized() = copy(
+        pulse = pulse.ringValid(0f, 1.5f, 0f),
+        glow = glow.ringValid(0f, 1.5f, 0f),
+        shake = shake.ringValid(0f, 1.5f, 0f)
     )
 }
 
@@ -190,7 +266,9 @@ data class SpectrumRingControls(
     val bars: SpectrumRingBars = SpectrumRingBars(),
     val colors: SpectrumRingColors = SpectrumRingColors(),
     val motion: SpectrumRingMotion = SpectrumRingMotion(),
-    val stage: SpectrumRingStage = SpectrumRingStage()
+    val stage: SpectrumRingStage = SpectrumRingStage(),
+    val centerFx: SpectrumRingCenterFx = SpectrumRingCenterFx(),
+    val titleFx: SpectrumRingTitleFx = SpectrumRingTitleFx()
 ) {
     fun resolvedPrimary(): Color =
         if (series == SpectrumRingSeries.CUSTOM)
@@ -227,22 +305,55 @@ data class SpectrumRingControls(
         bars = bars.sanitized(),
         colors = colors.sanitized(),
         motion = motion.sanitized(),
-        stage = stage.sanitized()
+        stage = stage.sanitized(),
+        centerFx = centerFx.sanitized(),
+        titleFx = titleFx.sanitized()
     )
 
     companion object {
-        /** Saulo Songs identity: white bars, red tips, black disc. */
+        /**
+         * Saulo Songs identity (block 73 default): SOLID white ring with
+         * red tips like the founder's approved screenshot, black disc with
+         * two images alternating. 80 bars close smooth thanks to the
+         * shader's angular interpolation — no 200+ needed.
+         */
         fun sauloSongs() = SpectrumRingControls(
             series = SpectrumRingSeries.SAULO,
             centerMode = SpectrumRingCenter.DISCO,
-            barCount = 72, barThickness = 0.40f, barLength = 1.05f,
+            barCount = 80, barThickness = 0.9f, barLength = 1.05f,
             circleSize = 1f, glow = 0.65f, particles = 0.55f,
             bassPunch = 1.15f, mirrored = true, peakDots = false,
-            showTitle = true
+            showTitle = true,
+            bars = SpectrumRingBars(fill = 1f, roundTips = false,
+                attack = 0.9f, fall = 0.35f),
+            motion = SpectrumRingMotion(shake = 0.55f),
+            centerFx = SpectrumRingCenterFx(twoLogos = true,
+                secondSource = SpectrumRingSecondImage.CAPA,
+                transitionStyle = SpectrumRingTransitionStyle.ZOOM,
+                logoPulse = 0.7f, logoGlow = 0.55f),
+            titleFx = SpectrumRingTitleFx(pulse = 0.6f, glow = 0.5f,
+                shake = 0.4f)
         )
 
-        /** Generic Spectrum Circular: brand colours, cover in the disc. */
-        fun circular() = SpectrumRingControls()
+        /**
+         * Generic Spectrum Circular (block 73 default): solid brand ring,
+         * disc with the main logo alternating with the cover.
+         */
+        fun circular() = SpectrumRingControls(
+            series = SpectrumRingSeries.MARCA,
+            centerMode = SpectrumRingCenter.DISCO,
+            barCount = 80, barThickness = 0.9f, barLength = 1.05f,
+            glow = 0.8f, particles = 0.6f, bassPunch = 1.1f,
+            bars = SpectrumRingBars(fill = 1f, roundTips = false,
+                attack = 0.9f, fall = 0.35f),
+            motion = SpectrumRingMotion(shake = 0.45f),
+            centerFx = SpectrumRingCenterFx(twoLogos = true,
+                secondSource = SpectrumRingSecondImage.CAPA,
+                transitionStyle = SpectrumRingTransitionStyle.CROSSFADE,
+                logoPulse = 0.6f, logoGlow = 0.5f),
+            titleFx = SpectrumRingTitleFx(pulse = 0.5f, glow = 0.45f,
+                shake = 0.35f)
+        )
     }
 }
 
@@ -254,10 +365,10 @@ data class SpectrumRingControls(
  * colours — applying one never wipes manual framing adjustments.
  */
 enum class SpectrumRingPreset(val label: String, val subtitle: String) {
-    AVEE_CLASSICO("Avee Clássico", "Barras brancas e ciano bem juntinhas, leitura espelhada"),
-    ANEL_SOLIDO("Anel Sólido", "Barras totalmente fechadas: um anel contínuo que respira"),
-    NEON_MARCA("Neon Marca", "Rosa e roxo do canal com gradiente e brilho forte"),
-    SAULO_SONGS("Saulo Songs", "Barras brancas, ponta vermelha e disco preto do canal");
+    AVEE_CLASSICO("Avee Clássico", "Barras brancas e ciano bem juntinhas, duas logos no centro"),
+    ANEL_SOLIDO("Anel Sólido", "Anel contínuo que respira, leve: 80 barras já fecham liso"),
+    NEON_MARCA("Neon Marca", "Rosa e roxo do canal com gradiente, brilho e giro das logos"),
+    SAULO_SONGS("Saulo Songs", "Anel sólido branco, ponta vermelha e duas logos no disco preto");
 
     fun applyTo(current: SpectrumRingControls): SpectrumRingControls {
         val base = current.sanitized()
@@ -265,7 +376,8 @@ enum class SpectrumRingPreset(val label: String, val subtitle: String) {
             AVEE_CLASSICO -> base.copy(
                 series = SpectrumRingSeries.CUSTOM,
                 customPrimaryHex = "#FFFFFF", customSupportHex = "#00E5FF",
-                barCount = 128, barThickness = 0.55f, barLength = 1.1f,
+                centerMode = presetCenter(base),
+                barCount = 96, barThickness = 0.55f, barLength = 1.1f,
                 glow = 0.8f, particles = 0.5f, bassPunch = 1f,
                 mirrored = true, peakDots = false,
                 bars = base.bars.copy(fill = 0.55f, roundTips = true,
@@ -273,11 +385,17 @@ enum class SpectrumRingPreset(val label: String, val subtitle: String) {
                     sensitivity = 1.1f, attack = 0.85f, fall = 0.45f),
                 colors = base.colors.copy(customTipHex = "#00E5FF",
                     customGlowHex = "#00E5FF", gradientAmount = 0f),
-                motion = base.motion.copy(rotate = false)
+                motion = base.motion.copy(rotate = false, shake = 0.4f),
+                centerFx = presetCenterFx(base,
+                    SpectrumRingTransitionStyle.CROSSFADE, 0.5f, 0.4f),
+                titleFx = SpectrumRingTitleFx(0.5f, 0.4f, 0.3f)
             )
             ANEL_SOLIDO -> base.copy(
                 series = SpectrumRingSeries.MARCA,
-                barCount = 192, barThickness = 0.9f, barLength = 1.15f,
+                centerMode = presetCenter(base),
+                // 80 bars + angular interpolation = smooth solid ring,
+                // light on the phone (block 73); 200+ is not needed.
+                barCount = 80, barThickness = 0.9f, barLength = 1.15f,
                 glow = 0.9f, particles = 0.6f, bassPunch = 1.1f,
                 mirrored = true, peakDots = false,
                 bars = base.bars.copy(fill = 1f, roundTips = false,
@@ -285,30 +403,108 @@ enum class SpectrumRingPreset(val label: String, val subtitle: String) {
                     sensitivity = 1.05f, attack = 0.9f, fall = 0.35f),
                 colors = base.colors.copy(gradientAmount = 0.35f,
                     gradientHex = "#7B2FFF"),
-                motion = base.motion.copy(rotate = false)
+                motion = base.motion.copy(rotate = false, shake = 0.5f),
+                centerFx = presetCenterFx(base,
+                    SpectrumRingTransitionStyle.ZOOM, 0.65f, 0.5f),
+                titleFx = SpectrumRingTitleFx(0.55f, 0.45f, 0.35f)
             )
             NEON_MARCA -> base.copy(
                 series = SpectrumRingSeries.MARCA,
-                barCount = 96, barThickness = 0.5f, barLength = 1.1f,
+                centerMode = presetCenter(base),
+                barCount = 80, barThickness = 0.7f, barLength = 1.1f,
                 glow = 1.3f, particles = 1f, bassPunch = 1.25f,
                 mirrored = true, peakDots = false,
-                bars = base.bars.copy(fill = 0.35f, roundTips = true,
+                bars = base.bars.copy(fill = 0.85f, roundTips = false,
                     direction = SpectrumRingDirection.FORA,
                     sensitivity = 1.15f, attack = 1f, fall = 0.25f),
                 colors = base.colors.copy(gradientAmount = 0.5f,
                     gradientHex = "#7B2FFF"),
-                motion = base.motion.copy(rotate = false)
+                motion = base.motion.copy(rotate = false, shake = 0.6f),
+                centerFx = presetCenterFx(base,
+                    SpectrumRingTransitionStyle.GIRO, 0.7f, 0.65f),
+                titleFx = SpectrumRingTitleFx(0.6f, 0.6f, 0.4f)
             )
             SAULO_SONGS -> SpectrumRingControls.sauloSongs().copy(
                 size = base.size, showTitle = base.showTitle,
                 customPrimaryHex = base.customPrimaryHex,
                 customSupportHex = base.customSupportHex,
                 colors = base.colors.copy(gradientAmount = 0f),
-                stage = base.stage
+                stage = base.stage,
+                // Keep his second-image choice and transition pace.
+                centerFx = SpectrumRingControls.sauloSongs().centerFx.copy(
+                    secondSource = base.centerFx.secondSource,
+                    transitionOn = base.centerFx.transitionOn,
+                    transitionSpeed = base.centerFx.transitionSpeed)
             )
         }
         return styled.sanitized()
     }
+
+    /** Two logos need the disc: keep SS/none, otherwise open the disc. */
+    private fun presetCenter(base: SpectrumRingControls) =
+        if (base.centerMode == SpectrumRingCenter.SS ||
+            base.centerMode == SpectrumRingCenter.NENHUM) base.centerMode
+        else SpectrumRingCenter.DISCO
+
+    /** Preset transition style/pulse/glow, keeping his second image. */
+    private fun presetCenterFx(base: SpectrumRingControls,
+                               style: SpectrumRingTransitionStyle,
+                               pulse: Float, glow: Float) =
+        base.centerFx.copy(twoLogos = true, transitionStyle = style,
+            logoPulse = pulse, logoGlow = glow)
+}
+
+/**
+ * Pure media-time logic for block 73 (two-logo transition, shake, pulse),
+ * shared by renderer and tests. Everything is a function of media time +
+ * analysed audio, so preview and MP4 land on the same frame. No flash:
+ * shake is a moderate offset driven by the kick envelope, which decays.
+ */
+internal object SpectrumRingFx {
+    /**
+     * 0 = main image holding, 1 = second image holding. Each image holds
+     * ~6 s / speed, handing over during the last 30% of its turn with a
+     * smoothstep ease — the constant transition of the .viz centres.
+     */
+    fun transitionMix(mediaMs: Long, speed: Float, on: Boolean): Float {
+        if (!on) return 0f
+        val period = 6f / speed.coerceIn(0.25f, 2.5f)
+        val cycle = period * 2f
+        val t = ((mediaMs.coerceAtLeast(0L) / 1000f) % cycle)
+        fun ease(local: Float): Float {
+            val x = ((local - 0.7f) / 0.3f).coerceIn(0f, 1f)
+            return x * x * (3f - 2f * x)
+        }
+        return if (t < period) ease(t / period)
+        else 1f - ease((t - period) / period)
+    }
+
+    /**
+     * Shake offset in short-side units. Amplitude follows the kick
+     * envelope (bass/drop hits move, quiet parts rest); direction jitters
+     * on incommensurate sines of media time. Moderate by design: at the
+     * template default 0.55 and a full kick it is ~0.9% of the frame.
+     */
+    fun shakeOffset(mediaMs: Long, kickEnvelope: Float,
+                    strength: Float): Pair<Float, Float> {
+        val amp = 0.014f * strength.coerceIn(0f, 2f) *
+            kickEnvelope.coerceIn(0f, 1.2f)
+        if (amp <= 0f) return 0f to 0f
+        val t = mediaMs.coerceAtLeast(0L) / 1000f
+        val x = (sin(t * 47.3f) + 0.6f * sin(t * 31.7f + 1.3f)) / 1.6f * amp
+        val y = (cos(t * 43.1f + 0.7f) + 0.6f * sin(t * 29.3f)) / 1.6f * amp
+        return x to y
+    }
+
+    fun logoPulseScale(kickEnvelope: Float, beat: Float, amount: Float) =
+        1f + amount.coerceIn(0f, 1.5f) *
+            (0.045f * kickEnvelope.coerceIn(0f, 1.2f) +
+                0.02f * beat.coerceIn(0f, 1f))
+
+    fun titlePulseScale(kickEnvelope: Float, beat: Float, amount: Float) =
+        1f + amount.coerceIn(0f, 1.5f) *
+            (0.05f * kickEnvelope.coerceIn(0f, 1.2f) +
+                0.025f * beat.coerceIn(0f, 1f))
 }
 
 private fun Float.ringValid(low: Float, high: Float, fallback: Float): Float =
@@ -394,6 +590,21 @@ internal object SpectrumRingJson {
             put("motion", JSONObject().apply {
                 put("rotate", rc.motion.rotate)
                 put("rotationSpeed", rc.motion.rotationSpeed.toDouble())
+                put("shake", rc.motion.shake.toDouble())
+            })
+            put("centerFx", JSONObject().apply {
+                put("twoLogos", rc.centerFx.twoLogos)
+                put("secondSource", rc.centerFx.secondSource.name)
+                put("transitionOn", rc.centerFx.transitionOn)
+                put("transitionSpeed", rc.centerFx.transitionSpeed.toDouble())
+                put("transitionStyle", rc.centerFx.transitionStyle.name)
+                put("logoPulse", rc.centerFx.logoPulse.toDouble())
+                put("logoGlow", rc.centerFx.logoGlow.toDouble())
+            })
+            put("titleFx", JSONObject().apply {
+                put("pulse", rc.titleFx.pulse.toDouble())
+                put("glow", rc.titleFx.glow.toDouble())
+                put("shake", rc.titleFx.shake.toDouble())
             })
             put("stage", JSONObject().apply {
                 put("background", rc.stage.background.name)
@@ -416,6 +627,8 @@ internal object SpectrumRingJson {
         val colors = o.optJSONObject("colors")
         val motion = o.optJSONObject("motion")
         val stage = o.optJSONObject("stage")
+        val centerFx = o.optJSONObject("centerFx")
+        val titleFx = o.optJSONObject("titleFx")
         return SpectrumRingControls(
             series = enumOr(o.optString("series", defaults.series.name),
                 SpectrumRingSeries.values(), defaults.series),
@@ -465,7 +678,33 @@ internal object SpectrumRingJson {
                 rotate = motion?.optBoolean("rotate", defaults.motion.rotate)
                     ?: defaults.motion.rotate,
                 rotationSpeed = motion.param("rotationSpeed",
-                    defaults.motion.rotationSpeed)
+                    defaults.motion.rotationSpeed),
+                shake = motion.param("shake", defaults.motion.shake)
+            ),
+            centerFx = SpectrumRingCenterFx(
+                twoLogos = centerFx?.optBoolean("twoLogos",
+                    defaults.centerFx.twoLogos) ?: defaults.centerFx.twoLogos,
+                secondSource = enumOr(centerFx?.optString("secondSource"),
+                    SpectrumRingSecondImage.values(),
+                    defaults.centerFx.secondSource),
+                transitionOn = centerFx?.optBoolean("transitionOn",
+                    defaults.centerFx.transitionOn)
+                    ?: defaults.centerFx.transitionOn,
+                transitionSpeed = centerFx.param("transitionSpeed",
+                    defaults.centerFx.transitionSpeed),
+                transitionStyle = enumOr(
+                    centerFx?.optString("transitionStyle"),
+                    SpectrumRingTransitionStyle.values(),
+                    defaults.centerFx.transitionStyle),
+                logoPulse = centerFx.param("logoPulse",
+                    defaults.centerFx.logoPulse),
+                logoGlow = centerFx.param("logoGlow",
+                    defaults.centerFx.logoGlow)
+            ),
+            titleFx = SpectrumRingTitleFx(
+                pulse = titleFx.param("pulse", defaults.titleFx.pulse),
+                glow = titleFx.param("glow", defaults.titleFx.glow),
+                shake = titleFx.param("shake", defaults.titleFx.shake)
             ),
             stage = SpectrumRingStage(
                 background = enumOr(stage?.optString("background"),

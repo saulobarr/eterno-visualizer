@@ -287,9 +287,9 @@ internal object MainScreensLogic {
             StudioPreset.SHORT_BARRAS_BAILE ->
                 "assinatura barras baile neon bordas funk hardtekk"
             StudioPreset.SAULO_SONGS ->
-                "assinatura saulo songs barras brancas vermelha phonk aveeplayer circular anel solido preenchimento"
+                "assinatura saulo songs barras brancas vermelha phonk aveeplayer circular anel solido preenchimento duas logos transicao tremida"
             StudioPreset.SPECTRUM_RING, StudioPreset.SHORT_SPECTRUM_RING ->
-                "spectrum circular aveeplayer barras espelhadas capa redonda anel solido preenchimento personalizar"
+                "spectrum circular aveeplayer barras espelhadas capa redonda anel solido preenchimento personalizar duas logos transicao tremida shake"
             StudioPreset.FELINE, StudioPreset.FELINE_REBORN ->
                 "gato orelhas avee"
             StudioPreset.PHONK_PULSE -> "phonk grave"

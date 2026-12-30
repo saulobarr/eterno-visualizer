@@ -27,7 +27,7 @@ class SpectrumRingBlock170Test {
         assertTrue(saulo.isSpectrumRing)
         assertEquals(SpectrumRingSeries.SAULO, saulo.spectrumRing.series)
         assertEquals(SpectrumRingCenter.DISCO, saulo.spectrumRing.centerMode)
-        assertEquals(72, saulo.spectrumRing.barCount)
+        assertEquals(80, saulo.spectrumRing.barCount) // solid default, block 73
         assertEquals(Color.White, saulo.spectrumRing.resolvedPrimary())
         assertEquals(Color(0xFFFF2236), saulo.spectrumRing.resolvedTip())
         assertTrue(saulo.spectrumRing.mirrored)
@@ -157,10 +157,10 @@ class SpectrumRingBlock170Test {
         assertTrue(renderer.contains("thickness * .58f"))
     }
 
-    @Test fun versionIs1720SpectrumCustom215() {
+    @Test fun versionIs1730SpectrumDuasLogos216() {
         val gradle = (File("app/build.gradle.kts").takeIf { it.exists() }
             ?: File("build.gradle.kts")).readText()
-        assertTrue(gradle.contains("versionCode = 215"))
-        assertTrue(gradle.contains("versionName = \"1.72.0-spectrum-custom\""))
+        assertTrue(gradle.contains("versionCode = 216"))
+        assertTrue(gradle.contains("versionName = \"1.73.0-spectrum-duas-logos\""))
     }
 }

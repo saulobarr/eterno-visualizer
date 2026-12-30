@@ -62,10 +62,11 @@ class SpectrumCustomBlock172Test {
     }
 
     @Test fun fillClosesBarsIntoSolidRing() {
-        // The solid-ring preset: full fill, many bars, straight tips.
+        // The solid-ring preset: full fill, straight tips, and (block 73)
+        // only 80 bars — angular interpolation keeps it smooth and light.
         val solid = SpectrumRingPreset.ANEL_SOLIDO.applyTo(SpectrumRingControls())
         assertEquals(1f, solid.bars.fill, 0f)
-        assertEquals(192, solid.barCount)
+        assertEquals(80, solid.barCount)
         assertFalse(solid.bars.roundTips)
         // Shader: wedge width wider than the slot at full fill (no holes at
         // any radius) and neighbour-smoothed height (continuous top edge).
@@ -97,7 +98,7 @@ class SpectrumCustomBlock172Test {
         val avee = SpectrumRingPreset.AVEE_CLASSICO.applyTo(manual)
         assertEquals(SpectrumRingSeries.CUSTOM, avee.series)
         assertEquals(Color.White, avee.resolvedPrimary())
-        assertEquals(128, avee.barCount)
+        assertEquals(96, avee.barCount) // lighter since block 73
         assertTrue(avee.bars.fill > 0.4f)
         val neon = SpectrumRingPreset.NEON_MARCA.applyTo(manual)
         assertEquals(SpectrumRingSeries.MARCA, neon.series)
@@ -176,7 +177,7 @@ class SpectrumCustomBlock172Test {
         val legacyJson = org.json.JSONObject(
             VisualizerProjectStore.serialize(full))
         val ring = legacyJson.getJSONObject("spectrumRing")
-        listOf("size", "bars", "colors", "motion", "stage")
+        listOf("size", "bars", "colors", "motion", "stage", "centerFx", "titleFx")
             .forEach { ring.remove(it) }
         val legacy = VisualizerProjectStore.deserialize(legacyJson.toString())
         assertEquals(SpectrumRingSize(), legacy.spectrumRing.size)
@@ -184,6 +185,8 @@ class SpectrumCustomBlock172Test {
         assertEquals(SpectrumRingColors(), legacy.spectrumRing.colors)
         assertEquals(SpectrumRingMotion(), legacy.spectrumRing.motion)
         assertEquals(SpectrumRingStage(), legacy.spectrumRing.stage)
+        assertEquals(SpectrumRingCenterFx(), legacy.spectrumRing.centerFx)
+        assertEquals(SpectrumRingTitleFx(), legacy.spectrumRing.titleFx)
         assertEquals(full.spectrumRing.barCount, legacy.spectrumRing.barCount)
     }
 
@@ -233,10 +236,10 @@ class SpectrumCustomBlock172Test {
             MainScreensLogic.searchTemplates("preenchimento"))
     }
 
-    @Test fun versionIs1720SpectrumCustom215() {
+    @Test fun versionIs1730SpectrumDuasLogos216() {
         val gradle = (File("app/build.gradle.kts").takeIf { it.exists() }
             ?: File("build.gradle.kts")).readText()
-        assertTrue(gradle.contains("versionCode = 215"))
-        assertTrue(gradle.contains("versionName = \"1.72.0-spectrum-custom\""))
+        assertTrue(gradle.contains("versionCode = 216"))
+        assertTrue(gradle.contains("versionName = \"1.73.0-spectrum-duas-logos\""))
     }
 }

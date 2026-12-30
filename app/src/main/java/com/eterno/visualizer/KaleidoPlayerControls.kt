@@ -104,23 +104,30 @@ data class KaleidoBackdrop(
 }
 
 /**
- * Kick/drop reaction of the card, each force separate. Defaults are the
- * moderate reference shake; 0 everywhere leaves the card perfectly still.
+ * Kick/drop reaction of the card, each force separate. 1.75.0: the
+ * founder found the 1.74.0 shake weak, so a NEW template starts about
+ * twice as strong and every force runs 0..300% (0 = off, still card).
+ * A saved project carries its own values in JSON and opens as saved.
  * No flash or strobe at any setting: only offset, warp and RGB split.
  */
 data class KaleidoMotion(
-    val shake: Float = 0.55f,
-    val distort: Float = 0.5f,
-    val rgbSplit: Float = 0.5f,
+    val shake: Float = 1.1f,
+    val distort: Float = 0.9f,
+    val rgbSplit: Float = 0.9f,
     /** Card breathing/pulse on the beat. */
-    val pulse: Float = 0.6f
+    val pulse: Float = 0.9f
 ) {
     fun sanitized() = copy(
-        shake = shake.kaleidoValid(0f, 2f, 0.55f),
-        distort = distort.kaleidoValid(0f, 2f, 0.5f),
-        rgbSplit = rgbSplit.kaleidoValid(0f, 2f, 0.5f),
-        pulse = pulse.kaleidoValid(0f, 2f, 0.6f)
+        shake = shake.kaleidoValid(0f, MAX_FORCE, 1.1f),
+        distort = distort.kaleidoValid(0f, MAX_FORCE, 0.9f),
+        rgbSplit = rgbSplit.kaleidoValid(0f, MAX_FORCE, 0.9f),
+        pulse = pulse.kaleidoValid(0f, MAX_FORCE, 0.9f)
     )
+
+    companion object {
+        /** 300%: hardtekkk territory, still offset/warp only. */
+        const val MAX_FORCE = 3f
+    }
 }
 
 /** The live waveform line, its colour and the clocks beside it. */
@@ -253,8 +260,8 @@ enum class KaleidoPreset(val label: String, val subtitle: String) {
                 background = KaleidoBackground.CALEIDOSCOPIO,
                 backdrop = base.backdrop.copy(intensity = 1.1f, speed = 1f,
                     mirrors = 8, darkness = 0.30f),
-                motion = KaleidoMotion(shake = 0.55f, distort = 0.55f,
-                    rgbSplit = 0.55f, pulse = 0.6f),
+                motion = KaleidoMotion(shake = 0.9f, distort = 0.8f,
+                    rgbSplit = 0.8f, pulse = 0.8f),
                 card = base.card.copy(glass = 1f, borderGlow = 0.6f)
             )
             MARCA -> base.copy(
@@ -270,8 +277,8 @@ enum class KaleidoPreset(val label: String, val subtitle: String) {
                 background = KaleidoBackground.CALEIDOSCOPIO,
                 backdrop = base.backdrop.copy(intensity = 1.2f, speed = 1.3f,
                     mirrors = 10, darkness = 0.40f),
-                motion = KaleidoMotion(shake = 0.9f, distort = 0.85f,
-                    rgbSplit = 0.9f, pulse = 0.9f),
+                motion = KaleidoMotion(shake = 1.8f, distort = 1.5f,
+                    rgbSplit = 1.5f, pulse = 1.4f),
                 card = base.card.copy(glass = 1f, borderGlow = 1f)
             )
             LIMPO -> base.copy(
@@ -341,11 +348,12 @@ internal object KaleidoPlayerLogic {
      * Shake offset in half-height units. Amplitude follows the kick
      * envelope (bass/drop hits move, quiet parts rest); direction jitters
      * on incommensurate sines of media time. Moderate by design: at the
-     * template default 0.55 and a full kick it is ~0.8% of the frame.
+     * template default 1.1 and a full kick it is ~1.4% of the frame
+     * height; at 300% about 3.9%, a hard punch that never flashes.
      */
     fun shakeOffset(mediaMs: Long, kickEnvelope: Float,
                     strength: Float): Pair<Float, Float> {
-        val amp = 0.013f * strength.coerceIn(0f, 2f) *
+        val amp = 0.026f * strength.coerceIn(0f, KaleidoMotion.MAX_FORCE) *
             kickEnvelope.coerceIn(0f, 1.2f)
         if (amp <= 0f) return 0f to 0f
         val t = mediaMs.coerceAtLeast(0L) / 1000f
@@ -356,7 +364,7 @@ internal object KaleidoPlayerLogic {
 
     /** Card pulse scale on the beat/kick (breathing, never a flash). */
     fun pulseScale(kickEnvelope: Float, beat: Float, amount: Float): Float =
-        1f + amount.coerceIn(0f, 2f) *
+        1f + amount.coerceIn(0f, KaleidoMotion.MAX_FORCE) *
             (0.016f * kickEnvelope.coerceIn(0f, 1.2f) +
                 0.006f * beat.coerceIn(0f, 1f))
 }

@@ -88,6 +88,9 @@ internal fun PersonalizationVisualTab(ctx: PersonalizationTabContext) {
     val isCrimson = ctx.isCrimson
     val isFeline = ctx.isFeline
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+// 1.75.0: whole-template size/position first and always open, in
+// Simple and Advanced, whatever the template. Never buried again.
+TemplateFrameGroup(settings, onSettingsChange)
 if (settings.isParedao) {
     // Paredão de Som: série, centro, empurrão, luz e abertura — só aqui.
     PersonalizationGroup("01","Paredão de Som","Parede de caixas, SS coroado e luz de baile",true) {

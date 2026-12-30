@@ -983,8 +983,11 @@ data class CoverStageControls(
             particleStyle = CoverParticleStyle.SPARKS, particleAmount = .35f,
             particleColorHex = "#FF2E88",
             beatColor = .24f, beatColorHex = "#FF2E88", fxBloom = .40f,
+            // 1.75.0: bars back to 100% and the preset starts at 82%
+            // whole-template size (see StudioPreset): comfortable
+            // margins instead of touching every edge.
             player3d = CoverPlayer3dFx(tilt = .35f, breathe = .70f,
-                custom = CoverPlayerCustom(redBars = 1.15f))
+                custom = CoverPlayerCustom(redBars = 1.0f))
         )
     }
 }

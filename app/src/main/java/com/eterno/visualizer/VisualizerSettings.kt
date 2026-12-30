@@ -165,6 +165,8 @@ data class VisualizerSettings(
     val spectrumRing: SpectrumRingControls = SpectrumRingControls(),
     /** Player Caleidoscópio (1.74.0): grouped controls for the glass card. */
     val kaleidoPlayer: KaleidoPlayerControls = KaleidoPlayerControls(),
+    /** 1.75.0: whole-template size/position, applied in the composite. */
+    val templateFrame: TemplateFrameCustom = TemplateFrameCustom(),
     val composition: CompositionProject = CompositionProject(),
     val exportSize: ExportSize = ExportSize.PORTRAIT_1080,
     val exportFps: Int = 30,
@@ -406,6 +408,13 @@ enum class StudioPreset(val label: String, val subtitle: String) {
         // card/wave/button adjustment; only the framing changes.
         val sameKaleidoFormat = (this == KALEIDO_PLAYER ||
             this == SHORT_KALEIDO_PLAYER) && current.isKaleidoPlayer
+        // 1.75.0: switching format inside the same family keeps the
+        // creator's whole-template size/position; a new template starts
+        // from its own framing (Barras do Baile starts smaller, with
+        // safe margins; everything else starts at 100% centred).
+        val sameFrameFamily = sameRingFormat || sameKaleidoFormat ||
+            sameSignatureFormat ||
+            ((this == PAREDAO || this == SHORT_PAREDAO) && current.isParedao)
         return fresh.copy(
             quality = current.quality,
             beatSyncEnabled = current.beatSyncEnabled,
@@ -437,6 +446,8 @@ enum class StudioPreset(val label: String, val subtitle: String) {
             spectrumRing = if (sameRingFormat) current.spectrumRing else fresh.spectrumRing,
             kaleidoPlayer = if (sameKaleidoFormat) current.kaleidoPlayer
                 else fresh.kaleidoPlayer,
+            templateFrame = if (sameFrameFamily) current.templateFrame
+                else fresh.templateFrame,
             composition = composition,
             exportSize = if (fixedFormat) fresh.exportSize else current.exportSize,
             exportFps = current.exportFps,
@@ -513,7 +524,13 @@ enum class StudioPreset(val label: String, val subtitle: String) {
         SHORT_BRUTAL_OLED -> coverStageBase(CoverStageControls.shortBrutalOled())
         SHORT_COROA_NEON -> coverStageBase(CoverStageControls.shortCoroaNeon())
         SHORT_CAPA_ORBITA -> coverStageBase(CoverStageControls.shortCapaOrbita())
+        // 1.75.0: Barras do Baile starts at 82% whole-template size so
+        // the side bars, the 30 badge and the wave keep real margins
+        // from the frame edge and the TikTok zones (founder's print).
+        // Old projects open as saved: their JSON has no templateFrame
+        // (100%) or carries the size they chose.
         SHORT_BARRAS_BAILE -> coverStageBase(CoverStageControls.shortBarrasBaile())
+            .copy(templateFrame = TemplateFrameCustom(scale = 0.82f))
         PAREDAO -> paredaoBase(ExportSize.LANDSCAPE_1080)
         SHORT_PAREDAO -> paredaoBase(ExportSize.PORTRAIT_1080)
         TURBO_REDLINE -> signatureStageBase(StudioScene.TURBO_DASH,

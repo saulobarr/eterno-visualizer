@@ -990,11 +990,23 @@ internal class EternoGpuRenderer(
                 blurPass(a.texture, b, 0f, 1f / b.h, threshold = 0)
             }
             if (compositeProgram == 0) {
-                // COMPOSITE_FS refused by the driver: blit the finished scene as-is
-                // (no bloom/shake/grain) instead of drawing with an invalid program.
+                // COMPOSITE_FS refused by the driver: blit the finished scene
+                // (no bloom/shake/grain) instead of drawing with an invalid
+                // program. 1.75.0: the blit still honours the whole-template
+                // size/position, over black, so the framing never lies.
+                val frame = s.templateFrame.sanitized()
+                val dstW = (width * frame.scale).toInt().coerceAtLeast(1)
+                val dstH = (height * frame.scale).toInt().coerceAtLeast(1)
+                val dstX = ((width - dstW) / 2f + frame.offsetX * width).toInt()
+                val dstY = ((height - dstH) / 2f + frame.offsetY * height).toInt()
+                GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+                GLES30.glViewport(0, 0, width, height)
+                GLES30.glClearColor(0f, 0f, 0f, 1f)
+                GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
                 GLES30.glBindFramebuffer(GLES30.GL_READ_FRAMEBUFFER, target.fbo)
                 GLES30.glBindFramebuffer(GLES30.GL_DRAW_FRAMEBUFFER, 0)
-                GLES30.glBlitFramebuffer(0, 0, target.w, target.h, 0, 0, width, height,
+                GLES30.glBlitFramebuffer(0, 0, target.w, target.h,
+                    dstX, dstY, dstX + dstW, dstY + dstH,
                     GLES30.GL_COLOR_BUFFER_BIT, GLES30.GL_LINEAR)
                 GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
                 GLES30.glViewport(0, 0, width, height)
@@ -1074,6 +1086,11 @@ internal class EternoGpuRenderer(
                 uniform1f(compositeProgram, "uShakeAngle", angle)
                 uniform1f(compositeProgram, "uImpactZoom", impactZoom)
                 uniform1f(compositeProgram, "uAspectRatio", width.toFloat() / height.coerceAtLeast(1))
+                // 1.75.0: whole-template size/position for every scene.
+                val frame = s.templateFrame.sanitized()
+                uniform1f(compositeProgram, "uTemplateScale", frame.scale)
+                uniform2f(compositeProgram, "uTemplateOffset",
+                    frame.offsetX, frame.offsetY)
                 // 1.69.0: global optical shockwave and lens raindrops (zero cost when 0).
                 uniform1f(compositeProgram, "uShockwave", s.postShockwave.coerceIn(0f, 1.5f))
                 uniform1f(compositeProgram, "uLensRain", s.postLensRain.coerceIn(0f, 1.5f))
@@ -5675,6 +5692,8 @@ uniform vec2 uShake;
 uniform float uShakeAngle;
 uniform float uImpactZoom;
 uniform float uAspectRatio;
+uniform float uTemplateScale;
+uniform vec2 uTemplateOffset;
 uniform float uShockwave;
 uniform float uLensRain;
 uniform float uKickAge;
@@ -5707,8 +5726,19 @@ void main() {
     float cs = cos(uShakeAngle);
     float sn = sin(uShakeAngle);
     q = mat2(cs, sn, -sn, cs) * q / (1.0 + uImpactZoom);
+    // 1.75.0: whole-template size/position ("Tamanho geral do
+    // template"). 1.0 + centred is the identity, so every approved
+    // picture is untouched until the creator moves the slider.
+    // Outside the scaled picture the frame is black, never a
+    // stretched edge, so shrinking really creates safe margins.
+    float frameScale = clamp(uTemplateScale, 0.40, 1.35);
+    q = (q - vec2(uTemplateOffset.x * uAspectRatio, uTemplateOffset.y))
+        / frameScale;
     q.x /= max(0.1, uAspectRatio);
-    vec2 uv = clamp(q + 0.5 + uShake, vec2(0.001), vec2(0.999));
+    vec2 rawUv = q + 0.5 + uShake;
+    float inside = step(0.0, rawUv.x) * step(rawUv.x, 1.0) *
+        step(0.0, rawUv.y) * step(rawUv.y, 1.0);
+    vec2 uv = clamp(rawUv, vec2(0.001), vec2(0.999));
     float extraChroma = 0.0;
     // 1.69.0: optical refraction shockwave ring on kicks.
     if (uShockwave > 0.001 && uKickAge >= 0.0 && uKickAge < 0.75) {
@@ -5748,7 +5778,8 @@ void main() {
         scene.b = texture(uScene,clamp(lensUv - offset, vec2(0.001), vec2(0.999))).b;
     }
     vec3 bloom = texture(uBloom,lensUv).rgb;
-    vec3 color = scene + bloom * uBloomStrength + vec3(rainGlint * 0.28);
+    vec3 color = (scene + bloom * uBloomStrength) * inside
+        + vec3(rainGlint * 0.28);
     if (uPosterize > 0.001) {
         float levels = mix(256.0, 5.0, uPosterize);
         color = mix(color, floor(color * levels) / levels, uPosterize);

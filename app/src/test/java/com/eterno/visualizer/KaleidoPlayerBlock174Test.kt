@@ -43,9 +43,10 @@ class KaleidoPlayerBlock174Test {
         assertTrue(c.text.showNowPlaying && c.text.showEq &&
             c.text.showTitle && c.text.showArtist)
         assertEquals("NOW PLAYING", c.text.nowPlayingText)
-        assertTrue("moderate shake", c.motion.shake in 0.3f..0.8f)
-        assertTrue("moderate distort", c.motion.distort in 0.3f..0.8f)
-        assertTrue("moderate rgb", c.motion.rgbSplit in 0.3f..0.8f)
+        // 1.75.0: founder found the shake weak; new templates start stronger.
+        assertTrue("stronger shake", c.motion.shake in 0.9f..1.4f)
+        assertTrue("stronger distort", c.motion.distort in 0.7f..1.2f)
+        assertTrue("stronger rgb", c.motion.rgbSplit in 0.7f..1.2f)
         assertTrue(c.fade.enabled)
         // No flash or strobe by default, ever.
         assertEquals(0f, long.beatFlash, 0f)
@@ -203,7 +204,7 @@ class KaleidoPlayerBlock174Test {
             motion = KaleidoMotion(shake = 99f)).sanitized()
         assertEquals(1f, wild.card.scale, 0f)
         assertEquals(16, wild.backdrop.mirrors)
-        assertEquals(2f, wild.motion.shake, 0f)
+        assertEquals(KaleidoMotion.MAX_FORCE, wild.motion.shake, 0f)
     }
 
     @Test fun shaderRendererPanelAndThumbnailAreWired() {
@@ -259,11 +260,11 @@ class KaleidoPlayerBlock174Test {
             StudioScene.KALEIDO_PLAYER))
     }
 
-    @Test fun versionIs1740PlayerCaleidoscopio217() {
+    @Test fun versionIs1750PersonalizacaoGeral218() {
         val gradle = (File("app/build.gradle.kts").takeIf { it.exists() }
             ?: File("build.gradle.kts")).readText()
-        assertTrue(gradle.contains("versionCode = 217"))
+        assertTrue(gradle.contains("versionCode = 218"))
         assertTrue(gradle.contains(
-            "versionName = \"1.74.0-player-caleidoscopio\""))
+            "versionName = \"1.75.0-personalizacao-geral\""))
     }
 }

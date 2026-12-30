@@ -964,7 +964,8 @@ internal fun EditorCustomizeTab(ctx: EditorTabContext) {
     if (settings.supportsLyricsOverlay) CoverEditorSwitch(
         coverLyricsMode,
         settings.lyrics.enabled,
-        if (settings.isCoverStage) "Capa e efeitos" else "Palco e efeitos"
+        if (settings.isCoverStage || settings.isKaleidoPlayer)
+            "Capa e efeitos" else "Palco e efeitos"
     ) { coverLyricsMode = it }
     if (settings.scene == StudioScene.LYRICS || (settings.supportsLyricsOverlay && coverLyricsMode)) LyricsStudioPanel(LyricsStudioPanelArgs(
         settings = trialSettings ?: settings, timeMs = positionMs, songMs = durationMs,

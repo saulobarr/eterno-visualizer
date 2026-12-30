@@ -272,6 +272,7 @@ internal object VisualizerProjectStore {
             })
             put("spectrumRing", SpectrumRingJson.write(s.spectrumRing))
             put("kaleidoPlayer", KaleidoPlayerJson.write(s.kaleidoPlayer))
+            put("templateFrame", TemplateFrameJson.write(s.templateFrame))
             put("exportSize", s.exportSize.name)
             put("exportFps", s.exportFps)
             put("cover", CoverStageJson.write(s.cover))
@@ -536,6 +537,8 @@ internal object VisualizerProjectStore {
                 } ?: SignatureStageControls(),
                 spectrumRing = SpectrumRingJson.read(json.optJSONObject("spectrumRing")),
                 kaleidoPlayer = KaleidoPlayerJson.read(json.optJSONObject("kaleidoPlayer")),
+                // 1.75.0: absent in old projects = 100% centred, as saved.
+                templateFrame = TemplateFrameJson.read(json.optJSONObject("templateFrame")),
                 cover = CoverStageJson.read(json.optJSONObject("cover")),
                 exportSize = runCatching { enumValueOf<ExportSize>(json.optString("exportSize")) }
                     .getOrDefault(d.exportSize),

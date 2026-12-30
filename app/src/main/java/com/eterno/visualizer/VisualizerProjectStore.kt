@@ -271,6 +271,7 @@ internal object VisualizerProjectStore {
                 put("customSupportHex", sc.customSupportHex)
             })
             put("spectrumRing", SpectrumRingJson.write(s.spectrumRing))
+            put("kaleidoPlayer", KaleidoPlayerJson.write(s.kaleidoPlayer))
             put("exportSize", s.exportSize.name)
             put("exportFps", s.exportFps)
             put("cover", CoverStageJson.write(s.cover))
@@ -534,6 +535,7 @@ internal object VisualizerProjectStore {
                     ).sanitized()
                 } ?: SignatureStageControls(),
                 spectrumRing = SpectrumRingJson.read(json.optJSONObject("spectrumRing")),
+                kaleidoPlayer = KaleidoPlayerJson.read(json.optJSONObject("kaleidoPlayer")),
                 cover = CoverStageJson.read(json.optJSONObject("cover")),
                 exportSize = runCatching { enumValueOf<ExportSize>(json.optString("exportSize")) }
                     .getOrDefault(d.exportSize),

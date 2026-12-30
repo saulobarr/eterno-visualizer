@@ -163,6 +163,8 @@ data class VisualizerSettings(
     val signatureStage: SignatureStageControls = SignatureStageControls(),
     /** Spectrum Circular (1.70.0): grouped controls for the clean radial bars. */
     val spectrumRing: SpectrumRingControls = SpectrumRingControls(),
+    /** Player Caleidoscópio (1.74.0): grouped controls for the glass card. */
+    val kaleidoPlayer: KaleidoPlayerControls = KaleidoPlayerControls(),
     val composition: CompositionProject = CompositionProject(),
     val exportSize: ExportSize = ExportSize.PORTRAIT_1080,
     val exportFps: Int = 30,
@@ -229,6 +231,8 @@ enum class StudioScene {
     LASER_CAGE,
     /** Spectrum Circular (1.70.0): one clean mirrored bar ring around a disc. */
     SPECTRUM_RING,
+    /** Player Caleidoscópio (1.74.0): glass player card over a cover kaleidoscope. */
+    KALEIDO_PLAYER,
     /** Lyrics Studio project: background + animated text only (no spectrum). */
     LYRICS
 }
@@ -311,6 +315,9 @@ enum class StudioPreset(val label: String, val subtitle: String) {
     SAULO_SONGS("Saulo Songs · Spectrum", "Anel sólido branco com ponta vermelha e duas logos no disco escuro"),
     SPECTRUM_RING("Spectrum Circular · YouTube", "Anel sólido espelhado com duas logos no centro, estilo AveePlayer"),
     SHORT_SPECTRUM_RING("Shorts · Spectrum Circular", "Anel sólido em 9:16, duas logos no centro e tremida no grave"),
+    // Player Caleidoscópio (1.74.0): glass card over the cover kaleidoscope.
+    KALEIDO_PLAYER("Player Caleidoscópio · YouTube", "Cartão de vidro sobre a capa espelhada, NOW PLAYING e onda viva"),
+    SHORT_KALEIDO_PLAYER("Shorts · Player Caleidoscópio", "Cartão de vidro em 9:16 sobre o caleidoscópio da capa"),
     CYBER_REACTOR("Cyber Reactor", "Anel duplo em contra-rotação, núcleo 3D e raios volumétricos"),
     NIGHTDRIVE("Nightdrive", "Neon limpo e espacial"),
     IMPACT("Impact", "Graves fortes e movimento"),
@@ -336,13 +343,14 @@ enum class StudioPreset(val label: String, val subtitle: String) {
         this == SHORT_LASERS || this == SHORT_TUNNEL || this == SHORT_BLACK_PLAYER ||
         this == SHORT_PAREDAO || this == SHORT_TURBO_REDLINE || this == SHORT_LASER_CAGE ||
         this == SHORT_BRUTAL_OLED || this == SHORT_COROA_NEON ||
-        this == SHORT_CAPA_ORBITA || this == SHORT_BARRAS_BAILE
+        this == SHORT_CAPA_ORBITA || this == SHORT_BARRAS_BAILE ||
+        this == SHORT_KALEIDO_PLAYER
     /** Long YouTube templates built on the Cover Stage or signature stages (16:9). */
     val isCoverLong: Boolean get() = this == COVER_SPOTLIGHT || this == COVER_VITRINE ||
         this == COVER_NEON_SIDE || this == COVER_HORIZON || this == COVER_LIQUID ||
         this == COVER_MIX || this == COVER_HYPER || this == COVER_BLACK_PLAYER ||
         this == PAREDAO || this == TURBO_REDLINE || this == LASER_CAGE ||
-        this == COVER_BRUTAL_OLED
+        this == COVER_BRUTAL_OLED || this == KALEIDO_PLAYER
 
     fun curatedFor(current: VisualizerSettings): VisualizerSettings {
         val fresh = apply()
@@ -359,7 +367,8 @@ enum class StudioPreset(val label: String, val subtitle: String) {
         val composition = when (this) {
             FELINE, PHONK_PULSE, FELINE_REBORN, CYBER_REACTOR, SAULO_SONGS,
             PAREDAO, SHORT_PAREDAO, TURBO_REDLINE, SHORT_TURBO_REDLINE,
-            LASER_CAGE, SHORT_LASER_CAGE, SPECTRUM_RING, SHORT_SPECTRUM_RING -> clean // The shaders own spectrum, rain, fog and identity.
+            LASER_CAGE, SHORT_LASER_CAGE, SPECTRUM_RING, SHORT_SPECTRUM_RING,
+            KALEIDO_PLAYER, SHORT_KALEIDO_PLAYER -> clean // The shaders own spectrum, rain, fog and identity.
             COVER_SPOTLIGHT, COVER_VITRINE, COVER_NEON_SIDE, COVER_HORIZON, COVER_LIQUID,
             SHORT_PREVIEW, SHORT_GLASS, SHORT_CAPSULE, SHORT_POSTER, SHORT_AURORA, SHORT_HORIZON,
             COVER_MIX, COVER_HYPER, SHORT_LASERS, SHORT_TUNNEL,
@@ -380,17 +389,23 @@ enum class StudioPreset(val label: String, val subtitle: String) {
         val keepsSong = this == PAREDAO || this == SHORT_PAREDAO ||
             this == TURBO_REDLINE || this == SHORT_TURBO_REDLINE ||
             this == LASER_CAGE || this == SHORT_LASER_CAGE ||
-            this == SAULO_SONGS || this == SPECTRUM_RING || this == SHORT_SPECTRUM_RING
+            this == SAULO_SONGS || this == SPECTRUM_RING || this == SHORT_SPECTRUM_RING ||
+            this == KALEIDO_PLAYER || this == SHORT_KALEIDO_PLAYER
         val sameSignatureFormat = (this == TURBO_REDLINE || this == SHORT_TURBO_REDLINE) && current.isTurboDash ||
             (this == LASER_CAGE || this == SHORT_LASER_CAGE) && current.isLaserCage
         val fixedFormat = this == PAREDAO || this == SHORT_PAREDAO ||
             this == TURBO_REDLINE || this == SHORT_TURBO_REDLINE ||
             this == LASER_CAGE || this == SHORT_LASER_CAGE ||
-            this == SPECTRUM_RING || this == SHORT_SPECTRUM_RING
+            this == SPECTRUM_RING || this == SHORT_SPECTRUM_RING ||
+            this == KALEIDO_PLAYER || this == SHORT_KALEIDO_PLAYER
         // Switching between the ring templates (Saulo Songs included) keeps
         // every manual Spectrum adjustment; only the framing changes.
         val sameRingFormat = (this == SPECTRUM_RING || this == SHORT_SPECTRUM_RING ||
             this == SAULO_SONGS) && current.isSpectrumRing
+        // Switching between the kaleidoscope formats keeps every manual
+        // card/wave/button adjustment; only the framing changes.
+        val sameKaleidoFormat = (this == KALEIDO_PLAYER ||
+            this == SHORT_KALEIDO_PLAYER) && current.isKaleidoPlayer
         return fresh.copy(
             quality = current.quality,
             beatSyncEnabled = current.beatSyncEnabled,
@@ -420,6 +435,8 @@ enum class StudioPreset(val label: String, val subtitle: String) {
                 current.isParedao) current.paredao else fresh.paredao,
             signatureStage = if (sameSignatureFormat) current.signatureStage else fresh.signatureStage,
             spectrumRing = if (sameRingFormat) current.spectrumRing else fresh.spectrumRing,
+            kaleidoPlayer = if (sameKaleidoFormat) current.kaleidoPlayer
+                else fresh.kaleidoPlayer,
             composition = composition,
             exportSize = if (fixedFormat) fresh.exportSize else current.exportSize,
             exportFps = current.exportFps,
@@ -473,6 +490,8 @@ enum class StudioPreset(val label: String, val subtitle: String) {
             ExportSize.LANDSCAPE_1080)
         SHORT_SPECTRUM_RING -> spectrumRingBase(SpectrumRingControls.circular(),
             ExportSize.PORTRAIT_1080)
+        KALEIDO_PLAYER -> kaleidoPlayerBase(ExportSize.LANDSCAPE_1080)
+        SHORT_KALEIDO_PLAYER -> kaleidoPlayerBase(ExportSize.PORTRAIT_1080)
         COVER_SPOTLIGHT -> coverStageBase(CoverStageControls.spotlight())
         COVER_VITRINE -> coverStageBase(CoverStageControls.vitrine())
         SHORT_PREVIEW -> coverStageBase(CoverStageControls.shortPreview())
@@ -721,6 +740,30 @@ enum class StudioPreset(val label: String, val subtitle: String) {
     )
 
     /**
+     * Player Caleidoscópio base (1.74.0): the shader owns the kaleidoscope,
+     * the glass card and every player element; the generic composite only
+     * adds a whisper of bloom/vignette. No flash, no timecode, no bars.
+     */
+    private fun kaleidoPlayerBase(exportSize: ExportSize) = VisualizerSettings(
+        scene = StudioScene.KALEIDO_PLAYER, gpuPreviewEnabled = true,
+        kaleidoPlayer = KaleidoPlayerControls.player(),
+        colorMode = StudioColorMode.GRADIENT,
+        customColorTop = "#FF2E88", customColorMiddle = "#FF2E88",
+        customColorBottom = "#7B2FFF",
+        glowStrength = .45f, bassStrength = .85f,
+        beatSyncImpact = 1.35f, spectrumPunch = 1.05f,
+        shakeStrength = 0f, shakeMode = ShakeMode.CLASSIC,
+        cameraPreset = CameraShakePreset.OFF,
+        zoomStrength = 0f, chromaticStrength = 0f, trailStrength = 0f,
+        vignetteStrength = .20f, filmGrain = 0f, flashStrength = 0f,
+        beatFlash = 0f, impactFrames = false,
+        particlesEnabled = false, showPerformanceHud = false,
+        centerText = "SAULO SONGS", centerTextEnabled = true,
+        showTimecode = false, songCardEnabled = false,
+        exportSize = exportSize
+    )
+
+    /**
      * Cover Stage base: the cover shader owns blur, vignette, grain and beat, so the
      * generic composite stays neutral (no camera kick, no bars, no title, no timecode).
      */
@@ -754,7 +797,12 @@ val VisualizerSettings.isSignatureStage: Boolean get() = isTurboDash || isLaserC
 
 /** True for scenes that support the Lyrics Studio text overlay on top of the stage. */
 val VisualizerSettings.supportsLyricsOverlay: Boolean get() =
-    isCoverStage || isParedao || isSignatureStage || isSpectrumRing
+    isCoverStage || isParedao || isSignatureStage || isSpectrumRing ||
+        isKaleidoPlayer
 
 /** True for the Spectrum Circular scene (Saulo Songs + both formats). */
 val VisualizerSettings.isSpectrumRing: Boolean get() = scene == StudioScene.SPECTRUM_RING
+
+/** True for the Player Caleidoscópio scene (both formats). */
+val VisualizerSettings.isKaleidoPlayer: Boolean
+    get() = scene == StudioScene.KALEIDO_PLAYER

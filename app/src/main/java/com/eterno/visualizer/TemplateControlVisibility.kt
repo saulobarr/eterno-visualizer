@@ -29,7 +29,8 @@ internal object TemplateControlVisibility {
     fun isCoverOrParedao(scene: StudioScene): Boolean =
         scene == StudioScene.COVER_STAGE || scene == StudioScene.PAREDAO ||
             scene == StudioScene.TURBO_DASH || scene == StudioScene.LASER_CAGE ||
-            scene == StudioScene.SPECTRUM_RING
+            scene == StudioScene.SPECTRUM_RING ||
+            scene == StudioScene.KALEIDO_PLAYER
 
     /** REBORN background/effects/logo groups. */
     fun showRebornGroups(scene: StudioScene): Boolean =

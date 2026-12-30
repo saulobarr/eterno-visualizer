@@ -106,6 +106,11 @@ if (settings.isParedao) {
         SpectrumRingStudioControls(SpectrumRingPanelArgs(settings, onSettingsChange, onPickBackground, onPickLogo,
             ctx.args.onPickNameArt))
     }
+} else if (settings.isKaleidoPlayer) {
+    // Player Caleidoscópio: cor, cartão, fundo, onda, botões e textos.
+    PersonalizationGroup("01","Player Caleidoscópio","Cartão de vidro sobre o caleidoscópio da capa",true) {
+        KaleidoPlayerStudioControls(KaleidoPanelArgs(settings, onSettingsChange, onPickBackground, onPickLogo))
+    }
 } else if (settings.isCoverStage) {
     // Cover Stage: the cover is the palette; every control lives here.
     CoverStagePanel(settings, onSettingsChange, onPickBackground, musicName, onPickLogo,

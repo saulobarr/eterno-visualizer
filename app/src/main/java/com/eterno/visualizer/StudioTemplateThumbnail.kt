@@ -634,6 +634,83 @@ internal fun StudioTemplateThumbnail(
                 drawLine(pink, Offset(w * .24f, h * .64f), Offset(w * .60f, h * .64f), 1.8.dp.toPx())
                 drawLine(pink.copy(alpha = .35f), Offset(w * .60f, h * .64f), Offset(w * .76f, h * .64f), 1.4.dp.toPx())
             }
+            // 1.74.0 — Player Caleidoscópio: mirrored cover wedges behind
+            // the dark glass card, cover left, player column right.
+            StudioPreset.KALEIDO_PLAYER, StudioPreset.SHORT_KALEIDO_PLAYER -> {
+                val pink=Color(0xFFFF2E88); val purple=Color(0xFF7B2FFF)
+                drawRect(Color(0xFF150826))
+                // Kaleidoscope wedges: mirrored triangles in brand tones.
+                for(k in 0 until 8) {
+                    val a0=PI*k/4.0; val a1=PI*(k+1)/4.0
+                    val wedge=Path()
+                    wedge.moveTo(center.x,center.y)
+                    wedge.lineTo(center.x+(w*.75f*sin(a0)).toFloat(),
+                        center.y-(h*.85f*cos(a0)).toFloat())
+                    wedge.lineTo(center.x+(w*.75f*sin(a1)).toFloat(),
+                        center.y-(h*.85f*cos(a1)).toFloat())
+                    wedge.close()
+                    drawPath(wedge,if(k%2==0) purple.copy(alpha=.55f)
+                        else pink.copy(alpha=.38f))
+                }
+                drawCircle(Brush.radialGradient(
+                    listOf(Color.Transparent,Color.Black.copy(alpha=.55f)),
+                    center,w*.62f),w*.62f,center)
+                // Glass card.
+                val cw=w*.80f; val ch=h*.72f
+                val ctl=Offset(w*.5f-cw/2f,h*.5f-ch/2f)
+                drawRoundRect(Color(0xE61A1226),ctl,
+                    androidx.compose.ui.geometry.Size(cw,ch),
+                    androidx.compose.ui.geometry.CornerRadius(h*.09f))
+                drawRoundRect(pink.copy(alpha=.75f),ctl,
+                    androidx.compose.ui.geometry.Size(cw,ch),
+                    androidx.compose.ui.geometry.CornerRadius(h*.09f),
+                    style=Stroke(1.2.dp.toPx()))
+                // Cover square on the left.
+                val side=ch*.78f
+                val atl=Offset(ctl.x+cw*.05f,h*.5f-side/2f)
+                drawRoundRect(Brush.linearGradient(listOf(purple,pink),
+                    atl,Offset(atl.x+side,atl.y+side)),atl,
+                    androidx.compose.ui.geometry.Size(side,side),
+                    androidx.compose.ui.geometry.CornerRadius(side*.10f))
+                drawCircle(Color.White.copy(alpha=.8f),side*.13f,
+                    Offset(atl.x+side/2f,atl.y+side/2f))
+                // Player column: kicker, title, waveform, buttons, volume.
+                val x0=atl.x+side+cw*.06f; val x1=ctl.x+cw*.94f
+                drawLine(pink,Offset(x0,ctl.y+ch*.20f),
+                    Offset(x0+(x1-x0)*.45f,ctl.y+ch*.20f),1.6.dp.toPx(),
+                    cap=androidx.compose.ui.graphics.StrokeCap.Round)
+                for(i in 0 until 4) {
+                    val bx=x0+(x1-x0)*.55f+i*(x1-x0)*.07f
+                    val bh=ch*(.05f+.05f*((i*3)%3)/2f)
+                    drawLine(Color.White,Offset(bx,ctl.y+ch*.20f-bh),
+                        Offset(bx,ctl.y+ch*.20f+bh),1.4.dp.toPx(),
+                        cap=androidx.compose.ui.graphics.StrokeCap.Round)
+                }
+                drawLine(Color.White,Offset(x0,ctl.y+ch*.38f),
+                    Offset(x0+(x1-x0)*.80f,ctl.y+ch*.38f),2.dp.toPx(),
+                    cap=androidx.compose.ui.graphics.StrokeCap.Round)
+                drawLine(Color.Gray,Offset(x0,ctl.y+ch*.50f),
+                    Offset(x0+(x1-x0)*.50f,ctl.y+ch*.50f),1.4.dp.toPx(),
+                    cap=androidx.compose.ui.graphics.StrokeCap.Round)
+                val wy=ctl.y+ch*.66f
+                for(i in 0 until 12) {
+                    val bx=x0+(x1-x0)*i/11f
+                    val bh=ch*(.03f+.07f*((i*5)%4)/3f)
+                    drawLine(if(i<6) pink else Color.White.copy(alpha=.55f),
+                        Offset(bx,wy-bh),Offset(bx,wy+bh),1.4.dp.toPx(),
+                        cap=androidx.compose.ui.graphics.StrokeCap.Round)
+                }
+                for(i in 0 until 5) {
+                    val bx=x0+(x1-x0)*(.08f+.21f*i)
+                    drawCircle(if(i==2) Color.White else Color.LightGray,
+                        ch*.045f,Offset(bx,ctl.y+ch*.84f))
+                }
+                drawLine(Color.White.copy(alpha=.8f),
+                    Offset(x0,ctl.y+ch*.94f),Offset(x1,ctl.y+ch*.94f),
+                    1.2.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round)
+                drawCircle(Color.White,ch*.04f,
+                    Offset(x0+(x1-x0)*.78f,ctl.y+ch*.94f))
+            }
             else -> {
                 drawCircle(tones.middle.copy(alpha=.24f),unit*.27f,center)
                 drawCircle(tones.top.copy(alpha=.7f),unit*.27f,center,

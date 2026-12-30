@@ -123,6 +123,7 @@ internal fun EditorCreateTab(ctx: EditorTabContext) {
             it == StudioScene.FELINE_REBORN || it == StudioScene.CYBER_REACTOR ||
             it == StudioScene.COVER_STAGE || it == StudioScene.PAREDAO ||
             it == StudioScene.TURBO_DASH || it == StudioScene.LASER_CAGE ||
+            it == StudioScene.SPECTRUM_RING ||
             it == StudioScene.REFERENCE || it == settings.scene
     }.chunked(2).forEach { pair ->
         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp),
@@ -148,6 +149,7 @@ internal fun EditorCreateTab(ctx: EditorTabContext) {
                         StudioScene.PAREDAO -> "Paredão de Som"
                         StudioScene.TURBO_DASH -> "Painel Turbo"
                         StudioScene.LASER_CAGE -> "Gaiola de Lasers"
+                        StudioScene.SPECTRUM_RING -> "Spectrum Circular"
                         StudioScene.PHONK_PULSE -> "Phonk Pulse"
                         StudioScene.LYRICS -> "Lyrics"
                     },
@@ -169,6 +171,7 @@ internal fun EditorCreateTab(ctx: EditorTabContext) {
                         StudioScene.PAREDAO -> "Parede de caixas e SS coroado"
                         StudioScene.TURBO_DASH -> "Cluster RPM redline e display OLED"
                         StudioScene.LASER_CAGE -> "Palco truss, telão LED P3 e lasers"
+                        StudioScene.SPECTRUM_RING -> "Barras espelhadas em volta do disco"
                         StudioScene.PHONK_PULSE -> "Espectro líquido e impacto"
                         StudioScene.LYRICS -> "Letra animada"
                     },

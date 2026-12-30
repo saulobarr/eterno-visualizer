@@ -108,7 +108,8 @@ class EvolutionBlock169Test {
         assertTrue(brutalLong.isCoverLong)
         assertTrue(brutalShort.isShort)
 
-        assertEquals(StudioScene.FELINE_REBORN, saulo.apply().scene)
+        // Block 70 redesigned Saulo Songs onto the clean Spectrum Circular scene.
+        assertEquals(StudioScene.SPECTRUM_RING, saulo.apply().scene)
         assertEquals(MainScreensLogic.CreateCategory.SPECTRUM, MainScreensLogic.categoryOf(saulo))
         assertEquals(72, saulo.apply().barCount)
         assertEquals(0f, saulo.apply().beatFlash, 0f)

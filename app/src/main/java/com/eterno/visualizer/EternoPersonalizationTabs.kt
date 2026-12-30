@@ -100,6 +100,11 @@ if (settings.isParedao) {
     PersonalizationGroup("01", title, sub, true) {
         SignatureStageStudioControls(SignatureStagePanelArgs(settings, onSettingsChange, onPickBackground, onPickLogo))
     }
+} else if (settings.isSpectrumRing) {
+    // Spectrum Circular: cor, centro, barras e brilho — só aqui.
+    PersonalizationGroup("01","Spectrum Circular","Barras espelhadas em volta do disco, um sistema só",true) {
+        SpectrumRingStudioControls(SpectrumRingPanelArgs(settings, onSettingsChange, onPickBackground, onPickLogo))
+    }
 } else if (settings.isCoverStage) {
     // Cover Stage: the cover is the palette; every control lives here.
     CoverStagePanel(settings, onSettingsChange, onPickBackground, musicName, onPickLogo,

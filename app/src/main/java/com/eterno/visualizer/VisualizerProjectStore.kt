@@ -270,6 +270,7 @@ internal object VisualizerProjectStore {
                 put("customPrimaryHex", sc.customPrimaryHex)
                 put("customSupportHex", sc.customSupportHex)
             })
+            put("spectrumRing", SpectrumRingJson.write(s.spectrumRing))
             put("exportSize", s.exportSize.name)
             put("exportFps", s.exportFps)
             put("cover", CoverStageJson.write(s.cover))
@@ -532,6 +533,7 @@ internal object VisualizerProjectStore {
                         customSupportHex = o.optString("customSupportHex", defaults.customSupportHex)
                     ).sanitized()
                 } ?: SignatureStageControls(),
+                spectrumRing = SpectrumRingJson.read(json.optJSONObject("spectrumRing")),
                 cover = CoverStageJson.read(json.optJSONObject("cover")),
                 exportSize = runCatching { enumValueOf<ExportSize>(json.optString("exportSize")) }
                     .getOrDefault(d.exportSize),
@@ -553,8 +555,25 @@ internal object VisualizerProjectStore {
             // The five 5.6 "premium" templates were removed (stacked distortion
             // effects made them unreadable). Their projects open in Feline with
             // the creator's text, logos and audio settings kept.
-            return if (json.optString("templateId", "") in REMOVED_TEMPLATES)
-                StudioPreset.FELINE.curatedFor(restored) else restored
+            if (json.optString("templateId", "") in REMOVED_TEMPLATES)
+                return StudioPreset.FELINE.curatedFor(restored)
+            // 1.70.0: Saulo Songs was redesigned off Feline Reborn (bars +
+            // echo + ears stacked) onto the clean Spectrum Circular scene.
+            // Old projects keep name, logos, background, song and their bar
+            // count/thickness/size choices; only the drawing changes.
+            if (json.optString("templateId", "") == StudioPreset.SAULO_SONGS.name &&
+                restored.scene == StudioScene.FELINE_REBORN) {
+                val ring = SpectrumRingControls.sauloSongs().copy(
+                    barCount = restored.barCount,
+                    barThickness = (0.18f + restored.thickness * 0.45f).coerceIn(0.15f, 0.85f),
+                    circleSize = (restored.radius / 0.39f).coerceIn(0.55f, 1.45f),
+                    glow = restored.glowStrength.coerceIn(0f, 1.6f)
+                ).sanitized()
+                return restored.copy(scene = StudioScene.SPECTRUM_RING,
+                    spectrumRing = ring, showTimecode = false,
+                    beatFlash = 0f, flashStrength = 0f, impactFrames = false)
+            }
+            return restored
     }
 
     internal val REMOVED_TEMPLATES = setOf("NEBULA_PULSE", "NEON_GRID",

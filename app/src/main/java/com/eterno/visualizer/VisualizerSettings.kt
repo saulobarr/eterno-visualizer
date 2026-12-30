@@ -161,6 +161,8 @@ data class VisualizerSettings(
     val paredao: ParedaoControls = ParedaoControls(),
     /** 1.69.0: grouped controls for Turbo Dash & Laser Cage stages. */
     val signatureStage: SignatureStageControls = SignatureStageControls(),
+    /** Spectrum Circular (1.70.0): grouped controls for the clean radial bars. */
+    val spectrumRing: SpectrumRingControls = SpectrumRingControls(),
     val composition: CompositionProject = CompositionProject(),
     val exportSize: ExportSize = ExportSize.PORTRAIT_1080,
     val exportFps: Int = 30,
@@ -225,6 +227,8 @@ enum class StudioScene {
     TURBO_DASH,
     /** 1.69.0: dark baile arena truss, P3 LED matrix jumbotron, moving-head lasers & cold sparks. */
     LASER_CAGE,
+    /** Spectrum Circular (1.70.0): one clean mirrored bar ring around a disc. */
+    SPECTRUM_RING,
     /** Lyrics Studio project: background + animated text only (no spectrum). */
     LYRICS
 }
@@ -300,7 +304,9 @@ enum class StudioPreset(val label: String, val subtitle: String) {
     SHORT_LASER_CAGE("Shorts · Gaiola de Lasers", "Palco 9:16 com telão LED P3, leques de laser no hat e cold sparks"),
     COVER_BRUTAL_OLED("Player Brutalista · YouTube", "Fundo OLED puro, estética hardware em âmbar, osciloscópio e BPM/tom"),
     SHORT_BRUTAL_OLED("Shorts · Player Brutalista", "Player OLED minimalista 9:16 em âmbar técnico, gancho e loop perfeito"),
-    SAULO_SONGS("Saulo Songs · Spectrum", "72 barras brancas com ponta vermelha, disco preto e impacto Phonk ACES"),
+    SAULO_SONGS("Saulo Songs · Spectrum", "72 barras brancas com ponta vermelha em volta do disco escuro, um sistema só"),
+    SPECTRUM_RING("Spectrum Circular · YouTube", "Barras finas espelhadas em volta da capa redonda, estilo AveePlayer"),
+    SHORT_SPECTRUM_RING("Shorts · Spectrum Circular", "O anel de barras em 9:16, capa redonda no centro e soco no grave"),
     CYBER_REACTOR("Cyber Reactor", "Anel duplo em contra-rotação, núcleo 3D e raios volumétricos"),
     NIGHTDRIVE("Nightdrive", "Neon limpo e espacial"),
     IMPACT("Impact", "Graves fortes e movimento"),
@@ -337,7 +343,8 @@ enum class StudioPreset(val label: String, val subtitle: String) {
         val fresh = apply()
         val clean = CompositionProject()
         val keepsIdentity = this == FELINE || this == PHONK_PULSE || this == FELINE_REBORN ||
-            this == CYBER_REACTOR || this == SAULO_SONGS || isCoverLong || isShort ||
+            this == CYBER_REACTOR || this == SAULO_SONGS || this == SPECTRUM_RING ||
+            this == SHORT_SPECTRUM_RING || isCoverLong || isShort ||
             this == PAREDAO || this == SHORT_PAREDAO
         fun noTitle(project: CompositionProject) = project.withLayer(
             project.layer(LayerId.TITLE).copy(visible = false))
@@ -347,7 +354,7 @@ enum class StudioPreset(val label: String, val subtitle: String) {
         val composition = when (this) {
             FELINE, PHONK_PULSE, FELINE_REBORN, CYBER_REACTOR, SAULO_SONGS,
             PAREDAO, SHORT_PAREDAO, TURBO_REDLINE, SHORT_TURBO_REDLINE,
-            LASER_CAGE, SHORT_LASER_CAGE -> clean // The shaders own spectrum, rain, fog and identity.
+            LASER_CAGE, SHORT_LASER_CAGE, SPECTRUM_RING, SHORT_SPECTRUM_RING -> clean // The shaders own spectrum, rain, fog and identity.
             COVER_SPOTLIGHT, COVER_VITRINE, COVER_NEON_SIDE, COVER_HORIZON, COVER_LIQUID,
             SHORT_PREVIEW, SHORT_GLASS, SHORT_CAPSULE, SHORT_POSTER, SHORT_AURORA, SHORT_HORIZON,
             COVER_MIX, COVER_HYPER, SHORT_LASERS, SHORT_TUNNEL,
@@ -366,12 +373,16 @@ enum class StudioPreset(val label: String, val subtitle: String) {
         }
         val keepsSong = this == PAREDAO || this == SHORT_PAREDAO ||
             this == TURBO_REDLINE || this == SHORT_TURBO_REDLINE ||
-            this == LASER_CAGE || this == SHORT_LASER_CAGE
+            this == LASER_CAGE || this == SHORT_LASER_CAGE ||
+            this == SAULO_SONGS || this == SPECTRUM_RING || this == SHORT_SPECTRUM_RING
         val sameSignatureFormat = (this == TURBO_REDLINE || this == SHORT_TURBO_REDLINE) && current.isTurboDash ||
             (this == LASER_CAGE || this == SHORT_LASER_CAGE) && current.isLaserCage
         val fixedFormat = this == PAREDAO || this == SHORT_PAREDAO ||
             this == TURBO_REDLINE || this == SHORT_TURBO_REDLINE ||
-            this == LASER_CAGE || this == SHORT_LASER_CAGE
+            this == LASER_CAGE || this == SHORT_LASER_CAGE ||
+            this == SPECTRUM_RING || this == SHORT_SPECTRUM_RING
+        val sameRingFormat = (this == SPECTRUM_RING || this == SHORT_SPECTRUM_RING) &&
+            current.isSpectrumRing
         return fresh.copy(
             quality = current.quality,
             beatSyncEnabled = current.beatSyncEnabled,
@@ -400,6 +411,7 @@ enum class StudioPreset(val label: String, val subtitle: String) {
             paredao = if ((this == PAREDAO || this == SHORT_PAREDAO) &&
                 current.isParedao) current.paredao else fresh.paredao,
             signatureStage = if (sameSignatureFormat) current.signatureStage else fresh.signatureStage,
+            spectrumRing = if (sameRingFormat) current.spectrumRing else fresh.spectrumRing,
             composition = composition,
             exportSize = if (fixedFormat) fresh.exportSize else current.exportSize,
             exportFps = current.exportFps,
@@ -444,24 +456,15 @@ enum class StudioPreset(val label: String, val subtitle: String) {
             showPerformanceHud = false, centerText = "SAULO SONGS",
             centerTextEnabled = true, logoPeriodSeconds = 4f, showTimecode = true
         )
-        SAULO_SONGS -> FELINE_REBORN.apply().copy(
-            colorMode = StudioColorMode.GRADIENT,
-            customColorTop = "#FFFFFF", customColorMiddle = "#FF2236",
-            customColorBottom = "#280409",
-            barCount = 72, radius = .39f, thickness = .58f,
-            glowStrength = .72f, bassStrength = .88f,
-            beatSyncImpact = 1.50f, spectrumPunch = 1.15f,
-            shakeStrength = .52f, shakeMode = ShakeMode.IMPACT,
-            cameraPreset = CameraShakePreset.PHONK,
-            zoomStrength = .16f, chromaticStrength = .10f,
-            vignetteStrength = .32f, filmGrain = .08f,
-            rebornAccent = RebornAccent.BLOOD, rebornAccentMix = .55f,
-            rebornDistortion = .14f, rebornGlitch = .18f,
-            rebornEmbers = .42f, rebornSweep = .24f,
-            cinemaMode = CinemaMode.PHONK_OVERDRIVE, cinemaFlare = .45f,
-            beatFlash = 0f, flashStrength = 0f, impactFrames = false,
-            centerText = "SAULO SONGS", centerTextEnabled = true, showTimecode = true
-        )
+        // 1.70.0: Saulo Songs redesigned on the clean Spectrum Circular scene
+        // (it was Feline Reborn with bars + echo + ears stacked). Same identity:
+        // white bars, red tips, black disc, name/logo inside.
+        SAULO_SONGS -> spectrumRingBase(SpectrumRingControls.sauloSongs(),
+            ExportSize.PORTRAIT_1080)
+        SPECTRUM_RING -> spectrumRingBase(SpectrumRingControls.circular(),
+            ExportSize.LANDSCAPE_1080)
+        SHORT_SPECTRUM_RING -> spectrumRingBase(SpectrumRingControls.circular(),
+            ExportSize.PORTRAIT_1080)
         COVER_SPOTLIGHT -> coverStageBase(CoverStageControls.spotlight())
         COVER_VITRINE -> coverStageBase(CoverStageControls.vitrine())
         SHORT_PREVIEW -> coverStageBase(CoverStageControls.shortPreview())
@@ -680,6 +683,33 @@ enum class StudioPreset(val label: String, val subtitle: String) {
     )
 
     /**
+     * Spectrum Circular base (1.70.0): the shader owns bars, disc, dust and
+     * halo; the generic composite only adds a whisper of bloom/vignette.
+     * No flash, no timecode, no second bar system.
+     */
+    private fun spectrumRingBase(controls: SpectrumRingControls,
+                                 exportSize: ExportSize) = VisualizerSettings(
+        scene = StudioScene.SPECTRUM_RING, gpuPreviewEnabled = true,
+        spectrumRing = controls,
+        colorMode = StudioColorMode.GRADIENT,
+        customColorTop = StudioHex.encode(controls.resolvedTip()),
+        customColorMiddle = StudioHex.encode(controls.resolvedPrimary()),
+        customColorBottom = StudioHex.encode(controls.resolvedSupport()),
+        barCount = controls.barCount, thickness = controls.barThickness,
+        glowStrength = .55f, bassStrength = .85f,
+        beatSyncImpact = 1.35f, spectrumPunch = 1.05f,
+        shakeStrength = 0f, shakeMode = ShakeMode.CLASSIC,
+        cameraPreset = CameraShakePreset.OFF,
+        zoomStrength = 0f, chromaticStrength = 0f, trailStrength = 0f,
+        vignetteStrength = .22f, filmGrain = 0f, flashStrength = 0f,
+        beatFlash = 0f, impactFrames = false,
+        particlesEnabled = false, showPerformanceHud = false,
+        centerText = "SAULO SONGS", centerTextEnabled = true,
+        showTimecode = false, songCardEnabled = false,
+        exportSize = exportSize
+    )
+
+    /**
      * Cover Stage base: the cover shader owns blur, vignette, grain and beat, so the
      * generic composite stays neutral (no camera kick, no bars, no title, no timecode).
      */
@@ -713,4 +743,7 @@ val VisualizerSettings.isSignatureStage: Boolean get() = isTurboDash || isLaserC
 
 /** True for scenes that support the Lyrics Studio text overlay on top of the stage. */
 val VisualizerSettings.supportsLyricsOverlay: Boolean get() =
-    isCoverStage || isParedao || isSignatureStage
+    isCoverStage || isParedao || isSignatureStage || isSpectrumRing
+
+/** True for the Spectrum Circular scene (Saulo Songs + both formats). */
+val VisualizerSettings.isSpectrumRing: Boolean get() = scene == StudioScene.SPECTRUM_RING

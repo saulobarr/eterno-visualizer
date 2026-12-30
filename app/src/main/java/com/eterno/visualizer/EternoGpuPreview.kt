@@ -198,6 +198,8 @@ internal class EternoGpuRenderer(
     private var paredaoProgram = 0
     private var turboDashProgram = 0
     private var laserCageProgram = 0
+    private var spectrumRingProgram = 0
+    private var spectrumPrevTexture = 0
     // Etapa 2: this frame's Paredão section weights, for the composite POST
     // (bloom/RGB split/grain dosed by section). Set in drawParedao, read by
     // the composite later in the same frame; never carried across frames.
@@ -580,6 +582,8 @@ internal class EternoGpuRenderer(
         paredaoProgram = 0
         turboDashProgram = 0
         laserCageProgram = 0
+        spectrumRingProgram = 0
+        spectrumPrevTexture = 0
         crimsonProgram = 0
         felineProgram = 0
         rebornMaskProgram = 0
@@ -723,7 +727,7 @@ internal class EternoGpuRenderer(
             s.scene == StudioScene.GENERATIVE_WORLD || s.scene == StudioScene.COVER_STAGE
         val coverStage = s.scene == StudioScene.COVER_STAGE
         if (s.scene == StudioScene.CRIMSON || s.scene == StudioScene.REFERENCE ||
-            feline || s.templateId.isNotBlank()) {
+            feline || s.isSpectrumRing || s.templateId.isNotBlank()) {
             if (crimsonTitleTexture == 0 || s.centerText != cachedCrimsonTitle) {
                 if (crimsonTitleTexture != 0) GLES30.glDeleteTextures(1, intArrayOf(crimsonTitleTexture), 0)
                 crimsonTitleTexture = createCrimsonTitle(s.centerText)
@@ -735,7 +739,7 @@ internal class EternoGpuRenderer(
                 crimsonLogoTexture = createImportedCrimsonLogo(s.centerLogoUri)
                 cachedCrimsonLogoUri = s.centerLogoUri
             }
-            if ((s.scene == StudioScene.REFERENCE || feline) &&
+            if ((s.scene == StudioScene.REFERENCE || feline || s.isSpectrumRing) &&
                 s.profileNameImageUri != cachedReferenceNameUri) {
                 if (referenceNameTexture != 0) GLES30.glDeleteTextures(1,
                     intArrayOf(referenceNameTexture), 0)
@@ -794,7 +798,7 @@ internal class EternoGpuRenderer(
         }
         if (s.scene == StudioScene.AURA || s.scene == StudioScene.CRIMSON ||
             s.scene == StudioScene.REFERENCE || s.scene == StudioScene.PAREDAO ||
-            s.isSignatureStage || feline) {
+            s.isSignatureStage || s.isSpectrumRing || feline) {
             // The PCM timeline is canonical; only use live FFT when it is unavailable.
             if (!offlineReady) {
                 val live = levelsFlow.value
@@ -852,7 +856,8 @@ internal class EternoGpuRenderer(
         coverStageEco = quality == RenderQuality.ECO
         val auraTargets = s.scene == StudioScene.AURA ||
             s.scene == StudioScene.CRIMSON || s.scene == StudioScene.REFERENCE ||
-            s.scene == StudioScene.PAREDAO || s.isSignatureStage || feline
+            s.scene == StudioScene.PAREDAO || s.isSignatureStage ||
+            s.isSpectrumRing || feline
         // Paredão etapa 2: SSAA 1.5x scene target on Máximo export only
         // (preview stays light; the encoder surface never changes size).
         val paredaoSsaa = s.scene == StudioScene.PAREDAO &&
@@ -899,7 +904,8 @@ internal class EternoGpuRenderer(
             if (nativeViz && (key == "SPECTRUM" ||
                     key == "PARTICLES" || key == "TITLE")) continue
             // Feline's ears/rain and signature stages replace the generic spectrum bars and particles.
-            if ((feline || s.scene == StudioScene.PAREDAO || s.isSignatureStage) &&
+            if ((feline || s.scene == StudioScene.PAREDAO || s.isSignatureStage ||
+                s.isSpectrumRing) &&
                 (key == "SPECTRUM" || key == "PARTICLES")) continue
             when (key) {
                 "SPECTRUM" -> drawGeometry(s, renderSpectrum = true, renderParticles = false)
@@ -911,7 +917,8 @@ internal class EternoGpuRenderer(
                         drawCrimsonTimecode(s)
                     // Cover Stage, Paredão and signature stages draw their own song name.
                     if (s.songCardEnabled && s.scene != StudioScene.COVER_STAGE &&
-                        s.scene != StudioScene.PAREDAO && !s.isSignatureStage) drawSongCard(s)
+                        s.scene != StudioScene.PAREDAO && !s.isSignatureStage &&
+                        !s.isSpectrumRing) drawSongCard(s)
                 }
                 else -> if (key.startsWith("el")) {
                     s.composition.elements.firstOrNull { it.key == key }?.let { element ->
@@ -1176,6 +1183,10 @@ internal class EternoGpuRenderer(
         }
         if (s.scene == StudioScene.LASER_CAGE) {
             drawSignatureStage(s, isTurbo = false)
+            return
+        }
+        if (s.scene == StudioScene.SPECTRUM_RING) {
+            drawSpectrumRing(s)
             return
         }
         val chrome = s.scene == StudioScene.CHROME_PULSE
@@ -1584,6 +1595,118 @@ internal class EternoGpuRenderer(
         uniform1f(titleProgram, "uIdentityGlow", 0f)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         GLES30.glDisable(GLES30.GL_BLEND)
+    }
+
+
+    /**
+     * Spectrum Circular (1.70.0): one clean mirrored bar ring around a disc.
+     * Lazy-compiled like Paredão; a driver refusal leaves a dark frame with
+     * the title instead of closing the studio.
+     */
+    private fun drawSpectrumRing(s: VisualizerSettings) {
+        if (spectrumRingProgram == 0) {
+            spectrumRingProgram = runCatching { link(FULLSCREEN_VS, SpectrumRingShader.FRAGMENT) }
+                .onFailure {
+                    Log.e("EternoSpectrum", "Shader Spectrum Circular indisponível", it)
+                    EternoDiagnostics.record(appContext, "link:SPECTRUM_RING", s.scene.name, it)
+                }.getOrDefault(-1)
+        }
+        val controls = s.spectrumRing.sanitized()
+        if (spectrumRingProgram < 0) {
+            GLES30.glClearColor(.006f, .007f, .016f, 1f)
+            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+            drawSpectrumRingTitle(s, controls)
+            return
+        }
+        if (controls.centerMode == SpectrumRingCenter.CAPA) {
+            coverArt.ensure(s.backgroundImageUri, s.centerText,
+                albumArtPin ?: AlbumArtStore.current)
+        }
+        val logoReady = s.centerLogoUri.isNotBlank() && coverLogo.ensure(s.centerLogoUri)
+        if (auraSpectrumTexture == 0) auraSpectrumTexture = createAuraSpectrumTexture()
+        if (spectrumPrevTexture == 0) spectrumPrevTexture = createAuraSpectrumTexture()
+        fun uploadBands(textureId: Int, unit: Int, values: FloatArray) {
+            auraSpectrumBytes.clear()
+            for (i in 0 until 64) {
+                val value = values[i].takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
+                auraSpectrumBytes.put((value * 255f).toInt().toByte())
+            }
+            auraSpectrumBytes.flip()
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + unit)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textureId)
+            GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, 64, 1,
+                GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, auraSpectrumBytes)
+        }
+        uploadBands(auraSpectrumTexture, 3, spectrumFrame)
+        // Peak dots read the same bands a moment earlier (media time, so the
+        // marker lands on the same frame in preview and MP4).
+        uploadBands(spectrumPrevTexture, 7, spectrumHistory45)
+        CoverArtSource.crop(coverArt.width, coverArt.height, coverCrop)
+        val kickValid = beatOfflineReady && engine.kickAgeMs >= 0f
+        val kickStrength = if (kickValid)
+            (engine.kickConfidence * s.beatSyncImpact).coerceIn(0f, 1.5f) else 0f
+        val portrait = height > width
+        val p = spectrumRingProgram
+        GLES30.glUseProgram(p)
+        texture(3, auraSpectrumTexture)
+        uniform1i(p, "uBands", 3)
+        texture(7, spectrumPrevTexture)
+        uniform1i(p, "uBandsPrev", 7)
+        texture(4, coverArt.id)
+        uniform1i(p, "uCover", 4)
+        texture(5, if (logoReady) coverLogo.id else auraSpectrumTexture)
+        uniform1i(p, "uLogoTex", 5)
+        val nameTexture = if (referenceNameTexture != 0) referenceNameTexture
+            else crimsonTitleTexture
+        texture(6, if (nameTexture != 0) nameTexture else auraSpectrumTexture)
+        uniform1i(p, "uNameTex", 6)
+        uniform2f(p, "uCoverCrop", coverCrop[0], coverCrop[1])
+        uniform2f(p, "uAspect", width.toFloat(), height.toFloat())
+        uniform1f(p, "uTime", mediaTimeMs / 1000f)
+        uniform1f(p, "uBeat", beatFrame.beat.coerceIn(0f, 1f))
+        uniform1f(p, "uKick", ParedaoFrameLogic.kickEnvelope(
+            if (kickValid) engine.kickAgeMs else -1f, kickStrength))
+        uniform1f(p, "uIntensity", beatFrame.intensity.coerceIn(0f, 1f))
+        uniform1f(p, "uCenterY", SpectrumRingLayout.centerY(portrait))
+        uniform1f(p, "uRadius", SpectrumRingLayout.radius(portrait, controls.circleSize))
+        uniform1f(p, "uMaxReach", SpectrumRingLayout.maxReach(portrait, controls.circleSize))
+        uniform1f(p, "uBarCount", controls.barCount.toFloat())
+        uniform1f(p, "uThickness", controls.barThickness)
+        uniform1f(p, "uBarLength", controls.barLength)
+        uniform1f(p, "uGlow", controls.glow * s.glowStrength.coerceIn(0f, 1.6f) / 0.55f)
+        uniform1f(p, "uParticles", controls.particles)
+        uniform1f(p, "uBassPunch", controls.bassPunch * s.bassStrength.coerceIn(0f, 1.6f) / 0.85f)
+        uniform1f(p, "uMirrored", if (controls.mirrored) 1f else 0f)
+        uniform1f(p, "uPeakDots", if (controls.peakDots) 1f else 0f)
+        uniform1f(p, "uCenterMode", when (controls.centerMode) {
+            SpectrumRingCenter.DISCO -> 0f
+            SpectrumRingCenter.CAPA -> 1f
+            SpectrumRingCenter.LOGO -> 2f
+        })
+        uniform1f(p, "uHasCover", if (coverArt.id != 0) 1f else 0f)
+        uniform1f(p, "uHasLogo", if (logoReady) 1f else 0f)
+        uniform1f(p, "uHasName", if (nameTexture != 0 && s.centerTextEnabled &&
+            s.centerNameTextEnabled) 1f else 0f)
+        uniform1f(p, "uLogoAspect", if (logoReady) coverLogo.aspect else 1f)
+        uniform1f(p, "uLogoPeriod", s.logoPeriodSeconds)
+        uniform1f(p, "uDetail", if (s.quality == RenderQuality.ECO &&
+            fixedMediaTimeUs == null) 0f else 1f)
+        val primary = controls.resolvedPrimary()
+        val support = controls.resolvedSupport()
+        val tip = controls.resolvedTip()
+        uniform3f(p, "uColor0", primary.red, primary.green, primary.blue)
+        uniform3f(p, "uColor1", support.red, support.green, support.blue)
+        uniform3f(p, "uColorTip", tip.red, tip.green, tip.blue)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        drawSpectrumRingTitle(s, controls)
+    }
+
+    private fun drawSpectrumRingTitle(s: VisualizerSettings, controls: SpectrumRingControls) {
+        if (titleProgram == 0 || !controls.showTitle) return
+        val title = s.songTitle.trim().ifEmpty { s.centerText.trim() }
+        val artist = s.songArtist.trim()
+        if (title.isEmpty() && artist.isEmpty()) return
+        drawStageFooterTitle(title, artist, controls.resolvedSupport())
     }
 
     /** Feline · Avee Style: one pass for ears, rain, smoke, identity and grade. */
@@ -4185,7 +4308,8 @@ internal class EternoGpuRenderer(
         if (s.scene == StudioScene.FELINE || s.scene == StudioScene.FELINE_REBORN ||
             s.scene == StudioScene.CYBER_REACTOR || s.scene == StudioScene.GENERATIVE_WORLD ||
             s.scene == StudioScene.PHONK_PULSE || s.scene == StudioScene.COVER_STAGE ||
-            s.scene == StudioScene.PAREDAO || s.isSignatureStage) return
+            s.scene == StudioScene.PAREDAO || s.isSignatureStage ||
+            s.scene == StudioScene.SPECTRUM_RING) return
         // Text identity off: the logo image (if any) is drawn by its own path.
         if (!s.centerNameTextEnabled) return
         GLES30.glEnable(GLES30.GL_BLEND)
@@ -4453,8 +4577,12 @@ internal class EternoGpuRenderer(
         }
         for (i in 0 until count) {
             val fraction = i.toFloat() / count
-            val level = engine.level((fraction * (count - 1)).toInt().coerceIn(0, count - 1))
-            val color = if (fraction < .5f) colorA else colorC
+            // Block 70: mirrored reading (lows meet at the top, highs at the
+            // bottom) instead of low-to-high around the full circle, which
+            // read as two different bar systems stitched together.
+            val mirrored = if (fraction < .5f) fraction * 2f else (1f - fraction) * 2f
+            val level = engine.level((mirrored * (count - 1)).toInt().coerceIn(0, count - 1))
+            val color = if (level > .72f) colorA else if (level > .38f) colorB else colorC
             if (s.style == SpectrumStyle.LINEAR || s.style == SpectrumStyle.MIRROR) {
                 val source = if (s.style == SpectrumStyle.MIRROR) {
                     if (i < count / 2) i * 2 else (count - 1 - i) * 2
@@ -4487,11 +4615,18 @@ internal class EternoGpuRenderer(
                         max(1.8f, thickness * .50f), color, .92f * sceneOpacity, glow)
                 }
                 else -> {
-                    val inner = if (s.style == SpectrumStyle.RING) baseRadius - reach * .3f else baseRadius
-                    val outer = if (s.style == SpectrumStyle.RING) baseRadius + reach * .7f else baseRadius + reach
+                    // Thin bars with air between them and a small gap from
+                    // the ring, AveePlayer-style, instead of fat wedges.
+                    val gap = unit * .012f
+                    val inner = if (s.style == SpectrumStyle.RING) baseRadius - reach * .3f
+                        else baseRadius + gap
+                    val outer = if (s.style == SpectrumStyle.RING) baseRadius + reach * .7f
+                        else baseRadius + gap + reach
                     geometry.beam(cx + dx * inner, cy + dy * inner,
                         cx + dx * outer, cy + dy * outer,
-                        thickness, color, .92f * sceneOpacity, glow)
+                        thickness * .58f, color, .92f * sceneOpacity, glow)
+                    geometry.dot(cx + dx * outer, cy + dy * outer,
+                        thickness * .30f, colorA, .85f * sceneOpacity, glow)
                 }
             }
         }

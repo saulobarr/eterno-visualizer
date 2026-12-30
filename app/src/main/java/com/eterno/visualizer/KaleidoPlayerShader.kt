@@ -331,7 +331,8 @@ vec3 renderCard(vec2 q, vec3 bg) {
     // Dark glass: backdrop dimmed through it, diagonal sheen, top light.
     vec3 glassCol = mix(bg * 0.30, vec3(0.030, 0.024, 0.048),
         0.45 + 0.50 * uGlass);
-    float sheen = exp(-pow((q.x * 0.55 + q.y - half_.y * 0.55) * 2.6, 2.0));
+    float sheenD = (q.x * 0.55 + q.y - half_.y * 0.55) * 2.6;
+    float sheen = exp(-sheenD * sheenD);
     glassCol += vec3(0.10, 0.09, 0.13) * sheen * (1.15 - uGlass * 0.5);
     glassCol += borderCol * 0.05 * (0.5 + 0.5 * kick);
     float cardA = fillA(dCard);

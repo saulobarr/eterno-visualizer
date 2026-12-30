@@ -157,11 +157,6 @@ class SpectrumRingBlock170Test {
         assertTrue(renderer.contains("thickness * .58f"))
     }
 
-    @Test fun diagAnnotationChannel() {
-        println("::error::DIAG spectrum ring test ran")
-        System.err.println("::error::DIAG spectrum ring test ran err")
-    }
-
     @Test fun versionIs1700Spectrum213() {
         val gradle = (File("app/build.gradle.kts").takeIf { it.exists() }
             ?: File("build.gradle.kts")).readText()

@@ -304,7 +304,7 @@ enum class StudioPreset(val label: String, val subtitle: String) {
     SHORT_LASER_CAGE("Shorts · Gaiola de Lasers", "Palco 9:16 com telão LED P3, leques de laser no hat e cold sparks"),
     COVER_BRUTAL_OLED("Player Brutalista · YouTube", "Fundo OLED puro, estética hardware em âmbar, osciloscópio e BPM/tom"),
     SHORT_BRUTAL_OLED("Shorts · Player Brutalista", "Player OLED minimalista 9:16 em âmbar técnico, gancho e loop perfeito"),
-    SAULO_SONGS("Saulo Songs · Spectrum", "72 barras brancas com ponta vermelha em volta do disco preto, um sistema só"),
+    SAULO_SONGS("Saulo Songs · Spectrum", "72 barras brancas com ponta vermelha em volta do disco escuro, um sistema só"),
     SPECTRUM_RING("Spectrum Circular · YouTube", "Barras finas espelhadas em volta da capa redonda, estilo AveePlayer"),
     SHORT_SPECTRUM_RING("Shorts · Spectrum Circular", "O anel de barras em 9:16, capa redonda no centro e soco no grave"),
     CYBER_REACTOR("Cyber Reactor", "Anel duplo em contra-rotação, núcleo 3D e raios volumétricos"),

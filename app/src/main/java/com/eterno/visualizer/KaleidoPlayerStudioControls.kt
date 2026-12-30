@@ -328,18 +328,18 @@ private fun KaleidoTextSection(s: KaleidoSection) {
 private fun KaleidoMotionSection(s: KaleidoSection) {
     val v = s.values
     KaleidoSectionTitle("REAÇÃO AO GRAVE")
-    KaleidoLevel("Tremida do cartão", v.motion.shake, 0f..2f) {
+    KaleidoLevel("Tremida do cartão (shake)", v.motion.shake, 0f..KaleidoMotion.MAX_FORCE) {
         s.update(v.copy(motion = v.motion.copy(shake = it)))
     }
-    KaleidoLevel("Distorção no grave", v.motion.distort, 0f..2f) {
+    KaleidoLevel("Distorção no grave", v.motion.distort, 0f..KaleidoMotion.MAX_FORCE) {
         s.update(v.copy(motion = v.motion.copy(distort = it)))
     }
-    KaleidoLevel("RGB split no grave", v.motion.rgbSplit, 0f..2f) {
+    KaleidoLevel("RGB split no grave", v.motion.rgbSplit, 0f..KaleidoMotion.MAX_FORCE) {
         s.update(v.copy(motion = v.motion.copy(rgbSplit = it)))
     }
-    Text("As cores se separam nas bordas do cartão a cada golpe, como no vídeo. Em 0% cada efeito para sozinho.",
+    Text("As cores se separam nas bordas do cartão a cada golpe, como no vídeo. Em 0% cada efeito para sozinho; até 300% para o grave pesado, sem flash.",
         color = EternoColors.Muted, fontSize = 11.sp)
-    KaleidoLevel("Pulso do cartão no beat", v.motion.pulse, 0f..2f) {
+    KaleidoLevel("Pulso do cartão no beat", v.motion.pulse, 0f..KaleidoMotion.MAX_FORCE) {
         s.update(v.copy(motion = v.motion.copy(pulse = it)))
     }
 }

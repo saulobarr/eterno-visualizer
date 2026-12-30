@@ -129,7 +129,7 @@ internal fun PersonalizationGroup(
     content:@Composable ColumnScope.()->Unit
 ){
     // Same card as the Lyrics Studio: gradient edge and numbered badge when open.
-    var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
+    var expanded by rememberSaveable(title) { mutableStateOf(initiallyExpanded) }
     val haptics = com.eterno.visualizer.ui.theme.rememberEternoHaptics()
     Surface(shape=RoundedCornerShape(20.dp),color=PanelBg,
         border=BorderStroke(1.dp, if (expanded) com.eterno.visualizer.ui.components.EternoBrush.Edge else androidx.compose.ui.graphics.SolidColor(PanelEdge)),

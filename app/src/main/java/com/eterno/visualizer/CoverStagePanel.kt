@@ -272,16 +272,17 @@ internal fun CoverPlayerGroup(c: CoverStageControls, set: (CoverStageControls) -
                 Text("Aumenta as duas barras (a do progresso e a da onda): mais grossas " +
                     "e mais abertas. Diminui para deixar mais finas e fechadas. 100% é o visual de sempre.",
                     color = muted, fontSize = 11.sp)
-                CompactLevel("Tamanho do template", c.player3d.custom.templateScale,
+                CompactLevel("Tamanho do player (capa, título e onda)", c.player3d.custom.templateScale,
                     CoverPlayerCustom.MIN_TEMPLATE_SCALE..CoverPlayerCustom.MAX_TEMPLATE_SCALE,
                     display = "${(c.player3d.custom.templateScale * 100).roundToInt()}%", default = 1f) {
                     set(c.copy(player3d = c.player3d.copy(custom = c.player3d.custom.copy(templateScale = it))))
                 }
-                Text("Capa, título, barras e onda juntos: diminui para o template caber " +
-                    "inteiro na tela, sem cortar; aumenta para preencher mais. 100% é o visual de sempre.",
+                Text("Só o player, sem o anel e as partículas. Para diminuir o " +
+                    "conjunto inteiro com margem segura, use o Tamanho geral do " +
+                    "template no topo do Personalizar. 100% é o visual de sempre.",
                     color = muted, fontSize = 11.sp)
             } else {
-                CompactLevel("Tamanho", c.playerSize, -.5f..1f,
+                CompactLevel("Tamanho do cartão do player", c.playerSize, -.5f..1f,
                     display = "${(CoverPlayerMath.sizeFactor(c.playerSize) * 100).toInt()}%", default = d.playerSize) {
                     set(c.copy(playerSize = it))
                 }

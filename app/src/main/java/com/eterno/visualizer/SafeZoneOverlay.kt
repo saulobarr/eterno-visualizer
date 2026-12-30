@@ -26,6 +26,9 @@ internal fun SafeZoneOverlay(platform: SafeZones.Platform, modifier: Modifier = 
     val edge = EternoColors.Error.copy(alpha = .75f)
     val ink = EternoColors.Text
     Canvas(modifier.semantics { contentDescription = "Guia de área segura do " + platform.label }) {
+        // 1.75.0: vertical-platform guides on a landscape preview only
+        // confuse; the guide returns by itself in the 9:16 preview.
+        if (size.width > size.height) return@Canvas
         for (z in platform.zones) {
             val tl = Offset(z.left * size.width, z.top * size.height)
             val sz = Size((z.right - z.left) * size.width, (z.bottom - z.top) * size.height)

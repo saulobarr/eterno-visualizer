@@ -13,8 +13,8 @@ android {
         applicationId = "com.eterno.visualizer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 217
-        versionName = "1.74.0-player-caleidoscopio"
+        versionCode = 218
+        versionName = "1.75.0-personalizacao-geral"
     }
 
     // A stable signature must be injected by GitHub Actions Secrets.

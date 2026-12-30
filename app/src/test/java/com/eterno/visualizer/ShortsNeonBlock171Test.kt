@@ -66,7 +66,9 @@ class ShortsNeonBlock171Test {
         val baile = StudioPreset.SHORT_BARRAS_BAILE.apply().cover
         assertEquals(CoverRingStyle.NEON_BARS, baile.ringStyle)
         assertEquals("#FF2E88", baile.playerAccentHex)
-        assertTrue(baile.player3d.custom.redBars > 1f)
+        // 1.75.0: bars back to 100%; the whole template starts at 82%
+        // so the print's edge-to-edge look is gone (block 75 test).
+        assertEquals(1f, baile.player3d.custom.redBars, 0f)
     }
 
     @Test fun gallerySignatureAndSearchFindThemWithoutColliding() {
@@ -112,9 +114,9 @@ class ShortsNeonBlock171Test {
             assertTrue(factory, stage.contains("fun $factory() = shortBlackPlayer().copy("))
     }
 
-    @Test fun versionIs1740PlayerCaleidoscopio217() {
+    @Test fun versionIs1750PersonalizacaoGeral218() {
         val gradle = File(root(), "app/build.gradle.kts").readText()
-        assertTrue(gradle.contains("versionCode = 217"))
-        assertTrue(gradle.contains("versionName = \"1.74.0-player-caleidoscopio\""))
+        assertTrue(gradle.contains("versionCode = 218"))
+        assertTrue(gradle.contains("versionName = \"1.75.0-personalizacao-geral\""))
     }
 }

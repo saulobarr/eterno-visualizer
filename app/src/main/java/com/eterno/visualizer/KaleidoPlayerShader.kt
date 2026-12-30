@@ -267,13 +267,16 @@ float buttonMask(int kind, vec2 q, vec2 c, float r) {
         return fillA(d * r);
     }
     if (kind == 1 || kind == 3) {
-        float dir = kind == 1 ? -1.0 : 1.0;
+        // 1.75.0: previous/next were mirrored (founder print: the row
+        // read heart, next, pause, previous, earbuds). Previous is
+        // bar + two triangles pointing left; next is its mirror.
+        float dir = kind == 1 ? 1.0 : -1.0;
         vec2 pp = vec2(p.x * dir, p.y);
-        float d = sdBox(pp - vec2(0.72, 0.0), vec2(0.11, 0.58), 0.05);
-        d = min(d, sdTri(pp, vec2(0.52, 0.58), vec2(0.52, -0.58),
-            vec2(-0.18, 0.0)));
-        d = min(d, sdTri(pp, vec2(-0.08, 0.58), vec2(-0.08, -0.58),
-            vec2(-0.78, 0.0)));
+        float d = sdBox(pp - vec2(-0.72, 0.0), vec2(0.11, 0.58), 0.05);
+        d = min(d, sdTri(pp, vec2(0.08, 0.58), vec2(0.08, -0.58),
+            vec2(-0.52, 0.0)));
+        d = min(d, sdTri(pp, vec2(0.78, 0.58), vec2(0.78, -0.58),
+            vec2(0.18, 0.0)));
         return fillA(d * r);
     }
     // Earbuds: two buds with stems.

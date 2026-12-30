@@ -204,9 +204,9 @@ class PolishBlockTest {
         assertTrue(tabs.contains("Grão de filme"))
     }
 
-    @Test fun versionIs1740PlayerCaleidoscopio217() {
+    @Test fun versionIs1750PersonalizacaoGeral218() {
         val gradle = source("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 217"))
-        assertTrue(gradle.contains("versionName = \"1.74.0-player-caleidoscopio\""))
+        assertTrue(gradle.contains("versionCode = 218"))
+        assertTrue(gradle.contains("versionName = \"1.75.0-personalizacao-geral\""))
     }
 }

@@ -116,7 +116,11 @@ class CoverPlayerCustomTest {
         // panel composable keeps its small signature (VerifyError lesson, block 62).
         val panel = src("CoverStagePanel.kt")
         assertTrue(panel.contains("\"Barras vermelhas\""))
-        assertTrue(panel.contains("CompactLevel(\"Tamanho do template\""))
+        // 1.75.0: this is the player element size; the whole-template
+        // size lives at the top of Personalizar for every template.
+        assertTrue(panel.contains("CompactLevel(\"Tamanho do player (capa, título e onda)\""))
+        assertTrue(src("TemplateFramePanel.kt").contains(
+            "CompactLevel(\"Tamanho geral do template\""))
         assertTrue(panel.contains("internal fun CoverPlayerGroup(c: CoverStageControls, set: (CoverStageControls) -> Unit)"))
         val previewBranch = panel.indexOf("if (c.playerStyle == CoverPlayerStyle.PREVIEW)")
         assertTrue(previewBranch > 0 && panel.indexOf("\"Barras vermelhas\"") > previewBranch)

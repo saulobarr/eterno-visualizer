@@ -157,10 +157,10 @@ class SpectrumRingBlock170Test {
         assertTrue(renderer.contains("thickness * .58f"))
     }
 
-    @Test fun versionIs1740PlayerCaleidoscopio217() {
+    @Test fun versionIs1750PersonalizacaoGeral218() {
         val gradle = (File("app/build.gradle.kts").takeIf { it.exists() }
             ?: File("build.gradle.kts")).readText()
-        assertTrue(gradle.contains("versionCode = 217"))
-        assertTrue(gradle.contains("versionName = \"1.74.0-player-caleidoscopio\""))
+        assertTrue(gradle.contains("versionCode = 218"))
+        assertTrue(gradle.contains("versionName = \"1.75.0-personalizacao-geral\""))
     }
 }

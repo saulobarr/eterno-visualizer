@@ -939,6 +939,53 @@ data class CoverStageControls(
         fun shortBrutalOled() = brutalOled().copy(
             hookFx = CoverHookFx(CoverHookStyle.PUNCH, .9f, CoverCountStyle.OFF, loop = true)
         )
+
+        // ---- Shorts neon (1.71.0): three originals grown from the black player,
+        // in the channel's pink/purple identity. Same Prévia player and ring
+        // machinery, no new shader: the ring style, the accent and the scale
+        // are what change. No flash by default (bgBeatFlash = 0), the card sits
+        // a little high so title and tape stay clear of the TikTok caption zone,
+        // and the bars/template-size controls of the Prévia player keep working.
+
+        /** Shorts · Coroa Neon: square neon frames breathing out of the cover. */
+        fun shortCoroaNeon() = shortBlackPlayer().copy(
+            playerAccentHex = "#FF4FD8", playerY = .06f, bgBeatFlash = 0f,
+            fxOutline = .90f, fxOutlineWave = .55f,
+            extrasColorHex = "#9D6BFF",
+            ringStyle = CoverRingStyle.FRAME_PULSE, ringAmount = .55f, ringGap = .22f,
+            ringColorHex = "#FF4FD8", ringThickness = .55f,
+            particleStyle = CoverParticleStyle.GLITTER, particleAmount = .35f,
+            particleColorHex = "#FF9DE2",
+            beatColor = .22f, beatColorHex = "#FF4FD8", fxBloom = .35f,
+            logoEnabled = true, logoCorner = CoverCorner.TOP_LEFT
+        )
+
+        /** Shorts · Capa em Órbita: the whole template bigger, a discreet circular spectrum. */
+        fun shortCapaOrbita() = shortBlackPlayer().copy(
+            playerAccentHex = "#B06BFF", playerY = .05f, bgBeatFlash = 0f,
+            fxOutline = .70f, fxOutlineWave = .40f,
+            extrasColorHex = "#B06BFF",
+            ringStyle = CoverRingStyle.CIRCLE, ringAmount = .45f, ringGap = .30f,
+            ringColorHex = "#FF4FD8", ringThickness = .40f, ringSpin = .35f,
+            particleAmount = .30f, particleColorHex = "#C39BFF",
+            beatColor = .20f, beatColorHex = "#B06BFF", fxBloom = .30f,
+            player3d = CoverPlayer3dFx(tilt = .30f, breathe = .65f,
+                custom = CoverPlayerCustom(redBars = 1.10f, templateScale = 1.18f))
+        )
+
+        /** Shorts · Barras do Baile: neon bars dancing on every edge of the card. */
+        fun shortBarrasBaile() = shortBlackPlayer().copy(
+            playerAccentHex = "#FF2E88", playerY = .06f, bgBeatFlash = 0f,
+            fxOutline = .80f, fxOutlineWave = .50f,
+            extrasColorHex = "#FF2E88",
+            ringStyle = CoverRingStyle.NEON_BARS, ringAmount = .65f, ringGap = .16f,
+            ringColorHex = "#9D6BFF", ringThickness = .55f,
+            particleStyle = CoverParticleStyle.SPARKS, particleAmount = .35f,
+            particleColorHex = "#FF2E88",
+            beatColor = .24f, beatColorHex = "#FF2E88", fxBloom = .40f,
+            player3d = CoverPlayer3dFx(tilt = .35f, breathe = .70f,
+                custom = CoverPlayerCustom(redBars = 1.15f))
+        )
     }
 }
 

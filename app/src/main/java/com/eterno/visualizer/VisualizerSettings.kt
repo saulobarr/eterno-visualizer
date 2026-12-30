@@ -304,6 +304,10 @@ enum class StudioPreset(val label: String, val subtitle: String) {
     SHORT_LASER_CAGE("Shorts · Gaiola de Lasers", "Palco 9:16 com telão LED P3, leques de laser no hat e cold sparks"),
     COVER_BRUTAL_OLED("Player Brutalista · YouTube", "Fundo OLED puro, estética hardware em âmbar, osciloscópio e BPM/tom"),
     SHORT_BRUTAL_OLED("Shorts · Player Brutalista", "Player OLED minimalista 9:16 em âmbar técnico, gancho e loop perfeito"),
+    // Shorts neon (1.71.0): originals grown from the black player, channel identity.
+    SHORT_COROA_NEON("Shorts · Coroa Neon", "Moldura neon rosa e roxo pulsando no grave em volta da capa"),
+    SHORT_CAPA_ORBITA("Shorts · Capa em Órbita", "Capa grande com espectro circular discreto girando no grave"),
+    SHORT_BARRAS_BAILE("Shorts · Barras do Baile", "Barras neon nas bordas dançando com o grave da música"),
     SAULO_SONGS("Saulo Songs · Spectrum", "72 barras brancas com ponta vermelha em volta do disco escuro, um sistema só"),
     SPECTRUM_RING("Spectrum Circular · YouTube", "Barras finas espelhadas em volta da capa redonda, estilo AveePlayer"),
     SHORT_SPECTRUM_RING("Shorts · Spectrum Circular", "O anel de barras em 9:16, capa redonda no centro e soco no grave"),
@@ -331,7 +335,8 @@ enum class StudioPreset(val label: String, val subtitle: String) {
         this == SHORT_POSTER || this == SHORT_AURORA || this == SHORT_HORIZON ||
         this == SHORT_LASERS || this == SHORT_TUNNEL || this == SHORT_BLACK_PLAYER ||
         this == SHORT_PAREDAO || this == SHORT_TURBO_REDLINE || this == SHORT_LASER_CAGE ||
-        this == SHORT_BRUTAL_OLED
+        this == SHORT_BRUTAL_OLED || this == SHORT_COROA_NEON ||
+        this == SHORT_CAPA_ORBITA || this == SHORT_BARRAS_BAILE
     /** Long YouTube templates built on the Cover Stage or signature stages (16:9). */
     val isCoverLong: Boolean get() = this == COVER_SPOTLIGHT || this == COVER_VITRINE ||
         this == COVER_NEON_SIDE || this == COVER_HORIZON || this == COVER_LIQUID ||
@@ -358,7 +363,8 @@ enum class StudioPreset(val label: String, val subtitle: String) {
             COVER_SPOTLIGHT, COVER_VITRINE, COVER_NEON_SIDE, COVER_HORIZON, COVER_LIQUID,
             SHORT_PREVIEW, SHORT_GLASS, SHORT_CAPSULE, SHORT_POSTER, SHORT_AURORA, SHORT_HORIZON,
             COVER_MIX, COVER_HYPER, SHORT_LASERS, SHORT_TUNNEL,
-            SHORT_BLACK_PLAYER, COVER_BLACK_PLAYER, COVER_BRUTAL_OLED, SHORT_BRUTAL_OLED ->
+            SHORT_BLACK_PLAYER, COVER_BLACK_PLAYER, COVER_BRUTAL_OLED, SHORT_BRUTAL_OLED,
+            SHORT_COROA_NEON, SHORT_CAPA_ORBITA, SHORT_BARRAS_BAILE ->
                 clean // The cover (or its player) is the whole picture; no bars, no title.
             NIGHTDRIVE, IMPACT, SILK -> clean // preserve the familiar original looks
             MINIMAL -> noTitle(clean).withLayer(clean.layer(LayerId.PARTICLES).copy(visible = false))
@@ -484,6 +490,9 @@ enum class StudioPreset(val label: String, val subtitle: String) {
         COVER_BLACK_PLAYER -> coverStageBase(CoverStageControls.blackPlayer())
         COVER_BRUTAL_OLED -> coverStageBase(CoverStageControls.brutalOled())
         SHORT_BRUTAL_OLED -> coverStageBase(CoverStageControls.shortBrutalOled())
+        SHORT_COROA_NEON -> coverStageBase(CoverStageControls.shortCoroaNeon())
+        SHORT_CAPA_ORBITA -> coverStageBase(CoverStageControls.shortCapaOrbita())
+        SHORT_BARRAS_BAILE -> coverStageBase(CoverStageControls.shortBarrasBaile())
         PAREDAO -> paredaoBase(ExportSize.LANDSCAPE_1080)
         SHORT_PAREDAO -> paredaoBase(ExportSize.PORTRAIT_1080)
         TURBO_REDLINE -> signatureStageBase(StudioScene.TURBO_DASH,

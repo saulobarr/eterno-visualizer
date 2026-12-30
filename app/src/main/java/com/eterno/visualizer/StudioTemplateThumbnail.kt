@@ -573,6 +573,67 @@ internal fun StudioTemplateThumbnail(
                 drawCircle(Color.Black, r, center)
                 drawCircle(red, r, center, style = Stroke(1.2.dp.toPx()))
             }
+            // 1.71.0 — Shorts neon: the black player's card in the channel colours.
+            StudioPreset.SHORT_COROA_NEON -> {
+                val pink = Color(0xFFFF4FD8); val purple = Color(0xFF9D6BFF)
+                drawRect(Color.Black)
+                for (i in 0 until 3) {
+                    val inset = w * (.10f + .09f * i)
+                    drawRoundRect(if (i % 2 == 0) pink else purple,
+                        Offset(inset, h * (.08f + .07f * i)),
+                        androidx.compose.ui.geometry.Size(w - 2 * inset, h * (.84f - .14f * i)),
+                        androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()),
+                        style = Stroke((1.6f - .4f * i).dp.toPx()))
+                }
+                val s = h * .20f
+                drawRoundRect(Brush.linearGradient(listOf(purple, pink)),
+                    Offset(w * .5f - s / 2f, h * .16f),
+                    androidx.compose.ui.geometry.Size(s, s),
+                    androidx.compose.ui.geometry.CornerRadius(s * .12f))
+                drawLine(Color.White, Offset(w * .36f, h * .48f), Offset(w * .64f, h * .48f), 2.dp.toPx())
+                drawLine(pink, Offset(w * .22f, h * .62f), Offset(w * .58f, h * .62f), 1.8.dp.toPx())
+                drawLine(pink.copy(alpha = .35f), Offset(w * .58f, h * .62f), Offset(w * .78f, h * .62f), 1.4.dp.toPx())
+            }
+            StudioPreset.SHORT_CAPA_ORBITA -> {
+                val purple = Color(0xFFB06BFF); val pink = Color(0xFFFF4FD8)
+                drawRect(Color.Black)
+                val r = unit * .30f
+                for (k in 0 until 28) {
+                    val a = 2 * PI * k / 28
+                    val amp = .10f + .30f * ((k * 7) % 5) / 4f
+                    val dx = sin(a).toFloat(); val dy = -cos(a).toFloat()
+                    drawLine(pink.copy(alpha = .85f),
+                        Offset(center.x + dx * r, center.y + dy * r),
+                        Offset(center.x + dx * r * (1f + amp), center.y + dy * r * (1f + amp)),
+                        1.3.dp.toPx())
+                }
+                val s = h * .34f
+                drawRoundRect(Brush.linearGradient(listOf(Color(0xFF241536), purple)),
+                    Offset(w * .5f - s / 2f, h * .5f - s / 2f),
+                    androidx.compose.ui.geometry.Size(s, s),
+                    androidx.compose.ui.geometry.CornerRadius(s * .10f))
+                drawLine(Color.White, Offset(w * .36f, h * .86f), Offset(w * .64f, h * .86f), 2.dp.toPx())
+            }
+            StudioPreset.SHORT_BARRAS_BAILE -> {
+                val pink = Color(0xFFFF2E88); val purple = Color(0xFF9D6BFF)
+                drawRect(Color.Black)
+                for (i in 0 until 9) {
+                    val y = h * (.10f + .10f * i)
+                    val len = w * (.06f + .16f * ((i * 5) % 4) / 3f)
+                    drawLine(purple, Offset(0f, y), Offset(len, y), 2.4.dp.toPx(),
+                        cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                    drawLine(pink, Offset(w - len, y), Offset(w, y), 2.4.dp.toPx(),
+                        cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                }
+                val s = h * .22f
+                drawRoundRect(Brush.linearGradient(listOf(Color(0xFF2A0B1E), pink)),
+                    Offset(w * .5f - s / 2f, h * .14f),
+                    androidx.compose.ui.geometry.Size(s, s),
+                    androidx.compose.ui.geometry.CornerRadius(s * .12f))
+                drawLine(Color.White, Offset(w * .36f, h * .50f), Offset(w * .64f, h * .50f), 2.dp.toPx())
+                drawLine(pink, Offset(w * .24f, h * .64f), Offset(w * .60f, h * .64f), 1.8.dp.toPx())
+                drawLine(pink.copy(alpha = .35f), Offset(w * .60f, h * .64f), Offset(w * .76f, h * .64f), 1.4.dp.toPx())
+            }
             else -> {
                 drawCircle(tones.middle.copy(alpha=.24f),unit*.27f,center)
                 drawCircle(tones.top.copy(alpha=.7f),unit*.27f,center,

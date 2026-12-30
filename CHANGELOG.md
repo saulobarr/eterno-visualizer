@@ -2,6 +2,16 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.71.0-shorts-neon · Três Shorts novos na identidade do canal] — 2026-12-30
+
+- **Três templates Shorts 9:16 originais**, nascidos do Player Preto e vestidos com a identidade rosa/roxo do canal (SS coroado), compondo a maquinaria que o aplicativo já tinha — player Prévia + anel do Cover Stage — **sem shader novo**: prévia = MP4 pelo tempo de mídia, sem flash por padrão, cartão um pouco acima do centro para título e onda ficarem fora da zona de legenda do TikTok, gancho com loop perfeito.
+  - **Shorts · Coroa Neon:** molduras quadradas neon rosa/roxo saindo da capa no grave (anel Moldura pulsante), contorno líquido roxo, purpurina rosa e o logo do canal no canto.
+  - **Shorts · Capa em Órbita:** template inteiro maior (118%) com espectro circular discreto rosa girando em volta da capa, brasas roxas.
+  - **Shorts · Barras do Baile:** barras neon roxas dançando nas bordas do cartão, destaque rosa, faíscas e as barras da onda mais abertas (115%).
+- **Controles que funcionam** (os mesmos do Player Preto, no grupo Player): **Barras do progresso e da onda** mais abertas/fechadas e **Tamanho do template**, além do anel (estilo, força, distância, espessura e giro no circular) no grupo do visualizador em volta da capa. Miniaturas próprias na galeria, em Destaques, Shorts e Assinatura, com busca sem acento ("coroa neon", "capa em orbita", "barras do baile") sem roubar o resultado de "player preto" nem de "paredao".
+- Projetos antigos abrem iguais: nenhum campo novo, só valores novos nos controles que já existiam (JSON com padrões).
+- Testes novos: `ShortsNeonBlock171Test` (6) — formato 9:16/sem flash/controles nos três, anel e cor de cada um, galeria/assinatura/busca sem colisão, JSON ida e volta + projeto antigo, miniaturas/fábricas sem shader novo e versão 1.71.0 (214). Contratos de versão atualizados.
+
 ## [1.70.0-spectrum · Spectrum Circular estilo AveePlayer e fim das barras duplicadas] — 2026-12-29
 
 - **Causa das barras duplicadas (relato do fundador na aba Spectrum, inclusive Saulo Songs e Feline Reborn):** o Feline Reborn desenhava quatro sistemas ao mesmo tempo na mesma máscara — as barras radiais densas, um "eco" do mesmo espectro por dentro do disco (131 ms atrás), a linha de pico e as quatro camadas de orelhas do Feline por cima das barras. O Saulo Songs era construído sobre o Reborn, então herdava a pilha inteira. Não era o pós nem uma camada genérica por cima: era a própria cena empilhando sistemas.

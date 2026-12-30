@@ -308,7 +308,7 @@ enum class StudioPreset(val label: String, val subtitle: String) {
     SHORT_COROA_NEON("Shorts · Coroa Neon", "Moldura neon rosa e roxo pulsando no grave em volta da capa"),
     SHORT_CAPA_ORBITA("Shorts · Capa em Órbita", "Capa grande com espectro circular discreto girando no grave"),
     SHORT_BARRAS_BAILE("Shorts · Barras do Baile", "Barras neon nas bordas dançando com o grave da música"),
-    SAULO_SONGS("Saulo Songs · Spectrum", "Anel sólido branco com ponta vermelha e duas logos no disco preto"),
+    SAULO_SONGS("Saulo Songs · Spectrum", "Anel sólido branco com ponta vermelha e duas logos no disco escuro"),
     SPECTRUM_RING("Spectrum Circular · YouTube", "Anel sólido espelhado com duas logos no centro, estilo AveePlayer"),
     SHORT_SPECTRUM_RING("Shorts · Spectrum Circular", "Anel sólido em 9:16, duas logos no centro e tremida no grave"),
     CYBER_REACTOR("Cyber Reactor", "Anel duplo em contra-rotação, núcleo 3D e raios volumétricos"),

@@ -103,9 +103,11 @@ class CoverPlayerTest {
         assertEquals(CoverPlayerStyle.PREVIEW, StudioPreset.SHORT_PREVIEW.apply().cover.playerStyle)
         assertEquals(CoverPlayerStyle.GLASS, StudioPreset.SHORT_GLASS.apply().cover.playerStyle)
         assertEquals(CoverPlayerStyle.CAPSULE, StudioPreset.SHORT_CAPSULE.apply().cover.playerStyle)
-        // Shorts are Cover Stage players, plus Paredão de Som (1.65.0) and signature stages (1.69.0).
+        // Shorts are Cover Stage players, plus Paredão de Som (1.65.0),
+        // signature stages (1.69.0) and Player Caleidoscópio (1.74.0).
         assertTrue(StudioPreset.values().filter { it.isShort }
-            .all { it.apply().isCoverStage || it.apply().isParedao || it.apply().isSignatureStage })
+            .all { it.apply().isCoverStage || it.apply().isParedao ||
+                it.apply().isSignatureStage || it.apply().isKaleidoPlayer })
     }
 
     @Test fun shaderAndRendererContract() {

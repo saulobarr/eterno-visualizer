@@ -157,6 +157,7 @@ internal object MainScreensLogic {
         StudioScene.TURBO_DASH -> StudioPreset.TURBO_REDLINE
         StudioScene.LASER_CAGE -> StudioPreset.LASER_CAGE
         StudioScene.SPECTRUM_RING -> StudioPreset.SPECTRUM_RING
+        StudioScene.KALEIDO_PLAYER -> StudioPreset.KALEIDO_PLAYER
         StudioScene.REFERENCE -> StudioPreset.AVEE_REFERENCE
         StudioScene.AURA -> StudioPreset.AURA
         StudioScene.PRISM_ORB -> StudioPreset.PRISM_ORB
@@ -176,6 +177,7 @@ internal object MainScreensLogic {
         StudioPreset.SHORT_BRUTAL_OLED, StudioPreset.COVER_BRUTAL_OLED,
         StudioPreset.SHORT_COROA_NEON, StudioPreset.SHORT_CAPA_ORBITA,
         StudioPreset.SHORT_BARRAS_BAILE,
+        StudioPreset.KALEIDO_PLAYER, StudioPreset.SHORT_KALEIDO_PLAYER,
         StudioPreset.SAULO_SONGS,
         StudioPreset.COVER_SPOTLIGHT, StudioPreset.COVER_NEON_SIDE, StudioPreset.COVER_HORIZON,
         StudioPreset.COVER_VITRINE, StudioPreset.SHORT_POSTER, StudioPreset.SHORT_HORIZON,
@@ -188,6 +190,7 @@ internal object MainScreensLogic {
             StudioScene.GENERATIVE_WORLD -> "Mundos Generativos (legado)"
             StudioScene.COVER_STAGE -> "Capa · YouTube"
             StudioScene.PAREDAO -> "Paredão de Som"
+            StudioScene.KALEIDO_PLAYER -> "Player Caleidoscópio"
             StudioScene.TURBO_DASH -> "Painel Turbo"
             StudioScene.LASER_CAGE -> "Gaiola de Lasers"
             else -> presetFor(scene).label
@@ -210,6 +213,7 @@ internal object MainScreensLogic {
         StudioPreset.SHORT_BLACK_PLAYER, StudioPreset.SHORT_BRUTAL_OLED,
         StudioPreset.SHORT_COROA_NEON, StudioPreset.SHORT_CAPA_ORBITA,
         StudioPreset.SHORT_BARRAS_BAILE,
+        StudioPreset.KALEIDO_PLAYER, StudioPreset.SHORT_KALEIDO_PLAYER,
         StudioPreset.SHORT_PREVIEW, StudioPreset.SHORT_GLASS, StudioPreset.SHORT_CAPSULE,
         StudioPreset.SHORT_POSTER, StudioPreset.SHORT_AURORA, StudioPreset.SHORT_HORIZON,
         StudioPreset.SHORT_LASERS, StudioPreset.SHORT_TUNNEL,
@@ -241,6 +245,7 @@ internal object MainScreensLogic {
         StudioPreset.COVER_BRUTAL_OLED, StudioPreset.SHORT_BRUTAL_OLED,
         StudioPreset.SHORT_COROA_NEON, StudioPreset.SHORT_CAPA_ORBITA,
         StudioPreset.SHORT_BARRAS_BAILE,
+        StudioPreset.KALEIDO_PLAYER, StudioPreset.SHORT_KALEIDO_PLAYER,
         StudioPreset.SAULO_SONGS)
 
     /** Primary category: every gallery template is in exactly one of these. */
@@ -290,6 +295,9 @@ internal object MainScreensLogic {
                 "assinatura saulo songs barras brancas vermelha phonk aveeplayer circular anel solido preenchimento duas logos transicao tremida"
             StudioPreset.SPECTRUM_RING, StudioPreset.SHORT_SPECTRUM_RING ->
                 "spectrum circular aveeplayer barras espelhadas capa redonda anel solido preenchimento personalizar duas logos transicao tremida shake"
+            // No "preto" here: "player preto" must stay the black pair only.
+            StudioPreset.KALEIDO_PLAYER, StudioPreset.SHORT_KALEIDO_PLAYER ->
+                "assinatura caleidoscopio vidro glass now playing player espelhado capa tremida rgb split onda botoes volume personalizar"
             StudioPreset.FELINE, StudioPreset.FELINE_REBORN ->
                 "gato orelhas avee"
             StudioPreset.PHONK_PULSE -> "phonk grave"

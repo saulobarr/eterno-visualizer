@@ -199,6 +199,8 @@ internal class EternoGpuRenderer(
     private var turboDashProgram = 0
     private var laserCageProgram = 0
     private var spectrumRingProgram = 0
+    private var kaleidoProgram = 0
+    private val kaleidoText = CoverPlayerText(appContext, 6)
     private var spectrumPrevTexture = 0
     // Etapa 2: this frame's Paredão section weights, for the composite POST
     // (bloom/RGB split/grain dosed by section). Set in drawParedao, read by
@@ -585,6 +587,8 @@ internal class EternoGpuRenderer(
         turboDashProgram = 0
         laserCageProgram = 0
         spectrumRingProgram = 0
+        kaleidoProgram = 0
+        kaleidoText.resetContext()
         spectrumPrevTexture = 0
         crimsonProgram = 0
         felineProgram = 0
@@ -801,7 +805,7 @@ internal class EternoGpuRenderer(
         }
         if (s.scene == StudioScene.AURA || s.scene == StudioScene.CRIMSON ||
             s.scene == StudioScene.REFERENCE || s.scene == StudioScene.PAREDAO ||
-            s.isSignatureStage || s.isSpectrumRing || feline) {
+            s.isSignatureStage || s.isSpectrumRing || s.isKaleidoPlayer || feline) {
             // The PCM timeline is canonical; only use live FFT when it is unavailable.
             if (!offlineReady) {
                 val live = levelsFlow.value
@@ -860,7 +864,7 @@ internal class EternoGpuRenderer(
         val auraTargets = s.scene == StudioScene.AURA ||
             s.scene == StudioScene.CRIMSON || s.scene == StudioScene.REFERENCE ||
             s.scene == StudioScene.PAREDAO || s.isSignatureStage ||
-            s.isSpectrumRing || feline
+            s.isSpectrumRing || s.isKaleidoPlayer || feline
         // Paredão etapa 2: SSAA 1.5x scene target on Máximo export only
         // (preview stays light; the encoder surface never changes size).
         val paredaoSsaa = s.scene == StudioScene.PAREDAO &&
@@ -908,7 +912,7 @@ internal class EternoGpuRenderer(
                     key == "PARTICLES" || key == "TITLE")) continue
             // Feline's ears/rain and signature stages replace the generic spectrum bars and particles.
             if ((feline || s.scene == StudioScene.PAREDAO || s.isSignatureStage ||
-                s.isSpectrumRing) &&
+                s.isSpectrumRing || s.isKaleidoPlayer) &&
                 (key == "SPECTRUM" || key == "PARTICLES")) continue
             when (key) {
                 "SPECTRUM" -> drawGeometry(s, renderSpectrum = true, renderParticles = false)
@@ -921,7 +925,7 @@ internal class EternoGpuRenderer(
                     // Cover Stage, Paredão and signature stages draw their own song name.
                     if (s.songCardEnabled && s.scene != StudioScene.COVER_STAGE &&
                         s.scene != StudioScene.PAREDAO && !s.isSignatureStage &&
-                        !s.isSpectrumRing) drawSongCard(s)
+                        !s.isSpectrumRing && !s.isKaleidoPlayer) drawSongCard(s)
                 }
                 else -> if (key.startsWith("el")) {
                     s.composition.elements.firstOrNull { it.key == key }?.let { element ->
@@ -1190,6 +1194,10 @@ internal class EternoGpuRenderer(
         }
         if (s.scene == StudioScene.SPECTRUM_RING) {
             drawSpectrumRing(s)
+            return
+        }
+        if (s.scene == StudioScene.KALEIDO_PLAYER) {
+            drawKaleidoPlayer(s)
             return
         }
         val chrome = s.scene == StudioScene.CHROME_PULSE
@@ -1807,6 +1815,164 @@ internal class EternoGpuRenderer(
                 beatFrame.beat, controls.titleFx.pulse),
             glow = controls.titleFx.glow,
             shakeX = titleShake.first, shakeY = titleShake.second)
+    }
+
+
+    /**
+     * Player Caleidoscópio (1.74.0): glass card over the cover kaleidoscope.
+     * Lazy-compiled like Paredão/Spectrum; a driver refusal leaves a dark
+     * frame with the title instead of closing the studio. Every input is
+     * media time + analysed audio, so preview and MP4 match.
+     */
+    private fun drawKaleidoPlayer(s: VisualizerSettings) {
+        if (kaleidoProgram == 0) {
+            kaleidoProgram = runCatching { link(FULLSCREEN_VS, KaleidoPlayerShader.FRAGMENT) }
+                .onFailure {
+                    Log.e("EternoKaleido", "Shader Player Caleidoscópio indisponível", it)
+                    EternoDiagnostics.record(appContext, "link:KALEIDO_PLAYER", s.scene.name, it)
+                }.getOrDefault(-1)
+        }
+        val controls = s.kaleidoPlayer.sanitized()
+        if (kaleidoProgram < 0) {
+            GLES30.glClearColor(.010f, .006f, .020f, 1f)
+            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+            if (titleProgram != 0 && controls.text.showTitle) {
+                val title = s.songTitle.trim().ifEmpty { s.centerText.trim() }
+                if (title.isNotEmpty() || s.songArtist.isNotBlank())
+                    drawStageFooterTitle(title, s.songArtist.trim(),
+                        controls.resolvedAccent())
+            }
+            return
+        }
+        if (controls.background == KaleidoBackground.CALEIDOSCOPIO ||
+            controls.background == KaleidoBackground.CAPA_DESFOCADA ||
+            controls.artMode == KaleidoArtMode.CAPA) {
+            coverArt.ensure(s.backgroundImageUri, s.centerText,
+                albumArtPin ?: AlbumArtStore.current)
+        }
+        val logoReady = controls.artMode == KaleidoArtMode.LOGO &&
+            s.centerLogoUri.isNotBlank() && coverLogo.ensure(s.centerLogoUri)
+        if (auraSpectrumTexture == 0) auraSpectrumTexture = createAuraSpectrumTexture()
+        auraSpectrumBytes.clear()
+        for (i in 0 until 64) {
+            val value = spectrumFrame[i].takeIf { it.isFinite() }
+                ?.coerceIn(0f, 1f) ?: 0f
+            auraSpectrumBytes.put((value * 255f).toInt().toByte())
+        }
+        auraSpectrumBytes.flip()
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE3)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, auraSpectrumTexture)
+        GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, 64, 1,
+            GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, auraSpectrumBytes)
+        CoverArtSource.crop(coverArt.width, coverArt.height, coverCrop)
+        // Title, artist and the editable NOW PLAYING kicker share the
+        // player text atlas (row 2 is uppercase + spaced, like the video).
+        kaleidoText.ensure(s.songTitle, s.songArtist,
+            controls.text.nowPlayingText)
+        val tapeShift = beatSync.playerTape(mediaTimeMs * 1000L, coverPlayerTape)
+        val duration = beatSync.trackDurationSeconds()
+        val mediaSec = mediaTimeMs / 1000f
+        val kickValid = beatOfflineReady && engine.kickAgeMs >= 0f
+        val kickStrength = if (kickValid)
+            (engine.kickConfidence * s.beatSyncImpact).coerceIn(0f, 1.5f) else 0f
+        val kickEnvelope = ParedaoFrameLogic.kickEnvelope(
+            if (kickValid) engine.kickAgeMs else -1f, kickStrength)
+        val portrait = height > width
+        val shake = KaleidoPlayerLogic.shakeOffset(mediaTimeMs, kickEnvelope,
+            controls.motion.shake)
+        // Fade runs over the exported window (hook) or the whole song.
+        val window = hookWindowUs
+        val fadeStart = (window?.get(0) ?: 0L) / 1_000_000f
+        val fadeEnd = window?.get(1)?.div(1_000_000f)
+            ?: if (duration > 0f) duration else Float.POSITIVE_INFINITY
+        val p = kaleidoProgram
+        GLES30.glUseProgram(p)
+        texture(3, auraSpectrumTexture)
+        uniform1i(p, "uBands", 3)
+        texture(4, coverArt.id)
+        uniform1i(p, "uCover", 4)
+        texture(5, if (logoReady) coverLogo.id else auraSpectrumTexture)
+        uniform1i(p, "uLogoTex", 5)
+        texture(6, kaleidoText.id)
+        uniform1i(p, "uText", 6)
+        uniform2f(p, "uAspect", width.toFloat(), height.toFloat())
+        uniform2f(p, "uCoverCrop", coverCrop[0], coverCrop[1])
+        uniform1f(p, "uTime", mediaSec)
+        uniform1f(p, "uBeat", beatFrame.beat.coerceIn(0f, 1f))
+        uniform1f(p, "uKick", kickEnvelope)
+        uniform1f(p, "uIntensity", beatFrame.intensity.coerceIn(0f, 1f))
+        uniform1f(p, "uPortrait", if (portrait) 1f else 0f)
+        uniform2f(p, "uCardHalf",
+            KaleidoPlayerLogic.cardHalfW(portrait, controls.card.scale),
+            KaleidoPlayerLogic.cardHalfH(portrait, controls.card.scale))
+        uniform2f(p, "uCardCenter",
+            controls.card.offsetX + shake.first,
+            KaleidoPlayerLogic.centerY(portrait, controls.card.offsetY) +
+                shake.second)
+        uniform1f(p, "uCoverScale", controls.card.coverScale)
+        uniform1f(p, "uGlass", controls.card.glass)
+        uniform1f(p, "uBorderGlow", controls.card.borderGlow)
+        uniform1f(p, "uBgMode", when (controls.background) {
+            KaleidoBackground.CALEIDOSCOPIO -> 0f
+            KaleidoBackground.CAPA_DESFOCADA -> 1f
+            KaleidoBackground.PRETO -> 2f
+            KaleidoBackground.GRADIENTE -> 3f
+        })
+        uniform4f(p, "uBackdrop", controls.backdrop.intensity,
+            controls.backdrop.speed, controls.backdrop.mirrors.toFloat(),
+            controls.backdrop.darkness)
+        uniform4f(p, "uMotion", controls.motion.distort,
+            controls.motion.rgbSplit,
+            KaleidoPlayerLogic.pulseScale(kickEnvelope, beatFrame.beat,
+                controls.motion.pulse),
+            controls.motion.shake)
+        uniform4f(p, "uWave", if (controls.wave.show) 1f else 0f,
+            controls.wave.height,
+            if (controls.wave.showProgress) 1f else 0f,
+            if (controls.wave.showTimes) 1f else 0f)
+        uniform4f(p, "uButtons", if (controls.buttons.heart) 1f else 0f,
+            if (controls.buttons.previous) 1f else 0f,
+            if (controls.buttons.pause) 1f else 0f,
+            if (controls.buttons.next) 1f else 0f)
+        uniform2f(p, "uButtons2", if (controls.buttons.earbuds) 1f else 0f,
+            if (controls.buttons.volume) 1f else 0f)
+        uniform1f(p, "uVolumeLevel", controls.buttons.volumeLevel)
+        uniform4f(p, "uTextCtl",
+            if (controls.text.showNowPlaying) 1f else 0f,
+            if (controls.text.showEq) 1f else 0f,
+            if (controls.text.showTitle) 1f else 0f,
+            if (controls.text.showArtist) 1f else 0f)
+        uniform1f(p, "uTitleScale", controls.text.titleScale)
+        uniform1f(p, "uArtMode", when (controls.artMode) {
+            KaleidoArtMode.CAPA -> 0f
+            KaleidoArtMode.LOGO -> 1f
+            KaleidoArtMode.SS -> 2f
+        })
+        uniform1f(p, "uHasCover", if (coverArt.id != 0) 1f else 0f)
+        uniform1f(p, "uHasLogo", if (logoReady) 1f else 0f)
+        uniform1f(p, "uLogoAspect", if (logoReady) coverLogo.aspect else 1f)
+        uniform1f(p, "uProgress", CoverPlayerMath.progress(mediaSec, duration))
+        uniform1f(p, "uElapsed", mediaSec.coerceAtLeast(0f))
+        uniform1f(p, "uRemaining", (duration - mediaSec).coerceAtLeast(0f))
+        GLES30.glUniform1fv(uniforms.loc(p, "uTape"), coverPlayerTape.size,
+            coverPlayerTape, 0)
+        uniform1f(p, "uTapeShift", tapeShift)
+        uniform1f(p, "uFade", KaleidoPlayerLogic.fadeAlpha(mediaSec,
+            fadeStart, fadeEnd, controls.fade))
+        val accent = controls.resolvedAccent()
+        val support = controls.resolvedSupport()
+        val waveColor = controls.resolvedWave()
+        uniform3f(p, "uAccent", accent.red, accent.green, accent.blue)
+        uniform3f(p, "uSupport", support.red, support.green, support.blue)
+        uniform3f(p, "uWaveColor", waveColor.red, waveColor.green,
+            waveColor.blue)
+        GLES30.glUniform4f(uniforms.loc(p, "uRowA"), kaleidoText.rowAspect[0],
+            kaleidoText.rowAspect[1], kaleidoText.rowAspect[2],
+            kaleidoText.rowAspect[3])
+        GLES30.glUniform4f(uniforms.loc(p, "uRowW"), kaleidoText.rowWidth[0],
+            kaleidoText.rowWidth[1], kaleidoText.rowWidth[2],
+            kaleidoText.rowWidth[3])
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
     }
 
     /** Feline · Avee Style: one pass for ears, rain, smoke, identity and grade. */
@@ -4409,7 +4575,8 @@ internal class EternoGpuRenderer(
             s.scene == StudioScene.CYBER_REACTOR || s.scene == StudioScene.GENERATIVE_WORLD ||
             s.scene == StudioScene.PHONK_PULSE || s.scene == StudioScene.COVER_STAGE ||
             s.scene == StudioScene.PAREDAO || s.isSignatureStage ||
-            s.scene == StudioScene.SPECTRUM_RING) return
+            s.scene == StudioScene.SPECTRUM_RING ||
+            s.scene == StudioScene.KALEIDO_PLAYER) return
         // Text identity off: the logo image (if any) is drawn by its own path.
         if (!s.centerNameTextEnabled) return
         GLES30.glEnable(GLES30.GL_BLEND)

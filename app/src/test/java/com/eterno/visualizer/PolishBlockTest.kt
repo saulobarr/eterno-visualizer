@@ -204,9 +204,9 @@ class PolishBlockTest {
         assertTrue(tabs.contains("Grão de filme"))
     }
 
-    @Test fun versionIs1710ShortsNeon214() {
+    @Test fun versionIs1720SpectrumCustom215() {
         val gradle = source("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 214"))
-        assertTrue(gradle.contains("versionName = \"1.71.0-shorts-neon\""))
+        assertTrue(gradle.contains("versionCode = 215"))
+        assertTrue(gradle.contains("versionName = \"1.72.0-spectrum-custom\""))
     }
 }

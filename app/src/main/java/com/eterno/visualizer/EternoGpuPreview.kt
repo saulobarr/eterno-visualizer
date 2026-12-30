@@ -1563,7 +1563,9 @@ internal class EternoGpuRenderer(
         drawStageFooterTitle(title, artist, controls.resolvedPrimary())
     }
 
-    private fun drawStageFooterTitle(title: String, artist: String, tint: androidx.compose.ui.graphics.Color) {
+    private fun drawStageFooterTitle(title: String, artist: String,
+                                     tint: androidx.compose.ui.graphics.Color,
+                                     titleScale: Float = 1f) {
         val key = "$title\u0000$artist"
         if (key != cachedSongCard || songCardTexture == 0) {
             if (songCardTexture != 0)
@@ -1587,7 +1589,8 @@ internal class EternoGpuRenderer(
         // the TikTok caption zone and clear of the right button column.
         val layout = ParedaoLayout.frame(portrait)
         uniform2f(titleProgram, "uOffset", 0f, layout.titleCenterY * 2f)
-        uniform1f(titleProgram, "uScale", layout.titleScale)
+        uniform1f(titleProgram, "uScale",
+            layout.titleScale * titleScale.coerceIn(0.6f, 1.6f))
         uniform1f(titleProgram, "uRotation", 0f)
         uniform1f(titleProgram, "uSoftMask", 0f)
         uniform3f(titleProgram, "uTint", tint.red, tint.green, tint.blue)
@@ -1618,7 +1621,8 @@ internal class EternoGpuRenderer(
             drawSpectrumRingTitle(s, controls)
             return
         }
-        if (controls.centerMode == SpectrumRingCenter.CAPA) {
+        if (controls.centerMode == SpectrumRingCenter.CAPA ||
+            controls.stage.background == SpectrumRingBackground.CAPA_DESFOCADA) {
             coverArt.ensure(s.backgroundImageUri, s.centerText,
                 albumArtPin ?: AlbumArtStore.current)
         }
@@ -1667,14 +1671,18 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uKick", ParedaoFrameLogic.kickEnvelope(
             if (kickValid) engine.kickAgeMs else -1f, kickStrength))
         uniform1f(p, "uIntensity", beatFrame.intensity.coerceIn(0f, 1f))
-        uniform1f(p, "uCenterY", SpectrumRingLayout.centerY(portrait))
-        uniform1f(p, "uRadius", SpectrumRingLayout.radius(portrait, controls.circleSize))
-        uniform1f(p, "uMaxReach", SpectrumRingLayout.maxReach(portrait, controls.circleSize))
+        uniform1f(p, "uCenterY", SpectrumRingLayout.centerY(
+            portrait, controls.size.centerOffsetY))
+        uniform1f(p, "uRadius", SpectrumRingLayout.radius(
+            portrait, controls.circleSize, controls.size.templateScale))
+        uniform1f(p, "uMaxReach", SpectrumRingLayout.maxReach(
+            portrait, controls.circleSize, controls.size.templateScale))
         uniform1f(p, "uBarCount", controls.barCount.toFloat())
         uniform1f(p, "uThickness", controls.barThickness)
         uniform1f(p, "uBarLength", controls.barLength)
         uniform1f(p, "uGlow", controls.glow * s.glowStrength.coerceIn(0f, 1.6f) / 0.55f)
-        uniform1f(p, "uParticles", controls.particles)
+        uniform1f(p, "uParticles",
+            if (controls.stage.particlesOn) controls.particles else 0f)
         uniform1f(p, "uBassPunch", controls.bassPunch * s.bassStrength.coerceIn(0f, 1.6f) / 0.85f)
         uniform1f(p, "uMirrored", if (controls.mirrored) 1f else 0f)
         uniform1f(p, "uPeakDots", if (controls.peakDots) 1f else 0f)
@@ -1682,7 +1690,34 @@ internal class EternoGpuRenderer(
             SpectrumRingCenter.DISCO -> 0f
             SpectrumRingCenter.CAPA -> 1f
             SpectrumRingCenter.LOGO -> 2f
+            SpectrumRingCenter.SS -> 3f
+            SpectrumRingCenter.NENHUM -> 4f
         })
+        // Block 72 customization: every grouped control reaches the shader.
+        uniform1f(p, "uCenterScale", controls.size.centerScale)
+        uniform1f(p, "uFill", controls.bars.fill)
+        uniform1f(p, "uRoundTips", if (controls.bars.roundTips) 1f else 0f)
+        uniform1f(p, "uDirection", when (controls.bars.direction) {
+            SpectrumRingDirection.FORA -> 0f
+            SpectrumRingDirection.DENTRO -> 1f
+            SpectrumRingDirection.AMBOS -> 2f
+        })
+        uniform1f(p, "uSensitivity", controls.bars.sensitivity)
+        uniform1f(p, "uAttack", controls.bars.attack)
+        uniform1f(p, "uFall", controls.bars.fall)
+        uniform1f(p, "uBarOpacity", controls.bars.opacity)
+        uniform1f(p, "uGlowOpacity", controls.bars.glowOpacity)
+        uniform1f(p, "uMinHeight", controls.bars.minHeight)
+        uniform1f(p, "uGradientAmount", controls.colors.gradientAmount)
+        // Rotation from media time only: preview and MP4 turn together.
+        uniform1f(p, "uRotate", if (controls.motion.rotate)
+            mediaTimeMs / 1000f * controls.motion.rotationSpeed * 0.35f else 0f)
+        uniform1f(p, "uBgMode", when (controls.stage.background) {
+            SpectrumRingBackground.PROFUNDIDADE -> 0f
+            SpectrumRingBackground.PRETO -> 1f
+            SpectrumRingBackground.CAPA_DESFOCADA -> 2f
+        })
+        uniform1f(p, "uCenterOpacity", controls.stage.centerOpacity)
         uniform1f(p, "uHasCover", if (coverArt.id != 0) 1f else 0f)
         uniform1f(p, "uHasLogo", if (logoReady) 1f else 0f)
         uniform1f(p, "uHasName", if (nameTexture != 0 && s.centerTextEnabled &&
@@ -1697,6 +1732,11 @@ internal class EternoGpuRenderer(
         uniform3f(p, "uColor0", primary.red, primary.green, primary.blue)
         uniform3f(p, "uColor1", support.red, support.green, support.blue)
         uniform3f(p, "uColorTip", tip.red, tip.green, tip.blue)
+        val glowColor = controls.resolvedGlow()
+        val gradientColor = controls.resolvedGradient()
+        uniform3f(p, "uColorGlow", glowColor.red, glowColor.green, glowColor.blue)
+        uniform3f(p, "uColorGradient",
+            gradientColor.red, gradientColor.green, gradientColor.blue)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         drawSpectrumRingTitle(s, controls)
     }
@@ -1706,7 +1746,8 @@ internal class EternoGpuRenderer(
         val title = s.songTitle.trim().ifEmpty { s.centerText.trim() }
         val artist = s.songArtist.trim()
         if (title.isEmpty() && artist.isEmpty()) return
-        drawStageFooterTitle(title, artist, controls.resolvedSupport())
+        drawStageFooterTitle(title, artist, controls.resolvedSupport(),
+            controls.stage.titleScale)
     }
 
     /** Feline · Avee Style: one pass for ears, rain, smoke, identity and grade. */

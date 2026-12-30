@@ -18,7 +18,7 @@ The constraints shape the engineering. Heavy work is split into small steps, the
 
 ## What it does today
 
-Everything below is in the `main` branch (`1.71.0-shorts-neon`). Items marked *in review* live in open pull requests and are not merged yet.
+Everything below is in the `main` branch (`1.72.0-spectrum-custom`). Items marked *in review* live in open pull requests and are not merged yet.
 
 **Audio analysis**
 - Offline analysis of the whole track (kick, snare, hi-hat, drops, BPM, musical key, section map and beat grid) with microsecond timestamps, independent of the frame rate (`BeatSyncCore`, `BeatSyncRhythmCore`).
@@ -27,6 +27,7 @@ Everything below is in the `main` branch (`1.71.0-shorts-neon`). Items marked *i
 **Rendering**
 - An OpenGL ES 3.0 renderer. **The same renderer draws the live preview and the exported video**, and everything animates from media time, so the preview matches the MP4.
 - Templates and scenes across **YouTube (16:9)**, **Shorts/TikTok (9:16)** and **Spectrum**, including signature scenes (**Paredão de Som**, **Painel Turbo / Redline**, **Gaiola de Lasers**, **Player Preto**, **Player Brutalista OLED**, **Saulo Songs**, **Spectrum Circular**, **Coroa Neon**, **Capa em Órbita**, **Barras do Baile**), **Feline**, **Feline Reborn**, **Phonk Pulse**, **Cyber Reactor**, Cover Stage templates and Lyrics Studio.
+- The **Spectrum Circular / Saulo Songs** ring is deeply customizable: template/disc size and position, 32–256 bars with a fill control that closes them into a solid breathing ring, free HEX colours (bars, tip, glow) plus a gradient around the circle, sensitivity, attack/fall smoothing, rotation, centre modes (cover, logo, name, crowned SS, none), backgrounds (depth, pure black, blurred cover) and one-tap presets (Avee Clássico, Anel Sólido, Neon Marca, Saulo Songs).
 - A deterministic post-processing chain: tone mapping, flares, camera shake, optical refraction shockwave, lens raindrops, transitions and optional 1.5× SSAA on Máximo export.
 - Every GLSL shader is compiled and linked in CI with `glslang`, so a broken shader fails the build.
 

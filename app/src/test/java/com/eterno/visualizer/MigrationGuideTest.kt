@@ -135,8 +135,8 @@ class MigrationGuideTest {
             "manifestPlaceholders[\"eternoAppLabel\"] = \"Eterno Studio Beta\""))
         assertTrue(gradle.contains("applicationIdSuffix = \".beta\""))
         assertTrue(gradle.contains("RETIRED"))
-        assertTrue(gradle.contains("versionCode = 214"))
-        assertTrue(gradle.contains("versionName = \"1.71.0-shorts-neon\""))
+        assertTrue(gradle.contains("versionCode = 215"))
+        assertTrue(gradle.contains("versionName = \"1.72.0-spectrum-custom\""))
 
         val state = source("ETERNO_STATE.md")
         assertTrue(state.contains("Bloco 66"))

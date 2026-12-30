@@ -387,8 +387,10 @@ enum class StudioPreset(val label: String, val subtitle: String) {
             this == TURBO_REDLINE || this == SHORT_TURBO_REDLINE ||
             this == LASER_CAGE || this == SHORT_LASER_CAGE ||
             this == SPECTRUM_RING || this == SHORT_SPECTRUM_RING
-        val sameRingFormat = (this == SPECTRUM_RING || this == SHORT_SPECTRUM_RING) &&
-            current.isSpectrumRing
+        // Switching between the ring templates (Saulo Songs included) keeps
+        // every manual Spectrum adjustment; only the framing changes.
+        val sameRingFormat = (this == SPECTRUM_RING || this == SHORT_SPECTRUM_RING ||
+            this == SAULO_SONGS) && current.isSpectrumRing
         return fresh.copy(
             quality = current.quality,
             beatSyncEnabled = current.beatSyncEnabled,

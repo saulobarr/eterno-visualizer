@@ -8,3 +8,4 @@ Leia antes de trabalhar: `docs/ETERNO_MASTER_v3.md` (Parte 0: papel, regras invi
 - Prévia = MP4: anime sempre pelo tempo de mídia. Depois de mexer em render/animação, use os subagentes `determinism-reviewer` e `gles-reviewer`.
 - Hooks do projeto (`.claude/settings.json`): compilam e ligam os shaders depois de cada edição em arquivo com GLSL; bloqueiam edição do Gradle Wrapper e de chaves de assinatura.
 - Build local: `./gradlew --no-daemon -q :app:testDebugUnitTest :app:assembleDebug` (o script do ambiente instala o SDK em `/opt/android-sdk` e escreve `local.properties`).
+- Ao entregar o link direto do APK, confirme que o asset `Eterno-Studio-Beta.apk` existe na release `beta` (a release pode ser editada e a subida do arquivo falhar, gerando 404 no link).

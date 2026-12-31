@@ -305,7 +305,7 @@ PersonalizationGroup("03", "Reação ao beat", "Quem pulsa no kick: o fundo, a c
     }
     Text(c.reactMode.subtitle, color = muted, fontSize = 11.sp)
     if (c.reactMode != CoverReactMode.EVENTS) {
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        if (c.reactMode != CoverReactMode.AVEE) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             PunchBand.values().forEach { band ->
                 EternoChip(label = band.label, selected = c.reactBand == band, onClick = {
@@ -313,7 +313,8 @@ PersonalizationGroup("03", "Reação ao beat", "Quem pulsa no kick: o fundo, a c
                 })
             }
         }
-        Text(c.reactBand.subtitle, color = muted, fontSize = 11.sp)
+        if (c.reactMode != CoverReactMode.AVEE)
+            Text(c.reactBand.subtitle, color = muted, fontSize = 11.sp)
         CompactLevel("Golpe × nível", c.reactHit, 0f..1f, default = d.reactHit) { set(c.copy(reactHit = it)) }
         Text("Alto: pulsa a cada golpe, até em cima do 808. Baixo: segue o volume da faixa, como " +
             "as barras do espectro.", color = muted, fontSize = 11.sp)
@@ -321,8 +322,8 @@ PersonalizationGroup("03", "Reação ao beat", "Quem pulsa no kick: o fundo, a c
             set(c.copy(reactRelease = it))
         }
         CompactLevel("Ganho", c.reactGain, 0f..1f, default = d.reactGain) { set(c.copy(reactGain = it)) }
-        Text("Vale para o pulso, o fundo, a cor e o VHS no beat, os textos, o logo e o anel. A tremida " +
-            "e as partículas continuam nos kicks detectados, porque precisam de um instante exato.",
+        Text("Vale para o pulso, o fundo, a cor, os textos, o logo, o anel, a tremida e as partículas: " +
+            "tudo segue o mesmo sinal, no ataque real do som. Compara os modos no mesmo trecho.",
             color = muted, fontSize = 11.sp)
     }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),

@@ -204,7 +204,7 @@ class PersonalizacaoGeralBlock175Test {
     @Test fun versionIs1770PersonalizacaoTotal220() {
         val gradle = (File("app/build.gradle.kts").takeIf { it.exists() }
             ?: File("build.gradle.kts")).readText()
-        assertTrue(gradle.contains("versionCode = 227"))
+        assertTrue(gradle.contains("versionCode = 228"))
         assertTrue(gradle.contains(
             "versionName = \"1.84.0-shake-no-tempo\""))
     }

@@ -246,7 +246,7 @@ data class CoverStageControls(
     val beatSensitivity: Float = .60f,
     // Analisador 3.2 (1.9.0): what the continuous reactions follow. New projects get the
     // direct signal; projects saved before keep the detected kicks (see CoverStageJson.read).
-    val reactMode: CoverReactMode = CoverReactMode.DIRECT,
+    val reactMode: CoverReactMode = CoverReactMode.AVEE,
     val reactBand: PunchBand = PunchBand.KICK,
     /** 0 = the band's level (like a spectrum bar), 1 = only the attacks. */
     val reactHit: Float = .65f,

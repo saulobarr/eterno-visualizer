@@ -189,37 +189,124 @@ internal class PunchSignal(private val timesUs: LongArray, punch: ByteArray) {
     }
 
     /**
-     * Block 84: discrete attacks of the direct signal, for consumers that need
-     * one exact moment per hit (the shake). The time is the FIRST frame of the
-     * rise — the same attack the infinite lines/visualizers already follow —
-     * never the later, stronger frame; the gain may look a few frames ahead.
-     * A refractory window keeps a held 808's ripple from retriggering, and the
-     * gate is the creator's beat sensitivity, so weak hits stay out.
+     * Block 85: discrete attacks of the direct signal, for consumers that need
+     * one exact moment per hit (the shake). No beat guessing: a hit is a real
+     * rise of the sound that already arrived, timed at the first frame of
+     * that rise — never snapped to a grid, predicted or shifted.
+     *
+     * Block 84 timed hits off the shaped LEVEL. That broke after a drop
+     * (founder video, Foretoken Slowed): once kick + held 808 saturate the
+     * band, the level never falls back under the gate, so every ripple of
+     * the sustained bass was a "rising edge" and the shake retriggered at
+     * the refractory limit (~130 ms, twice the beat), half of them between
+     * beats. Measured on that video: ~63 shake hits in the drop against
+     * ~35 real beats, while the continuous lines stayed right.
+     *
+     * Now the evidence is attack FLUX — how fast the envelope rises frame
+     * to frame — peak-picked with prominence, like the bars themselves
+     * react. A held 808 has level but no flux, so it cannot retrigger;
+     * only a new transient can. For the FULL ("Tudo") band every band's
+     * flux gets an equal voice (each scaled to its own typical attack),
+     * because in phonk/funk the beat transient often lives in the cowbell
+     * (mid) while the bass band is saturated. Two attacks closer than the
+     * refractory keep the dominant one at its own real time.
      * Returns (timesUs, gains 0..1), sorted.
      */
     fun attackHits(band: PunchBand, hit: Float, gate: Float): Pair<LongArray, FloatArray> {
         if (n < 2) return LongArray(0) to FloatArray(0)
-        val v = values[band.ordinal]
-        val h = hits[band.ordinal]
-        val k = hit.coerceIn(0f, 1f)
-        fun shaped(i: Int) = v[i] + (h[i] - v[i]) * k
-        val floor = gate.coerceIn(.02f, .9f)
-        val times = ArrayList<Long>()
-        val gains = ArrayList<Float>()
-        var lastUs = Long.MIN_VALUE / 2
+        val (flux, rawFlux) = attackFlux(band)
+        // Symmetric 3-frame smoothing: tames one-frame ripple, shifts nothing.
+        val s = FloatArray(n)
         for (i in 0 until n) {
-            val s = shaped(i)
-            if (s < floor) continue
-            // Rising edge only: a level that is already up is not a new hit.
-            if (i > 0 && s <= shaped(i - 1)) continue
-            if (timesUs[i] - lastUs < REFRACTORY_US) continue
-            var gain = s
-            for (j in i + 1..min(n - 1, i + 3)) gain = max(gain, shaped(j))
-            times += timesUs[i]
-            gains += gain.coerceIn(0f, 1f)
-            lastUs = timesUs[i]
+            val a = if (i > 0) flux[i - 1] else flux[i]
+            val b = if (i + 1 < n) flux[i + 1] else flux[i]
+            s[i] = .25f * a + .5f * flux[i] + .25f * b
         }
-        return LongArray(times.size) { times[it] } to FloatArray(gains.size) { gains[it] }
+        val k = hit.coerceIn(0f, 1f)
+        val g = gate.coerceIn(.02f, .9f)
+        val factor = 1.2f - .6f * k
+        val floor = (.16f + g * .75f) * factor
+        val prominence = (.12f + g * .5f) * factor
+        val window = 16 // ~186 ms each side at the 11.6 ms hop
+        val candIdx = ArrayList<Int>()
+        val candVal = ArrayList<Float>()
+        for (i in 0 until n) {
+            val peak = s[i]
+            if (peak < floor) continue
+            var localMax = true
+            for (j in max(0, i - 2)..min(n - 1, i + 2)) if (s[j] > peak) { localMax = false; break }
+            if (!localMax) continue
+            var leftMin = peak
+            for (j in max(0, i - window)..i) leftMin = min(leftMin, s[j])
+            var rightMin = peak
+            for (j in i..min(n - 1, i + window)) rightMin = min(rightMin, s[j])
+            if (peak - max(leftMin, rightMin) < prominence) continue
+            // Absolute rise floor: pure ripple of a held note, scaled up by
+            // its own percentile, must not read as an attack.
+            var raw = 0f
+            for (j in max(0, i - 1)..min(n - 1, i + 1)) raw = max(raw, rawFlux[j])
+            if (raw < .015f + g * .05f) continue
+            candIdx += i; candVal += peak
+        }
+        // Dominant attack wins inside the refractory, at its own real time.
+        val order = candIdx.indices.sortedByDescending { candVal[it] }
+        val kept = ArrayList<Int>()
+        for (o in order) {
+            val i = candIdx[o]
+            var clear = true
+            for (j in kept) if (abs(timesUs[i] - timesUs[j]) < REFRACTORY_US) { clear = false; break }
+            if (clear) kept += i
+        }
+        kept.sort()
+        val times = LongArray(kept.size)
+        val gains = FloatArray(kept.size)
+        for ((idx, peak) in kept.withIndex()) {
+            // Time = first frame of the rise, not the flux peak after it.
+            var start = peak
+            while (start > 0 && peak - start < 3 && s[start - 1] > .35f * s[peak]) start--
+            times[idx] = timesUs[start]
+            gains[idx] = (.35f + .65f * s[peak]).coerceIn(0f, 1f)
+        }
+        return times to gains
+    }
+
+    /**
+     * Per-frame attack flux of [band], scaled so a typical strong attack is
+     * ~1. FULL takes the strongest band flux per frame (each band scaled to
+     * its own 97th-percentile rise first), so a transient in any band counts
+     * and a saturated band cannot drown it out.
+     */
+    private fun attackFlux(band: PunchBand): Pair<FloatArray, FloatArray> {
+        fun bandFlux(b: Int): Pair<FloatArray, FloatArray> {
+            val v = values[b]
+            val d = FloatArray(n)
+            var count = 0
+            for (i in 1 until n) {
+                d[i] = (v[i] - v[i - 1]).coerceAtLeast(0f)
+                if (d[i] > 0f) count++
+            }
+            if (count == 0) return d to d
+            val positive = FloatArray(count)
+            count = 0
+            for (x in d) if (x > 0f) positive[count++] = x
+            positive.sort()
+            // Floor: a band with only ripple must not scale that ripple
+            // up to attack size; a real attack rises at least this fast.
+            val scale = positive[((positive.size - 1) * .97f).toInt()].coerceAtLeast(.08f)
+            val scaled = FloatArray(n) { d[it] / scale }
+            return scaled to d
+        }
+        if (band != PunchBand.FULL) return bandFlux(band.ordinal)
+        val out = FloatArray(n)
+        val raw = FloatArray(n)
+        for (b in 0 until PunchTracker.BANDS) {
+            val (f, r) = bandFlux(b)
+            for (i in 0 until n) {
+                if (f[i] > out[i]) out[i] = f[i]
+                if (r[i] > raw[i]) raw[i] = r[i]
+            }
+        }
+        return out to raw
     }
 
     private fun floorIndex(t: Long): Int {
@@ -233,8 +320,13 @@ internal class PunchSignal(private val timesUs: LongArray, punch: ByteArray) {
         const val MAX_STEPS = 256
         /** Rises below this share of a typical hit are ripple, not attacks. */
         const val HIT_GATE = .06f
-        /** Block 84: minimum gap between two direct-signal shake hits. */
-        const val REFRACTORY_US = 120_000L
+        /**
+         * Block 85: minimum gap between two direct-signal shake hits. 150 ms
+         * keeps the dominant attack when kick + 808/cowbell land together,
+         * instead of shaking twice per beat; the kept hit stays at its own
+         * real attack time (no grid, no prediction).
+         */
+        const val REFRACTORY_US = 150_000L
 
         /** Rise over frames i-5..i-2, scaled to the band's 97th-percentile rise. */
         fun hitCurve(v: FloatArray): FloatArray {

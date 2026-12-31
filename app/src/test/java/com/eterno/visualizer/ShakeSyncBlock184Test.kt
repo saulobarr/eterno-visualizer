@@ -67,12 +67,14 @@ class ShakeSyncBlock184Test {
         assertTrue(abs(hits.timesUs[0] - 500_000L) <= 24_000L)
     }
 
-    @Test fun mixedDedupesSameHitKeepingEarliest() {
+    @Test fun mixedDedupesSameHitKeepingDirectTime() {
+        // Block 85: the direct attack time wins; a detected kick nearby
+        // must never pull the shake off the audible attack.
         val a = CoverShakeHits(longArrayOf(500_000, 1_000_000), floatArrayOf(.8f, .8f))
         val b = CoverShakeHits(longArrayOf(530_000, 1_500_000), floatArrayOf(.9f, .7f))
         val m = CoverShakeHits.merge(a, b)
         assertEquals(3, m.size)
-        assertEquals(500_000L, m.timesUs[0])
+        assertEquals(530_000L, m.timesUs[0])
         assertEquals(.9f, m.gains[0], 1e-6f)
     }
 
@@ -117,8 +119,6 @@ class ShakeSyncBlock184Test {
         val preview = File(root, "EternoGpuPreview.kt").readText()
         assertTrue(preview.contains("shakeHitsFor"))
         assertTrue(preview.contains("buildForMode"))
-        val gradle = File("build.gradle.kts").readText()
-        assertTrue(gradle.contains("versionName = \"1.84.0-shake-no-tempo\""))
-        assertTrue(gradle.contains("versionCode = 227"))
+        // Version pin moved to ShakeSyncBlock185Test.
     }
 }

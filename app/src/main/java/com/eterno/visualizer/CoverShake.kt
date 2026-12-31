@@ -127,7 +127,7 @@ internal class CoverShakeHits(val timesUs: LongArray, val gains: FloatArray) {
             if (grid || c.reactMode == CoverReactMode.EVENTS ||
                 signal == null || !signal.available) return events
             // Snare trigger listens to the mid band; kick triggers to the chosen band.
-            val band = if (c.shakeTrigger == CoverShakeTrigger.SNARE) PunchBand.MID else c.reactBand
+            val band = if (c.shakeTrigger == CoverShakeTrigger.SNARE) PunchBand.MID else CoverReact.band(c)
             val gate = .45f * (1f - c.beatSensitivity.coerceIn(0f, 1f))
             val (times, gains) = signal.attackHits(band, c.reactHit, gate)
             val floor = if (c.shakeTrigger == CoverShakeTrigger.STRONG_KICK)
@@ -150,16 +150,23 @@ internal class CoverShakeHits(val timesUs: LongArray, val gains: FloatArray) {
                             FloatArray(kept.size) { h.gains[kept[it]] })
                     }
                 }
-            if (c.reactMode == CoverReactMode.DIRECT) return if (direct.size > 0) direct else events
+            if (c.reactMode != CoverReactMode.MIXED) return if (direct.size > 0) direct else events
             return merge(events, direct)
         }
 
-        /** MIXED: union of both sources; hits closer than 70 ms are one hit (earliest wins). */
+        /**
+         * MIXED: union of both sources; hits closer than 70 ms are one hit.
+         * Block 85: the DIRECT hit's time wins the merge — it is the audible
+         * attack itself, while a detected kick nearby may sit early or late
+         * and must never pull the shake off the sound. Detected kicks only
+         * add hits the direct signal did not see.
+         */
         fun merge(a: CoverShakeHits, b: CoverShakeHits): CoverShakeHits {
             if (a.size == 0) return b
             if (b.size == 0) return a
             val times = ArrayList<Long>()
             val gains = ArrayList<Float>()
+            val fromDirect = ArrayList<Boolean>()
             var i = 0; var j = 0
             while (i < a.size || j < b.size) {
                 val takeA = j >= b.size || (i < a.size && a.timesUs[i] <= b.timesUs[j])
@@ -168,9 +175,12 @@ internal class CoverShakeHits(val timesUs: LongArray, val gains: FloatArray) {
                 if (takeA) i++ else j++
                 val last = times.lastOrNull()
                 if (last != null && t - last < 70_000L) {
-                    // Same hit seen by both: keep the earlier time, the stronger gain.
                     if (g > gains[gains.lastIndex]) gains[gains.lastIndex] = g
-                } else { times += t; gains += g }
+                    if (!takeA && !fromDirect[fromDirect.lastIndex]) {
+                        times[times.lastIndex] = t
+                        fromDirect[fromDirect.lastIndex] = true
+                    }
+                } else { times += t; gains += g; fromDirect += !takeA }
             }
             return CoverShakeHits(LongArray(times.size) { times[it] },
                 FloatArray(gains.size) { gains[it] })

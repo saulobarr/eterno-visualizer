@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Block 80 (1.84.0-shake-no-tempo): founder prints 11:29 — the
+ * Block 80 (1.85.0-shake-direto): founder prints 11:29 — the
  * 1.79 fix removed the reflector but left a coloured border around
  * a cut-out black rectangle. His diagnosis: "em vez de deixar o
  * template continuo você pegou a câmera e cortou e colocou um fundo
@@ -107,7 +107,7 @@ class TemplateContinuoBlock180Test {
             .readText()
         assertTrue(gradle.contains("versionCode = 228"))
         assertTrue(gradle.contains(
-            "versionName = \"1.84.0-shake-no-tempo\""))
+            "versionName = \"1.85.0-shake-direto\""))
     }
 
     private fun String.countOccurrences(needle: String): Int =

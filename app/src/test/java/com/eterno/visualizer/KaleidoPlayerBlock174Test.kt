@@ -266,6 +266,6 @@ class KaleidoPlayerBlock174Test {
             ?: File("build.gradle.kts")).readText()
         assertTrue(gradle.contains("versionCode = 228"))
         assertTrue(gradle.contains(
-            "versionName = \"1.84.0-shake-no-tempo\""))
+            "versionName = \"1.85.0-shake-direto\""))
     }
 }

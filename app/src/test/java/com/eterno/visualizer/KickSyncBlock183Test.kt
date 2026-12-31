@@ -11,7 +11,7 @@ import kotlin.math.sin
 import kotlin.math.tanh
 
 /**
- * Block 83 (1.84.0-shake-no-tempo): founder prints 14:08/14:12 — automatic kicks
+ * Block 83 (1.83.0-kicks-no-tempo): founder prints 14:08/14:12 — automatic kicks
  * "na maioria das vezes sai errado e atrasado". Causes fixed: decoder ignored
  * priming/PTS (every kick shifted late), candidate consolidation moved a hit to
  * a stronger frame up to 85 ms later, onset refinement barely looked backwards,

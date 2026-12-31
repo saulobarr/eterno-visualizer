@@ -146,7 +146,7 @@ class CatalogoCopiadoBlock178Test {
     @Test fun versionIs1780CatalogoCopiado221() {
         val gradle = (File("app/build.gradle.kts").takeIf { it.exists() }
             ?: File("build.gradle.kts")).readText()
-        assertTrue(gradle.contains("versionCode = 225"))
+        assertTrue(gradle.contains("versionCode = 226"))
         assertTrue(gradle.contains(
             "versionName = \"1.83.0-kicks-no-tempo\""))
     }

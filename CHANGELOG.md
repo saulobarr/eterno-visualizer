@@ -2,6 +2,15 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.85.0-shake-direto · Shake do ataque real, sem adivinhar beat] — 2026-12-31
+
+- **Vídeo 16:56 (Foretoken Slowed):** primeira metade reage muito bem; após a transição/drop, com dois beats ao mesmo tempo (kick + 808/cowbell), o shake sai fora da hora — "ele está tentando adivinhar aonde está o Beat e sai muito tarde ou muito cedo". O AveePlayer não tem etapa de análise tentando adivinhar beats: é reação direta e contínua ao som.
+- **Medição no vídeo:** antes da transição (~9 s) quase não há banda de kick e os beats vêm do cowbell (médio); no drop o envelope de kick/grave satura (nível ~0,7–1,0, nunca cai abaixo do gate) com beats reais a cada ~250 ms. O detector da 1.84 disparava pelo NÍVEL moldado: com o nível sempre alto, cada ondulação do 808 segurado virava "subida" e o shake redisparava no limite do refratário (~130 ms) — ~63 hits no drop contra ~35 beats, metade entre os beats. As linhas estavam certas porque leem o envelope contínuo, sem decisão discreta.
+- **Correção:** hit do shake agora nasce do FLUXO de ataque (velocidade de subida do envelope), com pico e proeminência, tempo no primeiro quadro da subida — reação ao som que já chegou, sem grade, predição ou deslocamento. Grave segurado tem nível mas não tem fluxo, então não redispara. Na banda Tudo, cada banda tem voz igual (fluxo escalado pelo ataque típico dela), porque o transiente do beat muitas vezes mora no cowbell enquanto o grave está saturado. Dois ataques a menos de 150 ms: fica o dominante, no tempo real dele. No Misto, o tempo do som direto manda na fusão (kick detectado perto não puxa o shake para antes/depois do ataque audível). Direto continua o padrão; análise de kicks segue como ferramenta opcional (editor/modos), não como base da sincronização. Na réplica do detector sobre o áudio do vídeo: 36 hits no drop, 34/35 beats acertados, 2 extras (antes ~63 hits).
+- **Duas opções lado a lado para testar:** novo modo **Avee · tempo real** (padrão em projeto novo; projeto salvo mantém o modo dele) — coloca o áudio e tá pronto, tudo segue o espectro direto sem depender da análise de kicks; **Som direto** (banda escolhida), **Misto** e **Kicks detectados** mantêm a personalização de beat/kick, que continua existindo como ferramenta. Alternar em Personalizar → Reação ao beat e comparar no mesmo trecho.
+- Testes: `ShakeSyncBlock185Test` — drop saturado sem disparo dobrado, transição intro→drop, beats simultâneos com eco, ataques irregulares sem encaixe em grade, grave segurado sem redisparo, Misto mantém tempo direto, versão 1.85.0 (228). Prévia = MP4, catálogo/template cheio/linhas infinitas/selo 30 intactos.
+- Pendente: teste no Redmi no mesmo trecho do vídeo e confirmar o asset na release beta antes de entregar o link.
+
 ## [1.84.0-shake-no-tempo · Shake no tempo do som] — 2026-12-31
 
 - **Vídeo 15:41:** com alguns áudios bom, com outros péssimo; a linha infinita/visualizers praticamente perfeitos e o shake fora da hora, mesmo com Reação ao beat na música toda (Tudo).

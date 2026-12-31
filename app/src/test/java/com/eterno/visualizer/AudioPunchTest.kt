@@ -146,8 +146,10 @@ class AudioPunchTest {
         assertEquals(.45f, CoverReact.releaseSec(c.copy(reactRelease = 1f)), 1e-6f)
     }
 
-    @Test fun oldProjectsKeepDetectedKicksNewOnesUseDirect() {
-        assertEquals(CoverReactMode.DIRECT, CoverStageControls().reactMode)
+    @Test fun oldProjectsKeepDetectedKicksNewOnesUseAvee() {
+        // Block 85: new projects default to Avee real-time; saved/old
+        // projects keep the mode they were saved with (EVENTS if absent).
+        assertEquals(CoverReactMode.AVEE, CoverStageControls().reactMode)
         val old = org.json.JSONObject().put("layout", CoverLayout.values().first().name)
         assertEquals(CoverReactMode.EVENTS, CoverStageJson.read(old).reactMode)
         val c = CoverStageControls(reactMode = CoverReactMode.MIXED, reactBand = PunchBand.MID,

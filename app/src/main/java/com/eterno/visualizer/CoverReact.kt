@@ -9,7 +9,13 @@ import kotlin.math.pow
  * the shake takes the attacks of that same signal, so it lands with the lines.
  */
 enum class CoverReactMode(val label: String, val subtitle: String) {
-    DIRECT("Som direto", "Segue o som de verdade, quadro a quadro, como o Avee: cada golpe aparece, até os fracos"),
+    // Block 85: the AveePlayer way, side by side with the beat/kick
+    // customization for A/B testing on the same stretch. No kick analysis
+    // in the path: every effect follows the direct spectrum/envelope at
+    // media time, shake included (attack flux, all bands). Default for
+    // new projects; saved projects keep the mode they were saved with.
+    AVEE("Avee · sem análise", "Coloca o áudio e tá pronto: segue o espectro direto, sem depender da análise de kicks"),
+    DIRECT("Tempo real", "Análise em tempo real com as opções de áudio padrão: banda, golpe, soltura e ganho"),
     EVENTS("Kicks detectados", "Só reage aos kicks que a análise encontrou (o modo de antes)"),
     MIXED("Misto", "O mais forte dos dois: som direto mais os kicks detectados")
 }
@@ -23,7 +29,11 @@ internal object CoverReact {
 
     /** The direct reading of the chosen band, with the user's hit, release and gain. */
     fun direct(c: CoverStageControls, signal: PunchSignal, timeUs: Long, releaseSec: Float = releaseSec(c)): Float =
-        (signal.level(c.reactBand, timeUs, releaseSec, c.reactHit) * gain(c)).coerceIn(0f, 1.5f)
+        (signal.level(band(c), timeUs, releaseSec, c.reactHit) * gain(c)).coerceIn(0f, 1.5f)
+
+    /** AVEE listens to the whole spectrum; DIRECT/MIXED to the chosen band. */
+    fun band(c: CoverStageControls): PunchBand =
+        if (c.reactMode == CoverReactMode.AVEE) PunchBand.FULL else c.reactBand
 
     /**
      * The drive for the pulse, glow, texts and logo. [kickEnv] is the detected-kick

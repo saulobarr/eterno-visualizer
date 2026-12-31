@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-@org.junit.Ignore("diagnostic") class CoverBgMediaTest {
+class CoverBgMediaTest {
     private val on = CoverStageControls(bgMediaEnabled = true, bgMediaUri = "content://clip", bgMediaVideo = true)
 
     @Test

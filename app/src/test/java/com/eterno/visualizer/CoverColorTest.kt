@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-@org.junit.Ignore("diagnostic") class CoverColorTest {
+class CoverColorTest {
     private val kicks = CoverShakeHits(LongArray(40) { 1_000_000L + it * 500_000L }, FloatArray(40) { 1f })
 
     @Test fun sheenNeverRunsBackwardsAndOnlySpeedsUpOnTheKick() {

@@ -7,7 +7,7 @@ import org.junit.Test
 import java.io.File
 
 /** Efeitos 2.0 (1.18.0): background, cover and front effects, also in the Shorts. */
-@org.junit.Ignore("diagnostic") class CoverExtrasTest {
+class CoverExtrasTest {
     private fun src(name: String) = (File("app/src/main/java/com/eterno/visualizer/$name").takeIf { it.exists() }
         ?: File("src/main/java/com/eterno/visualizer/$name")).readText()
 

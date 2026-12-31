@@ -5,7 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-@org.junit.Ignore("diagnostic") class CoverSubscribeTest {
+class CoverSubscribeTest {
     private val on = CoverStageControls(subEnabled = true, subAt = 8f)
     private val out = FloatArray(8)
 

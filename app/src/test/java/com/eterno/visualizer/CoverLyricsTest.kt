@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-@org.junit.Ignore("diagnostic") class CoverLyricsTest {
+class CoverLyricsTest {
     private val lines = listOf(LyricLine(1_000, 3_000, "primeira linha"), LyricLine(3_000, 5_000, "segunda"))
     private val cover = VisualizerSettings(scene = StudioScene.COVER_STAGE)
 

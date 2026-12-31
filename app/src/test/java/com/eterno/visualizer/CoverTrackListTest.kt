@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-@org.junit.Ignore("diagnostic") class CoverTrackListTest {
+class CoverTrackListTest {
     private val text = """
         0:00 Abertura
         3:25 - Segunda

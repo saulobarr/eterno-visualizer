@@ -5,7 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-@org.junit.Ignore("diagnostic") class CoverOpeningTest {
+class CoverOpeningTest {
     private val on = CoverStageControls(openEnabled = true, openFx = CoverOpenFx(seconds = 3.5f))
 
     @Test

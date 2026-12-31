@@ -5,7 +5,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-@org.junit.Ignore("diagnostic") class CoverEditTest {
+class CoverEditTest {
     private fun bus(kicks: LongArray, strength: Float = .9f): MusicEventBus {
         val n = 400
         val times = LongArray(n) { it * 25_000L }

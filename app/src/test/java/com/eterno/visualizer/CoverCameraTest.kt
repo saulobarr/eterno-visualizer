@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
 
-@org.junit.Ignore("diagnostic") class CoverCameraTest {
+class CoverCameraTest {
     private val map = SectionMap(longArrayOf(10_000_000L, 30_000_000L), booleanArrayOf(false, true, false))
     private val cuts = CoverCameraCuts(longArrayOf(2_000_000L, 4_000_000L, 6_000_000L))
     private val scratch = FloatArray(1)

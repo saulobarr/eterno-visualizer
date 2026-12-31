@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-@org.junit.Ignore("diagnostic") class CoverEndScreenTest {
+class CoverEndScreenTest {
     private fun src(name: String) = (File("app/src/main/java/com/eterno/visualizer/$name").takeIf { it.exists() }
         ?: File("src/main/java/com/eterno/visualizer/$name")).readText()
 

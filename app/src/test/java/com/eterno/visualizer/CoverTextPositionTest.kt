@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-@org.junit.Ignore("diagnostic") class CoverTextPositionTest {
+class CoverTextPositionTest {
     private val aspect = 16f / 9f
 
     private fun rect(corner: CoverCorner, x: Float = 0f, y: Float = 0f, texAspect: Float = 4f): FloatArray =

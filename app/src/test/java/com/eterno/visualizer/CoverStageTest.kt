@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
 
-@org.junit.Ignore("diagnostic") class CoverStageTest {
+class CoverStageTest {
     private val removed = listOf("REBORN_CINEMA", "VOID_SINGULARITY", "LIQUID_CHROME",
         "CYBER_OVERDRIVE", "VHS_ANALOG_HELL")
 

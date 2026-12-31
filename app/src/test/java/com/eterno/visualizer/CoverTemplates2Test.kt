@@ -7,7 +7,7 @@ import org.junit.Test
 import java.io.File
 
 /** Templates 2.0 (1.19.0): free cover position, hidden cover, new backgrounds, text places, wave line. */
-@org.junit.Ignore("diagnostic") class CoverTemplates2Test {
+class CoverTemplates2Test {
     private fun src(name: String) = (File("app/src/main/java/com/eterno/visualizer/$name").takeIf { it.exists() }
         ?: File("src/main/java/com/eterno/visualizer/$name")).readText()
 

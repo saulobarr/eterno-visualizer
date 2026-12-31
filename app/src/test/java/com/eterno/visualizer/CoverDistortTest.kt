@@ -3,7 +3,7 @@ package com.eterno.visualizer
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-@org.junit.Ignore("diagnostic") class CoverDistortTest {
+class CoverDistortTest {
     @Test fun oldProjectsKeepTheNewDistortionsOff() {
         val c = CoverStageJson.read(org.json.JSONObject().put("distortWave", .3))
         assertEquals(0f, c.distortFx.ripple, 0f)

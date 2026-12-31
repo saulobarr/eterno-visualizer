@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-@org.junit.Ignore("diagnostic") class CoverHookTest {
+class CoverHookTest {
     private val out = FloatArray(CoverHook.STATE_SIZE)
     private val none = LongArray(0)
 

@@ -92,6 +92,15 @@ internal fun PersonalizationVisualTab(ctx: PersonalizationTabContext) {
 // Advanced, whatever the template. 1.76.0: collapsible like the
 // other sections, born open, memory per template family/scene.
 TemplateFrameGroup(settings, onSettingsChange)
+// ARCHITECTURE RULE (founder, definitive): the complete Barras
+// do Baile / Player Preto catalog is the MANDATORY BASE in every
+// template, Shorts and long, identical and fully functional.
+// Template-specific personalization goes in its own separate
+// section AFTER the base, never replacing it.
+if (!settings.isCoverStage) {
+    CoverStagePanel(settings, onSettingsChange, onPickBackground, musicName, onPickLogo,
+        safeZone = safeZone, onSafeZone = onSafeZone, portrait = previewPortrait)
+}
 if (settings.isParedao) {
     // Paredão de Som: série, centro, empurrão, luz e abertura — só aqui.
     PersonalizationGroup("01","Paredão de Som","Parede de caixas, SS coroado e luz de baile",true) {
@@ -289,16 +298,6 @@ if (settings.isParedao) {
     }
     }
     }
-// Block 78: COPIAR E COLAR. The Barras do Baile / Player Preto
-// catalog exactly as it is there — same groups, same separation,
-// same names, same order — in EVERY other template, Shorts and
-// long, right after the family's own panel. Every control drives
-// the composite/overlays of the destination scene
-// (CoverCatalogFx); nothing is decorative.
-if (!settings.isCoverStage) {
-    CoverStagePanel(settings, onSettingsChange, onPickBackground, musicName, onPickLogo,
-        safeZone = safeZone, onSafeZone = onSafeZone, portrait = previewPortrait)
-}
 }
 }
 

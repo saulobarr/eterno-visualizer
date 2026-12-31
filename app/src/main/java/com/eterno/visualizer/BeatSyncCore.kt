@@ -986,8 +986,8 @@ internal object KickPicker {
             var lowBefore = 0.0
             for (k in max(0, i - 5)..max(0, i - 2)) lowBefore += 10.0.pow(lowDb[k] / 10.0)
             val lowRise = lowPeak - (10.0 * log10(lowBefore / max(1, count) + 1e-12)).toFloat()
-            if (midPeak - peak > -18f && punchPeak - lowPeak > -6f &&
-                lowRise < 6f && punchRise > lowRise + 6f) continue
+            if (midPeak - peak > -14f && punchPeak - lowPeak > -4f &&
+                lowRise < 5f && punchRise > lowRise + 7f) continue
             // Attack sharpness for a punchless onset: the per-hop sub rise when known.
             var attack = score
             if (sharp != null) { attack = 0f; for (k in max(0, i - 1)..min(n - 1, i + 1)) attack = max(attack, sharp[k]) }

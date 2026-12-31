@@ -58,7 +58,7 @@ internal object BeatSyncDecoder {
                             decoder.queueInputBuffer(index, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                             inputDone = true
                         } else {
-                            decoder.queueInputBuffer(index, 0, bytes, extractor.sampleTime.coerceAtLeast(0L), 0)
+                            decoder.queueInputBuffer(index, 0, bytes, extractor.sampleTime, 0)
                             extractor.advance()
                         }
                     }

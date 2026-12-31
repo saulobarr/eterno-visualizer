@@ -786,7 +786,8 @@ internal class EternoGpuRenderer(
         // Preview: follow the real refresh (60/90/120 Hz, or a slow GPU) for the display lead.
         if (fixedMediaTimeUs == null && dt in .004f..0.049f) {
             frameIntervalMs += (dt * 1000f - frameIntervalMs) * .05f
-            beatSync.displayLeadUs = BeatSyncBridge.displayLeadUs(frameIntervalMs)
+            beatSync.displayLeadUs = if (AveeSyncTest.enabled) 0L
+                else BeatSyncBridge.displayLeadUs(frameIntervalMs)
         }
         // Both live preview and the future EGL encoder use media-time FFT and effects.
         // fixedMediaTimeUs is the hook for an offscreen host to render any frame order.
@@ -815,7 +816,7 @@ internal class EternoGpuRenderer(
             beatSync.sampleSpectrum(beatFrame.mediaTimeUs, spectrumFrame)
             beatSync.sampleSpectrum((beatFrame.mediaTimeUs - 20_000L).coerceAtLeast(0L), spectrumHistory20)
             beatSync.sampleSpectrum((beatFrame.mediaTimeUs - 45_000L).coerceAtLeast(0L), spectrumHistory45)
-            SpectrumTimeEnvelope.blend(spectrumFrame, spectrumHistory20, spectrumHistory45)
+            if (!AveeSyncTest.enabled) SpectrumTimeEnvelope.blend(spectrumFrame, spectrumHistory20, spectrumHistory45)
             engine.updateFromTimeline(spectrumList, s, beatFrame.mediaTimeUs)
             engine.applyBeatSync(beatFrame, s.beatSyncImpact, s.spectrumPunch)
             if (AveeSyncTest.enabled) {

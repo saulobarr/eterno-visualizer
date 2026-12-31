@@ -16,7 +16,14 @@ internal object AveeSyncTest {
             reactBand = PunchBand.FULL,
             shakeTrigger = if (c.shakeTrigger == CoverShakeTrigger.OFF)
                 CoverShakeTrigger.OFF else CoverShakeTrigger.KICK,
-            shakeEvery = 1
+            shakeEvery = 1,
+            // Timing audit: nothing else may gate, delay or re-time the
+            // reaction in the test app (sections, transitions, camera
+            // cuts/push and drop plans all read analysed events).
+            sectionsEnabled = false,
+            transitionStyle = CoverTransitionStyle.OFF,
+            cameraMove = CoverCameraMove.OFF,
+            dropFx = dropFx.copy(amount = 0f)
         )
 
     fun timeline(t: BeatSyncTimeline?, on: Boolean = enabled): BeatSyncTimeline? =

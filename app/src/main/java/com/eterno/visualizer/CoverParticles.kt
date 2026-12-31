@@ -117,6 +117,8 @@ internal object CoverParticlesShader {
     const val VS = """#version 300 es
 precision highp float;
 uniform vec2 uAspect;        // frame size in pixels
+uniform float uCamScale; // block 80 continuous camera
+uniform vec2 uCamOffset;
 uniform vec2 uCoverC;        // square centre, frame-height units (centre 0, y up)
 uniform float uCoverS;       // square side
 uniform float uCoverRot;     // square rotation (rad)
@@ -367,7 +369,9 @@ void main() {
     vec2 nrm2 = vec2(-dir.y, dir.x);
     vec2 p = pos + nrm2 * corner.x * w + dir * corner.y * len;
     vQuad = corner;
-    gl_Position = vec4(p.x * 2.0 / aspect, p.y * 2.0, 0.0, 1.0);
+    float camS = uCamScale < 0.01 ? 1.0 : clamp(uCamScale, 0.40, 1.35);
+    vec2 cp = p * camS + vec2(uCamOffset.x * aspect, uCamOffset.y);
+    gl_Position = vec4(cp.x * 2.0 / aspect, cp.y * 2.0, 0.0, 1.0);
 }
 """
 

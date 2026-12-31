@@ -2,6 +2,15 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.80.0-template-continuo · Template sempre cheio, câmera afastando] — 2026-12-31
+
+- **Diagnóstico do fundador (prints 11:29):** a 1.79 tirou o refletor, mas ficou uma borda com cor em volta da parte preta cortada. Nas palavras dele: "em vez de deixar o template continuo você pegou a câmera e cortou e colocou um fundo por cima". O objetivo é o template inteiro aparecendo na tela: a parte preta/cena sempre cheia até as bordas, e as bordas laterais do template que normalmente ficam fora do limite do celular aparecendo ao diminuir.
+- **Correção conceitual:** "Tamanho geral" não recorta mais a imagem pronta nem pinta margem/fundo por cima no padrão. Diminuir afasta a câmera da cena (campo de visão maior no vertex shader dos passes finais de cada cena: Cover Stage/player/front/partículas/shatter, Paredão, Turbo/Laser, Spectrum Circular, Caleidoscópio, Feline compose, Aura, Crimson/Reference, clássicos, título e geometria de barras): o conjunto encolhe dentro da cena e o fundo procedural contínuo preenche a tela inteira. Aumentar aproxima. Posição move câmera/conjunto sem abrir buraco. Passes intermediários (máscara, blur, post que amostra textura) e overlays pós-composite ficam identidade, para nada encolher duas vezes. Composite contínuo não encolhe, alpha sempre 1, sem margem; fallback sem composite blita 1:1.
+- **Opções de borda:** Tradicional (contínuo) é o padrão; Cheio também contínuo; Moldura desenha a moldura neon em volta do conjunto sobre a cena contínua; Refletor continua só como opção explícita antiga (recorte + reflexo), e o "Fundo ao redor" só aparece dentro dele — nenhum padrão cria borda colorida. Template novo nasce Tradicional + Preto; projeto salvo da 1.79 com Suave + gradiente/brilho abre contínuo e cheio, sem a borda colorida, mantendo tamanho/posição (documentado).
+- **Compatibilidade:** selo estável e personalizável, catálogo copiado funcional, prévia = MP4 determinístico (mesma câmera nos dois). Importado .viz nativo mantém o renderizador próprio.
+- Testes: `TemplateContinuoBlock180Test` — câmera afasta e cena cobre o quadro em 40–135%, posição sem margem, template novo/salvo cheio sem borda colorida, renderer move câmera (não recorte+margem), versão 1.80.0 (223). Contratos 176/178/179 atualizados para a semântica contínua.
+- Pendente: teste no Redmi e confirmar o asset na release beta antes de entregar o link.
+
 ## [1.79.0-sem-refletor · Margem limpa, sem espelho nas bordas] — 2026-12-31
 
 - **O fundador tinha razão (prints 05:04, template a 61%):** o "bug" não era só o selo 30 — era um **refletor nas duas bordas** do template inteiro: as linhas neon roxas esticavam para fora nas laterais ao diminuir o tamanho geral. Causa: o acabamento de borda/fundo ao redor das 1.75–1.76 — o "Brilho desfocado" amostragava o bloom da cena com o UV preso na borda (clamp), então o pixel da borda virava uma faixa esticada pela margem inteira, lendo como espelho; e o "Cheio" mantinha alpha 1 fora da imagem, esticando os pixels da borda do mesmo jeito.

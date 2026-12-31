@@ -491,6 +491,22 @@ internal class EternoGpuRenderer(
     private var geometryDrops: Long = 0L
     private var width = 1
     private var height = 1
+    // Block 80: continuous template camera. Size/position move the
+    // scene camera (field of view), never cut the finished picture
+    // out and paint a margin over it. Set once per frame.
+    private var camScale = 1f
+    private var camOffX = 0f
+    private var camOffY = 0f
+    private fun applyCam(program: Int) {
+        if (program <= 0) return
+        uniform1f(program, "uCamScale", camScale)
+        uniform2f(program, "uCamOffset", camOffX, camOffY)
+    }
+    private fun identityCam(program: Int) {
+        if (program <= 0) return
+        uniform1f(program, "uCamScale", 1f)
+        uniform2f(program, "uCamOffset", 0f, 0f)
+    }
     private var sceneProgram = 0
     private var chromeProgram = 0
     private var elementsProgram = 0
@@ -818,6 +834,9 @@ internal class EternoGpuRenderer(
         coverPulse = 0f // set again by the stage pass of this frame; never carried over
         // Etapa 1: animated parameters at this frame's media time (same in preview and export).
         s = s.atTime(mediaTimeMs)
+        s.templateFrame.sanitized().let {
+            camScale = it.cameraScale; camOffX = it.cameraOffsetX; camOffY = it.cameraOffsetY
+        }
         // Lyrics Studio projects are their own world: background + text, nothing of the spectrum.
         if (s.scene == StudioScene.LYRICS) {
             // Text motion needs 60 fps to look smooth; the lyrics scene is light enough.
@@ -998,10 +1017,15 @@ internal class EternoGpuRenderer(
                 // composite, so this rare fallback keeps the framing
                 // and the plain black margin until the shader links.
                 val frame = s.templateFrame.sanitized()
-                val dstW = (width * frame.scale).toInt().coerceAtLeast(1)
-                val dstH = (height * frame.scale).toInt().coerceAtLeast(1)
-                val dstX = ((width - dstW) / 2f + frame.offsetX * width).toInt()
-                val dstY = ((height - dstH) / 2f + frame.offsetY * height).toInt()
+                // Block 80: continuous scene already fills the frame
+                // (camera zoomed out in the scene passes): blit 1:1.
+                val blitScale = if (frame.continuous) 1f else frame.scale
+                val dstW = (width * blitScale).toInt().coerceAtLeast(1)
+                val dstH = (height * blitScale).toInt().coerceAtLeast(1)
+                val dstX = ((width - dstW) / 2f +
+                    (if (frame.continuous) 0f else frame.offsetX) * width).toInt()
+                val dstY = ((height - dstH) / 2f +
+                    (if (frame.continuous) 0f else frame.offsetY) * height).toInt()
                 GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
                 GLES30.glViewport(0, 0, width, height)
                 GLES30.glClearColor(0f, 0f, 0f, 1f)
@@ -1018,6 +1042,7 @@ internal class EternoGpuRenderer(
                 GLES30.glViewport(0, 0, width, height)
                 GLES30.glDisable(GLES30.GL_BLEND)
                 GLES30.glUseProgram(compositeProgram)
+                identityCam(compositeProgram) // block 80 continuous camera
                 texture(0, target.texture)
                 texture(1, b?.texture ?: target.texture)
                 uniform1i(compositeProgram, "uScene", 0)
@@ -1119,6 +1144,8 @@ internal class EternoGpuRenderer(
                 else CoverCatalogFx.merge(s.templateFx, s.cover)
                 uniform1f(compositeProgram, "uEdgeFinish",
                     frame.edgeFinish.ordinal.toFloat())
+                uniform1f(compositeProgram, "uContinuous",
+                    if (frame.continuous) 1f else 0f)
                 uniform1f(compositeProgram, "uBackdrop",
                     frame.backdrop.ordinal.toFloat())
                 val backdropColor = StudioHex.color(frame.backdropHex,
@@ -1317,6 +1344,7 @@ internal class EternoGpuRenderer(
             return
         }
         GLES30.glUseProgram(program)
+        applyCam(program) // block 80 continuous camera
         uniform1f(program, "uTime", engine.time * s.sceneSpeed)
         uniform1f(program, "uBass", response.bass * s.bassStrength)
         uniform1f(program, "uLayerOpacity", backgroundLayer.opacity)
@@ -1402,6 +1430,7 @@ internal class EternoGpuRenderer(
             beatFrame.snare, beatFrame.hat, beatFrame.drop)
         val palette = s.artPalette()
         GLES30.glUseProgram(auraProgram)
+        applyCam(auraProgram) // block 80 continuous camera
         uniform1i(auraProgram, "uBands", 3)
         uniform2f(auraProgram, "uAspect", width.toFloat(), height.toFloat())
         uniform1f(auraProgram, "uTime", engine.time * s.sceneSpeed)
@@ -1475,6 +1504,7 @@ internal class EternoGpuRenderer(
             (engine.kickConfidence * s.beatSyncImpact).coerceIn(0f, 1.5f) else 0f
         val p = paredaoProgram
         GLES30.glUseProgram(p)
+        applyCam(p) // block 80 continuous camera
         texture(3, auraSpectrumTexture)
         uniform1i(p, "uBands", 3)
         texture(4, coverArt.id)
@@ -1624,6 +1654,7 @@ internal class EternoGpuRenderer(
         val kickStrength = if (kickValid)
             (engine.kickConfidence * s.beatSyncImpact).coerceIn(0f, 1.5f) else 0f
         GLES30.glUseProgram(prog)
+        applyCam(prog) // block 80 continuous camera
         texture(3, auraSpectrumTexture)
         uniform1i(prog, "uBands", 3)
         texture(4, coverArt.id)
@@ -1697,6 +1728,7 @@ internal class EternoGpuRenderer(
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
         GLES30.glUseProgram(titleProgram)
+        applyCam(titleProgram) // block 80 continuous camera
         texture(2, songCardTexture)
         uniform1i(titleProgram, "uLogo", 2)
         uniform2f(titleProgram, "uAspect", width.toFloat(), height.toFloat())
@@ -1789,6 +1821,7 @@ internal class EternoGpuRenderer(
         val portrait = height > width
         val p = spectrumRingProgram
         GLES30.glUseProgram(p)
+        applyCam(p) // block 80 continuous camera
         texture(3, auraSpectrumTexture)
         uniform1i(p, "uBands", 3)
         texture(7, spectrumPrevTexture)
@@ -1998,6 +2031,7 @@ internal class EternoGpuRenderer(
             ?: if (duration > 0f) duration else Float.POSITIVE_INFINITY
         val p = kaleidoProgram
         GLES30.glUseProgram(p)
+        applyCam(p) // block 80 continuous camera
         texture(3, auraSpectrumTexture)
         uniform1i(p, "uBands", 3)
         texture(4, coverArt.id)
@@ -2267,6 +2301,7 @@ internal class EternoGpuRenderer(
             else -> felineMaskProgram
         }
         GLES30.glUseProgram(p)
+        identityCam(p) // block 80 continuous camera
         uniform1f(p, "uKick", audio.kick.coerceIn(0f, 1f))
         uniform1f(p, "uKickAge", kickAge)
         uniform1f(p, "uIntensity", beatFrame.intensity.coerceIn(0f, 1f))
@@ -2330,6 +2365,7 @@ internal class EternoGpuRenderer(
             texture(4, if (felineBackgroundTexture != 0) felineBackgroundTexture else auraSpectrumTexture)
             p = atmosProgram
             GLES30.glUseProgram(p)
+            identityCam(p) // block 80 continuous camera
             uniform1i(p, "uBg", 4)
             uniform1f(p, "uHasBg", if (felineBackgroundTexture != 0) 1f else 0f)
             uniform1f(p, "uBgMirror", if (s.backgroundMirrored) 1f else 0f)
@@ -2365,6 +2401,7 @@ internal class EternoGpuRenderer(
             else -> felineComposeProgram
         }
         GLES30.glUseProgram(p)
+        applyCam(p) // block 80 continuous camera
         uniform1i(p, "uMask", 0)
         uniform1i(p, "uGlow", 1)
         uniform1i(p, "uBg", 4)
@@ -2466,6 +2503,7 @@ internal class EternoGpuRenderer(
             texture(0, compose.texture)
             p = rebornFxProgram
             GLES30.glUseProgram(p)
+            identityCam(p) // block 80 continuous camera
             uniform1i(p, "uSrc", 0)
             uniform2f(p, "uAspect", fullW.toFloat(), fullH.toFloat())
             uniform1f(p, "uTime", time)
@@ -2487,6 +2525,7 @@ internal class EternoGpuRenderer(
         texture(0, (fxTarget ?: compose).texture)
         p = felinePostProgram
         GLES30.glUseProgram(p)
+        identityCam(p) // block 80 continuous camera
         uniform1i(p, "uScene", 0)
         uniform2f(p, "uAspect", fullW.toFloat(), fullH.toFloat())
         PostCamera.compute(mediaTimeMs / 1000f, time, beat, audio.kick.coerceIn(0f, 1f), kickAge,
@@ -2580,6 +2619,7 @@ internal class EternoGpuRenderer(
         texture(6, if (logoB != 0) logoB else auraSpectrumTexture)
         var p = generativeWorldProgram
         GLES30.glUseProgram(p)
+        applyCam(p) // block 80 continuous camera
         uniform1i(p, "uWorld", s.generativeWorld.ordinal)
         uniform2f(p, "uAspect", fullW.toFloat(), fullH.toFloat())
         uniform1f(p, "uMediaSec", mediaSec)
@@ -2617,6 +2657,7 @@ internal class EternoGpuRenderer(
         texture(0, compose.texture)
         p = felinePostProgram
         GLES30.glUseProgram(p)
+        identityCam(p) // block 80 continuous camera
         uniform1i(p, "uScene", 0)
         uniform2f(p, "uAspect", fullW.toFloat(), fullH.toFloat())
         PostCamera.compute(mediaSec, time, beat, audio.kick.coerceIn(0f, 1f), kickAge,
@@ -2678,6 +2719,7 @@ internal class EternoGpuRenderer(
         GLES30.glBindVertexArray(coverVao)
         texture(7, coverEndText.id)
         GLES30.glUseProgram(p)
+        identityCam(p) // block 80 continuous camera
         uniform1i(p, "uText", 7)
         uniform2f(p, "uRes", w.toFloat(), h.toFloat())
         uniform1f(p, "uDim", c.endDim)
@@ -2743,6 +2785,7 @@ internal class EternoGpuRenderer(
         GLES30.glBindVertexArray(coverVao)
         texture(7, coverTrackText.id)
         GLES30.glUseProgram(p)
+        identityCam(p) // block 80 continuous camera
         uniform1i(p, "uText", 7)
         uniform2f(p, "uRes", w.toFloat(), h.toFloat())
         GLES30.glUniform4f(uniforms.loc(p, "uBox"), b[0] * w, b[1] * h, b[2] * w, b[3] * h)
@@ -2802,6 +2845,7 @@ internal class EternoGpuRenderer(
         GLES30.glBindVertexArray(coverVao)
         texture(7, coverOpenText.id)
         GLES30.glUseProgram(p)
+        identityCam(p) // block 80 continuous camera
         uniform1i(p, "uText", 7)
         uniform2f(p, "uRes", w.toFloat(), h.toFloat())
         GLES30.glUniform4f(uniforms.loc(p, "uIn"), st[0], st[1], st[2], st[3])
@@ -2837,6 +2881,7 @@ internal class EternoGpuRenderer(
         GLES30.glViewport(viewport[0], viewport[1], viewport[2], viewport[3])
         GLES30.glBindVertexArray(coverVao)
         GLES30.glUseProgram(p)
+        identityCam(p) // block 80 continuous camera
         uniform4f(p, "uFlash", 1f, .97f, .92f, amount.coerceIn(0f, .9f))
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
@@ -2861,6 +2906,7 @@ internal class EternoGpuRenderer(
         GLES30.glViewport(viewport[0], viewport[1], viewport[2], viewport[3])
         GLES30.glBindVertexArray(coverVao)
         GLES30.glUseProgram(p)
+        identityCam(p) // block 80 continuous camera
         uniform2f(p, "uRes", viewport[2].toFloat(), viewport[3].toFloat())
         uniform2f(p, "uLayer", black, white)
         uniform3f(p, "uDigit", digit, coverHook[CoverHook.DIGIT_AGE], coverHook[CoverHook.BEAT_SEC])
@@ -2917,6 +2963,7 @@ internal class EternoGpuRenderer(
         GLES30.glBindVertexArray(coverVao)
         texture(7, tx.id)
         GLES30.glUseProgram(p)
+        identityCam(p) // block 80 continuous camera
         uniform1i(p, "uText", 7)
         uniform2f(p, "uRes", w.toFloat(), h.toFloat())
         GLES30.glUniform4f(uniforms.loc(p, "uTag"), coverTagCenter[0], coverTagCenter[1], tagH,
@@ -2980,6 +3027,7 @@ internal class EternoGpuRenderer(
             coverShatterVao = ids[0]
         }
         GLES30.glUseProgram(p)
+        applyCam(p) // block 80 continuous camera
         uniform1f(p, "uAspect", aspect)
         uniform2f(p, "uCoverC", CoverStageMath.coverCenterX(c, aspect) + coverMotion[0],
             CoverStageMath.coverCenterY(c, aspect) + coverMotion[1])
@@ -3048,6 +3096,7 @@ internal class EternoGpuRenderer(
         GLES30.glBindVertexArray(coverVao)
         texture(7, coverStickerText.id)
         GLES30.glUseProgram(p)
+        identityCam(p) // block 80 continuous camera
         uniform1i(p, "uText", 7)
         uniform2f(p, "uRes", w.toFloat(), h.toFloat())
         uniform3f(p, "uColor", coverStickerColor[0], coverStickerColor[1], coverStickerColor[2])
@@ -3134,6 +3183,7 @@ internal class EternoGpuRenderer(
         GLES30.glBindVertexArray(coverVao)
         texture(7, t.id)
         GLES30.glUseProgram(p)
+        identityCam(p) // block 80 continuous camera
         uniform1i(p, "uText", 7)
         uniform2f(p, "uRes", w.toFloat(), h.toFloat())
         uniform3f(p, "uColor", coverNowColor[0], coverNowColor[1], coverNowColor[2])
@@ -3185,6 +3235,7 @@ internal class EternoGpuRenderer(
         GLES30.glBindVertexArray(coverVao)
         texture(7, coverSubText.id)
         GLES30.glUseProgram(p)
+        identityCam(p) // block 80 continuous camera
         uniform1i(p, "uText", 7)
         uniform2f(p, "uRes", w.toFloat(), h.toFloat())
         GLES30.glUniform4f(uniforms.loc(p, "uStateA"), st[0], st[1], st[2], st[3])
@@ -3269,6 +3320,7 @@ internal class EternoGpuRenderer(
         // The POST used unit 0; the stage's textures are still on 3, 4 and 5.
         texture(6, coverPlayerText.id)
         GLES30.glUseProgram(p)
+        applyCam(p) // block 80 continuous camera
         uniform1i(p, "uCover", 4)
         uniform1i(p, "uBlur", 5)
         uniform1i(p, "uSpec", 3)
@@ -3389,6 +3441,7 @@ internal class EternoGpuRenderer(
         GLES30.glInvalidateFramebuffer(GLES30.GL_FRAMEBUFFER, 1, coverInvalidate, 0)
         texture(4, coverArt.id)
         GLES30.glUseProgram(p)
+        identityCam(p) // block 80 continuous camera
         uniform1i(p, "uScene", 7)
         uniform1i(p, "uCover", 4)
         uniform1f(p, "uCoverLods", coverArt.lods)
@@ -3430,6 +3483,7 @@ internal class EternoGpuRenderer(
         GLES30.glViewport(viewport[0], viewport[1], viewport[2], viewport[3])
         texture(4, coverArt.id)
         GLES30.glUseProgram(p)
+        applyCam(p) // block 80 continuous camera
         uniform1i(p, "uCover", 4)
         uniform1f(p, "uCoverLods", coverArt.lods)
         uniform2f(p, "uAspect", viewport[2].toFloat(), viewport[3].toFloat())
@@ -3725,6 +3779,7 @@ internal class EternoGpuRenderer(
         texture(4, coverArt.id)
         var p = coverBlurProgram
         GLES30.glUseProgram(p)
+        identityCam(p) // block 80 continuous camera
         uniform1i(p, "uCover", 4)
         uniform2f(p, "uCoverCrop", coverCrop[0], coverCrop[1])
         uniform1f(p, "uCoverTexel", 1f / max(1, kotlin.math.min(coverArt.width, coverArt.height)))
@@ -3816,6 +3871,7 @@ internal class EternoGpuRenderer(
         texture(7, if (authorOn) coverAuthorText.id else coverArt.id)
         p = coverStageProgram
         GLES30.glUseProgram(p)
+        applyCam(p) // block 80 continuous camera
         uniform1i(p, "uCover", 4)
         uniform1i(p, "uSpec", 3)
         uniform1i(p, "uBlur", 5)
@@ -4053,6 +4109,7 @@ internal class EternoGpuRenderer(
             if (bursts > 0) {
                 val pp = coverParticleProgram
                 GLES30.glUseProgram(pp)
+                applyCam(pp) // block 80 continuous camera
                 // Same square as the stage pass: centre, side, rotation and 3D lean.
                 val pulse = if (coverBeatOn) 1f + kotlin.math.min(coverBeat[1], 1.4f) * c.coverPulse * .07f else 1f
                 val side = CoverStageMath.coverSide(c, aspect) * coverScale * pulse * (.94f + .06f * show)
@@ -4098,6 +4155,7 @@ internal class EternoGpuRenderer(
         texture(0, compose.texture)
         p = felinePostProgram
         GLES30.glUseProgram(p)
+        identityCam(p) // block 80 continuous camera
         uniform1i(p, "uScene", 0)
         uniform2f(p, "uAspect", fullW.toFloat(), fullH.toFloat())
         PostCamera.compute(mediaSec, time, beat, kick, kickAge,
@@ -4248,6 +4306,7 @@ internal class EternoGpuRenderer(
             beatFrame.snare, beatFrame.hat, beatFrame.drop)
         val palette = s.artPalette()
         GLES30.glUseProgram(crimsonProgram)
+        applyCam(crimsonProgram) // block 80 continuous camera
         uniform1i(crimsonProgram, "uBands", 3)
         uniform2f(crimsonProgram, "uAspect", width.toFloat(), height.toFloat())
         uniform2f(crimsonProgram, "uOffset", spectrum.x, spectrum.y)
@@ -4339,6 +4398,7 @@ internal class EternoGpuRenderer(
             }.getOrNull() ?: AveeVizRuntimeDescriptor()
         }
         GLES30.glUseProgram(referenceProgram)
+        applyCam(referenceProgram) // block 80 continuous camera
         uniform1i(referenceProgram, "uBands", 3)
         uniform1i(referenceProgram, "uWaveArt", 4)
         uniform2f(referenceProgram, "uAspect", width.toFloat(), height.toFloat())
@@ -4384,6 +4444,7 @@ internal class EternoGpuRenderer(
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
         GLES30.glUseProgram(titleProgram)
+        identityCam(titleProgram) // block 80 continuous camera
         val tint = s.artPalette().middle
         uniform1i(titleProgram, "uLogo", 2)
         uniform2f(titleProgram, "uAspect", width.toFloat(), height.toFloat())
@@ -4416,6 +4477,7 @@ internal class EternoGpuRenderer(
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
         GLES30.glUseProgram(titleProgram)
+        identityCam(titleProgram) // block 80 continuous camera
         uniform1i(titleProgram, "uLogo", 2)
         uniform2f(titleProgram, "uAspect", width.toFloat(), height.toFloat())
         uniform1f(titleProgram, "uReactive", response)
@@ -4466,6 +4528,7 @@ internal class EternoGpuRenderer(
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
         GLES30.glUseProgram(titleProgram)
+        identityCam(titleProgram) // block 80 continuous camera
         texture(2, songCardTexture)
         uniform1i(titleProgram, "uLogo", 2)
         uniform2f(titleProgram, "uAspect", w, h)
@@ -4539,6 +4602,7 @@ internal class EternoGpuRenderer(
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
         GLES30.glUseProgram(titleProgram)
+        identityCam(titleProgram) // block 80 continuous camera
         texture(2, crimsonTimeTexture)
         uniform1i(titleProgram, "uLogo", 2)
         uniform2f(titleProgram, "uAspect", width.toFloat(), height.toFloat())
@@ -4569,6 +4633,7 @@ internal class EternoGpuRenderer(
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
         GLES30.glUseProgram(p)
+        identityCam(p) // block 80 continuous camera
         texture(2, crimsonTimeTexture)
         uniform1i(p, "uLogo", 2)
         uniform2f(p, "uAspect", width.toFloat(), height.toFloat())
@@ -4704,6 +4769,7 @@ internal class EternoGpuRenderer(
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
         GLES30.glUseProgram(titleProgram)
+        applyCam(titleProgram) // block 80 continuous camera
         texture(2, logoTexture)
         uniform1i(titleProgram, "uLogo", 2)
         uniform1f(titleProgram, "uRecolor", 0f)
@@ -4790,6 +4856,7 @@ internal class EternoGpuRenderer(
                 GLES30.glEnable(GLES30.GL_BLEND)
                 GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
                 GLES30.glUseProgram(titleProgram)
+                applyCam(titleProgram) // block 80 continuous camera
                 texture(2, cached)
                 uniform1i(titleProgram, "uLogo", 2)
                 uniform2f(titleProgram, "uAspect", width.toFloat(), height.toFloat())
@@ -4813,7 +4880,7 @@ internal class EternoGpuRenderer(
 
         val response = CompositionAudio.sample(layer, engine.bass, engine.beat,
             beatFrame.snare, beatFrame.hat, beatFrame.drop)
-        geometry.clear(width, height)
+        geometry.clear(width, height, camScale, camOffX, camOffY)
         configureGeometryDisplacement(s)
         geometry.setTransform(layer.basePose(), layer.softMask)
         val unit = min(width, height).toFloat()
@@ -4918,7 +4985,7 @@ internal class EternoGpuRenderer(
             if (renderParticles) drawChromeParticles(s)
             return
         }
-        geometry.clear(width, height)
+        geometry.clear(width, height, camScale, camOffX, camOffY)
         configureGeometryDisplacement(s)
         val selected = if (renderSpectrum) spectrumLayer else particlesLayer
         geometry.setTransform(selected.basePose(), selected.softMask)
@@ -5047,7 +5114,7 @@ internal class EternoGpuRenderer(
     /** Sparse white crosses, outlines and dust. The chrome shape itself is drawn in GLSL. */
     private fun drawChromeParticles(s: VisualizerSettings) {
         if (barsProgram == 0) return
-        geometry.clear(width, height)
+        geometry.clear(width, height, camScale, camOffX, camOffY)
         configureGeometryDisplacement(s)
         val particleLayer = s.composition.layer(LayerId.PARTICLES).at(mediaTimeMs)
         geometry.setTransform(particleLayer.basePose(), particleLayer.softMask)
@@ -5108,7 +5175,7 @@ internal class EternoGpuRenderer(
         if (!layer.visible || layer.opacity <= .001f) return
         val response = CompositionAudio.sample(layer, engine.bass, engine.beat,
             beatFrame.snare, beatFrame.hat, beatFrame.drop)
-        geometry.clear(width, height)
+        geometry.clear(width, height, camScale, camOffX, camOffY)
         configureGeometryDisplacement(s)
         geometry.setTransform(layer.basePose(), layer.softMask)
         val unit = min(width, height).toFloat()
@@ -5207,6 +5274,7 @@ internal class EternoGpuRenderer(
         GLES30.glViewport(0, 0, target.w, target.h)
         GLES30.glDisable(GLES30.GL_BLEND)
         GLES30.glUseProgram(blurProgram)
+        identityCam(blurProgram) // block 80 continuous camera
         texture(0, sourceTexture)
         uniform1i(blurProgram, "uTexture", 0)
         uniform2f(blurProgram, "uStep", dx, dy)
@@ -5443,11 +5511,17 @@ private class GpuGeometry {
     }
     val vertexCount: Int get() = cursor / 6
     val floatCount: Int get() = cursor
-    fun clear(width: Int, height: Int) {
+    private var camSc = 1f
+    private var camOx = 0f
+    private var camOy = 0f
+    fun clear(width: Int, height: Int, camScale: Float = 1f,
+              camOffX: Float = 0f, camOffY: Float = 0f) {
         cursor = 0; omittedVertices = 0; beamIndex = 0
         amplitudePx = 0f
         w = width.toFloat(); h = height.toFloat()
         tx = 0f; ty = 0f; sc = 1f; cs = 1f; sn = 0f; soft = 0f
+        // Block 80: bars/particles move with the continuous camera.
+        camSc = camScale; camOx = camOffX; camOy = camOffY
     }
     fun setDisplacement(intensityPixels: Float, speedHz: Float, timeMs: Long, seed: Int) {
         amplitudePx = intensityPixels.coerceIn(0f, min(w, h) * .08f)
@@ -5467,8 +5541,10 @@ private class GpuGeometry {
         }
         val dx = (x - w * .5f) * sc
         val dy = (y - h * .5f) * sc
-        val xx = w * .5f + dx * cs - dy * sn + tx
-        val yy = h * .5f + dx * sn + dy * cs + ty
+        val xx0 = w * .5f + dx * cs - dy * sn + tx
+        val yy0 = h * .5f + dx * sn + dy * cs + ty
+        val xx = w * .5f + (xx0 - w * .5f) * camSc + camOx * w
+        val yy = h * .5f + (yy0 - h * .5f) * camSc - camOy * h
         val fx = if (soft <= 0f) 1f else {
             val nx = (x - w * .5f) / (w * .5f)
             val ny = (y - h * .5f) / (h * .5f)
@@ -5571,9 +5647,19 @@ private class GpuTarget(val fbo: Int, val texture: Int, val w: Int, val h: Int) 
 private const val FULLSCREEN_VS = """#version 300 es
 precision highp float;
 out vec2 vUv;
+// Block 80 continuous template camera: uCamScale < 1 zooms the
+// scene camera OUT, so vUv expands beyond 0..1 and the procedural
+// background continues to the screen edges (the parts that normally
+// sit outside the phone's limit). The conjunto shrinks inside a
+// full-bleed scene; nothing is cut out and no margin is painted.
+// Default 0 = identity, so passes that never set it are untouched.
+uniform float uCamScale;
+uniform vec2 uCamOffset;
 void main() {
     vec2 p = vec2((gl_VertexID & 1) == 0 ? -1.0 : 1.0, gl_VertexID < 2 ? -1.0 : 1.0);
-    vUv = p * 0.5 + 0.5;
+    vec2 uv = p * 0.5 + 0.5;
+    float cs = uCamScale < 0.01 ? 1.0 : clamp(uCamScale, 0.40, 1.35);
+    vUv = 0.5 + (uv - 0.5 - uCamOffset) / cs;
     gl_Position = vec4(p, 0.0, 1.0);
 }
 """
@@ -5808,6 +5894,7 @@ uniform float uTime;
 // (0 preto, 1 brilho desfocado, 2 gradiente, 3 cor), shared grade,
 // background dim, particles and kick pulse. Neutral = old picture.
 uniform float uEdgeFinish;
+uniform float uContinuous; // block 80: 1 = scene camera already zoomed, full-bleed
 uniform float uBackdrop;
 uniform vec3 uBackdropColor;
 uniform vec3 uAccentColor;
@@ -5888,8 +5975,13 @@ void main() {
     // Outside the scaled picture the frame is black, never a
     // stretched edge, so shrinking really creates safe margins.
     float frameScale = clamp(uTemplateScale, 0.40, 1.35);
-    q = (q - vec2(uTemplateOffset.x * uAspectRatio, uTemplateOffset.y))
-        / frameScale;
+    // Block 80: continuous = the scene camera already moved; the
+    // composite must NOT cut the picture out and paint a margin.
+    // Only the explicit Refletor option shrinks here.
+    if (uContinuous < 0.5) {
+        q = (q - vec2(uTemplateOffset.x * uAspectRatio, uTemplateOffset.y))
+            / frameScale;
+    }
     q.x /= max(0.1, uAspectRatio);
     vec2 rawUv = q + 0.5 + uShake;
     // 1.77.0 centre size/position + cinema dolly/drift + hook zoom.
@@ -5948,7 +6040,8 @@ void main() {
     // fill shows. (Before, CHEIO returned 1.0 everywhere and the
     // clamped edge pixels streaked across the margin like a mirror.)
     // REFLETOR (3) is the old look as an explicit opt-in only.
-    float edgeAlpha = uEdgeFinish > 2.5 ? 1.0
+    float edgeAlpha = uContinuous > 0.5 ? 1.0
+        : uEdgeFinish > 2.5 ? 1.0
         : uEdgeFinish > 1.5 ? step(0.0, edgeDist)
         : smoothstep(0.0, feather, edgeDist);
     float inside = edgeAlpha;
@@ -6002,7 +6095,7 @@ void main() {
     // frame to frame as the shake moved sub-pixel. Now the sample
     // footprint grows with the downscale: a 3x3 box over the exact
     // area one output pixel covers. Identity at 100% and above.
-    float downscale = clamp(1.0 / frameScale, 1.0, 2.5);
+    float downscale = uContinuous > 0.5 ? 1.0 : clamp(1.0 / frameScale, 1.0, 2.5);
     vec2 foot = uPixel * (downscale - 1.0) * 0.5;
     vec3 scene = vec3(0.0);
     vec3 bloom = vec3(0.0);
@@ -6075,7 +6168,10 @@ void main() {
         + vec3(rainGlint * 0.28);
     // Moldura: rounded neon frame hugging the picture border.
     if (uEdgeFinish > 0.5 && uEdgeFinish < 1.5) {
-        vec2 rp = (rawUv - 0.5) * vec2(uAspectRatio, 1.0);
+        // Frame hugs the conjunto rectangle over the continuous scene.
+        vec2 rectUv = uContinuous > 0.5
+            ? 0.5 + (vUv - 0.5 - uTemplateOffset) / frameScale : rawUv;
+        vec2 rp = (rectUv - 0.5) * vec2(uAspectRatio, 1.0);
         vec2 half_ = vec2(0.5 * uAspectRatio, 0.5) - vec2(0.012);
         vec2 dd = abs(rp) - half_ + vec2(0.045);
         float boxD = length(max(dd, vec2(0.0)))

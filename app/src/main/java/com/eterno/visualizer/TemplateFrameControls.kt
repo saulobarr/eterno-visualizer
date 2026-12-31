@@ -28,27 +28,27 @@ import org.json.JSONObject
  * a fresh template starts [SUAVE] (see StudioPreset.apply).
  */
 enum class TemplateEdgeFinish(val label: String, val subtitle: String) {
-    SUAVE("Tradicional (suave)",
-        "A borda apaga devagar até a margem limpa, sem corte reto e sem reflexo"),
+    SUAVE("Tradicional (contínuo)",
+        "Template sempre cheio: diminuir afasta a câmera e mostra mais do fundo contínuo, sem margem colorida"),
     MOLDURA("Moldura",
-        "Uma moldura neon arredondada na cor de destaque em volta do conjunto"),
+        "Template contínuo e cheio, com moldura neon arredondada em volta do conjunto"),
     CHEIO("Cheio até a borda",
-        "Borda reta e limpa no limite do conjunto, margem sem reflexo"),
+        "Template sempre cheio até as bordas da tela, fundo contínuo sem margem"),
     // Block 79: the old edge-stretch/reflector look, kept only as an
     // explicit option for whoever likes it. Never the default: the
     // founder prefers the traditional, refined clean margin.
     REFLETOR("Refletor (espelhado)",
-        "As bordas refletem para a margem ao diminuir, como antes")
+        "Opção antiga: recorta o conjunto e as bordas refletem para a margem ao diminuir")
 }
 
 /** What fills the margin around a shrunk template (block 76). */
 enum class TemplateBackdrop(val label: String, val subtitle: String) {
-    PRETO("Preto puro", "Margem preta, o visual de sempre"),
+    PRETO("Preto puro", "Margem preta (só no Refletor)"),
     DESFOCADO("Brilho desfocado",
-        "Halo suave da cor de destaque na margem, sem espelhar a cena"),
+        "Halo suave na margem (só no Refletor)"),
     GRADIENTE("Gradiente da cor de destaque",
-        "Degradê escuro entre a cor de destaque e a cor de apoio"),
-    COR("Cor escolhida", "Uma cor livre (#HEX) atrás do conjunto")
+        "Degradê escuro na margem (só no Refletor)"),
+    COR("Cor escolhida", "Uma cor livre (#HEX) na margem (só no Refletor)")
 }
 
 data class TemplateFrameCustom(
@@ -82,8 +82,15 @@ data class TemplateFrameCustom(
     /** The finish a fresh template starts with (block 76). */
     fun withNewTemplateFinish() = copy(
         edgeFinish = TemplateEdgeFinish.SUAVE,
-        backdrop = TemplateBackdrop.DESFOCADO
+        backdrop = TemplateBackdrop.PRETO
     ).sanitized()
+
+    /** Block 80: continuous full-bleed camera (no cut-out + margin). */
+    val continuous: Boolean get() = edgeFinish != TemplateEdgeFinish.REFLETOR
+    /** Camera scale for scene passes; Refletor keeps the old composite shrink. */
+    val cameraScale: Float get() = if (continuous) sanitized().scale else 1f
+    val cameraOffsetX: Float get() = if (continuous) sanitized().offsetX else 0f
+    val cameraOffsetY: Float get() = if (continuous) sanitized().offsetY else 0f
 
     companion object {
         const val MIN_SCALE = 0.40f
@@ -167,12 +174,19 @@ internal object TemplateFrameLogic {
      * reflector when the template shrank (founder prints 05:04).
      */
     fun edgeAlpha(u: Float, v: Float, finish: TemplateEdgeFinish): Float {
-        val d = minOf(minOf(u, 1f - u), minOf(v, 1f - v))
-        if (finish == TemplateEdgeFinish.REFLETOR) return 1f
-        if (finish == TemplateEdgeFinish.CHEIO) return if (d >= 0f) 1f else 0f
-        if (d <= 0f) return 0f
-        val t = (d / TemplateFrameCustom.EDGE_FEATHER).coerceIn(0f, 1f)
-        return t * t * (3f - 2f * t)
+        // Block 80: continuous finishes never cut the picture out:
+        // the scene itself fills the whole frame at any size, so
+        // alpha is 1 even outside the old 0..1 design rectangle
+        // (that area is real scene background, camera zoomed out).
+        return 1f
+    }
+
+    /** Design UV a screen point sees under the continuous camera. */
+    fun cameraUv(u: Float, v: Float, frame: TemplateFrameCustom): Pair<Float, Float> {
+        val f = frame.sanitized()
+        if (!f.continuous) return u to v
+        return (0.5f + (u - 0.5f - f.offsetX) / f.scale) to
+            (0.5f + (v - 0.5f - f.offsetY) / f.scale)
     }
 
     /**

@@ -61,7 +61,8 @@ class PersonalizacaoTotalBlock177Test {
         assertTrue(renderer.contains(
             "uniform1f(p, \"uBadge30\", if (c.player3d.custom.badge30) 1f else 0f)"))
         assertTrue(src("CoverStagePanel.kt")
-            .contains("Selo 30 no círculo"))
+            .contains("Selo no círculo (número)"))
+        assertTrue(src("CoverStagePanel.kt").contains("Número do selo"))
     }
 
     @Test fun everyPresetCoversEveryCategoryNoExceptions() {

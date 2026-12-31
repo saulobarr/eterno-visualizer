@@ -411,8 +411,7 @@ internal object CoverCatalogFx {
                 mirror = pos(b.background.mirror +
                     if (c.distortFx.mirror != CoverMirror.OFF) 0.8f else 0f +
                     if (c.bgMediaMirror) 0.5f else 0f),
-                kaleido = pos(b.background.kaleido + c.distortFx.kaleido +
-                    c.rebornMirror),
+                kaleido = pos(b.background.kaleido + c.distortFx.kaleido),
                 swirl = pos(b.background.swirl + c.distortSwirl +
                     c.distortLiquid + c.distortHeat * 0.6f),
                 ripple = pos(b.background.ripple + c.distortFx.ripple +

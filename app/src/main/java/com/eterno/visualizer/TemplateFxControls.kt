@@ -523,6 +523,6 @@ internal object CoverCatalogFx {
             decayMs = 60f + c.shakeDecay * 540f,
             rotate = c.shakeRotation,
             chaos = c.shakeStyle == CoverShakeStyle.GLITCH ||
-                c.shakeStyle == CoverShakeStyle.JELLY)
+                c.shakeStyle == CoverShakeStyle.QUAKE)
     }
 }

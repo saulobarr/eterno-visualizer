@@ -14,8 +14,8 @@ enum class CoverReactMode(val label: String, val subtitle: String) {
     // in the path: every effect follows the direct spectrum/envelope at
     // media time, shake included (attack flux, all bands). Default for
     // new projects; saved projects keep the mode they were saved with.
-    AVEE("Avee · tempo real", "Coloca o áudio e tá pronto: segue o espectro direto, sem depender da análise de kicks"),
-    DIRECT("Som direto", "Segue o som de verdade na banda escolhida (Kick/Grave/Médio/Tudo), com a tua personalização"),
+    AVEE("Avee · sem análise", "Coloca o áudio e tá pronto: segue o espectro direto, sem depender da análise de kicks"),
+    DIRECT("Tempo real", "Análise em tempo real com as opções de áudio padrão: banda, golpe, soltura e ganho"),
     EVENTS("Kicks detectados", "Só reage aos kicks que a análise encontrou (o modo de antes)"),
     MIXED("Misto", "O mais forte dos dois: som direto mais os kicks detectados")
 }

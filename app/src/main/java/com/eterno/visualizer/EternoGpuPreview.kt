@@ -5653,13 +5653,9 @@ out vec2 vUv;
 // sit outside the phone's limit). The conjunto shrinks inside a
 // full-bleed scene; nothing is cut out and no margin is painted.
 // Default 0 = identity, so passes that never set it are untouched.
-uniform float uCamScale;
-uniform vec2 uCamOffset;
 void main() {
     vec2 p = vec2((gl_VertexID & 1) == 0 ? -1.0 : 1.0, gl_VertexID < 2 ? -1.0 : 1.0);
-    vec2 uv = p * 0.5 + 0.5;
-    float cs = uCamScale < 0.01 ? 1.0 : clamp(uCamScale, 0.40, 1.35);
-    vUv = 0.5 + (uv - 0.5 - uCamOffset) / cs;
+    vUv = p * 0.5 + 0.5;
     gl_Position = vec4(p, 0.0, 1.0);
 }
 """

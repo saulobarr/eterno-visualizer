@@ -90,7 +90,7 @@ class CatalogoCopiadoBlock178Test {
         val d = CoverStageControls()
         assertTrue(changed(d.copy(coverSize = 0.5f)))
         assertTrue(changed(d.copy(coverRadius = 0.8f)))
-        assertTrue(changed(d.copy(bgBlur = 0.1f)))
+        assertTrue(changed(d.copy(bgBlur = 0.95f)))
         assertTrue(changed(d.copy(bgBrightness = 0.3f)))
         assertTrue(changed(d.copy(bgMode = CoverBgMode.BLACK)))
         assertTrue(changed(d.copy(beatAmount = 1.5f)))

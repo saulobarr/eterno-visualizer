@@ -217,7 +217,7 @@ float numMask(vec2 p, vec2 pos, float h, float value) {
     float fx = (p.x - (pos.x - adv * n * 0.5)) / adv;
     if (fx < 0.0 || fx >= n || abs(p.y - pos.y) > h * 0.5) return 0.0;
     float k = floor(fx);
-    float place = pow(10.0, n - 1.0 - k);
+    float place = n - k > 2.5 ? 100.0 : (n - k > 1.5 ? 10.0 : 1.0);
     int g = int(mod(floor(value / place), 10.0));
     return glyph(g, vec2(fx - k, (p.y - pos.y) / h + 0.5), h);
 }

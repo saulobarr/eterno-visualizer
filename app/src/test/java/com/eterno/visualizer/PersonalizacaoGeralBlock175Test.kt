@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Block 75 (1.79.0-sem-refletor): the founder tested 1.74.0,
+ * Block 75 (1.80.0-template-continuo): the founder tested 1.74.0,
  * approved the kaleidoscope, and asked three times for the size
  * personalization — Barras do Baile filled the whole 9:16 frame, the
  * kaleidoscope controls hid inside a collapsed section in Simple mode
@@ -99,7 +99,7 @@ class PersonalizacaoGeralBlock175Test {
         assertTrue(renderer.contains("float edgeAlpha"))
         assertTrue(renderer.contains("uEdgeFinish"))
         // Driver-refusal blit fallback honours the same framing.
-        assertTrue(renderer.contains("val dstW = (width * frame.scale)"))
+        assertTrue(renderer.contains("val dstW = (width * blitScale)"))
         // Identity is exact: 100% centred samples the same UV.
         val (u, v) = TemplateFrameLogic.sourceUv(0.23f, 0.77f,
             TemplateFrameCustom(), 9f / 16f)
@@ -204,8 +204,8 @@ class PersonalizacaoGeralBlock175Test {
     @Test fun versionIs1770PersonalizacaoTotal220() {
         val gradle = (File("app/build.gradle.kts").takeIf { it.exists() }
             ?: File("build.gradle.kts")).readText()
-        assertTrue(gradle.contains("versionCode = 222"))
+        assertTrue(gradle.contains("versionCode = 223"))
         assertTrue(gradle.contains(
-            "versionName = \"1.79.0-sem-refletor\""))
+            "versionName = \"1.80.0-template-continuo\""))
     }
 }

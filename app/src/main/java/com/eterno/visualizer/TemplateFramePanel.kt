@@ -45,8 +45,10 @@ internal fun TemplateFrameGroup(
                 TemplateFrameCustom.MIN_SCALE..TemplateFrameCustom.MAX_SCALE,
                 display = "${(frame.scale * 100).roundToInt()}%",
                 default = 1f) { set(frame.copy(scale = it)) }
-            Text("Diminui para caber inteiro com margem segura; aumenta " +
-                "para preencher mais a tela. 100% é o enquadramento do template.",
+            Text("Diminuir encolhe a estrutura do template (capa, " +
+                "título, barras e onda) dentro do quadro, que continua " +
+                "cheio com o fundo contínuo até as bordas da tela, sem " +
+                "margem colorida. 100% é o tamanho normal da estrutura.",
                 color = PanelSecondary, fontSize = 11.sp)
             CompactLevel("Posição horizontal do template", frame.offsetX,
                 -TemplateFrameCustom.MAX_OFFSET..TemplateFrameCustom.MAX_OFFSET,
@@ -75,8 +77,9 @@ internal fun TemplateFrameGroup(
             }
             Text(frame.edgeFinish.subtitle + ".",
                 color = PanelSecondary, fontSize = 11.sp)
-            Text("Fundo ao redor do conjunto", color = PanelText,
-                fontSize = 12.sp)
+            if (frame.edgeFinish == TemplateEdgeFinish.REFLETOR) {
+            Text("Fundo ao redor do conjunto (só no Refletor)",
+                color = PanelText, fontSize = 12.sp)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 TemplateBackdrop.values().forEach { backdrop ->
@@ -92,6 +95,7 @@ internal fun TemplateFrameGroup(
                     frame.backdropHex) {
                     set(frame.copy(backdropHex = it))
                 }
+            }
             }
             TemplateFrameShortcuts(settings, onSettingsChange)
     }

@@ -67,6 +67,8 @@ internal object CoverShatterShader {
     const val VS = """#version 300 es
 precision highp float;
 precision highp int;
+uniform float uCamScale; // block 80 continuous camera
+uniform vec2 uCamOffset;
 uniform float uAspect;       // frame width / height
 uniform vec2 uCoverC;        // cover centre, frame-height units (centre 0, y up)
 uniform float uCoverS;       // cover side
@@ -151,7 +153,9 @@ void main() {
     vShade = mix(0.55, 1.0, abs(nw.z)) * (flip < 0.0 ? 0.65 : 1.0);
     float lit = dot(nw.xy, vec2(-0.6, 0.8));
     vGlint = exp(-(lit - 0.55) * (lit - 0.55) * 30.0) * sp;
-    gl_Position = vec4(P.x * 2.0 / uAspect, P.y * 2.0, 0.0, 1.0);
+    float camS = uCamScale < 0.01 ? 1.0 : clamp(uCamScale, 0.40, 1.35);
+    vec2 camP = P * camS + vec2(uCamOffset.x * uAspect, uCamOffset.y);
+    gl_Position = vec4(camP.x * 2.0 / uAspect, camP.y * 2.0, 0.0, 1.0);
 }
 """
 

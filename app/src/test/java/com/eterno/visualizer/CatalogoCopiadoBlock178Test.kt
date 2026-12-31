@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Block 78 (1.79.0-sem-refletor): founder, angry — "o número
+ * Block 78 (1.80.0-template-continuo): founder, angry — "o número
  * sumiu e ainda aparece o bug visual... quando eu falo que é para
  * colocar tudo, é copiar e colar... tudo deve funcionar, não é
  * para ficar de enfeite... essa merda tá duro igual uma porta".
@@ -44,7 +44,7 @@ class CatalogoCopiadoBlock178Test {
         // composite downscale samples a 3x3 box over the footprint
         // one output pixel covers, never a single bilinear tap.
         val renderer = src("EternoGpuPreview.kt")
-        assertTrue(renderer.contains("float downscale = clamp(1.0 / frameScale"))
+        assertTrue(renderer.contains("clamp(1.0 / frameScale, 1.0, 2.5)"))
         assertTrue(renderer.contains("vec2 foot = uPixel * (downscale - 1.0) * 0.5"))
     }
 
@@ -144,8 +144,8 @@ class CatalogoCopiadoBlock178Test {
     @Test fun versionIs1780CatalogoCopiado221() {
         val gradle = (File("app/build.gradle.kts").takeIf { it.exists() }
             ?: File("build.gradle.kts")).readText()
-        assertTrue(gradle.contains("versionCode = 222"))
+        assertTrue(gradle.contains("versionCode = 223"))
         assertTrue(gradle.contains(
-            "versionName = \"1.79.0-sem-refletor\""))
+            "versionName = \"1.80.0-template-continuo\""))
     }
 }

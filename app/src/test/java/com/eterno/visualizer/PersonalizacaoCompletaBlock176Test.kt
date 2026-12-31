@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Block 76 (1.79.0-sem-refletor): the founder tested
+ * Block 76 (1.80.0-template-continuo): the founder tested
  * 1.75 and said "não mudou nada, tu só colocou tamanho e posição" —
  * he had asked for EVERYTHING customizable in Barras do Baile /
  * Player Preto in every other template. This block audits the
@@ -134,13 +134,13 @@ class PersonalizacaoCompletaBlock176Test {
     }
 
     @Test fun edgeFinishFixesTheStraightCut() {
-        // Suave/Moldura dissolve at the border; Cheio is the old edge.
-        assertEquals(0f, TemplateFrameLogic.edgeAlpha(
+        // Block 80: continuous finishes fill the whole frame.
+        assertEquals(1f, TemplateFrameLogic.edgeAlpha(
             0f, 0.5f, TemplateEdgeFinish.SUAVE), 0f)
-        assertEquals(0f, TemplateFrameLogic.edgeAlpha(
+        assertEquals(1f, TemplateFrameLogic.edgeAlpha(
             -0.05f, 0.5f, TemplateEdgeFinish.SUAVE), 0f)
-        assertTrue(TemplateFrameLogic.edgeAlpha(
-            0.02f, 0.5f, TemplateEdgeFinish.SUAVE) in 0.01f..0.99f)
+        assertEquals(1f, TemplateFrameLogic.edgeAlpha(
+            0.02f, 0.5f, TemplateEdgeFinish.SUAVE), 0f)
         assertEquals(1f, TemplateFrameLogic.edgeAlpha(
             0.5f, 0.5f, TemplateEdgeFinish.SUAVE), 0f)
         assertEquals(1f, TemplateFrameLogic.edgeAlpha(
@@ -151,7 +151,7 @@ class PersonalizacaoCompletaBlock176Test {
             val frame = preset.apply().templateFrame
             assertEquals(preset.label, TemplateEdgeFinish.SUAVE,
                 frame.edgeFinish)
-            assertEquals(preset.label, TemplateBackdrop.DESFOCADO,
+            assertEquals(preset.label, TemplateBackdrop.PRETO,
                 frame.backdrop)
         }
         assertEquals(TemplateEdgeFinish.CHEIO,
@@ -162,7 +162,7 @@ class PersonalizacaoCompletaBlock176Test {
         val panel = src("TemplateFramePanel.kt")
         assertTrue(panel.contains("Acabamento da borda"))
         assertTrue(panel.contains("Fundo ao redor do conjunto"))
-        assertEquals("Tradicional (suave)",
+        assertEquals("Tradicional (contínuo)",
             TemplateEdgeFinish.SUAVE.label)
         assertEquals("Moldura", TemplateEdgeFinish.MOLDURA.label)
         assertEquals("Cheio até a borda",
@@ -279,8 +279,8 @@ class PersonalizacaoCompletaBlock176Test {
     @Test fun versionIs1770PersonalizacaoTotal220() {
         val gradle = (File("app/build.gradle.kts").takeIf { it.exists() }
             ?: File("build.gradle.kts")).readText()
-        assertTrue(gradle.contains("versionCode = 222"))
+        assertTrue(gradle.contains("versionCode = 223"))
         assertTrue(gradle.contains(
-            "versionName = \"1.79.0-sem-refletor\""))
+            "versionName = \"1.80.0-template-continuo\""))
     }
 }

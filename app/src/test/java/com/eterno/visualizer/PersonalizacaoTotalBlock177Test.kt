@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Block 77 (1.79.0-sem-refletor): founder tested 1.76 —
+ * Block 77 (1.80.0-template-continuo): founder tested 1.76 —
  * the "30" badge in the circle kept appearing ("não deveria
  * aparecer, está aparecendo de vez em quando") and the other
  * templates still lacked the Barras do Baile personalization
@@ -127,8 +127,8 @@ class PersonalizacaoTotalBlock177Test {
     @Test fun versionIs1770PersonalizacaoTotal220() {
         val gradle = (File("app/build.gradle.kts").takeIf { it.exists() }
             ?: File("build.gradle.kts")).readText()
-        assertTrue(gradle.contains("versionCode = 222"))
+        assertTrue(gradle.contains("versionCode = 223"))
         assertTrue(gradle.contains(
-            "versionName = \"1.79.0-sem-refletor\""))
+            "versionName = \"1.80.0-template-continuo\""))
     }
 }

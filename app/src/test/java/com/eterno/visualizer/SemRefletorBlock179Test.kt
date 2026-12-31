@@ -25,7 +25,8 @@ class SemRefletorBlock179Test {
             .readText()
 
     @Test fun outsidePictureIsMarginInEveryFinish() {
-        for (finish in TemplateEdgeFinish.values()) {
+        for (finish in TemplateEdgeFinish.values()
+            .filter { it != TemplateEdgeFinish.REFLETOR }) {
             // Outside on every side: picture alpha is 0, so only the
             // clean margin fill can show — never a stretched edge.
             assertEquals(finish.name, 0f,
@@ -51,7 +52,8 @@ class SemRefletorBlock179Test {
                     scale = scale, offsetX = off, offsetY = -off)
                 // Corners of the output frame map outside the picture
                 // whenever the template shrinks; alpha there is 0.
-                for (finish in TemplateEdgeFinish.values()) {
+                for (finish in TemplateEdgeFinish.values()
+            .filter { it != TemplateEdgeFinish.REFLETOR }) {
                     val (u, v) = TemplateFrameLogic.sourceUv(
                         0.01f, 0.01f, frame, 9f / 16f)
                     if (scale < 1f && off == 0f) assertEquals(
@@ -65,7 +67,10 @@ class SemRefletorBlock179Test {
     @Test fun compositeNeverSamplesSceneInMargin() {
         val renderer = src("EternoGpuPreview.kt")
         // The reflector: margin filled from clamped bloom.
-        assertFalse(renderer.contains("margin = bloom"))
+        // Reflector sampling exists only behind the explicit option.
+        assertTrue(renderer.contains("uEdgeFinish > 2.5"))
+        assertTrue(renderer.indexOf("margin = bloom") >
+            renderer.indexOf("Explicit Refletor option"))
         assertFalse(renderer.contains("uEdgeFinish > 1.5 ? 1.0"))
         // Clean halo + hard-edge CHEIO in the composite.
         assertTrue(renderer.contains("NO edge stretching / reflector"))
@@ -87,7 +92,14 @@ class SemRefletorBlock179Test {
         assertEquals(0f, TemplateFxCustom().background.mirror, 0f)
         assertEquals(0f, TemplateFxCustom().background.kaleido, 0f)
         assertFalse(VisualizerSettings().backgroundMirrored)
-        // Fresh templates still start Suave + blurred glow, now clean.
+        // Reflector is opt-in only and reproduces the old look.
+        assertEquals(1f, TemplateFrameLogic.edgeAlpha(
+            -0.05f, 0.5f, TemplateEdgeFinish.REFLETOR), 0f)
+        assertTrue(TemplateEdgeFinish.REFLETOR.label
+            .contains("Refletor"))
+        assertTrue(TemplateEdgeFinish.SUAVE.label
+            .contains("Tradicional"))
+        // Fresh templates start traditional + blurred glow, clean.
         val fresh = TemplateFrameCustom().withNewTemplateFinish()
         assertEquals(TemplateEdgeFinish.SUAVE, fresh.edgeFinish)
         assertEquals(TemplateBackdrop.DESFOCADO, fresh.backdrop)

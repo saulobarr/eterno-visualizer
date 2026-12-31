@@ -5947,8 +5947,9 @@ void main() {
     // edge at the picture border; outside the picture only the margin
     // fill shows. (Before, CHEIO returned 1.0 everywhere and the
     // clamped edge pixels streaked across the margin like a mirror.)
-    float edgeAlpha = uEdgeFinish > 1.5
-        ? step(0.0, edgeDist)
+    // REFLETOR (3) is the old look as an explicit opt-in only.
+    float edgeAlpha = uEdgeFinish > 2.5 ? 1.0
+        : uEdgeFinish > 1.5 ? step(0.0, edgeDist)
         : smoothstep(0.0, feather, edgeDist);
     float inside = edgeAlpha;
     if (uFxCenter.w > 0.001) {
@@ -6064,6 +6065,11 @@ void main() {
         margin = mix(uSupportColor, uAccentColor,
             clamp(vUv.y * 0.7 + vUv.x * 0.3, 0.0, 1.0))
             * (0.015 + 0.10 * halo);
+        if (uEdgeFinish > 2.5) {
+            // Explicit Refletor option: old clamped-bloom reflector.
+            margin = bloom * (0.55 + uBloomStrength)
+                + mix(uSupportColor, uAccentColor, vUv.y) * 0.035;
+        }
     }
     vec3 color = picture * inside + margin * (1.0 - inside)
         + vec3(rainGlint * 0.28);

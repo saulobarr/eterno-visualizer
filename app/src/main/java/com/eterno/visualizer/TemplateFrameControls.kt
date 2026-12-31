@@ -28,12 +28,17 @@ import org.json.JSONObject
  * a fresh template starts [SUAVE] (see StudioPreset.apply).
  */
 enum class TemplateEdgeFinish(val label: String, val subtitle: String) {
-    SUAVE("Suave (desvanecer)",
+    SUAVE("Tradicional (suave)",
         "A borda apaga devagar até a margem limpa, sem corte reto e sem reflexo"),
     MOLDURA("Moldura",
         "Uma moldura neon arredondada na cor de destaque em volta do conjunto"),
     CHEIO("Cheio até a borda",
-        "Borda reta e limpa no limite do conjunto, margem sem reflexo")
+        "Borda reta e limpa no limite do conjunto, margem sem reflexo"),
+    // Block 79: the old edge-stretch/reflector look, kept only as an
+    // explicit option for whoever likes it. Never the default: the
+    // founder prefers the traditional, refined clean margin.
+    REFLETOR("Refletor (espelhado)",
+        "As bordas refletem para a margem ao diminuir, como antes")
 }
 
 /** What fills the margin around a shrunk template (block 76). */
@@ -163,6 +168,7 @@ internal object TemplateFrameLogic {
      */
     fun edgeAlpha(u: Float, v: Float, finish: TemplateEdgeFinish): Float {
         val d = minOf(minOf(u, 1f - u), minOf(v, 1f - v))
+        if (finish == TemplateEdgeFinish.REFLETOR) return 1f
         if (finish == TemplateEdgeFinish.CHEIO) return if (d >= 0f) 1f else 0f
         if (d <= 0f) return 0f
         val t = (d / TemplateFrameCustom.EDGE_FEATHER).coerceIn(0f, 1f)

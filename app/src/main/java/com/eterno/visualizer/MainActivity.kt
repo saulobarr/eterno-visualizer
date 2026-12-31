@@ -479,7 +479,10 @@ internal fun EternoApp(viewModel: EternoAppViewModel) {
     }
 
     fun createProject(name: String, initial: VisualizerSettings = VisualizerSettings()) {
-        val project = StudioProjectLibrary.create(context, name, initial)
+        // Teste Sync leve: um template só, o padrão Shorts Barras do Baile.
+        val start = if (AveeSyncTest.enabled && initial.scene != StudioScene.LYRICS)
+            StudioPreset.SHORT_BARRAS_BAILE.curatedFor(initial) else initial
+        val project = StudioProjectLibrary.create(context, name, start)
         if (project == null) {
             Toast.makeText(context, "Não foi possível criar o projeto (limite de 60).",
                 Toast.LENGTH_LONG).show()

@@ -70,7 +70,12 @@ jobs:
       - name: Run tests and build APK
         env:
           ETERNO_BETA_STORE_PASSWORD: ${{ secrets.ETERNO_BETA_STORE_PASSWORD }}
-        run: ./gradlew :app:testDebugUnitTest :app:assembleDebug --stacktrace
+        # One APK per package that exists on the founder's phone, all signed
+        # with the same registered key (see app/build.gradle.kts):
+        #   debug   -> com.eterno.visualizer.beta  (Eterno Studio Beta)
+        #   alpha   -> com.eterno.visualizer.alpha (Eterno Studio Alpha)
+        #   release -> com.eterno.visualizer       (Eterno Studio)
+        run: ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleSyncTest :app:assembleAlpha :app:assembleRelease --stacktrace
 
       - name: Verify JUnit test reports exist
         run: |
@@ -100,20 +105,72 @@ jobs:
       # (the 500 MB free quota is measured in GB-hours per month and stays
       # "full" after deleting artifacts). The latest main build always lands on
       # the "beta" pre-release, same file name every time.
-      - name: Publish APK on the "beta" release (main only)
+      # Guard rail: never publish an APK for the wrong package, an old
+      # versionCode, or signed with anything but the one registered key.
+      - name: Verify package, versionCode and signature of every APK
+        if: env.ETERNO_SIGNED_APK == 'true'
+        run: |
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          AAPT2=$(ls "$SDK"/build-tools/*/aapt2 | sort -V | tail -1)
+          APKSIGNER=$(ls "$SDK"/build-tools/*/apksigner | sort -V | tail -1)
+          EXPECTED_CODE=$(grep -oP 'versionCode = \K[0-9]+' app/build.gradle.kts)
+          DIGESTS=""
+          check_apk() {
+            apk="$1"; package="$2"
+            badging=$("$AAPT2" dump badging "$apk" | head -1)
+            echo "$apk -> $badging"
+            echo "$badging" | grep -q "package: name='$package' versionCode='$EXPECTED_CODE'" || {
+              echo "::error::$apk is not $package versionCode $EXPECTED_CODE"; exit 1; }
+            digest=$("$APKSIGNER" verify --print-certs "$apk" | grep -oP 'SHA-256 digest: \K[0-9a-f]+' | head -1)
+            test -n "$digest" || { echo "::error::$apk is not signed"; exit 1; }
+            DIGESTS="$DIGESTS $digest"
+          }
+          check_apk app/build/outputs/apk/debug/app-debug.apk com.eterno.visualizer.beta
+          check_apk app/build/outputs/apk/syncTest/app-syncTest.apk com.eterno.visualizer.synctest
+          check_apk app/build/outputs/apk/alpha/app-alpha.apk com.eterno.visualizer.alpha
+          check_apk app/build/outputs/apk/release/app-release.apk com.eterno.visualizer
+          UNIQUE=$(echo $DIGESTS | tr ' ' '\n' | sort -u | wc -l)
+          test "$UNIQUE" -eq 1 || { echo "::error::APKs signed with different keys: $DIGESTS"; exit 1; }
+          echo "All APKs share one signing certificate."
+
+      - name: Publish Eterno Teste Sync (separate test app)
+        if: env.ETERNO_SIGNED_APK == 'true' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/test/avee-sync'))
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          cp app/build/outputs/apk/syncTest/app-syncTest.apk "Eterno-Teste-Sync.apk"
+          NOTES="App de TESTE separado (pacote com.eterno.visualizer.synctest): instala ao lado do Eterno Studio Beta, nao atualiza por cima e nao mexe nos projetos do oficial. So sistema AveePlayer de audio: espectro/envelope direto, sem kicks detectados, sem grade, sem analisador em tempo real. Base $VERSION - commit ${GITHUB_SHA::7}."
+          if gh release view teste-sync >/dev/null 2>&1; then
+            gh release edit teste-sync --title "Eterno Teste Sync (AveePlayer)" --notes "$NOTES" --prerelease
+          else
+            gh release create teste-sync --title "Eterno Teste Sync (AveePlayer)" --notes "$NOTES" --prerelease --target "$GITHUB_SHA"
+          fi
+          gh release upload teste-sync "Eterno-Teste-Sync.apk" --clobber
+
+      - name: Publish APKs on the "beta" release (main only)
         if: env.ETERNO_SIGNED_APK == 'true' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
           cp app/build/outputs/apk/debug/app-debug.apk "Eterno-Studio-Beta.apk"
-          NOTES="Versão $VERSION · commit ${GITHUB_SHA::7} · $(date -u +'%Y-%m-%d %H:%M') UTC"
+          cp app/build/outputs/apk/alpha/app-alpha.apk "Eterno-Studio-Alpha.apk"
+          cp app/build/outputs/apk/release/app-release.apk "Eterno-Studio.apk"
+          NOTES="Versão $VERSION · commit ${GITHUB_SHA::7} · $(date -u +'%Y-%m-%d %H:%M') UTC
+
+          Qual arquivo baixar (pelo nome do aplicativo no celular):
+          - Eterno-Studio-Beta.apk → atualiza o **Eterno Studio Beta**
+          - Eterno-Studio.apk → atualiza o **Eterno Studio** (sem Beta no nome)
+          - Eterno-Studio-Alpha.apk → atualiza o **Eterno Studio Alpha**
+
+          Os três são o mesmo aplicativo, assinados com a mesma chave registrada. Se o Android recusar atualizar um deles por cima (assinatura diferente da instalação antiga), não desinstale: faça o Backup completo dentro do aplicativo antigo atualizado e restaure no novo — os projetos vão junto com músicas e capas."
           if gh release view beta >/dev/null 2>&1; then
             gh release edit beta --title "Eterno Studio Beta $VERSION" --notes "$NOTES" --prerelease
           else
             gh release create beta --title "Eterno Studio Beta $VERSION" --notes "$NOTES" --prerelease --target "$GITHUB_SHA"
           fi
-          gh release upload beta "Eterno-Studio-Beta.apk" --clobber
+          gh release upload beta "Eterno-Studio-Beta.apk" "Eterno-Studio.apk" "Eterno-Studio-Alpha.apk" --clobber
 
       - name: Upload Eterno Studio Beta (persistently signed)
         if: env.ETERNO_SIGNED_APK == 'true'

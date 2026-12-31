@@ -170,7 +170,8 @@ internal object MainScreensLogic {
     }
 
     /** Templates shown first: few, visually distinct. */
-    val featured = listOf(StudioPreset.PAREDAO, StudioPreset.SHORT_PAREDAO,
+    val featured: List<StudioPreset> get() = if (AveeSyncTest.enabled)
+        listOf(StudioPreset.SHORT_BARRAS_BAILE) else listOf(StudioPreset.PAREDAO, StudioPreset.SHORT_PAREDAO,
         StudioPreset.TURBO_REDLINE, StudioPreset.SHORT_TURBO_REDLINE,
         StudioPreset.LASER_CAGE, StudioPreset.SHORT_LASER_CAGE,
         StudioPreset.SHORT_BLACK_PLAYER, StudioPreset.COVER_BLACK_PLAYER,
@@ -203,7 +204,8 @@ internal object MainScreensLogic {
         else -> "Boa noite"
     }
 
-    val gallery = listOf(StudioPreset.COVER_SPOTLIGHT, StudioPreset.COVER_VITRINE,
+    val gallery: List<StudioPreset> get() = if (AveeSyncTest.enabled)
+        listOf(StudioPreset.SHORT_BARRAS_BAILE) else listOf(StudioPreset.COVER_SPOTLIGHT, StudioPreset.COVER_VITRINE,
         StudioPreset.COVER_NEON_SIDE, StudioPreset.COVER_HORIZON, StudioPreset.COVER_LIQUID,
         StudioPreset.COVER_MIX, StudioPreset.COVER_HYPER, StudioPreset.COVER_BLACK_PLAYER,
         StudioPreset.COVER_BRUTAL_OLED,
@@ -238,7 +240,8 @@ internal object MainScreensLogic {
     }
 
     /** The channel's signature templates, YouTube, Shorts and Spectrum. */
-    val signature = listOf(StudioPreset.PAREDAO, StudioPreset.SHORT_PAREDAO,
+    val signature: List<StudioPreset> get() = if (AveeSyncTest.enabled)
+        listOf(StudioPreset.SHORT_BARRAS_BAILE) else listOf(StudioPreset.PAREDAO, StudioPreset.SHORT_PAREDAO,
         StudioPreset.TURBO_REDLINE, StudioPreset.SHORT_TURBO_REDLINE,
         StudioPreset.LASER_CAGE, StudioPreset.SHORT_LASER_CAGE,
         StudioPreset.COVER_BLACK_PLAYER, StudioPreset.SHORT_BLACK_PLAYER,

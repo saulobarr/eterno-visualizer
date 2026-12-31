@@ -656,7 +656,7 @@ data class CoverStageControls(
         tagSize = tagSize.unit(.45f),
         tagOffsetY = tagOffsetY.unit(0f),
         tagColorHex = StudioHex.safe(tagColorHex, "#FFFFFF")
-    )
+    ).let { AveeSyncTest.controls(it) }
 
     /** True when the player card replaces the square and the overlay texts. */
     val playerOn: Boolean get() = playerStyle != CoverPlayerStyle.OFF

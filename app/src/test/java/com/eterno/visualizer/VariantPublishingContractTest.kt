@@ -61,7 +61,7 @@ class VariantPublishingContractTest {
         assertTrue(gradle.contains("applicationIdSuffix = \".alpha\""))
         assertTrue(gradle.contains("create(\"alpha\")"))
         assertTrue(gradle.contains("manifestPlaceholders[\"eternoAppLabel\"] = \"Eterno Studio Beta\""))
-        assertTrue(gradle.contains("manifestPlaceholders[\"eternoAppLabel\"] = \"Eterno Studio Alpha\""))
+        assertTrue(gradle.contains("manifestPlaceholders[\"eternoAppLabel\"] = \"Eterno Teste Sync\""))
         assertTrue(gradle.contains("manifestPlaceholders[\"eternoAppLabel\"] = \"Eterno Studio\""))
         // Current release identity.
         assertTrue(gradle.contains("versionCode = 228"))

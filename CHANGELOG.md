@@ -2,6 +2,13 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [Teste Sync · AveePlayer separado] — 2026-12-31
+
+- Pedido do fundador após testar a 1.85: app de teste separado, sem atualizar por cima do Beta oficial, só com o sistema AveePlayer de áudio para isolar a sincronização — suspeita de que o analisador em tempo real e o modo Avee estavam se misturando no app principal.
+- Novo build type `syncTest`: pacote `com.eterno.visualizer.synctest`, nome **Eterno Teste Sync**, mesma chave registrada, release própria `teste-sync` com `Eterno-Teste-Sync.apk`. Instala ao lado do Beta; projetos do oficial intactos.
+- No teste, kicks/grade/rítmo são removidos da timeline antes do renderer; aba Áudio/Resposta sonora só AveePlayer; Reação ao beat só Avee; shake contínuo proporcional ao mesmo envelope das linhas/barras, sem lista de hits. Espectro/envelope PCM no tempo de mídia continua (é o que iguala prévia e MP4), sem detecção de kicks.
+- Testes: `AveeSyncTestBlock186Test`.
+
 ## [1.85.0-shake-direto · Shake do ataque real, sem adivinhar beat] — 2026-12-31
 
 - **Vídeo 16:56 (Foretoken Slowed):** primeira metade reage muito bem; após a transição/drop, com dois beats ao mesmo tempo (kick + 808/cowbell), o shake sai fora da hora — "ele está tentando adivinhar aonde está o Beat e sai muito tarde ou muito cedo". O AveePlayer não tem etapa de análise tentando adivinhar beats: é reação direta e contínua ao som.

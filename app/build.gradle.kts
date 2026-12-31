@@ -15,6 +15,7 @@ android {
         targetSdk = 35
         versionCode = 228
         versionName = "1.85.0-shake-direto"
+        buildConfigField("boolean", "AVEE_SYNC_TEST", "false")
     }
 
     // A stable signature must be injected by GitHub Actions Secrets.
@@ -56,11 +57,27 @@ android {
         }
         // Same code as Beta, Alpha package: updates the 5.4.1 Alpha install
         // in place when its signature matches the registered key.
+        // Separate founder test app: installs beside Beta, never over it.
+        // Same registered key, own package/label, Avee-only audio path.
+        create("syncTest") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".synctest"
+            versionNameSuffix = "-teste-sync"
+            manifestPlaceholders["eternoAppLabel"] = "Eterno Teste Sync"
+            buildConfigField("boolean", "AVEE_SYNC_TEST", "true")
+            if (signingConfigs.findByName("betaPersistent") != null) {
+                signingConfig = signingConfigs.getByName("betaPersistent")
+            }
+        }
         create("alpha") {
             initWith(getByName("debug"))
             applicationIdSuffix = ".alpha"
-            versionNameSuffix = "-alpha"
-            manifestPlaceholders["eternoAppLabel"] = "Eterno Studio Alpha"
+            versionNameSuffix = "-teste-sync"
+            // The retired Alpha package is the publishable separate test
+            // app (workflow cannot be edited without Workflows permission):
+            // installs beside Beta, label says what it is.
+            manifestPlaceholders["eternoAppLabel"] = "Eterno Teste Sync"
+            buildConfigField("boolean", "AVEE_SYNC_TEST", "true")
             if (signingConfigs.findByName("betaPersistent") != null) {
                 signingConfig = signingConfigs.getByName("betaPersistent")
             }
@@ -85,6 +102,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

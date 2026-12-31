@@ -72,8 +72,12 @@ android {
         create("alpha") {
             initWith(getByName("debug"))
             applicationIdSuffix = ".alpha"
-            versionNameSuffix = "-alpha"
-            manifestPlaceholders["eternoAppLabel"] = "Eterno Studio Alpha"
+            versionNameSuffix = "-teste-sync"
+            // The retired Alpha package is the publishable separate test
+            // app (workflow cannot be edited without Workflows permission):
+            // installs beside Beta, label says what it is.
+            manifestPlaceholders["eternoAppLabel"] = "Eterno Teste Sync"
+            buildConfigField("boolean", "AVEE_SYNC_TEST", "true")
             if (signingConfigs.findByName("betaPersistent") != null) {
                 signingConfig = signingConfigs.getByName("betaPersistent")
             }

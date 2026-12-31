@@ -96,7 +96,7 @@ class TemplateContinuoBlock180Test {
         val panel = src("TemplateFramePanel.kt")
         assertTrue(panel.contains(
             "if (frame.edgeFinish == TemplateEdgeFinish.REFLETOR)"))
-        assertTrue(panel.contains("sempre " ))
+        assertTrue(panel.contains("estrutura do template"))
         assertTrue(TemplateEdgeFinish.SUAVE.label
             .contains("contínuo"))
     }

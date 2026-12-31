@@ -29,7 +29,7 @@ import org.json.JSONObject
  */
 enum class TemplateEdgeFinish(val label: String, val subtitle: String) {
     SUAVE("Tradicional (contínuo)",
-        "Template sempre cheio: diminuir afasta a câmera e mostra mais do fundo contínuo, sem margem colorida"),
+        "Template sempre cheio: diminuir encolhe a estrutura dentro do quadro e mostra mais do fundo contínuo, sem margem colorida"),
     MOLDURA("Moldura",
         "Template contínuo e cheio, com moldura neon arredondada em volta do conjunto"),
     CHEIO("Cheio até a borda",

@@ -45,7 +45,10 @@ uniform float uKick;          // continuous reaction 0..~1.4
 uniform float uGlitch;        // glitch drive 0..1 (vidro)
 uniform float uMotion;        // how lively the tape and the ribbon are
 uniform float uControls;      // 1 = buttons, ring and clocks
-uniform float uBadge30;       // 1 = "30" digits in the ring (on by default)
+uniform float uBadge30;       // 1 = badge digits in the ring (on by default)
+uniform float uBadgeValue;    // badge number 0..999 (30 by default)
+uniform float uBadgeSize;     // badge digit size multiplier
+uniform vec3 uBadgeColor;     // badge digit colour
 uniform float uFrameScale;    // 1.78.0 whole-template composite scale (AA compensation)
 uniform float uProgress;      // song progress 0..1
 uniform float uElapsed;       // seconds
@@ -207,13 +210,15 @@ float clockMask(vec2 p, vec2 pos, float h, float secs, bool neg, float align) {
     return glyph(g, vec2(fx - k, (p.y - pos.y) / h + 0.5), h);
 }
 
-// Two digits centred at pos.
+// Badge digits centred at pos: 1..3 digits, steady at any size.
 float numMask(vec2 p, vec2 pos, float h, float value) {
+    float n = value >= 100.0 ? 3.0 : (value >= 10.0 ? 2.0 : 1.0);
     float adv = h * ADV;
-    float fx = (p.x - (pos.x - adv)) / adv;
-    if (fx < 0.0 || fx >= 2.0 || abs(p.y - pos.y) > h * 0.5) return 0.0;
+    float fx = (p.x - (pos.x - adv * n * 0.5)) / adv;
+    if (fx < 0.0 || fx >= n || abs(p.y - pos.y) > h * 0.5) return 0.0;
     float k = floor(fx);
-    int g = int(k < 0.5 ? floor(value / 10.0) : mod(value, 10.0));
+    float place = pow(10.0, n - 1.0 - k);
+    int g = int(mod(floor(value / place), 10.0));
     return glyph(g, vec2(fx - k, (p.y - pos.y) / h + 0.5), h);
 }
 
@@ -260,12 +265,13 @@ vec4 preview(vec2 q, float halfW) {
         // thin glyph strokes survive the composite downscale at any
         // whole-template size without appearing/disappearing.
         if (uBadge30 > 0.5) {
-            float dm = numMask(q, rc, 0.056, 30.0);
-            dm = max(dm, numMask(q + vec2(pq, 0.0), rc, 0.056, 30.0));
-            dm = max(dm, numMask(q - vec2(pq, 0.0), rc, 0.056, 30.0));
-            dm = max(dm, numMask(q + vec2(0.0, pq), rc, 0.056, 30.0));
-            dm = max(dm, numMask(q - vec2(0.0, pq), rc, 0.056, 30.0));
-            o = over(o, vec3(1.0), min(dm * 1.6, 1.0) * open);
+            float bh = 0.056 * clamp(uBadgeSize, 0.5, 1.6);
+            float dm = numMask(q, rc, bh, uBadgeValue);
+            dm = max(dm, numMask(q + vec2(pq, 0.0), rc, bh, uBadgeValue));
+            dm = max(dm, numMask(q - vec2(pq, 0.0), rc, bh, uBadgeValue));
+            dm = max(dm, numMask(q + vec2(0.0, pq), rc, bh, uBadgeValue));
+            dm = max(dm, numMask(q - vec2(0.0, pq), rc, bh, uBadgeValue));
+            o = over(o, uBadgeColor, min(dm * 1.6, 1.0) * open);
         }
         // Stop button (right): it breathes with the beat.
         vec2 sc = vec2(rx, ly);

@@ -258,11 +258,43 @@ internal fun CoverPlayerGroup(c: CoverStageControls, set: (CoverStageControls) -
             CompactToggle("Abrir e fechar animado", c.playerIntro) { set(c.copy(playerIntro = it)) }
             if (c.playerStyle == CoverPlayerStyle.PREVIEW) {
                 CompactToggle("Barras da música", c.playerBars) { set(c.copy(playerBars = it)) }
-                CompactToggle("Selo 30 no círculo", c.player3d.custom.badge30) {
+                CompactToggle("Selo no círculo (número)", c.player3d.custom.badge30) {
                     set(c.copy(player3d = c.player3d.copy(
                         custom = c.player3d.custom.copy(badge30 = it))))
                 }
-                Text("O 30 fica fixo no círculo, sem piscar, em qualquer tamanho. " +
+                if (c.player3d.custom.badge30) {
+                    CompactLevel("Número do selo",
+                        c.player3d.custom.badgeNumber.toFloat(), 0f..999f,
+                        display = c.player3d.custom.badgeNumber.toString(),
+                        default = 30f) {
+                        set(c.copy(player3d = c.player3d.copy(
+                            custom = c.player3d.custom.copy(
+                                badgeNumber = it.roundToInt()))))
+                    }
+                    CompactLevel("Tamanho do selo", c.player3d.custom.badgeSize,
+                        0.5f..1.6f,
+                        display = "${(c.player3d.custom.badgeSize * 100).roundToInt()}%",
+                        default = 1f) {
+                        set(c.copy(player3d = c.player3d.copy(
+                            custom = c.player3d.custom.copy(badgeSize = it))))
+                    }
+                    Text("Cor do selo", color = muted, fontSize = 11.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for ((label, hex) in listOf("Branco" to "",
+                                "Vermelho" to "#FF2A2A", "Rosa" to "#FF2E88",
+                                "Roxo" to "#8B3DFF", "Dourado" to "#FFC93D",
+                                "Ciano" to "#00E5FF")) {
+                            EternoChip(label = label, selected =
+                                c.player3d.custom.badgeColorHex == hex, onClick = {
+                                set(c.copy(player3d = c.player3d.copy(
+                                    custom = c.player3d.custom.copy(
+                                        badgeColorHex = hex))))
+                            })
+                        }
+                    }
+                }
+                Text("O número fica fixo no círculo, sem piscar, em qualquer tamanho. " +
+                    "Padrão 30; troque pelo número que quiser. " +
                     "Desligue se quiser só o progresso da música no círculo.",
                     color = muted, fontSize = 11.sp)
                 if (!c.playerBars) Text("Sem as barras, fica só o quadro enchendo com o progresso.",

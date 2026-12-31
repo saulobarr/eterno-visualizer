@@ -33,10 +33,18 @@ data class CoverPlayerCustom(
      * still turns it off.
      */
     val badge30: Boolean = true,
+    /** 1.78.0: number inside the ring, founder-editable (30 by default, 0..999). */
+    val badgeNumber: Int = 30,
+    /** Badge digit size multiplier (0.5..1.6, 1 = approved look). */
+    val badgeSize: Float = 1f,
+    /** Badge digit colour HEX; empty = white (approved look). */
+    val badgeColorHex: String = "",
 ) {
     fun sanitized() = copy(
         redBars = clean(redBars, MIN_RED_BARS, MAX_RED_BARS),
         templateScale = clean(templateScale, MIN_TEMPLATE_SCALE, MAX_TEMPLATE_SCALE),
+        badgeNumber = badgeNumber.coerceIn(0, 999),
+        badgeSize = clean(badgeSize, 0.5f, 1.6f),
     )
 
     companion object {

@@ -1566,6 +1566,9 @@ internal object CoverStageJson {
         put("playerRedBars", c.player3d.custom.redBars.toDouble())
         put("playerTemplateScale", c.player3d.custom.templateScale.toDouble())
         put("playerBadge30", c.player3d.custom.badge30)
+        put("playerBadgeNumber", c.player3d.custom.badgeNumber)
+        put("playerBadgeSize", c.player3d.custom.badgeSize.toDouble())
+        put("playerBadgeColor", c.player3d.custom.badgeColorHex)
         put("endEnabled", c.endEnabled)
         put("endSeconds", c.endSeconds.toDouble())
         put("endLayout", c.endLayout.name)
@@ -1756,6 +1759,9 @@ internal object CoverStageJson {
                     // Absent (old project) = off: the digits stop
                     // appearing, ring and progress stay as saved.
                     badge30 = o.optBoolean("playerBadge30", true),
+                    badgeNumber = o.optInt("playerBadgeNumber", 30),
+                    badgeSize = o.optDouble("playerBadgeSize", 1.0).toFloat(),
+                    badgeColorHex = o.optString("playerBadgeColor", ""),
                 ),
             ),
             hookFx = CoverHookFx(

@@ -172,17 +172,21 @@ vec3 backdrop(vec2 p) {
     // Kaleidoscope: fold the cover into mirrored wedges turning slowly,
     // liquid warp breathing with the bass. No cover = brand gradient folded.
     float speed = uBackdrop.y;
-    vec2 bp = p * (1.0 - 0.035 * kick * uBackdrop.x);
+    // 1.78.0: rotation phase is media time ONLY. Adding the kick
+    // envelope to the angle made the wedges jump forward on the
+    // beat and fall back as it decayed — the ugly restart loop
+    // the founder saw. The beat now only breathes brightness and
+    // warp amplitude over the continuous motion, never resets it.
+    vec2 bp = p;
     float r = length(bp * vec2(0.82, 1.0));
-    float ang = atan(bp.y, bp.x) + t * 0.045 * speed +
-        0.05 * kick * uBackdrop.x;
+    float ang = atan(bp.y, bp.x) + t * 0.045 * speed;
     float sector = 2.0 * PI / max(uBackdrop.z, 2.0);
     float a = mod(ang, sector);
     a = abs(a - sector * 0.5);
     vec2 dir = vec2(cos(a), sin(a));
     vec2 uv = dir * r * 0.62 + 0.5;
     float warp = (0.35 + 0.65 * clamp(uIntensity, 0.0, 1.0)) *
-        (0.6 + 0.4 * kick);
+        (0.85 + 0.15 * kick);
     uv += 0.035 * warp * vec2(
         sin(uv.y * 9.0 + t * 0.55 * speed),
         cos(uv.x * 8.0 - t * 0.45 * speed));

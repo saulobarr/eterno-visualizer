@@ -5905,7 +5905,7 @@ void main() {
         float ka = abs(mod(aa, wedge) - wedge * 0.5);
         float mixA = mix(aa, ka + floor(aa / wedge) * wedge,
             clamp(uFxBg.z, 0.0, 1.0));
-        float sw = uFxBg.w * (0.9 * exp(-rr * 2.2) + 0.25 * kickEnv);
+        float sw = uFxBg.w * (0.9 * exp(-rr * 2.2) + 0.10 * sin(uTime * 0.6)); // continuous phase, never kick-reset
         vec2 np = vec2(cos(mixA + sw), sin(mixA + sw)) * rr;
         np.x /= max(0.1, uAspectRatio);
         rawUv = np + 0.5;

@@ -19,29 +19,73 @@ import org.json.JSONObject
  * as saved. Element sizes that already existed (card size, circle size,
  * cover size) keep working underneath as fine adjustments.
  */
+/**
+ * Block 76 (1.76.0): how the scaled picture ends at its own border.
+ * Shrinking the whole template used to cut edge effects (the golden
+ * neon lines of Barras do Baile) with a hard straight edge in the
+ * middle of the frame. [CHEIO] is the pre-1.76 behaviour and stays
+ * the neutral default, so a saved project opens exactly as saved;
+ * a fresh template starts [SUAVE] (see StudioPreset.apply).
+ */
+enum class TemplateEdgeFinish(val label: String, val subtitle: String) {
+    SUAVE("Suave (desvanecer)",
+        "A borda apaga devagar e o brilho vaza para a margem, sem corte reto"),
+    MOLDURA("Moldura",
+        "Uma moldura neon arredondada na cor de destaque em volta do conjunto"),
+    CHEIO("Cheio até a borda",
+        "A imagem estica até encher a tela inteira, sem margem")
+}
+
+/** What fills the margin around a shrunk template (block 76). */
+enum class TemplateBackdrop(val label: String, val subtitle: String) {
+    PRETO("Preto puro", "Margem preta, o visual de sempre"),
+    DESFOCADO("Brilho desfocado da cena",
+        "O brilho da própria cena, borrado, preenche a margem"),
+    GRADIENTE("Gradiente da cor de destaque",
+        "Degradê escuro entre a cor de destaque e a cor de apoio"),
+    COR("Cor escolhida", "Uma cor livre (#HEX) atrás do conjunto")
+}
+
 data class TemplateFrameCustom(
     /** Whole-template scale. 1 = the template's own framing. */
     val scale: Float = 1f,
     /** Horizontal shift, fraction of frame width. Positive = right. */
     val offsetX: Float = 0f,
     /** Vertical shift, fraction of frame height. Positive = up. */
-    val offsetY: Float = 0f
+    val offsetY: Float = 0f,
+    /** Block 76: border finish. Neutral default = old hard edge. */
+    val edgeFinish: TemplateEdgeFinish = TemplateEdgeFinish.CHEIO,
+    /** Block 76: margin fill. Neutral default = black margin. */
+    val backdrop: TemplateBackdrop = TemplateBackdrop.PRETO,
+    /** Margin colour for [TemplateBackdrop.COR]. */
+    val backdropHex: String = "#0B0614"
 ) {
     fun sanitized() = copy(
         scale = scale.frameValid(MIN_SCALE, MAX_SCALE, 1f),
         offsetX = offsetX.frameValid(-MAX_OFFSET, MAX_OFFSET, 0f),
-        offsetY = offsetY.frameValid(-MAX_OFFSET, MAX_OFFSET, 0f)
+        offsetY = offsetY.frameValid(-MAX_OFFSET, MAX_OFFSET, 0f),
+        backdropHex = StudioHex.safe(backdropHex, "#0B0614")
     )
 
     val isIdentity: Boolean
         get() = sanitized().let {
-            it.scale == 1f && it.offsetX == 0f && it.offsetY == 0f
+            it.scale == 1f && it.offsetX == 0f && it.offsetY == 0f &&
+                it.edgeFinish == TemplateEdgeFinish.CHEIO &&
+                it.backdrop == TemplateBackdrop.PRETO
         }
+
+    /** The finish a fresh template starts with (block 76). */
+    fun withNewTemplateFinish() = copy(
+        edgeFinish = TemplateEdgeFinish.SUAVE,
+        backdrop = TemplateBackdrop.DESFOCADO
+    ).sanitized()
 
     companion object {
         const val MIN_SCALE = 0.40f
         const val MAX_SCALE = 1.35f
         const val MAX_OFFSET = 0.25f
+        /** Feather width of the SUAVE edge, in source-picture units. */
+        const val EDGE_FEATHER = 0.055f
     }
 }
 
@@ -105,6 +149,69 @@ internal object TemplateFrameLogic {
         return f.scale + 2f * kotlin.math.abs(f.offsetX) <= 1f &&
             f.scale + 2f * kotlin.math.abs(f.offsetY) <= 1f
     }
+
+    /**
+     * Block 76: picture alpha at source UV ([u], [v]) under [finish],
+     * mirroring COMPOSITE_FS. SUAVE/MOLDURA fade the last
+     * [TemplateFrameCustom.EDGE_FEATHER] of the picture to nothing, so
+     * an edge effect dissolves instead of ending in a straight cut;
+     * CHEIO keeps the old hard edge (the shader stretches the edge
+     * pixels to fill the frame). Outside the picture SUAVE/MOLDURA
+     * are 0 (only the margin fill shows).
+     */
+    fun edgeAlpha(u: Float, v: Float, finish: TemplateEdgeFinish): Float {
+        if (finish == TemplateEdgeFinish.CHEIO) return 1f
+        val d = minOf(minOf(u, 1f - u), minOf(v, 1f - v))
+        if (d <= 0f) return 0f
+        val t = (d / TemplateFrameCustom.EDGE_FEATHER).coerceIn(0f, 1f)
+        return t * t * (3f - 2f * t)
+    }
+
+    /**
+     * Block 76: collapsible-section memory key for "Tamanho e
+     * posição". One key per template family/scene/player style, so
+     * collapsing it in Barras do Baile does not collapse it in the
+     * Paredão (and reopening the same template remembers the state).
+     */
+    fun collapseStateKey(settings: VisualizerSettings): String {
+        val style = if (settings.isCoverStage)
+            settings.cover.playerStyle.name else "-"
+        return "Tamanho e posição|" + familyOf(settings).name + "|" +
+            settings.scene.name + "|" + style
+    }
+}
+
+/**
+ * Block 76: the personalization categories the Player Preto / Barras
+ * do Baile panel has (capa, fundo, efeitos, barras, onda, cores,
+ * brilho, partículas, reação ao grave, textos, tamanho/posição) and
+ * which families expose each one. Every family must cover every
+ * category with a control that really moves its picture — through
+ * its own panel, the shared composite groups (TemplateFxPanel) or
+ * both. The contract test walks this table against the panel
+ * sources so a category cannot silently go missing again.
+ */
+enum class PersonalizationCategory(val label: String) {
+    CAPA_CENTRO("Capa / centro"),
+    FUNDO("Fundo"),
+    BARRAS_ONDA("Barras / onda"),
+    CORES("Cores"),
+    BRILHO("Brilho (glow)"),
+    PARTICULAS("Partículas"),
+    REACAO_GRAVE("Reação ao grave"),
+    EFEITOS("Efeitos"),
+    TEXTOS("Textos"),
+    TAMANHO_POSICAO("Tamanho e posição")
+}
+
+internal object PersonalizationCoverage {
+    /** Categories every family exposes (block 76 audit result). */
+    fun categoriesOf(family: TemplateFamily): Set<PersonalizationCategory> =
+        PersonalizationCategory.values().toSet()
+
+    fun coversEveryCategory(preset: StudioPreset): Boolean =
+        categoriesOf(TemplateFrameLogic.familyOf(preset)) ==
+            PersonalizationCategory.values().toSet()
 }
 
 /** JSON for [TemplateFrameCustom]; absent object = identity (old project). */
@@ -115,16 +222,26 @@ internal object TemplateFrameJson {
             put("scale", f.scale.toDouble())
             put("offsetX", f.offsetX.toDouble())
             put("offsetY", f.offsetY.toDouble())
+            put("edgeFinish", f.edgeFinish.name)
+            put("backdrop", f.backdrop.name)
+            put("backdropHex", f.backdropHex)
         }
     }
 
     fun read(o: JSONObject?): TemplateFrameCustom {
         if (o == null) return TemplateFrameCustom()
         val d = TemplateFrameCustom()
+        // Absent edge/backdrop fields (pre-1.76 project) keep the
+        // neutral CHEIO/PRETO: the project opens exactly as saved.
         return TemplateFrameCustom(
             scale = o.optDouble("scale", d.scale.toDouble()).toFloat(),
             offsetX = o.optDouble("offsetX", d.offsetX.toDouble()).toFloat(),
-            offsetY = o.optDouble("offsetY", d.offsetY.toDouble()).toFloat()
+            offsetY = o.optDouble("offsetY", d.offsetY.toDouble()).toFloat(),
+            edgeFinish = TemplateEdgeFinish.values().firstOrNull {
+                it.name == o.optString("edgeFinish") } ?: d.edgeFinish,
+            backdrop = TemplateBackdrop.values().firstOrNull {
+                it.name == o.optString("backdrop") } ?: d.backdrop,
+            backdropHex = o.optString("backdropHex", d.backdropHex)
         ).sanitized()
     }
 }

@@ -39,6 +39,9 @@ uniform float uLight;
 uniform float uAtmos;
 uniform float uImpactFx;
 uniform float uCenterMode;
+uniform float uCenterSize;
+uniform float uCenterY;
+uniform float uBarsLength;
 uniform float uHasLogo;
 uniform float uLogoAspect;
 uniform float uDetail;
@@ -189,8 +192,8 @@ void main() {
     col = mix(col, metal, trussMask * 0.92);
 
     // ---- Central P3 LED-Matrix Jumbotron (Cover, SS crowned, or Custom Logo) ----
-    vec2 screenHalf = mix(vec2(0.36, 0.25), vec2(0.33, 0.30), portrait) * (1.0 + 0.028 * kick * drive);
-    vec2 screenC = mix(cageC + vec2(0.0, 0.01), cageC + vec2(0.0, 0.04), portrait);
+    vec2 screenHalf = mix(vec2(0.36, 0.25), vec2(0.33, 0.30), portrait) * clamp(uCenterSize, 0.5, 1.6) * (1.0 + 0.028 * kick * drive);
+    vec2 screenC = mix(cageC + vec2(0.0, 0.01), cageC + vec2(0.0, 0.04), portrait) + vec2(0.0, uCenterY);
     vec2 spRel = p - screenC;
     float scrD = sdBox(spRel, screenHalf, 0.026);
     float scrMask = 1.0 - smoothstep(-0.003, 0.003, scrD);
@@ -207,7 +210,7 @@ void main() {
         // Background spectrum bars inside the LED wall.
         float bu = clamp(abs(cellCp.x) * 0.92 + 0.04, 0.0, 1.0);
         float bv = texture(uBands, vec2(bu, 0.5)).r;
-        float barFill = step(cellCp.y * 0.5 + 0.5, bv * 0.85 * (0.65 + 0.45 * drive));
+        float barFill = step(cellCp.y * 0.5 + 0.5, bv * 0.85 * clamp(uBarsLength, 0.3, 2.0) * (0.65 + 0.45 * drive));
         pix += mix(uColor1, uColor0, cellUv.y) * barFill * 0.35;
 
         float energy = (0.95 + 0.50 * kick + 0.40 * uDrop) * light;

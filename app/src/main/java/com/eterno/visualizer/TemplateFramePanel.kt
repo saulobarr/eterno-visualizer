@@ -1,12 +1,10 @@
 package com.eterno.visualizer
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Surface
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -14,20 +12,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.eterno.visualizer.ui.components.EternoChip
 import kotlin.math.roundToInt
 
 /**
- * Block 75: "Tamanho e posição" — always open at the top of
- * Personalizar → Visual, in Simple and Advanced alike, for every
- * template. The founder asked for the size control three times; it must
- * never hide inside a collapsed section again. Below the framing, the
- * shortcuts each family really uses (bars open/closed, wave height,
- * accent HEX, kaleidoscope shake) so the essentials of the Player Preto
- * style personalization are one glance away in every template; the full
- * panel of the template follows underneath, unchanged.
+ * Block 75: "Tamanho e posição" at the top of Personalizar → Visual,
+ * in Simple and Advanced alike, for every template. Block 76: it is
+ * collapsible like every other section (the founder found the
+ * locked-open card eating the screen) — born open the first time,
+ * and the open/closed memory is per template family/scene, so
+ * collapsing it in one template does not hide it in the next. Below
+ * the framing, the shortcuts each family really uses (bars
+ * open/closed, wave height, accent HEX, kaleidoscope shake); the
+ * full panel of the template follows underneath.
  */
 @Composable
 internal fun TemplateFrameGroup(
@@ -37,20 +36,11 @@ internal fun TemplateFrameGroup(
     val frame = settings.templateFrame.sanitized()
     fun set(next: TemplateFrameCustom) =
         onSettingsChange(settings.copy(templateFrame = next.sanitized()))
-    Surface(
-        shape = RoundedCornerShape(20.dp), color = PanelBg,
-        border = BorderStroke(1.dp,
-            com.eterno.visualizer.ui.components.EternoBrush.Edge)
-    ) {
-        Column(
-            Modifier.fillMaxWidth().padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text("Tamanho e posição", color = PanelText,
-                fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-            Text("O conjunto inteiro: capa, título, barras e onda juntos, " +
-                "sem cortar nas bordas nem nas zonas do TikTok.",
-                color = PanelSecondary, fontSize = 11.sp)
+    PersonalizationGroup("00", "Tamanho e posição",
+        "O conjunto inteiro: capa, título, barras e onda juntos, " +
+            "sem cortar nas bordas nem nas zonas do TikTok",
+        initiallyExpanded = true,
+        stateKey = TemplateFrameLogic.collapseStateKey(settings)) {
             CompactLevel("Tamanho geral do template", frame.scale,
                 TemplateFrameCustom.MIN_SCALE..TemplateFrameCustom.MAX_SCALE,
                 display = "${(frame.scale * 100).roundToInt()}%",
@@ -72,8 +62,38 @@ internal fun TemplateFrameGroup(
                     frame.offsetY < -.005f -> "↓ ${(-frame.offsetY * 100).roundToInt()}%"
                     else -> "Centro"
                 }, default = 0f) { set(frame.copy(offsetY = it)) }
+            // Block 76: shrinking must not cut edge effects straight
+            // (the golden lines of Barras do Baile). Fresh templates
+            // start Suave; saved projects keep what they had.
+            Text("Acabamento da borda", color = PanelText, fontSize = 12.sp)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                TemplateEdgeFinish.values().forEach { finish ->
+                    EternoChip(finish.label, frame.edgeFinish == finish,
+                        { set(frame.copy(edgeFinish = finish)) })
+                }
+            }
+            Text(frame.edgeFinish.subtitle + ".",
+                color = PanelSecondary, fontSize = 11.sp)
+            Text("Fundo ao redor do conjunto", color = PanelText,
+                fontSize = 12.sp)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                TemplateBackdrop.values().forEach { backdrop ->
+                    EternoChip(backdrop.label, frame.backdrop == backdrop,
+                        { set(frame.copy(backdrop = backdrop)) })
+                }
+            }
+            Text(frame.backdrop.subtitle +
+                ". Aparece na margem quando o tamanho geral diminui.",
+                color = PanelSecondary, fontSize = 11.sp)
+            if (frame.backdrop == TemplateBackdrop.COR) {
+                QuickHexSetting("Cor do fundo ao redor (#RRGGBB)",
+                    frame.backdropHex) {
+                    set(frame.copy(backdropHex = it))
+                }
+            }
             TemplateFrameShortcuts(settings, onSettingsChange)
-        }
     }
 }
 
@@ -188,9 +208,22 @@ private fun TemplateFrameShortcuts(
             }
         }
         settings.isCoverStage -> {
-            // Cover layouts without a player: the accent paints ring,
-            // extras and beat colour through the cover panel below; the
-            // framing above is the missing piece this block adds.
+            // Block 76: cover layouts without a player get the accent
+            // shortcuts too (effects colour + ring colour, the same
+            // fields the full cover panel below edits).
+            val c = settings.cover
+            fun update(next: CoverStageControls) =
+                onSettingsChange(settings.copy(cover = next))
+            QuickHexSetting("Cor de destaque dos efeitos (#RRGGBB)",
+                c.extrasColorHex) {
+                update(c.copy(extrasColor = CoverFxColor.CUSTOM,
+                    extrasColorHex = it))
+            }
+            QuickHexSetting("Cor do anel em volta da capa (#RRGGBB)",
+                c.ringColorHex) {
+                update(c.copy(ringColor = CoverFxColor.CUSTOM,
+                    ringColorHex = it))
+            }
             Text("Capa, fundo, anel e partículas continuam no painel " +
                 "completo logo abaixo.",
                 color = PanelSecondary, fontSize = 11.sp)
@@ -219,7 +252,7 @@ private fun TemplateFrameShortcuts(
  * series with a fallback colour mid-keystroke.
  */
 @Composable
-private fun QuickHexSetting(label: String, currentHex: String,
+internal fun QuickHexSetting(label: String, currentHex: String,
                             onValid: (String) -> Unit) {
     var text by remember(currentHex) { mutableStateOf(currentHex) }
     HexSetting(label, text) { typed ->

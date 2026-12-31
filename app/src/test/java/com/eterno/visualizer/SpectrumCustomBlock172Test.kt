@@ -236,10 +236,10 @@ class SpectrumCustomBlock172Test {
             MainScreensLogic.searchTemplates("preenchimento"))
     }
 
-    @Test fun versionIs1750PersonalizacaoGeral218() {
+    @Test fun versionIs1760PersonalizacaoCompleta219() {
         val gradle = (File("app/build.gradle.kts").takeIf { it.exists() }
             ?: File("build.gradle.kts")).readText()
-        assertTrue(gradle.contains("versionCode = 218"))
-        assertTrue(gradle.contains("versionName = \"1.75.0-personalizacao-geral\""))
+        assertTrue(gradle.contains("versionCode = 219"))
+        assertTrue(gradle.contains("versionName = \"1.76.0-personalizacao-completa\""))
     }
 }

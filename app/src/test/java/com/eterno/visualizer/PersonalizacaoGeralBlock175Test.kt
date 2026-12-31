@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Block 75 (1.75.0-personalizacao-geral): the founder tested 1.74.0,
+ * Block 75 (1.76.0-personalizacao-completa): the founder tested 1.74.0,
  * approved the kaleidoscope, and asked three times for the size
  * personalization — Barras do Baile filled the whole 9:16 frame, the
  * kaleidoscope controls hid inside a collapsed section in Simple mode
@@ -56,13 +56,17 @@ class PersonalizacaoGeralBlock175Test {
             .all { TemplateFrameLogic.hasWholeTemplateSize(it) })
     }
 
-    @Test fun sizeControlIsVisibleFirstAndNeverCollapsed() {
+    @Test fun sizeControlIsVisibleFirstAndCollapsibleSince176() {
         val panel = src("TemplateFramePanel.kt")
         assertTrue(panel.contains("CompactLevel(\"Tamanho geral do template\""))
         assertTrue(panel.contains("\"Posição horizontal do template\""))
         assertTrue(panel.contains("\"Posição vertical do template\""))
-        // Always-open card, not a collapsible PersonalizationGroup.
-        assertTrue(!panel.contains("PersonalizationGroup("))
+        // 1.76.0: collapsible like the other sections, born open,
+        // memory per template family/scene (founder: the locked-open
+        // card ate the screen).
+        assertTrue(panel.contains("PersonalizationGroup("))
+        assertTrue(panel.contains("initiallyExpanded = true"))
+        assertTrue(panel.contains("collapseStateKey(settings)"))
         // First thing in the Visual tab, before every family panel,
         // in Simple and Advanced alike (no advanced gate around it).
         val tabs = src("EternoPersonalizationTabs.kt")
@@ -76,7 +80,7 @@ class PersonalizacaoGeralBlock175Test {
         // A group collapsed in one template no longer stays collapsed
         // for the next template's group in the same slot.
         assertTrue(src("EternoPersonalizationPanel.kt")
-            .contains("rememberSaveable(title)"))
+            .contains("rememberSaveable(stateKey)"))
         // Kaleidoscope/cover editor tab reads like the black player's.
         assertTrue(src("VisualizerEditorTabs.kt")
             .contains("settings.isCoverStage || settings.isKaleidoPlayer"))
@@ -90,8 +94,10 @@ class PersonalizacaoGeralBlock175Test {
             "uniform2f(compositeProgram, \"uTemplateOffset\""))
         assertTrue(renderer.contains("uniform float uTemplateScale;"))
         assertTrue(renderer.contains("uniform vec2 uTemplateOffset;"))
-        // Shrinking paints black margins, never a stretched edge.
-        assertTrue(renderer.contains("float inside = step(0.0, rawUv.x)"))
+        // 1.76.0: shrinking fades the border (Suave) over the margin
+        // fill instead of the old hard straight cut.
+        assertTrue(renderer.contains("float edgeAlpha"))
+        assertTrue(renderer.contains("uEdgeFinish"))
         // Driver-refusal blit fallback honours the same framing.
         assertTrue(renderer.contains("val dstW = (width * frame.scale)"))
         // Identity is exact: 100% centred samples the same UV.
@@ -124,10 +130,12 @@ class PersonalizacaoGeralBlock175Test {
             StudioPreset.SHORT_BLACK_PLAYER.apply()
                 .copy(templateFrame = TemplateFrameCustom(scale = 1.2f)))
         assertEquals(0.82f, applied.templateFrame.scale, 0f)
-        // Every other fresh template still starts at its own 100%.
+        // Every other fresh template still starts at its own 100%
+        // (1.76.0: with the Suave border finish + blurred margin).
         for (preset in StudioPreset.values()) {
             if (preset == StudioPreset.SHORT_BARRAS_BAILE) continue
-            assertEquals(preset.label, TemplateFrameCustom(),
+            assertEquals(preset.label,
+                TemplateFrameCustom().withNewTemplateFinish(),
                 preset.apply().templateFrame)
         }
     }
@@ -193,11 +201,11 @@ class PersonalizacaoGeralBlock175Test {
         assertEquals(0.55f, switched.kaleidoPlayer.motion.shake, 0f)
     }
 
-    @Test fun versionIs1750PersonalizacaoGeral218() {
+    @Test fun versionIs1760PersonalizacaoCompleta219() {
         val gradle = (File("app/build.gradle.kts").takeIf { it.exists() }
             ?: File("build.gradle.kts")).readText()
-        assertTrue(gradle.contains("versionCode = 218"))
+        assertTrue(gradle.contains("versionCode = 219"))
         assertTrue(gradle.contains(
-            "versionName = \"1.75.0-personalizacao-geral\""))
+            "versionName = \"1.76.0-personalizacao-completa\""))
     }
 }

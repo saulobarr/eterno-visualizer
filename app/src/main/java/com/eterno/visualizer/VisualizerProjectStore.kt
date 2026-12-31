@@ -256,6 +256,9 @@ internal object VisualizerProjectStore {
                 put("shockwave", pc.shockwave.toDouble())
                 put("preDropSuction", pc.preDropSuction.toDouble())
                 put("lensRain", pc.lensRain.toDouble())
+                put("centerSize", pc.centerSize.toDouble())
+                put("centerY", pc.centerY.toDouble())
+                put("titleSize", pc.titleSize.toDouble())
             })
             // 1.69.0: grouped controls for Turbo Dash & Laser Cage stages.
             put("signatureStage", JSONObject().apply {
@@ -269,10 +272,15 @@ internal object VisualizerProjectStore {
                 put("showTitle", sc.showTitle)
                 put("customPrimaryHex", sc.customPrimaryHex)
                 put("customSupportHex", sc.customSupportHex)
+                put("centerSize", sc.centerSize.toDouble())
+                put("centerY", sc.centerY.toDouble())
+                put("barsLength", sc.barsLength.toDouble())
+                put("titleSize", sc.titleSize.toDouble())
             })
             put("spectrumRing", SpectrumRingJson.write(s.spectrumRing))
             put("kaleidoPlayer", KaleidoPlayerJson.write(s.kaleidoPlayer))
             put("templateFrame", TemplateFrameJson.write(s.templateFrame))
+            put("templateFx", TemplateFxJson.write(s.templateFx))
             put("exportSize", s.exportSize.name)
             put("exportFps", s.exportFps)
             put("cover", CoverStageJson.write(s.cover))
@@ -514,7 +522,10 @@ internal object VisualizerProjectStore {
                         customSupportHex = o.optString("customSupportHex", defaults.customSupportHex),
                         shockwave = param("shockwave", defaults.shockwave),
                         preDropSuction = param("preDropSuction", defaults.preDropSuction),
-                        lensRain = param("lensRain", defaults.lensRain)
+                        lensRain = param("lensRain", defaults.lensRain),
+                        centerSize = param("centerSize", defaults.centerSize),
+                        centerY = param("centerY", defaults.centerY),
+                        titleSize = param("titleSize", defaults.titleSize)
                     ).sanitized()
                 } ?: ParedaoControls(),
                 signatureStage = json.optJSONObject("signatureStage")?.let { o ->
@@ -532,13 +543,19 @@ internal object VisualizerProjectStore {
                         impactFx = param("impactFx", defaults.impactFx),
                         showTitle = o.optBoolean("showTitle", defaults.showTitle),
                         customPrimaryHex = o.optString("customPrimaryHex", defaults.customPrimaryHex),
-                        customSupportHex = o.optString("customSupportHex", defaults.customSupportHex)
+                        customSupportHex = o.optString("customSupportHex", defaults.customSupportHex),
+                        centerSize = param("centerSize", defaults.centerSize),
+                        centerY = param("centerY", defaults.centerY),
+                        barsLength = param("barsLength", defaults.barsLength),
+                        titleSize = param("titleSize", defaults.titleSize)
                     ).sanitized()
                 } ?: SignatureStageControls(),
                 spectrumRing = SpectrumRingJson.read(json.optJSONObject("spectrumRing")),
                 kaleidoPlayer = KaleidoPlayerJson.read(json.optJSONObject("kaleidoPlayer")),
                 // 1.75.0: absent in old projects = 100% centred, as saved.
                 templateFrame = TemplateFrameJson.read(json.optJSONObject("templateFrame")),
+                // 1.76.0: absent in old projects = neutral, as saved.
+                templateFx = TemplateFxJson.read(json.optJSONObject("templateFx")),
                 cover = CoverStageJson.read(json.optJSONObject("cover")),
                 exportSize = runCatching { enumValueOf<ExportSize>(json.optString("exportSize")) }
                     .getOrDefault(d.exportSize),

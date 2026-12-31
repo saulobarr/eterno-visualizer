@@ -99,7 +99,7 @@ class PersonalizacaoGeralBlock175Test {
         assertTrue(renderer.contains("float edgeAlpha"))
         assertTrue(renderer.contains("uEdgeFinish"))
         // Driver-refusal blit fallback honours the same framing.
-        assertTrue(renderer.contains("val dstW = (width * frame.scale)"))
+        assertTrue(renderer.contains("val dstW = (width * blitScale)"))
         // Identity is exact: 100% centred samples the same UV.
         val (u, v) = TemplateFrameLogic.sourceUv(0.23f, 0.77f,
             TemplateFrameCustom(), 9f / 16f)

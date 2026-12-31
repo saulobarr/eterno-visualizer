@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Block 75 (1.76.0-personalizacao-completa): the founder tested 1.74.0,
+ * Block 75 (1.77.0-personalizacao-total): the founder tested 1.74.0,
  * approved the kaleidoscope, and asked three times for the size
  * personalization — Barras do Baile filled the whole 9:16 frame, the
  * kaleidoscope controls hid inside a collapsed section in Simple mode
@@ -201,11 +201,11 @@ class PersonalizacaoGeralBlock175Test {
         assertEquals(0.55f, switched.kaleidoPlayer.motion.shake, 0f)
     }
 
-    @Test fun versionIs1760PersonalizacaoCompleta219() {
+    @Test fun versionIs1770PersonalizacaoTotal220() {
         val gradle = (File("app/build.gradle.kts").takeIf { it.exists() }
             ?: File("build.gradle.kts")).readText()
-        assertTrue(gradle.contains("versionCode = 219"))
+        assertTrue(gradle.contains("versionCode = 220"))
         assertTrue(gradle.contains(
-            "versionName = \"1.76.0-personalizacao-completa\""))
+            "versionName = \"1.77.0-personalizacao-total\""))
     }
 }

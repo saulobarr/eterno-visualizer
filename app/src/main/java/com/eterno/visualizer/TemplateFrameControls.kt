@@ -201,7 +201,17 @@ enum class PersonalizationCategory(val label: String) {
     REACAO_GRAVE("Reação ao grave"),
     EFEITOS("Efeitos"),
     TEXTOS("Textos"),
-    TAMANHO_POSICAO("Tamanho e posição")
+    TAMANHO_POSICAO("Tamanho e posição"),
+    // Block 77: the rest of the Barras do Baile panel, no exceptions.
+    ANEL("Anel em volta do centro"),
+    VINHETA_COR_BEAT("Vinheta e cor no beat"),
+    EFEITOS_20("Efeitos 2.0"),
+    CAMERA_CINEMA("Câmera de cinema"),
+    DIRETOR_DROP("Diretor do drop"),
+    DISTORCAO_FUNDO("Distorção do fundo"),
+    VHS("VHS e tela"),
+    ENTRADA_SAIDA("Entrada e saída"),
+    ACABAMENTO_BORDA("Acabamento da borda")
 }
 
 internal object PersonalizationCoverage {

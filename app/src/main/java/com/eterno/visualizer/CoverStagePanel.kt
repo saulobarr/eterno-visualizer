@@ -258,6 +258,13 @@ internal fun CoverPlayerGroup(c: CoverStageControls, set: (CoverStageControls) -
             CompactToggle("Abrir e fechar animado", c.playerIntro) { set(c.copy(playerIntro = it)) }
             if (c.playerStyle == CoverPlayerStyle.PREVIEW) {
                 CompactToggle("Barras da música", c.playerBars) { set(c.copy(playerBars = it)) }
+                CompactToggle("Selo 30 no círculo", c.player3d.custom.badge30) {
+                    set(c.copy(player3d = c.player3d.copy(
+                        custom = c.player3d.custom.copy(badge30 = it))))
+                }
+                Text("Desligado, o círculo mostra só o progresso da música, sem o número 30. " +
+                    "Ligado, o 30 fica fixo no círculo, sem piscar.",
+                    color = muted, fontSize = 11.sp)
                 if (!c.playerBars) Text("Sem as barras, fica só o quadro enchendo com o progresso.",
                     color = muted, fontSize = 11.sp)
                 // 1.64.0: Player Preto personalização. The two red bands and the

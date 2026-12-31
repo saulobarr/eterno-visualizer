@@ -26,6 +26,13 @@ data class CoverPlayerCustom(
     val redBars: Float = 1f,
     /** Whole-template zoom: cover, title, bands and tape together (.4 .. 1.35). */
     val templateScale: Float = 1f,
+    /**
+     * 1.77.0: the "30" digits inside the progress ring. Off by
+     * default in every player template (the founder: it should not
+     * appear); the ring and its progress arc always stay. Turning
+     * it on draws it steadily, never blinking.
+     */
+    val badge30: Boolean = false,
 ) {
     fun sanitized() = copy(
         redBars = clean(redBars, MIN_RED_BARS, MAX_RED_BARS),

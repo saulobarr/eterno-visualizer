@@ -261,11 +261,11 @@ class KaleidoPlayerBlock174Test {
             StudioScene.KALEIDO_PLAYER))
     }
 
-    @Test fun versionIs1760PersonalizacaoCompleta219() {
+    @Test fun versionIs1770PersonalizacaoTotal220() {
         val gradle = (File("app/build.gradle.kts").takeIf { it.exists() }
             ?: File("build.gradle.kts")).readText()
-        assertTrue(gradle.contains("versionCode = 219"))
+        assertTrue(gradle.contains("versionCode = 220"))
         assertTrue(gradle.contains(
-            "versionName = \"1.76.0-personalizacao-completa\""))
+            "versionName = \"1.77.0-personalizacao-total\""))
     }
 }

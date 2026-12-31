@@ -211,3 +211,228 @@ private fun TemplateFxReactionGroup(args: TemplateFxPanelArgs) {
         }
     }
 }
+
+/**
+ * Block 77 (1.77.0): the rest of the Barras do Baile / Player Preto
+ * panel — centro e anel, fundo e distorção, vinheta e cor no beat,
+ * Efeitos 2.0, câmera de cinema, diretor do drop, VHS e entrada e
+ * saída — as shared groups in EVERY template, Shorts and long,
+ * wired to the composite. Neutral defaults keep the approved look.
+ */
+@Composable
+internal fun TemplateFxFullGroups(args: TemplateFxPanelArgs) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        TemplateFxCenterGroup(args)
+        TemplateFxDistortGroup(args)
+        TemplateFxBeatGroup(args)
+        TemplateFxStageGroup(args)
+        TemplateFxScreenGroup(args)
+    }
+}
+
+@Composable
+private fun TemplateFxCenterGroup(args: TemplateFxPanelArgs) {
+    val settings = args.settings
+    val fx = settings.templateFx.sanitized()
+    fun setFx(next: TemplateFxCustom) = args.onSettingsChange(
+        settings.copy(templateFx = next.sanitized()))
+    PersonalizationGroup("77", "Centro, capa e anel",
+        "Tamanho, posição, cantos e anel neon em qualquer template", true,
+        stateKey = "Centro, capa e anel|" +
+            TemplateFrameLogic.familyOf(settings).name) {
+        CompactLevel("Tamanho do centro", fx.center.scale, 0.6f..1.6f,
+            display = pct(fx.center.scale), default = 1f) {
+            setFx(fx.copy(center = fx.center.copy(scale = it))) }
+        CompactLevel("Posição horizontal do centro", fx.center.offsetX,
+            -0.4f..0.4f, display = pct(fx.center.offsetX), default = 0f) {
+            setFx(fx.copy(center = fx.center.copy(offsetX = it))) }
+        CompactLevel("Posição vertical do centro", fx.center.offsetY,
+            -0.4f..0.4f, display = pct(fx.center.offsetY), default = 0f) {
+            setFx(fx.copy(center = fx.center.copy(offsetY = it))) }
+        CompactLevel("Cantos arredondados", fx.center.corner, 0f..1f,
+            display = pct(fx.center.corner), default = 0f) {
+            setFx(fx.copy(center = fx.center.copy(corner = it))) }
+        CompactLevel("Anel neon em volta do centro", fx.center.ring,
+            0f..1.5f, display = pct(fx.center.ring), default = 0f) {
+            setFx(fx.copy(center = fx.center.copy(ring = it))) }
+        if (fx.center.ring > 0.001f) {
+            CompactLevel("Tamanho do anel", fx.center.ringSize, 0.4f..1.8f,
+                display = pct(fx.center.ringSize), default = 1f) {
+                setFx(fx.copy(center = fx.center.copy(ringSize = it))) }
+            CompactLevel("Giro do anel", fx.center.ringSpin, -2f..2f,
+                display = pct(fx.center.ringSpin), default = 0f) {
+                setFx(fx.copy(center = fx.center.copy(ringSpin = it))) }
+        }
+        Text("100% e centro é o visual de sempre. O anel usa a cor " +
+            "de destaque do template e pulsa no grave.",
+            color = PanelSecondary, fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun TemplateFxDistortGroup(args: TemplateFxPanelArgs) {
+    val settings = args.settings
+    val fx = settings.templateFx.sanitized()
+    fun setFx(next: TemplateFxCustom) = args.onSettingsChange(
+        settings.copy(templateFx = next.sanitized()))
+    PersonalizationGroup("77", "Fundo e distorção",
+        "Desfoque, espelho, caleidoscópio, redemoinho e ondulação", true,
+        stateKey = "Fundo e distorção|" +
+            TemplateFrameLogic.familyOf(settings).name) {
+        CompactLevel("Desfoque do fundo", fx.background.blur, 0f..1f,
+            display = pct(fx.background.blur), default = 0f) {
+            setFx(fx.copy(background = fx.background.copy(blur = it))) }
+        CompactLevel("Espelho (lados)", fx.background.mirror, 0f..1f,
+            display = pct(fx.background.mirror), default = 0f) {
+            setFx(fx.copy(background = fx.background.copy(mirror = it))) }
+        CompactLevel("Caleidoscópio", fx.background.kaleido, 0f..1f,
+            display = pct(fx.background.kaleido), default = 0f) {
+            setFx(fx.copy(background = fx.background.copy(kaleido = it))) }
+        CompactLevel("Redemoinho / líquido", fx.background.swirl, 0f..1f,
+            display = pct(fx.background.swirl), default = 0f) {
+            setFx(fx.copy(background = fx.background.copy(swirl = it))) }
+        CompactLevel("Ondulação (água)", fx.background.ripple, 0f..1f,
+            display = pct(fx.background.ripple), default = 0f) {
+            setFx(fx.copy(background = fx.background.copy(ripple = it))) }
+    }
+}
+
+@Composable
+private fun TemplateFxBeatGroup(args: TemplateFxPanelArgs) {
+    val settings = args.settings
+    val fx = settings.templateFx.sanitized()
+    fun setFx(next: TemplateFxCustom) = args.onSettingsChange(
+        settings.copy(templateFx = next.sanitized()))
+    PersonalizationGroup("77", "Vinheta, cor no beat e drop",
+        "Vinheta no beat, cor no beat, diretor do drop e glitch", true,
+        stateKey = "Vinheta, cor no beat e drop|" +
+            TemplateFrameLogic.familyOf(settings).name) {
+        CompactLevel("Vinheta no beat", fx.beat.vignetteBeat, 0f..1.5f,
+            display = pct(fx.beat.vignetteBeat), default = 0f) {
+            setFx(fx.copy(beat = fx.beat.copy(vignetteBeat = it))) }
+        CompactLevel("Cor no beat", fx.beat.beatColor, 0f..1.5f,
+            display = pct(fx.beat.beatColor), default = 0f) {
+            setFx(fx.copy(beat = fx.beat.copy(beatColor = it))) }
+        CompactLevel("Cor da imagem (tinta geral)", fx.beat.tint, 0f..1f,
+            display = pct(fx.beat.tint), default = 0f) {
+            setFx(fx.copy(beat = fx.beat.copy(tint = it))) }
+        CompactLevel("Diretor do drop (soco no kick)", fx.beat.dropPunch,
+            0f..1.5f, display = pct(fx.beat.dropPunch), default = 0f) {
+            setFx(fx.copy(beat = fx.beat.copy(dropPunch = it))) }
+        CompactLevel("Glitch em fatias no kick", fx.beat.glitchSlice,
+            0f..1f, display = pct(fx.beat.glitchSlice), default = 0f) {
+            setFx(fx.copy(beat = fx.beat.copy(glitchSlice = it))) }
+        CompactLevel("Brilho passando (sheen)", fx.beat.sheen, 0f..1f,
+            display = pct(fx.beat.sheen), default = 0f) {
+            setFx(fx.copy(beat = fx.beat.copy(sheen = it))) }
+        Text("Tudo em 0% fica desligado, sem flash nem estrobo.",
+            color = PanelSecondary, fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun TemplateFxStageGroup(args: TemplateFxPanelArgs) {
+    val settings = args.settings
+    val fx = settings.templateFx.sanitized()
+    fun setFx(next: TemplateFxCustom) = args.onSettingsChange(
+        settings.copy(templateFx = next.sanitized()))
+    PersonalizationGroup("77", "Efeitos 2.0",
+        "Grade neon, aurora, túnel, raios, bokeh e linha de onda", true,
+        stateKey = "Efeitos 2.0|" +
+            TemplateFrameLogic.familyOf(settings).name) {
+        CompactLevel("Grade neon", fx.stage.grid, 0f..1f,
+            display = pct(fx.stage.grid), default = 0f) {
+            setFx(fx.copy(stage = fx.stage.copy(grid = it))) }
+        CompactLevel("Aurora", fx.stage.aurora, 0f..1f,
+            display = pct(fx.stage.aurora), default = 0f) {
+            setFx(fx.copy(stage = fx.stage.copy(aurora = it))) }
+        CompactLevel("Túnel neon", fx.stage.tunnel, 0f..1f,
+            display = pct(fx.stage.tunnel), default = 0f) {
+            setFx(fx.copy(stage = fx.stage.copy(tunnel = it))) }
+        CompactLevel("Raios de luz", fx.stage.rays, 0f..1f,
+            display = pct(fx.stage.rays), default = 0f) {
+            setFx(fx.copy(stage = fx.stage.copy(rays = it))) }
+        CompactLevel("Bokeh", fx.stage.bokeh, 0f..1f,
+            display = pct(fx.stage.bokeh), default = 0f) {
+            setFx(fx.copy(stage = fx.stage.copy(bokeh = it))) }
+        CompactLevel("Linha de onda", fx.stage.waveLine, 0f..1f,
+            display = pct(fx.stage.waveLine), default = 0f) {
+            setFx(fx.copy(stage = fx.stage.copy(waveLine = it))) }
+        CompactLevel("Velocidade dos efeitos", fx.stage.speed, 0.2f..3f,
+            display = pct(fx.stage.speed), default = 1f) {
+            setFx(fx.copy(stage = fx.stage.copy(speed = it))) }
+        // Particle style/colour (the amount lives in Partículas above).
+        Text("Estilo das partículas", color = PanelText, fontSize = 12.sp)
+        androidx.compose.foundation.layout.Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("Poeira", "Faíscas", "Brasas", "Neve", "Purpurina")
+                .forEachIndexed { index, label ->
+                    com.eterno.visualizer.ui.components.EternoChip(label,
+                        fx.particles.style == index) {
+                        setFx(fx.copy(particles =
+                            fx.particles.copy(style = index)))
+                    }
+                }
+        }
+        Text("Cor das partículas", color = PanelText, fontSize = 12.sp)
+        androidx.compose.foundation.layout.Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("Destaque", "Branco", "Apoio").forEachIndexed { index, label ->
+                com.eterno.visualizer.ui.components.EternoChip(label,
+                    fx.particles.colorMode == index) {
+                    setFx(fx.copy(particles =
+                        fx.particles.copy(colorMode = index)))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TemplateFxScreenGroup(args: TemplateFxPanelArgs) {
+    val settings = args.settings
+    val fx = settings.templateFx.sanitized()
+    fun setFx(next: TemplateFxCustom) = args.onSettingsChange(
+        settings.copy(templateFx = next.sanitized()))
+    PersonalizationGroup("77", "Câmera de cinema, VHS e entrada",
+        "Dolly, deriva, faixas de cinema, VHS, fade e gancho", true,
+        stateKey = "Câmera de cinema, VHS e entrada|" +
+            TemplateFrameLogic.familyOf(settings).name) {
+        CompactLevel("Câmera de cinema (aproximação)", fx.screen.dolly,
+            0f..1f, display = pct(fx.screen.dolly), default = 0f) {
+            setFx(fx.copy(screen = fx.screen.copy(dolly = it))) }
+        CompactLevel("Movimento aleatório (deriva)", fx.screen.drift,
+            0f..1f, display = pct(fx.screen.drift), default = 0f) {
+            setFx(fx.copy(screen = fx.screen.copy(drift = it))) }
+        CompactLevel("Faixas pretas de cinema", fx.screen.letterbox,
+            0f..1f, display = pct(fx.screen.letterbox), default = 0f) {
+            setFx(fx.copy(screen = fx.screen.copy(letterbox = it))) }
+        CompactLevel("VHS · linhas de varredura", fx.screen.scanlines,
+            0f..1f, display = pct(fx.screen.scanlines), default = 0f) {
+            setFx(fx.copy(screen = fx.screen.copy(scanlines = it))) }
+        CompactLevel("VHS · faixa de tracking", fx.screen.tracking,
+            0f..1f, display = pct(fx.screen.tracking), default = 0f) {
+            setFx(fx.copy(screen = fx.screen.copy(tracking = it))) }
+        CompactLevel("VHS · linhas tremendo", fx.screen.jitter,
+            0f..1f, display = pct(fx.screen.jitter), default = 0f) {
+            setFx(fx.copy(screen = fx.screen.copy(jitter = it))) }
+        CompactLevel("VHS · chuvisco da fita", fx.screen.tapeNoise,
+            0f..1f, display = pct(fx.screen.tapeNoise), default = 0f) {
+            setFx(fx.copy(screen = fx.screen.copy(tapeNoise = it))) }
+        CompactLevel("Tela de tubo (CRT)", fx.screen.crt,
+            0f..1f, display = pct(fx.screen.crt), default = 0f) {
+            setFx(fx.copy(screen = fx.screen.copy(crt = it))) }
+        CompactLevel("Duotone", fx.screen.duotone,
+            0f..1f, display = pct(fx.screen.duotone), default = 0f) {
+            setFx(fx.copy(screen = fx.screen.copy(duotone = it))) }
+        CompactLevel("Entrada suave (fade in)", fx.screen.fadeInSec,
+            0f..4f, display = "${fx.screen.fadeInSec}s", default = 0f) {
+            setFx(fx.copy(screen = fx.screen.copy(fadeInSec = it))) }
+        CompactLevel("Saída suave (fade out)", fx.screen.fadeOutSec,
+            0f..4f, display = "${fx.screen.fadeOutSec}s", default = 0f) {
+            setFx(fx.copy(screen = fx.screen.copy(fadeOutSec = it))) }
+        CompactLevel("Gancho no começo (zoom)", fx.screen.hookZoom,
+            0f..1f, display = pct(fx.screen.hookZoom), default = 0f) {
+            setFx(fx.copy(screen = fx.screen.copy(hookZoom = it))) }
+    }
+}

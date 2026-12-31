@@ -45,6 +45,7 @@ uniform float uKick;          // continuous reaction 0..~1.4
 uniform float uGlitch;        // glitch drive 0..1 (vidro)
 uniform float uMotion;        // how lively the tape and the ribbon are
 uniform float uControls;      // 1 = buttons, ring and clocks
+uniform float uBadge30;       // 1 = "30" digits in the ring (off by default)
 uniform float uProgress;      // song progress 0..1
 uniform float uElapsed;       // seconds
 uniform float uTotal;         // song length, seconds
@@ -251,7 +252,13 @@ vec4 preview(vec2 q, float halfW) {
         o = over(o, vec3(0.92), strokeq(lr - 0.058, 0.0065) * open);
         float ang = fract(atan(dv.x, dv.y) / (2.0 * PI));
         o = over(o, uAccent, strokeq(lr - 0.074, 0.0045 * rb) * step(ang, uProgress) * 0.95 * open);
-        o = over(o, vec3(1.0), numMask(q, rc, 0.052, 30.0) * open);
+        // 1.77.0: digits only when the creator turns the badge on;
+        // steady alpha (no beat/intro flicker beyond the player fade).
+        if (uBadge30 > 0.5)
+            // Boosted mask: thin glyph strokes alias/flicker when the
+            // whole template is shrunk in the composite (75% print).
+            o = over(o, vec3(1.0),
+                min(numMask(q, rc, 0.056, 30.0) * 1.5, 1.0) * open);
         // Stop button (right): it breathes with the beat.
         vec2 sc = vec2(rx, ly);
         o = over(o, vec3(1.0), fillq(length(q - sc) - 0.058 * (1.0 + 0.07 * k)) * open);

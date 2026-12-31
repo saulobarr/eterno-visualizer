@@ -269,6 +269,18 @@ internal class BeatSyncAnalyzer(private val sampleRate: Int, private val initial
 
     init { require(sampleRate in 8000..192000) }
 
+    /** Feeds [frames] of silence (a PTS gap in the decoded stream). */
+    fun acceptSilence(frames: Long) {
+        if (frames <= 0L) return
+        val zeros = FloatArray(4096)
+        var left = frames
+        while (left > 0L) {
+            val n = minOf(left, zeros.size.toLong()).toInt()
+            accept(zeros, n)
+            left -= n
+        }
+    }
+
     fun accept(samples: FloatArray, count: Int = samples.size) {
         for (i in 0 until count) {
             val sample = samples[i].coerceIn(-1f, 1f)
@@ -461,7 +473,13 @@ internal class BeatSyncAnalyzer(private val sampleRate: Int, private val initial
         val loudness = BeatSyncLevels.loudness(bassDb, punchDb)
         val framed = KickPicker.pick(timestamps, scores, bassDb, punchDb, midDb,
             sampleRate.toFloat() / hop, sharpScores, clickDb, onset::attackDb)
-        val picked = KickPicker.Result(onset.refine(framed.timesUs), framed.strengths, framed.bassNotesUs)
+        val refined = onset.refine(framed.timesUs)
+        // Priming samples before media zero are not musical hits.
+        val kept = refined.indices.filter { refined[it] >= 0L }
+        val picked = KickPicker.Result(
+            LongArray(kept.size) { refined[kept[it]] },
+            FloatArray(kept.size) { framed.strengths[kept[it]] },
+            framed.bassNotesUs.filter { it >= 0L }.toLongArray())
         val rhythm = BeatSyncRhythmDetector.analyze(timestamps, snareNovelty.toArray(),
             hatNovelty.toArray(), picked.timesUs, bassLevels, scores.toFloatArray())
         val emphasized = KickPicker.emphasizeGrid(picked.timesUs, picked.strengths, rhythm.beatGridUs)
@@ -483,7 +501,7 @@ internal class BeatSyncAnalyzer(private val sampleRate: Int, private val initial
             LongArray(kickTimes.size) { kickTimes[it] },
             FloatArray(strengths.size) { strengths[it] },
             sampleRate,
-            max(0L, totalSamples * 1_000_000L / sampleRate),
+            max(0L, initialTimeUs + totalSamples * 1_000_000L / sampleRate),
             spectrogram,
             rhythm,
             intensity, lowSpectrum, beat, AudioPunchLevels.encode(punchFrames),
@@ -925,7 +943,9 @@ internal object KickPicker {
         for (i in 2 until n - 2) {
             val score = scores[i]
             if (score < .23f) continue
-            if (score < scores[i - 1] || score <= scores[i + 1] || score < scores[i - 2] || score < scores[i + 2]) continue
+            // Earliest frame of a plateau: the attack starts there, not where the
+            // novelty curve finally stops rising a hop or two later.
+            if (score < scores[i - 1] || score < scores[i + 1] || score < scores[i - 2] || score < scores[i + 2]) continue
             val low = max(0, i - localFrames)
             val high = min(n, i + localFrames + 1)
             val neighborhood = ((prefix[high] - prefix[low] - score) / max(1, high - low - 1)).toFloat()
@@ -960,6 +980,14 @@ internal object KickPicker {
             val moment = times[i].coerceAtLeast(0L)
             // Snare/clap: body above the sub and a noisy mid burst. Not a kick.
             if (punchPeak - lowPeak > SNARE_PUNCH_DB && midPeak - peak > SNARE_MID_DB) continue
+            // Snare/cowbell over a held 808: the sub is already loud, so the old
+            // body-above-sub test misses it. A real kick makes the low band itself
+            // jump; a snare mostly jumps in punch+mid while the low band barely moves.
+            var lowBefore = 0.0
+            for (k in max(0, i - 5)..max(0, i - 2)) lowBefore += 10.0.pow(lowDb[k] / 10.0)
+            val lowRise = lowPeak - (10.0 * log10(lowBefore / max(1, count) + 1e-12)).toFloat()
+            if (midPeak - peak > -32f && lowRise < 2.5f &&
+                punchRise > lowRise + 8f) continue
             // Attack sharpness for a punchless onset: the per-hop sub rise when known.
             var attack = score
             if (sharp != null) { attack = 0f; for (k in max(0, i - 1)..min(n - 1, i + 1)) attack = max(attack, sharp[k]) }
@@ -974,13 +1002,13 @@ internal object KickPicker {
             if (candPeaks.isNotEmpty() && moment - lastAccepted < 170_000L) {
                 val previous = candPeaks.last()
                 if (moment - lastAccepted < 85_000L) {
+                    // Same hit seen again a few hops later: keep the EARLIEST attack
+                    // time (moving to the stronger later frame made kicks land late),
+                    // but let the strength/click reflect the whole hit.
                     if (peak > previous) {
-                        candTimes[candTimes.lastIndex] = moment
                         candPeaks[candPeaks.lastIndex] = peak
-                        // A kick with an 808 starting on top keeps the click it had.
                         candClick[candClick.lastIndex] = max(candClick.last(), clickRise(clickDb, i, n))
                         candTonal[candTonal.lastIndex] = peak - after < SUSTAIN_DB
-                        lastAccepted = moment
                     }
                     continue
                 }

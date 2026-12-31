@@ -17,7 +17,7 @@ import org.junit.Test
  * into every template, every control wired to the composite or
  * the overlay passes; Kaleido reacts to continuous bass too.
  */
-@org.junit.Ignore("diagnostic") class CatalogoCopiadoBlock178Test {
+class CatalogoCopiadoBlock178Test {
     private fun src(name: String) =
         (File("app/src/main/java/com/eterno/visualizer/$name")
             .takeIf { it.exists() }
@@ -80,7 +80,7 @@ import org.junit.Test
         }
     }
 
-    @org.junit.Ignore("diagnostic") @Test fun everyCatalogControlMovesThePicture() {
+    @Test fun everyCatalogControlMovesThePicture() {
         val base = CoverCatalogFx.merge(TemplateFxCustom(),
             CoverStageControls())
         // Untouched catalog: only the alive beat pulse is added.

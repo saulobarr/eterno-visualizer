@@ -38,8 +38,10 @@ class CatalogoCopiadoBlock178Test {
         assertTrue(shader.contains("uniform float uFrameScale"))
         assertTrue(shader.contains("clamp(uFrameScale, 0.35, 1.35)"))
         assertTrue(shader.contains("max(0.0065, 2.2 * pq)"))
+        // Block 81: continuous camera shrinks in scene space, so
+        // the compensation only applies in the explicit Refletor.
         assertTrue(src("EternoGpuPreview.kt").contains(
-            "uniform1f(p, \"uFrameScale\", s.templateFrame.sanitized().scale)"))
+            "if (s.templateFrame.continuous) 1f"))
         // Root fix in the 1.75 size/position pass itself: the
         // composite downscale samples a 3x3 box over the footprint
         // one output pixel covers, never a single bilinear tap.

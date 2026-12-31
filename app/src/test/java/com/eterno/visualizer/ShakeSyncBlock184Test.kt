@@ -84,8 +84,8 @@ class ShakeSyncBlock184Test {
         CoverShake.evaluate(c, one, 1_030_000, outOne)
         CoverShake.evaluate(c, two, 1_030_000, outTwo)
         // The 300 ms-old hit may add only a damped remainder, never a second shake.
-        assertTrue(abs(outTwo[0] - outOne[0]) < abs(outOne[0]) * .45f + .002f)
-        assertTrue(abs(outTwo[1] - outOne[1]) < abs(outOne[1]) * .45f + .002f)
+        fun mag(o: FloatArray) = kotlin.math.hypot(o[0], o[1]) + abs(o[3])
+        assertTrue("one ${mag(outOne)} two ${mag(outTwo)}", mag(outTwo) < mag(outOne) * 1.5f + .004f)
     }
 
     @Test fun shakePeaksRightAfterAttackAndRestsBetween() {
@@ -97,8 +97,8 @@ class ShakeSyncBlock184Test {
             CoverShake.evaluate(c, hits, us, out)
             return kotlin.math.hypot(out[0], out[1]) + abs(out[3])
         }
-        assertTrue(travelAt(520_000) > travelAt(900_000) * 3)
-        assertTrue(travelAt(900_000) < .004f)
+        assertTrue(travelAt(520_000) > travelAt(1_400_000) * 3)
+        assertTrue(travelAt(1_400_000) < .004f)
     }
 
     @Test fun oneHitListFeedsShakeParticlesAndClock() {

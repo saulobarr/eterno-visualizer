@@ -994,6 +994,9 @@ internal class EternoGpuRenderer(
                 // (no bloom/shake/grain) instead of drawing with an invalid
                 // program. 1.75.0: the blit still honours the whole-template
                 // size/position, over black, so the framing never lies.
+                // 1.76.0: the border finish/margin/grade live in the
+                // composite, so this rare fallback keeps the framing
+                // and the plain black margin until the shader links.
                 val frame = s.templateFrame.sanitized()
                 val dstW = (width * frame.scale).toInt().coerceAtLeast(1)
                 val dstH = (height * frame.scale).toInt().coerceAtLeast(1)
@@ -1097,6 +1100,35 @@ internal class EternoGpuRenderer(
                 uniform1f(compositeProgram, "uKickAge", if (kickValid) engine.kickAgeMs * .001f else -1f)
                 uniform1f(compositeProgram, "uKickStrength", rawKick)
                 uniform1f(compositeProgram, "uTime", mediaTimeMs / 1000f)
+                // 1.76.0: border finish + margin fill + shared grade /
+                // background dim / particles / pulse, every scene.
+                // Neutral values reproduce the pre-1.76 picture.
+                val fx = s.templateFx.sanitized()
+                uniform1f(compositeProgram, "uEdgeFinish",
+                    frame.edgeFinish.ordinal.toFloat())
+                uniform1f(compositeProgram, "uBackdrop",
+                    frame.backdrop.ordinal.toFloat())
+                val backdropColor = StudioHex.color(frame.backdropHex,
+                    androidx.compose.ui.graphics.Color.Black)
+                uniform3f(compositeProgram, "uBackdropColor",
+                    backdropColor.red, backdropColor.green, backdropColor.blue)
+                val accent = TemplateFxLogic.accentColor(s)
+                val support = TemplateFxLogic.supportColor(s)
+                uniform3f(compositeProgram, "uAccentColor",
+                    accent.red, accent.green, accent.blue)
+                uniform3f(compositeProgram, "uSupportColor",
+                    support.red, support.green, support.blue)
+                uniform3f(compositeProgram, "uGrade",
+                    fx.color.brightness, fx.color.contrast,
+                    fx.color.saturation)
+                uniform1f(compositeProgram, "uBackgroundDim",
+                    fx.background.dim)
+                uniform3f(compositeProgram, "uParticles",
+                    fx.particles.amount, fx.particles.size,
+                    fx.particles.speed)
+                uniform1f(compositeProgram, "uPulseZoom",
+                    TemplateFxLogic.pulseZoomAmount(fx,
+                        if (kickValid) engine.kickAgeMs else -1f, rawKick))
                 GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
             }
         }
@@ -1473,8 +1505,9 @@ internal class EternoGpuRenderer(
         val layout = ParedaoLayout.frame(height > width)
         uniform2f(p, "uWallHalf", layout.wallHalfX, layout.wallHalfY)
         uniform2f(p, "uWallC", 0f, layout.wallCenterY)
-        uniform2f(p, "uPanelHalf", layout.panelHalfX, layout.panelHalfY)
-        uniform2f(p, "uPanelC", 0f, layout.panelCenterY)
+        uniform2f(p, "uPanelHalf", layout.panelHalfX * controls.centerSize,
+            layout.panelHalfY * controls.centerSize)
+        uniform2f(p, "uPanelC", 0f, layout.panelCenterY + controls.centerY)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         drawParedaoTitle(s)
     }
@@ -1488,7 +1521,8 @@ internal class EternoGpuRenderer(
         val title = s.songTitle.trim().ifEmpty { s.centerText.trim() }
         val artist = s.songArtist.trim()
         if (title.isEmpty() && artist.isEmpty()) return
-        drawStageFooterTitle(title, artist, paredao.resolvedPrimary())
+        drawStageFooterTitle(title, artist, paredao.resolvedPrimary(),
+            titleScale = paredao.titleSize)
     }
 
     /** 1.69.0 — Painel Turbo / Redline and Gaiola de Lasers: lazy-compiled procedural stages. */
@@ -1575,6 +1609,9 @@ internal class EternoGpuRenderer(
         })
         uniform1f(prog, "uDetail", if (s.quality == RenderQuality.ECO &&
             fixedMediaTimeUs == null) 0f else 1f)
+        uniform1f(prog, "uCenterSize", controls.centerSize)
+        uniform1f(prog, "uCenterY", controls.centerY)
+        uniform1f(prog, "uBarsLength", controls.barsLength)
         val primary = controls.resolvedPrimary()
         val support = controls.resolvedSupport()
         uniform3f(prog, "uColor0", primary.red, primary.green, primary.blue)
@@ -1588,7 +1625,8 @@ internal class EternoGpuRenderer(
         val title = s.songTitle.trim().ifEmpty { s.centerText.trim() }
         val artist = s.songArtist.trim()
         if (title.isEmpty() && artist.isEmpty()) return
-        drawStageFooterTitle(title, artist, controls.resolvedPrimary())
+        drawStageFooterTitle(title, artist, controls.resolvedPrimary(),
+            titleScale = controls.titleSize)
     }
 
     private fun drawStageFooterTitle(title: String, artist: String,
@@ -5699,6 +5737,18 @@ uniform float uLensRain;
 uniform float uKickAge;
 uniform float uKickStrength;
 uniform float uTime;
+// 1.76.0: border finish (0 suave, 1 moldura, 2 cheio), margin fill
+// (0 preto, 1 brilho desfocado, 2 gradiente, 3 cor), shared grade,
+// background dim, particles and kick pulse. Neutral = old picture.
+uniform float uEdgeFinish;
+uniform float uBackdrop;
+uniform vec3 uBackdropColor;
+uniform vec3 uAccentColor;
+uniform vec3 uSupportColor;
+uniform vec3 uGrade;
+uniform float uBackgroundDim;
+uniform vec3 uParticles;
+uniform float uPulseZoom;
 out vec4 frag;
 float compHash(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
@@ -5719,13 +5769,38 @@ vec3 compRain(vec2 p, float scale, float speed, float seed, float kickKick) {
     float glint = pow(max(0.0, dot(normalize(vec2(-nrm.x, nrm.y) + vec2(0.0, 0.001)), normalize(vec2(-0.5, 0.85)))), 6.0) * drop;
     return vec3(nrm * drop, glint);
 }
+float compParticles(vec2 p, float amount, float size, float speed) {
+    // Deterministic sparkle dust rising over any scene (media time
+    // only, so preview = MP4). Two layers, accent-coloured by caller.
+    float acc = 0.0;
+    for (int layer = 0; layer < 2; layer++) {
+        float fl = float(layer);
+        float scale = mix(9.0, 15.0, fl);
+        vec2 gp = p * scale;
+        gp.y -= uTime * speed * mix(0.16, 0.27, fl);
+        gp.x += sin(uTime * 0.35 * speed + fl * 2.1) * 0.12;
+        vec2 cell = floor(gp);
+        float rnd = compHash(cell + fl * 31.7);
+        if (rnd > amount * 0.55) continue;
+        vec2 f = fract(gp) - 0.5;
+        vec2 off = vec2(compHash(cell + 3.1) - 0.5,
+            compHash(cell + 7.9) - 0.5) * 0.55;
+        float d = length(f - off);
+        float rad = (0.035 + 0.05 * compHash(cell + 5.3)) * size;
+        float twinkle = 0.55 + 0.45 * sin(uTime * (1.6 + rnd * 2.4) * speed
+            + rnd * 40.0);
+        acc += smoothstep(rad, rad * 0.15, d) * twinkle
+            * mix(0.85, 0.5, fl);
+    }
+    return acc;
+}
 void main() {
     vec2 centered = vUv - 0.5;
     vec2 q = centered;
     q.x *= uAspectRatio;
     float cs = cos(uShakeAngle);
     float sn = sin(uShakeAngle);
-    q = mat2(cs, sn, -sn, cs) * q / (1.0 + uImpactZoom);
+    q = mat2(cs, sn, -sn, cs) * q / (1.0 + uImpactZoom + uPulseZoom);
     // 1.75.0: whole-template size/position ("Tamanho geral do
     // template"). 1.0 + centred is the identity, so every approved
     // picture is untouched until the creator moves the slider.
@@ -5736,8 +5811,17 @@ void main() {
         / frameScale;
     q.x /= max(0.1, uAspectRatio);
     vec2 rawUv = q + 0.5 + uShake;
-    float inside = step(0.0, rawUv.x) * step(rawUv.x, 1.0) *
-        step(0.0, rawUv.y) * step(rawUv.y, 1.0);
+    // 1.76.0 "Acabamento da borda": SUAVE/MOLDURA fade the last
+    // stretch of the picture out (edge effects dissolve, no straight
+    // cut mid-frame when the template shrinks); CHEIO stretches the
+    // edge pixels to fill the whole frame. The margin behind comes
+    // from uBackdrop, computed after the scene colour.
+    float edgeDist = min(min(rawUv.x, 1.0 - rawUv.x),
+        min(rawUv.y, 1.0 - rawUv.y));
+    float feather = 0.055;
+    float edgeAlpha = uEdgeFinish > 1.5 ? 1.0
+        : smoothstep(0.0, feather, edgeDist);
+    float inside = edgeAlpha;
     vec2 uv = clamp(rawUv, vec2(0.001), vec2(0.999));
     float extraChroma = 0.0;
     // 1.69.0: optical refraction shockwave ring on kicks.
@@ -5778,8 +5862,50 @@ void main() {
         scene.b = texture(uScene,clamp(lensUv - offset, vec2(0.001), vec2(0.999))).b;
     }
     vec3 bloom = texture(uBloom,lensUv).rgb;
-    vec3 color = (scene + bloom * uBloomStrength) * inside
+    vec3 picture = scene + bloom * uBloomStrength;
+    // 1.76.0 shared grade + background dim (neutral at 1/1/1 and 0).
+    float pictureLuma = dot(picture, vec3(0.2126, 0.7152, 0.0722));
+    picture = mix(vec3(pictureLuma), picture, uGrade.z);
+    picture = (picture - 0.5) * uGrade.y + 0.5;
+    picture *= uGrade.x;
+    float dimWeight = (1.0 - smoothstep(0.02, 0.42, pictureLuma))
+        * clamp(uBackgroundDim, 0.0, 1.0);
+    picture *= 1.0 - 0.82 * dimWeight;
+    // Margin fill behind the (possibly shrunk/faded) picture.
+    vec3 margin = vec3(0.0);
+    if (uBackdrop > 2.5) {
+        margin = uBackdropColor;
+    } else if (uBackdrop > 1.5) {
+        margin = mix(uSupportColor, uAccentColor,
+            clamp(vUv.y * 0.75 + vUv.x * 0.25, 0.0, 1.0)) * 0.16;
+    } else if (uBackdrop > 0.5) {
+        // The scene's own blurred glow fills the margin, so a shrunk
+        // template sits in its own light instead of a black box.
+        margin = bloom * (0.55 + uBloomStrength)
+            + mix(uSupportColor, uAccentColor, vUv.y) * 0.035;
+    }
+    vec3 color = picture * inside + margin * (1.0 - inside)
         + vec3(rainGlint * 0.28);
+    // Moldura: rounded neon frame hugging the picture border.
+    if (uEdgeFinish > 0.5 && uEdgeFinish < 1.5) {
+        vec2 rp = (rawUv - 0.5) * vec2(uAspectRatio, 1.0);
+        vec2 half_ = vec2(0.5 * uAspectRatio, 0.5) - vec2(0.012);
+        vec2 dd = abs(rp) - half_ + vec2(0.045);
+        float boxD = length(max(dd, vec2(0.0)))
+            + min(max(dd.x, dd.y), 0.0) - 0.045;
+        float frameLine = exp(-abs(boxD) * 260.0);
+        float frameGlow = exp(-abs(boxD) * 55.0) * 0.35;
+        color += mix(uAccentColor, uSupportColor,
+            clamp(rawUv.y, 0.0, 1.0)) * (frameLine + frameGlow)
+            * step(-0.06, boxD);
+    }
+    // Shared particles over the whole frame, accent coloured.
+    if (uParticles.x > 0.001) {
+        vec2 pp = (vUv - 0.5) * vec2(uAspectRatio, 1.0);
+        float dust = compParticles(pp, clamp(uParticles.x, 0.0, 1.0),
+            clamp(uParticles.y, 0.4, 2.5), clamp(uParticles.z, 0.2, 3.0));
+        color += mix(uAccentColor, vec3(1.0), 0.35) * dust * 0.55;
+    }
     if (uPosterize > 0.001) {
         float levels = mix(256.0, 5.0, uPosterize);
         color = mix(color, floor(color * levels) / levels, uPosterize);

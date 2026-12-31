@@ -167,6 +167,8 @@ data class VisualizerSettings(
     val kaleidoPlayer: KaleidoPlayerControls = KaleidoPlayerControls(),
     /** 1.75.0: whole-template size/position, applied in the composite. */
     val templateFrame: TemplateFrameCustom = TemplateFrameCustom(),
+    /** 1.76.0: colour grade/background/particles/pulse for every template. */
+    val templateFx: TemplateFxCustom = TemplateFxCustom(),
     val composition: CompositionProject = CompositionProject(),
     val exportSize: ExportSize = ExportSize.PORTRAIT_1080,
     val exportFps: Int = 30,
@@ -448,6 +450,10 @@ enum class StudioPreset(val label: String, val subtitle: String) {
                 else fresh.kaleidoPlayer,
             templateFrame = if (sameFrameFamily) current.templateFrame
                 else fresh.templateFrame,
+            // 1.76.0: same-family format switch keeps the shared
+            // grade/particles/pulse the creator dialled in.
+            templateFx = if (sameFrameFamily) current.templateFx
+                else fresh.templateFx,
             composition = composition,
             exportSize = if (fixedFormat) fresh.exportSize else current.exportSize,
             exportFps = current.exportFps,
@@ -459,7 +465,19 @@ enum class StudioPreset(val label: String, val subtitle: String) {
         )
     }
 
-    fun apply(): VisualizerSettings = when (this) {
+    /**
+     * A fresh template starts with the professional border finish
+     * (block 76: SUAVE edge + blurred margin, no hard cut when the
+     * whole template shrinks). A saved project never passes through
+     * here, so it opens with the finish it was saved with — projects
+     * from before 1.76 keep the old hard edge until the creator
+     * picks "Suave" in Tamanho e posição.
+     */
+    fun apply(): VisualizerSettings = applyBase().let {
+        it.copy(templateFrame = it.templateFrame.withNewTemplateFinish())
+    }
+
+    private fun applyBase(): VisualizerSettings = when (this) {
         PHONK_PULSE -> FELINE.apply().copy(scene = StudioScene.PHONK_PULSE,
             centerText = "ETERNO", logoPeriodSeconds = 4f)
         FELINE -> VisualizerSettings(

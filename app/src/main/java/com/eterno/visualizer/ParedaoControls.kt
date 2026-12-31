@@ -86,7 +86,13 @@ data class ParedaoControls(
     /** 1.69.0: elastic pre-drop suction/tape-stop tension in the last 400 ms before a drop. */
     val preDropSuction: Float = 0.65f,
     /** 1.69.0: refractive raindrops running down the camera glass, jumping on kicks. */
-    val lensRain: Float = 0f
+    val lensRain: Float = 0f,
+    /** 1.76.0: centre module (SS/capa/logo) size, like the cover size of the player templates. */
+    val centerSize: Float = 1f,
+    /** 1.76.0: centre module vertical shift, fraction of frame height. */
+    val centerY: Float = 0f,
+    /** 1.76.0: song title/artist size under the wall. */
+    val titleSize: Float = 1f
 ) {
     fun resolvedPrimary(): Color =
         if (series == ParedaoSeries.CUSTOM) StudioHex.color(customPrimaryHex, series.primary)
@@ -108,7 +114,10 @@ data class ParedaoControls(
         customSupportHex = StudioHex.safe(customSupportHex, "#00E5FF"),
         shockwave = shockwave.paredaoValid(0f, 1.5f, 0.55f),
         preDropSuction = preDropSuction.paredaoValid(0f, 1.5f, 0.65f),
-        lensRain = lensRain.paredaoValid(0f, 1.5f, 0f)
+        lensRain = lensRain.paredaoValid(0f, 1.5f, 0f),
+        centerSize = centerSize.paredaoValid(0.5f, 1.6f, 1f),
+        centerY = centerY.paredaoValid(-0.25f, 0.25f, 0f),
+        titleSize = titleSize.paredaoValid(0.6f, 1.6f, 1f)
     )
 }
 

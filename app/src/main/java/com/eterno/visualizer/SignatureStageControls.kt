@@ -59,7 +59,15 @@ data class SignatureStageControls(
     /** Show song title + artist under the stage (off = clean frame). */
     val showTitle: Boolean = true,
     val customPrimaryHex: String = "#FF1E2D",
-    val customSupportHex: String = "#FF8A00"
+    val customSupportHex: String = "#FF8A00",
+    /** 1.76.0: centre display/screen size (capa/SS/logo), like the cover size of the player templates. */
+    val centerSize: Float = 1f,
+    /** 1.76.0: centre display/screen vertical shift, fraction of frame height. */
+    val centerY: Float = 0f,
+    /** 1.76.0: spectrum bars length (Turbo ring / Laser wall bars), open/closed. */
+    val barsLength: Float = 1f,
+    /** 1.76.0: song title/artist size under the stage. */
+    val titleSize: Float = 1f
 ) {
     fun resolvedPrimary(): Color =
         if (palette == SignatureStagePalette.CUSTOM) StudioHex.color(customPrimaryHex, palette.primary)
@@ -75,7 +83,11 @@ data class SignatureStageControls(
         atmosphere = atmosphere.stageValid(0f, 2f, 1f),
         impactFx = impactFx.stageValid(0f, 2f, 1f),
         customPrimaryHex = StudioHex.safe(customPrimaryHex, "#FF1E2D"),
-        customSupportHex = StudioHex.safe(customSupportHex, "#FF8A00")
+        customSupportHex = StudioHex.safe(customSupportHex, "#FF8A00"),
+        centerSize = centerSize.stageValid(0.5f, 1.6f, 1f),
+        centerY = centerY.stageValid(-0.25f, 0.25f, 0f),
+        barsLength = barsLength.stageValid(0.3f, 2f, 1f),
+        titleSize = titleSize.stageValid(0.6f, 1.6f, 1f)
     )
 
     companion object {
@@ -142,6 +154,15 @@ internal fun SignatureStageStudioControls(args: SignatureStagePanelArgs) {
             Button(onClick = args.onPickLogo) { Text("Escolher logo PNG") }
             Text("Sem logo escolhido, aparece o SS coroado no centro.", color = EternoColors.Muted, fontSize = 11.sp)
         }
+        // 1.76.0: centre size/position, bars open/closed and title
+        // size, like the Player Preto / Barras do Baile panel.
+        StageSlider(if (isTurbo) "Tamanho do display central (capa, SS ou logo)"
+            else "Tamanho do telão (capa, SS ou logo)",
+            values.centerSize, 0.5f..1.6f) { update(values.copy(centerSize = it)) }
+        StageSlider("Posição vertical do centro",
+            values.centerY, -0.25f..0.25f) { update(values.copy(centerY = it)) }
+        StageSlider("Barras abertas/fechadas (comprimento)",
+            values.barsLength, 0.3f..2f) { update(values.copy(barsLength = it)) }
         StageSlider(if (isTurbo) "Corte de giro (RPM no grave)" else "Pulso do telão no grave",
             values.bassDrive, 0f..2f) { update(values.copy(bassDrive = it)) }
         StageSlider(if (isTurbo) "Neon e shift-lights" else "Lasers e moving heads",
@@ -160,6 +181,7 @@ internal fun SignatureStageStudioControls(args: SignatureStagePanelArgs) {
             Switch(checked = values.showTitle, onCheckedChange = { update(values.copy(showTitle = it)) })
         }
         if (values.showTitle) {
+            StageSlider("Tamanho do título", values.titleSize, 0.6f..1.6f) { update(values.copy(titleSize = it)) }
             OutlinedTextField(value = settings.songTitle,
                 onValueChange = { args.onSettingsChange(settings.copy(songTitle = it.take(40))) },
                 label = { Text("Nome da música") }, singleLine = true, modifier = Modifier.fillMaxWidth())

@@ -71,6 +71,10 @@ internal fun ParedaoStudioControls(args: ParedaoPanelArgs) {
             Button(onClick = args.onPickLogo) { Text("Escolher logo PNG") }
             Text("Sem logo escolhido, aparece o SS coroado no centro.", color = EternoColors.Muted, fontSize = 11.sp)
         }
+        // 1.76.0: centre size/position + title size, like the cover
+        // controls of the Player Preto / Barras do Baile panel.
+        ParedaoLevel("Tamanho do centro (SS, capa ou logo)", values.centerSize, 0.5f..1.6f) { update(values.copy(centerSize = it)) }
+        ParedaoLevel("Posição vertical do centro", values.centerY, -0.25f..0.25f) { update(values.copy(centerY = it)) }
         ParedaoLevel("Empurrão do grave", values.conePush, 0f..2f) { update(values.copy(conePush = it)) }
         ParedaoLevel("Luz de baile (LEDs e feixes)", values.ledIntensity, 0f..2f) { update(values.copy(ledIntensity = it)) }
         ParedaoSwitch("Abrir no drop", "As duas metades do paredão deslizam e soltam a onda de luz.",
@@ -94,6 +98,7 @@ internal fun ParedaoStudioControls(args: ParedaoPanelArgs) {
         ParedaoSwitch("Mostrar título embaixo", "Desligue para deixar o paredão limpo sem texto no rodapé.",
             values.showTitle) { update(values.copy(showTitle = it)) }
         if (values.showTitle) {
+            ParedaoLevel("Tamanho do título", values.titleSize, 0.6f..1.6f) { update(values.copy(titleSize = it)) }
             OutlinedTextField(value = settings.songTitle,
                 onValueChange = { args.onSettingsChange(settings.copy(songTitle = it.take(40))) },
                 label = { Text("Nome da música") }, singleLine = true, modifier = Modifier.fillMaxWidth())

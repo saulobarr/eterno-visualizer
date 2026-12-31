@@ -88,8 +88,9 @@ internal fun PersonalizationVisualTab(ctx: PersonalizationTabContext) {
     val isCrimson = ctx.isCrimson
     val isFeline = ctx.isFeline
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-// 1.75.0: whole-template size/position first and always open, in
-// Simple and Advanced, whatever the template. Never buried again.
+// 1.75.0: whole-template size/position first, in Simple and
+// Advanced, whatever the template. 1.76.0: collapsible like the
+// other sections, born open, memory per template family/scene.
 TemplateFrameGroup(settings, onSettingsChange)
 if (settings.isParedao) {
     // Paredão de Som: série, centro, empurrão, luz e abertura — só aqui.
@@ -222,10 +223,27 @@ if (settings.isParedao) {
         }
     }
     PersonalizationGroup("02","Forma",
-        "Tamanho, brilho e fluxo",false) {
+        "Tamanho, barras, brilho e fluxo",true) {
         if(settings.scene != StudioScene.CLASSIC){
             AnimLevel(AnimatableParam.SIZE, settings, timeMs, onSettingsChange,
                 display = { "${(it/.39f*100f).roundToInt()}%" })
+        }
+        // Block 76: bars open/closed + count in Simple too, like the
+        // player templates (they were buried in Advanced / other tabs).
+        if(!isFeline && !isSource && !isCrimson){
+            CompactLevel("Barras abertas/fechadas (espessura)",
+                settings.thickness,.15f..1f,
+                display = "${(settings.thickness*100).roundToInt()}%",
+                default = DefaultSettings.thickness) {
+                onSettingsChange(settings.copy(thickness=it))
+            }
+            CompactLevel("Quantidade de barras",
+                settings.barCount.toFloat(),16f..192f,
+                display = "${settings.barCount}",
+                default = DefaultSettings.barCount.toFloat()) {
+                onSettingsChange(settings.copy(barCount =
+                    ((it/8f).roundToInt()*8).coerceIn(16,192)))
+            }
         }
         AnimLevel(AnimatableParam.GLOW, settings, timeMs, onSettingsChange,
             default = DefaultSettings.glowStrength)
@@ -236,11 +254,6 @@ if (settings.isParedao) {
             }
         }
         if(advanced){
-            if(!isFeline){
-                CompactLevel("Espessura",settings.thickness,.15f..1f, default = DefaultSettings.thickness) {
-                    onSettingsChange(settings.copy(thickness=it))
-                }
-            }
             CompactLevel("Velocidade",settings.sceneSpeed,.2f..2.5f, default = DefaultSettings.sceneSpeed) {
                 onSettingsChange(settings.copy(sceneSpeed=it))
             }
@@ -276,6 +289,10 @@ if (settings.isParedao) {
     }
     }
     }
+// Block 76: the Player Preto categories (cor da imagem, brilho,
+// fundo, partículas, reação ao grave, efeitos) for EVERY template,
+// right after the family's own panel, in Simple and Advanced alike.
+TemplateFxGroups(TemplateFxPanelArgs(settings, onSettingsChange))
 }
 }
 

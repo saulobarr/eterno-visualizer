@@ -126,10 +126,14 @@ internal fun PersonalizationGroup(
     title:String,
     description:String,
     initiallyExpanded:Boolean=false,
+    // Block 76: sections whose memory must not leak between templates
+    // pass their own key (family/scene); the rest keep remembering by
+    // title, as since block 75.
+    stateKey:String=title,
     content:@Composable ColumnScope.()->Unit
 ){
     // Same card as the Lyrics Studio: gradient edge and numbered badge when open.
-    var expanded by rememberSaveable(title) { mutableStateOf(initiallyExpanded) }
+    var expanded by rememberSaveable(stateKey) { mutableStateOf(initiallyExpanded) }
     val haptics = com.eterno.visualizer.ui.theme.rememberEternoHaptics()
     Surface(shape=RoundedCornerShape(20.dp),color=PanelBg,
         border=BorderStroke(1.dp, if (expanded) com.eterno.visualizer.ui.components.EternoBrush.Edge else androidx.compose.ui.graphics.SolidColor(PanelEdge)),

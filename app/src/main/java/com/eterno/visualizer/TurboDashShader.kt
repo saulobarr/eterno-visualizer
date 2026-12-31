@@ -40,6 +40,9 @@ uniform float uLight;
 uniform float uAtmos;
 uniform float uImpactFx;
 uniform float uCenterMode;
+uniform float uCenterSize;
+uniform float uCenterY;
+uniform float uBarsLength;
 uniform float uHasLogo;
 uniform float uLogoAspect;
 uniform float uDetail;
@@ -213,14 +216,14 @@ void main() {
     }
 
     // ---- Central OLED display (Cover, SS crowned, or Custom Logo) + circular spectrum ----
-    vec2 oledC = mix(hoodC + vec2(0.0, -0.02), hoodC + vec2(0.0, -0.21), portrait);
-    float oledR = mix(0.195, 0.165, portrait) * (1.0 + 0.04 * kick * drive);
+    vec2 oledC = mix(hoodC + vec2(0.0, -0.02), hoodC + vec2(0.0, -0.21), portrait) + vec2(0.0, uCenterY);
+    float oledR = mix(0.195, 0.165, portrait) * clamp(uCenterSize, 0.5, 1.6) * (1.0 + 0.04 * kick * drive);
     vec2 op = p - oledC;
     float orLen = length(op);
     float oAng = atan(op.y, op.x);
     float bandU = abs(mod(oAng / PI + 1.0, 2.0) - 1.0);
     float bandVal = texture(uBands, vec2(clamp(bandU * 0.88 + 0.04, 0.0, 1.0), 0.5)).r;
-    float barOut = oledR * (1.04 + 0.28 * bandVal * (0.6 + 0.5 * drive));
+    float barOut = oledR * (1.04 + 0.28 * clamp(uBarsLength, 0.3, 2.0) * bandVal * (0.6 + 0.5 * drive));
     float barMask = smoothstep(oledR * 1.01, oledR * 1.03, orLen)
         * (1.0 - smoothstep(barOut - 0.004, barOut + 0.006, orLen))
         * (0.45 + 0.55 * smoothstep(0.25, 0.55, abs(fract(oAng / (2.0 * PI) * 48.0) - 0.5)));

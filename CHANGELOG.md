@@ -2,6 +2,14 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.84.0-shake-no-tempo · Shake no tempo do som] — 2026-12-31
+
+- **Vídeo 15:41:** com alguns áudios bom, com outros péssimo; a linha infinita/visualizers praticamente perfeitos e o shake fora da hora, mesmo com Reação ao beat na música toda (Tudo).
+- **Causa:** o shake ignorava a fonte escolhida em Reação ao beat e sempre usava a lista de kicks detectados, enquanto linhas/visualizers seguiam o som direto — quando a lista discordava do som, o shake atrasava/adiantava. Além disso, hits antigos ainda tocando (decay longo, beats rápidos) somavam com peso cheio sob o hit novo, lendo como tremida na hora errada.
+- **Correção:** shake nasce dos ataques do mesmo sinal direto das linhas (banda escolhida Kick/Grave/Médio/Tudo, tempo = primeiro quadro da subida, refratário 120 ms, gate pela sensibilidade); Misto une som direto + kicks deduplicado (70 ms, fica o mais cedo); Kicks detectados mantém o modo antigo; gatilhos de grade (tempo/compasso) seguem na grade; sem sinal direto, fallback para kicks. Hit novo manda: antigos amortecidos (30%/12%). Vale no Cover Stage e no shake do catálogo das outras cenas; prévia = MP4, catálogo/linhas/selo/template cheio intactos.
+- Testes: `ShakeSyncBlock184Test` — ataque no tempo, grave segurado não redispara, Direto ignora lista errada, Misto deduplica, hit novo domina, descanso entre beats, versão 1.84.0 (227).
+- Pendente: teste no Redmi com o mesmo áudio do vídeo e confirmar o asset na release beta antes de entregar o link.
+
 ## [1.83.0-kicks-no-tempo · Kicks automáticos no tempo] — 2026-12-31
 
 - **Prints 14:08/14:12:** kicks automáticos "na maioria das vezes sai errado e atrasado", mesmo ajustando o atraso. Estudo do AveePlayer/.viz (Vizu-Pro): o beat deles é valor contínuo das barras graves com janelas curtas de captura e ataque rápido/queda suave; os templates não trazem detector de kicks discretos, então os princípios foram aplicados de forma original, sem copiar código/assets.

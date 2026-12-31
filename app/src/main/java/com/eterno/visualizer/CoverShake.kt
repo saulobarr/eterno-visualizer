@@ -101,6 +101,84 @@ internal class CoverShakeHits(val timesUs: LongArray, val gains: FloatArray) {
             return CoverShakeHits(LongArray(kept.size) { times[kept[it]] },
                 FloatArray(kept.size) { gains[kept[it]] })
         }
+
+        /**
+         * Block 84: the shake follows the SAME source the creator picked in
+         * "Reação ao beat". Before, it always used the detected kicks, so with
+         * "Som direto" (the default, and "Tudo" band) the lines/visualizers
+         * reacted to the sound itself while the shake waited for the kick
+         * list — on some tracks the two disagreed and the shake looked late
+         * or random. DIRECT takes the attacks of the direct signal (the
+         * chosen band: Kick/Grave/Médio/Tudo); MIXED merges both, deduped so
+         * one hit never shakes twice; EVENTS keeps the detected kicks.
+         * Grid triggers (beat/downbeat/backbeat) stay on the tracked grid in
+         * every mode, and without a direct signal everything falls back to
+         * the detected events.
+         */
+        fun buildForMode(bus: MusicEventBus, signal: PunchSignal?, c: CoverStageControls): CoverShakeHits {
+            val events = build(bus, c.shakeTrigger, c.shakeThreshold, c.shakeEvery)
+            val grid = c.shakeTrigger == CoverShakeTrigger.BEAT ||
+                c.shakeTrigger == CoverShakeTrigger.DOWNBEAT ||
+                c.shakeTrigger == CoverShakeTrigger.BACKBEAT
+            if (grid || c.shakeTrigger == CoverShakeTrigger.OFF ||
+                c.reactMode == CoverReactMode.EVENTS ||
+                signal == null || !signal.available) return events
+            // Snare trigger listens to the mid band; kick triggers to the chosen band.
+            val band = if (c.shakeTrigger == CoverShakeTrigger.SNARE) PunchBand.MID else c.reactBand
+            val gate = .45f * (1f - c.beatSensitivity.coerceIn(0f, 1f))
+            val (times, gains) = signal.attackHits(band, c.reactHit, gate)
+            val floor = if (c.shakeTrigger == CoverShakeTrigger.STRONG_KICK)
+                strongKickFloor(c.shakeThreshold) else 0f
+            val directTimes = ArrayList<Long>()
+            val directGains = ArrayList<Float>()
+            for (i in times.indices) {
+                if (gains[i] < floor) continue
+                directTimes += times[i]
+                directGains += (.40f + .60f * gains[i]).coerceIn(0f, 1f)
+            }
+            val n = c.shakeEvery.coerceIn(1, 8)
+            val direct = CoverShakeHits(
+                LongArray(directTimes.size) { directTimes[it] },
+                FloatArray(directGains.size) { directGains[it] })
+                .let { h ->
+                    if (n == 1) h else {
+                        val kept = h.timesUs.indices.filter { it % n == 0 }
+                        CoverShakeHits(LongArray(kept.size) { h.timesUs[kept[it]] },
+                            FloatArray(kept.size) { h.gains[kept[it]] })
+                    }
+                }
+            if (c.reactMode == CoverReactMode.DIRECT) return if (direct.size > 0) direct else events
+            return merge(events, direct)
+        }
+
+        /** MIXED: union of both sources; hits closer than 70 ms are one hit (earliest wins). */
+        fun merge(a: CoverShakeHits, b: CoverShakeHits): CoverShakeHits {
+            if (a.size == 0) return b
+            if (b.size == 0) return a
+            val times = ArrayList<Long>()
+            val gains = ArrayList<Float>()
+            var i = 0; var j = 0
+            while (i < a.size || j < b.size) {
+                val takeA = j >= b.size || (i < a.size && a.timesUs[i] <= b.timesUs[j])
+                val t = if (takeA) a.timesUs[i] else b.timesUs[j]
+                val g = if (takeA) a.gains[i] else b.gains[j]
+                if (takeA) i++ else j++
+                val last = times.lastOrNull()
+                if (last != null && t - last < 70_000L) {
+                    // Same hit seen by both: keep the earlier time, the stronger gain.
+                    if (g > gains[gains.lastIndex]) gains[gains.lastIndex] = g
+                } else { times += t; gains += g }
+            }
+            return CoverShakeHits(LongArray(times.size) { times[it] },
+                FloatArray(gains.size) { gains[it] })
+        }
+
+        /** Age (ms) and gain of the latest hit at [timeUs], or -1 when none yet. */
+        fun latest(hits: CoverShakeHits, timeUs: Long): Pair<Float, Float> {
+            val i = MusicEventBus.floor(hits.timesUs, timeUs)
+            if (i < 0) return -1f to 0f
+            return (timeUs - hits.timesUs[i]) / 1000f to hits.gains[i]
+        }
     }
 }
 
@@ -179,7 +257,10 @@ internal object CoverShake {
             val age = (timeUs - hits.timesUs[i]) / 1_000_000f
             if (age > tail) break
             hit(c, age, i, sample)
-            val g = hits.gains[i]
+            // Block 84: the newest hit owns the shake. Older hits still
+            // ringing (long decay, fast beats) are damped hard, so their
+            // leftover motion never reads as a shake on the wrong beat.
+            val g = hits.gains[i] * when (used) { 0 -> 1f; 1 -> .30f; else -> .12f }
             x += sample[0] * g; y += sample[1] * g; r += sample[2] * g; z += sample[3] * g
             yaw += sample[4] * g; pitch += sample[5] * g; par = max(par, sample[6] * g)
             i--; used++

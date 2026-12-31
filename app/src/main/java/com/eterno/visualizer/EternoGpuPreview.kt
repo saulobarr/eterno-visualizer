@@ -395,6 +395,9 @@ internal class EternoGpuRenderer(
     private var coverShakeTrigger = CoverShakeTrigger.OFF
     private var coverShakeThreshold = -1f
     private var coverShakeEvery = 0
+    // Block 84: shake source cache (direct-signal attacks follow Reação ao beat).
+    private var coverShakeSignal: PunchSignal? = null
+    private var coverShakeKey = ""
     private val coverCrop = FloatArray(2)
     private val postCamera = FloatArray(PostCamera.SIZE)
     private val cinemaParams = FloatArray(CinemaEngine.SIZE)
@@ -1110,11 +1113,14 @@ internal class EternoGpuRenderer(
                 val shakeY = camera.y * felineShake
                 val angle = camera.rotation * felineShake
                 val impactZoom = camera.zoom * felineZoom
-                // 1.78.0: Tremida no beat from the copied catalog,
-                // on every non-Cover scene (kick-timestamped only).
-                val catalogShake = if (s.scene != StudioScene.COVER_STAGE && kickValid)
-                    CoverCatalogFx.shake(s.cover, engine.kickAgeMs, rawKick)
-                else KickCamera.Sample(0f, 0f, 0f, 0f)
+                // 1.78.0: Tremida no beat from the copied catalog, on every
+                // non-Cover scene. Block 84: same reaction source as the
+                // Cover shake — direct attacks in DIRECT/MIXED, kicks in EVENTS.
+                val catalogShake = if (s.scene != StudioScene.COVER_STAGE && offlineReady) {
+                    val (ageMs, gain) = CoverShakeHits.latest(shakeHitsFor(s.cover), mediaTimeUs)
+                    if (ageMs >= 0f) CoverCatalogFx.shake(s.cover, ageMs, gain)
+                    else KickCamera.Sample(0f, 0f, 0f, 0f)
+                } else KickCamera.Sample(0f, 0f, 0f, 0f)
                 uniform2f(compositeProgram, "uShake",
                     shakeX + catalogShake.x, shakeY + catalogShake.y)
                 uniform1f(compositeProgram, "uShakeAngle",
@@ -3513,6 +3519,30 @@ internal class EternoGpuRenderer(
      * All motion and beat inputs come from media time and the analysed kick
      * ([CoverStageMath]); then the shared POST pass (PostCamera + Cinema Engine).
      */
+    /**
+     * Block 84: shake hits for the catalog controls, rebuilt only when the
+     * analysis or a shake/reaction setting changes. DIRECT/MIXED take the
+     * attacks of the direct signal (same source as the infinite lines);
+     * EVENTS keeps the detected kicks. Preview and MP4 share this list.
+     */
+    private fun shakeHitsFor(c: CoverStageControls): CoverShakeHits {
+        val bus = if (beatSync.hasTimeline()) beatSync.events()
+            else coverShakeBus ?: beatSync.events()
+        val signal = if (beatOfflineReady) beatSync.punch() else null
+        val key = "${c.shakeTrigger}|${c.shakeThreshold}|${c.shakeEvery}|${c.reactMode}|" +
+            "${c.reactBand}|${c.reactHit}|${c.beatSensitivity}"
+        if (bus !== coverShakeBus || signal !== coverShakeSignal || key != coverShakeKey) {
+            coverShakeBus = bus
+            coverShakeSignal = signal
+            coverShakeKey = key
+            coverShakeTrigger = c.shakeTrigger
+            coverShakeThreshold = c.shakeThreshold
+            coverShakeEvery = c.shakeEvery
+            coverShakeHits = CoverShakeHits.buildForMode(bus, signal, c)
+        }
+        return coverShakeHits
+    }
+
     private fun drawCoverStage(s: VisualizerSettings) {
         if (coverStageProgram == 0) {
             coverStageProgram = runCatching { link(FULLSCREEN_VS, CoverStageShader.FRAGMENT) }
@@ -3620,18 +3650,10 @@ internal class EternoGpuRenderer(
         // cover nods the same way as the Shorts card (top away on the kick).
         coverMotion[3] -= coverP3d[CoverPlayer3d.YAW]
         coverMotion[4] -= coverP3d[CoverPlayer3d.PITCH]
-        // Beat shake: the hit list is rebuilt only when the analysis or the trigger changes.
-        // Without a timeline events() makes a new empty bus each call: keep the cache.
+        // Beat shake (block 84): hits from the chosen reaction source —
+        // direct-signal attacks in DIRECT/MIXED, detected kicks in EVENTS.
         val shakeBus = if (beatSync.hasTimeline()) beatSync.events() else coverShakeBus ?: beatSync.events()
-        if (shakeBus !== coverShakeBus || c.shakeTrigger != coverShakeTrigger ||
-            c.shakeThreshold != coverShakeThreshold || c.shakeEvery != coverShakeEvery) {
-            coverShakeBus = shakeBus
-            coverShakeTrigger = c.shakeTrigger
-            coverShakeThreshold = c.shakeThreshold
-            coverShakeEvery = c.shakeEvery
-            coverShakeHits = CoverShakeHits.build(shakeBus, c.shakeTrigger, c.shakeThreshold, c.shakeEvery)
-        }
-        if (beatOfflineReady) CoverShake.evaluate(c, coverShakeHits, now, coverShake, coverShakeScratch)
+        if (beatOfflineReady) CoverShake.evaluate(c, shakeHitsFor(c), now, coverShake, coverShakeScratch)
         else coverShake.fill(0f)
         for (i in coverShake.indices) coverShake[i] *= level
         // Screen and beat effects: envelopes of the analysed kicks at this media time.

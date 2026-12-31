@@ -4,9 +4,9 @@ import kotlin.math.max
 import kotlin.math.pow
 
 /**
- * What the Cover Stage's continuous reactions (pulse, beat colour, VHS hit, glow,
- * logo, ring) follow. The shake and the particles stay on the detected kicks: they
- * need one exact moment per hit.
+ * What the Cover Stage's reactions (pulse, beat colour, VHS hit, glow, logo,
+ * ring — and, since block 84, the shake) follow. DIRECT reads the sound itself;
+ * the shake takes the attacks of that same signal, so it lands with the lines.
  */
 enum class CoverReactMode(val label: String, val subtitle: String) {
     DIRECT("Som direto", "Segue o som de verdade, quadro a quadro, como o Avee: cada golpe aparece, até os fracos"),

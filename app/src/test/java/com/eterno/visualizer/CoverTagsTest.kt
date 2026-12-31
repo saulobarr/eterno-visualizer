@@ -42,8 +42,8 @@ class CoverTagsTest {
         // A natural minor: a bass drone on A, then i - iv - v - i chords (Am Dm Em Am).
         val rate = 44100
         val chords = arrayOf(
-            doubleArrayOf(221.0, 261.63, 329.63), doubleArrayOf(293.66, 349.23, 440.0),
-            doubleArrayOf(329.63, 392.0, 493.88), doubleArrayOf(221.0, 261.63, 329.63))
+            doubleArrayOf(220.0, 261.63, 329.63), doubleArrayOf(293.66, 349.23, 440.0),
+            doubleArrayOf(329.63, 392.0, 493.88), doubleArrayOf(220.0, 261.63, 329.63))
         val a = BeatSyncAnalyzer(rate)
         val buf = FloatArray(4096)
         var n = 0L

@@ -5937,13 +5937,18 @@ void main() {
     }
     // 1.76.0 "Acabamento da borda": SUAVE/MOLDURA fade the last
     // stretch of the picture out (edge effects dissolve, no straight
-    // cut mid-frame when the template shrinks); CHEIO stretches the
-    // edge pixels to fill the whole frame. The margin behind comes
+    // cut mid-frame when the template shrinks); CHEIO is a clean hard
+    // edge at the picture border. The margin behind comes
     // from uBackdrop, computed after the scene colour.
     float edgeDist = min(min(rawUv.x, 1.0 - rawUv.x),
         min(rawUv.y, 1.0 - rawUv.y));
     float feather = 0.055;
-    float edgeAlpha = uEdgeFinish > 1.5 ? 1.0
+    // 1.79.0: NO edge stretching / reflector. CHEIO is a clean hard
+    // edge at the picture border; outside the picture only the margin
+    // fill shows. (Before, CHEIO returned 1.0 everywhere and the
+    // clamped edge pixels streaked across the margin like a mirror.)
+    float edgeAlpha = uEdgeFinish > 1.5
+        ? step(0.0, edgeDist)
         : smoothstep(0.0, feather, edgeDist);
     float inside = edgeAlpha;
     if (uFxCenter.w > 0.001) {
@@ -6049,10 +6054,16 @@ void main() {
         margin = mix(uSupportColor, uAccentColor,
             clamp(vUv.y * 0.75 + vUv.x * 0.25, 0.0, 1.0)) * 0.16;
     } else if (uBackdrop > 0.5) {
-        // The scene's own blurred glow fills the margin, so a shrunk
-        // template sits in its own light instead of a black box.
-        margin = bloom * (0.55 + uBloomStrength)
-            + mix(uSupportColor, uAccentColor, vUv.y) * 0.035;
+        // 1.79.0 clean blurred glow, NO mirror/reflector: never sample
+        // the scene or bloom in the margin. Sampling bloom at the
+        // clamped edge UV stretched the neon lines sideways across
+        // both borders (founder prints 05:04, template at 61%) — it
+        // read as a mirror. The glow is now a soft accent/support
+        // halo that fades with distance from the picture rectangle.
+        float halo = exp(max(edgeDist, -0.6) * 5.5);
+        margin = mix(uSupportColor, uAccentColor,
+            clamp(vUv.y * 0.7 + vUv.x * 0.3, 0.0, 1.0))
+            * (0.015 + 0.10 * halo);
     }
     vec3 color = picture * inside + margin * (1.0 - inside)
         + vec3(rainGlint * 0.28);

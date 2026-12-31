@@ -1,3 +1,5 @@
+> **Bloco 79 (1.79.0-sem-refletor, 2026-12-31):** o fundador acertou o diagnóstico — o "bug" era um refletor/espelhamento nas duas bordas ao diminuir o tamanho geral (prints 05:04, 61%), não só o selo 30. Causa: o fundo ao redor "Brilho desfocado" (1.76) amostragava o bloom com UV preso na borda, esticando as linhas neon pela margem; "Cheio" também esticava os pixels da borda. Correção: margem limpa sem amostrar cena/bloom (halo suave da cor de destaque), Suave/Moldura/Cheio sem espelhar, espelho do catálogo só como efeito explícito desligado por padrão. Projeto antigo perde só o reflexo (bug), ajustes intactos.
+
 # ETERNO_STATE — registro contínuo do projeto
 
 **Atualizado:** 2026-12-30. **Fase ativa:** Fase 1 — evolução visual, novos templates de assinatura, efeitos GPU determinísticos e mixes longos.

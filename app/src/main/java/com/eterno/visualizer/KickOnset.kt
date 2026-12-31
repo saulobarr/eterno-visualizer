@@ -152,10 +152,10 @@ internal class KickOnsetEnvelope(private val sampleRate: Int, private val initia
         const val SEARCH_BEFORE_US = 90_000L
         const val SEARCH_AFTER_US = 20_000L
         const val MIN_JUMP_DB = 3f
-        const val EARLY_DB_PER_MS = .015f
-        const val LATE_DB_PER_MS = .12f
-        const val NEAR_BEST_DB = .35f
-        const val SHORT_WINDOW_PENALTY_DB = 1f
+        const val EARLY_DB_PER_MS = .05f
+        const val LATE_DB_PER_MS = .08f
+        const val NEAR_BEST_DB = 0f
+        const val SHORT_WINDOW_PENALTY_DB = 2.5f
         const val MIN_GAP_US = 30_000L
         /**
          * Filter delay taken out of each attack. The two bands delay by under 1 ms and the

@@ -28,7 +28,7 @@ class KickSyncBlock183Test {
         return FloatArray(n) { i ->
             val t = i.toDouble() / rate
             val phase = 2 * PI * (48.0 * t + 92.0 * (1 - exp(-30.0 * t)) / 30.0)
-            (gain * sin(phase) * exp(-9 * t) * minOf(1.0, t / .0008)).toFloat()
+            (gain * sin(phase) * exp(-9 * t) * minOf(1.0, t / .0008) * minOf(1.0, (.35 - t) / .05)).toFloat()
         }
     }
 

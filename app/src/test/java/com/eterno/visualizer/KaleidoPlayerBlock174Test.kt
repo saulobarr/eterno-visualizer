@@ -121,7 +121,7 @@ class KaleidoPlayerBlock174Test {
         assertEquals(0f to 0f,
             KaleidoPlayerLogic.shakeOffset(1000L, 1f, 0f))
         val (x, y) = KaleidoPlayerLogic.shakeOffset(1234L, 1f, 0.55f)
-        assertTrue(kotlin.math.abs(x) < 0.02f && kotlin.math.abs(y) < 0.02f)
+        assertTrue(kotlin.math.abs(x) < 0.04f && kotlin.math.abs(y) < 0.04f) // 1.78.0 doubled again: alive, not stiff
         assertEquals(KaleidoPlayerLogic.shakeOffset(1234L, 1f, 0.55f),
             KaleidoPlayerLogic.shakeOffset(1234L, 1f, 0.55f))
         // Card framing: 9:16 above the caption zone, inside the width.

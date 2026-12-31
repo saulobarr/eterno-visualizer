@@ -188,6 +188,40 @@ internal class PunchSignal(private val timesUs: LongArray, punch: ByteArray) {
         return out.coerceIn(0f, 1f)
     }
 
+    /**
+     * Block 84: discrete attacks of the direct signal, for consumers that need
+     * one exact moment per hit (the shake). The time is the FIRST frame of the
+     * rise — the same attack the infinite lines/visualizers already follow —
+     * never the later, stronger frame; the gain may look a few frames ahead.
+     * A refractory window keeps a held 808's ripple from retriggering, and the
+     * gate is the creator's beat sensitivity, so weak hits stay out.
+     * Returns (timesUs, gains 0..1), sorted.
+     */
+    fun attackHits(band: PunchBand, hit: Float, gate: Float): Pair<LongArray, FloatArray> {
+        if (n < 2) return LongArray(0) to FloatArray(0)
+        val v = values[band.ordinal]
+        val h = hits[band.ordinal]
+        val k = hit.coerceIn(0f, 1f)
+        fun shaped(i: Int) = v[i] + (h[i] - v[i]) * k
+        val floor = gate.coerceIn(.02f, .9f)
+        val times = ArrayList<Long>()
+        val gains = ArrayList<Float>()
+        var lastUs = Long.MIN_VALUE / 2
+        for (i in 0 until n) {
+            val s = shaped(i)
+            if (s < floor) continue
+            // Rising edge only: a level that is already up is not a new hit.
+            if (i > 0 && s <= shaped(i - 1)) continue
+            if (timesUs[i] - lastUs < REFRACTORY_US) continue
+            var gain = s
+            for (j in i + 1..min(n - 1, i + 3)) gain = max(gain, shaped(j))
+            times += timesUs[i]
+            gains += gain.coerceIn(0f, 1f)
+            lastUs = timesUs[i]
+        }
+        return LongArray(times.size) { times[it] } to FloatArray(gains.size) { gains[it] }
+    }
+
     private fun floorIndex(t: Long): Int {
         var lo = 0; var hi = n - 1; var r = -1
         while (lo <= hi) { val mid = (lo + hi) ushr 1; if (timesUs[mid] <= t) { r = mid; lo = mid + 1 } else hi = mid - 1 }
@@ -199,6 +233,8 @@ internal class PunchSignal(private val timesUs: LongArray, punch: ByteArray) {
         const val MAX_STEPS = 256
         /** Rises below this share of a typical hit are ripple, not attacks. */
         const val HIT_GATE = .06f
+        /** Block 84: minimum gap between two direct-signal shake hits. */
+        const val REFRACTORY_US = 120_000L
 
         /** Rise over frames i-5..i-2, scaled to the band's 97th-percentile rise. */
         fun hitCurve(v: FloatArray): FloatArray {

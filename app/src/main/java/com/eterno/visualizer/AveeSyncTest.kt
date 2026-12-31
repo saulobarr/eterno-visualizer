@@ -23,7 +23,7 @@ internal object AveeSyncTest {
             sectionsEnabled = false,
             transitionStyle = CoverTransitionStyle.OFF,
             cameraMove = CoverCameraMove.OFF,
-            dropFx = dropFx.copy(amount = 0f)
+            dropFx = c.dropFx.copy(amount = 0f)
         )
 
     fun timeline(t: BeatSyncTimeline?, on: Boolean = enabled): BeatSyncTimeline? =

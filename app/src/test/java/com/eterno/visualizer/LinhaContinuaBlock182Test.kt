@@ -59,7 +59,11 @@ class LinhaContinuaBlock182Test {
         // Centre and seams explicitly: same value both sides.
         for (u in listOf(-2.5, -1.5, -0.5, 0.0, 0.5, 1.5, 2.5)) {
             assertEquals(sm(u), sm(u + 1e-9), 1e-6)
-            assertEquals(0.75, sm(u + 0.5), 1e-9) // seam value
+            assertEquals(sm(u), sm(u - 1e-9), 1e-6)
+        }
+        // Seam value (half-integer u) and centre value (integer u).
+        for (u in listOf(-2.5, -1.5, -0.5, 0.5, 1.5, 2.5)) {
+            assertEquals(0.75, sm(u), 1e-9)
         }
         assertEquals(1.0, sm(0.0), 1e-9) // centre value
     }

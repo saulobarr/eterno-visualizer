@@ -289,12 +289,16 @@ if (settings.isParedao) {
     }
     }
     }
-// Block 76: the Player Preto categories (cor da imagem, brilho,
-// fundo, partículas, reação ao grave, efeitos) for EVERY template,
-// right after the family's own panel, in Simple and Advanced alike.
-TemplateFxGroups(TemplateFxPanelArgs(settings, onSettingsChange))
-// Block 77: the rest of the Barras do Baile panel, every template.
-TemplateFxFullGroups(TemplateFxPanelArgs(settings, onSettingsChange))
+// Block 78: COPIAR E COLAR. The Barras do Baile / Player Preto
+// catalog exactly as it is there — same groups, same separation,
+// same names, same order — in EVERY other template, Shorts and
+// long, right after the family's own panel. Every control drives
+// the composite/overlays of the destination scene
+// (CoverCatalogFx); nothing is decorative.
+if (!settings.isCoverStage) {
+    CoverStagePanel(settings, onSettingsChange, onPickBackground, musicName, onPickLogo,
+        safeZone = safeZone, onSafeZone = onSafeZone, portrait = previewPortrait)
+}
 }
 }
 

@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Block 76 (1.77.0-personalizacao-total): the founder tested
+ * Block 76 (1.78.0-catalogo-copiado): the founder tested
  * 1.75 and said "não mudou nada, tu só colocou tamanho e posição" —
  * he had asked for EVERYTHING customizable in Barras do Baile /
  * Player Preto in every other template. This block audits the
@@ -311,8 +311,8 @@ class PersonalizacaoCompletaBlock176Test {
     @Test fun versionIs1770PersonalizacaoTotal220() {
         val gradle = (File("app/build.gradle.kts").takeIf { it.exists() }
             ?: File("build.gradle.kts")).readText()
-        assertTrue(gradle.contains("versionCode = 220"))
+        assertTrue(gradle.contains("versionCode = 221"))
         assertTrue(gradle.contains(
-            "versionName = \"1.77.0-personalizacao-total\""))
+            "versionName = \"1.78.0-catalogo-copiado\""))
     }
 }

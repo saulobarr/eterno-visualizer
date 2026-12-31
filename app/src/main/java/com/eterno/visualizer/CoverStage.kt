@@ -1755,7 +1755,7 @@ internal object CoverStageJson {
                     else CoverPlayerMath.sizeFactor(f("playerSize", d.playerSize)),
                     // Absent (old project) = off: the digits stop
                     // appearing, ring and progress stay as saved.
-                    badge30 = o.optBoolean("playerBadge30", false),
+                    badge30 = o.optBoolean("playerBadge30", true),
                 ),
             ),
             hookFx = CoverHookFx(

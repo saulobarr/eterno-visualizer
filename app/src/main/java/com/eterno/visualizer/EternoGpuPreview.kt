@@ -1085,9 +1085,17 @@ internal class EternoGpuRenderer(
                 val shakeY = camera.y * felineShake
                 val angle = camera.rotation * felineShake
                 val impactZoom = camera.zoom * felineZoom
-                uniform2f(compositeProgram, "uShake", shakeX, shakeY)
-                uniform1f(compositeProgram, "uShakeAngle", angle)
-                uniform1f(compositeProgram, "uImpactZoom", impactZoom)
+                // 1.78.0: Tremida no beat from the copied catalog,
+                // on every non-Cover scene (kick-timestamped only).
+                val catalogShake = if (s.scene != StudioScene.COVER_STAGE && kickValid)
+                    CoverCatalogFx.shake(s.cover, engine.kickAgeMs, rawKick)
+                else KickCamera.Sample(0f, 0f, 0f, 0f)
+                uniform2f(compositeProgram, "uShake",
+                    shakeX + catalogShake.x, shakeY + catalogShake.y)
+                uniform1f(compositeProgram, "uShakeAngle",
+                    angle + catalogShake.rotation)
+                uniform1f(compositeProgram, "uImpactZoom",
+                    impactZoom + catalogShake.zoom)
                 uniform1f(compositeProgram, "uAspectRatio", width.toFloat() / height.coerceAtLeast(1))
                 // 1.75.0: whole-template size/position for every scene.
                 val frame = s.templateFrame.sanitized()
@@ -1103,7 +1111,12 @@ internal class EternoGpuRenderer(
                 // 1.76.0: border finish + margin fill + shared grade /
                 // background dim / particles / pulse, every scene.
                 // Neutral values reproduce the pre-1.76 picture.
-                val fx = s.templateFx.sanitized()
+                // 1.78.0: the copied Barras do Baile catalog drives every
+                // non-Cover scene through the composite (deviation from
+                // the catalog defaults, so old projects open as saved).
+                val fx = if (s.scene == StudioScene.COVER_STAGE)
+                    s.templateFx.sanitized()
+                else CoverCatalogFx.merge(s.templateFx, s.cover)
                 uniform1f(compositeProgram, "uEdgeFinish",
                     frame.edgeFinish.ordinal.toFloat())
                 uniform1f(compositeProgram, "uBackdrop",
@@ -1170,39 +1183,39 @@ internal class EternoGpuRenderer(
         }
         frameStage = "sobreposições"
         // 1.27.0: BPM / key tag and the progress timer, still, under the end screen.
-        if (s.scene == StudioScene.COVER_STAGE && !s.cover.playerOn &&
+        if (!s.cover.playerOn &&
             (s.cover.tagEnabled || (s.cover.progressBar && s.cover.progressTimer))) {
             drawCoverTags(s.cover, 0, width, height)
         } else coverTagsText.release()
         // 1.31.0: the mix's track list, still, with the playing track highlighted.
-        if (s.scene == StudioScene.COVER_STAGE && s.cover.trackEnabled) {
+        if (s.cover.trackEnabled) {
             drawCoverTrackList(s.cover, 0, width, height)
         } else coverTrackText.release()
         // 1.30.0: the opening title card, still, over the first seconds.
-        if (s.scene == StudioScene.COVER_STAGE && s.cover.openEnabled) {
+        if (s.cover.openEnabled) {
             drawCoverOpening(s.cover, s.songTitle, s.songArtist, 0, width, height)
         } else coverOpenText.release()
         // 1.14.0: the YouTube end screen last, over the final composite (its shake, lens and
         // grain included) and every studio layer, so it stays still and lines up with the
         // YouTube Studio elements. Same framebuffer in preview and export.
-        if (s.scene == StudioScene.COVER_STAGE && s.cover.endEnabled) {
+        if (s.cover.endEnabled) {
             drawCoverEndScreen(s.cover, 0, width, height)
         } else coverEndText.release()
         // 1.26.0: the subscribe button over everything, still, from media time only.
-        if (s.scene == StudioScene.COVER_STAGE && s.cover.subEnabled) {
+        if (s.cover.subEnabled) {
             drawCoverSubscribe(s.cover, 0, width, height)
         } else coverSubText.release()
         // 1.51.0: "Agora tocando / A seguir" for mixes, from the track list and media time.
-        if (s.scene == StudioScene.COVER_STAGE && s.cover.stageFx.nowPlaying && s.cover.trackList.isNotBlank()) {
+        if (s.cover.stageFx.nowPlaying && s.cover.trackList.isNotBlank()) {
             drawCoverNowPlaying(s.cover, 0, width, height)
         } else coverNowText.release()
         // 1.49.0: engagement stickers (sound on, question), still, from media time and the kick.
-        if (s.scene == StudioScene.COVER_STAGE && s.cover.stageFx.stickersOn) {
+        if (s.cover.stageFx.stickersOn) {
             drawCoverStickers(s.cover, 0, width, height)
         } else coverStickerText.release()
         // 1.43.0: the hook's black, flash and countdown over the whole finished frame, so the
         // first and last frames of a loop match and nothing is drawn over the black.
-        if (s.scene == StudioScene.COVER_STAGE && s.cover.hookFx.on && coverVao != 0) {
+        if (s.cover.hookFx.on && coverVao != 0) {
             coverHookViewport[0] = 0; coverHookViewport[1] = 0
             coverHookViewport[2] = width; coverHookViewport[3] = height
             drawHookOverlay(coverHookAccent, 0, coverHookViewport)
@@ -1764,8 +1777,15 @@ internal class EternoGpuRenderer(
         val kickValid = beatOfflineReady && engine.kickAgeMs >= 0f
         val kickStrength = if (kickValid)
             (engine.kickConfidence * s.beatSyncImpact).coerceIn(0f, 1.5f) else 0f
-        val kickEnvelope = ParedaoFrameLogic.kickEnvelope(
-            if (kickValid) engine.kickAgeMs else -1f, kickStrength)
+        // 1.78.0: continuous bass joins the timestamped kick, so
+        // the card reacts on every beat even when kick detection
+        // misses (it felt stiff, "duro igual uma porta").
+        val bassEnv = (0 until 8).maxOf {
+            spectrumFrame[it].takeIf { v -> v.isFinite() } ?: 0f
+        }.coerceIn(0f, 1f)
+        val kickEnvelope = maxOf(ParedaoFrameLogic.kickEnvelope(
+            if (kickValid) engine.kickAgeMs else -1f, kickStrength),
+            bassEnv * 0.85f)
         val portrait = height > width
         val p = spectrumRingProgram
         GLES30.glUseProgram(p)
@@ -3288,6 +3308,7 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uMotion", c.playerMotion)
         uniform1f(p, "uControls", if (c.playerControls) 1f else 0f)
         uniform1f(p, "uBadge30", if (c.player3d.custom.badge30) 1f else 0f)
+        uniform1f(p, "uFrameScale", s.templateFrame.sanitized().scale)
         uniform1f(p, "uProgress", CoverPlayerMath.progress(mediaSec, duration))
         uniform1f(p, "uElapsed", mediaSec.coerceAtLeast(0f))
         uniform1f(p, "uTotal", duration.coerceAtLeast(0f))
@@ -5959,12 +5980,31 @@ void main() {
         c *= 1.0 + uLensBarrel * dot(c, c) * 2.0;
         lensUv = clamp(c + 0.5, vec2(0.001), vec2(0.999));
     }
-    vec3 scene = texture(uScene,lensUv).rgb;
+    // 1.78.0 ROOT FIX (founder: the badge bug appeared right after
+    // whole-template size/position landed in 1.75): shrinking the
+    // picture sampled the scene target with ONE bilinear tap, so
+    // thin strokes (ring, "30", needles) aliased and shimmered
+    // frame to frame as the shake moved sub-pixel. Now the sample
+    // footprint grows with the downscale: a 3x3 box over the exact
+    // area one output pixel covers. Identity at 100% and above.
+    float downscale = clamp(1.0 / frameScale, 1.0, 2.5);
+    vec2 foot = uPixel * (downscale - 1.0) * 0.5;
+    vec3 scene = vec3(0.0);
+    vec3 bloom = vec3(0.0);
+    for (int ty = -1; ty <= 1; ty++) {
+        for (int tx = -1; tx <= 1; tx++) {
+            vec2 suv = clamp(lensUv + vec2(float(tx), float(ty)) * foot,
+                vec2(0.001), vec2(0.999));
+            scene += texture(uScene, suv).rgb;
+            bloom += texture(uBloom, suv).rgb;
+        }
+    }
+    scene /= 9.0;
+    bloom /= 9.0;
     if (totalChroma > 0.001) {
         scene.r = texture(uScene,clamp(lensUv + offset, vec2(0.001), vec2(0.999))).r;
         scene.b = texture(uScene,clamp(lensUv - offset, vec2(0.001), vec2(0.999))).b;
     }
-    vec3 bloom = texture(uBloom,lensUv).rgb;
     vec3 picture = scene + bloom * uBloomStrength;
     // 1.76.0 shared grade + background dim (neutral at 1/1/1 and 0).
     float pictureLuma = dot(picture, vec3(0.2126, 0.7152, 0.0722));

@@ -353,7 +353,7 @@ internal object KaleidoPlayerLogic {
      */
     fun shakeOffset(mediaMs: Long, kickEnvelope: Float,
                     strength: Float): Pair<Float, Float> {
-        val amp = 0.026f * strength.coerceIn(0f, KaleidoMotion.MAX_FORCE) *
+        val amp = 0.052f * strength.coerceIn(0f, KaleidoMotion.MAX_FORCE) *
             kickEnvelope.coerceIn(0f, 1.2f)
         if (amp <= 0f) return 0f to 0f
         val t = mediaMs.coerceAtLeast(0L) / 1000f
@@ -365,8 +365,8 @@ internal object KaleidoPlayerLogic {
     /** Card pulse scale on the beat/kick (breathing, never a flash). */
     fun pulseScale(kickEnvelope: Float, beat: Float, amount: Float): Float =
         1f + amount.coerceIn(0f, KaleidoMotion.MAX_FORCE) *
-            (0.016f * kickEnvelope.coerceIn(0f, 1.2f) +
-                0.006f * beat.coerceIn(0f, 1f))
+            (0.034f * kickEnvelope.coerceIn(0f, 1.2f) +
+                0.014f * beat.coerceIn(0f, 1f))
 }
 
 private fun Float.kaleidoValid(low: Float, high: Float, fallback: Float): Float =

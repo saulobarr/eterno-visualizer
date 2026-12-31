@@ -262,8 +262,8 @@ internal fun CoverPlayerGroup(c: CoverStageControls, set: (CoverStageControls) -
                     set(c.copy(player3d = c.player3d.copy(
                         custom = c.player3d.custom.copy(badge30 = it))))
                 }
-                Text("Desligado, o círculo mostra só o progresso da música, sem o número 30. " +
-                    "Ligado, o 30 fica fixo no círculo, sem piscar.",
+                Text("O 30 fica fixo no círculo, sem piscar, em qualquer tamanho. " +
+                    "Desligue se quiser só o progresso da música no círculo.",
                     color = muted, fontSize = 11.sp)
                 if (!c.playerBars) Text("Sem as barras, fica só o quadro enchendo com o progresso.",
                     color = muted, fontSize = 11.sp)

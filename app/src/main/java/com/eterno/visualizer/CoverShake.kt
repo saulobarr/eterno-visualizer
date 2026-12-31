@@ -256,6 +256,32 @@ internal object CoverShake {
      * Sum of the recent hits at [timeUs]; zeros when the shake is off. [scratch] holds
      * at least [SCRATCH] floats owned by the caller (no shared state between renderers).
      */
+    /**
+     * Teste Sync / AveePlayer way: no hit list at all. Displacement is a pure
+     * function of the same continuous drive that moves the lines/bars at
+     * this media time: attack raises it instantly, the envelope release
+     * brings it back. Sustained bass vibrates; silence rests.
+     */
+    fun evaluateContinuous(c: CoverStageControls, drive: Float, timeUs: Long, out: FloatArray) {
+        out.fill(0f, 0, SIZE)
+        if (c.shakeTrigger == CoverShakeTrigger.OFF || c.shakeStrength <= 0f) return
+        val amp = drive.coerceIn(0f, 1.2f)
+        if (amp <= .001f) return
+        val t = timeUs / 1_000_000f
+        val phase = 2f * PI.toFloat() * frequencyHz(c) * t
+        val x = soft(amp * sin(phase))
+        val y = soft(amp * cos(phase * 1.13f + .7f))
+        out[0] = x * travel(c)
+        out[1] = y * travel(c)
+        out[2] = soft(amp * sin(phase * .77f)) * maxRoll(c)
+        out[3] = amp * maxZoom(c)
+        out[6] = if (c.shakeStyle == CoverShakeStyle.GLITCH)
+            (sqrt(out[0] * out[0] + out[1] * out[1]) * .35f).coerceAtMost(.012f) else 0f
+        out[7] = soft(amp * sin(phase * .91f + 1.1f)) * maxTilt(c)
+        out[8] = soft(amp * cos(phase * 1.07f)) * maxTilt(c)
+        out[9] = amp.coerceIn(0f, 1f) * c.shakeDepth
+    }
+
     fun evaluate(c: CoverStageControls, hits: CoverShakeHits, timeUs: Long, out: FloatArray,
                  scratch: FloatArray = FloatArray(SCRATCH)) {
         out.fill(0f, 0, SIZE)

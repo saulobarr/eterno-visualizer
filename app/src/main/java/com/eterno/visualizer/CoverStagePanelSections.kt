@@ -297,7 +297,8 @@ PersonalizationGroup("03", "Reação ao beat", "Quem pulsa no kick: o fundo, a c
     Text("O que a imagem segue", color = EternoColors.Text, fontSize = 12.sp)
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        CoverReactMode.values().forEach { mode ->
+        (if (AveeSyncTest.enabled) listOf(CoverReactMode.AVEE)
+            else CoverReactMode.values().toList()).forEach { mode ->
             EternoChip(label = mode.label, selected = c.reactMode == mode, onClick = {
                 haptics.tick(); set(c.copy(reactMode = mode))
             })
@@ -374,8 +375,12 @@ PersonalizationGroup("04", "Tremida no beat",
     Text("Quando treme", color = EternoColors.Text, fontSize = 12.sp)
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        CoverShakeTrigger.values().forEach { trigger ->
-            EternoChip(label = trigger.label, selected = c.shakeTrigger == trigger, onClick = {
+        (if (AveeSyncTest.enabled)
+            listOf(CoverShakeTrigger.OFF, CoverShakeTrigger.KICK)
+            else CoverShakeTrigger.values().toList()).forEach { trigger ->
+            EternoChip(label = if (AveeSyncTest.enabled && trigger == CoverShakeTrigger.KICK)
+                "Avee · contínuo" else trigger.label,
+                selected = c.shakeTrigger == trigger, onClick = {
                 haptics.tick(); set(c.copy(shakeTrigger = trigger))
             })
         }
@@ -438,7 +443,9 @@ PersonalizationGroup("04", "Tremida no beat",
         Text("Inclina a capa em 3D e separa fundo e capa em camadas. Em 0% o tremor fica plano, como antes; " +
             "acima de 100% a profundidade fica exagerada, de cinema.",
             color = muted, fontSize = 11.sp)
-        Text(if (c.shakeTrigger == CoverShakeTrigger.KICK || c.shakeTrigger == CoverShakeTrigger.STRONG_KICK ||
+        Text(if (AveeSyncTest.enabled)
+            "Segue o mesmo sinal contínuo das linhas e barras, sem lista de kicks."
+            else if (c.shakeTrigger == CoverShakeTrigger.KICK || c.shakeTrigger == CoverShakeTrigger.STRONG_KICK ||
                 c.shakeTrigger == CoverShakeTrigger.SNARE)
             "Usa os golpes analisados da música (inclusive as suas correções no editor de kicks)."
             else "Usa a grade de tempos da música; compasso em 4/4 contado a partir do primeiro tempo.",

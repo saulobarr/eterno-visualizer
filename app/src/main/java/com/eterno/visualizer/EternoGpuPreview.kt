@@ -800,7 +800,7 @@ internal class EternoGpuRenderer(
             beatSync.sampleAt(requestedUs, s.beatSyncSensitivity, 0,
                 beatFrame, s.beatSyncStrictness)
         } else {
-            beatSync.sample(s.beatSyncSensitivity, s.beatSyncOffsetMs,
+            beatSync.sample(s.beatSyncSensitivity, if (AveeSyncTest.enabled) 0 else s.beatSyncOffsetMs,
                 beatFrame, s.beatSyncStrictness)
         }
         beatOfflineReady = offlineReady
@@ -810,7 +810,7 @@ internal class EternoGpuRenderer(
             if (offlineReady) beatFrame.mediaTimeUs else PlaybackClock.NO_TIME,
             requestedUs ?: PlaybackClock.NO_TIME,
             if (offlineReady || requestedUs != null) PlaybackClock.NO_TIME
-            else beatSync.playbackUs(s.beatSyncOffsetMs))
+            else beatSync.playbackUs(if (AveeSyncTest.enabled) 0 else s.beatSyncOffsetMs))
         if (offlineReady) {
             beatSync.sampleSpectrum(beatFrame.mediaTimeUs, spectrumFrame)
             beatSync.sampleSpectrum((beatFrame.mediaTimeUs - 20_000L).coerceAtLeast(0L), spectrumHistory20)
@@ -818,6 +818,13 @@ internal class EternoGpuRenderer(
             SpectrumTimeEnvelope.blend(spectrumFrame, spectrumHistory20, spectrumHistory45)
             engine.updateFromTimeline(spectrumList, s, beatFrame.mediaTimeUs)
             engine.applyBeatSync(beatFrame, s.beatSyncImpact, s.spectrumPunch)
+            if (AveeSyncTest.enabled) {
+                val sig = beatSync.punch()
+                val drive = if (sig?.available == true)
+                    CoverReact.drive(s.cover.sanitized(), sig, beatFrame.mediaTimeUs, 0f)
+                else beatFrame.beat
+                engine.applyAveeDrive(drive, s.spectrumPunch)
+            }
         } else {
             // Legacy Visualizer is a nondeterministic compatibility fallback only.
             engine.update(levelsFlow.value, s, dt, frameUs)
@@ -1117,9 +1124,19 @@ internal class EternoGpuRenderer(
                 // non-Cover scene. Block 84: same reaction source as the
                 // Cover shake — direct attacks in DIRECT/MIXED, kicks in EVENTS.
                 val catalogShake = if (s.scene != StudioScene.COVER_STAGE && offlineReady) {
-                    val (ageMs, gain) = CoverShakeHits.latest(shakeHitsFor(s.cover), mediaTimeUs)
-                    if (ageMs >= 0f) CoverCatalogFx.shake(s.cover, ageMs, gain)
-                    else KickCamera.Sample(0f, 0f, 0f, 0f)
+                    if (AveeSyncTest.enabled) {
+                        val c = s.cover.sanitized()
+                        val sig = beatSync.punch()
+                        val drive = if (sig?.available == true)
+                            CoverReact.drive(c, sig, mediaTimeUs, 0f) else engine.beat
+                        val buf = FloatArray(CoverShake.SIZE)
+                        CoverShake.evaluateContinuous(c, drive, mediaTimeUs, buf)
+                        KickCamera.Sample(buf[0], buf[1], buf[2], buf[3])
+                    } else {
+                        val (ageMs, gain) = CoverShakeHits.latest(shakeHitsFor(s.cover), mediaTimeUs)
+                        if (ageMs >= 0f) CoverCatalogFx.shake(s.cover, ageMs, gain)
+                        else KickCamera.Sample(0f, 0f, 0f, 0f)
+                    }
                 } else KickCamera.Sample(0f, 0f, 0f, 0f)
                 uniform2f(compositeProgram, "uShake",
                     shakeX + catalogShake.x, shakeY + catalogShake.y)
@@ -3626,7 +3643,11 @@ internal class EternoGpuRenderer(
         // Block 84: one beat clock for the whole stage — the age of the
         // latest hit of the chosen reaction source (direct attacks in
         // DIRECT/MIXED), so shader, post camera and cinema land with the lines.
-        val kickAge = if (beatOfflineReady) {
+        val kickAge = if (AveeSyncTest.enabled) {
+            val sig = if (beatOfflineReady) beatSync.punch() else null
+            val drive = if (sig?.available == true) CoverReact.drive(c, sig, now, 0f) else 0f
+            if (drive > .02f) 0f else -1f
+        } else if (beatOfflineReady) {
             val (ageMs, _) = CoverShakeHits.latest(shakeHitsFor(c), now)
             if (ageMs >= 0f) ageMs * .001f else -1f
         } else -1f
@@ -3659,7 +3680,9 @@ internal class EternoGpuRenderer(
         // Beat shake (block 84): hits from the chosen reaction source —
         // direct-signal attacks in DIRECT/MIXED, detected kicks in EVENTS.
         val shakeBus = if (beatSync.hasTimeline()) beatSync.events() else coverShakeBus ?: beatSync.events()
-        if (beatOfflineReady) CoverShake.evaluate(c, shakeHitsFor(c), now, coverShake, coverShakeScratch)
+        if (beatOfflineReady && AveeSyncTest.enabled)
+            CoverShake.evaluateContinuous(c, react, now, coverShake)
+        else if (beatOfflineReady) CoverShake.evaluate(c, shakeHitsFor(c), now, coverShake, coverShakeScratch)
         else coverShake.fill(0f)
         for (i in coverShake.indices) coverShake[i] *= level
         // Screen and beat effects: envelopes of the analysed kicks at this media time.
@@ -4137,7 +4160,13 @@ internal class EternoGpuRenderer(
                     .getOrDefault(-1)
             }
             // Block 84: particle bursts from the same hit list as the shake.
-            var found = if (coverParticleProgram > 0 && !burstOnly)
+            var found = if (coverParticleProgram > 0 && !burstOnly && AveeSyncTest.enabled) {
+                val drive = CoverReact.drive(c, beatSync.punch(), now, 0f)
+                if (drive > .05f && coverPartAge.isNotEmpty()) {
+                    coverPartAge[0] = 0f; coverPartStrength[0] = drive.coerceIn(0f, 1f)
+                    coverPartSeed[0] = .5f; 1
+                } else 0
+            } else if (coverParticleProgram > 0 && !burstOnly)
                 CoverShakeHits.bursts(shakeHitsFor(c), now, coverPartAge, coverPartStrength, coverPartSeed) else 0
             if (coverParticleProgram > 0 && c.dropFx.on)
                 found = CoverDrop.injectBurst(coverDrop, found, coverPartAge, coverPartStrength, coverPartSeed)

@@ -351,7 +351,48 @@ internal fun EditorAudioTab(ctx: EditorTabContext) {
     val musicUri = ctx.musicUri
     var advancedMode by ctx.advancedModeState
     var selectedBeatRoute by ctx.selectedBeatRouteState
-    StudioTitle("Resposta sonora", "Ajuste o comportamento da energia")
+    StudioTitle("Resposta sonora", if (AveeSyncTest.enabled)
+        "AveePlayer · espectro direto, sem análise de kicks"
+        else "Ajuste o comportamento da energia")
+    if (AveeSyncTest.enabled) {
+        Text("Sistema AveePlayer completo neste app de teste: coloca o áudio e tá pronto. " +
+            "Barras, linhas, shake, pulso e brilho seguem o mesmo sinal contínuo do espectro, " +
+            "no tempo da música, na prévia e no MP4. Sem kicks detectados, sem grade e sem " +
+            "analisador em tempo real tentando adivinhar o beat.",
+            color = Secondary, fontSize = 12.sp)
+        Text(when (beatSyncStatus.phase) {
+            BeatSyncPhase.IDLE -> "Escolha uma música"
+            BeatSyncPhase.ANALYZING -> "Preparando espectro Avee... ${beatSyncStatus.progress}%"
+            BeatSyncPhase.READY -> "✓ AveePlayer pronto"
+            BeatSyncPhase.FALLBACK -> "⚠ ${beatSyncStatus.detail}"
+        }, color = if (beatSyncStatus.phase == BeatSyncPhase.READY)
+            EternoColors.Success else Secondary, fontSize = 11.sp,
+            modifier = Modifier.padding(vertical = 8.dp))
+        StudioSlider("Sensibilidade", settings.sensitivity, .25f..2.5f,
+            "${(settings.sensitivity * 100f).roundToInt()}%") {
+            onSettingsChange(settings.copy(sensitivity = it))
+        }
+        StudioSlider("Força dos graves", settings.bassStrength, 0f..1f,
+            percent(settings.bassStrength)) {
+            onSettingsChange(settings.copy(bassStrength = it))
+        }
+        StudioSlider("Ataque", settings.attack, 0f..1f, percent(settings.attack)) {
+            onSettingsChange(settings.copy(attack = it))
+        }
+        StudioSlider("Decaimento", settings.release, 0f..1f,
+            percent(settings.release)) {
+            onSettingsChange(settings.copy(release = it))
+        }
+        StudioSlider("Movimento mínimo", settings.floorLevel, 0f..1f,
+            percent(settings.floorLevel)) {
+            onSettingsChange(settings.copy(floorLevel = it))
+        }
+        StudioSlider("Punch do espectro", settings.spectrumPunch, 0f..2.5f,
+            "${(settings.spectrumPunch * 100).roundToInt()}%") {
+            onSettingsChange(settings.copy(spectrumPunch = it))
+        }
+        return
+    }
     KickEditorCard(bridge = beatSync, ready = beatSyncStatus.phase == BeatSyncPhase.READY,
         analyzing = beatSyncStatus.phase == BeatSyncPhase.ANALYZING,
         positionMs = positionMs, durationMs = durationMs, editsRaw = settings.kickEdits,

@@ -52,6 +52,16 @@ internal class SpectrumEngine {
      * (media time, FFT, settings) always produces the same spectrum and shader time.
      * The legacy update() below remains the fallback for live session FFT.
      */
+    /** Teste Sync: one continuous Avee drive for bass/beat/impact. */
+    fun applyAveeDrive(drive: Float, spectrumPunch: Float = .85f) {
+        val d = drive.coerceIn(0f, 1.2f)
+        bass = d.coerceIn(0f, 1f)
+        beat = d.coerceIn(0f, 1f)
+        spectrumImpact = (beat * spectrumPunch.coerceIn(0f, 2.5f)).coerceIn(0f, 2f)
+        kickAgeMs = if (d > .02f) 0f else -1f
+        kickConfidence = d.coerceIn(0f, 1f)
+    }
+
     fun updateFromTimeline(levels: List<Float>, settings: VisualizerSettings, mediaTimeUs: Long) {
         time = mediaTimeUs.coerceAtLeast(0L) / 1_000_000f
         val n = renderBarCount(settings)

@@ -40,6 +40,8 @@ internal object CoverReact {
      * envelope; without the direct signal (an old analysis) every mode falls back to it.
      */
     fun drive(c: CoverStageControls, signal: PunchSignal?, timeUs: Long, kickEnv: Float): Float {
+        if (AveeSyncTest.enabled)
+            return if (signal == null || !signal.available) 0f else direct(c, signal, timeUs)
         if (signal == null || !signal.available || c.reactMode == CoverReactMode.EVENTS) return kickEnv
         val d = direct(c, signal, timeUs)
         return if (c.reactMode == CoverReactMode.MIXED) max(d, kickEnv) else d
@@ -50,6 +52,9 @@ internal object CoverReact {
      * the colour keeps its own smoothing, the hit its short release and sensitivity gate.
      */
     fun fxDrives(c: CoverStageControls, signal: PunchSignal?, timeUs: Long, out: FloatArray) {
+        if (AveeSyncTest.enabled && (signal == null || !signal.available)) {
+            out.fill(0f); return
+        }
         if (signal == null || !signal.available || c.reactMode == CoverReactMode.EVENTS) return
         val colour = direct(c, signal, timeUs, max(releaseSec(c), .14f + .56f * c.beatColorSmooth)).coerceAtMost(1f)
         val gate = .45f * (1f - c.beatSensitivity)

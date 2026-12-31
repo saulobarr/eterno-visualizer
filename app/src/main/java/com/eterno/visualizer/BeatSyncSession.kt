@@ -131,9 +131,12 @@ internal class BeatSyncBridge {
         if (gridLock.getAndSet(on) == on) return
         replaceTimeline(rawTimeline.get())
     }
-    fun replaceTimeline(value: BeatSyncTimeline?) {
+    fun replaceTimeline(valueIn: BeatSyncTimeline?) {
+        // Teste Sync: discrete kicks/grid never reach the renderer.
+        val value = AveeSyncTest.timeline(valueIn)
         rawTimeline.set(value)
-        timeline.set(value?.withKickEdits(kickEdits.get(), gridLock.get()))
+        timeline.set(if (AveeSyncTest.enabled) value
+            else value?.withKickEdits(kickEdits.get(), gridLock.get()))
         version.intValue++
         lyricClock.set(null)
         bus.set(null)
@@ -332,7 +335,8 @@ internal class BeatSyncSession(private val context: Context) {
         lastUri = uri
         job?.cancel()
         bridge.replaceTimeline(null)
-        status.value = BeatSyncStatus(BeatSyncPhase.ANALYZING, 0, 0, "Analisando kicks e graves...")
+        status.value = BeatSyncStatus(BeatSyncPhase.ANALYZING, 0, 0,
+            if (AveeSyncTest.enabled) "Preparando espectro Avee..." else "Analisando kicks e graves...")
         job = scope.launch {
             try {
                 val timeline = withContext(analysisDispatcher) {
@@ -350,7 +354,10 @@ internal class BeatSyncSession(private val context: Context) {
                     }).also { bridge.preparePunch(it) }
                 }
                 bridge.replaceTimeline(timeline)
-                status.value = BeatSyncStatus(BeatSyncPhase.READY, 100, timeline.kickTimesUs.size,
+                status.value = if (AveeSyncTest.enabled)
+                    BeatSyncStatus(BeatSyncPhase.READY, 100, 0,
+                        "AveePlayer · espectro direto, sem análise de kicks")
+                else BeatSyncStatus(BeatSyncPhase.READY, 100, timeline.kickTimesUs.size,
                     "Kick + ritmo · ${timeline.kickTimesUs.size} impactos · " +
                     "${timeline.rhythm.bpm.toInt()} BPM")
             } catch (cancelled: kotlinx.coroutines.CancellationException) {

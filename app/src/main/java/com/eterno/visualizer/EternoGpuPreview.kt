@@ -1129,6 +1129,42 @@ internal class EternoGpuRenderer(
                 uniform1f(compositeProgram, "uPulseZoom",
                     TemplateFxLogic.pulseZoomAmount(fx,
                         if (kickValid) engine.kickAgeMs else -1f, rawKick))
+                // 1.77.0: the rest of the Barras do Baile panel, for
+                // every template (centro/anel, fundo, beat, Efeitos
+                // 2.0, cinema/VHS, entrada/saída). Neutral = identity.
+                uniform4f(compositeProgram, "uFxCenter",
+                    fx.center.scale, fx.center.offsetX, fx.center.offsetY,
+                    fx.center.corner)
+                uniform3f(compositeProgram, "uFxRing",
+                    fx.center.ring, fx.center.ringSize, fx.center.ringSpin)
+                uniform4f(compositeProgram, "uFxBg",
+                    fx.background.blur, fx.background.mirror,
+                    fx.background.kaleido, fx.background.swirl)
+                uniform1f(compositeProgram, "uFxRipple", fx.background.ripple)
+                uniform4f(compositeProgram, "uFxBeat",
+                    fx.beat.vignetteBeat, fx.beat.beatColor,
+                    fx.beat.tint, fx.beat.dropPunch)
+                uniform2f(compositeProgram, "uFxGlitchSheen",
+                    fx.beat.glitchSlice, fx.beat.sheen)
+                uniform4f(compositeProgram, "uFxStage",
+                    fx.stage.grid, fx.stage.aurora, fx.stage.tunnel,
+                    fx.stage.rays)
+                uniform3f(compositeProgram, "uFxStage2",
+                    fx.stage.bokeh, fx.stage.waveLine, fx.stage.speed)
+                uniform4f(compositeProgram, "uFxScreen",
+                    fx.screen.dolly, fx.screen.drift, fx.screen.letterbox,
+                    fx.screen.scanlines)
+                uniform4f(compositeProgram, "uFxVhs",
+                    fx.screen.tracking, fx.screen.jitter,
+                    fx.screen.tapeNoise, fx.screen.crt)
+                uniform2f(compositeProgram, "uFxDuoHook",
+                    fx.screen.duotone, fx.screen.hookZoom)
+                uniform1f(compositeProgram, "uFxFade",
+                    TemplateFxLogic.entranceFade(fx, mediaTimeMs / 1000f,
+                        beatSync.trackDurationSeconds()))
+                uniform2f(compositeProgram, "uFxParticleStyle",
+                    fx.particles.style.toFloat(),
+                    fx.particles.colorMode.toFloat())
                 GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
             }
         }
@@ -3251,6 +3287,7 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uGlitch", if (style == CoverPlayerStyle.GLASS) (c.playerGlitch * kickEnv).coerceIn(0f, 1f) else 0f)
         uniform1f(p, "uMotion", c.playerMotion)
         uniform1f(p, "uControls", if (c.playerControls) 1f else 0f)
+        uniform1f(p, "uBadge30", if (c.player3d.custom.badge30) 1f else 0f)
         uniform1f(p, "uProgress", CoverPlayerMath.progress(mediaSec, duration))
         uniform1f(p, "uElapsed", mediaSec.coerceAtLeast(0f))
         uniform1f(p, "uTotal", duration.coerceAtLeast(0f))
@@ -5749,6 +5786,20 @@ uniform vec3 uGrade;
 uniform float uBackgroundDim;
 uniform vec3 uParticles;
 uniform float uPulseZoom;
+// 1.77.0 universal equivalents of the Barras do Baile panel.
+uniform vec4 uFxCenter;   // scale, offsetX, offsetY, corner
+uniform vec3 uFxRing;     // amount, size, spin
+uniform vec4 uFxBg;       // blur, mirror, kaleido, swirl
+uniform float uFxRipple;
+uniform vec4 uFxBeat;     // vignetteBeat, beatColor, tint, dropPunch
+uniform vec2 uFxGlitchSheen;
+uniform vec4 uFxStage;    // grid, aurora, tunnel, rays
+uniform vec3 uFxStage2;   // bokeh, waveLine, speed
+uniform vec4 uFxScreen;   // dolly, drift, letterbox, scanlines
+uniform vec4 uFxVhs;      // tracking, jitter, tapeNoise, crt
+uniform vec2 uFxDuoHook;  // duotone, hookZoom
+uniform float uFxFade;
+uniform vec2 uFxParticleStyle; // style, colour mode
 out vec4 frag;
 float compHash(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
@@ -5811,6 +5862,49 @@ void main() {
         / frameScale;
     q.x /= max(0.1, uAspectRatio);
     vec2 rawUv = q + 0.5 + uShake;
+    // 1.77.0 centre size/position + cinema dolly/drift + hook zoom.
+    float kickEnv = (uKickAge >= 0.0 && uKickAge < 0.8)
+        ? exp(-uKickAge * 5.0) * clamp(uKickStrength, 0.0, 1.5) : 0.0;
+    float hookZ = 1.0 + uFxDuoHook.y * 0.35 * exp(-uTime * 2.2);
+    float dollyZ = 1.0 + uFxScreen.x * 0.10 * sin(uTime * 0.35)
+        + uFxBeat.w * 0.06 * kickEnv;
+    vec2 drift = uFxScreen.y * 0.02 * vec2(sin(uTime * 0.31), cos(uTime * 0.23));
+    rawUv = (rawUv - 0.5 - vec2(uFxCenter.y, uFxCenter.z) - drift)
+        / max(uFxCenter.x * hookZ * dollyZ, 0.2) + 0.5;
+    // Background distortion equivalents (mirror/kaleido/swirl/ripple).
+    if (uFxBg.y > 0.001) {
+        vec2 mUv = vec2(abs(rawUv.x - 0.5) + 0.5, rawUv.y);
+        rawUv = mix(rawUv, mUv, clamp(uFxBg.y, 0.0, 1.0));
+    }
+    if (uFxBg.z > 0.001 || uFxBg.w > 0.001) {
+        vec2 cp = (rawUv - 0.5) * vec2(uAspectRatio, 1.0);
+        float rr = length(cp);
+        float aa = atan(cp.y, cp.x);
+        float wedge = 6.2831853 / 8.0;
+        float ka = abs(mod(aa, wedge) - wedge * 0.5);
+        float mixA = mix(aa, ka + floor(aa / wedge) * wedge,
+            clamp(uFxBg.z, 0.0, 1.0));
+        float sw = uFxBg.w * (0.9 * exp(-rr * 2.2) + 0.25 * kickEnv);
+        vec2 np = vec2(cos(mixA + sw), sin(mixA + sw)) * rr;
+        np.x /= max(0.1, uAspectRatio);
+        rawUv = np + 0.5;
+    }
+    if (uFxRipple > 0.001) {
+        rawUv.x += sin(rawUv.y * 42.0 + uTime * 3.0) * 0.006 * uFxRipple;
+        rawUv.y += cos(rawUv.x * 38.0 - uTime * 2.4) * 0.005 * uFxRipple;
+    }
+    // VHS jitter + glitch slices on the kick.
+    if (uFxVhs.y > 0.001) {
+        float row = floor(rawUv.y * 90.0);
+        rawUv.x += (compHash(vec2(row, floor(uTime * 18.0))) - 0.5)
+            * 0.012 * uFxVhs.y;
+    }
+    if (uFxGlitchSheen.x > 0.001 && kickEnv > 0.01) {
+        float band = floor(rawUv.y * 14.0);
+        float r = compHash(vec2(band, floor(uTime * 24.0)));
+        rawUv.x += step(0.72, r) * (r - 0.72) * 0.22
+            * uFxGlitchSheen.x * kickEnv;
+    }
     // 1.76.0 "Acabamento da borda": SUAVE/MOLDURA fade the last
     // stretch of the picture out (edge effects dissolve, no straight
     // cut mid-frame when the template shrinks); CHEIO stretches the
@@ -5822,6 +5916,15 @@ void main() {
     float edgeAlpha = uEdgeFinish > 1.5 ? 1.0
         : smoothstep(0.0, feather, edgeDist);
     float inside = edgeAlpha;
+    if (uFxCenter.w > 0.001) {
+        vec2 rp2 = (rawUv - 0.5) * vec2(uAspectRatio, 1.0);
+        vec2 half2 = vec2(0.5 * uAspectRatio, 0.5) - vec2(0.004);
+        float cr = uFxCenter.w * 0.16;
+        vec2 dd2 = abs(rp2) - half2 + vec2(cr);
+        float boxD2 = length(max(dd2, vec2(0.0)))
+            + min(max(dd2.x, dd2.y), 0.0) - cr;
+        inside *= 1.0 - smoothstep(-0.004, 0.004, boxD2);
+    }
     vec2 uv = clamp(rawUv, vec2(0.001), vec2(0.999));
     float extraChroma = 0.0;
     // 1.69.0: optical refraction shockwave ring on kicks.
@@ -5871,6 +5974,24 @@ void main() {
     float dimWeight = (1.0 - smoothstep(0.02, 0.42, pictureLuma))
         * clamp(uBackgroundDim, 0.0, 1.0);
     picture *= 1.0 - 0.82 * dimWeight;
+    if (uFxBg.x > 0.001)
+        picture = mix(picture, bloom * 1.6 + picture * 0.35,
+            clamp(uFxBg.x, 0.0, 1.0) * 0.75);
+    // Beat colour + tint (accent) + sheen sweep.
+    picture = mix(picture, picture * (0.55 + uAccentColor * 1.1),
+        clamp(uFxBeat.z, 0.0, 1.0) * 0.55);
+    picture += uAccentColor * kickEnv * clamp(uFxBeat.y, 0.0, 1.5) * 0.16;
+    if (uFxGlitchSheen.y > 0.001) {
+        float diag = (vUv.x - 0.5) * 0.8 + (vUv.y - 0.5);
+        float sweep = fract(uTime * 0.14) * 3.0 - 1.5;
+        float xs = (diag - sweep) * 5.0;
+        picture += vec3(1.0) * exp(-xs * xs) * 0.22 * uFxGlitchSheen.y;
+    }
+    if (uFxDuoHook.x > 0.001) {
+        vec3 duo = mix(uSupportColor * 0.25, uAccentColor * 1.15,
+            clamp(pictureLuma, 0.0, 1.0));
+        picture = mix(picture, duo, clamp(uFxDuoHook.x, 0.0, 1.0) * 0.8);
+    }
     // Margin fill behind the (possibly shrunk/faded) picture.
     vec3 margin = vec3(0.0);
     if (uBackdrop > 2.5) {
@@ -5904,7 +6025,85 @@ void main() {
         vec2 pp = (vUv - 0.5) * vec2(uAspectRatio, 1.0);
         float dust = compParticles(pp, clamp(uParticles.x, 0.0, 1.0),
             clamp(uParticles.y, 0.4, 2.5), clamp(uParticles.z, 0.2, 3.0));
-        color += mix(uAccentColor, vec3(1.0), 0.35) * dust * 0.55;
+        vec3 pCol = uFxParticleStyle.y > 1.5 ? uSupportColor
+            : uFxParticleStyle.y > 0.5 ? vec3(1.0)
+            : mix(uAccentColor, vec3(1.0), 0.35);
+        float pBoost = uFxParticleStyle.x > 2.5 ? 0.85
+            : uFxParticleStyle.x > 0.5 ? 1.25 : 1.0;
+        color += pCol * dust * 0.55 * pBoost;
+    }
+    // Efeitos 2.0 equivalents over any scene.
+    {
+        vec2 pp2 = (vUv - 0.5) * vec2(uAspectRatio, 1.0);
+        float tt = uTime * uFxStage2.z;
+        if (uFxStage.x > 0.001) {
+            vec2 gp = abs(fract(pp2 * vec2(9.0, 9.0) + vec2(0.0, tt * 0.35)) - 0.5);
+            float line = smoothstep(0.46, 0.5, max(gp.x, gp.y));
+            color += uAccentColor * line * 0.30 * uFxStage.x
+                * (0.6 + 0.4 * kickEnv);
+        }
+        if (uFxStage.y > 0.001) {
+            float band = exp(-pow((pp2.y - 0.22
+                - 0.10 * sin(pp2.x * 3.0 + tt * 0.7)) * 4.5, 2.0));
+            color += mix(uSupportColor, uAccentColor, 0.5 + 0.5 * sin(pp2.x * 2.0 + tt))
+                * band * 0.35 * uFxStage.y;
+        }
+        if (uFxStage.z > 0.001) {
+            float rr2 = max(length(pp2), 1e-3);
+            float rings = 0.5 + 0.5 * sin(18.0 / (rr2 + 0.25) - tt * 3.0);
+            color += uAccentColor * pow(rings, 6.0) * 0.28 * uFxStage.z
+                * smoothstep(0.03, 0.30, rr2);
+        }
+        if (uFxStage.w > 0.001) {
+            float aa2 = atan(pp2.y, pp2.x);
+            float rays = pow(0.5 + 0.5 * sin(aa2 * 12.0 + tt * 0.6), 8.0);
+            color += mix(uAccentColor, vec3(1.0), 0.3) * rays * 0.22
+                * uFxStage.w * (0.5 + kickEnv);
+        }
+        if (uFxStage2.x > 0.001) {
+            float bok = compParticles(pp2 * 0.55, 0.85, 3.2, 0.35 * uFxStage2.z);
+            color += mix(uSupportColor, vec3(1.0), 0.4) * bok * 0.30 * uFxStage2.x;
+        }
+        if (uFxStage2.y > 0.001) {
+            float wy = -0.34 + 0.035 * sin(pp2.x * 14.0 + tt * 6.0)
+                * (0.5 + kickEnv);
+            float wl = exp(-abs(pp2.y - wy) * 90.0);
+            color += mix(uAccentColor, vec3(1.0), 0.35) * wl * 0.8 * uFxStage2.y;
+        }
+        // Neon ring around the centre.
+        if (uFxRing.x > 0.001) {
+            float rr3 = length(pp2);
+            float target = 0.30 * clamp(uFxRing.y, 0.4, 1.8);
+            float aa3 = atan(pp2.y, pp2.x) + uTime * uFxRing.z;
+            float dash = 0.72 + 0.28 * sin(aa3 * 24.0);
+            float ringLine = exp(-abs(rr3 - target) * 160.0) * dash;
+            float ringGlow = exp(-abs(rr3 - target) * 36.0) * 0.35;
+            color += mix(uAccentColor, uSupportColor,
+                0.5 + 0.5 * sin(aa3)) * (ringLine + ringGlow)
+                * clamp(uFxRing.x, 0.0, 1.5) * (0.75 + 0.45 * kickEnv);
+        }
+    }
+    // VHS / CRT screen treatment.
+    if (uFxScreen.w > 0.001)
+        color *= 1.0 - uFxScreen.w * 0.28
+            * (0.5 + 0.5 * sin(vUv.y * 720.0));
+    if (uFxVhs.x > 0.001) {
+        float ty2 = fract(uTime * 0.07);
+        float tband = exp(-pow((vUv.y - ty2) * 9.0, 2.0));
+        color += vec3(0.10, 0.12, 0.14) * tband * uFxVhs.x;
+        color.r += tband * 0.05 * uFxVhs.x;
+    }
+    if (uFxVhs.z > 0.001) {
+        float n2 = compHash(vUv * vec2(640.0, 360.0)
+            + fract(uTime * 7.0) * 91.0);
+        color += (n2 - 0.5) * 0.20 * uFxVhs.z;
+    }
+    if (uFxVhs.w > 0.001) {
+        float grille = 0.85 + 0.15 * sin(vUv.x * 900.0);
+        color *= mix(1.0, grille, clamp(uFxVhs.w, 0.0, 1.0));
+        float crtV = 1.0 - uFxVhs.w * 0.45
+            * smoothstep(0.25, 0.85, length(centered));
+        color *= crtV;
     }
     if (uPosterize > 0.001) {
         float levels = mix(256.0, 5.0, uPosterize);
@@ -5917,7 +6116,15 @@ void main() {
         color += (n - 0.5) * uGrain * 0.16;
     }
     float vignette = 1.0 - uVignette * 0.72 * smoothstep(0.16, 0.70, length(centered));
+    vignette *= 1.0 - clamp(uFxBeat.x, 0.0, 1.5) * kickEnv * 0.55
+        * smoothstep(0.10, 0.75, length(centered));
     color = color * vignette + vec3(uFlash);
+    if (uFxScreen.z > 0.001) {
+        float barH = uFxScreen.z * 0.11;
+        float inBar = step(vUv.y, barH) + step(1.0 - barH, vUv.y);
+        color = mix(color, vec3(0.0), clamp(inBar, 0.0, 1.0));
+    }
+    color *= clamp(uFxFade, 0.0, 1.0);
     color = color / (1.0 + color * 0.25);
     frag = vec4(color,1.0);
 }

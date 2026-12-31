@@ -293,6 +293,8 @@ if (settings.isParedao) {
 // fundo, partículas, reação ao grave, efeitos) for EVERY template,
 // right after the family's own panel, in Simple and Advanced alike.
 TemplateFxGroups(TemplateFxPanelArgs(settings, onSettingsChange))
+// Block 77: the rest of the Barras do Baile panel, every template.
+TemplateFxFullGroups(TemplateFxPanelArgs(settings, onSettingsChange))
 }
 }
 

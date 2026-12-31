@@ -38,9 +38,107 @@ data class TemplateFxColor(
 /** Background treatment shared by every scene. */
 data class TemplateFxBackground(
     /** Crushes the dark parts of the scene toward black (0 = off). */
-    val dim: Float = 0f
+    val dim: Float = 0f,
+    /** 1.77.0: softens the whole picture toward its blurred glow. */
+    val blur: Float = 0f,
+    /** 1.77.0: mirrored halves (0 off, 1 full mirror). */
+    val mirror: Float = 0f,
+    /** 1.77.0: kaleidoscope wedges on the whole picture. */
+    val kaleido: Float = 0f,
+    /** 1.77.0: swirl / liquid distortion of the background. */
+    val swirl: Float = 0f,
+    /** 1.77.0: water ripple distortion. */
+    val ripple: Float = 0f
 ) {
-    fun sanitized() = copy(dim = dim.fxValid(0f, 1f, 0f))
+    fun sanitized() = copy(
+        dim = dim.fxValid(0f, 1f, 0f), blur = blur.fxValid(0f, 1f, 0f),
+        mirror = mirror.fxValid(0f, 1f, 0f), kaleido = kaleido.fxValid(0f, 1f, 0f),
+        swirl = swirl.fxValid(0f, 1f, 0f), ripple = ripple.fxValid(0f, 1f, 0f))
+}
+
+/** 1.77.0 centre/cover equivalent for every scene (composite). */
+data class TemplateFxCenter(
+    val scale: Float = 1f,
+    val offsetX: Float = 0f,
+    val offsetY: Float = 0f,
+    /** Rounded-corner mask of the whole picture (0 = square). */
+    val corner: Float = 0f,
+    /** Neon ring around the centre (0 = off). */
+    val ring: Float = 0f,
+    val ringSize: Float = 1f,
+    val ringSpin: Float = 0f
+) {
+    fun sanitized() = copy(
+        scale = scale.fxValid(0.6f, 1.6f, 1f),
+        offsetX = offsetX.fxValid(-0.4f, 0.4f, 0f),
+        offsetY = offsetY.fxValid(-0.4f, 0.4f, 0f),
+        corner = corner.fxValid(0f, 1f, 0f),
+        ring = ring.fxValid(0f, 1.5f, 0f),
+        ringSize = ringSize.fxValid(0.4f, 1.8f, 1f),
+        ringSpin = ringSpin.fxValid(-2f, 2f, 0f))
+}
+
+/** 1.77.0 beat colour / vignette / drop director equivalents. */
+data class TemplateFxBeat(
+    val vignetteBeat: Float = 0f,
+    val beatColor: Float = 0f,
+    val tint: Float = 0f,
+    val dropPunch: Float = 0f,
+    val glitchSlice: Float = 0f,
+    val sheen: Float = 0f
+) {
+    fun sanitized() = copy(
+        vignetteBeat = vignetteBeat.fxValid(0f, 1.5f, 0f),
+        beatColor = beatColor.fxValid(0f, 1.5f, 0f),
+        tint = tint.fxValid(0f, 1f, 0f),
+        dropPunch = dropPunch.fxValid(0f, 1.5f, 0f),
+        glitchSlice = glitchSlice.fxValid(0f, 1f, 0f),
+        sheen = sheen.fxValid(0f, 1f, 0f))
+}
+
+/** 1.77.0 Efeitos 2.0 equivalents drawn over any scene. */
+data class TemplateFxStage(
+    val grid: Float = 0f,
+    val aurora: Float = 0f,
+    val tunnel: Float = 0f,
+    val rays: Float = 0f,
+    val bokeh: Float = 0f,
+    val waveLine: Float = 0f,
+    val speed: Float = 1f
+) {
+    fun sanitized() = copy(
+        grid = grid.fxValid(0f, 1f, 0f), aurora = aurora.fxValid(0f, 1f, 0f),
+        tunnel = tunnel.fxValid(0f, 1f, 0f), rays = rays.fxValid(0f, 1f, 0f),
+        bokeh = bokeh.fxValid(0f, 1f, 0f), waveLine = waveLine.fxValid(0f, 1f, 0f),
+        speed = speed.fxValid(0.2f, 3f, 1f))
+}
+
+/** 1.77.0 cinema camera / VHS / entrance equivalents. */
+data class TemplateFxScreen(
+    val dolly: Float = 0f,
+    val drift: Float = 0f,
+    val letterbox: Float = 0f,
+    val scanlines: Float = 0f,
+    val tracking: Float = 0f,
+    val jitter: Float = 0f,
+    val tapeNoise: Float = 0f,
+    val crt: Float = 0f,
+    val duotone: Float = 0f,
+    val fadeInSec: Float = 0f,
+    val fadeOutSec: Float = 0f,
+    val hookZoom: Float = 0f
+) {
+    fun sanitized() = copy(
+        dolly = dolly.fxValid(0f, 1f, 0f), drift = drift.fxValid(0f, 1f, 0f),
+        letterbox = letterbox.fxValid(0f, 1f, 0f),
+        scanlines = scanlines.fxValid(0f, 1f, 0f),
+        tracking = tracking.fxValid(0f, 1f, 0f),
+        jitter = jitter.fxValid(0f, 1f, 0f),
+        tapeNoise = tapeNoise.fxValid(0f, 1f, 0f),
+        crt = crt.fxValid(0f, 1f, 0f), duotone = duotone.fxValid(0f, 1f, 0f),
+        fadeInSec = fadeInSec.fxValid(0f, 4f, 0f),
+        fadeOutSec = fadeOutSec.fxValid(0f, 4f, 0f),
+        hookZoom = hookZoom.fxValid(0f, 1f, 0f))
 }
 
 /**
@@ -51,12 +149,17 @@ data class TemplateFxBackground(
 data class TemplateFxParticles(
     val amount: Float = 0f,
     val size: Float = 1f,
-    val speed: Float = 1f
+    val speed: Float = 1f,
+    /** 1.77.0 style: 0 poeira, 1 faíscas, 2 brasas, 3 neve, 4 purpurina. */
+    val style: Int = 0,
+    /** 1.77.0 colour: 0 destaque, 1 branco, 2 apoio. */
+    val colorMode: Int = 0
 ) {
     fun sanitized() = copy(
         amount = amount.fxValid(0f, 1f, 0f),
         size = size.fxValid(0.4f, 2.5f, 1f),
-        speed = speed.fxValid(0.2f, 3f, 1f)
+        speed = speed.fxValid(0.2f, 3f, 1f),
+        style = style.coerceIn(0, 4), colorMode = colorMode.coerceIn(0, 2)
     )
 }
 
@@ -72,13 +175,19 @@ data class TemplateFxCustom(
     val color: TemplateFxColor = TemplateFxColor(),
     val background: TemplateFxBackground = TemplateFxBackground(),
     val particles: TemplateFxParticles = TemplateFxParticles(),
-    val reaction: TemplateFxReaction = TemplateFxReaction()
+    val reaction: TemplateFxReaction = TemplateFxReaction(),
+    val center: TemplateFxCenter = TemplateFxCenter(),
+    val beat: TemplateFxBeat = TemplateFxBeat(),
+    val stage: TemplateFxStage = TemplateFxStage(),
+    val screen: TemplateFxScreen = TemplateFxScreen()
 ) {
     fun sanitized() = copy(
         color = color.sanitized(),
         background = background.sanitized(),
         particles = particles.sanitized(),
-        reaction = reaction.sanitized()
+        reaction = reaction.sanitized(),
+        center = center.sanitized(), beat = beat.sanitized(),
+        stage = stage.sanitized(), screen = screen.sanitized()
     )
 
     val isNeutral: Boolean get() = sanitized() == TemplateFxCustom()
@@ -100,6 +209,16 @@ internal object TemplateFxLogic {
         val s = if (kickStrength.isFinite())
             kickStrength.coerceIn(0f, 1.5f) else 0f
         return (s * exp(-kickAgeMs / 140f)).coerceIn(0f, 1.5f)
+    }
+
+    /** 1.77.0 entrance/exit fade from media time only (1 = fully shown). */
+    fun entranceFade(fx: TemplateFxCustom, mediaSec: Float, durationSec: Float): Float {
+        val sc = fx.sanitized().screen
+        var v = 1f
+        if (sc.fadeInSec > 0.001f) v = minOf(v, (mediaSec / sc.fadeInSec).coerceIn(0f, 1f))
+        if (sc.fadeOutSec > 0.001f && durationSec > sc.fadeOutSec + 0.5f)
+            v = minOf(v, ((durationSec - mediaSec) / sc.fadeOutSec).coerceIn(0f, 1f))
+        return v
     }
 
     /** Extra composite zoom from the pulse control (0 = no zoom). */
@@ -155,11 +274,42 @@ internal object TemplateFxJson {
             })
             put("background", JSONObject().apply {
                 put("dim", f.background.dim.toDouble())
+                put("blur", f.background.blur.toDouble())
+                put("mirror", f.background.mirror.toDouble())
+                put("kaleido", f.background.kaleido.toDouble())
+                put("swirl", f.background.swirl.toDouble())
+                put("ripple", f.background.ripple.toDouble())
+            })
+            put("center", JSONObject().apply {
+                put("scale", f.center.scale.toDouble()); put("offsetX", f.center.offsetX.toDouble())
+                put("offsetY", f.center.offsetY.toDouble()); put("corner", f.center.corner.toDouble())
+                put("ring", f.center.ring.toDouble()); put("ringSize", f.center.ringSize.toDouble())
+                put("ringSpin", f.center.ringSpin.toDouble())
+            })
+            put("beat", JSONObject().apply {
+                put("vignetteBeat", f.beat.vignetteBeat.toDouble()); put("beatColor", f.beat.beatColor.toDouble())
+                put("tint", f.beat.tint.toDouble()); put("dropPunch", f.beat.dropPunch.toDouble())
+                put("glitchSlice", f.beat.glitchSlice.toDouble()); put("sheen", f.beat.sheen.toDouble())
+            })
+            put("stage", JSONObject().apply {
+                put("grid", f.stage.grid.toDouble()); put("aurora", f.stage.aurora.toDouble())
+                put("tunnel", f.stage.tunnel.toDouble()); put("rays", f.stage.rays.toDouble())
+                put("bokeh", f.stage.bokeh.toDouble()); put("waveLine", f.stage.waveLine.toDouble())
+                put("speed", f.stage.speed.toDouble())
+            })
+            put("screen", JSONObject().apply {
+                put("dolly", f.screen.dolly.toDouble()); put("drift", f.screen.drift.toDouble())
+                put("letterbox", f.screen.letterbox.toDouble()); put("scanlines", f.screen.scanlines.toDouble())
+                put("tracking", f.screen.tracking.toDouble()); put("jitter", f.screen.jitter.toDouble())
+                put("tapeNoise", f.screen.tapeNoise.toDouble()); put("crt", f.screen.crt.toDouble())
+                put("duotone", f.screen.duotone.toDouble()); put("fadeInSec", f.screen.fadeInSec.toDouble())
+                put("fadeOutSec", f.screen.fadeOutSec.toDouble()); put("hookZoom", f.screen.hookZoom.toDouble())
             })
             put("particles", JSONObject().apply {
                 put("amount", f.particles.amount.toDouble())
                 put("size", f.particles.size.toDouble())
                 put("speed", f.particles.speed.toDouble())
+                put("style", f.particles.style); put("colorMode", f.particles.colorMode)
             })
             put("reaction", JSONObject().apply {
                 put("pulseZoom", f.reaction.pulseZoom.toDouble())
@@ -174,6 +324,8 @@ internal object TemplateFxJson {
         val background = o.optJSONObject("background")
         val particles = o.optJSONObject("particles")
         val reaction = o.optJSONObject("reaction")
+        val center = o.optJSONObject("center"); val beat = o.optJSONObject("beat")
+        val stage = o.optJSONObject("stage"); val screen = o.optJSONObject("screen")
         fun num(obj: JSONObject?, name: String, fallback: Float): Float =
             obj?.optDouble(name, fallback.toDouble())?.toFloat() ?: fallback
         return TemplateFxCustom(
@@ -183,12 +335,38 @@ internal object TemplateFxJson {
                 saturation = num(color, "saturation", d.color.saturation)
             ),
             background = TemplateFxBackground(
-                dim = num(background, "dim", d.background.dim)
+                dim = num(background, "dim", d.background.dim),
+                blur = num(background, "blur", 0f), mirror = num(background, "mirror", 0f),
+                kaleido = num(background, "kaleido", 0f), swirl = num(background, "swirl", 0f),
+                ripple = num(background, "ripple", 0f)
             ),
+            center = TemplateFxCenter(
+                scale = num(center, "scale", 1f), offsetX = num(center, "offsetX", 0f),
+                offsetY = num(center, "offsetY", 0f), corner = num(center, "corner", 0f),
+                ring = num(center, "ring", 0f), ringSize = num(center, "ringSize", 1f),
+                ringSpin = num(center, "ringSpin", 0f)),
+            beat = TemplateFxBeat(
+                vignetteBeat = num(beat, "vignetteBeat", 0f), beatColor = num(beat, "beatColor", 0f),
+                tint = num(beat, "tint", 0f), dropPunch = num(beat, "dropPunch", 0f),
+                glitchSlice = num(beat, "glitchSlice", 0f), sheen = num(beat, "sheen", 0f)),
+            stage = TemplateFxStage(
+                grid = num(stage, "grid", 0f), aurora = num(stage, "aurora", 0f),
+                tunnel = num(stage, "tunnel", 0f), rays = num(stage, "rays", 0f),
+                bokeh = num(stage, "bokeh", 0f), waveLine = num(stage, "waveLine", 0f),
+                speed = num(stage, "speed", 1f)),
+            screen = TemplateFxScreen(
+                dolly = num(screen, "dolly", 0f), drift = num(screen, "drift", 0f),
+                letterbox = num(screen, "letterbox", 0f), scanlines = num(screen, "scanlines", 0f),
+                tracking = num(screen, "tracking", 0f), jitter = num(screen, "jitter", 0f),
+                tapeNoise = num(screen, "tapeNoise", 0f), crt = num(screen, "crt", 0f),
+                duotone = num(screen, "duotone", 0f), fadeInSec = num(screen, "fadeInSec", 0f),
+                fadeOutSec = num(screen, "fadeOutSec", 0f), hookZoom = num(screen, "hookZoom", 0f)),
             particles = TemplateFxParticles(
                 amount = num(particles, "amount", d.particles.amount),
                 size = num(particles, "size", d.particles.size),
-                speed = num(particles, "speed", d.particles.speed)
+                speed = num(particles, "speed", d.particles.speed),
+                style = particles?.optInt("style", 0) ?: 0,
+                colorMode = particles?.optInt("colorMode", 0) ?: 0
             ),
             reaction = TemplateFxReaction(
                 pulseZoom = num(reaction, "pulseZoom", d.reaction.pulseZoom)

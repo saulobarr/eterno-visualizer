@@ -1051,16 +1051,29 @@ float dust(vec2 p, float t) {
     // Block 81 infinito (default): the border visualizer runs as two
     // straight horizontal bands, top and bottom, edge to edge of the
     // full frame — it never closes at the sides when the structure
-    // shrinks or moves. Distance is to the two lines only; the
-    // spectrum parameter repeats mirrored along x so bars/waves keep
-    // dancing past the old box edge. Circular keeps the closed ring.
-    if (uBorderMode < 0.5 && edgeStyle) {
+    // shrinks or moves. Distance is to the two lines only.
+    // Block 82: the along-line parameter must be CONTINUOUS in x.
+    // Reusing the box perimeter parameter here (per = fract(...))
+    // jumped at the centre of the top line (per 0.875 -> 0, so the
+    // spectrum value sm jumped 0.75 -> 1) and at every tile seam
+    // (the double-wave phase sin(per * ...) restarted), which cut
+    // both infinite lines into offset segments (founder print
+    // 13:17). Instead infU grows without wrapping (1 per old box
+    // width): sm is a continuous triangle of it (1 at the centre,
+    // 0.75 at the seams, same value on both sides of a seam) and
+    // per is infU itself, so level, phase and hue never jump —
+    // the lines stay one unbroken stroke at any size/position/time.
+    // Circular keeps the closed ring and its perimeter parameter.
+    bool infMode = uBorderMode < 0.5 && edgeStyle;
+    float infU = 0.0;
+    float infSide = 0.0;
+    if (infMode) {
         vec2 bc = cardRing ? uRingBox.xy : C;
         vec2 bh2 = cardRing ? uRingBox.zw : vec2(0.5 * S);
         ringO = abs(Pc.y - bc.y) - bh2.y - (0.004 + 0.045 * uRing.z);
-        float tx = fract((Pc.x - bc.x) / max(2.0 * bh2.x, 1e-4) + 0.5);
-        float mx = tx < 0.5 ? tx * 2.0 - 1.0 : 1.0 - (tx - 0.5) * 2.0;
-        rLocal = vec2(mx * 0.5, (Pc.y >= bc.y ? 0.5 : -0.5));
+        infU = (Pc.x - bc.x) / max(2.0 * bh2.x, 1e-4);
+        infSide = Pc.y >= bc.y ? 0.0 : 0.5;
+        rLocal = vec2(0.0, (Pc.y >= bc.y ? 0.5 : -0.5));
     }
     // Line widths in frame units, never thinner than about a pixel (preview = MP4).
     float px1 = fwY * 0.8;
@@ -1073,6 +1086,13 @@ float dust(vec2 p, float t) {
                                          : (e.x > 0.0 ? 0.25 - e.y * 0.125 : 0.75 + e.y * 0.125);
         per = fract(per);
         float sm = 1.0 - 2.0 * min(per, 1.0 - per);
+        if (infMode) {
+            // Continuous along-line parameter (block 82, see above):
+            // no fract() wrap, so no cut at the centre or the seams.
+            float absMx = abs(2.0 * fract(infU + 0.5) - 1.0);
+            sm = 1.0 - 0.25 * absMx;
+            per = infU * 0.25 + infSide;
+        }
         float o = ringO;
         float kick = kickR;
         float nb = 36.0;

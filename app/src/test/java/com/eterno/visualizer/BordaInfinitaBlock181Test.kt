@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Block 81 (1.81.0-borda-infinita): founder print 12:38 at 59% —
+ * Block 81 (1.82.0-linha-continua): founder print 12:38 at 59% —
  * the border closed into a wavy square around the structure.
  * He asked for two straight infinite lines, then for the choice:
  * "Adicione opção de infinito ou circular". Infinito is the
@@ -124,12 +124,12 @@ class BordaInfinitaBlock181Test {
         }
     }
 
-    @Test fun versionIs1810BordaInfinita224() {
+    @Test fun versionIs1820LinhaContinua225() {
         val gradle = (File("app/build.gradle.kts")
             .takeIf { it.exists() } ?: File("build.gradle.kts"))
             .readText()
-        assertTrue(gradle.contains("versionCode = 224"))
+        assertTrue(gradle.contains("versionCode = 225"))
         assertTrue(gradle.contains(
-            "versionName = \"1.81.0-borda-infinita\""))
+            "versionName = \"1.82.0-linha-continua\""))
     }
 }

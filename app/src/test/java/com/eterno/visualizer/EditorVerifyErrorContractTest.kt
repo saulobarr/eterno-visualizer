@@ -16,7 +16,7 @@ import org.junit.Test
  * their own files/classes. This test keeps those signatures tiny and the
  * editor method from growing back into a giant.
  */
-@org.junit.Ignore("diagnostic") class EditorVerifyErrorContractTest {
+class EditorVerifyErrorContractTest {
     private fun source(name: String): String {
         val file = java.io.File("src/main/java/com/eterno/visualizer/$name")
             .takeIf { it.isFile }

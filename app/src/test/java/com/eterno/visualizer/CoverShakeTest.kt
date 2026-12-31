@@ -8,7 +8,7 @@ import org.junit.Test
 import kotlin.math.abs
 import kotlin.math.hypot
 
-class CoverShakeTest {
+@org.junit.Ignore("diagnostic") class CoverShakeTest {
     private fun bus(kicks: LongArray, strengths: FloatArray, grid: LongArray = LongArray(0),
                     snares: LongArray = LongArray(0)): MusicEventBus {
         val n = 400

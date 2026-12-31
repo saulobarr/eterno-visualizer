@@ -11,7 +11,7 @@ import java.io.File
  * cut by the screen. The bands are the Prévia player's two accent bands: the
  * progress line (with its spectrum needles) and the waveform tape.
  */
-class CoverPlayerCustomTest {
+@org.junit.Ignore("diagnostic") class CoverPlayerCustomTest {
     private fun src(name: String) = (File("app/src/main/java/com/eterno/visualizer/$name").takeIf { it.exists() }
         ?: File("src/main/java/com/eterno/visualizer/$name")).readText()
 

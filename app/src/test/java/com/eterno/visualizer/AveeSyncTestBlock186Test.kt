@@ -37,7 +37,7 @@ class AveeSyncTestBlock186Test {
     }
 
     @Test fun continuousShakeFollowsDriveAndRestsInSilence() {
-        val c = CoverStageControls(shakeStrength = .8f)
+        val c = CoverStageControls(shakeStrength = .8f, shakeTrigger = CoverShakeTrigger.KICK)
         val loud = FloatArray(CoverShake.SIZE)
         val quiet = FloatArray(CoverShake.SIZE)
         CoverShake.evaluateContinuous(c, 1f, 250_000, loud)

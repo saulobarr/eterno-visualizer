@@ -3310,9 +3310,13 @@ internal class EternoGpuRenderer(
         uniform1f(p, "uBadge30", if (c.player3d.custom.badge30) 1f else 0f)
         uniform1f(p, "uBadgeValue", c.player3d.custom.sanitized().badgeNumber.toFloat())
         uniform1f(p, "uBadgeSize", c.player3d.custom.sanitized().badgeSize)
-        val badgeRgb = TemplateFxLogic.parseHex(c.player3d.custom.badgeColorHex)
-        uniform3f(p, "uBadgeColor", badgeRgb?.get(0) ?: 1f,
-            badgeRgb?.get(1) ?: 1f, badgeRgb?.get(2) ?: 1f)
+        val badgeArgb = runCatching {
+            android.graphics.Color.parseColor(c.player3d.custom.badgeColorHex)
+        }.getOrNull()
+        uniform3f(p, "uBadgeColor",
+            badgeArgb?.let { android.graphics.Color.red(it) / 255f } ?: 1f,
+            badgeArgb?.let { android.graphics.Color.green(it) / 255f } ?: 1f,
+            badgeArgb?.let { android.graphics.Color.blue(it) / 255f } ?: 1f)
         uniform1f(p, "uFrameScale", s.templateFrame.sanitized().scale)
         uniform1f(p, "uProgress", CoverPlayerMath.progress(mediaSec, duration))
         uniform1f(p, "uElapsed", mediaSec.coerceAtLeast(0f))

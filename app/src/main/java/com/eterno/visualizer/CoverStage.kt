@@ -267,8 +267,6 @@ data class CoverStageControls(
     val particleColor: CoverFxColor = CoverFxColor.COVER,
     val particleColorHex: String = "#FFB347",
     val ringStyle: CoverRingStyle = CoverRingStyle.OFF,
-    /** Block 81: border lines infinite (default) or circular closed. */
-    val borderLineMode: CoverBorderLineMode = CoverBorderLineMode.INFINITO,
     val ringAmount: Float = .60f,
     /** Space between the square and the ring (0 = touching). */
     val ringGap: Float = .30f,
@@ -470,6 +468,8 @@ data class CoverStageControls(
     val waveLineWidth: Float = .70f,
     val waveLineHeight: Float = .50f
 ) {
+    /** Block 81: stored in the holder (JVM constructor limit). */
+    val borderLineMode: CoverBorderLineMode get() = player3d.custom.borderLineMode
     val openStyle: CoverOpenStyle get() = openFx.style
     val openSeconds: Float get() = openFx.seconds
     val openTitle: String get() = openFx.title
@@ -1504,7 +1504,7 @@ internal object CoverStageJson {
         put("particleColor", c.particleColor.name)
         put("particleColorHex", c.particleColorHex)
         put("ringStyle", c.ringStyle.name)
-        put("borderLineMode", c.borderLineMode.name)
+        put("borderLineMode", c.player3d.custom.borderLineMode.name)
         put("ringAmount", c.ringAmount.toDouble())
         put("ringGap", c.ringGap.toDouble())
         put("ringColor", c.ringColor.name)
@@ -1769,6 +1769,9 @@ internal object CoverStageJson {
                     badgeNumber = o.optInt("playerBadgeNumber", 30),
                     badgeSize = o.optDouble("playerBadgeSize", 1.0).toFloat(),
                     badgeColorHex = o.optString("playerBadgeColor", ""),
+                    borderLineMode = CoverBorderLineMode.values()
+                        .firstOrNull { it.name == o.optString("borderLineMode") }
+                        ?: CoverBorderLineMode.INFINITO,
                 ),
             ),
             hookFx = CoverHookFx(
@@ -1855,7 +1858,6 @@ internal object CoverStageJson {
                 ?: d.particleColor,
             particleColorHex = o.optString("particleColorHex", d.particleColorHex),
             ringStyle = CoverRingStyle.values().firstOrNull { it.name == o.optString("ringStyle") } ?: d.ringStyle,
-            borderLineMode = CoverBorderLineMode.values().firstOrNull { it.name == o.optString("borderLineMode") } ?: CoverBorderLineMode.INFINITO,
             ringAmount = f("ringAmount", d.ringAmount),
             ringGap = f("ringGap", d.ringGap),
             ringColor = CoverFxColor.values().firstOrNull { it.name == o.optString("ringColor") } ?: d.ringColor,

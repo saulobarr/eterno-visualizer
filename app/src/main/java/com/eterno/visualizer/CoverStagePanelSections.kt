@@ -574,7 +574,8 @@ PersonalizationGroup("07", "Partículas e anel",
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             CoverBorderLineMode.values().forEach { mode ->
                 EternoChip(label = mode.label, selected = c.borderLineMode == mode, onClick = {
-                    haptics.tick(); set(c.copy(borderLineMode = mode))
+                    haptics.tick(); set(c.copy(player3d = c.player3d.copy(
+                        custom = c.player3d.custom.copy(borderLineMode = mode))))
                 })
             }
         }
@@ -712,7 +713,8 @@ PersonalizationGroup("✦", "Efeitos 2.0 · fundo, capa e frente",
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             CoverBorderLineMode.values().forEach { mode ->
                 EternoChip(label = mode.label, selected = c.borderLineMode == mode, onClick = {
-                    haptics.tick(); set(c.copy(borderLineMode = mode))
+                    haptics.tick(); set(c.copy(player3d = c.player3d.copy(
+                        custom = c.player3d.custom.copy(borderLineMode = mode))))
                 })
             }
         }

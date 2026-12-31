@@ -39,6 +39,8 @@ data class CoverPlayerCustom(
     val badgeSize: Float = 1f,
     /** Badge digit colour HEX; empty = white (approved look). */
     val badgeColorHex: String = "",
+    /** Block 81: border lines Infinito (default) or Circular. */
+    val borderLineMode: CoverBorderLineMode = CoverBorderLineMode.INFINITO,
 ) {
     fun sanitized() = copy(
         redBars = clean(redBars, MIN_RED_BARS, MAX_RED_BARS),

@@ -47,7 +47,8 @@ class BordaInfinitaBlock181Test {
         assertEquals(CoverBorderLineMode.INFINITO, old.borderLineMode)
         for (mode in CoverBorderLineMode.values()) {
             val json = CoverStageJson.write(
-                CoverStageControls(borderLineMode = mode))
+                CoverStageControls(player3d = CoverPlayer3dFx(custom =
+                CoverPlayerCustom(borderLineMode = mode))))
             val back = CoverStageJson.read(json)
             assertEquals(mode, back.borderLineMode)
         }

@@ -28,19 +28,24 @@ import org.json.JSONObject
  * a fresh template starts [SUAVE] (see StudioPreset.apply).
  */
 enum class TemplateEdgeFinish(val label: String, val subtitle: String) {
-    SUAVE("Suave (desvanecer)",
-        "A borda apaga devagar e o brilho vaza para a margem, sem corte reto"),
+    SUAVE("Tradicional (suave)",
+        "A borda apaga devagar até a margem limpa, sem corte reto e sem reflexo"),
     MOLDURA("Moldura",
         "Uma moldura neon arredondada na cor de destaque em volta do conjunto"),
     CHEIO("Cheio até a borda",
-        "A imagem estica até encher a tela inteira, sem margem")
+        "Borda reta e limpa no limite do conjunto, margem sem reflexo"),
+    // Block 79: the old edge-stretch/reflector look, kept only as an
+    // explicit option for whoever likes it. Never the default: the
+    // founder prefers the traditional, refined clean margin.
+    REFLETOR("Refletor (espelhado)",
+        "As bordas refletem para a margem ao diminuir, como antes")
 }
 
 /** What fills the margin around a shrunk template (block 76). */
 enum class TemplateBackdrop(val label: String, val subtitle: String) {
     PRETO("Preto puro", "Margem preta, o visual de sempre"),
-    DESFOCADO("Brilho desfocado da cena",
-        "O brilho da própria cena, borrado, preenche a margem"),
+    DESFOCADO("Brilho desfocado",
+        "Halo suave da cor de destaque na margem, sem espelhar a cena"),
     GRADIENTE("Gradiente da cor de destaque",
         "Degradê escuro entre a cor de destaque e a cor de apoio"),
     COR("Cor escolhida", "Uma cor livre (#HEX) atrás do conjunto")
@@ -155,13 +160,16 @@ internal object TemplateFrameLogic {
      * mirroring COMPOSITE_FS. SUAVE/MOLDURA fade the last
      * [TemplateFrameCustom.EDGE_FEATHER] of the picture to nothing, so
      * an edge effect dissolves instead of ending in a straight cut;
-     * CHEIO keeps the old hard edge (the shader stretches the edge
-     * pixels to fill the frame). Outside the picture SUAVE/MOLDURA
-     * are 0 (only the margin fill shows).
+     * CHEIO is a clean hard edge at the picture border. Outside the
+     * picture every finish is 0 (only the margin fill shows) — block
+     * 79 removed the edge stretching / blurred-bloom margin sampling
+     * that streaked neon lines across both borders like a mirror
+     * reflector when the template shrank (founder prints 05:04).
      */
     fun edgeAlpha(u: Float, v: Float, finish: TemplateEdgeFinish): Float {
-        if (finish == TemplateEdgeFinish.CHEIO) return 1f
         val d = minOf(minOf(u, 1f - u), minOf(v, 1f - v))
+        if (finish == TemplateEdgeFinish.REFLETOR) return 1f
+        if (finish == TemplateEdgeFinish.CHEIO) return if (d >= 0f) 1f else 0f
         if (d <= 0f) return 0f
         val t = (d / TemplateFrameCustom.EDGE_FEATHER).coerceIn(0f, 1f)
         return t * t * (3f - 2f * t)

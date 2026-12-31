@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Block 76 (1.78.0-catalogo-copiado): the founder tested
+ * Block 76 (1.79.0-sem-refletor): the founder tested
  * 1.75 and said "não mudou nada, tu só colocou tamanho e posição" —
  * he had asked for EVERYTHING customizable in Barras do Baile /
  * Player Preto in every other template. This block audits the
@@ -162,7 +162,7 @@ class PersonalizacaoCompletaBlock176Test {
         val panel = src("TemplateFramePanel.kt")
         assertTrue(panel.contains("Acabamento da borda"))
         assertTrue(panel.contains("Fundo ao redor do conjunto"))
-        assertEquals("Suave (desvanecer)",
+        assertEquals("Tradicional (suave)",
             TemplateEdgeFinish.SUAVE.label)
         assertEquals("Moldura", TemplateEdgeFinish.MOLDURA.label)
         assertEquals("Cheio até a borda",
@@ -279,8 +279,8 @@ class PersonalizacaoCompletaBlock176Test {
     @Test fun versionIs1770PersonalizacaoTotal220() {
         val gradle = (File("app/build.gradle.kts").takeIf { it.exists() }
             ?: File("build.gradle.kts")).readText()
-        assertTrue(gradle.contains("versionCode = 221"))
+        assertTrue(gradle.contains("versionCode = 222"))
         assertTrue(gradle.contains(
-            "versionName = \"1.78.0-catalogo-copiado\""))
+            "versionName = \"1.79.0-sem-refletor\""))
     }
 }

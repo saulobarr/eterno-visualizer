@@ -162,7 +162,7 @@ class PersonalizacaoCompletaBlock176Test {
         val panel = src("TemplateFramePanel.kt")
         assertTrue(panel.contains("Acabamento da borda"))
         assertTrue(panel.contains("Fundo ao redor do conjunto"))
-        assertEquals("Suave (desvanecer)",
+        assertEquals("Tradicional (suave)",
             TemplateEdgeFinish.SUAVE.label)
         assertEquals("Moldura", TemplateEdgeFinish.MOLDURA.label)
         assertEquals("Cheio até a borda",

@@ -368,10 +368,10 @@ private fun TemplateFxStageGroup(args: TemplateFxPanelArgs) {
             listOf("Poeira", "Faíscas", "Brasas", "Neve", "Purpurina")
                 .forEachIndexed { index, label ->
                     com.eterno.visualizer.ui.components.EternoChip(label,
-                        fx.particles.style == index) {
+                        fx.particles.style == index, onClick = {
                         setFx(fx.copy(particles =
                             fx.particles.copy(style = index)))
-                    }
+                    })
                 }
         }
         Text("Cor das partículas", color = PanelText, fontSize = 12.sp)
@@ -379,10 +379,10 @@ private fun TemplateFxStageGroup(args: TemplateFxPanelArgs) {
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("Destaque", "Branco", "Apoio").forEachIndexed { index, label ->
                 com.eterno.visualizer.ui.components.EternoChip(label,
-                    fx.particles.colorMode == index) {
+                    fx.particles.colorMode == index, onClick = {
                     setFx(fx.copy(particles =
                         fx.particles.copy(colorMode = index)))
-                }
+                })
             }
         }
     }

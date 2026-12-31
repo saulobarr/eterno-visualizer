@@ -101,6 +101,17 @@ class ShakeSyncBlock184Test {
         assertTrue(travelAt(900_000) < .004f)
     }
 
+    @Test fun oneHitListFeedsShakeParticlesAndClock() {
+        val hits = CoverShakeHits.buildForMode(MusicEventBus.empty(),
+            signal(listOf(.5, 1.0, 1.5)), controls(CoverReactMode.DIRECT))
+        val (ageMs, _) = CoverShakeHits.latest(hits, 1_020_000)
+        assertTrue(ageMs in 0f..44f)
+        val age = FloatArray(8); val str = FloatArray(8); val seed = FloatArray(8)
+        val n = CoverShakeHits.bursts(hits, 1_020_000, age, str, seed)
+        assertTrue(n >= 2)
+        assertEquals(ageMs / 1000f, age[0], .001f)
+    }
+
     @Test fun rendererAndVersionContracts() {
         val root = File("src/main/java/com/eterno/visualizer")
         val preview = File(root, "EternoGpuPreview.kt").readText()

@@ -45,10 +45,17 @@ internal object CoverReact {
         val gate = .45f * (1f - c.beatSensitivity)
         val hitRaw = direct(c, signal, timeUs, .14f).coerceAtMost(1f)
         val hit = ((hitRaw - gate) / (1f - gate)).coerceIn(0f, 1f)
+        // Block 84: the vignette sustain reads the same signal too (long
+        // release = slow follower), never a second clock.
+        val run = direct(c, signal, timeUs, .35f + 1.25f * c.beatVignetteSmooth).coerceAtMost(1f)
+        val lo = .62f - .30f * c.beatSensitivity
+        val x = ((run - lo) / .50f).coerceIn(0f, 1f)
+        val vignette = x * x * (3f - 2f * x)
         if (c.reactMode == CoverReactMode.MIXED) {
+            out[0] = max(out[0], vignette)
             out[1] = max(out[1], colour); out[2] = max(out[2], hit)
         } else {
-            out[1] = colour; out[2] = hit
+            out[0] = vignette; out[1] = colour; out[2] = hit
         }
     }
 }

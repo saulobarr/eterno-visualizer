@@ -3621,9 +3621,15 @@ internal class EternoGpuRenderer(
         val mediaSec = mediaTimeMs / 1000f
         val aspect = fullW.toFloat() / fullH
         val kickValid = beatOfflineReady && engine.kickAgeMs >= 0f
-        val kickAge = if (kickValid) engine.kickAgeMs * .001f else -1f
         val kickEnv = if (kickValid)
             CoverStageMath.kickEnvelope(engine.kickAgeMs, engine.kickConfidence) else 0f
+        // Block 84: one beat clock for the whole stage — the age of the
+        // latest hit of the chosen reaction source (direct attacks in
+        // DIRECT/MIXED), so shader, post camera and cinema land with the lines.
+        val kickAge = if (beatOfflineReady) {
+            val (ageMs, _) = CoverShakeHits.latest(shakeHitsFor(c), now)
+            if (ageMs >= 0f) ageMs * .001f else -1f
+        } else -1f
         // Song sections: calm parts hold the effects back, drops get them all.
         CoverSectionFx.evaluate(c, if (beatOfflineReady && beatSync.hasTimeline()) beatSync.sections()
             else SectionMap.NONE, now, coverSection)
@@ -3645,7 +3651,7 @@ internal class EternoGpuRenderer(
         CoverStageMath.backgroundMotion(c, mediaSec, coverBgMotion)
         CoverStageMath.coverMotion(c, mediaSec, coverMotion)
         // Player 3D (1.42.0): the cover sways in depth and nods/breathes on the analysed kick.
-        CoverPlayer3d.motion(c.player3d, mediaSec, kickEnv, coverP3d)
+        CoverPlayer3d.motion(c.player3d, mediaSec, react.coerceAtMost(1f), coverP3d)
         // The stage camera looks from the other side of the plane: the signs flip so the
         // cover nods the same way as the Shorts card (top away on the kick).
         coverMotion[3] -= coverP3d[CoverPlayer3d.YAW]
@@ -4130,8 +4136,9 @@ internal class EternoGpuRenderer(
                     .onFailure { Log.e("EternoCover", "Cover particles shader unavailable", it) }
                     .getOrDefault(-1)
             }
+            // Block 84: particle bursts from the same hit list as the shake.
             var found = if (coverParticleProgram > 0 && !burstOnly)
-                beatSync.sparkBursts(now, coverPartAge, coverPartStrength, coverPartSeed) else 0
+                CoverShakeHits.bursts(shakeHitsFor(c), now, coverPartAge, coverPartStrength, coverPartSeed) else 0
             if (coverParticleProgram > 0 && c.dropFx.on)
                 found = CoverDrop.injectBurst(coverDrop, found, coverPartAge, coverPartStrength, coverPartSeed)
             val bursts = CoverParticles.filter(partStyle, found, coverPartAge, coverPartStrength, coverPartSeed)

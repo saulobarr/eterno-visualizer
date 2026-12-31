@@ -115,13 +115,16 @@ internal class CoverShakeHits(val timesUs: LongArray, val gains: FloatArray) {
          * every mode, and without a direct signal everything falls back to
          * the detected events.
          */
-        fun buildForMode(bus: MusicEventBus, signal: PunchSignal?, c: CoverStageControls): CoverShakeHits {
+        fun buildForMode(bus: MusicEventBus, signal: PunchSignal?, cIn: CoverStageControls): CoverShakeHits {
+            // One shared hit list for shake, particles and the stage kick clock:
+            // built even when the shake itself is off (evaluate still zeroes it).
+            val c = if (cIn.shakeTrigger == CoverShakeTrigger.OFF)
+                cIn.copy(shakeTrigger = CoverShakeTrigger.KICK) else cIn
             val events = build(bus, c.shakeTrigger, c.shakeThreshold, c.shakeEvery)
             val grid = c.shakeTrigger == CoverShakeTrigger.BEAT ||
                 c.shakeTrigger == CoverShakeTrigger.DOWNBEAT ||
                 c.shakeTrigger == CoverShakeTrigger.BACKBEAT
-            if (grid || c.shakeTrigger == CoverShakeTrigger.OFF ||
-                c.reactMode == CoverReactMode.EVENTS ||
+            if (grid || c.reactMode == CoverReactMode.EVENTS ||
                 signal == null || !signal.available) return events
             // Snare trigger listens to the mid band; kick triggers to the chosen band.
             val band = if (c.shakeTrigger == CoverShakeTrigger.SNARE) PunchBand.MID else c.reactBand
@@ -171,6 +174,21 @@ internal class CoverShakeHits(val timesUs: LongArray, val gains: FloatArray) {
             }
             return CoverShakeHits(LongArray(times.size) { times[it] },
                 FloatArray(gains.size) { gains[it] })
+        }
+
+        /** Recent hits as particle bursts (age sec, strength, seed), newest first. */
+        fun bursts(hits: CoverShakeHits, timeUs: Long, age: FloatArray,
+                   strength: FloatArray, seed: FloatArray): Int {
+            var i = MusicEventBus.floor(hits.timesUs, timeUs)
+            var n = 0
+            while (i >= 0 && n < age.size) {
+                val a = (timeUs - hits.timesUs[i]) / 1_000_000f
+                if (a > 2.5f) break
+                age[n] = a; strength[n] = hits.gains[i]
+                seed[n] = ((i * 2654435761L) % 1000) / 1000f
+                n++; i--
+            }
+            return n
         }
 
         /** Age (ms) and gain of the latest hit at [timeUs], or -1 when none yet. */

@@ -2,6 +2,14 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.82.0-linha-continua · Linhas infinitas sem cortes] — 2026-12-31
+
+- **Print 13:17:** Infinito funcionou, mas as duas linhas estavam cortadas em partes deslocadas. O fundador: "Tá vendo que a linha infinita os dois estão cortandos em partes?"
+- **Causa:** o parâmetro ao longo da linha reaproveitava o parâmetro do perímetro da caixa (`per = fract(...)`), que salta no centro da linha de cima (valor do espectro 0,75 → 1) e em cada emenda da repetição (a fase da onda dupla reiniciava) — a linha virava segmentos desencontrados.
+- **Correção na raiz:** parâmetro contínuo em x (`infU`, sem wrap): valor do espectro é um triângulo contínuo (1 no centro, 0,75 nas emendas, igual dos dois lados) e a fase/cor usam o próprio `infU`, sem salto no centro, nas emendas, em tamanho/posição extremos ou em qualquer tempo de mídia. Vale para todos os estilos de borda em Infinito (onda dupla, onda, barras, fita, osciloscópio, faíscas, moldura pulsante); Circular continua a opção fechada, Infinito padrão, selo 30 visível personalizável, template cheio contínuo sem margem/mirror, prévia = MP4.
+- Testes: `LinhaContinuaBlock182Test` — continuidade numérica do parâmetro/fase varrendo ±6 caixas em vários tempos, shader sem o tiling antigo, versão 1.82.0 (225); contratos de versão atualizados.
+- Pendente: teste no Redmi e confirmar o asset na release beta antes de entregar o link.
+
 ## [1.81.0-borda-infinita · Borda Infinito ou Circular, selo 30 de volta] — 2026-12-31
 
 - **Print 12:38, template a 59%:** a borda fechou num quadrado ondulado em volta da estrutura. O fundador: "Deveria ser duas linhas retas como antes só que fica reta e igual independente do tamanho ou posição, entendeu tipo uma linha reta infinito, sem ficar circular" e depois "Adicione opção de infinito ou circular".

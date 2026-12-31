@@ -45,7 +45,11 @@ uniform float uKick;          // continuous reaction 0..~1.4
 uniform float uGlitch;        // glitch drive 0..1 (vidro)
 uniform float uMotion;        // how lively the tape and the ribbon are
 uniform float uControls;      // 1 = buttons, ring and clocks
-uniform float uBadge30;       // 1 = "30" digits in the ring (off by default)
+uniform float uBadge30;       // 1 = badge digits in the ring (on by default)
+uniform float uBadgeValue;    // badge number 0..999 (30 by default)
+uniform float uBadgeSize;     // badge digit size multiplier
+uniform vec3 uBadgeColor;     // badge digit colour
+uniform float uFrameScale;    // 1.78.0 whole-template composite scale (AA compensation)
 uniform float uProgress;      // song progress 0..1
 uniform float uElapsed;       // seconds
 uniform float uTotal;         // song length, seconds
@@ -206,13 +210,15 @@ float clockMask(vec2 p, vec2 pos, float h, float secs, bool neg, float align) {
     return glyph(g, vec2(fx - k, (p.y - pos.y) / h + 0.5), h);
 }
 
-// Two digits centred at pos.
+// Badge digits centred at pos: 1..3 digits, steady at any size.
 float numMask(vec2 p, vec2 pos, float h, float value) {
+    float n = value >= 100.0 ? 3.0 : (value >= 10.0 ? 2.0 : 1.0);
     float adv = h * ADV;
-    float fx = (p.x - (pos.x - adv)) / adv;
-    if (fx < 0.0 || fx >= 2.0 || abs(p.y - pos.y) > h * 0.5) return 0.0;
+    float fx = (p.x - (pos.x - adv * n * 0.5)) / adv;
+    if (fx < 0.0 || fx >= n || abs(p.y - pos.y) > h * 0.5) return 0.0;
     float k = floor(fx);
-    int g = int(k < 0.5 ? floor(value / 10.0) : mod(value, 10.0));
+    float place = n - k > 2.5 ? 100.0 : (n - k > 1.5 ? 10.0 : 1.0);
+    int g = int(mod(floor(value / place), 10.0));
     return glyph(g, vec2(fx - k, (p.y - pos.y) / h + 0.5), h);
 }
 
@@ -249,16 +255,24 @@ vec4 preview(vec2 q, float halfW) {
         vec2 rc = vec2(-rx, ly);
         vec2 dv = q - rc;
         float lr = length(dv);
-        o = over(o, vec3(0.92), strokeq(lr - 0.058, 0.0065) * open);
+        // 1.78.0: ring stroke has a pixel floor, so shrinking the
+        // whole template cannot make it shimmer frame to frame.
+        o = over(o, vec3(0.92), strokeq(lr - 0.058, max(0.0065, 2.2 * pq)) * open);
         float ang = fract(atan(dv.x, dv.y) / (2.0 * PI));
         o = over(o, uAccent, strokeq(lr - 0.074, 0.0045 * rb) * step(ang, uProgress) * 0.95 * open);
-        // 1.77.0: digits only when the creator turns the badge on;
-        // steady alpha (no beat/intro flicker beyond the player fade).
-        if (uBadge30 > 0.5)
-            // Boosted mask: thin glyph strokes alias/flicker when the
-            // whole template is shrunk in the composite (75% print).
-            o = over(o, vec3(1.0),
-                min(numMask(q, rc, 0.056, 30.0) * 1.5, 1.0) * open);
+        // 1.78.0: digits steady by default. The mask is dilated by
+        // one effective pixel in four directions and boosted, so
+        // thin glyph strokes survive the composite downscale at any
+        // whole-template size without appearing/disappearing.
+        if (uBadge30 > 0.5) {
+            float bh = 0.056 * clamp(uBadgeSize, 0.5, 1.6);
+            float dm = numMask(q, rc, bh, uBadgeValue);
+            dm = max(dm, numMask(q + vec2(pq, 0.0), rc, bh, uBadgeValue));
+            dm = max(dm, numMask(q - vec2(pq, 0.0), rc, bh, uBadgeValue));
+            dm = max(dm, numMask(q + vec2(0.0, pq), rc, bh, uBadgeValue));
+            dm = max(dm, numMask(q - vec2(0.0, pq), rc, bh, uBadgeValue));
+            o = over(o, uBadgeColor, min(dm * 1.6, 1.0) * open);
+        }
         // Stop button (right): it breathes with the beat.
         vec2 sc = vec2(rx, ly);
         o = over(o, vec3(1.0), fillq(length(q - sc) - 0.058 * (1.0 + 0.07 * k)) * open);
@@ -641,7 +655,11 @@ void main() {
     Pf = (uv - 0.5) * vec2(aspect, 1.0);
     float S = max(uScale, 1e-3);
     // One screen pixel covers 1/zoom of the stage.
-    pq0 = 1.0 / max(uAspect.y, 1.0) / S / zoom;
+    // 1.78.0: the composite shrinks the finished frame by
+    // uFrameScale; one output pixel then covers 1/scale design
+    // pixels. Compensating here keeps every thin stroke (ring,
+    // digits, needles) anti-aliased for the size it lands at.
+    pq0 = 1.0 / max(uAspect.y, 1.0) / S / zoom / clamp(uFrameScale, 0.35, 1.35);
     pq = pq0;
     gHalfW = aspect * 0.5 / S;
     gZoomS = S * zoom;

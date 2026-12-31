@@ -92,6 +92,15 @@ internal fun PersonalizationVisualTab(ctx: PersonalizationTabContext) {
 // Advanced, whatever the template. 1.76.0: collapsible like the
 // other sections, born open, memory per template family/scene.
 TemplateFrameGroup(settings, onSettingsChange)
+// ARCHITECTURE RULE (founder, definitive): the complete Barras
+// do Baile / Player Preto catalog is the MANDATORY BASE in every
+// template, Shorts and long, identical and fully functional.
+// Template-specific personalization goes in its own separate
+// section AFTER the base, never replacing it.
+if (!settings.isCoverStage) {
+    CoverStagePanel(settings, onSettingsChange, onPickBackground, musicName, onPickLogo,
+        safeZone = safeZone, onSafeZone = onSafeZone, portrait = previewPortrait)
+}
 if (settings.isParedao) {
     // Paredão de Som: série, centro, empurrão, luz e abertura — só aqui.
     PersonalizationGroup("01","Paredão de Som","Parede de caixas, SS coroado e luz de baile",true) {
@@ -289,12 +298,6 @@ if (settings.isParedao) {
     }
     }
     }
-// Block 76: the Player Preto categories (cor da imagem, brilho,
-// fundo, partículas, reação ao grave, efeitos) for EVERY template,
-// right after the family's own panel, in Simple and Advanced alike.
-TemplateFxGroups(TemplateFxPanelArgs(settings, onSettingsChange))
-// Block 77: the rest of the Barras do Baile panel, every template.
-TemplateFxFullGroups(TemplateFxPanelArgs(settings, onSettingsChange))
 }
 }
 

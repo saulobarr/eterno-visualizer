@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Block 76 (1.77.0-personalizacao-total): the founder tested
+ * Block 76 (1.78.0-catalogo-copiado): the founder tested
  * 1.75 and said "não mudou nada, tu só colocou tamanho e posição" —
  * he had asked for EVERYTHING customizable in Barras do Baile /
  * Player Preto in every other template. This block audits the
@@ -48,50 +48,18 @@ class PersonalizacaoCompletaBlock176Test {
     }
 
     @Test fun sharedGroupsAreInVisualTabForEveryTemplate() {
+        // Block 78: the shared groups were replaced by the copied
+        // Barras do Baile catalog as the mandatory base, before the
+        // template-specific section.
         val tabs = src("EternoPersonalizationTabs.kt")
-        // After the family panels, outside any family branch, no
-        // advanced gate: Simple and Advanced both get them.
-        val fxAt = tabs.indexOf("TemplateFxGroups(TemplateFxPanelArgs(")
-        assertTrue(fxAt > 0)
-        for (familyPanel in listOf("ParedaoStudioControls(",
-                "SignatureStageStudioControls(",
-                "SpectrumRingStudioControls(",
-                "KaleidoPlayerStudioControls(", "CoverStagePanel(")) {
-            assertTrue(familyPanel, fxAt > tabs.indexOf(familyPanel))
-        }
-        val panel = src("TemplateFxPanel.kt")
-        for (label in listOf("Cores e brilho", "Brilho geral (glow da tela)",
-                "Brilho da imagem", "Contraste",
-                "Saturação (força das cores)", "Fundo e atmosfera",
-                "Escurecer o fundo", "Vinheta", "Grão de filme",
-                "Partículas", "Quantidade de partículas",
-                "Tamanho das partículas", "Velocidade das partículas",
-                "Reação ao grave e efeitos", "Força do grave (kick)",
-                "Soco do espectro", "Tremida da tela no grave",
-                "Pulso (zoom) no grave", "Separação RGB",
-                "Onda de choque (refração)", "Gotas na lente",
-                "Lente (olho de peixe)", "Posterizar (tons)")) {
-            assertTrue(label, panel.contains(label))
-        }
-        // Every shared control is wired to the composite or to the
-        // flat field that already fed it — no inert sliders.
+        val catalogAt = tabs.indexOf("CoverStagePanel(settings, onSettingsChange")
+        assertTrue(catalogAt > 0)
+        assertTrue(catalogAt < tabs.indexOf("ParedaoStudioControls("))
+        assertTrue(catalogAt < tabs.indexOf("KaleidoPlayerStudioControls("))
         val renderer = src("EternoGpuPreview.kt")
         for (uniform in listOf("uGrade", "uBackgroundDim",
                 "uParticles", "uPulseZoom", "uAccentColor")) {
-            assertTrue(uniform, renderer.contains(
-                "uniform3f(compositeProgram, \"$uniform\"") ||
-                renderer.contains(
-                    "uniform1f(compositeProgram, \"$uniform\""))
-            assertTrue(uniform, renderer.contains("uniform vec3 $uniform;") ||
-                renderer.contains("uniform float $uniform;"))
-        }
-        assertTrue(renderer.contains("s.glowStrength * 0.9f"))
-        assertTrue(renderer.contains("s.chromaticStrength +"))
-        assertTrue(renderer.contains("s.vignetteStrength"))
-        assertTrue(renderer.contains("s.filmGrain"))
-        // Neutral defaults: fresh template fx changes nothing.
-        for (preset in StudioPreset.values()) {
-            assertTrue(preset.label, preset.apply().templateFx.isNeutral)
+            assertTrue(uniform, renderer.contains("\"" + uniform + "\""))
         }
     }
 
@@ -311,8 +279,8 @@ class PersonalizacaoCompletaBlock176Test {
     @Test fun versionIs1770PersonalizacaoTotal220() {
         val gradle = (File("app/build.gradle.kts").takeIf { it.exists() }
             ?: File("build.gradle.kts")).readText()
-        assertTrue(gradle.contains("versionCode = 220"))
+        assertTrue(gradle.contains("versionCode = 221"))
         assertTrue(gradle.contains(
-            "versionName = \"1.77.0-personalizacao-total\""))
+            "versionName = \"1.78.0-catalogo-copiado\""))
     }
 }

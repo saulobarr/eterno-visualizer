@@ -13,8 +13,8 @@ android {
         applicationId = "com.eterno.visualizer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 220
-        versionName = "1.77.0-personalizacao-total"
+        versionCode = 221
+        versionName = "1.78.0-catalogo-copiado"
     }
 
     // A stable signature must be injected by GitHub Actions Secrets.
@@ -107,6 +107,24 @@ dependencies {
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+
+// CI diagnostics: name any build failure (compile, D8, test) as a
+// GitHub Actions annotation, so a red build says what broke even
+// when the full log is not readable. Harmless locally.
+gradle.buildFinished {
+    val failure = failure
+    if (failure != null) {
+        var cause: Throwable? = failure
+        var depth = 0
+        while (cause != null && depth < 6) {
+            println("::error::BUILD FAILED ${cause.javaClass.simpleName}: " +
+                (cause.message ?: cause.toString())
+                    .replace("\n", " | ").take(900))
+            cause = cause.cause
+            depth++
+        }
     }
 }
 

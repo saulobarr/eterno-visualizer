@@ -27,16 +27,24 @@ data class CoverPlayerCustom(
     /** Whole-template zoom: cover, title, bands and tape together (.4 .. 1.35). */
     val templateScale: Float = 1f,
     /**
-     * 1.77.0: the "30" digits inside the progress ring. Off by
-     * default in every player template (the founder: it should not
-     * appear); the ring and its progress arc always stay. Turning
-     * it on draws it steadily, never blinking.
+     * 1.78.0: the "30" digits inside the progress ring, ON and
+     * steady by default in every player template (the founder:
+     * removing it was not the fix; the flicker was). The toggle
+     * still turns it off.
      */
-    val badge30: Boolean = false,
+    val badge30: Boolean = true,
+    /** 1.78.0: number inside the ring, founder-editable (30 by default, 0..999). */
+    val badgeNumber: Int = 30,
+    /** Badge digit size multiplier (0.5..1.6, 1 = approved look). */
+    val badgeSize: Float = 1f,
+    /** Badge digit colour HEX; empty = white (approved look). */
+    val badgeColorHex: String = "",
 ) {
     fun sanitized() = copy(
         redBars = clean(redBars, MIN_RED_BARS, MAX_RED_BARS),
         templateScale = clean(templateScale, MIN_TEMPLATE_SCALE, MAX_TEMPLATE_SCALE),
+        badgeNumber = badgeNumber.coerceIn(0, 999),
+        badgeSize = clean(badgeSize, 0.5f, 1.6f),
     )
 
     companion object {

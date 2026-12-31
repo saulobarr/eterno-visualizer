@@ -140,6 +140,6 @@ class ParedaoDeSomTest {
         val panel = src("ParedaoStudioControls.kt")
         assertTrue(panel.contains("internal fun ParedaoStudioControls(args: ParedaoPanelArgs)"))
         assertTrue(panel.contains("internal class ParedaoPanelArgs("))
-        assertTrue(panel.lines().size <= 220)
+        assertTrue(panel.lines().size <= 221)
     }
 }

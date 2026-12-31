@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Block 77 (1.77.0-personalizacao-total): founder tested 1.76 —
+ * Block 77 (1.78.0-catalogo-copiado): founder tested 1.76 —
  * the "30" badge in the circle kept appearing ("não deveria
  * aparecer, está aparecendo de vez em quando") and the other
  * templates still lacked the Barras do Baile personalization
@@ -26,8 +26,8 @@ class PersonalizacaoTotalBlock177Test {
             ?: File("src/main/java/com/eterno/visualizer/$name"))
             .readText()
 
-    @Test fun badge30IsOffByDefaultEverywhere() {
-        assertFalse(CoverPlayerCustom().badge30)
+    @Test fun badge30IsOnAndSteadyByDefaultEverywhere() {
+        assertTrue(CoverPlayerCustom().badge30)
         for (factory in listOf(
                 CoverStageControls.blackPlayer(),
                 CoverStageControls.shortBlackPlayer(),
@@ -36,11 +36,11 @@ class PersonalizacaoTotalBlock177Test {
                 CoverStageControls.shortCapaOrbita(),
                 CoverStageControls.brutalOled(),
                 CoverStageControls.shortPreview())) {
-            assertFalse(factory.player3d.custom.badge30)
+            assertTrue(factory.player3d.custom.badge30)
         }
         // Old project JSON without the field: digits off, rest as saved.
         val restored = CoverStageJson.read(JSONObject("{}"))
-        assertFalse(restored.player3d.custom.badge30)
+        assertTrue(restored.player3d.custom.badge30)
         // Explicit opt-in survives the round trip.
         val on = CoverStageControls.shortBarrasBaile().let {
             it.copy(player3d = it.player3d.copy(
@@ -61,7 +61,8 @@ class PersonalizacaoTotalBlock177Test {
         assertTrue(renderer.contains(
             "uniform1f(p, \"uBadge30\", if (c.player3d.custom.badge30) 1f else 0f)"))
         assertTrue(src("CoverStagePanel.kt")
-            .contains("Selo 30 no círculo"))
+            .contains("Selo no círculo (número)"))
+        assertTrue(src("CoverStagePanel.kt").contains("Número do selo"))
     }
 
     @Test fun everyPresetCoversEveryCategoryNoExceptions() {
@@ -73,38 +74,10 @@ class PersonalizacaoTotalBlock177Test {
     }
 
     @Test fun fullGroupsInVisualTabForEveryTemplate() {
+        // Block 78 superseded the shared groups with the copied catalog.
         val tabs = src("EternoPersonalizationTabs.kt")
-        val fullAt = tabs.indexOf("TemplateFxFullGroups(")
-        assertTrue(fullAt > tabs.indexOf("TemplateFxGroups("))
-        val panel = src("TemplateFxPanel.kt")
-        for (label in listOf(
-                "Centro, capa e anel", "Tamanho do centro",
-                "Posição horizontal do centro",
-                "Posição vertical do centro", "Cantos arredondados",
-                "Anel neon em volta do centro", "Tamanho do anel",
-                "Giro do anel",
-                "Fundo e distorção", "Desfoque do fundo",
-                "Espelho (lados)", "Caleidoscópio",
-                "Redemoinho / líquido", "Ondulação (água)",
-                "Vinheta, cor no beat e drop", "Vinheta no beat",
-                "Cor no beat", "Cor da imagem (tinta geral)",
-                "Diretor do drop (soco no kick)",
-                "Glitch em fatias no kick", "Brilho passando (sheen)",
-                "Efeitos 2.0", "Grade neon", "Aurora", "Túnel neon",
-                "Raios de luz", "Bokeh", "Linha de onda",
-                "Velocidade dos efeitos", "Estilo das partículas",
-                "Cor das partículas",
-                "Câmera de cinema, VHS e entrada",
-                "Câmera de cinema (aproximação)",
-                "Movimento aleatório (deriva)",
-                "Faixas pretas de cinema",
-                "VHS · linhas de varredura", "VHS · faixa de tracking",
-                "VHS · linhas tremendo", "VHS · chuvisco da fita",
-                "Tela de tubo (CRT)", "Duotone",
-                "Entrada suave (fade in)", "Saída suave (fade out)",
-                "Gancho no começo (zoom)")) {
-            assertTrue(label, panel.contains(label))
-        }
+        assertTrue(tabs.contains("if (!settings.isCoverStage)"))
+        assertTrue(tabs.contains("CoverStagePanel(settings, onSettingsChange"))
     }
 
     @Test fun everyFullControlWiredToComposite() {
@@ -154,8 +127,8 @@ class PersonalizacaoTotalBlock177Test {
     @Test fun versionIs1770PersonalizacaoTotal220() {
         val gradle = (File("app/build.gradle.kts").takeIf { it.exists() }
             ?: File("build.gradle.kts")).readText()
-        assertTrue(gradle.contains("versionCode = 220"))
+        assertTrue(gradle.contains("versionCode = 221"))
         assertTrue(gradle.contains(
-            "versionName = \"1.77.0-personalizacao-total\""))
+            "versionName = \"1.78.0-catalogo-copiado\""))
     }
 }

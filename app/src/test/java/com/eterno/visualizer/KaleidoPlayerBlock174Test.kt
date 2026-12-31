@@ -121,7 +121,7 @@ class KaleidoPlayerBlock174Test {
         assertEquals(0f to 0f,
             KaleidoPlayerLogic.shakeOffset(1000L, 1f, 0f))
         val (x, y) = KaleidoPlayerLogic.shakeOffset(1234L, 1f, 0.55f)
-        assertTrue(kotlin.math.abs(x) < 0.02f && kotlin.math.abs(y) < 0.02f)
+        assertTrue(kotlin.math.abs(x) < 0.04f && kotlin.math.abs(y) < 0.04f) // 1.78.0 doubled again: alive, not stiff
         assertEquals(KaleidoPlayerLogic.shakeOffset(1234L, 1f, 0.55f),
             KaleidoPlayerLogic.shakeOffset(1234L, 1f, 0.55f))
         // Card framing: 9:16 above the caption zone, inside the width.
@@ -264,8 +264,8 @@ class KaleidoPlayerBlock174Test {
     @Test fun versionIs1770PersonalizacaoTotal220() {
         val gradle = (File("app/build.gradle.kts").takeIf { it.exists() }
             ?: File("build.gradle.kts")).readText()
-        assertTrue(gradle.contains("versionCode = 220"))
+        assertTrue(gradle.contains("versionCode = 221"))
         assertTrue(gradle.contains(
-            "versionName = \"1.77.0-personalizacao-total\""))
+            "versionName = \"1.78.0-catalogo-copiado\""))
     }
 }

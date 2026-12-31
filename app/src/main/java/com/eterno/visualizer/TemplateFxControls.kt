@@ -374,3 +374,154 @@ internal object TemplateFxJson {
         ).sanitized()
     }
 }
+
+/**
+ * Block 78 (1.78.0): the Barras do Baile / Player Preto catalog,
+ * copied panel-for-panel into every template, driving non-Cover
+ * scenes through the shared composite. Every catalog control maps
+ * to a composite input as its DEVIATION from the catalog default,
+ * so a project that never touched the catalog opens exactly as
+ * saved, and moving any slider/toggle/chip changes the picture.
+ * Nothing here is decorative: each field below is read by
+ * COMPOSITE_FS (or the overlay passes) in preview and MP4 alike.
+ */
+internal object CoverCatalogFx {
+    private fun dev(v: Float, d: Float) = if (v.isFinite()) v - d else 0f
+    private fun pos(v: Float) = v.coerceAtLeast(0f)
+
+    fun merge(base: TemplateFxCustom, c: CoverStageControls): TemplateFxCustom {
+        val b = base.sanitized()
+        val d = CoverStageControls()
+        val beatAlive = c.beatAmount * (0.35f + c.coverPulse) *
+            if (c.beatTarget == CoverBeatTarget.NONE) 0f else 1f
+        return b.copy(
+            color = b.color.copy(
+                brightness = (b.color.brightness + dev(c.bgBrightness, d.bgBrightness) * 0.8f +
+                    dev(c.bgMediaBright, d.bgMediaBright) * 0.4f).coerceIn(0.5f, 1.5f),
+                contrast = (b.color.contrast + dev(c.bgMediaContrast, d.bgMediaContrast) * 0.5f +
+                    dev(c.coverShadow, d.coverShadow) * 0.3f).coerceIn(0.5f, 1.6f),
+                saturation = (b.color.saturation + dev(c.bgSaturation, d.bgSaturation) +
+                    dev(c.bgMediaSat, d.bgMediaSat) * 0.5f).coerceIn(0f, 2f)),
+            background = b.background.copy(
+                dim = pos(b.background.dim + dev(c.bgVignette, d.bgVignette) +
+                    if (c.bgMode == CoverBgMode.BLACK) 0.55f else 0f +
+                    if (c.bgMode == CoverBgMode.DEEP) 0.25f else 0f),
+                blur = pos(b.background.blur + dev(c.bgBlur, d.bgBlur) +
+                    c.bgMediaBlur * 0.6f + c.fxDof * 0.7f),
+                mirror = pos(b.background.mirror +
+                    if (c.distortFx.mirror != CoverMirror.OFF) 0.8f else 0f +
+                    if (c.bgMediaMirror) 0.5f else 0f),
+                kaleido = pos(b.background.kaleido + c.distortFx.kaleido),
+                swirl = pos(b.background.swirl + c.distortSwirl +
+                    c.distortLiquid + c.distortHeat * 0.6f),
+                ripple = pos(b.background.ripple + c.distortFx.ripple +
+                    c.distortWave)),
+            center = b.center.copy(
+                scale = (b.center.scale + dev(c.coverSize, d.coverSize) * 0.9f +
+                    dev(c.bgZoom, d.bgZoom) * 0.12f + dev(c.coverFit, d.coverFit) * 0.3f +
+                    dev(c.playerSize, d.playerSize) * 0.25f).coerceIn(0.6f, 1.6f),
+                offsetX = (b.center.offsetX + c.coverX * 0.3f +
+                    c.bgMediaX * 0.15f).coerceIn(-0.4f, 0.4f),
+                offsetY = (b.center.offsetY + c.coverY * 0.3f +
+                    dev(c.playerY, d.playerY) * 0.2f + c.bgMediaY * 0.15f)
+                    .coerceIn(-0.4f, 0.4f),
+                corner = pos(b.center.corner + c.coverRadius + c.fxCrt * 0.6f),
+                ring = pos(b.center.ring +
+                    if (c.ringStyle != CoverRingStyle.OFF) c.ringAmount else 0f +
+                    c.fxOutline * 0.8f + c.coverGlow * 0.5f + c.coverBorder),
+                ringSize = (b.center.ringSize + dev(c.ringGap, d.ringGap) +
+                    dev(c.ringThickness, d.ringThickness) * 0.5f).coerceIn(0.4f, 1.8f),
+                ringSpin = (b.center.ringSpin +
+                    if (c.ringStyle != CoverRingStyle.OFF) dev(c.ringSpin, d.ringSpin) * 2f else 0f +
+                    if (c.coverShape != CoverShape.SQUARE) c.vinylSpeed else 0f)
+                    .coerceIn(-2f, 2f)),
+            beat = b.beat.copy(
+                vignetteBeat = pos(b.beat.vignetteBeat + c.beatVignette +
+                    dev(c.bgBeatFlash, d.bgBeatFlash) * 0.5f),
+                beatColor = pos(b.beat.beatColor + c.beatColor +
+                    dev(c.bgBeatSplit, d.bgBeatSplit)),
+                tint = pos(b.beat.tint +
+                    if (c.tintTarget != CoverTintTarget.ORIGINAL) c.tintAmount else 0f +
+                    c.fxDuotone * 0.6f + c.vhsTape * 0.4f),
+                dropPunch = pos(b.beat.dropPunch +
+                    if (c.dropFx.on) c.dropFx.amount else 0f +
+                    if (c.editFx.on) c.editFx.amount * c.editFx.density else 0f +
+                    c.bgBeatShock + c.fxEcho * 0.5f),
+                glitchSlice = pos(b.beat.glitchSlice + c.distortFx.slices +
+                    c.fxMosaic * 0.7f +
+                    if (c.playerStyle == CoverPlayerStyle.GLASS) c.playerGlitch * 0.5f else 0f),
+                sheen = pos(b.beat.sheen + c.fxSheen + c.fxLightLeak * 0.7f +
+                    c.cineStreak * 0.6f)),
+            stage = b.stage.copy(
+                grid = pos(b.stage.grid + c.fxGrid + c.stageFx.lasers * 0.6f),
+                aurora = pos(b.stage.aurora + c.fxAurora + c.fxFloaters * 0.5f),
+                tunnel = pos(b.stage.tunnel + c.stageFx.tunnel +
+                    c.stageFx.hyperspace * 0.8f),
+                rays = pos(b.stage.rays + c.fxRays),
+                bokeh = pos(b.stage.bokeh + c.fxBokeh + c.fxDust * 0.6f),
+                waveLine = pos(b.stage.waveLine + c.waveLine + c.fxSpectrum * 0.7f),
+                speed = (b.stage.speed + dev(c.extrasSpeed, d.extrasSpeed) +
+                    dev(c.motionSpeed, d.motionSpeed) + dev(c.distortSpeed, d.distortSpeed) +
+                    dev(c.bgMediaSpeed, d.bgMediaSpeed) * 0.3f).coerceIn(0.2f, 3f)),
+            screen = b.screen.copy(
+                dolly = pos(b.screen.dolly +
+                    if (c.cameraMove != CoverCameraMove.OFF) c.cameraAmount else 0f +
+                    dev(c.motionAmount, d.motionAmount)),
+                drift = pos(b.screen.drift +
+                    if (c.motionTarget != CoverMotionTarget.BOTH ||
+                        c.motionStyle != CoverMotionStyle.DRIFT)
+                        c.motionAmount * 0.7f else 0f),
+                letterbox = pos(b.screen.letterbox + c.cineBars),
+                scanlines = pos(b.screen.scanlines + c.vhsScanlines),
+                tracking = pos(b.screen.tracking + c.vhsTracking + c.vhsBars * 0.7f),
+                jitter = pos(b.screen.jitter + c.vhsJitter + c.vhsWarp * 0.7f),
+                tapeNoise = pos(b.screen.tapeNoise + c.vhsNoise +
+                    dev(c.fxGrain, d.fxGrain) + c.fxHalftone * 0.5f),
+                crt = pos(b.screen.crt + c.fxCrt),
+                duotone = pos(b.screen.duotone + c.fxDuotone +
+                    if (c.cineGrade != CoverGrade.OFF) c.cineGradeAmount * 0.5f else 0f),
+                fadeInSec = if (c.introOutro && c.introSeconds != d.introSeconds)
+                    c.introSeconds else b.screen.fadeInSec,
+                fadeOutSec = if (c.introOutro && c.outroSeconds != d.outroSeconds)
+                    c.outroSeconds else b.screen.fadeOutSec,
+                hookZoom = pos(b.screen.hookZoom +
+                    if (c.hookFx.on) 0.7f else 0f + c.cineRamp * 0.5f)),
+            particles = b.particles.copy(
+                amount = pos(b.particles.amount +
+                    if (c.particleStyle != CoverParticleStyle.OFF)
+                        c.particleAmount else 0f),
+                size = (b.particles.size + dev(c.particleSize, d.particleSize) +
+                    dev(c.fxFloaterSize, d.fxFloaterSize) * 0.5f).coerceIn(0.4f, 2.5f),
+                speed = (b.particles.speed + dev(c.particleSpeed, d.particleSpeed) * 2f)
+                    .coerceIn(0.2f, 3f),
+                style = if (c.particleStyle != CoverParticleStyle.OFF)
+                    c.particleStyle.shaderValue.coerceIn(0, 4) else b.particles.style),
+            reaction = b.reaction.copy(
+                // Reação ao beat viva: the catalog defaults already
+                // pulse; the sliders scale it, NONE turns it off.
+                pulseZoom = (b.reaction.pulseZoom + beatAlive * 0.55f +
+                    dev(c.bgBeatZoom, d.bgBeatZoom) * 0.5f +
+                    dev(c.reactGain, d.reactGain) * 0.4f +
+                    dev(c.extrasReact, d.extrasReact) * 0.3f +
+                    dev(c.playerMotion, d.playerMotion) * 0.3f).coerceIn(0f, 1.5f))
+        ).sanitized()
+    }
+
+    /** Tremida no beat from the catalog, kick-timestamped only. */
+    fun shake(c: CoverStageControls, kickAgeMs: Float,
+              kickStrength: Float): KickCamera.Sample {
+        if (c.shakeTrigger == CoverShakeTrigger.OFF) return KickCamera.Sample(0f, 0f, 0f, 0f)
+        val gate = if (c.shakeTrigger == CoverShakeTrigger.STRONG_KICK)
+            ((kickStrength - c.shakeThreshold) / (1f - c.shakeThreshold).coerceAtLeast(0.05f))
+                .coerceIn(0f, 1f) else 1f
+        return KickCamera.evaluate(
+            ageMs = kickAgeMs,
+            impulse = (kickStrength * gate).coerceIn(0f, 1f),
+            strength = c.shakeStrength * 2.2f,
+            frequencyHz = 3f + c.shakeFrequency * 15f,
+            decayMs = 60f + c.shakeDecay * 540f,
+            rotate = c.shakeRotation,
+            chaos = c.shakeStyle == CoverShakeStyle.GLITCH ||
+                c.shakeStyle == CoverShakeStyle.QUAKE)
+    }
+}

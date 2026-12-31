@@ -43,6 +43,8 @@ internal object BeatSyncDecoder {
             var analyzer: BeatSyncAnalyzer? = null
             var totalOutputBuffers = 0
             var firstPts = 0L
+            var fedFrames = 0L
+            var analyzerRate = 0
             val decodeBuffer = FloatArray(16384)
             while (!outputDone) {
                 currentCoroutineContext().ensureActive()
@@ -79,12 +81,34 @@ internal object BeatSyncDecoder {
                                 "PCM não suportado: $pcmEncoding"
                             }
                             if (analyzer == null) {
-                                firstPts = info.presentationTimeUs.coerceAtLeast(0L)
+                                // Keep a negative first PTS: it is encoder priming the
+                                // player skips, so media zero sits that much into the
+                                // PCM. Clamping it to zero shifted every kick late by
+                                // the priming (~23-46 ms on AAC). A declared encoder
+                                // delay with a non-negative PTS means the same thing.
+                                val declared = AacPriming.declaredDelayUs(format, rate)
+                                firstPts = if (info.presentationTimeUs < 0L) info.presentationTimeUs
+                                    else info.presentationTimeUs - declared
                                 analyzer = BeatSyncAnalyzer(rate, firstPts)
+                                analyzerRate = rate
                             }
+                            require(rate == analyzerRate) { "Taxa de amostragem mudou no meio da música" }
                             val bytesPerValue = if (pcmEncoding == AudioFormat.ENCODING_PCM_FLOAT) 4 else 2
                             val sampleFrames = buffer.remaining() / (bytesPerValue * channels)
-                            var offset = 0
+                            // Align to the buffer PTS: fill gaps with silence and skip
+                            // overlaps, instead of assuming perfectly contiguous PCM.
+                            val plan = PcmTimelineAligner.plan(
+                                firstPts + fedFrames * 1_000_000L / rate,
+                                info.presentationTimeUs, sampleFrames, rate)
+                            if (plan.silenceFrames > 0L) {
+                                analyzer.acceptSilence(plan.silenceFrames)
+                                fedFrames += plan.silenceFrames
+                            }
+                            if (plan.skipFrames > 0) {
+                                buffer.position(buffer.position() +
+                                    plan.skipFrames * bytesPerValue * channels)
+                            }
+                            var offset = plan.skipFrames
                             while (offset < sampleFrames) {
                                 val count = minOf(decodeBuffer.size, sampleFrames - offset)
                                 for (i in 0 until count) {
@@ -97,6 +121,7 @@ internal object BeatSyncDecoder {
                                     decodeBuffer[i] = sum / channels
                                 }
                                 analyzer.accept(decodeBuffer, count)
+                                fedFrames += count
                                 offset += count
                             }
                             totalOutputBuffers++
@@ -115,6 +140,30 @@ internal object BeatSyncDecoder {
             runCatching { codec?.stop() }
             runCatching { codec?.release() }
             extractor.release()
+        }
+    }
+}
+
+/**
+ * Pure PTS alignment for decoded PCM: how much silence to insert before a buffer
+ * and how many of its frames to skip so the analysed timeline matches the media
+ * clock the player reports (priming, edit-list gaps and overlaps included).
+ */
+internal object PcmTimelineAligner {
+    const val TOLERANCE_US = 3_000L
+    const val MAX_SILENCE_US = 30_000_000L
+
+    data class Plan(val silenceFrames: Long, val skipFrames: Int)
+
+    fun plan(expectedPtsUs: Long, bufferPtsUs: Long, frames: Int, rate: Int): Plan {
+        if (rate <= 0 || frames <= 0) return Plan(0L, 0)
+        val deltaUs = bufferPtsUs - expectedPtsUs
+        return when {
+            deltaUs > TOLERANCE_US -> Plan(
+                minOf(deltaUs, MAX_SILENCE_US) * rate / 1_000_000L, 0)
+            deltaUs < -TOLERANCE_US -> Plan(0L,
+                minOf(frames.toLong(), -deltaUs * rate / 1_000_000L).toInt())
+            else -> Plan(0L, 0)
         }
     }
 }

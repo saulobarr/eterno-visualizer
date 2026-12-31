@@ -136,7 +136,7 @@ class MigrationGuideTest {
         assertTrue(gradle.contains("applicationIdSuffix = \".beta\""))
         assertTrue(gradle.contains("RETIRED"))
         assertTrue(gradle.contains("versionCode = 225"))
-        assertTrue(gradle.contains("versionName = \"1.82.0-linha-continua\""))
+        assertTrue(gradle.contains("versionName = \"1.83.0-kicks-no-tempo\""))
 
         val state = source("ETERNO_STATE.md")
         assertTrue(state.contains("Bloco 66"))

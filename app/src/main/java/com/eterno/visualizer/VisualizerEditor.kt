@@ -86,7 +86,8 @@ internal class VisualizerEditorArgs(
     val onMomentsExport: ((Int, Long, android.net.Uri, EternoExportOptions) -> Unit)? = null,
     val musicUri: android.net.Uri? = null,
     /** E2: tab, mode and panel height come back with this project (null = old path). */
-    val projectId: String? = null
+    val projectId: String? = null,
+    val onReanalyzeKicks: () -> Unit = {}
 )
 
 @Composable
@@ -413,6 +414,7 @@ internal fun VisualizerEditor(args: VisualizerEditorArgs) {
                     advancedModeState = advancedModeState,
                     beatSync = beatSync,
                     beatSyncStatus = beatSyncStatus,
+                    onReanalyzeKicks = args.onReanalyzeKicks,
                     positionMs = positionMs,
                     durationMs = durationMs,
                     isPlaying = isPlaying,

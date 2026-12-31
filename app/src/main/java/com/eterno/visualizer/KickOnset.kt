@@ -75,7 +75,15 @@ internal class KickOnsetEnvelope(private val sampleRate: Int, private val initia
      * down, its beater clicks), so the punch band marks the attack even under a held 808 or
      * pad, where two low notes beating swell later and would win in the low band alone.
      */
-    fun jumpDb(b: Int, side: Int): Float = max(jump(low, b, side), jump(punch, b, side))
+    fun jumpDb(b: Int, side: Int): Float {
+        // Avee-style immediacy, original implementation: a short punch window marks
+        // the beater attack before the low band has finished swelling, while the
+        // 10 ms windows keep a 50 Hz ripple from faking an onset. The short window
+        // pays a small penalty because its ratio is naturally noisier.
+        val short = max(MIN_SIDE, side / 2)
+        return max(max(jump(low, b, side), jump(punch, b, side)),
+            jump(punch, b, short) - SHORT_WINDOW_PENALTY_DB)
+    }
 
     private fun jump(e: ArrayList<ShortArray>, b: Int, side: Int): Float {
         // Near the start or end of the track the windows shrink (at least MIN_SIDE blocks).
@@ -110,15 +118,26 @@ internal class KickOnsetEnvelope(private val sampleRate: Int, private val initia
             val to = min(blocks - MIN_SIDE, boundaryOf(t + SEARCH_AFTER_US))
             var best = -1
             var bestScore = -Float.MAX_VALUE
+            val scores = FloatArray(max(0, to - from + 1)) { -Float.MAX_VALUE }
             for (b in from..to) {
                 val jump = jumpDb(b, side)
                 if (jump < MIN_JUMP_DB) continue
-                // A soft prior toward the frame: a noise bump as large as a soft kick's
-                // attack loses when it is farther away; a clear attack wins anyway.
-                val score = jump - DISTANCE_DB_PER_MS * kotlin.math.abs(boundaryUs(b) - t) / 1000f
+                // Asymmetric prior: the framed peak is usually AFTER the attack, so
+                // an earlier boundary is barely penalised and a later one is not
+                // allowed to win just by being nearer the late frame.
+                val deltaMs = (boundaryUs(b) - t) / 1000f
+                val penalty = if (deltaMs < 0f) -deltaMs * EARLY_DB_PER_MS
+                    else deltaMs * LATE_DB_PER_MS
+                val score = jump - penalty
+                scores[b - from] = score
                 if (score > bestScore) { bestScore = score; best = b }
             }
             if (best < 0) continue
+            // Earliest boundary that is essentially as good as the best: the start
+            // of the attack, not the middle of its swell.
+            for (b in from..best) {
+                if (scores[b - from] >= bestScore - NEAR_BEST_DB) { best = b; break }
+            }
             val moved = boundaryUs(best)
             val previous = if (k > 0) out[k - 1] else Long.MIN_VALUE / 2
             val next = if (k + 1 < timesUs.size) timesUs[k + 1] else Long.MAX_VALUE / 2
@@ -130,10 +149,13 @@ internal class KickOnsetEnvelope(private val sampleRate: Int, private val initia
     companion object {
         const val BLOCK_MS = 1f
         const val SIDE_MS = 10f
-        const val SEARCH_BEFORE_US = 50_000L
-        const val SEARCH_AFTER_US = 30_000L
+        const val SEARCH_BEFORE_US = 90_000L
+        const val SEARCH_AFTER_US = 20_000L
         const val MIN_JUMP_DB = 3f
-        const val DISTANCE_DB_PER_MS = .06f
+        const val EARLY_DB_PER_MS = .015f
+        const val LATE_DB_PER_MS = .12f
+        const val NEAR_BEST_DB = 1f
+        const val SHORT_WINDOW_PENALTY_DB = 1f
         const val MIN_GAP_US = 30_000L
         /**
          * Filter delay taken out of each attack. The two bands delay by under 1 ms and the

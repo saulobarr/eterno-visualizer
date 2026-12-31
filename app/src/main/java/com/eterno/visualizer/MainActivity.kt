@@ -593,7 +593,7 @@ internal fun EternoApp(viewModel: EternoAppViewModel) {
                 player.playbackParameters.speed,
                 player.mediaItemCount > 0
             )
-            delay(25L)
+            delay(16L)
         }
     }
 
@@ -640,7 +640,8 @@ internal fun EternoApp(viewModel: EternoAppViewModel) {
                 onSave = {
                     activeProjectId?.let { ProjectThumbnails.request(context, it) }
                     saveActiveProject()
-                }
+                },
+                onReanalyzeKicks = { beatSyncSession.reanalyze() }
             ))
             "player" -> EternoPlayer(
                 levelsFlow = audioLevels, settings = settings,

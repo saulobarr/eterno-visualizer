@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Block 76 (1.82.0-linha-continua): the founder tested
+ * Block 76 (1.83.0-kicks-no-tempo): the founder tested
  * 1.75 and said "não mudou nada, tu só colocou tamanho e posição" —
  * he had asked for EVERYTHING customizable in Barras do Baile /
  * Player Preto in every other template. This block audits the
@@ -281,6 +281,6 @@ class PersonalizacaoCompletaBlock176Test {
             ?: File("build.gradle.kts")).readText()
         assertTrue(gradle.contains("versionCode = 225"))
         assertTrue(gradle.contains(
-            "versionName = \"1.82.0-linha-continua\""))
+            "versionName = \"1.83.0-kicks-no-tempo\""))
     }
 }

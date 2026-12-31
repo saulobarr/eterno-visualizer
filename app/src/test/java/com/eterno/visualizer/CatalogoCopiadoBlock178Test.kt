@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Block 78 (1.82.0-linha-continua): founder, angry — "o número
+ * Block 78 (1.83.0-kicks-no-tempo): founder, angry — "o número
  * sumiu e ainda aparece o bug visual... quando eu falo que é para
  * colocar tudo, é copiar e colar... tudo deve funcionar, não é
  * para ficar de enfeite... essa merda tá duro igual uma porta".
@@ -148,6 +148,6 @@ class CatalogoCopiadoBlock178Test {
             ?: File("build.gradle.kts")).readText()
         assertTrue(gradle.contains("versionCode = 225"))
         assertTrue(gradle.contains(
-            "versionName = \"1.82.0-linha-continua\""))
+            "versionName = \"1.83.0-kicks-no-tempo\""))
     }
 }

@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Block 75 (1.82.0-linha-continua): the founder tested 1.74.0,
+ * Block 75 (1.83.0-kicks-no-tempo): the founder tested 1.74.0,
  * approved the kaleidoscope, and asked three times for the size
  * personalization — Barras do Baile filled the whole 9:16 frame, the
  * kaleidoscope controls hid inside a collapsed section in Simple mode
@@ -206,6 +206,6 @@ class PersonalizacaoGeralBlock175Test {
             ?: File("build.gradle.kts")).readText()
         assertTrue(gradle.contains("versionCode = 225"))
         assertTrue(gradle.contains(
-            "versionName = \"1.82.0-linha-continua\""))
+            "versionName = \"1.83.0-kicks-no-tempo\""))
     }
 }

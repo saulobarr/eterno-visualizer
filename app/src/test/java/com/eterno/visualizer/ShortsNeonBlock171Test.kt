@@ -117,6 +117,6 @@ class ShortsNeonBlock171Test {
     @Test fun versionIs1770PersonalizacaoTotal220() {
         val gradle = File(root(), "app/build.gradle.kts").readText()
         assertTrue(gradle.contains("versionCode = 225"))
-        assertTrue(gradle.contains("versionName = \"1.82.0-linha-continua\""))
+        assertTrue(gradle.contains("versionName = \"1.83.0-kicks-no-tempo\""))
     }
 }

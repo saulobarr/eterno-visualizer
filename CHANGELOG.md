@@ -2,6 +2,15 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.83.0-kicks-no-tempo · Kicks automáticos no tempo] — 2026-12-31
+
+- **Prints 14:08/14:12:** kicks automáticos "na maioria das vezes sai errado e atrasado", mesmo ajustando o atraso. Estudo do AveePlayer/.viz (Vizu-Pro): o beat deles é valor contínuo das barras graves com janelas curtas de captura e ataque rápido/queda suave; os templates não trazem detector de kicks discretos, então os princípios foram aplicados de forma original, sem copiar código/assets.
+- **Causas do atraso:** o decoder da análise prendia o primeiro PTS em zero e ignorava os seguintes — priming de encoder (~23–46 ms no AAC), lacunas e sobreposições deslocavam todos os kicks; a consolidação de candidatos movia um golpe para um quadro mais forte até 85 ms depois; o refinamento do ataque olhava só 50 ms para trás com penalidade simétrica; caixa/cowbell sobre 808 segurado contava como kick; o relógio da prévia corrigia o erro do player devagar demais (error/6 a cada 25 ms).
+- **Correção:** PCM alinhado pelo PTS real (priming negativo ou declarado, silêncio em lacunas, salto em sobreposições); candidato mais cedo mantido com a força do golpe inteiro; refinamento multi-escala (janela curta de punch + 10 ms) procurando 90 ms para trás, prior assimétrico e fronteira mais cedo quase tão boa quanto a melhor; regra de caixa sobre grave segurado; relógio da prévia a cada 16 ms com correção error/3 e salto acima de 70 ms. Cache de análise v15 (a antiga v14 é descartada e a música reanalisa sozinha uma vez).
+- **UI:** cartão de Kicks ganha "Sincronia: grade forte/média/fraca · BPM · % dos kicks firmes na grade" e botão **Reanalisar kicks** (refaz a detecção ignorando o cache; ajustes manuais ficam). Calibração por toque e ajuste de sincronia continuam como estavam; MP4 não lê a calibração da saída.
+- Testes: `KickSyncBlock183Test` — priming não desloca, segundo bump mais forte não move o ataque, caixa sobre 808 não é kick, alinhador PTS, relógio da prévia, qualidade da grade, contratos de UI/cache/versão 1.83.0 (226).
+- Pendente: teste no Redmi (reanalisar uma música conhecida e conferir o shake no grave) e confirmar o asset na release beta antes de entregar o link.
+
 ## [1.82.0-linha-continua · Linhas infinitas sem cortes] — 2026-12-31
 
 - **Print 13:17:** Infinito funcionou, mas as duas linhas estavam cortadas em partes deslocadas. O fundador: "Tá vendo que a linha infinita os dois estão cortandos em partes?"

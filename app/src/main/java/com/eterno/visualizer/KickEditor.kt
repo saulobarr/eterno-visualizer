@@ -63,6 +63,8 @@ internal fun KickEditorCard(
     editsRaw: String,
     onEdits: (String) -> Unit,
     onSeekTo: (Long) -> Unit,
+    analyzing: Boolean = false,
+    onReanalyze: () -> Unit = {},
 ) {
     val edits = remember(editsRaw) { KickEdits.decode(editsRaw) }
     val detected = remember(ready) { bridge.detectedTimeline() }
@@ -96,6 +98,23 @@ internal fun KickEditorCard(
                         label = { Text("${ms / 1000} s", fontSize = 11.sp) },
                         modifier = Modifier.padding(start = 8.dp))
                 }
+            }
+            if (ready && detected != null) {
+                val quality = remember(detected) { KickSyncQuality.of(detected) }
+                Text("Sincronia: ${quality.label}" +
+                    (if (quality.bpm > 0f) " · ${quality.bpm.toInt()} BPM" else "") +
+                    (if (quality.firmKicks >= 8)
+                        " · ${(quality.onGridShare * 100).toInt()}% dos kicks firmes na grade" else ""),
+                    color = EternoColors.Muted, fontSize = 11.sp)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(enabled = !analyzing, onClick = onReanalyze,
+                    contentPadding = PaddingValues(horizontal = 10.dp)) {
+                    Text(if (analyzing) "Analisando…" else "Reanalisar kicks", fontSize = 12.sp)
+                }
+                Text("Refaz a detecção desta música; seus ajustes manuais ficam.",
+                    color = EternoColors.Muted, fontSize = 11.sp,
+                    modifier = Modifier.padding(start = 8.dp))
             }
             if (!ready || detected == null || durationMs <= 0L) return@Column
             val durationUs = durationMs * 1000L

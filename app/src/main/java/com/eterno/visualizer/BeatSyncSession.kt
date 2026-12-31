@@ -193,9 +193,7 @@ internal class BeatSyncBridge {
         val previous = anchor.get()
         val next = if (playing && previous.playing && previous.speed == rate) {
             val predictedUs = previous.posUs + ((now - previous.sampledAtNs) / 1000.0 * rate).toLong()
-            val errorUs = measuredUs - predictedUs
-            if (kotlin.math.abs(errorUs) > 120_000L) measuredUs
-            else predictedUs + errorUs / 6
+            PlaybackClock.slewedUs(predictedUs, measuredUs)
         } else measuredUs
         anchor.set(PlaybackAnchor(next, now, rate, playing))
         // After the anchor: the GL thread never sees a song with the empty anchor.
@@ -291,6 +289,18 @@ internal object PlaybackClock {
      * player position or the export time); then a host-requested time (export, loop,
      * thumbnail); then the live player. NO_TIME only when no song is loaded at all.
      */
+    /**
+     * Anchor correction between player reports. The old error/6 slew took ~150 ms
+     * to catch up with a steady report lag, so the picture trailed the sound;
+     * error/3 with a 70 ms snap follows within a couple of reports while still
+     * smoothing the few-ms jitter between them.
+     */
+    fun slewedUs(predictedUs: Long, measuredUs: Long): Long {
+        val errorUs = measuredUs - predictedUs
+        return if (kotlin.math.abs(errorUs) > 70_000L) measuredUs
+            else predictedUs + errorUs / 3
+    }
+
     fun frameUs(analysisUs: Long, requestedUs: Long, playbackUs: Long): Long = when {
         analysisUs != NO_TIME -> analysisUs.coerceAtLeast(0L)
         requestedUs != NO_TIME -> requestedUs.coerceAtLeast(0L)
@@ -311,8 +321,15 @@ internal class BeatSyncSession(private val context: Context) {
     }
     private val analysisDispatcher = analysisThread.asCoroutineDispatcher()
     private var job: Job? = null
+    private var lastUri: Uri? = null
 
-    fun open(uri: Uri) {
+    /** Re-runs the analysis of the current song, ignoring the cached timeline. */
+    fun reanalyze() {
+        lastUri?.let { open(it, force = true) }
+    }
+
+    fun open(uri: Uri, force: Boolean = false) {
+        lastUri = uri
         job?.cancel()
         bridge.replaceTimeline(null)
         status.value = BeatSyncStatus(BeatSyncPhase.ANALYZING, 0, 0, "Analisando kicks e graves...")
@@ -320,7 +337,7 @@ internal class BeatSyncSession(private val context: Context) {
             try {
                 val timeline = withContext(analysisDispatcher) {
                     val key=BeatSyncCache.fingerprint(context,uri)
-                    val cached=key?.let { BeatSyncCache.load(context,it) }
+                    val cached=if (force) null else key?.let { BeatSyncCache.load(context,it) }
                     // Cached or fresh, the direct signal is built here on the analysis thread.
                     (cached ?: BeatSyncDecoder.analyze(context, uri) { value ->
                         val progress = (value * 100f).toInt().coerceIn(0, 100)
@@ -351,6 +368,7 @@ internal class BeatSyncSession(private val context: Context) {
     fun clear() {
         job?.cancel()
         job = null
+        lastUri = null
         bridge.replaceTimeline(null)
         status.value = BeatSyncStatus()
     }

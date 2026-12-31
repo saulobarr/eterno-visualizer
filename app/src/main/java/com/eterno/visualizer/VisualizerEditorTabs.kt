@@ -73,6 +73,7 @@ internal class EditorTabContext(
     val advancedModeState: MutableState<Boolean>,
     val beatSync: BeatSyncBridge,
     val beatSyncStatus: BeatSyncStatus,
+    val onReanalyzeKicks: () -> Unit = {},
     val positionMs: Long,
     val durationMs: Long,
     val isPlaying: Boolean,
@@ -352,8 +353,10 @@ internal fun EditorAudioTab(ctx: EditorTabContext) {
     var selectedBeatRoute by ctx.selectedBeatRouteState
     StudioTitle("Resposta sonora", "Ajuste o comportamento da energia")
     KickEditorCard(bridge = beatSync, ready = beatSyncStatus.phase == BeatSyncPhase.READY,
+        analyzing = beatSyncStatus.phase == BeatSyncPhase.ANALYZING,
         positionMs = positionMs, durationMs = durationMs, editsRaw = settings.kickEdits,
-        onEdits = { onSettingsChange(settings.copy(kickEdits = it)) }, onSeekTo = onSeekTo)
+        onEdits = { onSettingsChange(settings.copy(kickEdits = it)) }, onSeekTo = onSeekTo,
+        onReanalyze = ctx.onReanalyzeKicks)
     StudioSlider("Sensibilidade", settings.sensitivity, .25f..2.5f,
         "${(settings.sensitivity * 100f).roundToInt()}%") {
         onSettingsChange(settings.copy(sensitivity = it))

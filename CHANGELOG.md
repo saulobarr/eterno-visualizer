@@ -2,6 +2,15 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.81.0-borda-infinita · Borda Infinito ou Circular, selo 30 de volta] — 2026-12-31
+
+- **Print 12:38, template a 59%:** a borda fechou num quadrado ondulado em volta da estrutura. O fundador: "Deveria ser duas linhas retas como antes só que fica reta e igual independente do tamanho ou posição, entendeu tipo uma linha reta infinito, sem ficar circular" e depois "Adicione opção de infinito ou circular".
+- **Opção Formato da borda (personalização, catálogo copiado):** **Infinito** (padrão) = duas linhas retas horizontais de ponta a ponta do quadro cheio, iguais em qualquer tamanho/posição, nunca fecham nos lados — vale para o visualizador em volta do card/capa (barras neon, contorno, onda, fita, osciloscópio, moldura pulsante vira linhas que saem), o contorno líquido e o equivalente no composite dos templates fora do Cover. **Circular** = contorno fechado ondulado em volta da estrutura, como no print, para quem gostar. Estilos explicitamente circulares (Círculo de barras, Órbita, Ondas sonoras) e a Moldura do acabamento continuam só quando escolhidos. JSON `borderLineMode` com padrão Infinito; projeto antigo abre Infinito.
+- **Selo 30 de volta:** "Coloca o número 30 de novo personalizável, sumiu do template" (círculo vazio a 59%). Causa: a compensação de pixel da era do recorte (`uFrameScale`) continuava ativa na câmera contínua e apagava os dígitos no mip ao diminuir. Agora a compensação só vale no Refletor, o LOD dos dígitos tem teto e o selo nasce visível em todos os tamanhos/posições, número 0–999 padrão 30, tamanho, cor e mostrar/esconder. Projeto salvo antes do marcador novo (incl. era 1.77 que desligou) reabre com o número ligado; desligar agora é respeitado.
+- **Compatibilidade:** template sempre cheio contínuo, sem margem colorida, sem mirror por padrão, catálogo copiado funcional, prévia = MP4.
+- Testes: `BordaInfinitaBlock181Test` — Infinito padrão em todos os presets, JSON dos dois modos, shaders com linhas retas infinitas, selo visível/personalizado em tamanho extremo, versão 1.81.0 (224).
+- Pendente: teste no Redmi e confirmar o asset na release beta antes de entregar o link.
+
 ## [1.80.0-template-continuo · Template sempre cheio, câmera afastando] — 2026-12-31
 
 - **Diagnóstico do fundador (prints 11:29):** a 1.79 tirou o refletor, mas ficou uma borda com cor em volta da parte preta cortada. Nas palavras dele: "em vez de deixar o template continuo você pegou a câmera e cortou e colocou um fundo por cima". O objetivo é o template inteiro aparecendo na tela: a parte preta/cena sempre cheia até as bordas, e as bordas laterais do template que normalmente ficam fora do limite do celular aparecendo ao diminuir.

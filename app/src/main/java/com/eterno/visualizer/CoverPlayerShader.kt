@@ -61,6 +61,7 @@ uniform float uTemplateScale; // 1.64.0: whole-template zoom, 1 = approved look
 uniform vec4 uRowA;           // text width / height per atlas row (row 3 = one glyph cell)
 uniform vec4 uRowW;           // share of the atlas width per row
 uniform vec2 uOutline;        // Efeitos 2.0 liquid outline round the cover: amount, wave size
+uniform float uBorderMode;    // block 81: 0 infinito (straight lines), 1 circular (closed)
 uniform vec4 uExtra;          // its colour, w = 1: the cover tint
 uniform vec3 uExtraDrive;     // effect time (s), kick drive (0..~1.4), bass (0..1)
 uniform vec3 uTilt3;          // 1.42.0 Player 3D: yaw, pitch (rad), breath scale
@@ -158,9 +159,12 @@ vec4 coverOutline(vec4 o, vec2 p, float d, float side, float alpha) {
     float w = 0.55 * sin(2.0 * ang + T * 0.9) + 0.30 * sin(3.0 * ang - T * 1.3 + 1.7)
             + 0.15 * sin(5.0 * ang + T * 2.1);
     float amp = side * (0.04 + 0.30 * uOutline.y) * (0.35 + 0.65 * uExtraDrive.z + 0.40 * min(uExtraDrive.y, 1.0));
-    float off = side * 0.06 + amp * (0.5 + 0.5 * w);
     float lw = 0.004;             // design units: the same line in preview and MP4
-    float x = (d - off) / lw;
+    // Block 81 infinito (default): two straight horizontal lines edge
+    // to edge, never closing round the cover; circular = old outline.
+    float off = side * 0.06 + amp * (uBorderMode < 0.5 ? 0.5 : (0.5 + 0.5 * w));
+    float dd = uBorderMode < 0.5 ? abs(p.y) - (side * 0.5 + off) : d - off;
+    float x = dd / lw;
     vec3 c = uExtra.rgb;
     if (uExtra.w > 0.5) {
         vec3 m = textureLod(uCover, vec2(0.5), log2(max(uCoverTexels, 1.0))).rgb;
@@ -168,7 +172,7 @@ vec4 coverOutline(vec4 o, vec2 p, float d, float side, float alpha) {
     }
     return over(o, min(c, vec3(1.0)), exp(-x * x) * min(uOutline.x * 1.4, 1.0) * alpha);
 }
-float textLod(float h) { return max(log2(160.0 * pq / max(h, 1e-4)), 0.0); }
+float textLod(float h) { return clamp(log2(160.0 * pq / max(h, 1e-4)), 0.0, 2.0); } // block 81: cap so small digits never mip away
 
 // One atlas row placed with its left/centre/right (align 0/.5/1) at anchor; h = line height.
 float textMask(int row, vec2 p, vec2 anchor, float h, float align) {

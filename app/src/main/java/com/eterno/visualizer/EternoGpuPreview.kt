@@ -1177,6 +1177,8 @@ internal class EternoGpuRenderer(
                     fx.center.corner)
                 uniform3f(compositeProgram, "uFxRing",
                     fx.center.ring, fx.center.ringSize, fx.center.ringSpin)
+                uniform1f(compositeProgram, "uBorderMode",
+                    s.cover.borderLineMode.shaderValue)
                 uniform4f(compositeProgram, "uFxBg",
                     fx.background.blur, fx.background.mirror,
                     fx.background.kaleido, fx.background.swirl)
@@ -3369,7 +3371,11 @@ internal class EternoGpuRenderer(
             badgeArgb?.let { android.graphics.Color.red(it) / 255f } ?: 1f,
             badgeArgb?.let { android.graphics.Color.green(it) / 255f } ?: 1f,
             badgeArgb?.let { android.graphics.Color.blue(it) / 255f } ?: 1f)
-        uniform1f(p, "uFrameScale", s.templateFrame.sanitized().scale)
+        // Block 81: continuous camera already shrinks the structure in
+        // scene space; compensating again here overestimated the pixel
+        // size and mip-faded the badge digits away at small sizes.
+        uniform1f(p, "uFrameScale", if (s.templateFrame.continuous) 1f else s.templateFrame.sanitized().scale)
+        uniform1f(p, "uBorderMode", c.borderLineMode.shaderValue)
         uniform1f(p, "uProgress", CoverPlayerMath.progress(mediaSec, duration))
         uniform1f(p, "uElapsed", mediaSec.coerceAtLeast(0f))
         uniform1f(p, "uTotal", duration.coerceAtLeast(0f))
@@ -4049,6 +4055,7 @@ internal class EternoGpuRenderer(
             coverExtraRgb[0], coverExtraRgb[1], coverExtraRgb[2], coverExtraRgb[3])
         uniform3f(p, "uExtraDrive", coverExtraDrive[0], coverExtraDrive[1], coverExtraDrive[2])
         uniform2f(p, "uOutline", c.fxOutline, c.fxOutlineWave)
+        uniform1f(p, "uBorderMode", c.borderLineMode.shaderValue)
         // 1.48.0 travel backgrounds: the journey distance from media time and the analysed
         // kicks and drops (rebuilt only when the analysis changes), the drop from the bus.
         val sfx = c.stageFx
@@ -5906,6 +5913,7 @@ uniform float uPulseZoom;
 // 1.77.0 universal equivalents of the Barras do Baile panel.
 uniform vec4 uFxCenter;   // scale, offsetX, offsetY, corner
 uniform vec3 uFxRing;     // amount, size, spin
+uniform float uBorderMode; // block 81: 0 infinito, 1 circular
 uniform vec4 uFxBg;       // blur, mirror, kaleido, swirl
 uniform float uFxRipple;
 uniform vec4 uFxBeat;     // vignetteBeat, beatColor, tint, dropPunch
@@ -6232,14 +6240,19 @@ void main() {
             float wl = exp(-abs(pp2.y - wy) * 90.0);
             color += mix(uAccentColor, vec3(1.0), 0.35) * wl * 0.8 * uFxStage2.y;
         }
-        // Neon ring around the centre.
+        // Border lines: infinito (default) = two straight horizontal
+        // lines edge to edge; circular = neon ring around the centre.
         if (uFxRing.x > 0.001) {
-            float rr3 = length(pp2);
             float target = 0.30 * clamp(uFxRing.y, 0.4, 1.8);
-            float aa3 = atan(pp2.y, pp2.x) + uTime * uFxRing.z;
+            float dist = uBorderMode < 0.5
+                ? abs(abs(pp2.y) - target)
+                : abs(length(pp2) - target);
+            float aa3 = uBorderMode < 0.5
+                ? pp2.x * 6.0 + uTime * uFxRing.z
+                : atan(pp2.y, pp2.x) + uTime * uFxRing.z;
             float dash = 0.72 + 0.28 * sin(aa3 * 24.0);
-            float ringLine = exp(-abs(rr3 - target) * 160.0) * dash;
-            float ringGlow = exp(-abs(rr3 - target) * 36.0) * 0.35;
+            float ringLine = exp(-dist * 160.0) * dash;
+            float ringGlow = exp(-dist * 36.0) * 0.35;
             color += mix(uAccentColor, uSupportColor,
                 0.5 + 0.5 * sin(aa3)) * (ringLine + ringGlow)
                 * clamp(uFxRing.x, 0.0, 1.5) * (0.75 + 0.45 * kickEnv);

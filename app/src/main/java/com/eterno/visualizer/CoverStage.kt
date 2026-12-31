@@ -267,6 +267,8 @@ data class CoverStageControls(
     val particleColor: CoverFxColor = CoverFxColor.COVER,
     val particleColorHex: String = "#FFB347",
     val ringStyle: CoverRingStyle = CoverRingStyle.OFF,
+    /** Block 81: border lines infinite (default) or circular closed. */
+    val borderLineMode: CoverBorderLineMode = CoverBorderLineMode.INFINITO,
     val ringAmount: Float = .60f,
     /** Space between the square and the ring (0 = touching). */
     val ringGap: Float = .30f,
@@ -1502,6 +1504,7 @@ internal object CoverStageJson {
         put("particleColor", c.particleColor.name)
         put("particleColorHex", c.particleColorHex)
         put("ringStyle", c.ringStyle.name)
+        put("borderLineMode", c.borderLineMode.name)
         put("ringAmount", c.ringAmount.toDouble())
         put("ringGap", c.ringGap.toDouble())
         put("ringColor", c.ringColor.name)
@@ -1566,6 +1569,7 @@ internal object CoverStageJson {
         put("playerRedBars", c.player3d.custom.redBars.toDouble())
         put("playerTemplateScale", c.player3d.custom.templateScale.toDouble())
         put("playerBadge30", c.player3d.custom.badge30)
+        put("playerBadge30V2", c.player3d.custom.badge30)
         put("playerBadgeNumber", c.player3d.custom.badgeNumber)
         put("playerBadgeSize", c.player3d.custom.badgeSize.toDouble())
         put("playerBadgeColor", c.player3d.custom.badgeColorHex)
@@ -1756,9 +1760,12 @@ internal object CoverStageJson {
                     templateScale = if (o.has("playerTemplateScale"))
                         f("playerTemplateScale", d.player3d.custom.templateScale)
                     else CoverPlayerMath.sizeFactor(f("playerSize", d.playerSize)),
-                    // Absent (old project) = off: the digits stop
-                    // appearing, ring and progress stay as saved.
-                    badge30 = o.optBoolean("playerBadge30", true),
+                    // Block 81: badge back visible by default. Projects
+                    // saved before the V2 marker (incl. the 1.77 era that
+                    // turned it off) reopen with the number on; turning
+                    // it off now saves the marker and is respected.
+                    badge30 = if (o.has("playerBadge30V2"))
+                        o.optBoolean("playerBadge30V2", true) else true,
                     badgeNumber = o.optInt("playerBadgeNumber", 30),
                     badgeSize = o.optDouble("playerBadgeSize", 1.0).toFloat(),
                     badgeColorHex = o.optString("playerBadgeColor", ""),
@@ -1848,6 +1855,7 @@ internal object CoverStageJson {
                 ?: d.particleColor,
             particleColorHex = o.optString("particleColorHex", d.particleColorHex),
             ringStyle = CoverRingStyle.values().firstOrNull { it.name == o.optString("ringStyle") } ?: d.ringStyle,
+            borderLineMode = CoverBorderLineMode.values().firstOrNull { it.name == o.optString("borderLineMode") } ?: CoverBorderLineMode.INFINITO,
             ringAmount = f("ringAmount", d.ringAmount),
             ringGap = f("ringGap", d.ringGap),
             ringColor = CoverFxColor.values().firstOrNull { it.name == o.optString("ringColor") } ?: d.ringColor,

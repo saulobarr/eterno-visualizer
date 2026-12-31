@@ -50,6 +50,12 @@ enum class CoverRingStyle(val label: String, val subtitle: String, val shaderVal
     val circular: Boolean get() = shaderValue > 7.5f && shaderValue < 10.5f
 }
 
+/** Block 81: border lines — infinite straight top/bottom, or closed round the structure. */
+enum class CoverBorderLineMode(val label: String, val subtitle: String, val shaderValue: Float) {
+    INFINITO("Infinito", "Duas linhas retas de ponta a ponta da tela, iguais em qualquer tamanho ou posição", 0f),
+    CIRCULAR("Circular", "Contorno fechado ondulado em volta da estrutura, como antes", 1f)
+}
+
 /** Colour source for particles and the ring. */
 enum class CoverFxColor(val label: String) {
     COVER("Cor da capa"),

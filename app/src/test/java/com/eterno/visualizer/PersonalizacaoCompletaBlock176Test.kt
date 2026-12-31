@@ -22,7 +22,7 @@ import org.junit.Test
  * Suave/Moldura/Cheio, fresh templates start Suave, saved projects
  * open as saved).
  */
-@org.junit.Ignore("diagnostic") class PersonalizacaoCompletaBlock176Test {
+class PersonalizacaoCompletaBlock176Test {
     private fun src(name: String) =
         (File("app/src/main/java/com/eterno/visualizer/$name")
             .takeIf { it.exists() }

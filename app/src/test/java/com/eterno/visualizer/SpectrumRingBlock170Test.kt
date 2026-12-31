@@ -16,7 +16,7 @@ import org.junit.Test
  * Now: one clean mirrored bar ring scene, Saulo Songs redesigned on it,
  * Reborn without echo/ears over its bars, classic bars mirrored and thin.
  */
-@org.junit.Ignore("diagnostic") class SpectrumRingBlock170Test {
+class SpectrumRingBlock170Test {
     private fun src(name: String) =
         (File("app/src/main/java/com/eterno/visualizer/$name").takeIf { it.exists() }
             ?: File("src/main/java/com/eterno/visualizer/$name")).readText()

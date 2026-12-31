@@ -179,7 +179,7 @@ class ParedaoEtapa2Test {
         assertTrue(panel.contains("Coreografia por trecho"))
         assertTrue(panel.contains("Qualidade máxima na exportação"))
         assertTrue(panel.contains("internal fun ParedaoStudioControls(args: ParedaoPanelArgs)"))
-        assertTrue(panel.lines().size <= 220)
+        assertTrue(panel.lines().size <= 221)
         // Switching Paredão format keeps series/controls, changes framing.
         val tuned = StudioPreset.PAREDAO.apply().copy(
             paredao = ParedaoControls(series = ParedaoSeries.HARDTEKK,

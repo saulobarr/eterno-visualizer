@@ -13,7 +13,7 @@ import java.io.File
  * search), new-version notice from the public beta release, and inert
  * generic controls hidden per template.
  */
-@org.junit.Ignore("diagnostic") class PolishBlockTest {
+class PolishBlockTest {
     private fun root(): File {
         val here = File(".").canonicalFile
         return if (File(here, "README.md").isFile) here else File("..").canonicalFile

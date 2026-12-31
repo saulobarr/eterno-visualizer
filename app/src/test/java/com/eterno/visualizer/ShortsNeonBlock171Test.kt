@@ -10,7 +10,7 @@ import java.io.File
  * player in the channel's pink/purple identity, composed from the existing
  * Cover Stage machinery (Prévia player + ring styles), no new shader.
  */
-@org.junit.Ignore("diagnostic") class ShortsNeonBlock171Test {
+class ShortsNeonBlock171Test {
     private fun root(): File {
         val here = File(".").canonicalFile
         return if (File(here, "README.md").isFile) here else File("..").canonicalFile

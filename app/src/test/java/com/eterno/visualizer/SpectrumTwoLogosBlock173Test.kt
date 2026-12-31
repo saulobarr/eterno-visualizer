@@ -15,7 +15,7 @@ import org.junit.Test
  * title effects. Saved projects open exactly as saved: the new defaults
  * live in the template factories and one-tap presets only.
  */
-@org.junit.Ignore("diagnostic") class SpectrumTwoLogosBlock173Test {
+class SpectrumTwoLogosBlock173Test {
     private fun src(name: String) =
         (File("app/src/main/java/com/eterno/visualizer/$name").takeIf { it.exists() }
             ?: File("src/main/java/com/eterno/visualizer/$name")).readText()

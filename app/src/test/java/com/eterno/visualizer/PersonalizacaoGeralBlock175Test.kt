@@ -17,7 +17,7 @@ import org.junit.Test
  * smaller with safe margins; the kaleidoscope shake starts stronger
  * and runs to 300%. Old projects open as saved.
  */
-@org.junit.Ignore("diagnostic") class PersonalizacaoGeralBlock175Test {
+class PersonalizacaoGeralBlock175Test {
     private fun src(name: String) =
         (File("app/src/main/java/com/eterno/visualizer/$name").takeIf { it.exists() }
             ?: File("src/main/java/com/eterno/visualizer/$name")).readText()

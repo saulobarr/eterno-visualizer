@@ -568,6 +568,19 @@ PersonalizationGroup("07", "Partículas e anel",
         }
     }
     Text(c.ringStyle.subtitle, color = muted, fontSize = 11.sp)
+    if (c.ringStyle != CoverRingStyle.OFF && !c.ringStyle.circular) {
+        Text("Formato da borda", color = EternoColors.Text, fontSize = 12.sp)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            CoverBorderLineMode.values().forEach { mode ->
+                EternoChip(label = mode.label, selected = c.borderLineMode == mode, onClick = {
+                    haptics.tick(); set(c.copy(player3d = c.player3d.copy(
+                        custom = c.player3d.custom.copy(borderLineMode = mode))))
+                })
+            }
+        }
+        Text(c.borderLineMode.subtitle, color = muted, fontSize = 11.sp)
+    }
     if (c.playerOn && c.ringStyle != CoverRingStyle.OFF) {
         Text("Com o player dos Shorts ligado, o visualizador roda em volta do card.",
             color = muted, fontSize = 11.sp)
@@ -695,7 +708,17 @@ PersonalizationGroup("✦", "Efeitos 2.0 · fundo, capa e frente",
         CompactLevel("Tamanho das ondas", c.fxOutlineWave, 0f..1f, default = d.fxOutlineWave) {
             set(c.copy(fxOutlineWave = it))
         }
-        Text("Nos Shorts, o contorno fica em volta da capa do player.", color = muted, fontSize = 11.sp)
+        Text("Formato da borda", color = EternoColors.Text, fontSize = 12.sp)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            CoverBorderLineMode.values().forEach { mode ->
+                EternoChip(label = mode.label, selected = c.borderLineMode == mode, onClick = {
+                    haptics.tick(); set(c.copy(player3d = c.player3d.copy(
+                        custom = c.player3d.custom.copy(borderLineMode = mode))))
+                })
+            }
+        }
+        Text(c.borderLineMode.subtitle, color = muted, fontSize = 11.sp)
     }
     Text("Frente", color = EternoColors.Text, fontSize = 12.sp)
     CompactLevel("Raios de luz", c.fxRays, 0f..1f, default = 0f) { set(c.copy(fxRays = it)) }

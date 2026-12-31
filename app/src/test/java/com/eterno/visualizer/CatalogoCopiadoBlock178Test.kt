@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Block 78 (1.80.0-template-continuo): founder, angry — "o número
+ * Block 78 (1.81.0-borda-infinita): founder, angry — "o número
  * sumiu e ainda aparece o bug visual... quando eu falo que é para
  * colocar tudo, é copiar e colar... tudo deve funcionar, não é
  * para ficar de enfeite... essa merda tá duro igual uma porta".
@@ -38,8 +38,10 @@ class CatalogoCopiadoBlock178Test {
         assertTrue(shader.contains("uniform float uFrameScale"))
         assertTrue(shader.contains("clamp(uFrameScale, 0.35, 1.35)"))
         assertTrue(shader.contains("max(0.0065, 2.2 * pq)"))
+        // Block 81: continuous camera shrinks in scene space, so
+        // the compensation only applies in the explicit Refletor.
         assertTrue(src("EternoGpuPreview.kt").contains(
-            "uniform1f(p, \"uFrameScale\", s.templateFrame.sanitized().scale)"))
+            "if (s.templateFrame.continuous) 1f"))
         // Root fix in the 1.75 size/position pass itself: the
         // composite downscale samples a 3x3 box over the footprint
         // one output pixel covers, never a single bilinear tap.
@@ -144,8 +146,8 @@ class CatalogoCopiadoBlock178Test {
     @Test fun versionIs1780CatalogoCopiado221() {
         val gradle = (File("app/build.gradle.kts").takeIf { it.exists() }
             ?: File("build.gradle.kts")).readText()
-        assertTrue(gradle.contains("versionCode = 223"))
+        assertTrue(gradle.contains("versionCode = 224"))
         assertTrue(gradle.contains(
-            "versionName = \"1.80.0-template-continuo\""))
+            "versionName = \"1.81.0-borda-infinita\""))
     }
 }

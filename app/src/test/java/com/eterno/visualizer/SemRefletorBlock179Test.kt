@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Block 79 (1.80.0-template-continuo): founder prints 05:04, template at
+ * Block 79 (1.81.0-borda-infinita): founder prints 05:04, template at
  * 61% — the "bug" was a reflector on both borders of the whole
  * template, not only the badge: neon lines stretched sideways into
  * the margin when the whole-template size shrank. Cause: the
@@ -105,12 +105,12 @@ class SemRefletorBlock179Test {
         assertTrue(fresh.continuous)
     }
 
-    @Test fun versionIs1800TemplateContinuo223() {
+    @Test fun versionIs1810BordaInfinita224() {
         val gradle = (File("app/build.gradle.kts")
             .takeIf { it.exists() } ?: File("build.gradle.kts"))
             .readText()
-        assertTrue(gradle.contains("versionCode = 223"))
+        assertTrue(gradle.contains("versionCode = 224"))
         assertTrue(gradle.contains(
-            "versionName = \"1.80.0-template-continuo\""))
+            "versionName = \"1.81.0-borda-infinita\""))
     }
 }

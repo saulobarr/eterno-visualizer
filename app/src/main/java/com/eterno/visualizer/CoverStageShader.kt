@@ -226,6 +226,7 @@ uniform vec4 uBgFx;           // grid, floaters, aurora, floater size (0..1)
 uniform vec4 uExtra;          // colour of the new effects, w = 1: the cover tint
 uniform vec3 uExtraDrive;     // effect time (s), kick drive (0..~1.4), bass (0..1)
 uniform vec2 uOutline;        // liquid outline: amount, wave size
+uniform float uBorderMode;    // block 81: 0 infinito (straight lines), 1 circular (closed)
 uniform float uGridPx;        // stage target height / 1080: neon grid look in frame units
 uniform vec4 uWave;           // wave line: amount, centre y, half width, height (1.19.0)
 uniform vec4 uWarp;           // 1.48.0: hyperspace, tunnel, lasers (0..1), journey distance (0..16)
@@ -619,16 +620,26 @@ vec3 aurora(vec2 P, float T, vec3 c1) {
     return (c1 * b1 + c2 * b2 * 0.8) * cur;
 }
 
-// Liquid outline around the square: smooth lobes that swell with the bass.
-float liquidOutline(vec2 local, float dScreen, float S) {
+// Liquid outline: circular = smooth lobes round the square; infinito
+// (block 81, default) = two straight horizontal lines running edge to
+// edge of the full frame, never closing at the sides, same line at any
+// whole-template size or position (only a uniform bass breath moves
+// both lines out/in together, the line itself stays straight).
+float liquidOutline(vec2 local, float dScreen, float S, vec2 Pc, vec2 C) {
+    float T = uExtraDrive.x;
+    float amp = S * (0.04 + 0.30 * uOutline.y) * (0.35 + 0.65 * uExtraDrive.z + 0.40 * min(uExtraDrive.y, 1.0));
+    float lw = 0.0018;            // frame units: the same line in preview and MP4
+    if (uBorderMode < 0.5) {
+        float off = S * 0.035 + amp * 0.5;
+        float dy = abs(Pc.y - C.y) - (0.5 * S + off);
+        float x = dy / lw;
+        return exp(-x * x) * min(uOutline.x * 1.4, 1.0);
+    }
     if (dot(local, local) < 1e-8) return 0.0;
     float ang = atan(local.y, local.x);
-    float T = uExtraDrive.x;
     float w = 0.55 * sin(2.0 * ang + T * 0.9) + 0.30 * sin(3.0 * ang - T * 1.3 + 1.7)
             + 0.15 * sin(5.0 * ang + T * 2.1);
-    float amp = S * (0.04 + 0.30 * uOutline.y) * (0.35 + 0.65 * uExtraDrive.z + 0.40 * min(uExtraDrive.y, 1.0));
     float off = S * 0.035 + amp * (0.5 + 0.5 * w);
-    float lw = 0.0018;            // frame units: the same line in preview and MP4
     float x = (dScreen - off) / lw;
     return exp(-x * x) * min(uOutline.x * 1.4, 1.0);
 }
@@ -1037,6 +1048,20 @@ float dust(vec2 p, float t) {
     // 1.34.0: sparks and the pulsing frame travel further out.
     if (uRing.x > 11.5 && uRing.x < 12.5 || uRing.x > 13.5 && uRing.x < 14.5) ringReach = 0.32 * uRing.y + 0.04;
     bool edgeStyle = (uRing.x > 0.5 && uRing.x < 7.5) || uRing.x > 10.5;
+    // Block 81 infinito (default): the border visualizer runs as two
+    // straight horizontal bands, top and bottom, edge to edge of the
+    // full frame — it never closes at the sides when the structure
+    // shrinks or moves. Distance is to the two lines only; the
+    // spectrum parameter repeats mirrored along x so bars/waves keep
+    // dancing past the old box edge. Circular keeps the closed ring.
+    if (uBorderMode < 0.5 && edgeStyle) {
+        vec2 bc = cardRing ? uRingBox.xy : C;
+        vec2 bh2 = cardRing ? uRingBox.zw : vec2(0.5 * S);
+        ringO = abs(Pc.y - bc.y) - bh2.y - (0.004 + 0.045 * uRing.z);
+        float tx = fract((Pc.x - bc.x) / max(2.0 * bh2.x, 1e-4) + 0.5);
+        float mx = tx < 0.5 ? tx * 2.0 - 1.0 : 1.0 - (tx - 0.5) * 2.0;
+        rLocal = vec2(mx * 0.5, (Pc.y >= bc.y ? 0.5 : -0.5));
+    }
     // Line widths in frame units, never thinner than about a pixel (preview = MP4).
     float px1 = fwY * 0.8;
     if (edgeStyle && uRing.y > 0.001 && ringO > -0.012 && ringO < ringReach) {
@@ -1284,7 +1309,7 @@ float dust(vec2 p, float t) {
         }
     }
     if (uOutline.x > 0.001 && uHideCover < 0.5 && uShatter < 0.5 && dScreen > -0.01) {
-        col += xc * liquidOutline(local, dScreen, S);
+        col += xc * liquidOutline(local, dScreen, S, Pc, C);
     }
     if (uSpectrum > 0.001) {
         float ax = abs(Pc.x - C.x);

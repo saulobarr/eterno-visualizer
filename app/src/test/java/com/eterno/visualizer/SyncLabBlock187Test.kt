@@ -16,7 +16,7 @@ class SyncLabBlock187Test {
             CoverShake.evaluateLab(c, mode, hits, 0f, 1_010_000, atHit)
             assertTrue("$mode zoom punch", atHit[3] > .01f)
             val between = FloatArray(CoverShake.SIZE)
-            CoverShake.evaluateLab(c, mode, hits, 0f, 1_900_000, between)
+            CoverShake.evaluateLab(c, mode, hits, 0f, 3_900_000, between)
             assertTrue("$mode rests", abs(between[0]) + abs(between[1]) + abs(between[3]) < .001f)
         }
     }

@@ -180,6 +180,6 @@ class ShakeSyncBlock185Test {
     @Test fun versionContract() {
         val gradle = File("build.gradle.kts").readText()
         assertTrue(gradle.contains("versionName = \"1.87.0-sync-nativo\""))
-        assertTrue(gradle.contains("versionCode = 229"))
+        assertTrue(gradle.contains("versionCode = 230"))
     }
 }

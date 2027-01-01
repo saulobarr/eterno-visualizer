@@ -206,7 +206,7 @@ class PolishBlockTest {
 
     @Test fun versionIs1770PersonalizacaoTotal220() {
         val gradle = source("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 229"))
+        assertTrue(gradle.contains("versionCode = 230"))
         assertTrue(gradle.contains("versionName = \"1.87.0-sync-nativo\""))
     }
 }

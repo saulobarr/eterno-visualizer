@@ -282,6 +282,30 @@ internal object CoverShake {
         out[9] = amp.coerceIn(0f, 1f) * c.shakeDepth
     }
 
+    /**
+     * Sync lab (Teste Sync): three comparable shakes on the same stretch.
+     * AVEE_PURE is the continuous tremble of the first test build (founder:
+     * "parece que não tem shake, fica só tremendo"). AVEE_PUNCH keeps the
+     * Avee envelope for lines/bars and adds a real punch: hits are attack
+     * flux of that same envelope (first frame of the rise, no kick list,
+     * no grid, no prediction), evaluated with the normal hit spring.
+     * ETERNO_PUNCH mixes both: punch plus a share of continuous tremble.
+     */
+    fun evaluateLab(c: CoverStageControls, mode: SyncLabMode, hits: CoverShakeHits,
+                    drive: Float, timeUs: Long, out: FloatArray,
+                    scratch: FloatArray = FloatArray(SCRATCH)) {
+        when (mode) {
+            SyncLabMode.AVEE_PURE -> evaluateContinuous(c, drive, timeUs, out)
+            SyncLabMode.AVEE_PUNCH -> evaluate(c, hits, timeUs, out, scratch)
+            SyncLabMode.ETERNO_PUNCH -> {
+                evaluate(c, hits, timeUs, out, scratch)
+                val cont = FloatArray(SIZE)
+                evaluateContinuous(c, drive, timeUs, cont)
+                for (i in 0 until SIZE) out[i] += cont[i] * .35f
+            }
+        }
+    }
+
     fun evaluate(c: CoverStageControls, hits: CoverShakeHits, timeUs: Long, out: FloatArray,
                  scratch: FloatArray = FloatArray(SCRATCH)) {
         out.fill(0f, 0, SIZE)

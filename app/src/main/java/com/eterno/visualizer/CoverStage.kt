@@ -1505,6 +1505,7 @@ internal object CoverStageJson {
         put("particleColorHex", c.particleColorHex)
         put("ringStyle", c.ringStyle.name)
         put("borderLineMode", c.player3d.custom.borderLineMode.name)
+        put("syncLabMode", c.player3d.custom.syncLabMode.name)
         put("ringAmount", c.ringAmount.toDouble())
         put("ringGap", c.ringGap.toDouble())
         put("ringColor", c.ringColor.name)
@@ -1772,6 +1773,9 @@ internal object CoverStageJson {
                     borderLineMode = CoverBorderLineMode.values()
                         .firstOrNull { it.name == o.optString("borderLineMode") }
                         ?: CoverBorderLineMode.INFINITO,
+                    syncLabMode = SyncLabMode.values()
+                        .firstOrNull { it.name == o.optString("syncLabMode") }
+                        ?: SyncLabMode.AVEE_PUNCH,
                 ),
             ),
             hookFx = CoverHookFx(

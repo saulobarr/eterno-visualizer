@@ -372,6 +372,20 @@ PersonalizationGroup("03", "Reação ao beat", "Quem pulsa no kick: o fundo, a c
 
 PersonalizationGroup("04", "Tremida no beat",
     "Treme só nas batidas que você escolher, nunca aleatório", true) {
+    if (AveeSyncTest.enabled) {
+        Text("Sincronização (laboratório)", color = EternoColors.Text, fontSize = 12.sp)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            SyncLabMode.values().forEach { mode ->
+                EternoChip(label = mode.label,
+                    selected = c.player3d.custom.syncLabMode == mode, onClick = {
+                        haptics.tick(); set(c.copy(player3d = c.player3d.copy(
+                            custom = c.player3d.custom.copy(syncLabMode = mode))))
+                    })
+            }
+        }
+        Text(c.player3d.custom.syncLabMode.subtitle, color = muted, fontSize = 11.sp)
+    }
     Text("Quando treme", color = EternoColors.Text, fontSize = 12.sp)
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -379,7 +393,7 @@ PersonalizationGroup("04", "Tremida no beat",
             listOf(CoverShakeTrigger.OFF, CoverShakeTrigger.KICK)
             else CoverShakeTrigger.values().toList()).forEach { trigger ->
             EternoChip(label = if (AveeSyncTest.enabled && trigger == CoverShakeTrigger.KICK)
-                "Avee · contínuo" else trigger.label,
+                "Ligado" else trigger.label,
                 selected = c.shakeTrigger == trigger, onClick = {
                 haptics.tick(); set(c.copy(shakeTrigger = trigger))
             })
@@ -444,7 +458,7 @@ PersonalizationGroup("04", "Tremida no beat",
             "acima de 100% a profundidade fica exagerada, de cinema.",
             color = muted, fontSize = 11.sp)
         Text(if (AveeSyncTest.enabled)
-            "Segue o mesmo sinal contínuo das linhas e barras, sem lista de kicks."
+            "Compara os três modos no mesmo trecho: linhas e barras sempre no envelope Avee; o soco cai no ataque real do som, sem lista de kicks nem grade."
             else if (c.shakeTrigger == CoverShakeTrigger.KICK || c.shakeTrigger == CoverShakeTrigger.STRONG_KICK ||
                 c.shakeTrigger == CoverShakeTrigger.SNARE)
             "Usa os golpes analisados da música (inclusive as suas correções no editor de kicks)."

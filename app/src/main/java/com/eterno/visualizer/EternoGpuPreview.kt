@@ -1131,7 +1131,8 @@ internal class EternoGpuRenderer(
                         val drive = if (sig?.available == true)
                             CoverReact.drive(c, sig, mediaTimeUs, 0f) else engine.beat
                         val buf = FloatArray(CoverShake.SIZE)
-                        CoverShake.evaluateContinuous(c, drive, mediaTimeUs, buf)
+                        CoverShake.evaluateLab(c, c.player3d.custom.syncLabMode,
+                            shakeHitsFor(c), drive, mediaTimeUs, buf)
                         KickCamera.Sample(buf[0], buf[1], buf[2], buf[3])
                     } else {
                         val (ageMs, gain) = CoverShakeHits.latest(shakeHitsFor(s.cover), mediaTimeUs)
@@ -3644,7 +3645,8 @@ internal class EternoGpuRenderer(
         // Block 84: one beat clock for the whole stage — the age of the
         // latest hit of the chosen reaction source (direct attacks in
         // DIRECT/MIXED), so shader, post camera and cinema land with the lines.
-        val kickAge = if (AveeSyncTest.enabled) {
+        val kickAge = if (AveeSyncTest.enabled &&
+            c.player3d.custom.syncLabMode == SyncLabMode.AVEE_PURE) {
             val sig = if (beatOfflineReady) beatSync.punch() else null
             val drive = if (sig?.available == true) CoverReact.drive(c, sig, now, 0f) else 0f
             if (drive > .02f) 0f else -1f
@@ -3682,7 +3684,8 @@ internal class EternoGpuRenderer(
         // direct-signal attacks in DIRECT/MIXED, detected kicks in EVENTS.
         val shakeBus = if (beatSync.hasTimeline()) beatSync.events() else coverShakeBus ?: beatSync.events()
         if (beatOfflineReady && AveeSyncTest.enabled)
-            CoverShake.evaluateContinuous(c, react, now, coverShake)
+            CoverShake.evaluateLab(c, c.player3d.custom.syncLabMode,
+                shakeHitsFor(c), react, now, coverShake, coverShakeScratch)
         else if (beatOfflineReady) CoverShake.evaluate(c, shakeHitsFor(c), now, coverShake, coverShakeScratch)
         else coverShake.fill(0f)
         for (i in coverShake.indices) coverShake[i] *= level
@@ -4161,7 +4164,8 @@ internal class EternoGpuRenderer(
                     .getOrDefault(-1)
             }
             // Block 84: particle bursts from the same hit list as the shake.
-            var found = if (coverParticleProgram > 0 && !burstOnly && AveeSyncTest.enabled) {
+            var found = if (coverParticleProgram > 0 && !burstOnly && AveeSyncTest.enabled &&
+                c.player3d.custom.syncLabMode == SyncLabMode.AVEE_PURE) {
                 val drive = CoverReact.drive(c, beatSync.punch(), now, 0f)
                 if (drive > .05f && coverPartAge.isNotEmpty()) {
                     coverPartAge[0] = 0f; coverPartStrength[0] = drive.coerceIn(0f, 1f)

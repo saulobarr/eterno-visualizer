@@ -9,7 +9,7 @@ import kotlin.math.exp
 import kotlin.math.sin
 
 /**
- * Block 85 (1.85.0-shake-direto): founder video (Foretoken Slowed) — first
+ * Block 85 (1.86.0-sync-lab): founder video (Foretoken Slowed) — first
  * half reacts well, after the transition/drop the shake falls out of sync,
  * "two types of beat at once and it does not know which to follow".
  * Measured on that video: post-drop the kick/bass envelope saturates
@@ -179,7 +179,7 @@ class ShakeSyncBlock185Test {
 
     @Test fun versionContract() {
         val gradle = File("build.gradle.kts").readText()
-        assertTrue(gradle.contains("versionName = \"1.85.0-shake-direto\""))
-        assertTrue(gradle.contains("versionCode = 228"))
+        assertTrue(gradle.contains("versionName = \"1.86.0-sync-lab\""))
+        assertTrue(gradle.contains("versionCode = 229"))
     }
 }

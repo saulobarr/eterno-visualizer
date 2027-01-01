@@ -2,6 +2,13 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.86.0-sync-lab · Laboratório de sincronização no Teste Sync] — 2027-01-01
+
+- Vídeo do fundador no Eterno Teste Sync: "parece que não tem shake, tipo no BEAT, kick ou etc fica só tremendo" e duas linhas estranhas perto da capa que não tinha antes. Causa do shake fraco: o teste usava só shake contínuo proporcional ao envelope (senoide × nível), sem soco no ataque. Causa das linhas rosas retas: o contorno líquido da capa em modo Infinito desenhava duas retas coladas na capa, duplicando as linhas infinitas onduladas roxas do anel.
+- Laboratório com três modos comparáveis no mesmo trecho (Personalizar → Tremida no beat → Sincronização): **1 · Avee puro** (contínuo, como estava), **2 · Avee + soco** (padrão novo: envelope Avee nas linhas/barras + soco dos ataques reais do envelope por fluxo, primeiro quadro da subida, sem lista de kicks, grade ou predição), **3 · Soco Eterno** (soco + tremida contínua por cima). Partículas e relógio de kick seguem o modo. Prévia = MP4.
+- No Teste Sync o contorno da capa fica Circular (em volta da capa, como o desenho original); o anel mantém as linhas infinitas onduladas. Beta oficial sem mudança de comportamento (campo novo `syncLabMode` com padrão, ignorado fora do teste).
+- Testes: `SyncLabBlock187Test`.
+
 ## [Teste Sync · AveePlayer separado] — 2026-12-31
 
 - Pedido do fundador após testar a 1.85: app de teste separado, sem atualizar por cima do Beta oficial, só com o sistema AveePlayer de áudio para isolar a sincronização — suspeita de que o analisador em tempo real e o modo Avee estavam se misturando no app principal.

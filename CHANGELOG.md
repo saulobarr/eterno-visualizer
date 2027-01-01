@@ -2,6 +2,14 @@
 
 Mudanças técnicas registradas em ordem cronológica, separando código, CI e teste real no dispositivo.
 
+## [1.87.0-sync-nativo · Nativo ao vivo de volta ao laboratório] — 2027-01-01
+
+- Fundador enviou 10 áudios reais (phonk/funk/slowed/hardtekk) e pediu: estudar e calibrar de forma geral, trazer a sincronização ao vivo nativa do app (tempo real, de antes do AveePlayer) de volta ao Teste Sync como opção comparável, escolha na aba Áudio separada da Personalizar, analisadores mais complexos principalmente o nativo. Reforço: testar beat a beat e kick a kick, sem deixar nenhum caso para trás.
+- Estudo dos 10 áudios: sub/kick carregam 50–90% da energia; grave acima de meia escala 18–59% do tempo (saturação/808 segurado); transiente do beat muitas vezes no médio (cowbell), alguns sem kick de verdade; ataques slowed sobem em vários quadros; energia salta nas transições/drops. Detector atual (voz igual entre bandas) gerava 149–242 hits/min com 14–25% de intervalos curtos em várias faixas (subdivisões/chapéu/ondulação).
+- Novo modo **4 · Nativo ao vivo** no laboratório, escolha em Áudio → Resposta sonora (saiu da Personalizar), com banda/golpe/soltura/ganho do tempo real. Analisador nativo aperfeiçoado (`attackHitsNative`, só no teste): evidência ponderada multibanda (kick/grave lideram, médio corrobora ou carrega, Tudo só sussurra), subida multi-escala 1+3 quadros, limiar local adaptativo ±0,75 s, supressão de ondulação de 808 saturado e de chapéu sozinho, dominante em 140 ms no tempo real, primeiro quadro da subida, sem grade/predição. Réplica nos 10 áudios: hits/min caem para perto da batida principal sem apagar os kicks (ex.: Toc Toc 242→~165, Imitadora 235→~170, Foretoken e Ghostface mantêm a contagem).
+- Timeline do teste volta a guardar kicks/rítmo para o nativo usar de fallback; modos Avee não leem kicks (drive/fx sobrescrevem e o shake não cai mais para a lista detectada). Um template só, prévia = MP4, Beta oficial sem mudança de comportamento.
+- Testes: `SyncNativeBlock188Test` (cowbell sem kick com grave saturado, slowed suave, intro calma→drop, chapéu/808 segurado sem disparo, dobra rápida, modo nativo força Tempo real e mantém banda, escolha na aba Áudio, versão 1.87.0/230).
+
 ## [1.86.0-sync-lab · Laboratório de sincronização no Teste Sync] — 2027-01-01
 
 - Vídeo do fundador no Eterno Teste Sync: "parece que não tem shake, tipo no BEAT, kick ou etc fica só tremendo" e duas linhas estranhas perto da capa que não tinha antes. Causa do shake fraco: o teste usava só shake contínuo proporcional ao envelope (senoide × nível), sem soco no ataque. Causa das linhas rosas retas: o contorno líquido da capa em modo Infinito desenhava duas retas coladas na capa, duplicando as linhas infinitas onduladas roxas do anel.

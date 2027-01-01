@@ -192,7 +192,7 @@ class SpectrumTwoLogosBlock173Test {
     @Test fun versionIs1770PersonalizacaoTotal220() {
         val gradle = (File("app/build.gradle.kts").takeIf { it.exists() }
             ?: File("build.gradle.kts")).readText()
-        assertTrue(gradle.contains("versionCode = 229"))
-        assertTrue(gradle.contains("versionName = \"1.86.0-sync-lab\""))
+        assertTrue(gradle.contains("versionCode = 230"))
+        assertTrue(gradle.contains("versionName = \"1.87.0-sync-nativo\""))
     }
 }

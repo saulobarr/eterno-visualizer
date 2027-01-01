@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Block 80 (1.86.0-sync-lab): founder prints 11:29 — the
+ * Block 80 (1.87.0-sync-nativo): founder prints 11:29 — the
  * 1.79 fix removed the reflector but left a coloured border around
  * a cut-out black rectangle. His diagnosis: "em vez de deixar o
  * template continuo você pegou a câmera e cortou e colocou um fundo
@@ -105,9 +105,9 @@ class TemplateContinuoBlock180Test {
         val gradle = (File("app/build.gradle.kts")
             .takeIf { it.exists() } ?: File("build.gradle.kts"))
             .readText()
-        assertTrue(gradle.contains("versionCode = 229"))
+        assertTrue(gradle.contains("versionCode = 230"))
         assertTrue(gradle.contains(
-            "versionName = \"1.86.0-sync-lab\""))
+            "versionName = \"1.87.0-sync-nativo\""))
     }
 
     private fun String.countOccurrences(needle: String): Int =

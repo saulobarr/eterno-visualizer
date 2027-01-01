@@ -17,7 +17,7 @@ class AveeSyncTestBlock186Test {
         assertEquals(c, AveeSyncTest.controls(c, on = false))
     }
 
-    @Test fun timelineStripsKicksAndGridButKeepsSpectrum() {
+    @Test fun timelineKeepsKicksForNativeModeAndSpectrum() {
         val t = BeatSyncTimeline(
             timesUs = longArrayOf(0, 1000), bass = floatArrayOf(.2f, .8f),
             kickTimesUs = longArrayOf(500), kickStrengths = floatArrayOf(1f),
@@ -25,15 +25,13 @@ class AveeSyncTestBlock186Test {
             spectrum = ByteArray(128), rhythm = BeatSyncRhythm(
                 beatGridUs = longArrayOf(0, 500), bpm = 120f),
             punch = ByteArray(8))
-        val stripped = AveeSyncTest.timeline(t, on = true)!!
-        assertEquals(0, stripped.kickTimesUs.size)
-        assertEquals(0, stripped.rhythm.beatGridUs.size)
-        assertEquals(128, stripped.spectrum.size)
-        assertEquals(8, stripped.punch.size)
-        val frame = BeatSyncFrame()
-        stripped.sample(500, 1f, frame)
-        assertEquals(-1f, frame.kickAgeMs, .001f)
-        assertEquals(0f, frame.kick, .001f)
+        // Block 88: kicks stay for the native live mode; Avee modes
+        // ignore them in drive/shake instead of stripping here.
+        val kept = AveeSyncTest.timeline(t, on = true)!!
+        assertEquals(1, kept.kickTimesUs.size)
+        assertEquals(2, kept.rhythm.beatGridUs.size)
+        assertEquals(128, kept.spectrum.size)
+        assertEquals(8, kept.punch.size)
     }
 
     @Test fun continuousShakeFollowsDriveAndRestsInSilence() {

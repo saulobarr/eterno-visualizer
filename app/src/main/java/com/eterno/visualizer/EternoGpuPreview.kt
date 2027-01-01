@@ -3549,7 +3549,7 @@ internal class EternoGpuRenderer(
             else coverShakeBus ?: beatSync.events()
         val signal = if (beatOfflineReady) beatSync.punch() else null
         val key = "${c.shakeTrigger}|${c.shakeThreshold}|${c.shakeEvery}|${c.reactMode}|" +
-            "${c.reactBand}|${c.reactHit}|${c.beatSensitivity}"
+            "${c.reactBand}|${c.reactHit}|${c.beatSensitivity}|${c.player3d.custom.syncLabMode}"
         if (bus !== coverShakeBus || signal !== coverShakeSignal || key != coverShakeKey) {
             coverShakeBus = bus
             coverShakeSignal = signal

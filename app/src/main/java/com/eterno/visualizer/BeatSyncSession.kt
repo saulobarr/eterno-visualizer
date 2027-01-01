@@ -132,7 +132,7 @@ internal class BeatSyncBridge {
         replaceTimeline(rawTimeline.get())
     }
     fun replaceTimeline(valueIn: BeatSyncTimeline?) {
-        // Teste Sync: discrete kicks/grid never reach the renderer.
+        // Teste Sync: timeline kept whole; Avee modes ignore kicks in drive/shake.
         val value = AveeSyncTest.timeline(valueIn)
         rawTimeline.set(value)
         timeline.set(if (AveeSyncTest.enabled) value
@@ -336,7 +336,7 @@ internal class BeatSyncSession(private val context: Context) {
         job?.cancel()
         bridge.replaceTimeline(null)
         status.value = BeatSyncStatus(BeatSyncPhase.ANALYZING, 0, 0,
-            if (AveeSyncTest.enabled) "Preparando espectro Avee..." else "Analisando kicks e graves...")
+            if (AveeSyncTest.enabled) "Preparando sincronização..." else "Analisando kicks e graves...")
         job = scope.launch {
             try {
                 val timeline = withContext(analysisDispatcher) {
@@ -356,7 +356,7 @@ internal class BeatSyncSession(private val context: Context) {
                 bridge.replaceTimeline(timeline)
                 status.value = if (AveeSyncTest.enabled)
                     BeatSyncStatus(BeatSyncPhase.READY, 100, 0,
-                        "AveePlayer · espectro direto, sem análise de kicks")
+                        "Laboratório de sincronização pronto")
                 else BeatSyncStatus(BeatSyncPhase.READY, 100, timeline.kickTimesUs.size,
                     "Kick + ritmo · ${timeline.kickTimesUs.size} impactos · " +
                     "${timeline.rhythm.bpm.toInt()} BPM")

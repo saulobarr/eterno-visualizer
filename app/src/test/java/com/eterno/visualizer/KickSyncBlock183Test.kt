@@ -150,7 +150,7 @@ class KickSyncBlock183Test {
         assertTrue(src("BeatSyncDecoder.kt").contains("PcmTimelineAligner.plan"))
         val gradle = (File("app/build.gradle.kts").takeIf { it.exists() }
             ?: File("../app/build.gradle.kts")).readText()
-        assertTrue(gradle.contains("versionName = \"1.86.0-sync-lab\""))
-        assertTrue(gradle.contains("versionCode = 229"))
+        assertTrue(gradle.contains("versionName = \"1.87.0-sync-nativo\""))
+        assertTrue(gradle.contains("versionCode = 230"))
     }
 }

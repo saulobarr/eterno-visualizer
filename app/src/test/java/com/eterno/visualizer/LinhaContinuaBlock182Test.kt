@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Block 82 (1.86.0-sync-lab): founder print 13:17 — Infinito
+ * Block 82 (1.87.0-sync-nativo): founder print 13:17 — Infinito
  * worked, but both infinite lines were cut into offset segments:
  * "Tá vendo que a linha infinita os dois estão cortandos em
  * partes?" Root cause: the along-line parameter reused the box
@@ -95,6 +95,6 @@ class LinhaContinuaBlock182Test {
             .readText()
         assertTrue(gradle.contains("versionCode = 229"))
         assertTrue(gradle.contains(
-            "versionName = \"1.86.0-sync-lab\""))
+            "versionName = \"1.87.0-sync-nativo\""))
     }
 }

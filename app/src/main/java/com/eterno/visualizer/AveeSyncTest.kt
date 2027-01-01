@@ -1,17 +1,20 @@
 package com.eterno.visualizer
 
 /**
- * Founder test build (Eterno Teste Sync): AveePlayer-style audio only.
- * No kick list, beat grid, prediction or realtime beat analyzer reaches the
- * renderer. The PCM pass still extracts the spectrum/envelope at media time
- * (that is what makes preview and MP4 read the same sound), then every
- * discrete event is stripped before the timeline is published.
+ * Founder test build (Eterno Teste Sync): sync laboratory. Avee modes
+ * follow the direct spectrum only; native live (block 88) brings back
+ * the app's own Tempo real sync with an upgraded analyzer. The PCM pass
+ * extracts spectrum/envelope at media time (preview = MP4).
  */
-/** Sync lab modes (Teste Sync only): three ways to shake, same stretch. */
+/** Sync lab modes (Teste Sync only): comparable ways to shake, same stretch. */
 enum class SyncLabMode(val label: String, val subtitle: String) {
     AVEE_PURE("1 · Avee puro", "Contínuo proporcional ao envelope, como na primeira versão do teste: só treme, sem soco"),
     AVEE_PUNCH("2 · Avee + soco", "Envelope Avee mais soco no ataque real do som (fluxo), sem lista de kicks nem grade"),
-    ETERNO_PUNCH("3 · Soco Eterno", "Soco no ataque mais tremida contínua por cima: a nossa mistura para comparar")
+    ETERNO_PUNCH("3 · Soco Eterno", "Soco no ataque mais tremida contínua por cima: a nossa mistura para comparar"),
+    // Block 88: the app's own live sync (Tempo real) back in the lab,
+    // with its band/hit/release/gain options, analyzer upgraded from
+    // studying the founder's ten tracks. Chosen in the Áudio tab.
+    NATIVE_LIVE("4 · Nativo ao vivo", "A sincronização em tempo real do próprio app, de antes do AveePlayer, com analisador aperfeiçoado e opções de banda, golpe, soltura e ganho")
 }
 
 internal object AveeSyncTest {
@@ -19,8 +22,12 @@ internal object AveeSyncTest {
 
     fun controls(c: CoverStageControls, on: Boolean = enabled): CoverStageControls =
         if (!on) c else c.copy(
-            reactMode = CoverReactMode.AVEE,
-            reactBand = PunchBand.FULL,
+            // Native live keeps the app's own Tempo real path and the
+            // band the creator picked; the Avee modes listen to all.
+            reactMode = if (c.player3d.custom.syncLabMode == SyncLabMode.NATIVE_LIVE)
+                CoverReactMode.DIRECT else CoverReactMode.AVEE,
+            reactBand = if (c.player3d.custom.syncLabMode == SyncLabMode.NATIVE_LIVE)
+                c.reactBand else PunchBand.FULL,
             shakeTrigger = if (c.shakeTrigger == CoverShakeTrigger.OFF)
                 CoverShakeTrigger.OFF else CoverShakeTrigger.KICK,
             shakeEvery = 1,
@@ -41,10 +48,12 @@ internal object AveeSyncTest {
                     borderLineMode = CoverBorderLineMode.CIRCULAR))
         )
 
-    fun timeline(t: BeatSyncTimeline?, on: Boolean = enabled): BeatSyncTimeline? =
-        if (!on || t == null) t else t.copy(
-            kickTimesUs = LongArray(0),
-            kickStrengths = FloatArray(0),
-            rhythm = BeatSyncRhythm()
-        )
+    /**
+     * Block 88: the timeline keeps its kicks/rhythm so the native live
+     * mode can use the app's own analysis as fallback. The Avee modes
+     * never read them: drive/fx overwrite the kick envelopes and the
+     * shake hit list comes from the direct signal (see CoverShakeHits,
+     * which no longer falls back to detected kicks in the test app).
+     */
+    fun timeline(t: BeatSyncTimeline?, on: Boolean = enabled): BeatSyncTimeline? = t
 }

@@ -352,18 +352,66 @@ internal fun EditorAudioTab(ctx: EditorTabContext) {
     var advancedMode by ctx.advancedModeState
     var selectedBeatRoute by ctx.selectedBeatRouteState
     StudioTitle("Resposta sonora", if (AveeSyncTest.enabled)
-        "AveePlayer · espectro direto, sem análise de kicks"
+        "Laboratório de sincronização: compara os modos no mesmo trecho"
         else "Ajuste o comportamento da energia")
     if (AveeSyncTest.enabled) {
-        Text("Sistema AveePlayer completo neste app de teste: coloca o áudio e tá pronto. " +
-            "Barras, linhas, shake, pulso e brilho seguem o mesmo sinal contínuo do espectro, " +
-            "no tempo da música, na prévia e no MP4. Sem kicks detectados, sem grade e sem " +
-            "analisador em tempo real tentando adivinhar o beat.",
-            color = Secondary, fontSize = 12.sp)
+        // Block 88: the sync choice lives here in the Áudio tab, separate
+        // from Personalizar, as the founder asked. Native live brings
+        // back the app's own Tempo real sync with its options below.
+        val cover = settings.cover
+        val labMode = cover.player3d.custom.syncLabMode
+        StudioLabel("SINCRONIZAÇÃO (LABORATÓRIO)")
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            SyncLabMode.values().forEach { mode ->
+                com.eterno.visualizer.ui.components.EternoChip(
+                    label = mode.label, selected = labMode == mode, onClick = {
+                        onSettingsChange(settings.copy(cover = cover.copy(
+                            player3d = cover.player3d.copy(
+                                custom = cover.player3d.custom.copy(syncLabMode = mode)))))
+                    })
+            }
+        }
+        Text(labMode.subtitle, color = Secondary, fontSize = 11.sp)
+        if (labMode == SyncLabMode.NATIVE_LIVE) {
+            StudioLabel("BANDA DO NATIVO AO VIVO")
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                PunchBand.values().forEach { band ->
+                    com.eterno.visualizer.ui.components.EternoChip(
+                        label = band.label, selected = cover.reactBand == band, onClick = {
+                            onSettingsChange(settings.copy(cover = cover.copy(reactBand = band)))
+                        })
+                }
+            }
+            Text(cover.reactBand.subtitle, color = Secondary, fontSize = 11.sp)
+            StudioSlider("Golpe × nível", cover.reactHit, 0f..1f,
+                percent(cover.reactHit)) {
+                onSettingsChange(settings.copy(cover = cover.copy(reactHit = it)))
+            }
+            StudioSlider("Soltura", cover.reactRelease, 0f..1f,
+                percent(cover.reactRelease)) {
+                onSettingsChange(settings.copy(cover = cover.copy(reactRelease = it)))
+            }
+            StudioSlider("Ganho", cover.reactGain, 0f..1f,
+                percent(cover.reactGain)) {
+                onSettingsChange(settings.copy(cover = cover.copy(reactGain = it)))
+            }
+            Text("Analisador nativo aperfeiçoado: evidência de várias bandas juntas, " +
+                "limiar que se adapta ao trecho (intro calma abaixa, drop saturado sobe), " +
+                "ataque lento de slowed conta, ondulação de 808 segurado e chapéu sozinho " +
+                "não disparam. Soco no ataque real, sem adivinhar beat.",
+                color = Secondary, fontSize = 11.sp)
+        } else {
+            Text("Modos Avee: coloca o áudio e tá pronto. Barras, linhas, shake, pulso e " +
+                "brilho seguem o mesmo sinal contínuo do espectro, no tempo da música, na " +
+                "prévia e no MP4, sem lista de kicks nem grade.",
+                color = Secondary, fontSize = 12.sp)
+        }
         Text(when (beatSyncStatus.phase) {
             BeatSyncPhase.IDLE -> "Escolha uma música"
-            BeatSyncPhase.ANALYZING -> "Preparando espectro Avee... ${beatSyncStatus.progress}%"
-            BeatSyncPhase.READY -> "✓ AveePlayer pronto"
+            BeatSyncPhase.ANALYZING -> "Preparando sincronização... ${beatSyncStatus.progress}%"
+            BeatSyncPhase.READY -> "✓ Sincronização pronta"
             BeatSyncPhase.FALLBACK -> "⚠ ${beatSyncStatus.detail}"
         }, color = if (beatSyncStatus.phase == BeatSyncPhase.READY)
             EternoColors.Success else Secondary, fontSize = 11.sp,

@@ -129,7 +129,14 @@ internal class CoverShakeHits(val timesUs: LongArray, val gains: FloatArray) {
             // Snare trigger listens to the mid band; kick triggers to the chosen band.
             val band = if (c.shakeTrigger == CoverShakeTrigger.SNARE) PunchBand.MID else CoverReact.band(c)
             val gate = .45f * (1f - c.beatSensitivity.coerceIn(0f, 1f))
-            val (times, gains) = signal.attackHits(band, c.reactHit, gate)
+            // Block 88: native live in the lab uses the upgraded
+            // multi-band adaptive analyzer; every other path (official
+            // app included) keeps the block-85 flux detector untouched.
+            val nativeLab = AveeSyncTest.enabled &&
+                c.player3d.custom.syncLabMode == SyncLabMode.NATIVE_LIVE
+            val (times, gains) = if (nativeLab)
+                signal.attackHitsNative(band, c.reactHit, gate)
+            else signal.attackHits(band, c.reactHit, gate)
             val floor = if (c.shakeTrigger == CoverShakeTrigger.STRONG_KICK)
                 strongKickFloor(c.shakeThreshold) else 0f
             val directTimes = ArrayList<Long>()
@@ -150,7 +157,15 @@ internal class CoverShakeHits(val timesUs: LongArray, val gains: FloatArray) {
                             FloatArray(kept.size) { h.gains[kept[it]] })
                     }
                 }
-            if (c.reactMode != CoverReactMode.MIXED) return if (direct.size > 0) direct else events
+            if (c.reactMode != CoverReactMode.MIXED) return when {
+                direct.size > 0 -> direct
+                // Teste Sync Avee modes: detected kicks must never leak
+                // back in as a fallback (block 88 keeps them in the
+                // timeline only for the native live mode).
+                AveeSyncTest.enabled &&
+                    c.player3d.custom.syncLabMode != SyncLabMode.NATIVE_LIVE -> direct
+                else -> events
+            }
             return merge(events, direct)
         }
 
@@ -296,7 +311,8 @@ internal object CoverShake {
                     scratch: FloatArray = FloatArray(SCRATCH)) {
         when (mode) {
             SyncLabMode.AVEE_PURE -> evaluateContinuous(c, drive, timeUs, out)
-            SyncLabMode.AVEE_PUNCH -> evaluate(c, hits, timeUs, out, scratch)
+            SyncLabMode.AVEE_PUNCH, SyncLabMode.NATIVE_LIVE ->
+                evaluate(c, hits, timeUs, out, scratch)
             SyncLabMode.ETERNO_PUNCH -> {
                 evaluate(c, hits, timeUs, out, scratch)
                 val cont = FloatArray(SIZE)

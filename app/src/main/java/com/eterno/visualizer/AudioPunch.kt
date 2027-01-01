@@ -271,6 +271,140 @@ internal class PunchSignal(private val timesUs: LongArray, punch: ByteArray) {
     }
 
     /**
+     * Block 88: native live analyzer, upgraded in the Teste Sync lab from
+     * studying the founder's ten tracks (phonk/funk/slowed/hardtekk).
+     * What those tracks taught, generally — no per-track tuning:
+     *  - the sub/kick bands carry 50–90% of the energy and saturate
+     *    (bass over half scale 18–59% of the time), so level alone and
+     *    equal-voice max-flux retrigger on 808 ripple and hats;
+     *  - the beat transient often lives in the mid (cowbell) while the
+     *    bass is saturated, and some tracks have no real kick at all;
+     *  - slowed attacks rise over several frames, not one;
+     *  - energy jumps at transitions/drops, so a fixed floor is wrong
+     *    in both directions (misses the quiet intro, doubles the drop).
+     * So: weighted multi-band evidence (kick/bass lead, mid corroborates
+     * or carries, full only whispers so hats alone never shake),
+     * multi-scale rise (1 and 3 frames), a local adaptive threshold
+     * from the surrounding ±0.75 s, saturation/hat suppression, and the
+     * dominant attack inside 140 ms at its own real time. Still no
+     * grid, prediction or shifting: first frame of the rise.
+     */
+    fun attackHitsNative(band: PunchBand, hit: Float, gate: Float): Pair<LongArray, FloatArray> {
+        if (n < 2) return LongArray(0) to FloatArray(0)
+        val bands = PunchBand.values()
+        // Per-band multi-scale flux, scaled to each band's typical attack.
+        val flux = Array(PunchTracker.BANDS) { b ->
+            val (scaled, _) = attackFlux(bands[b])
+            val v = values[b]
+            val rise3 = FloatArray(n)
+            var count = 0
+            for (i in 0 until n) {
+                rise3[i] = (v[i] - v[max(0, i - 3)]).coerceAtLeast(0f)
+                if (rise3[i] > 0f) count++
+            }
+            val positive = FloatArray(count); count = 0
+            for (x in rise3) if (x > 0f) positive[count++] = x
+            positive.sort()
+            val scale3 = if (positive.isEmpty()) 1f
+                else positive[((positive.size - 1) * .97f).toInt()].coerceAtLeast(.12f)
+            FloatArray(n) { max(scaled[it], .85f * rise3[it] / scale3) }
+        }
+        val rawFlux = Array(PunchTracker.BANDS) { b -> attackFlux(bands[b]).second }
+        val w = when (band) {
+            PunchBand.FULL -> floatArrayOf(.38f, .27f, .27f, .08f)
+            PunchBand.KICK -> floatArrayOf(.70f, .30f, 0f, 0f)
+            PunchBand.BASS -> floatArrayOf(.40f, .60f, 0f, 0f)
+            PunchBand.MID -> floatArrayOf(0f, 0f, .75f, .25f)
+        }
+        val score = FloatArray(n)
+        val rawScore = FloatArray(n)
+        for (i in 0 until n) {
+            var s = 0f; var r = 0f; var corroborating = 0
+            for (b in 0 until PunchTracker.BANDS) {
+                s += w[b] * flux[b][i]; r += w[b] * rawFlux[b][i]
+                if (flux[b][i] > .35f) corroborating++
+            }
+            if (corroborating > 1) s *= 1f + .08f * (corroborating - 1)
+            score[i] = s; rawScore[i] = r
+        }
+        val s = FloatArray(n)
+        for (i in 0 until n) {
+            val a = if (i > 0) score[i - 1] else score[i]
+            val b = if (i + 1 < n) score[i + 1] else score[i]
+            s[i] = .25f * a + .5f * score[i] + .25f * b
+        }
+        val k = hit.coerceIn(0f, 1f)
+        val g = gate.coerceIn(.02f, .9f)
+        val factor = 1.2f - .6f * k
+        val window = 16
+        val localWin = 64 // ~0.75 s each side at the 11.6 ms hop
+        val candIdx = ArrayList<Int>()
+        val candVal = ArrayList<Float>()
+        val candFloor = ArrayList<Float>()
+        val sample = FloatArray(2 * localWin / 4 + 1)
+        for (i in 0 until n) {
+            val peak = s[i]
+            if (peak < .06f) continue
+            var localMax = true
+            for (j in max(0, i - 2)..min(n - 1, i + 2)) if (s[j] > peak) { localMax = false; break }
+            if (!localMax) continue
+            // Local adaptive floor: quiet intro lowers it, saturated
+            // drop raises it, from the track's own recent evidence.
+            var m = 0
+            var j = max(0, i - localWin)
+            while (j <= min(n - 1, i + localWin) && m < sample.size) { sample[m++] = s[j]; j += 4 }
+            val sorted = sample.copyOf(m).also { it.sort() }
+            val median = sorted[m / 2]
+            val p75 = sorted[(m * 3) / 4]
+            // Calibrated on the ten tracks: lower than this and hats/
+            // subdivisions flood in, higher and real kicks drop out.
+            val floor = max((.08f + g * .28f) * factor,
+                median + ((.08f + g * .20f) * factor) + .35f * (p75 - median))
+            if (peak < floor) continue
+            var leftMin = peak
+            for (q in max(0, i - window)..i) leftMin = min(leftMin, s[q])
+            var rightMin = peak
+            for (q in i..min(n - 1, i + window)) rightMin = min(rightMin, s[q])
+            if (peak - max(leftMin, rightMin) < (.06f + g * .20f) * factor &&
+                peak < floor * 1.8f) continue
+            var raw = 0f
+            for (q in max(0, i - 1)..min(n - 1, i + 1)) raw = max(raw, rawScore[q])
+            if (raw < .008f + g * .03f) continue
+            // Saturated held bass: level pinned high, only ripple flux
+            // and no mid transient — that is the 808 breathing, no hit.
+            val bassLevel = max(values[PunchBand.KICK.ordinal][i],
+                values[PunchBand.BASS.ordinal][i])
+            if (bassLevel > .88f && flux[PunchBand.MID.ordinal][i] < .25f &&
+                flux[PunchBand.KICK.ordinal][i] < .45f && peak < floor * 1.35f) continue
+            // Hats alone (full-band spike, nothing underneath) never shake.
+            if (band == PunchBand.FULL &&
+                flux[PunchBand.KICK.ordinal][i] < .20f &&
+                flux[PunchBand.BASS.ordinal][i] < .20f &&
+                flux[PunchBand.MID.ordinal][i] < .20f) continue
+            candIdx += i; candVal += peak; candFloor += floor
+        }
+        val order = candIdx.indices.sortedByDescending { candVal[it] }
+        val kept = ArrayList<Int>()
+        for (o in order) {
+            val i = candIdx[o]
+            var clear = true
+            for (j in kept) if (abs(timesUs[i] - timesUs[j]) < NATIVE_REFRACTORY_US) { clear = false; break }
+            if (clear) kept += o
+        }
+        kept.sortBy { candIdx[it] }
+        val times = LongArray(kept.size)
+        val gains = FloatArray(kept.size)
+        for ((idx, o) in kept.withIndex()) {
+            val peak = candIdx[o]
+            var start = peak
+            while (start > 0 && peak - start < 3 && s[start - 1] > .35f * s[peak]) start--
+            times[idx] = timesUs[start]
+            gains[idx] = (.35f + .65f * min(1f, candVal[o] / (candFloor[o] * 2f))).coerceIn(0f, 1f)
+        }
+        return times to gains
+    }
+
+    /**
      * Per-frame attack flux of [band], scaled so a typical strong attack is
      * ~1. FULL takes the strongest band flux per frame (each band scaled to
      * its own 97th-percentile rise first), so a transient in any band counts
@@ -327,6 +461,8 @@ internal class PunchSignal(private val timesUs: LongArray, punch: ByteArray) {
          * real attack time (no grid, no prediction).
          */
         const val REFRACTORY_US = 150_000L
+        /** Block 88 native lab: genuine fast doubles survive, ripple does not. */
+        const val NATIVE_REFRACTORY_US = 140_000L
 
         /** Rise over frames i-5..i-2, scaled to the band's 97th-percentile rise. */
         fun hitCurve(v: FloatArray): FloatArray {

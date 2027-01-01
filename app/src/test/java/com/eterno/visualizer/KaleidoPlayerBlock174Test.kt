@@ -266,6 +266,6 @@ class KaleidoPlayerBlock174Test {
             ?: File("build.gradle.kts")).readText()
         assertTrue(gradle.contains("versionCode = 229"))
         assertTrue(gradle.contains(
-            "versionName = \"1.86.0-sync-lab\""))
+            "versionName = \"1.87.0-sync-nativo\""))
     }
 }

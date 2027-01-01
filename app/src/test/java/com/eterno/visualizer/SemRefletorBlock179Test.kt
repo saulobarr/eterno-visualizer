@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Block 79 (1.86.0-sync-lab): founder prints 05:04, template at
+ * Block 79 (1.87.0-sync-nativo): founder prints 05:04, template at
  * 61% — the "bug" was a reflector on both borders of the whole
  * template, not only the badge: neon lines stretched sideways into
  * the margin when the whole-template size shrank. Cause: the
@@ -111,6 +111,6 @@ class SemRefletorBlock179Test {
             .readText()
         assertTrue(gradle.contains("versionCode = 229"))
         assertTrue(gradle.contains(
-            "versionName = \"1.86.0-sync-lab\""))
+            "versionName = \"1.87.0-sync-nativo\""))
     }
 }

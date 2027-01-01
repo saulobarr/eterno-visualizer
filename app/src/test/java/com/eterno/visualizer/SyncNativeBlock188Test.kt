@@ -131,12 +131,12 @@ class SyncNativeBlock188Test {
     }
 
     @Test fun syncChoiceLivesInAudioTabNotPersonalizar() {
-        val audio = File("app/src/main/java/com/eterno/visualizer/VisualizerEditorTabs.kt").readText()
-        val panel = File("app/src/main/java/com/eterno/visualizer/CoverStagePanelSections.kt").readText()
+        val audio = File("src/main/java/com/eterno/visualizer/VisualizerEditorTabs.kt").readText()
+        val panel = File("src/main/java/com/eterno/visualizer/CoverStagePanelSections.kt").readText()
         assertTrue(audio.contains("SINCRONIZAÇÃO (LABORATÓRIO)"))
         assertTrue(audio.contains("BANDA DO NATIVO AO VIVO"))
         assertTrue(!panel.contains("SyncLabMode.values()"))
-        val gradle = File("app/build.gradle.kts").readText()
+        val gradle = File("build.gradle.kts").readText()
         assertTrue(gradle.contains("versionName = \"1.87.0-sync-nativo\""))
         assertTrue(gradle.contains("versionCode = 230"))
     }

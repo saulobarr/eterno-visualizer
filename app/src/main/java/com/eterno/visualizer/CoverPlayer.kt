@@ -41,6 +41,8 @@ data class CoverPlayerCustom(
     val badgeColorHex: String = "",
     /** Block 81: border lines Infinito (default) or Circular. */
     val borderLineMode: CoverBorderLineMode = CoverBorderLineMode.INFINITO,
+    /** Teste Sync lab: which shake sync to compare (ignored in the official app). */
+    val syncLabMode: SyncLabMode = SyncLabMode.AVEE_PUNCH,
 ) {
     fun sanitized() = copy(
         redBars = clean(redBars, MIN_RED_BARS, MAX_RED_BARS),

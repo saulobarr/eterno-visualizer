@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Block 78 (1.85.0-shake-direto): founder, angry — "o número
+ * Block 78 (1.86.0-sync-lab): founder, angry — "o número
  * sumiu e ainda aparece o bug visual... quando eu falo que é para
  * colocar tudo, é copiar e colar... tudo deve funcionar, não é
  * para ficar de enfeite... essa merda tá duro igual uma porta".
@@ -146,8 +146,8 @@ class CatalogoCopiadoBlock178Test {
     @Test fun versionIs1780CatalogoCopiado221() {
         val gradle = (File("app/build.gradle.kts").takeIf { it.exists() }
             ?: File("build.gradle.kts")).readText()
-        assertTrue(gradle.contains("versionCode = 228"))
+        assertTrue(gradle.contains("versionCode = 229"))
         assertTrue(gradle.contains(
-            "versionName = \"1.85.0-shake-direto\""))
+            "versionName = \"1.86.0-sync-lab\""))
     }
 }

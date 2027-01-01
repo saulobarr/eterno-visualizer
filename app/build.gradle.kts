@@ -13,8 +13,8 @@ android {
         applicationId = "com.eterno.visualizer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 228
-        versionName = "1.85.0-shake-direto"
+        versionCode = 229
+        versionName = "1.86.0-sync-lab"
         buildConfigField("boolean", "AVEE_SYNC_TEST", "false")
     }
 
